@@ -37,14 +37,15 @@ test("registers the service worker during client bootstrap", async () => {
   await vi.waitFor(() => expect(register).toHaveBeenCalledWith("/sw.js"));
 });
 
-test("reports service worker registration failures", async () => {
-  const cause = new Error("registration failed");
+test("ignores service worker registration failures instead of reporting them", async () => {
+  const cause = new Error("Rejected");
   const register = vi.fn<() => Promise<ServiceWorkerRegistrationLike>>().mockRejectedValue(cause);
   await using _serviceWorker = serviceWorkerResource(register);
-  const reportError = vi.fn();
+  const reportError = vi.fn<typeof globalThis.reportError>();
   await using _reportError = reportErrorResource(reportError);
   vi.resetModules();
 
   await import("./register-service-worker");
-  await vi.waitFor(() => expect(reportError).toHaveBeenCalledWith(cause));
+  await vi.waitFor(() => expect(register).toHaveBeenCalledWith("/sw.js"));
+  expect(reportError).not.toHaveBeenCalled();
 });
