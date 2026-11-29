@@ -1,4 +1,4 @@
-import type { PaginationOptions } from "convex/server";
+import type { PaginationOptions, PaginationResult } from "convex/server";
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, components, internal } from "./_generated/api";
@@ -40,7 +40,7 @@ test("Better Auth user pagination validates adapter output", () => {
   }
 });
 
-test("admin queries refuse non-admins and anonymous callers", async () => {
+test("admin queries refuse signed-in non-admins", async () => {
   const t = await setup();
   const asAlice = t.withIdentity({ subject: "alice" });
   await asAlice.mutation(api.profile.updateLocale, { locale: "en-GB" });
@@ -66,11 +66,32 @@ test("admin queries refuse non-admins and anonymous callers", async () => {
       toPublicId: "baby",
     }),
   ).rejects.toThrow("Not authorized");
-  await expect(t.query(api.admin.listUsers, { paginationOpts: FIRST_PAGE })).rejects.toThrow(
-    "Not authenticated",
+});
+
+test("admin list queries answer an empty page when signed out", async () => {
+  // An expired session reruns the admin page's live queries before `/_auth`
+  // redirects; throwing there sent one Sentry error per query.
+  const t = await setup();
+  const empty: PaginationResult<never> = { continueCursor: "", isDone: true, page: [] };
+
+  expect(
+    await t.query(api.admin.listBabies, {
+      hideDemo: true,
+      paginationOpts: FIRST_PAGE,
+      sortBy: "created",
+      sortOrder: "desc",
+    }),
+  ).toEqual(empty);
+  expect(await t.query(api.admin.listUsers, { paginationOpts: FIRST_PAGE })).toEqual(empty);
+  expect(await t.query(api.admin.listPublicIdTransfers, { paginationOpts: FIRST_PAGE })).toEqual(
+    empty,
   );
   await expect(
-    t.query(api.admin.listPublicIdTransfers, { paginationOpts: FIRST_PAGE }),
+    t.mutation(api.admin.transferPublicId, {
+      fromPublicId: "baby-2",
+      motivation: "Give the real page the canonical slug",
+      toPublicId: "baby",
+    }),
   ).rejects.toThrow("Not authenticated");
 });
 

@@ -13,7 +13,7 @@ import {
   parseJsonString,
   type JsonObject,
 } from "@workspace/runtime/json";
-import { requireAdmin } from "./adminAccess";
+import { requireAdmin, requireAdminUnlessSignedOut, signedOutPage } from "./adminAccess";
 import { authComponent } from "./auth";
 import { transferBabyPublicId } from "./babyPublicId";
 import { isActive } from "./softDelete";
@@ -151,7 +151,9 @@ export const listBabies = query({
     sortOrder: sortOrderValidator,
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    if (!(await requireAdminUnlessSignedOut(ctx))) {
+      return signedOutPage();
+    }
     const result =
       args.sortBy === "created"
         ? await ctx.db.query("baby").order(args.sortOrder).paginate(args.paginationOpts)
@@ -195,7 +197,9 @@ export const listUsers = query({
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    if (!(await requireAdminUnlessSignedOut(ctx))) {
+      return signedOutPage();
+    }
     const result = await ctx.runQuery(components.betterAuth.adapter.findMany, {
       model: "user",
       paginationOpts: args.paginationOpts,
@@ -246,7 +250,9 @@ export const listPublicIdTransfers = query({
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    if (!(await requireAdminUnlessSignedOut(ctx))) {
+      return signedOutPage();
+    }
     const result = await ctx.db
       .query("babyPublicIdTransfers")
       .withIndex("by_createdAt")
