@@ -1,0 +1,81 @@
+@import "@workspace/ui/globals.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "@fontsource-variable/source-sans-3/wght.css";
+
+:root {
+  color-scheme: light;
+  --font-serif: "Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --font-sans: "Source Sans 3 Variable", "Avenir Next", "Segoe UI", sans-serif;
+  --background: oklch(0.975 0.01 60);
+  --foreground: oklch(0.22 0.03 330);
+  --card: oklch(0.99 0.006 60);
+  --card-foreground: oklch(0.22 0.03 330);
+  --popover: oklch(0.99 0.006 60);
+  --popover-foreground: oklch(0.22 0.03 330);
+  --primary: oklch(0.42 0.12 340);
+  --primary-foreground: oklch(0.98 0.01 60);
+  --secondary: oklch(0.94 0.02 340);
+  --secondary-foreground: oklch(0.3 0.06 340);
+  --muted: oklch(0.95 0.012 60);
+  --muted-foreground: oklch(0.48 0.03 330);
+  --accent: oklch(0.93 0.03 340);
+  --accent-foreground: oklch(0.28 0.06 340);
+  --destructive: oklch(0.55 0.2 25);
+  --border: oklch(0.88 0.02 340);
+  --input: oklch(0.9 0.015 340);
+  --ring: oklch(0.55 0.12 340);
+  --radius: 0.75rem;
+  --brand-glow: oklch(0.8 0.1 20);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.17 0.02 330);
+  --foreground: oklch(0.95 0.01 60);
+  --card: oklch(0.21 0.025 330);
+  --card-foreground: oklch(0.95 0.01 60);
+  --popover: oklch(0.21 0.025 330);
+  --popover-foreground: oklch(0.95 0.01 60);
+  --primary: oklch(0.78 0.11 345);
+  --primary-foreground: oklch(0.2 0.04 340);
+  --secondary: oklch(0.27 0.03 330);
+  --secondary-foreground: oklch(0.93 0.015 60);
+  --muted: oklch(0.25 0.025 330);
+  --muted-foreground: oklch(0.74 0.03 340);
+  --accent: oklch(0.3 0.04 340);
+  --accent-foreground: oklch(0.95 0.01 60);
+  --destructive: oklch(0.6 0.18 25);
+  --border: oklch(0.32 0.03 330);
+  --input: oklch(0.3 0.03 330);
+  --ring: oklch(0.7 0.1 345);
+  --brand-glow: oklch(0.45 0.12 345);
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--foreground);
+  background:
+    radial-gradient(
+      900px 480px at 85% -10%,
+      color-mix(in oklab, var(--brand-glow) 35%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      700px 420px at -10% 110%,
+      color-mix(in oklab, var(--primary) 14%, transparent),
+      transparent 60%
+    ),
+    var(--background);
+  background-attachment: fixed;
+}
+
+.font-display {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+}

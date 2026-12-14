@@ -1,0 +1,95 @@
+/// <reference types="vite/client" />
+import {
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+  createRootRouteWithContext,
+} from "@tanstack/react-router";
+import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
+import { ThemeProvider } from "next-themes";
+
+import { siteUrl } from "@/lib/site";
+import { m } from "@/paraglide/messages";
+import { getLocale, locales } from "@/paraglide/runtime";
+import type { Locale } from "@/paraglide/runtime";
+import appCss from "@/styles/app.css?url";
+import { buttonVariants } from "@workspace/ui/components/button";
+import { TooltipProvider } from "@workspace/ui/components/tooltip";
+
+const ogLocales = {
+  "en-GB": "en_GB",
+  sv: "sv_SE",
+} as const satisfies Record<Locale, string>;
+
+export const Route = createRootRouteWithContext<{ locale: Locale }>()({
+  // Synchronous, so no loader waits on it. Locale is ALS-scoped by
+  // paraglideMiddleware + custom Accept-Language strategy.
+  beforeLoad: () => ({ locale: getLocale() }),
+  component: RootComponent,
+  head: (ctx) => {
+    const locale = ctx.match.context.locale;
+    return {
+      links: [
+        { href: appCss, rel: "stylesheet" },
+        { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
+        { href: siteUrl, rel: "canonical" },
+      ],
+      meta: [
+        { charSet: "utf8" },
+        {
+          content: "width=device-width, initial-scale=1, viewport-fit=cover",
+          name: "viewport",
+        },
+        { title: m.meta_title() },
+        { content: m.meta_description(), name: "description" },
+        { content: m.app_name(), property: "og:site_name" },
+        { content: m.meta_title(), property: "og:title" },
+        { content: m.meta_description(), property: "og:description" },
+        { content: "website", property: "og:type" },
+        { content: siteUrl, property: "og:url" },
+        { content: ogLocales[locale], property: "og:locale" },
+        ...locales
+          .filter((other) => other !== locale)
+          .map((other) => ({ content: ogLocales[other], property: "og:locale:alternate" })),
+        { content: "summary", name: "twitter:card" },
+        // One brand color: the head dedupes meta by `name`, so a light/dark pair
+        // would collapse to the last entry.
+        { content: "#6B2C5A", name: "theme-color" },
+      ],
+      scripts: legacyPolyfillsHeadScripts(),
+    };
+  },
+  notFoundComponent: NotFoundComponent,
+});
+
+function RootComponent() {
+  const locale = Route.useRouteContext({ select: (context) => context.locale });
+
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <TooltipProvider>
+        <html lang={locale}>
+          <head>
+            <HeadContent />
+          </head>
+          <body className="min-h-dvh antialiased">
+            <Outlet />
+            <Scripts />
+          </body>
+        </html>
+      </TooltipProvider>
+    </ThemeProvider>
+  );
+}
+
+function NotFoundComponent() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 px-6">
+      <h1 className="font-display text-3xl font-semibold">{m.not_found_title()}</h1>
+      <Link className={buttonVariants({ variant: "outline" })} to="/">
+        {m.not_found_back()}
+      </Link>
+    </main>
+  );
+}

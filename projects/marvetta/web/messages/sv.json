@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Marvetta",
+  "meta_title": "Marvetta · Bokningssidor för fristående coacher",
+  "meta_description": "Starta en egen studiosida på några minuter. Dina kunder bokar pass, kurser och personlig träning och betalar med Swish eller kort på under 30 sekunder. Kommer snart.",
+  "coming_soon": "Kommer snart",
+  "pitch": "Bokningssidor för fristående coacher.",
+  "intro": "Starta en egen studiosida på några minuter. Dina kunder bokar och betalar på under 30 sekunder.",
+  "point_studio_title": "Din egen studiosida",
+  "point_studio_body": "En bokningssida med ditt namn, ditt utseende och ditt schema, klar på några minuter.",
+  "point_payments_title": "Boka och betala på 30 sekunder",
+  "point_payments_body": "Kunden väljer en tid och betalar med Swish eller kort på under 30 sekunder.",
+  "point_offerings_title": "Pass, kurser och PT",
+  "point_offerings_body": "Gruppass, kurser över flera veckor och personlig träning, allt från en sida.",
+  "contact_prompt": "Frågor, eller vill du veta när vi lanserar?",
+  "contact_cta": "Mejla oss",
+  "footer_copyright": "© KATTCORP AB",
+  "language": "Språk",
+  "locale_en_gb": "English",
+  "locale_sv": "Svenska",
+  "not_found_title": "Sidan finns inte",
+  "not_found_back": "Till startsidan"
+}
