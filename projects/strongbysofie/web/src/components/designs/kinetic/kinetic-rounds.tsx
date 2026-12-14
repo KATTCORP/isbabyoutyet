@@ -1,9 +1,11 @@
+import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { KineticCourseCard } from "@/components/designs/kinetic/kinetic-course-card";
 import { ROUND_IDS } from "@/components/designs/kinetic/kinetic-links";
 import { KineticPhoto } from "@/components/designs/kinetic/kinetic-photo";
 import { KineticRound } from "@/components/designs/kinetic/kinetic-round";
+import { googleMapsUrl } from "@/lib/maps";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { photos } from "@/lib/placeholder-photos";
 import { m } from "@/paraglide/messages";
@@ -118,6 +120,14 @@ export function VenueRound() {
         <div className="kt-prose kt-reveal">
           <h3 className="kt-subhead kt-subhead--flush">{m.venue_title()}</h3>
           <p className="kt-lead">{m.venue_body()}</p>
+          <a
+            className="kt-map-link"
+            href={googleMapsUrl(MALMO_MUAY_THAI)}
+            rel="noopener"
+            target="_blank"
+          >
+            {m.calendar_map_link()}
+          </a>
         </div>
       </div>
 

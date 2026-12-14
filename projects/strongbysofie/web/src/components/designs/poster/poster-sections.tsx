@@ -1,5 +1,8 @@
+import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+
 import { focusRing, Kicker, PosterPhoto } from "@/components/designs/poster/poster-ui";
 import { courseKindLabel } from "@/lib/course-format";
+import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
@@ -202,6 +205,14 @@ export function FightNightInfo() {
           {m.venue_title()}
         </h2>
         <p className="mt-4 text-(--p-bone)/90">{m.venue_body()}</p>
+        <a
+          className={`mt-3 self-start font-semibold text-(--p-blush) underline decoration-2 underline-offset-4 hover:text-(--p-bone) ${focusRing}`}
+          href={googleMapsUrl(MALMO_MUAY_THAI)}
+          rel="noopener"
+          target="_blank"
+        >
+          {m.calendar_map_link()}
+        </a>
         <PosterPhoto
           className="mt-6 aspect-[3/2] border-4 border-(--p-paper)"
           eager={false}

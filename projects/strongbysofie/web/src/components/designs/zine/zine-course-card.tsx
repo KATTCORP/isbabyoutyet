@@ -1,5 +1,6 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
 import { Tape } from "@/components/designs/zine/zine-ui";
 import {
   courseKindLabel,
@@ -11,6 +12,7 @@ import {
   sessionsPerWeekLabel,
   weekdayPlural,
 } from "@/lib/course-format";
+import { googleMapsUrl } from "@/lib/maps";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -105,11 +107,18 @@ export function ZineCourseCard(props: ZineCourseCardProps) {
         {m.course_where()}
       </h4>
       <address className="mt-1 text-[0.95rem] not-italic">
-        <span className="font-semibold">{course.venue.name}</span>
-        <br />
-        {course.venue.address}
-        <br />
-        {course.venue.city}
+        <a
+          className="decoration-(--zine-pink) decoration-wavy underline-offset-4 hover:underline"
+          href={googleMapsUrl(course.venue)}
+          rel="noopener"
+          target="_blank"
+        >
+          <span className="font-semibold">{course.venue.name}</span>
+          <br />
+          {course.venue.address}
+          <br />
+          {course.venue.city}
+        </a>
       </address>
 
       <h4 className="zine-mono mt-5 text-xs font-bold tracking-widest text-(--zine-blue) uppercase">
@@ -150,6 +159,11 @@ export function ZineCourseCard(props: ZineCourseCardProps) {
             {m.course_join_waitlist()}
           </a>
         ) : null}
+        <AddToCalendar
+          className="zine-marker mt-3 text-lg [&_a]:underline [&_a]:decoration-(--zine-pink) [&_a]:decoration-wavy [&_a]:underline-offset-4 [&_summary]:cursor-pointer [&_summary]:text-(--zine-blue) [&_ul]:mt-1 [&_ul]:grid [&_ul]:gap-1 [&_ul]:text-base"
+          course={course}
+          locale={props.locale}
+        />
       </div>
     </article>
   );

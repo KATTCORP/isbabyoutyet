@@ -1,5 +1,6 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
 import {
   courseKindLabel,
   courseStartDate,
@@ -10,6 +11,7 @@ import {
   sessionsPerWeekLabel,
   weekdayPlural,
 } from "@/lib/course-format";
+import { googleMapsUrl, venueLine } from "@/lib/maps";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -40,6 +42,16 @@ export function CourseList(props: { courses: ReadonlyArray<PublicCourse>; locale
                 {m.course_starts({ date: courseStartDate(course, props.locale) })} ·{" "}
                 {m.course_weeks({ weeks: course.weeks })}
               </p>
+              <p className="mt-2 text-sm">
+                <a
+                  className="underline underline-offset-4 hover:text-accent"
+                  href={googleMapsUrl(course.venue)}
+                  rel="noopener"
+                  target="_blank"
+                >
+                  {venueLine(course.venue)}
+                </a>
+              </p>
               <ul className="mt-2 text-sm">
                 {course.sessions.map((session) => (
                   <li key={session.id}>
@@ -56,6 +68,11 @@ export function CourseList(props: { courses: ReadonlyArray<PublicCourse>; locale
                   </li>
                 ))}
               </ul>
+              <AddToCalendar
+                className="mt-4 text-sm [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-accent [&_summary]:cursor-pointer [&_summary]:font-semibold [&_ul]:mt-2 [&_ul]:grid [&_ul]:gap-1"
+                course={course}
+                locale={props.locale}
+              />
             </li>
           ))}
         </ul>

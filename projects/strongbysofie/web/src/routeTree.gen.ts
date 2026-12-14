@@ -16,9 +16,12 @@ import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-pas
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
+import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/calendar/{$slug}[.]ics'
 import { Route as DesignsIndexRouteImport } from './routes/designs/index'
+import { Route as DesignsBloomRouteImport } from './routes/designs/bloom'
 import { Route as DesignsEditorialRouteImport } from './routes/designs/editorial'
 import { Route as DesignsKineticRouteImport } from './routes/designs/kinetic'
+import { Route as DesignsNestRouteImport } from './routes/designs/nest'
 import { Route as DesignsPosterRouteImport } from './routes/designs/poster'
 import { Route as DesignsZineRouteImport } from './routes/designs/zine'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
@@ -60,9 +63,20 @@ const AuthSignupRoute = AuthSignupRouteImport.update({
   path: '/auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CalendarChar123slugChar125DoticsRoute =
+  CalendarChar123slugChar125DoticsRouteImport.update({
+    id: '/calendar/{$slug}.ics',
+    path: '/calendar/{$slug}.ics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DesignsIndexRoute = DesignsIndexRouteImport.update({
   id: '/designs/',
   path: '/designs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsBloomRoute = DesignsBloomRouteImport.update({
+  id: '/designs/bloom',
+  path: '/designs/bloom',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignsEditorialRoute = DesignsEditorialRouteImport.update({
@@ -73,6 +87,11 @@ const DesignsEditorialRoute = DesignsEditorialRouteImport.update({
 const DesignsKineticRoute = DesignsKineticRouteImport.update({
   id: '/designs/kinetic',
   path: '/designs/kinetic',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsNestRoute = DesignsNestRouteImport.update({
+  id: '/designs/nest',
+  path: '/designs/nest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignsPosterRoute = DesignsPosterRouteImport.update({
@@ -108,8 +127,11 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
+  '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
   '/designs/kinetic': typeof DesignsKineticRoute
+  '/designs/nest': typeof DesignsNestRoute
   '/designs/poster': typeof DesignsPosterRoute
   '/designs/zine': typeof DesignsZineRoute
   '/admin/': typeof AdminIndexRoute
@@ -124,8 +146,11 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
+  '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
   '/designs/kinetic': typeof DesignsKineticRoute
+  '/designs/nest': typeof DesignsNestRoute
   '/designs/poster': typeof DesignsPosterRoute
   '/designs/zine': typeof DesignsZineRoute
   '/admin': typeof AdminIndexRoute
@@ -142,8 +167,11 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
+  '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
   '/designs/kinetic': typeof DesignsKineticRoute
+  '/designs/nest': typeof DesignsNestRoute
   '/designs/poster': typeof DesignsPosterRoute
   '/designs/zine': typeof DesignsZineRoute
   '/admin/': typeof AdminIndexRoute
@@ -161,8 +189,11 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/calendar/{$slug}.ics'
+    | '/designs/bloom'
     | '/designs/editorial'
     | '/designs/kinetic'
+    | '/designs/nest'
     | '/designs/poster'
     | '/designs/zine'
     | '/admin/'
@@ -177,8 +208,11 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/calendar/{$slug}.ics'
+    | '/designs/bloom'
     | '/designs/editorial'
     | '/designs/kinetic'
+    | '/designs/nest'
     | '/designs/poster'
     | '/designs/zine'
     | '/admin'
@@ -194,8 +228,11 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/calendar/{$slug}.ics'
+    | '/designs/bloom'
     | '/designs/editorial'
     | '/designs/kinetic'
+    | '/designs/nest'
     | '/designs/poster'
     | '/designs/zine'
     | '/admin/'
@@ -212,8 +249,11 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  CalendarChar123slugChar125DoticsRoute: typeof CalendarChar123slugChar125DoticsRoute
+  DesignsBloomRoute: typeof DesignsBloomRoute
   DesignsEditorialRoute: typeof DesignsEditorialRoute
   DesignsKineticRoute: typeof DesignsKineticRoute
+  DesignsNestRoute: typeof DesignsNestRoute
   DesignsPosterRoute: typeof DesignsPosterRoute
   DesignsZineRoute: typeof DesignsZineRoute
   DesignsIndexRoute: typeof DesignsIndexRoute
@@ -271,11 +311,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calendar/{$slug}.ics': {
+      id: '/calendar/{$slug}.ics'
+      path: '/calendar/{$slug}.ics'
+      fullPath: '/calendar/{$slug}.ics'
+      preLoaderRoute: typeof CalendarChar123slugChar125DoticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/designs/': {
       id: '/designs/'
       path: '/designs'
       fullPath: '/designs/'
       preLoaderRoute: typeof DesignsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/bloom': {
+      id: '/designs/bloom'
+      path: '/designs/bloom'
+      fullPath: '/designs/bloom'
+      preLoaderRoute: typeof DesignsBloomRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/designs/editorial': {
@@ -290,6 +344,13 @@ declare module '@tanstack/react-router' {
       path: '/designs/kinetic'
       fullPath: '/designs/kinetic'
       preLoaderRoute: typeof DesignsKineticRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/nest': {
+      id: '/designs/nest'
+      path: '/designs/nest'
+      fullPath: '/designs/nest'
+      preLoaderRoute: typeof DesignsNestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/designs/poster': {
@@ -353,8 +414,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignupRoute: AuthSignupRoute,
+  CalendarChar123slugChar125DoticsRoute: CalendarChar123slugChar125DoticsRoute,
+  DesignsBloomRoute: DesignsBloomRoute,
   DesignsEditorialRoute: DesignsEditorialRoute,
   DesignsKineticRoute: DesignsKineticRoute,
+  DesignsNestRoute: DesignsNestRoute,
   DesignsPosterRoute: DesignsPosterRoute,
   DesignsZineRoute: DesignsZineRoute,
   DesignsIndexRoute: DesignsIndexRoute,

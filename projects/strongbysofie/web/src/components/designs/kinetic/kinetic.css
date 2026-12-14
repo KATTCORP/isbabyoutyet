@@ -1264,6 +1264,56 @@
   mix-blend-mode: screen;
 }
 
+/* Venue links open Google Maps; "add to calendar" sits under the CTA. */
+.kt-card__map {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--kt-kind);
+  text-underline-offset: 0.25em;
+}
+
+.kt-card__map:hover {
+  color: var(--kt-kind);
+}
+
+.kt-calendar {
+  font-family: var(--kt-mono);
+  font-size: 0.9rem;
+}
+
+.kt-calendar summary {
+  cursor: pointer;
+  color: var(--kt-kind);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.kt-calendar ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kt-calendar a,
+.kt-map-link {
+  color: var(--kt-bone);
+  text-decoration: underline;
+  text-decoration-color: var(--kt-acid);
+  text-underline-offset: 0.25em;
+}
+
+.kt-calendar a:hover,
+.kt-map-link:hover {
+  color: var(--kt-acid);
+}
+
+.kt-map-link {
+  justify-self: start;
+  font-weight: 700;
+}
+
 /* ------------------------------------------------------------- venue round */
 
 .kt-split--venue .kt-photo {

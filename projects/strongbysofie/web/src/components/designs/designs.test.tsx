@@ -11,8 +11,10 @@ import {
 import type { ComponentType } from "react";
 import { describe, expect, it } from "vitest";
 
+import { BloomView } from "@/components/designs/bloom/bloom-view";
 import { EditorialView } from "@/components/designs/editorial/editorial-view";
 import { KineticView } from "@/components/designs/kinetic/kinetic-view";
+import { NestView } from "@/components/designs/nest/nest-view";
 import { PosterView } from "@/components/designs/poster/poster-view";
 import { ZineView } from "@/components/designs/zine/zine-view";
 import type { Locale } from "@/paraglide/runtime";
@@ -21,10 +23,12 @@ import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 type DesignView = ComponentType<{ courses: ReadonlyArray<PublicCourse>; locale: Locale }>;
 
 const designs: ReadonlyArray<[string, DesignView]> = [
+  ["nest", NestView],
   ["poster", PosterView],
   ["zine", ZineView],
   ["editorial", EditorialView],
   ["kinetic", KineticView],
+  ["bloom", BloomView],
 ];
 
 /** Renders a design under a real memory router (designs link to `/designs`). */

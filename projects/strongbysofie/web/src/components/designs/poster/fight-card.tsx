@@ -1,5 +1,6 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
 import { focusRing, Kicker } from "@/components/designs/poster/poster-ui";
 import {
   courseKindLabel,
@@ -12,6 +13,7 @@ import {
   sessionTime,
   weekdayPlural,
 } from "@/lib/course-format";
+import { googleMapsUrl } from "@/lib/maps";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -103,9 +105,14 @@ function CourseTicket(props: { course: PublicCourse; index: number; locale: Loca
                 </dt>
                 <dd className="mt-1">
                   <span className="font-display text-2xl uppercase">{course.venue.name}</span>
-                  <span className="block text-sm font-semibold">
+                  <a
+                    className={`block text-sm font-semibold underline decoration-2 underline-offset-4 hover:text-(--p-red-deep) ${focusRing}`}
+                    href={googleMapsUrl(course.venue)}
+                    rel="noopener"
+                    target="_blank"
+                  >
                     {course.venue.address}, {course.venue.city}
-                  </span>
+                  </a>
                 </dd>
               </div>
             </dl>
@@ -169,6 +176,11 @@ function CourseTicket(props: { course: PublicCourse; index: number; locale: Loca
             {m.course_join_waitlist()}
           </a>
         ) : null}
+        <AddToCalendar
+          className="text-sm font-semibold [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-4 [&_a:hover]:text-(--p-red-deep) [&_summary]:cursor-pointer [&_summary]:font-display [&_summary]:text-xl [&_summary]:uppercase [&_ul]:mt-2 [&_ul]:grid [&_ul]:gap-2"
+          course={course}
+          locale={props.locale}
+        />
       </div>
     </article>
   );

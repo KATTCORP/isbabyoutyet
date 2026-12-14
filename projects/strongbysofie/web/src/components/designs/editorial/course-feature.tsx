@@ -1,6 +1,7 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
 import { ArrowIcon, EditorialPhoto } from "@/components/designs/editorial/editorial-photo";
 import {
   courseKindLabel,
@@ -12,6 +13,7 @@ import {
   sessionsPerWeekLabel,
   weekdayPlural,
 } from "@/lib/course-format";
+import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
 import type { Photo } from "@/lib/placeholder-photos";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -155,11 +157,16 @@ export function CourseFeature(props: { course: PublicCourse; index: number; loca
           </SpecRow>
           <SpecRow label={m.course_where()}>
             <span className="font-semibold">{course.venue.name}</span>
-            <span className="block">
+            <a
+              className="ed-link block"
+              href={googleMapsUrl(course.venue)}
+              rel="noopener"
+              target="_blank"
+            >
               {course.venue.address}
               {", "}
               {course.venue.city}
-            </span>
+            </a>
           </SpecRow>
           <SpecRow label={m.course_price_label()}>
             <ul className="space-y-1">
@@ -188,6 +195,11 @@ export function CourseFeature(props: { course: PublicCourse; index: number; loca
             {courseStatusLabel(course.status)}
           </p>
         </div>
+        <AddToCalendar
+          className="ed-serif mt-6 text-lg [&_a]:underline [&_a]:decoration-1 [&_a]:underline-offset-[0.2em] [&_a:hover]:text-(--plum) [&_summary]:cursor-pointer [&_summary]:text-(--plum) [&_summary]:italic [&_ul]:mt-2 [&_ul]:space-y-1"
+          course={course}
+          locale={locale}
+        />
       </div>
     </article>
   );

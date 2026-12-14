@@ -16,7 +16,7 @@ doesn't install its own copy; `aiFiles` is off in `convex.json`).
 | [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                |
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts) | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                         |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)             | `requireAdmin` / `isAdminCaller`, and `admins:setAdmin` for the CLI                                                   |
-| [`convex/courses.ts`](convex/courses.ts)                                                             | `courses.listPublic` and the admin course functions                                                                   |
+| [`convex/courses.ts`](convex/courses.ts)                                                             | `courses.listPublic`, `courses.getPublicBySlug` and the admin course functions                                        |
 | [`convex/seed.ts`](convex/seed.ts)                                                                   | `seed:seedPlaceholderCourses`                                                                                         |
 | [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app |
 | [`scripts/`](scripts/)                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                          |
@@ -31,6 +31,9 @@ row (bookings will point at it).
 
 - `courses.listPublic` (no sign-in): live courses that aren't drafts, as
   `PublicCourse`, earliest start first, prices cheapest first.
+- `courses.getPublicBySlug({ slug })` (no sign-in): the same shape for one
+  course, `null` for drafts, deleted courses and unknown slugs. The web
+  app's `/calendar/<slug>.ics` reads it.
 - Admin reads `courses.listAll` (drafts included) and `courses.get` answer
   `null` to anyone who isn't an admin, so the web app's `/admin` loaders
   never throw for a visitor the layout turns away.

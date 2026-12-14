@@ -11,6 +11,7 @@ import {
 } from "@/components/designs/zine/zine-doodles";
 import { ZINE_PAGES } from "@/components/designs/zine/zine-pages";
 import { Overprint, SectionHeading, Tape, ZinePhoto } from "@/components/designs/zine/zine-ui";
+import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
 import type { Photo } from "@/lib/placeholder-photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
@@ -153,13 +154,18 @@ export function ZineBringAndVenue(props: BringAndVenueProps) {
         {props.venue ? (
           <address className="zine-mono mt-7 flex -rotate-2 items-center gap-4 bg-(--zine-paper) p-4 text-sm text-(--zine-ink) not-italic">
             <ZinePin className="h-11 w-8 shrink-0 text-(--zine-pink)" />
-            <span>
+            <a
+              className="underline-offset-4 hover:underline"
+              href={googleMapsUrl(props.venue)}
+              rel="noopener"
+              target="_blank"
+            >
               <strong className="font-bold">{props.venue.name}</strong>
               <br />
               {props.venue.address}
               <br />
               {props.venue.city}
-            </span>
+            </a>
           </address>
         ) : null}
       </section>

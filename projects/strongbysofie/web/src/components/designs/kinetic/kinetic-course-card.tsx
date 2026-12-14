@@ -1,5 +1,6 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
 import { bookHref, MAILTO_HREF } from "@/components/designs/kinetic/kinetic-links";
 import {
   courseKindLabel,
@@ -12,6 +13,7 @@ import {
   sessionsPerWeekLabel,
   weekdayPlural,
 } from "@/lib/course-format";
+import { googleMapsUrl } from "@/lib/maps";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -59,10 +61,17 @@ export function KineticCourseCard(props: KineticCourseCardProps) {
         </div>
         <div className="kt-card__fact">
           <dt>{m.course_where()}</dt>
-          <dd className="kt-card__dots">
-            <span>{course.venue.name}</span>
-            <span>{course.venue.address}</span>
-            <span>{course.venue.city}</span>
+          <dd>
+            <a
+              className="kt-card__dots kt-card__map"
+              href={googleMapsUrl(course.venue)}
+              rel="noopener"
+              target="_blank"
+            >
+              <span>{course.venue.name}</span>
+              <span>{course.venue.address}</span>
+              <span>{course.venue.city}</span>
+            </a>
           </dd>
         </div>
       </dl>
@@ -92,6 +101,7 @@ export function KineticCourseCard(props: KineticCourseCardProps) {
       </div>
 
       <CourseAction course={course} title={title} />
+      <AddToCalendar className="kt-calendar" course={course} locale={props.locale} />
     </article>
   );
 }

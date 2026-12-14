@@ -83,3 +83,27 @@ function Page() {
 
 `loadPublicCourses()` still returns the placeholders synchronously for routes
 that haven't switched yet.
+
+### Maps and calendar links
+
+- **Addresses** link to Google Maps through `googleMapsUrl(venue)`
+  ([`src/lib/maps.ts`](src/lib/maps.ts)), in a new tab. Venue blurbs that
+  only name the gym in prose add a "Hitta hit på Google Maps" link instead.
+- **Calendar file:** `/calendar/<slug>.ics`
+  ([`src/routes/calendar/{$slug}[.]ics.ts`](src/routes/calendar/{$slug}[.]ics.ts),
+  linked through `courseCalendarPath`) reads `courses.getPublicBySlug` and
+  answers an RFC 5545 download, 404 for drafts and unknown slugs. One
+  weekly event per session day (`RRULE:FREQ=WEEKLY;COUNT=<weeks>`) from the
+  first matching weekday on or after `startDate`, in `Europe/Stockholm`
+  local time with its own `VTIMEZONE`, written in the visitor's locale. The
+  pure builder, with escaping, 75-octet folding and CRLFs, is
+  [`src/lib/ics.ts`](src/lib/ics.ts).
+- **Google Calendar:** `googleCalendarSessionUrl(course, { locale, session })`
+  ([`src/lib/calendar.ts`](src/lib/calendar.ts)) builds the same event as a
+  Google "add event" link.
+- [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is a native
+  `<details>` with the `.ics` link and one Google link per session day. It
+  is unstyled; each design styles it through `className`.
+  [`maps-and-calendar.test.tsx`](src/components/designs/maps-and-calendar.test.tsx)
+  checks every design links each address to Maps and each course to its
+  `.ics`.

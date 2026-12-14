@@ -1,3 +1,4 @@
+import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import {
@@ -9,6 +10,7 @@ import {
 import { ArrowIcon, EditorialPhoto } from "@/components/designs/editorial/editorial-photo";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { lowestPrice, priceLabel } from "@/lib/course-format";
+import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
@@ -448,6 +450,14 @@ function GoodToKnow() {
           <article className="border-t-4 border-(--ink) pt-5">
             <h3 className="ed-display text-4xl">{m.venue_title()}</h3>
             <p className="ed-lede mt-4 text-lg">{m.venue_body()}</p>
+            <a
+              className="ed-serif ed-link mt-3 inline-block text-xl text-(--plum) italic"
+              href={googleMapsUrl(MALMO_MUAY_THAI)}
+              rel="noopener"
+              target="_blank"
+            >
+              {m.calendar_map_link()}
+            </a>
             <EditorialPhoto
               captionClassName="text-(--ed-ink-soft)"
               className="mt-8"
