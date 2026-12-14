@@ -40,7 +40,7 @@ describe("withCdnCache", () => {
 
     expect(cacheHeaders(response)).toEqual({
       cacheControl: "public, max-age=0, must-revalidate",
-      cdnCacheControl: "max-age=86400, stale-while-revalidate=31536000",
+      cdnCacheControl: "max-age=60, stale-while-revalidate=31536000",
       vary: "Accept-Language",
     });
     expect(response.status).toBe(200);
@@ -78,7 +78,7 @@ describe("withCdnCache", () => {
 
     expect(cacheHeaders(response)).toEqual({
       cacheControl: "public, max-age=0, must-revalidate",
-      cdnCacheControl: "max-age=86400, stale-while-revalidate=31536000",
+      cdnCacheControl: "max-age=60, stale-while-revalidate=31536000",
       vary: null,
     });
   });
@@ -137,5 +137,28 @@ describe("withCdnCache", () => {
         }),
       ),
     ).toEqual(notCached);
+  });
+
+  it("never caches a signed-in render or a page that asks to stay private", () => {
+    const sv = { "accept-language": "sv" } satisfies HeadersInit;
+    const options = { keyedLocale: null, locale: "sv" } satisfies Omit<CdnCacheOptions, "request">;
+
+    expect(
+      cacheHeaders(
+        withCdnCache(html(), {
+          ...options,
+          request: request({ ...sv, cookie: "better-auth.session_token=abc" }),
+        }),
+      ),
+    ).toEqual(notCached);
+    const privatePage = withCdnCache(
+      html({ headers: { "cache-control": "private, no-store", "content-type": "text/html" } }),
+      { ...options, request: request(sv) },
+    );
+    expect(cacheHeaders(privatePage)).toEqual({
+      cacheControl: "private, no-store",
+      cdnCacheControl: null,
+      vary: null,
+    });
   });
 });

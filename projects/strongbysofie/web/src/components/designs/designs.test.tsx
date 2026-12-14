@@ -28,9 +28,12 @@ const designs: ReadonlyArray<[string, DesignView]> = [
 ];
 
 /** Renders a design under a real memory router (designs link to `/designs`). */
-async function renderDesign(View: DesignView): Promise<Disposable> {
+async function renderDesign(
+  View: DesignView,
+  courses: ReadonlyArray<PublicCourse>,
+): Promise<Disposable> {
   const rootRoute = createRootRoute({
-    component: () => <View courses={PLACEHOLDER_COURSES} locale="sv" />,
+    component: () => <View courses={courses} locale="sv" />,
   });
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -48,12 +51,20 @@ function bookLinks(course: PublicCourse) {
 describe.each(designs)("%s design", (_name, View) => {
   it("lets you book open courses and offers the waitlist for full ones", async () => {
     using _window = stubJsdomWindow();
-    using _view = await renderDesign(View);
+    using _view = await renderDesign(View, PLACEHOLDER_COURSES);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     for (const course of PLACEHOLDER_COURSES) {
       expect(bookLinks(course).length > 0).toBe(course.status === "open");
     }
     expect(document.querySelector('a[href^="mailto:"]')).not.toBeNull();
+  });
+
+  it("still renders with no courses (production starts empty)", async () => {
+    using _window = stubJsdomWindow();
+    using _view = await renderDesign(View, []);
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(document.querySelector('a[href^="#book-"]')).toBeNull();
   });
 });

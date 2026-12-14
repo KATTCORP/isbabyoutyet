@@ -17,16 +17,24 @@ const VercelConfig = Config.all({
 const secret = (name: string) => Config.schema(Schema.Redacted(Schema.NonEmptyString), name);
 
 /**
- * Vercel project variables every build that pushes the backend needs. A
- * missing one fails the build before anything is pushed. The Convex CLI reads
- * `CONVEX_DEPLOY_KEY` itself; it is checked here so the failure names it.
- *
- * Runtime secrets for the Convex deployment (Swish, Resend) join this list
- * when the backend starts using them, and `configureVercel.ts` copies them to
- * Convex. `SITE_URL` and `VERCEL_ENV` come from the deployment itself.
+ * Vercel project variables every build that pushes the backend needs. The
+ * Convex CLI reads `CONVEX_DEPLOY_KEY` itself; it is checked here so the
+ * failure names it.
  */
 export const DeployConfig = Config.all({
   CONVEX_DEPLOY_KEY: secret("CONVEX_DEPLOY_KEY"),
+});
+
+/**
+ * Set on the Convex deployment from the Vercel project's variables by
+ * `configureVercel.ts`. `deployVercel.ts` reads them too, so a missing one
+ * fails the build before anything is pushed. `SITE_URL` and `VERCEL_ENV`
+ * come from the deployment itself.
+ */
+export const ConvexRuntimeConfig = Config.all({
+  BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
+  EMAIL_FROM: Config.NonEmptyString("EMAIL_FROM"),
+  RESEND_API_KEY: secret("RESEND_API_KEY"),
 });
 
 /** Which Convex deployment this Vercel build targets, and the URL the site is served from. */

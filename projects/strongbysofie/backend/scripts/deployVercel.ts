@@ -35,7 +35,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { ConvexCli, deploy } from "@workspace/convex-cli";
 import { Console, Effect, FileSystem, Layer, Match } from "effect";
 import { MERGE_QUEUE_PLACEHOLDER_CONVEX_URL, describeConvexDeployPlan } from "../src/previewDeploy";
-import { DeployConfig, vercelDeployment } from "./vercelEnv";
+import { ConvexRuntimeConfig, DeployConfig, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
@@ -80,7 +80,8 @@ const writeWebEnv = Effect.fn("writeWebEnv")(function* (opts: {
   yield* fs.writeFileString(
     webEnvFile,
     Object.entries({
-      // HTTP actions (the Swish callback) are served from `.convex.site`.
+      // HTTP actions (behind the `/api/auth` proxy, later the Swish callback)
+      // are served from `.convex.site`.
       VITE_CONVEX_SITE_URL: opts.convexUrl.replace(".convex.cloud", ".convex.site"),
       VITE_CONVEX_URL: opts.convexUrl,
       VITE_SITE_URL: opts.siteUrl,
@@ -97,8 +98,10 @@ export const deployVercel = Effect.gen(function* () {
   yield* Console.log(describeConvexDeployPlan(plan));
 
   if (plan.kind !== "merge-queue") {
-    // Fail before pushing anything if a variable is missing.
+    // Fail before pushing anything if a variable is missing, including the
+    // ones `configure:vercel` copies to Convex afterwards.
     yield* DeployConfig;
+    yield* ConvexRuntimeConfig;
   }
   const convexUrl = yield* Match.value(plan).pipe(
     Match.discriminatorsExhaustive("kind")({

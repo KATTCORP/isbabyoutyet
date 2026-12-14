@@ -1,16 +1,16 @@
 import { mapAcceptLanguage } from "@/lib/map-language-tag";
+import { hasSessionCookie } from "@/lib/session-cookie";
 import { baseLocale } from "@/paraglide/runtime";
 
 /** Browsers revalidate every load, so a new deploy shows up immediately. */
 const BROWSER_CACHE_CONTROL = "public, max-age=0, must-revalidate";
 
 /**
- * Vercel keys its CDN cache per deployment, and the page's content only
- * changes with a deploy, so the edge can hold a page for the deployment's
- * lifetime. The daily background refresh only bounds how long a bad render
- * could linger.
+ * Vercel keys its CDN cache per deployment, but courses come from Convex and
+ * change without a deploy, so the edge treats a page as fresh for a minute
+ * and then refreshes it in the background while it keeps serving the old one.
  */
-const CDN_CACHE_CONTROL = "max-age=86400, stale-while-revalidate=31536000";
+const CDN_CACHE_CONTROL = "max-age=60, stale-while-revalidate=31536000";
 
 export type CdnCacheOptions = {
   /** `takeLocaleCacheKey(request).locale`. */
@@ -20,11 +20,20 @@ export type CdnCacheOptions = {
   request: Request;
 };
 
+/** A route that sets `private` or `no-store` itself (`/admin`) is never shared. */
+function isPrivate(response: Response) {
+  return /\b(?:private|no-store)\b/.test(response.headers.get("cache-control") ?? "");
+}
+
 function isCacheableHtml(response: Response, request: Request) {
   return (
     (request.method === "GET" || request.method === "HEAD") &&
     response.status === 200 &&
-    (response.headers.get("content-type")?.includes("text/html") ?? false)
+    (response.headers.get("content-type")?.includes("text/html") ?? false) &&
+    !isPrivate(response) &&
+    // A signed-in render carries the visitor's Convex token in its HTML (the
+    // router's dehydrated state), so it must never reach a shared cache.
+    !hasSessionCookie(request.headers.get("cookie"))
   );
 }
 

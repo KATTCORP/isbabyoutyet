@@ -1,8 +1,9 @@
+import { load, swr } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import zineCss from "@/components/designs/zine/zine.css?url";
 import { ZineView } from "@/components/designs/zine/zine-view";
-import { loadPublicCourses } from "@/lib/public-courses";
+import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
 
 const GOOGLE_FONTS_CSS =
@@ -19,11 +20,16 @@ export const Route = createFileRoute("/designs/zine")({
     ],
     meta: [{ title: `${m.design_zine_name()} · ${m.app_name()}` }],
   }),
-  loader: () => loadPublicCourses(),
+  loader: async (opts) => {
+    const [handles] = await load(opts.context.queryClient, {
+      courses: swr(publicCoursesQuery, {}),
+    });
+    return handles;
+  },
 });
 
 function ZinePage() {
-  const data = Route.useLoaderData();
+  const courses = usePublicCourses(Route.useLoaderData().courses);
   const locale = Route.useRouteContext({ select: (context) => context.locale });
-  return <ZineView courses={data.courses} locale={locale} />;
+  return <ZineView courses={courses} locale={locale} />;
 }

@@ -17,7 +17,9 @@ async function loadAt(entry: string) {
 }
 
 test("route context carries the locale the page renders in", async () => {
-  const router = await loadAt("/");
+  // A page that reads nothing from Convex, so the test never dials a backend.
+  const router = await loadAt("/auth/login");
 
   expect(router.state.matches[0]?.context).toMatchObject({ locale: getLocale() });
+  expect(router.state.matches[0]?.context.queryClient).toBeDefined();
 });

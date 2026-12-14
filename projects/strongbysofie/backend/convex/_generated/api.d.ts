@@ -8,13 +8,43 @@
  * @module
  */
 
+import type * as adminAccess from "../adminAccess.js";
+import type * as admins from "../admins.js";
+import type * as auth from "../auth.js";
+import type * as authConvexToken from "../authConvexToken.js";
+import type * as authEmail from "../authEmail.js";
+import type * as authIdentity from "../authIdentity.js";
+import type * as courseValidators from "../courseValidators.js";
+import type * as courses from "../courses.js";
+import type * as emailSender from "../emailSender.js";
+import type * as http from "../http.js";
+import type * as i18n from "../i18n.js";
+import type * as profile from "../profile.js";
+import type * as profileBootstrap from "../profileBootstrap.js";
+import type * as seed from "../seed.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  adminAccess: typeof adminAccess;
+  admins: typeof admins;
+  auth: typeof auth;
+  authConvexToken: typeof authConvexToken;
+  authEmail: typeof authEmail;
+  authIdentity: typeof authIdentity;
+  courseValidators: typeof courseValidators;
+  courses: typeof courses;
+  emailSender: typeof emailSender;
+  http: typeof http;
+  i18n: typeof i18n;
+  profile: typeof profile;
+  profileBootstrap: typeof profileBootstrap;
+  seed: typeof seed;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
@@ -42,4 +72,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+};

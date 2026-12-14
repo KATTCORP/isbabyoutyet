@@ -78,7 +78,10 @@
         "src/start.ts!",
         "vite.config.ts!",
         "src/lib/build-env.ts!",
-        "src/test/stubJsdomWindow.ts!"
+        "src/test/stubJsdomWindow.ts!",
+        "src/test/renderWithRouter.tsx!",
+        "src/test/stubBetterAuthHost.ts!",
+        "src/test/stubQueryClient.ts!"
       ]
     },
     "projects/strongbysofie/backend": {

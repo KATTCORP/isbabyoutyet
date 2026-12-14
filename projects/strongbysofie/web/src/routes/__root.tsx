@@ -1,7 +1,10 @@
 /// <reference types="vite/client" />
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
+import { Toaster } from "@workspace/ui/components/sonner";
+import type { ConvexReactClient } from "convex/react";
 
+import type { AppQueryClient } from "@/lib/query-client";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
@@ -21,7 +24,14 @@ function ogLocale(locale: Locale) {
   }
 }
 
-export const Route = createRootRouteWithContext<{ locale: Locale }>()({
+/** What the router gives every route (`getRouter`). */
+export type RouterContext = {
+  convexClient: ConvexReactClient;
+  locale: Locale;
+  queryClient: AppQueryClient;
+};
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   // Synchronous, so no loader waits on it. Locale is ALS-scoped by
   // paraglideMiddleware + custom Accept-Language strategy.
   beforeLoad: () => ({ locale: getLocale() }),
@@ -62,6 +72,7 @@ function RootComponent() {
       </head>
       <body className="min-h-dvh antialiased">
         <Outlet />
+        <Toaster theme="dark" />
         <Scripts />
       </body>
     </html>

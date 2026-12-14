@@ -8,7 +8,10 @@ test("the local values satisfy the Convex env schema", () => {
 
 test("replaces missing and invalid values, keeps valid ones", () => {
   expect(localConvexEnvUpdates({})).toEqual({ ...LOCAL_DEV_CONVEX_ENV });
-  expect(localConvexEnvUpdates({ SITE_URL: "nope" })).toEqual({
+  expect(
+    localConvexEnvUpdates({ ...LOCAL_DEV_CONVEX_ENV, EMAIL_FROM: "nope", SITE_URL: "nope" }),
+  ).toEqual({
+    EMAIL_FROM: LOCAL_DEV_CONVEX_ENV.EMAIL_FROM,
     SITE_URL: LOCAL_DEV_CONVEX_ENV.SITE_URL,
   });
   expect(localConvexEnvUpdates({ ...LOCAL_DEV_CONVEX_ENV })).toEqual({});

@@ -24,16 +24,25 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
+    "@convex-dev/better-auth": "catalog:",
     "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
+    "@hookform/resolvers": "catalog:",
+    "@raf-query/react": "catalog:",
     "@strongbysofie/backend": "workspace:*",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@workspace/browser-support": "workspace:*",
+    "@workspace/convex-query": "workspace:*",
+    "@workspace/form-guard": "workspace:*",
     "@workspace/sentry": "workspace:*",
     "@workspace/ui": "workspace:*",
+    "better-auth": "catalog:",
+    "convex": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
+    "sonner": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

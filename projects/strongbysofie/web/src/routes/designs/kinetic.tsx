@@ -1,8 +1,9 @@
+import { load, swr } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import kineticCss from "@/components/designs/kinetic/kinetic.css?url";
 import { KineticView } from "@/components/designs/kinetic/kinetic-view";
-import { loadPublicCourses } from "@/lib/public-courses";
+import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/designs/kinetic")({
@@ -20,12 +21,17 @@ export const Route = createFileRoute("/designs/kinetic")({
     ],
     meta: [{ title: m.design_kinetic_meta_title() }],
   }),
-  loader: () => loadPublicCourses(),
+  loader: async (opts) => {
+    const [handles] = await load(opts.context.queryClient, {
+      courses: swr(publicCoursesQuery, {}),
+    });
+    return handles;
+  },
 });
 
 function KineticDesign() {
-  const data = Route.useLoaderData();
+  const courses = usePublicCourses(Route.useLoaderData().courses);
   // Subscribing to the context locale re-renders on an in-place language switch.
   const locale = Route.useRouteContext({ select: (context) => context.locale });
-  return <KineticView courses={data.courses} locale={locale} />;
+  return <KineticView courses={courses} locale={locale} />;
 }

@@ -1,8 +1,15 @@
 import type { ConvexEnvInput } from "./env";
 import { convexEnvSchema } from "./env";
 
-/** Values for a local anonymous Convex backend. VERCEL_ENV stays unset. */
+/**
+ * Placeholder values for a local anonymous Convex backend. Local backends log
+ * email instead of sending it, so the Resend key is never used. VERCEL_ENV
+ * stays unset.
+ */
 export const LOCAL_DEV_CONVEX_ENV = {
+  BETTER_AUTH_SECRET: "localhost",
+  EMAIL_FROM: "noreply@example.com",
+  RESEND_API_KEY: "placeholder",
   SITE_URL: "http://localhost:3004",
 } as const satisfies Omit<ConvexEnvInput, "VERCEL_ENV">;
 

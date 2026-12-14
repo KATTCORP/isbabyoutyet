@@ -53,7 +53,7 @@ describe("ensureLocalConvexEnv", () => {
 
   it.effect("replaces an invalid value", () =>
     Effect.gen(function* () {
-      const convex = convexWithEnv({ SITE_URL: "not-a-url" });
+      const convex = convexWithEnv({ ...LOCAL_DEV_CONVEX_ENV, SITE_URL: "not-a-url" });
 
       yield* ensureLocalConvexEnv.pipe(Effect.provide(convex.layer));
 

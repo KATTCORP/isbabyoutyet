@@ -1,0 +1,122 @@
+/**
+ * What makes a course valid, shared by the Convex mutations (which enforce
+ * it) and the admin form (which checks it before saving).
+ */
+import type { CourseKind, PublicCourse, PublicCourseStatus, Weekday } from "./courses";
+
+/** Every course status. Drafts are only seen by admins. */
+export type CourseStatus = "draft" | PublicCourseStatus;
+
+export const COURSE_STATUSES = [
+  "draft",
+  "open",
+  "full",
+  "closed",
+] as const satisfies ReadonlyArray<CourseStatus>;
+
+export const COURSE_KINDS = [
+  "mammatraning",
+  "tjejtraning",
+] as const satisfies ReadonlyArray<CourseKind>;
+
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const satisfies ReadonlyArray<Weekday>;
+
+/** What an admin edits: a public course without its id, and any status. */
+export type CourseFields = Omit<PublicCourse, "id" | "status"> & { readonly status: CourseStatus };
+
+/** Lowercase words joined by single dashes, e.g. `mammatraning-var-2027`. */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** 24-hour `HH:MM`. */
+export const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar date written `YYYY-MM-DD`. */
+export function isIsoDate(value: string) {
+  if (!DATE_PATTERN.test(value)) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/** Why a course can't be saved. The admin form shows each as a message. */
+export const COURSE_PROBLEMS = [
+  "PRICE_DUPLICATE",
+  "PRICE_INVALID",
+  "PRICES_EMPTY",
+  "SESSION_ID_DUPLICATE",
+  "SESSION_TIME_INVALID",
+  "SESSIONS_EMPTY",
+  "SLUG_INVALID",
+  "SLUG_TAKEN",
+  "START_DATE_INVALID",
+  "TEXT_MISSING",
+  "VENUE_MISSING",
+  "WEEKS_INVALID",
+] as const;
+
+export type CourseProblem = (typeof COURSE_PROBLEMS)[number];
+
+function isPositiveInteger(value: number) {
+  return Number.isInteger(value) && value > 0;
+}
+
+function hasDuplicates<T>(values: ReadonlyArray<T>) {
+  return new Set(values).size !== values.length;
+}
+
+/**
+ * Every problem with `course`, in a stable order; empty when it can be saved.
+ * Slug uniqueness needs the database, so callers add `SLUG_TAKEN` themselves.
+ */
+export function courseProblems(course: CourseFields): ReadonlyArray<CourseProblem> {
+  const problems = new Set<CourseProblem>();
+  if (!SLUG_PATTERN.test(course.slug)) {
+    problems.add("SLUG_INVALID");
+  }
+  const texts = [course.title.sv, course.title.en, course.summary.sv, course.summary.en];
+  if (texts.some((text) => text.trim().length === 0)) {
+    problems.add("TEXT_MISSING");
+  }
+  if (!isIsoDate(course.startDate)) {
+    problems.add("START_DATE_INVALID");
+  }
+  if (!isPositiveInteger(course.weeks)) {
+    problems.add("WEEKS_INVALID");
+  }
+  const venue = [course.venue.name, course.venue.address, course.venue.city];
+  if (venue.some((part) => part.trim().length === 0)) {
+    problems.add("VENUE_MISSING");
+  }
+  if (course.sessions.length === 0) {
+    problems.add("SESSIONS_EMPTY");
+  }
+  for (const session of course.sessions) {
+    const timesValid = TIME_PATTERN.test(session.startTime) && TIME_PATTERN.test(session.endTime);
+    if (!timesValid || session.startTime >= session.endTime) {
+      problems.add("SESSION_TIME_INVALID");
+    }
+  }
+  const sessionIds = course.sessions.map((session) => session.id);
+  if (sessionIds.some((id) => id.trim().length === 0) || hasDuplicates(sessionIds)) {
+    problems.add("SESSION_ID_DUPLICATE");
+  }
+  if (course.prices.length === 0) {
+    problems.add("PRICES_EMPTY");
+  }
+  for (const price of course.prices) {
+    if (
+      !isPositiveInteger(price.sessionsPerWeek) ||
+      !Number.isInteger(price.amountSek) ||
+      price.amountSek < 0
+    ) {
+      problems.add("PRICE_INVALID");
+    }
+  }
+  if (hasDuplicates(course.prices.map((price) => price.sessionsPerWeek))) {
+    problems.add("PRICE_DUPLICATE");
+  }
+  return [...problems];
+}

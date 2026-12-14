@@ -10,7 +10,10 @@ import { deployVercel, webEnvFile } from "./deployVercel";
 const CONVEX_URL = "https://happy-otter-123.eu-west-1.convex.cloud";
 
 const productionEnv = {
+  BETTER_AUTH_SECRET: "auth-secret-value",
   CONVEX_DEPLOY_KEY: "prod:happy-otter-123|deploy-key-value",
+  EMAIL_FROM: "hello@example.com",
+  RESEND_API_KEY: "resend-secret-value",
   VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
@@ -195,19 +198,21 @@ describe("deployVercel", () => {
     }),
   );
 
-  it.effect.each(["CONVEX_DEPLOY_KEY"])("fails before deploying when %s is missing", (missing) =>
-    Effect.gen(function* () {
-      const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
-      const env = Object.fromEntries(
-        Object.entries(productionEnv).filter(([name]) => name !== missing),
-      );
-      const deploy = deployWith({ convex, env });
+  it.effect.each(["CONVEX_DEPLOY_KEY", "BETTER_AUTH_SECRET", "EMAIL_FROM", "RESEND_API_KEY"])(
+    "fails before deploying when %s is missing",
+    (missing) =>
+      Effect.gen(function* () {
+        const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
+        const env = Object.fromEntries(
+          Object.entries(productionEnv).filter(([name]) => name !== missing),
+        );
+        const deploy = deployWith({ convex, env });
 
-      const result = yield* Effect.result(deploy.run);
+        const result = yield* Effect.result(deploy.run);
 
-      expect(Result.isFailure(result)).toBe(true);
-      expect(convex.calls).toStrictEqual([]);
-      expect(deploy.written.size).toBe(0);
-    }),
+        expect(Result.isFailure(result)).toBe(true);
+        expect(convex.calls).toStrictEqual([]);
+        expect(deploy.written.size).toBe(0);
+      }),
   );
 });

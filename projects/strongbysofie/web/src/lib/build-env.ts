@@ -4,7 +4,7 @@
  * missing or malformed variable fails at the start of the build and names it,
  * instead of shipping a site that breaks at runtime.
  *
- * On Vercel, `VITE_CONVEX_URL` and `VITE_SITE_URL` come from
+ * On Vercel, `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL` and `VITE_SITE_URL` come from
  * `.env.production.local`, which the backend's `deploy:vercel` writes before
  * the web build. The Sentry variables are set on the Vercel project.
  *
@@ -15,6 +15,8 @@ import { z } from "zod";
 const buildEnvSchema = z.object({
   /** Uploads source maps to Sentry. */
   SENTRY_AUTH_TOKEN: z.string().min(1),
+  /** The Convex deployment's HTTP actions, which `/api/auth/*` proxies to. */
+  VITE_CONVEX_SITE_URL: z.url(),
   /** The Convex deployment the site talks to. */
   VITE_CONVEX_URL: z.url(),
   /** The `personal-strongbysofie` Sentry project's DSN. */

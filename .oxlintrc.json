@@ -631,7 +631,8 @@
       "files": [
         "**/scripts/**",
         "packages/scripts/src/**",
-        "projects/isbabyoutyet/backend/convex/**"
+        "projects/isbabyoutyet/backend/convex/**",
+        "projects/strongbysofie/backend/convex/**"
       ],
       "rules": {
         "no-console": "off"
