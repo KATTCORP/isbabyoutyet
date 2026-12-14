@@ -215,6 +215,7 @@
   "auth_meta_reset_password": "New password",
   "auth_login_title": "Log in",
   "auth_login_description": "Welcome back! Log in with your email and password.",
+  "auth_demo_login_hint": "🧪 Test mode: the demo admin {email} is filled in. Only locally and on previews, never on the live site.",
   "auth_signup_title": "Create account",
   "auth_signup_description": "Fill in your details and we'll set up your account.",
   "auth_forgot_title": "Forgot your password?",

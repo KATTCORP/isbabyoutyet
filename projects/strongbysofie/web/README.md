@@ -38,6 +38,10 @@ password reset.
 
 - `/auth/login`, `/auth/signup`, `/auth/forgot-password`,
   `/auth/reset-password`. Nothing public links to sign-up or login.
+  Where `hasDemoLogin` ([`src/lib/has-demo-login.ts`](src/lib/has-demo-login.ts):
+  `vite dev`, or `VITE_HAS_DEMO_LOGIN=true` on previews) is on, `/auth/login`
+  starts filled in with the demo admin (see
+  [the project README](../README.md#demo-login)).
 - `/admin` ([`src/routes/admin/route.tsx`](src/routes/admin/route.tsx)) is
   guarded in its loader: signed out → `/auth/login?redirect=…`; signed in
   without `isAdmin` → a friendly "not an admin" page. Admins list, create,

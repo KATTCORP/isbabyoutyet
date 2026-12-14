@@ -10,16 +10,16 @@ Before writing Convex code, read
 `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` (this backend
 doesn't install its own copy; `aiFiles` is off in `convex.json`).
 
-| Path                                                                                                 | What                                                                                                                  |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                    |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts) | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                         |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)             | `requireAdmin` / `isAdminCaller`, and `admins:setAdmin` for the CLI                                                   |
-| [`convex/courses.ts`](convex/courses.ts)                                                             | `courses.listPublic`, `courses.getPublicBySlug` and the admin course functions                                        |
-| [`convex/seed.ts`](convex/seed.ts)                                                                   | `seed:seedPlaceholderCourses`                                                                                         |
-| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app |
-| [`scripts/`](scripts/)                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                          |
+| Path                                                                                                 | What                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [`convex/auth.ts`](convex/auth.ts)                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                     |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                 |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts) | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                          |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)             | `requireAdmin` / `isAdminCaller`, and `admins:setAdmin` for the CLI                                                    |
+| [`convex/courses.ts`](convex/courses.ts)                                                             | `courses.listPublic`, `courses.getPublicBySlug` and the admin course functions                                         |
+| [`convex/seed.ts`](convex/seed.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)               | `seed:seedPlaceholderCourses`, `seed:seedDemoAdmin` and the demo admin's login (`DEMO_ADMIN`), local and previews only |
+| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app  |
+| [`scripts/`](scripts/)                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                           |
 
 ## Courses
 
@@ -65,6 +65,17 @@ admin, have them sign up (or sign in) once at `/auth/signup`, then either:
   (add `--prod`, or `--preview-name <branch>`, for a deployed backend; locally
   prefix `CONVEX_AGENT_MODE=anonymous`).
 
+### Demo admin
+
+Local and preview backends also have a demo admin, `DEMO_ADMIN` in
+[`seedCredentials.ts`](src/seedCredentials.ts): `test@example.com` /
+`password`. `seed:seedDemoAdmin` signs it up through Better Auth if the email
+is free, makes its profile if it has none and sets `isAdmin`, so it is safe
+to run again (a changed password is kept). `pnpm setup-dev` and `pnpm seed`
+run it locally (`pnpm seed:demo-admin` alone), and `configureVercel.ts` runs
+it on previews only. Production never gets it. The web login form fills it
+in where `VITE_HAS_DEMO_LOGIN` is `true` (see [Deploy](#deploy-vercel)).
+
 `requireAdmin` ([`adminAccess.ts`](convex/adminAccess.ts)) gates every admin
 mutation. Sign-up is open but nothing public links to it; participants may
 get accounts later.
@@ -76,8 +87,9 @@ app) runs an anonymous local Convex backend on ports **3230** (API) and
 **3231** (HTTP actions). State lives in `.convex/` here. The first run calls
 `pnpm setup-dev`, which provisions the backend, sets the local env
 ([`ensureLocalEnv.ts`](scripts/ensureLocalEnv.ts), placeholders in
-[`localDevEnv.ts`](src/localDevEnv.ts)) and seeds the placeholder courses;
-every later `pnpm dev` fills in anything missing from the env.
+[`localDevEnv.ts`](src/localDevEnv.ts)) and seeds the placeholder courses
+and the [demo admin](#demo-admin) (`pnpm seed` runs both again); every later
+`pnpm dev` fills in anything missing from the env.
 
 - Local backends never send email. The password-reset email is logged in the
   `pnpm dev` output (`email.skipped_local_delivery`), with the reset link on
@@ -92,12 +104,14 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 - [`deployVercel.ts`](scripts/deployVercel.ts) pushes the functions
   (production, or the branch's preview backend with `--preview-name
   <branch>`, recreated only when the new schema rejects stored documents) and
-  writes the web build's `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL` and
-  `VITE_SITE_URL`.
+  writes the web build's `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`,
+  `VITE_SITE_URL` and `VITE_HAS_DEMO_LOGIN` (`true` on a preview, `false` on
+  production and in the merge queue).
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
   `RESEND_API_KEY` from the Vercel project, plus `SITE_URL` and `VERCEL_ENV`
-  from the deployment. On previews it then seeds the placeholder courses.
+  from the deployment. On previews it then seeds the placeholder courses and the
+  [demo admin](#demo-admin).
 - Every variable in [`vercelEnv.ts`](scripts/vercelEnv.ts) is required: a
   missing one fails `deploy:vercel` before anything is pushed.
 - Preview backends send real email through Resend, with `[Preview]` in the

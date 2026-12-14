@@ -215,6 +215,7 @@
   "auth_meta_reset_password": "Nytt lösenord",
   "auth_login_title": "Logga in",
   "auth_login_description": "Välkommen tillbaka! Logga in med din e-post och ditt lösenord.",
+  "auth_demo_login_hint": "🧪 Testläge: demo-admin {email} är redan ifylld. Finns bara lokalt och på förhandsversioner, aldrig på riktiga sidan.",
   "auth_signup_title": "Skapa konto",
   "auth_signup_description": "Fyll i dina uppgifter så skapar vi ditt konto.",
   "auth_forgot_title": "Glömt lösenordet?",

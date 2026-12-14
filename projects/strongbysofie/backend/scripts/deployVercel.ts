@@ -21,7 +21,10 @@
  *    branch's backend if it is missing and keeps its data otherwise. Only if
  *    the push is rejected because stored documents don't fit the new schema
  *    is the preview recreated (`--preview-create`, a wipe).
- * 3. The URL goes to `web/.env.production.local`, which `vite build` loads.
+ * 3. The URL goes to `web/.env.production.local`, which `vite build` loads,
+ *    with `VITE_HAS_DEMO_LOGIN`: `true` on a preview (whose backend
+ *    `configure:vercel` seeds with the demo admin, so the login form fills it
+ *    in), `false` on production and in the merge queue.
  *    Turbo hashes a task's files before its dependencies run, so the web
  *    build must never be restored from cache: `build:vercel` is uncached.
  *    Every deployment, production included, is reached on its own
@@ -74,6 +77,7 @@ function deployPreview(previewName: string) {
 
 const writeWebEnv = Effect.fn("writeWebEnv")(function* (opts: {
   convexUrl: string;
+  hasDemoLogin: boolean;
   siteUrl: string;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -84,6 +88,8 @@ const writeWebEnv = Effect.fn("writeWebEnv")(function* (opts: {
       // are served from `.convex.site`.
       VITE_CONVEX_SITE_URL: opts.convexUrl.replace(".convex.cloud", ".convex.site"),
       VITE_CONVEX_URL: opts.convexUrl,
+      // Only previews seed the demo admin (`configureVercel.ts`).
+      VITE_HAS_DEMO_LOGIN: String(opts.hasDemoLogin),
       VITE_SITE_URL: opts.siteUrl,
     })
       .map(([name, value]) => `${name}=${value}\n`)
@@ -111,7 +117,11 @@ export const deployVercel = Effect.gen(function* () {
     }),
   );
 
-  yield* writeWebEnv({ convexUrl, siteUrl: deployment.siteUrl });
+  yield* writeWebEnv({
+    convexUrl,
+    hasDemoLogin: plan.kind === "preview",
+    siteUrl: deployment.siteUrl,
+  });
 });
 
 const isCli = process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename;

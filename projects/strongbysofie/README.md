@@ -15,6 +15,17 @@ From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
 on ports 3230/3231.
 
+## Demo login
+
+Local and preview backends seed one admin, `test@example.com` / `password`
+("Demo Admin", [`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts)).
+There, `/auth/login` starts filled in with it and says so; sign in and go to
+`/admin`. Production never has it: its backend isn't seeded and its build
+gets `VITE_HAS_DEMO_LOGIN=false`, so the form starts empty.
+
+`pnpm --filter @strongbysofie/backend seed` re-seeds (idempotent: it also
+makes the account an admin again). `pnpm reset-dev` wipes the local backend.
+
 ## Domain language
 
 - **Course:** a round of training (about six weeks) on one or more weekdays,
@@ -50,4 +61,4 @@ pushes or bundles anything, and names it:
 | `CONVEX_DEPLOY_KEY` (prod key / preview key) | Vercel, Production / Preview | `backend/scripts/vercelEnv.ts` |
 | `BETTER_AUTH_SECRET`, `EMAIL_FROM`, `RESEND_API_KEY` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
-| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL` | written by `deploy:vercel` | `web/src/lib/build-env.ts` |
+| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |

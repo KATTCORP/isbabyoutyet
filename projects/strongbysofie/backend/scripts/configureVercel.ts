@@ -4,8 +4,10 @@
  * backend, while the web app builds. It sets the runtime environment
  * variables in one `convex env set` (stdin, so secrets never reach argv or
  * the build log), then, on previews only, seeds the placeholder courses into
- * an empty `courses` table. Every step is idempotent, so each deploy runs
- * all of them. Production is never seeded: Sofie enters real courses there.
+ * an empty `courses` table and the demo admin (test@example.com / password,
+ * which the preview's login form fills in). Every step is idempotent, so
+ * each deploy runs all of them. Production is never seeded: Sofie enters
+ * real courses there, and a known password must never open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
  * Is Baby Out Yet?'s version also runs migrations; add that step here with
@@ -33,6 +35,20 @@ const seedPlaceholderCourses = Effect.gen(function* () {
   );
 });
 
+/** `seed:seedDemoAdmin`, which creates the demo admin once and keeps it an admin. */
+const seedDemoAdmin = Effect.gen(function* () {
+  const seeded = yield* runFunction({
+    args: {},
+    functionName: "seed:seedDemoAdmin",
+    returns: Schema.Struct({ created: Schema.Boolean, email: Schema.String }),
+  });
+  yield* Console.log(
+    seeded.created
+      ? `Created the demo admin ${seeded.email}`
+      : `Demo admin ${seeded.email} already exists — made sure it is an admin`,
+  );
+});
+
 export const configureVercel = Effect.gen(function* () {
   const deployment = yield* vercelDeployment;
   const plan = deployment.plan;
@@ -49,6 +65,7 @@ export const configureVercel = Effect.gen(function* () {
     });
     if (deployment.isPreview) {
       yield* seedPlaceholderCourses;
+      yield* seedDemoAdmin;
     }
   }).pipe(
     Effect.provideService(

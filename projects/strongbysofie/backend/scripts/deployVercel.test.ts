@@ -78,7 +78,7 @@ function deployFlags(convex: ReturnType<typeof fakeConvex>) {
 }
 
 describe("deployVercel", () => {
-  it.effect("production: deploys and hands the URLs to the web build", () =>
+  it.effect("production: deploys and hands the URLs to the web build, without the demo login", () =>
     Effect.gen(function* () {
       const convex = fakeConvex(() => Effect.succeed(`${CONVEX_URL}\n`));
       const deploy = deployWith({ convex, env: productionEnv });
@@ -94,6 +94,7 @@ describe("deployVercel", () => {
             [
               "VITE_CONVEX_SITE_URL=https://happy-otter-123.eu-west-1.convex.site",
               `VITE_CONVEX_URL=${CONVEX_URL}`,
+              "VITE_HAS_DEMO_LOGIN=false",
               "VITE_SITE_URL=https://strongbysofie.katt.dev",
               "",
             ].join("\n"),
@@ -128,6 +129,17 @@ describe("deployVercel", () => {
       expect(deploy.written.get(webEnvFile)).toContain(
         "VITE_SITE_URL=https://strongbysofie-git-feat-demo.vercel.app\n",
       );
+    }),
+  );
+
+  it.effect("preview: turns on the demo login its seeded backend has", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex(() => Effect.succeed(`${CONVEX_URL}\n`));
+      const deploy = deployWith({ convex, env: previewEnv });
+
+      yield* deploy.run;
+
+      expect(deploy.written.get(webEnvFile)).toContain("VITE_HAS_DEMO_LOGIN=true\n");
     }),
   );
 
@@ -195,6 +207,7 @@ describe("deployVercel", () => {
       expect(deploy.written.get(webEnvFile)).toContain(
         `VITE_CONVEX_URL=${MERGE_QUEUE_PLACEHOLDER_CONVEX_URL}\n`,
       );
+      expect(deploy.written.get(webEnvFile)).toContain("VITE_HAS_DEMO_LOGIN=false\n");
     }),
   );
 
