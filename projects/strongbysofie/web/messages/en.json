@@ -1,0 +1,13 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Strong by Sofie",
+  "site_summary": "Muay thai-based postnatal and women's training in Malmö, with Sofie.",
+  "hero_kicker": "Muay thai · Malmö",
+  "hero_title": "Stronger together",
+  "hero_body": "Postnatal and women's training built on the basics of muay thai, with strength, conditioning and mobility. Soon you can book your spot right here! 💕",
+  "locale_sv": "Svenska",
+  "locale_en": "English",
+  "switch_language_to": "Switch language to {language}",
+  "not_found_title": "Page not found",
+  "not_found_home": "Back to the home page"
+}

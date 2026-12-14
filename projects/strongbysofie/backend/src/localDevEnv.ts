@@ -1,0 +1,27 @@
+import type { ConvexEnvInput } from "./env";
+import { convexEnvSchema } from "./env";
+
+/** Values for a local anonymous Convex backend. VERCEL_ENV stays unset. */
+export const LOCAL_DEV_CONVEX_ENV = {
+  SITE_URL: "http://localhost:3004",
+} as const satisfies Omit<ConvexEnvInput, "VERCEL_ENV">;
+
+type LocalDevEnvKey = keyof typeof LOCAL_DEV_CONVEX_ENV;
+
+const LOCAL_DEV_ENV_KEYS = Object.keys(LOCAL_DEV_CONVEX_ENV).filter(
+  (key): key is LocalDevEnvKey => key in LOCAL_DEV_CONVEX_ENV,
+);
+
+function localFieldNeedsSet(key: LocalDevEnvKey, existing: string | undefined) {
+  return !convexEnvSchema.safeParse({ ...LOCAL_DEV_CONVEX_ENV, [key]: existing }).success;
+}
+
+/** The local values that are missing or invalid in `existing`; valid values are kept. */
+export function localConvexEnvUpdates(existing: Readonly<Record<string, string | undefined>>) {
+  return Object.fromEntries(
+    LOCAL_DEV_ENV_KEYS.filter((key) => localFieldNeedsSet(key, existing[key])).map((key) => [
+      key,
+      LOCAL_DEV_CONVEX_ENV[key],
+    ]),
+  );
+}

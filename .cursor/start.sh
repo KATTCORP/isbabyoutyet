@@ -55,8 +55,11 @@ wait_for convex http://127.0.0.1:3210/version || status=1
 start_session web projects/isbabyoutyet/web "pnpm dev"
 start_session sous projects/sous-vide-guide/web "pnpm dev"
 start_session marvetta projects/marvetta/web "pnpm dev"
+start_session sofie-convex projects/strongbysofie/backend "pnpm dev"
+start_session sofie projects/strongbysofie/web "pnpm dev"
 wait_for web http://localhost:3000 || status=1
 wait_for sous http://localhost:3002 || status=1
 wait_for marvetta http://localhost:3003 || status=1
+wait_for sofie http://localhost:3004 || status=1
 
 exit "$status"

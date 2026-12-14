@@ -617,7 +617,10 @@
     },
     {
       // Process env validators, not schema/RPC — absence is "unset in this deploy".
-      "files": ["projects/isbabyoutyet/backend/convex/convex.config.ts"],
+      "files": [
+        "projects/isbabyoutyet/backend/convex/convex.config.ts",
+        "projects/strongbysofie/backend/convex/convex.config.ts"
+      ],
       "rules": {
         "workspace/no-undocumented-optional": "off"
       }
@@ -640,7 +643,8 @@
       "files": [
         "packages/convex-cli/src/**",
         "packages/scripts/src/**",
-        "projects/isbabyoutyet/backend/scripts/**"
+        "projects/isbabyoutyet/backend/scripts/**",
+        "projects/strongbysofie/backend/scripts/**"
       ],
       "rules": {
         "anti-slop-effect/no-manual-effect-error-tag": "error",

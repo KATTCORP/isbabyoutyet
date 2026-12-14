@@ -18,6 +18,8 @@ export default defineConfig({
       "projects/isbabyoutyet/backend",
       "projects/sous-vide-guide/web",
       "projects/marvetta/web",
+      "projects/strongbysofie/backend",
+      "projects/strongbysofie/web",
       "packages/runtime",
       "packages/sentry",
       "packages/scripts",

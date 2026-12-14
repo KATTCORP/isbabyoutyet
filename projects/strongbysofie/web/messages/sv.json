@@ -1,0 +1,13 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Strong by Sofie",
+  "site_summary": "Mammaträning och tjejträning baserad på thaiboxning i Malmö, med Sofie.",
+  "hero_kicker": "Thaiboxning · Malmö",
+  "hero_title": "Starkare tillsammans",
+  "hero_body": "Mammaträning och tjejträning som bygger på grunderna i thaiboxning, med styrka, kondition och rörlighet. Snart kan du boka din plats här! 💕",
+  "locale_sv": "Svenska",
+  "locale_en": "English",
+  "switch_language_to": "Byt språk till {language}",
+  "not_found_title": "Sidan finns inte",
+  "not_found_home": "Till startsidan"
+}

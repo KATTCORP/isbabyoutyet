@@ -1,0 +1,80 @@
+@import "@workspace/ui/globals.css";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow/700.css";
+@import "@fontsource/barlow-condensed/700-italic.css";
+@import "@fontsource/barlow-condensed/800-italic.css";
+@import "@fontsource/barlow-condensed/900-italic.css";
+
+/*
+  Strong by Sofie is dark-only: ink and plum like her Instagram, with a blush
+  accent (her 💕) and gold (her 💛). One palette, so no `.dark` block.
+*/
+:root {
+  color-scheme: dark;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue Condensed", sans-serif;
+  --font-sans: "Barlow", "Helvetica Neue", Arial, sans-serif;
+
+  --ink: oklch(0.17 0.025 340);
+  --plum: oklch(0.32 0.09 345);
+  --blush: oklch(0.74 0.16 5);
+  --gold: oklch(0.84 0.14 85);
+  --bone: oklch(0.96 0.012 60);
+
+  --background: var(--ink);
+  --foreground: var(--bone);
+  --card: oklch(0.22 0.04 342);
+  --card-foreground: var(--bone);
+  --popover: oklch(0.22 0.04 342);
+  --popover-foreground: var(--bone);
+  --primary: var(--blush);
+  --primary-foreground: var(--ink);
+  --secondary: var(--plum);
+  --secondary-foreground: var(--bone);
+  --muted: oklch(0.26 0.04 342);
+  --muted-foreground: oklch(0.78 0.02 350);
+  --accent: var(--gold);
+  --accent-foreground: var(--ink);
+  --destructive: oklch(0.62 0.21 25);
+  --border: oklch(0.34 0.05 345);
+  --input: oklch(0.34 0.05 345);
+  --ring: var(--blush);
+  --radius: 0.5rem;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+/*
+  Smooths in-page `#anchor` jumps. Scoped to `.smooth-scroll`, which
+  `useSmoothScrollAfterMount` adds after the first mount, so a `#hash` load
+  snaps instead of animating down.
+*/
+html.smooth-scroll {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.smooth-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  font-family: var(--font-sans);
+  color: var(--foreground);
+  background: var(--background);
+}
+
+/* Her reel captions: heavy, italic, condensed caps. */
+.font-display {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
