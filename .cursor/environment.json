@@ -5,6 +5,7 @@
   "ports": [
     { "name": "isbabyoutyet-web", "port": 3000 },
     { "name": "sous-vide-guide-web", "port": 3002 },
+    { "name": "marvetta-web", "port": 3003 },
     { "name": "convex-api", "port": 3210 },
     { "name": "convex-site", "port": 3211 }
   ]

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Marvetta",
+  "meta_title": "Marvetta · Booking pages for independent coaches",
+  "meta_description": "Launch a branded studio page in minutes. Your clients book classes, courses and personal training, and pay with Swish or card in under 30 seconds. Coming soon.",
+  "coming_soon": "Coming soon",
+  "pitch": "Booking pages for independent coaches.",
+  "intro": "Launch a branded studio page in minutes. Your clients book and pay in under 30 seconds.",
+  "point_studio_title": "Your own studio page",
+  "point_studio_body": "A branded booking page with your name, your look and your schedule, live in minutes.",
+  "point_payments_title": "Book and pay in 30 seconds",
+  "point_payments_body": "Clients pick a time and pay with Swish or card in under 30 seconds.",
+  "point_offerings_title": "Classes, courses and PT",
+  "point_offerings_body": "Group classes, multi-week courses and personal training, all from one page.",
+  "contact_prompt": "Questions, or want to hear when we launch?",
+  "contact_cta": "Email us",
+  "footer_copyright": "© KATTCORP AB",
+  "language": "Language",
+  "locale_en_gb": "English",
+  "locale_sv": "Svenska",
+  "not_found_title": "Page not found",
+  "not_found_back": "Back to the start page"
+}

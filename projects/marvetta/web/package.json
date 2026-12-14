@@ -1,0 +1,51 @@
+{
+  "name": "@marvetta/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "lsof -ti:3003 | xargs kill -9 2>/dev/null || true && pnpm i18n:compile",
+    "dev": "vite dev --port 3003",
+    "build": "vite build",
+    "preview": "vite preview --port 3003",
+    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy cookie custom-acceptLanguage baseLocale --output-structure message-modules --emit-ts-declarations --silent",
+    "pretypecheck": "pnpm i18n:compile",
+    "test": "vitest run",
+    "pretest:coverage": "pnpm i18n:compile",
+    "test:coverage": "vitest run --coverage",
+    "lint": "oxlint",
+    "lint-fix": "oxlint --fix",
+    "format": "oxfmt && oxlint --fix",
+    "typecheck": "tsc --noEmit",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@fontsource-variable/source-sans-3": "^5.2.9",
+    "@fontsource-variable/source-serif-4": "^5.2.9",
+    "@tanstack/react-router": "catalog:",
+    "@tanstack/react-start": "catalog:",
+    "@workspace/browser-support": "workspace:*",
+    "@workspace/sentry": "workspace:*",
+    "@workspace/ui": "workspace:*",
+    "next-themes": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "^2.24.1",
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "^6.0.5",
+    "jsdom": "catalog:",
+    "nitro": "latest",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.2.1",
+    "vitest": "catalog:"
+  }
+}
