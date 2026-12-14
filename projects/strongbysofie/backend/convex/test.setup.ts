@@ -1,0 +1,77 @@
+/// <reference types="vite/client" />
+import type { convexTest } from "convex-test";
+import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
+import { createAuth } from "./auth";
+
+/**
+ * Imports eagerly while the test file loads, then hands convex-test the lazy
+ * loaders it expects. Lazy globs made the first convex-test call in each file
+ * import every module inside the test body, which could exceed the test
+ * timeout when CI runs every workspace's suite in parallel.
+ */
+function preloaded<TModule>(eager: Record<string, TModule>) {
+  return Object.fromEntries(
+    Object.entries(eager).map(([path, module]) => [path, () => Promise.resolve(module)]),
+  );
+}
+
+/**
+ * All Convex function modules for convex-test.
+ * Matches files with a single extension ending in `s` (ts/js), which
+ * excludes *.test.ts and *.d.ts files.
+ */
+export const modules = preloaded(
+  import.meta.glob(
+    [
+      "./**/*.{js,ts}",
+      "!./**/*.test.ts",
+      "!./**/*.d.ts",
+      "!./test.setup.ts",
+      "!./convex.config.ts",
+    ],
+    {
+      eager: true,
+    },
+  ),
+);
+
+/** Module glob for the Better Auth component, needed by every auth-backed test. */
+const betterAuthModules = preloaded(
+  import.meta.glob(
+    [
+      "../node_modules/@convex-dev/better-auth/dist/component/**/*.{js,ts}",
+      "!../node_modules/@convex-dev/better-auth/dist/component/**/*.test.ts",
+      "!../node_modules/@convex-dev/better-auth/dist/component/**/*.d.ts",
+      "!../node_modules/@convex-dev/better-auth/dist/component/testProfiles/**",
+    ],
+    { eager: true },
+  ),
+);
+
+type TestConvex = ReturnType<typeof convexTest>;
+type ComponentSchema = Parameters<TestConvex["registerComponent"]>[1];
+
+export function registerComponents(t: TestConvex) {
+  // SAFETY: Test fixture is a subset of the production type.
+  t.registerComponent("betterAuth", betterAuthSchema as ComponentSchema, betterAuthModules);
+}
+
+/**
+ * Signs a user up through Better Auth and returns the result (`user`,
+ * `token`, and the `convexToken` the plugin adds).
+ */
+export async function signUpTestUser(
+  t: TestConvex,
+  opts: { email: string; headers: HeadersInit | null; name: string },
+) {
+  return await t.run(async (ctx) => {
+    const auth = createAuth(ctx);
+    return await auth.api.signUpEmail({
+      body: { email: opts.email, name: opts.name, password: TEST_PASSWORD },
+      headers: opts.headers ?? undefined,
+    });
+  });
+}
+
+/** The password {@link signUpTestUser} gives every user. */
+export const TEST_PASSWORD = "password123";

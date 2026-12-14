@@ -1,0 +1,37 @@
+import { load, swr } from "@raf-query/react";
+import { createFileRoute } from "@tanstack/react-router";
+
+import kineticCss from "@/components/designs/kinetic/kinetic.css?url";
+import { KineticView } from "@/components/designs/kinetic/kinetic-view";
+import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
+import { m } from "@/paraglide/messages";
+
+export const Route = createFileRoute("/designs/kinetic")({
+  component: KineticDesign,
+  head: () => ({
+    links: [
+      { href: "https://fonts.googleapis.com", rel: "preconnect" },
+      { crossOrigin: "anonymous", href: "https://fonts.gstatic.com", rel: "preconnect" },
+      {
+        // A digital-clock face for the round timers.
+        href: "https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap",
+        rel: "stylesheet",
+      },
+      { href: kineticCss, rel: "stylesheet" },
+    ],
+    meta: [{ title: m.design_kinetic_meta_title() }],
+  }),
+  loader: async (opts) => {
+    const [handles] = await load(opts.context.queryClient, {
+      courses: swr(publicCoursesQuery, {}),
+    });
+    return handles;
+  },
+});
+
+function KineticDesign() {
+  const courses = usePublicCourses(Route.useLoaderData().courses);
+  // Subscribing to the context locale re-renders on an in-place language switch.
+  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  return <KineticView courses={courses} locale={locale} />;
+}

@@ -10,6 +10,7 @@ are changing; each links further down.
 | [`projects/isbabyoutyet/`](projects/isbabyoutyet/README.md) | **Is Baby Out Yet?** ([isbabyoutyet.com](https://isbabyoutyet.com)): web app, Convex backend, email templates |
 | [`projects/sous-vide-guide/`](projects/sous-vide-guide/README.md) | **Sous Vide Guide** ([sous-vide.katt.dev](https://sous-vide.katt.dev)): web app |
 | [`projects/marvetta/`](projects/marvetta/README.md) | **Marvetta** ([marvetta.com](https://marvetta.com)): coming-soon web app |
+| [`projects/strongbysofie/`](projects/strongbysofie/README.md) | **Strong by Sofie** ([strongbysofie.katt.dev](https://strongbysofie.katt.dev)): course site with Swish booking, Convex backend |
 | [`projects/`](projects/README.md) | Rules shared by every `projects/*/web` |
 | [`packages/`](packages/) | Shared libraries: `ui` (vendored shadcn), [`form-guard`](packages/form-guard/README.md), [`convex-cli`](packages/convex-cli/README.md), [`convex-query`](packages/convex-query/README.md), [`browser-support`](packages/browser-support/README.md), `runtime`, `scripts`, `oxlint-plugins` |
 | [`.agents/skills/`](.agents/skills/) | Agent skills (third-party ones are pinned in `skills-lock.json`) |
@@ -25,6 +26,7 @@ pnpm dev                              # every workspace
 pnpm dev-isbaby                       # Is Baby Out Yet? only
 pnpm dev-sous                         # Sous Vide Guide only
 pnpm dev-marvetta                     # Marvetta only
+pnpm dev-sofie                        # Strong by Sofie only
 pnpm checks                           # format, typecheck, changed tests, knip; run before calling work done
 pnpm clean                            # wipe caches and reinstall
 ```

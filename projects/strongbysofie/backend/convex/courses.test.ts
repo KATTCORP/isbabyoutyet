@@ -1,0 +1,237 @@
+import { convexTest } from "convex-test";
+import { ConvexError } from "convex/values";
+import { expect, test } from "vitest";
+import { PLACEHOLDER_COURSES } from "../src/courses";
+import type { FunctionArgs } from "convex/server";
+import { api, internal } from "./_generated/api";
+import type { CourseRejection } from "./courses";
+import schema from "./schema";
+import { modules, registerComponents, signUpTestUser } from "./test.setup";
+
+function setup() {
+  const t = convexTest(schema, modules);
+  registerComponents(t);
+  return t;
+}
+
+type TestConvex = ReturnType<typeof setup>;
+
+/** Signs a user up and, when `isAdmin`, flips the flag as one would in the dashboard. */
+async function signedInUser(t: TestConvex, opts: { email: string; isAdmin: boolean }) {
+  const signedUp = await signUpTestUser(t, { email: opts.email, headers: null, name: "User" });
+  if (opts.isAdmin) {
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", signedUp.user.id))
+        .unique();
+      if (!profile) {
+        throw new Error("expected a sign-up profile");
+      }
+      await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
+    });
+  }
+  return t.withIdentity({ subject: signedUp.user.id });
+}
+
+type CourseArgs = FunctionArgs<typeof api.courses.create>["course"];
+
+function fields(overrides: Partial<CourseArgs>): CourseArgs {
+  return {
+    kind: "tjejtraning",
+    prices: [{ amountSek: 1200, sessionsPerWeek: 1 }],
+    sessions: [{ endTime: "19:00", id: "wed", note: null, startTime: "18:00", weekday: 3 }],
+    slug: "tjejtraning-host-2027",
+    startDate: "2027-09-01",
+    status: "open",
+    summary: { en: "Pads and kicks.", sv: "Mittsar och sparkar." },
+    title: { en: "Women's muay thai", sv: "Tjejträning" },
+    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    weeks: 8,
+    ...overrides,
+  };
+}
+
+/** The `ConvexError` data a rejected call throws. */
+async function rejectionOf(call: Promise<unknown>) {
+  const rejected = await call.then(
+    () => null,
+    (error: Error) => error,
+  );
+  if (!(rejected instanceof ConvexError)) {
+    throw new Error(`expected a ConvexError, got ${String(rejected)}`);
+  }
+  // SAFETY: courses.ts throws only `CourseRejection` data from these calls.
+  return rejected.data as CourseRejection;
+}
+
+test("the public list shows open, full and closed courses by start date, never drafts or deleted ones", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const later = await admin.mutation(api.courses.create, {
+    course: fields({ slug: "later", startDate: "2027-10-01", status: "full" }),
+  });
+  await admin.mutation(api.courses.create, {
+    course: fields({ slug: "earlier", startDate: "2027-02-01", status: "closed" }),
+  });
+  await admin.mutation(api.courses.create, { course: fields({ slug: "draft", status: "draft" }) });
+  const removed = await admin.mutation(api.courses.create, { course: fields({ slug: "gone" }) });
+  await admin.mutation(api.courses.remove, { id: removed });
+
+  const listed = await t.query(api.courses.listPublic, {});
+
+  expect(listed.map((course) => [course.slug, course.status])).toEqual([
+    ["earlier", "closed"],
+    ["later", "full"],
+  ]);
+  expect(listed[1]).toEqual({
+    ...fields({ slug: "later", startDate: "2027-10-01" }),
+    id: later,
+    status: "full",
+  });
+});
+
+test("admins list every live course, drafts included", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  await admin.mutation(api.courses.create, { course: fields({ slug: "draft", status: "draft" }) });
+
+  const listed = await admin.query(api.courses.listAll, {});
+
+  expect(listed?.map((course) => course.status)).toEqual(["draft"]);
+});
+
+test("anonymous callers and non-admins get nothing from admin reads", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+  const participant = await signedInUser(t, { email: "deltagare@example.com", isAdmin: false });
+
+  expect(await admin.query(api.courses.get, { id: "not-an-id" })).toBeNull();
+  for (const caller of [t, participant]) {
+    expect(await caller.query(api.courses.listAll, {})).toBeNull();
+    expect(await caller.query(api.courses.get, { id })).toBeNull();
+  }
+});
+
+test("anonymous callers and non-admins can't change courses", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+  const participant = await signedInUser(t, { email: "deltagare@example.com", isAdmin: false });
+
+  await expect(t.mutation(api.courses.create, { course: fields({ slug: "x" }) })).rejects.toThrow(
+    "Not authenticated",
+  );
+  await expect(
+    participant.mutation(api.courses.create, { course: fields({ slug: "x" }) }),
+  ).rejects.toThrow("Not authorized");
+  await expect(
+    participant.mutation(api.courses.update, { id, patch: { weeks: 2 } }),
+  ).rejects.toThrow("Not authorized");
+  await expect(participant.mutation(api.courses.remove, { id })).rejects.toThrow("Not authorized");
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({ weeks: 8 });
+});
+
+test("an admin updates only the fields in the patch", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+
+  await admin.mutation(api.courses.update, {
+    id,
+    patch: { status: "full", title: { en: "Full", sv: "Fullt" } },
+  });
+
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({
+    ...fields({ status: "full", title: { en: "Full", sv: "Fullt" } }),
+    deletedAt: null,
+  });
+});
+
+test("a removed course is gone for admins too, and can't be changed", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+
+  await admin.mutation(api.courses.remove, { id });
+
+  expect(await admin.query(api.courses.get, { id })).toBeNull();
+  expect(await admin.query(api.courses.listAll, {})).toEqual([]);
+  expect(await rejectionOf(admin.mutation(api.courses.remove, { id }))).toEqual({
+    code: "COURSE_NOT_FOUND",
+  });
+  // The row is kept, marked deleted.
+  expect(await t.run(async (ctx) => await ctx.db.get("courses", id))).toMatchObject({
+    deletedAt: expect.any(Number),
+  });
+});
+
+test("slugs are unique among live courses", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const first = await admin.mutation(api.courses.create, { course: fields({ slug: "taken" }) });
+  const second = await admin.mutation(api.courses.create, { course: fields({ slug: "free" }) });
+
+  expect(
+    await rejectionOf(admin.mutation(api.courses.create, { course: fields({ slug: "taken" }) })),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["SLUG_TAKEN"] });
+  expect(
+    await rejectionOf(admin.mutation(api.courses.update, { id: second, patch: { slug: "taken" } })),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["SLUG_TAKEN"] });
+
+  // Saving a course under its own slug is fine, and a deleted course frees its slug.
+  await admin.mutation(api.courses.update, { id: first, patch: { slug: "taken", weeks: 7 } });
+  await admin.mutation(api.courses.remove, { id: first });
+  await admin.mutation(api.courses.update, { id: second, patch: { slug: "taken" } });
+});
+
+test("courses need sessions with HH:MM times and at least one price", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+
+  expect(
+    await rejectionOf(
+      admin.mutation(api.courses.create, {
+        course: fields({ prices: [], sessions: [], slug: "Not A Slug", startDate: "2027-02-30" }),
+      }),
+    ),
+  ).toEqual({
+    code: "COURSE_REJECTED",
+    problems: ["SLUG_INVALID", "START_DATE_INVALID", "SESSIONS_EMPTY", "PRICES_EMPTY"],
+  });
+  expect(
+    await rejectionOf(
+      admin.mutation(api.courses.create, {
+        course: fields({
+          sessions: [{ endTime: "7pm", id: "wed", note: null, startTime: "18:00", weekday: 3 }],
+        }),
+      }),
+    ),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["SESSION_TIME_INVALID"] });
+  expect(await admin.query(api.courses.listAll, {})).toEqual([]);
+});
+
+test("the placeholder seed fills an empty table once", async () => {
+  const t = setup();
+
+  expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({
+    inserted: PLACEHOLDER_COURSES.length,
+  });
+  expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({ inserted: 0 });
+
+  const listed = await t.query(api.courses.listPublic, {});
+  expect(listed.map((course) => course.slug).toSorted()).toEqual(
+    PLACEHOLDER_COURSES.map((course) => course.slug).toSorted(),
+  );
+});
+
+test("the seed leaves a table alone once Sofie has entered courses, even deleted ones", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+  await admin.mutation(api.courses.remove, { id });
+
+  expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({ inserted: 0 });
+  expect(await t.query(api.courses.listPublic, {})).toEqual([]);
+});

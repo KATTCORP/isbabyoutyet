@@ -1,0 +1,140 @@
+// @vitest-environment node
+import { describe, expect, it } from "@effect/vitest";
+import { fakeConvexCli } from "@workspace/convex-cli/testing";
+import dotenv from "dotenv";
+import { ConfigProvider, Effect, Layer, Result } from "effect";
+import { TestConsole } from "effect/testing";
+import { configureVercel } from "./configureVercel";
+
+const SECRETS = {
+  BETTER_AUTH_SECRET: "auth-secret-value",
+  RESEND_API_KEY: "resend-secret-value",
+} satisfies Record<string, string>;
+
+const productionEnv = {
+  ...SECRETS,
+  EMAIL_FROM: "hello@example.com",
+  VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
+  VERCEL_ENV: "production",
+  VERCEL_GIT_COMMIT_REF: "main",
+  VERCEL_PROJECT_PRODUCTION_URL: "strongbysofie.katt.dev",
+} satisfies Record<string, string>;
+
+const previewEnv = {
+  ...productionEnv,
+  VERCEL_BRANCH_URL: "strongbysofie-git-feat-demo.vercel.app",
+  VERCEL_ENV: "preview",
+  VERCEL_GIT_COMMIT_REF: "feat/demo",
+} satisfies Record<string, string>;
+
+/**
+ * A Convex CLI that accepts `env set` and the placeholder seed (answering
+ * that `inserted` courses went in), and dies on anything else.
+ */
+function fakeConvex(inserted = 3) {
+  return fakeConvexCli((call) => {
+    const command = call.args.slice(0, 2).join(" ");
+    if (command === "env set") {
+      return Effect.succeed("");
+    }
+    if (command === "run seed:seedPlaceholderCourses") {
+      return Effect.succeed(JSON.stringify({ inserted }));
+    }
+    return Effect.die(`unexpected convex ${call.args.join(" ")}`);
+  });
+}
+
+function configureWith(services: {
+  convex: ReturnType<typeof fakeConvex>;
+  env: Record<string, string>;
+}) {
+  return configureVercel.pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        services.convex.layer,
+        ConfigProvider.layer(ConfigProvider.fromUnknown(services.env)),
+      ),
+    ),
+  );
+}
+
+describe("configureVercel", () => {
+  it.effect("production: sets the runtime env through stdin only, and never seeds", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+
+      yield* configureWith({ convex, env: productionEnv });
+
+      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
+      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
+        ...SECRETS,
+        EMAIL_FROM: "hello@example.com",
+        SITE_URL: "https://strongbysofie.katt.dev",
+        VERCEL_ENV: "production",
+      });
+      const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
+      for (const value of Object.values(SECRETS)) {
+        expect(argv).not.toContain(value);
+      }
+    }),
+  );
+
+  it.effect("preview: configures the branch's backend, then seeds placeholder courses", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+
+      yield* configureWith({ convex, env: previewEnv });
+
+      expect(convex.calls.map((call) => call.args)).toStrictEqual([
+        ["env", "set", "--force", "--preview-name", "feat/demo"],
+        ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
+      ]);
+      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
+        SITE_URL: "https://strongbysofie-git-feat-demo.vercel.app",
+        VERCEL_ENV: "preview",
+      });
+      expect(yield* TestConsole.logLines).toContain("Seeded 3 placeholder courses");
+    }),
+  );
+
+  it.effect("preview: a backend that already has courses is left alone", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex(0);
+
+      yield* configureWith({ convex, env: previewEnv });
+
+      expect(yield* TestConsole.logLines).toContain(
+        "Courses already exist — skipping the placeholder seed",
+      );
+    }),
+  );
+
+  it.effect("merge queue: there is no backend to configure", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+
+      yield* configureWith({
+        convex,
+        env: { ...previewEnv, VERCEL_GIT_COMMIT_REF: "gh-readonly-queue/main/pr-280-0a1b2c3d" },
+      });
+
+      expect(convex.calls).toStrictEqual([]);
+    }),
+  );
+
+  it.effect.each(["VERCEL_ENV", "BETTER_AUTH_SECRET", "EMAIL_FROM", "RESEND_API_KEY"])(
+    "fails before touching Convex when %s is missing",
+    (missing) =>
+      Effect.gen(function* () {
+        const convex = fakeConvex();
+        const env = Object.fromEntries(
+          Object.entries(productionEnv).filter(([name]) => name !== missing),
+        );
+
+        const result = yield* Effect.result(configureWith({ convex, env }));
+
+        expect(Result.isFailure(result)).toBe(true);
+        expect(convex.calls).toStrictEqual([]);
+      }),
+  );
+});

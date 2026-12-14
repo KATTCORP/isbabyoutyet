@@ -1,0 +1,85 @@
+# `@strongbysofie/web`
+
+TanStack Start app with Paraglide (`sv` base, `en`). The rules shared by every
+web app are in [`projects/`](../../README.md); deploy notes and domain terms
+are in [the project README](../README.md).
+
+Run `pnpm dev-sofie` from the repo root to serve it at
+[localhost:3004](http://localhost:3004) next to the local Convex backend.
+`pnpm setup-dev` (run by `predev` when `.env.local` is missing) copies
+[`.env.example`](.env.example).
+
+## Layout
+
+- One public page, `/` ([`src/routes/index.tsx`](src/routes/index.tsx)), for
+  now a placeholder that lists the courses; the design variants live under
+  `/designs`. Copy is in
+  `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
+  warm, "du", exclamation marks, emoji as section markers.
+- **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
+  (any `en-*` → `en`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
+  `sv`. The header button flips language without a reload
+  (`setLocaleInPlace`). Server HTML is cached on Vercel's CDN per locale
+  (`src/lib/cdn-cache.ts`, `src/lib/locale-cache-key.ts`, from Sous Vide
+  Guide).
+- **Build env:** `vite build` calls `parseBuildEnv`
+  ([`src/lib/build-env.ts`](src/lib/build-env.ts)) first and fails naming
+  every missing variable. `vite dev` does not check.
+
+## Convex, auth and admin
+
+Ported from [Marvetta](../../marvetta/web/README.md): `src/router.tsx` builds
+one raf-query client per server request (reads wait for the request's cookie
+token, `src/lib/request-convex.ts`) and, in the browser, a live client over
+the Convex websocket. Better Auth runs in Convex; `/api/auth/*`
+([`src/routes/api/auth/$.ts`](src/routes/api/auth/$.ts)) proxies to its HTTP
+actions, and `src/lib/auth-client.ts` owns sign-in, sign-up, sign-out and
+password reset.
+
+- `/auth/login`, `/auth/signup`, `/auth/forgot-password`,
+  `/auth/reset-password`. Nothing public links to sign-up or login.
+- `/admin` ([`src/routes/admin/route.tsx`](src/routes/admin/route.tsx)) is
+  guarded in its loader: signed out → `/auth/login?redirect=…`; signed in
+  without `isAdmin` → a friendly "not an admin" page. Admins list, create,
+  edit and delete courses. How someone becomes an admin is in
+  [the backend README](../backend/README.md#admins).
+- Admin forms use `useZodForm` / `Form` / `FormGuardProvider` from
+  [`src/components/Form.tsx`](src/components/Form.tsx) (react-hook-form +
+  zod + `@workspace/form-guard`).
+- **CDN cache:** `src/lib/cdn-cache.ts` never shares a render made with a
+  session cookie (its HTML carries the visitor's Convex token) or one whose
+  route asks for `private` / `no-store` (`/admin`). Public pages are fresh
+  for a minute, then refreshed in the background, since courses change
+  without a deploy.
+
+### Public courses
+
+Public pages read courses through one seam,
+[`src/lib/public-courses.ts`](src/lib/public-courses.ts): prefetch
+`publicCoursesQuery` (`courses.listPublic`) in the loader and read it with
+`usePublicCourses` in the component. The entry is live in the browser, so an
+admin's edit shows without a reload.
+
+```tsx
+import { load, swr } from "@raf-query/react";
+import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
+
+export const Route = createFileRoute("/designs/zine")({
+  loader: async (opts) => {
+    const [handles] = await load(opts.context.queryClient, {
+      courses: swr(publicCoursesQuery, {}),
+    });
+    return handles;
+  },
+  component: Page,
+});
+
+function Page() {
+  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const courses = usePublicCourses(Route.useLoaderData().courses);
+  return <ZineView courses={courses} locale={locale} />;
+}
+```
+
+`loadPublicCourses()` still returns the placeholders synchronously for routes
+that haven't switched yet.

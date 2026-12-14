@@ -66,6 +66,31 @@
         "vite.config.ts!"
       ]
     },
+    "projects/strongbysofie/web": {
+      "tanstack-router": {
+        "entry": ["src/routes/**/*.{ts,tsx}!", "src/router.tsx!"]
+      },
+      "entry": [
+        "src/client.tsx!",
+        "src/instrument.client.ts!",
+        "src/instrument.server.ts!",
+        "src/server.ts!",
+        "src/start.ts!",
+        "vite.config.ts!",
+        "src/lib/build-env.ts!",
+        "src/test/stubJsdomWindow.ts!",
+        "src/test/renderWithRouter.tsx!",
+        "src/test/stubBetterAuthHost.ts!",
+        "src/test/stubQueryClient.ts!"
+      ]
+    },
+    "projects/strongbysofie/backend": {
+      "entry": [
+        "scripts/configureVercel.ts!",
+        "scripts/deployVercel.ts!",
+        "scripts/ensureLocalEnv.ts!"
+      ]
+    },
     "projects/isbabyoutyet/backend": {
       "entry": [
         "scripts/configureVercel.ts!",
