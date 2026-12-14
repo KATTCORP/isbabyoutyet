@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import { cleanup, render, screen } from "@testing-library/react";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import type { ComponentType } from "react";
+import { describe, expect, it } from "vitest";
+
+import { EditorialView } from "@/components/designs/editorial/editorial-view";
+import { KineticView } from "@/components/designs/kinetic/kinetic-view";
+import { PosterView } from "@/components/designs/poster/poster-view";
+import { ZineView } from "@/components/designs/zine/zine-view";
+import type { Locale } from "@/paraglide/runtime";
+import { stubJsdomWindow } from "@/test/stubJsdomWindow";
+
+type DesignView = ComponentType<{ courses: ReadonlyArray<PublicCourse>; locale: Locale }>;
+
+const designs: ReadonlyArray<[string, DesignView]> = [
+  ["poster", PosterView],
+  ["zine", ZineView],
+  ["editorial", EditorialView],
+  ["kinetic", KineticView],
+];
+
+/** Renders a design under a real memory router (designs link to `/designs`). */
+async function renderDesign(View: DesignView): Promise<Disposable> {
+  const rootRoute = createRootRoute({
+    component: () => <View courses={PLACEHOLDER_COURSES} locale="sv" />,
+  });
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+    routeTree: rootRoute,
+  });
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", { level: 1 });
+  return { [Symbol.dispose]: cleanup };
+}
+
+function bookLinks(course: PublicCourse) {
+  return document.querySelectorAll(`a[href="#book-${course.slug}"]`);
+}
+
+describe.each(designs)("%s design", (_name, View) => {
+  it("lets you book open courses and offers the waitlist for full ones", async () => {
+    using _window = stubJsdomWindow();
+    using _view = await renderDesign(View);
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    for (const course of PLACEHOLDER_COURSES) {
+      expect(bookLinks(course).length > 0).toBe(course.status === "open");
+    }
+    expect(document.querySelector('a[href^="mailto:"]')).not.toBeNull();
+  });
+});
