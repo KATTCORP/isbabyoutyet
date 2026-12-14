@@ -10,33 +10,102 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DesignsIndexRouteImport } from './routes/designs/index'
+import { Route as DesignsEditorialRouteImport } from './routes/designs/editorial'
+import { Route as DesignsKineticRouteImport } from './routes/designs/kinetic'
+import { Route as DesignsPosterRouteImport } from './routes/designs/poster'
+import { Route as DesignsZineRouteImport } from './routes/designs/zine'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesignsIndexRoute = DesignsIndexRouteImport.update({
+  id: '/designs/',
+  path: '/designs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsEditorialRoute = DesignsEditorialRouteImport.update({
+  id: '/designs/editorial',
+  path: '/designs/editorial',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsKineticRoute = DesignsKineticRouteImport.update({
+  id: '/designs/kinetic',
+  path: '/designs/kinetic',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsPosterRoute = DesignsPosterRouteImport.update({
+  id: '/designs/poster',
+  path: '/designs/poster',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsZineRoute = DesignsZineRouteImport.update({
+  id: '/designs/zine',
+  path: '/designs/zine',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/designs/editorial': typeof DesignsEditorialRoute
+  '/designs/kinetic': typeof DesignsKineticRoute
+  '/designs/poster': typeof DesignsPosterRoute
+  '/designs/zine': typeof DesignsZineRoute
+  '/designs/': typeof DesignsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/designs/editorial': typeof DesignsEditorialRoute
+  '/designs/kinetic': typeof DesignsKineticRoute
+  '/designs/poster': typeof DesignsPosterRoute
+  '/designs/zine': typeof DesignsZineRoute
+  '/designs': typeof DesignsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/designs/editorial': typeof DesignsEditorialRoute
+  '/designs/kinetic': typeof DesignsKineticRoute
+  '/designs/poster': typeof DesignsPosterRoute
+  '/designs/zine': typeof DesignsZineRoute
+  '/designs/': typeof DesignsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/designs/editorial'
+    | '/designs/kinetic'
+    | '/designs/poster'
+    | '/designs/zine'
+    | '/designs/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/designs/editorial'
+    | '/designs/kinetic'
+    | '/designs/poster'
+    | '/designs/zine'
+    | '/designs'
+  id:
+    | '__root__'
+    | '/'
+    | '/designs/editorial'
+    | '/designs/kinetic'
+    | '/designs/poster'
+    | '/designs/zine'
+    | '/designs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DesignsEditorialRoute: typeof DesignsEditorialRoute
+  DesignsKineticRoute: typeof DesignsKineticRoute
+  DesignsPosterRoute: typeof DesignsPosterRoute
+  DesignsZineRoute: typeof DesignsZineRoute
+  DesignsIndexRoute: typeof DesignsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +117,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/designs/': {
+      id: '/designs/'
+      path: '/designs'
+      fullPath: '/designs/'
+      preLoaderRoute: typeof DesignsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/editorial': {
+      id: '/designs/editorial'
+      path: '/designs/editorial'
+      fullPath: '/designs/editorial'
+      preLoaderRoute: typeof DesignsEditorialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/kinetic': {
+      id: '/designs/kinetic'
+      path: '/designs/kinetic'
+      fullPath: '/designs/kinetic'
+      preLoaderRoute: typeof DesignsKineticRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/poster': {
+      id: '/designs/poster'
+      path: '/designs/poster'
+      fullPath: '/designs/poster'
+      preLoaderRoute: typeof DesignsPosterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/zine': {
+      id: '/designs/zine'
+      path: '/designs/zine'
+      fullPath: '/designs/zine'
+      preLoaderRoute: typeof DesignsZineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DesignsEditorialRoute: DesignsEditorialRoute,
+  DesignsKineticRoute: DesignsKineticRoute,
+  DesignsPosterRoute: DesignsPosterRoute,
+  DesignsZineRoute: DesignsZineRoute,
+  DesignsIndexRoute: DesignsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

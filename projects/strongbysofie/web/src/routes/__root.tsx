@@ -2,7 +2,6 @@
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 
-import { SiteHeader } from "@/components/site-header";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
@@ -62,7 +61,6 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body className="min-h-dvh antialiased">
-        <SiteHeader />
         <Outlet />
         <Scripts />
       </body>

@@ -1,0 +1,421 @@
+/*
+  Riso Club Zine: a two-ink risograph print on warm paper. Fluorescent pink
+  and a deep riso blue, which multiply into plum wherever they overlap. Every
+  effect here is print-shop vocabulary: misregistered overprints, duotone
+  photos, halftone dots, masking tape, torn and pinked paper edges.
+*/
+
+.zine {
+  --zine-paper: #f4eee2;
+  --zine-card: #fffdf6;
+  --zine-pink: #ff48b0;
+  --zine-pink-soft: #ffc4e3;
+  --zine-blue: #2338a0;
+  --zine-ink: #2a1650;
+  --zine-tape: rgb(250 230 168 / 0.78);
+
+  /* The shared shadcn tokens, re-inked for paper (LocaleSwitcher reads them). */
+  --foreground: var(--zine-ink);
+  --muted: var(--zine-pink-soft);
+  --ring: var(--zine-blue);
+
+  color-scheme: light;
+  color: var(--zine-ink);
+  background-color: var(--zine-paper);
+  /* Paper grain: sparse plum speckles from fractal noise. */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .16 0 0 0 0 .09 0 0 0 0 .31 2.4 0 0 0 -1.32'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  background-size: 260px 260px;
+  font-family: var(--font-sans);
+}
+
+.zine :focus-visible {
+  outline: 3px solid var(--zine-blue);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.zine ::selection {
+  background: var(--zine-pink);
+  color: var(--zine-ink);
+}
+
+/* ---------- Type ---------- */
+
+.zine-marker {
+  font-family: "Permanent Marker", "Comic Sans MS", "Chalkboard SE", cursive;
+  font-style: normal;
+  font-weight: 400;
+}
+
+.zine-mono {
+  font-family: "Space Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/*
+  Overprint: the pink plate sits slightly off the blue one, like a riso drum
+  that drifted. The pink copy is aria-hidden and laid exactly over the real
+  text, so both wrap the same.
+*/
+.zine-overprint {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.zine-overprint__plate {
+  position: absolute;
+  inset: 0;
+  color: var(--zine-pink);
+  transform: translate(0.055em, 0.04em);
+  pointer-events: none;
+  user-select: none;
+}
+
+.zine-overprint__key {
+  position: relative;
+  color: var(--zine-blue);
+  mix-blend-mode: multiply;
+}
+
+.zine-overprint--paper .zine-overprint__key {
+  color: var(--zine-paper);
+  mix-blend-mode: normal;
+}
+
+/* A highlighter swipe in pink, behind marker notes and key phrases. */
+.zine-highlight {
+  background: linear-gradient(
+    100deg,
+    transparent 0.2em,
+    var(--zine-pink-soft) 0.3em,
+    var(--zine-pink-soft) calc(100% - 0.3em),
+    transparent calc(100% - 0.2em)
+  );
+  background-size: 100% 70%;
+  background-position: 0 70%;
+  background-repeat: no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.25em;
+}
+
+/* ---------- Photos: duotone + halftone ---------- */
+
+.zine-photo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--zine-pink);
+}
+
+.zine-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.2) brightness(1.08);
+  mix-blend-mode: multiply;
+}
+
+/* Blue plate: shadows print blue, highlights stay pink (or paper). */
+.zine-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--zine-blue);
+  mix-blend-mode: lighten;
+  pointer-events: none;
+}
+
+/* Halftone dots over everything. */
+.zine-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(circle, rgb(42 22 80 / 0.22) 0.7px, transparent 1.3px) 0 0 / 4px 4px;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.zine-photo--blue {
+  background: var(--zine-paper);
+}
+
+.zine-photo--blue::after {
+  mix-blend-mode: screen;
+}
+
+.zine-photo--pink {
+  background: var(--zine-paper);
+}
+
+.zine-photo--pink::after {
+  background: var(--zine-pink);
+  mix-blend-mode: screen;
+}
+
+/* ---------- Paper edges ---------- */
+
+.zine-torn {
+  clip-path: polygon(
+    0% 1.5%,
+    6% 0.4%,
+    13% 1.8%,
+    21% 0%,
+    29% 1.2%,
+    38% 0.3%,
+    46% 1.9%,
+    55% 0.5%,
+    63% 1.4%,
+    72% 0%,
+    80% 1.6%,
+    89% 0.4%,
+    100% 1.3%,
+    99.2% 12%,
+    100% 26%,
+    99.4% 41%,
+    100% 58%,
+    99.1% 74%,
+    100% 88%,
+    99.5% 98.6%,
+    91% 100%,
+    82% 98.7%,
+    73% 99.8%,
+    64% 98.4%,
+    54% 99.9%,
+    45% 98.6%,
+    35% 100%,
+    26% 98.5%,
+    17% 99.7%,
+    8% 98.4%,
+    0% 99.6%,
+    0.7% 86%,
+    0% 71%,
+    0.8% 55%,
+    0% 38%,
+    0.6% 22%
+  );
+}
+
+/* Pinking-shears zigzag top and bottom (after Temani Afif). */
+.zine-zigzag {
+  --zz: 12px;
+  mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top /
+      calc(2 * var(--zz)) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+      calc(2 * var(--zz)) 51% repeat-x;
+}
+
+.zine-zigzag-top {
+  --zz: 12px;
+  mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top /
+      calc(2 * var(--zz)) calc(var(--zz) + 1px) repeat-x,
+    linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--zz)) no-repeat;
+}
+
+/* ---------- Tape, pins, stamps ---------- */
+
+.zine-tape {
+  position: absolute;
+  z-index: 3;
+  width: 6.5rem;
+  height: 1.6rem;
+  background: var(--zine-tape);
+  mix-blend-mode: multiply;
+  clip-path: polygon(
+    0 12%,
+    4% 0,
+    9% 8%,
+    91% 0,
+    96% 10%,
+    100% 2%,
+    98% 50%,
+    100% 96%,
+    95% 88%,
+    90% 100%,
+    7% 92%,
+    3% 100%,
+    0 88%,
+    2.5% 50%
+  );
+  pointer-events: none;
+}
+
+.zine-tape--pink {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgb(255 72 176 / 0.55) 0 6px,
+    rgb(255 196 227 / 0.6) 6px 12px
+  );
+}
+
+.zine-tape--blue {
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(35 56 160 / 0.35) 0 3px,
+    rgb(35 56 160 / 0.18) 3px 9px
+  );
+}
+
+/* Grid paper for the pinned course notes. */
+.zine-grid-paper {
+  background-color: var(--zine-card);
+  background-image:
+    linear-gradient(rgb(35 56 160 / 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(35 56 160 / 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: -1px -1px;
+}
+
+/* Ruled notebook paper with a pink margin line. */
+.zine-ruled {
+  background-color: var(--zine-card);
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 2.6rem,
+      rgb(255 72 176 / 0.7) 2.6rem 2.7rem,
+      transparent 2.7rem
+    ),
+    repeating-linear-gradient(
+      transparent 0 calc(2rem - 1px),
+      rgb(35 56 160 / 0.2) calc(2rem - 1px) 2rem
+    );
+  background-position:
+    0 0,
+    0 0.85rem;
+}
+
+/* A rubber stamp pressed a bit unevenly. */
+.zine-stamp {
+  border: 3px double currentColor;
+  mix-blend-mode: multiply;
+  mask: radial-gradient(circle at 30% 40%, #000 60%, rgb(0 0 0 / 0.75) 100%);
+}
+
+/* Ticket stubs: semicircle notches on both short sides. */
+.zine-ticket {
+  --notch: 9px;
+  mask:
+    radial-gradient(circle var(--notch) at left center, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at right center, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+/* Dashed cut line around a coupon. */
+.zine-coupon {
+  border: 3px dashed var(--zine-blue);
+}
+
+/* Offset "misregistered" block shadow for buttons and cards. */
+.zine-offset {
+  box-shadow: 5px 5px 0 var(--zine-pink);
+}
+
+.zine-offset-blue {
+  box-shadow: 6px 6px 0 var(--zine-blue);
+}
+
+/* Pinned notes hang a little crooked. */
+.zine-board > :nth-child(3n + 1) {
+  rotate: -1.4deg;
+}
+
+.zine-board > :nth-child(3n + 2) {
+  rotate: 1.1deg;
+}
+
+.zine-board > :nth-child(3n + 3) {
+  rotate: -0.6deg;
+}
+
+.zine-scatter > :nth-child(odd) {
+  rotate: -2deg;
+}
+
+.zine-scatter > :nth-child(even) {
+  rotate: 1.6deg;
+}
+
+/* ---------- FAQ ---------- */
+
+.zine-faq summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.zine-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.zine-faq .zine-faq__plus {
+  transition: rotate 200ms ease;
+}
+
+.zine-faq[open] .zine-faq__plus {
+  rotate: 45deg;
+}
+
+/* ---------- Marquee ---------- */
+
+.zine-marquee {
+  display: flex;
+  width: max-content;
+}
+
+/* ---------- Motion (only when welcome) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .zine-spin {
+    animation: zine-spin 22s linear infinite;
+  }
+
+  .zine-marquee {
+    animation: zine-marquee 28s linear infinite;
+  }
+
+  .zine-draw path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: zine-draw 900ms 250ms ease-out forwards;
+  }
+
+  .zine-wiggle {
+    transition:
+      rotate 220ms ease,
+      translate 220ms ease;
+  }
+
+  @media (hover: hover) {
+    .zine-wiggle:hover {
+      rotate: 0deg;
+      translate: 0 -4px;
+    }
+  }
+}
+
+@keyframes zine-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes zine-marquee {
+  to {
+    translate: -50% 0;
+  }
+}
+
+@keyframes zine-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* On a blue flood the blue focus ring vanishes; switch to pink. */
+.zine-on-blue :focus-visible {
+  outline-color: var(--zine-pink);
+}

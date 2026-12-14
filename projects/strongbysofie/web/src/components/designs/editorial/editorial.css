@@ -1,0 +1,278 @@
+/*
+  Editorial: a sports-magazine cover story. Playfair Display (italic, high
+  contrast) carries the voice; Barlow Condensed (the brand's caption face)
+  labels things. Plum, bone and one blush accent.
+*/
+.ed {
+  --ed-serif: "Playfair Display", "Didot", "Bodoni 72", Georgia, serif;
+  --ed-sc: "Playfair Display SC", "Playfair Display", Georgia, serif;
+  --ed-paper: var(--bone);
+  --ed-paper-deep: oklch(0.92 0.022 55);
+  --ed-ink-soft: oklch(0.17 0.025 340 / 0.72);
+}
+
+.ed-serif {
+  font-family: var(--ed-serif);
+}
+
+.ed-display {
+  font-family: var(--ed-serif);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 0.88;
+  text-wrap: balance;
+}
+
+/* Photo credits and captions: italic small caps. */
+.ed-caption {
+  font-family: var(--ed-sc);
+  font-style: italic;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+/* Section labels in her Instagram caption face. */
+.ed-label {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ed-shout {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  line-height: 0.82;
+  text-transform: uppercase;
+}
+
+.ed-numeral {
+  font-family: var(--ed-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-variant-numeric: lining-nums;
+  line-height: 0.8;
+}
+
+.ed-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--blush);
+}
+
+.ed-paper .ed-outline {
+  -webkit-text-stroke-color: var(--plum);
+}
+
+.ed-lede {
+  font-family: var(--ed-serif);
+  font-weight: 400;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.ed-dropcap::first-letter {
+  float: left;
+  margin: 0.08em 0.1em 0 0;
+  font-family: var(--ed-serif);
+  font-size: 4.4em;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.78;
+  color: var(--plum);
+}
+
+.ed-dark .ed-dropcap::first-letter {
+  color: var(--blush);
+}
+
+/* The end-of-story square. */
+.ed-end::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-left: 0.4em;
+  background: var(--blush);
+  vertical-align: baseline;
+}
+
+.ed-columns {
+  column-gap: 2.5rem;
+}
+
+@media (min-width: 48rem) {
+  .ed-columns {
+    columns: 2;
+    column-rule: 1px solid color-mix(in oklch, currentColor 22%, transparent);
+  }
+}
+
+.ed-columns > * {
+  break-inside: avoid;
+}
+
+/* Native quotes follow the page language: ”…” in Swedish, “…” in English. */
+.ed q {
+  quotes: auto;
+}
+
+.ed-paper {
+  background: var(--ed-paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.ed-paper-deep {
+  background: var(--ed-paper-deep);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.ed :focus-visible {
+  outline: 3px solid var(--blush);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.ed-paper :focus-visible,
+.ed-paper-deep :focus-visible {
+  outline-color: var(--plum);
+}
+
+.ed ::selection {
+  background: var(--blush);
+  color: var(--ink);
+}
+
+/* Underlines that read like print: thin, low, coloured. */
+.ed-link {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  transition: text-decoration-color 200ms;
+}
+
+.ed-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* A fully booked spread goes black and white under a rubber stamp. */
+.ed-full img {
+  filter: grayscale(1) contrast(1.05);
+}
+
+.ed-stamp {
+  transform: rotate(-9deg);
+  border: 3px solid currentColor;
+  box-shadow:
+    inset 0 0 0 2px var(--ed-paper),
+    inset 0 0 0 4px currentColor;
+}
+
+/* FAQ: a plus that turns into a cross. */
+.ed-faq summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.ed-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.ed-faq summary::after {
+  content: "";
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.45em;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+  transition: transform 250ms ease;
+}
+
+.ed-faq details[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.ed-nav {
+  scrollbar-width: none;
+}
+
+.ed-nav::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ed-cover-img {
+    animation: ed-settle 14s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  }
+
+  .ed-rise {
+    animation: ed-rise 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--ed-delay, 0ms);
+  }
+
+  .ed-sticker {
+    animation: ed-spin-in 900ms 500ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  @supports (animation-timeline: view()) {
+    .ed-reveal {
+      animation: ed-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+
+    .ed-drift {
+      animation: ed-drift linear both;
+      animation-timeline: view();
+      animation-range: cover;
+    }
+  }
+}
+
+@keyframes ed-settle {
+  from {
+    transform: scale(1.09);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes ed-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes ed-spin-in {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.4);
+  }
+}
+
+@keyframes ed-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
+  }
+}
+
+@keyframes ed-drift {
+  from {
+    transform: translateY(-6%) scale(1.12);
+  }
+  to {
+    transform: translateY(6%) scale(1.12);
+  }
+}
