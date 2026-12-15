@@ -239,6 +239,8 @@ body:has(.poster) {
 
 .poster-rosette-small {
   font-size: max(0.5625rem, 6.4cqw);
+  /* "Special guests" takes two lines; the slab needs a full line each. */
+  line-height: 1.05;
   letter-spacing: 0.06em;
 }
 
@@ -326,28 +328,47 @@ body:has(.poster) {
   }
 }
 
-/* The hero's mini ticket tears the same way at every width: stub on the right. */
-.poster-teaser {
-  --punch: 9px;
-  filter: drop-shadow(4px 4px 0 var(--p-ink));
+/*
+  The hero's card: one mini ticket per course you can book. It tears the same
+  way at every width, stub on the right. The shadow sits on the paper, not on
+  the link, so the focus ring stays clean.
+*/
+.poster-bout-paper {
+  --punch: 8px;
+  filter: drop-shadow(4px 4px 0 var(--p-tomato));
+  transition: translate 150ms ease;
 }
 
-.poster-teaser-body,
-.poster-teaser-stub {
+@media (hover: hover) {
+  .poster-bout:hover .poster-bout-paper {
+    translate: 0 -2px;
+  }
+}
+
+.poster-bout-body,
+.poster-bout-stub {
   --hole: transparent calc(var(--punch, 13px) - 0.5px), #000 var(--punch, 13px);
   mask-composite: intersect;
 }
 
-.poster-teaser-body {
+.poster-bout-body {
   mask-image:
     radial-gradient(circle at 100% 0, var(--hole)),
     radial-gradient(circle at 100% 100%, var(--hole));
 }
 
-.poster-teaser-stub {
-  border-left: 3px dashed rgb(59 21 49 / 0.55);
+.poster-bout-stub {
+  border-left: 3px dashed rgb(255 250 238 / 0.6);
   mask-image:
     radial-gradient(circle at 0 0, var(--hole)), radial-gradient(circle at 0 100%, var(--hole));
+}
+
+/* On a phone a ticket holds a whole course in one screen: its pitch sets tighter. */
+@media (max-width: 39.99rem) {
+  .poster-ticket .poster-copy {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
 }
 
 /* A sold-out ticket keeps its warmth, just a shade quieter. */
@@ -571,7 +592,8 @@ a:hover.poster-arrow::after {
   }
 
   .poster-faq summary::after,
-  .poster-arrow::after {
+  .poster-arrow::after,
+  .poster-bout-paper {
     transition: none;
   }
 }

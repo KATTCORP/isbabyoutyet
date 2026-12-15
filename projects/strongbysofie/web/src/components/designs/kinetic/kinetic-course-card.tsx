@@ -37,6 +37,7 @@ export function KineticCourseCard(props: KineticCourseCardProps) {
       className="kt-card"
       data-kind={course.kind}
       data-status={course.status}
+      id={`book-${course.slug}`}
     >
       <div className="kt-card__head">
         <p className="kt-card__kind">{courseKindLabel(course.kind)}</p>

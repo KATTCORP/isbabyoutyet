@@ -1,10 +1,18 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { BookLink } from "@/components/book-link";
-import { nextOpenCourse, startDateDisc } from "@/components/designs/nest/nest-courses";
+import { startDateDisc } from "@/components/designs/nest/nest-courses";
 import { NestIcon, NestPhoto } from "@/components/designs/nest/nest-ui";
-import { courseStartDate, localized, lowestPrice, priceLabel } from "@/lib/course-format";
+import {
+  courseDaysShort,
+  courseStartShort,
+  localized,
+  lowestPrice,
+  priceLabel,
+} from "@/lib/course-format";
 import { photos } from "@/lib/placeholder-photos";
+import { quickBook } from "@/lib/quick-book";
+import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -13,101 +21,122 @@ type NestHeroProps = {
   readonly locale: Locale;
 };
 
-type NextCourseProps = {
+type QuickRowProps = {
   readonly course: PublicCourse;
   readonly locale: Locale;
 };
 
-/** The next open round as a date disc and three short lines, linking down to its details. */
-function NextCourse(props: NextCourseProps) {
+/** One open round as a cream pill you tap: date roundel, title, days and from-price. */
+function QuickRow(props: QuickRowProps) {
   const disc = startDateDisc(props.course, props.locale);
   const price = lowestPrice(props.course);
   return (
-    <a className="nest-next" href={`#course-${props.course.slug}`}>
-      <span aria-hidden="true" className="nest-next__date">
-        <span className="nest-next__day">{disc.day}</span>
-        <span className="nest-next__month">{disc.month}</span>
+    <BookLink ariaLabel={null} className="nest-quick__row" course={props.course}>
+      <span aria-hidden="true" className="nest-quick__date">
+        <span className="nest-quick__day">{disc.day}</span>
+        <span className="nest-quick__month">{disc.month}</span>
       </span>
-      <span className="leading-snug">
-        <span className="block text-base font-medium text-(--nest-sage)">
-          {m.design_nest_next_label()}
+      <span className="min-w-0">
+        <span className="nest-quick__title">{localized(props.course.title, props.locale)}</span>
+        <span className="sr-only">
+          {m.course_starts({ date: courseStartShort(props.course, props.locale) })}
         </span>
-        <span className="nest-next__title block text-xl font-bold">
-          {localized(props.course.title, props.locale)}
-        </span>
-        <span className="flex flex-wrap gap-x-3 text-base">
-          <span>{m.course_starts({ date: courseStartDate(props.course, props.locale) })}</span>
+        <span className="nest-quick__meta">
+          <span>{courseDaysShort(props.course, props.locale)}</span>
           {price === null ? null : (
-            <span className="font-bold whitespace-nowrap text-(--nest-peach)">
-              {m.design_nest_from()} {priceLabel(price, props.locale)}
+            <span className="nest-quick__price">
+              {m.quick_book_from_price({ price: priceLabel(price, props.locale) })}
             </span>
           )}
         </span>
       </span>
-    </a>
+      <span aria-hidden="true" className="nest-quick__go">
+        <NestIcon className="size-5" name="arrow" />
+      </span>
+    </BookLink>
+  );
+}
+
+type QuickBookListProps = {
+  readonly listed: QuickBook;
+  readonly locale: Locale;
+};
+
+/** Every round you can book right now, each row straight to booking. */
+function QuickBookList(props: QuickBookListProps) {
+  return (
+    <nav aria-label={m.quick_book_label()} className="nest-quick">
+      <p aria-hidden="true" className="nest-quick__label">
+        {m.quick_book_label()}
+      </p>
+      <ul className="nest-quick__list">
+        {props.listed.courses.map((course) => (
+          <li key={course.id}>
+            <QuickRow course={course} locale={props.locale} />
+          </li>
+        ))}
+      </ul>
+      {props.listed.hasMore ? (
+        <a className="nest-quick__more" href="#courses">
+          {m.quick_book_more()}
+          <NestIcon className="size-4" name="arrow" />
+        </a>
+      ) : null}
+    </nav>
   );
 }
 
 /**
  * The first screen: deep green, cream type, and one giant photo disc that
- * runs off the edge. Who it is for, that babies come along, the way to book
- * and the next round, before any scrolling.
+ * runs off the edge. Who it is for, that babies come along and every round
+ * you can book, before any scrolling: on a phone the disc takes whatever
+ * height the headline and the list leave over. The longer hello and the
+ * first-timer's path wait right under the list.
  */
 export function NestHero(props: NestHeroProps) {
-  const next = nextOpenCourse(props.courses);
+  const listed = quickBook(props.courses);
   return (
     <section className="nest-hero nest-dark" id="top">
       <div className="nest-hero__inner">
-        <div className="nest-hero__copy">
-          <p className="flex items-center gap-2 text-lg font-semibold text-(--nest-peach)">
-            <NestIcon className="size-5" name="glove" />
-            {m.hero_kicker()}
-          </p>
-          <h1 className="nest-display nest-hero__title mt-3 lg:mt-5">{m.hero_title()}</h1>
-          <p className="mt-4 max-w-[33rem] text-(--nest-cream) lg:mt-7 lg:text-xl">
-            {m.design_nest_hero_lead()}
-          </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:mt-9">
-            {next === null ? (
-              <a className="nest-button nest-button--peach" href="#courses">
-                {m.design_nest_step_book_cta()}
-                <NestIcon className="size-5" name="arrow" />
-              </a>
-            ) : (
-              <BookLink
-                ariaLabel={m.design_nest_book_course({
-                  course: localized(next.title, props.locale),
-                })}
-                className="nest-button nest-button--peach"
-                course={next}
-              >
-                {m.hero_cta()}
-                <NestIcon className="size-5" name="arrow" />
-              </BookLink>
-            )}
-            <a
-              className="nest-button nest-button--outline-cream max-sm:order-last"
-              href="#first-time"
-            >
-              {m.design_nest_hero_cta_first_time()}
-            </a>
-            {next === null ? null : (
-              <div className="sm:mt-4 sm:w-full">
-                <NextCourse course={next} locale={props.locale} />
-              </div>
-            )}
+        <div className="nest-hero__fold">
+          <div className="nest-hero__copy">
+            <p className="flex items-center gap-2 text-base font-semibold text-(--nest-peach) sm:text-lg">
+              <NestIcon className="size-5" name="glove" />
+              {m.hero_kicker()}
+            </p>
+            <h1 className="nest-display nest-hero__title mt-2 lg:mt-5">{m.hero_title()}</h1>
+            <div className="mt-4 lg:mt-8">
+              {listed.courses.length === 0 ? (
+                <a className="nest-button nest-button--peach max-sm:w-full" href="#courses">
+                  {m.design_nest_step_book_cta()}
+                  <NestIcon className="size-5" name="arrow" />
+                </a>
+              ) : (
+                <QuickBookList listed={listed} locale={props.locale} />
+              )}
+            </div>
+          </div>
+
+          <div className="nest-hero__art">
+            <span aria-hidden="true" className="nest-hero__disc" />
+            <NestPhoto
+              className="nest-hero__photo"
+              eager
+              imageClassName="object-[42%_0%]"
+              photo={photos.babyLaugh}
+            />
+            <p className="nest-sticker nest-hero__sticker">{m.babies_title()}</p>
           </div>
         </div>
 
-        <div className="nest-hero__art">
-          <span aria-hidden="true" className="nest-hero__disc" />
-          <NestPhoto
-            className="nest-hero__photo"
-            eager
-            imageClassName="object-[42%_0%]"
-            photo={photos.babyLaugh}
-          />
-          <p className="nest-sticker nest-hero__sticker">{m.babies_title()}</p>
+        <div className="nest-hero__more">
+          <p className="max-w-[33rem] text-(--nest-cream) lg:text-xl">
+            {m.design_nest_hero_lead()}
+          </p>
+          <a className="nest-hero__first-time" href="#first-time">
+            {m.design_nest_hero_cta_first_time()}
+            <NestIcon className="size-5" name="arrow" />
+          </a>
         </div>
       </div>
     </section>

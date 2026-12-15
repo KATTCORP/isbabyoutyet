@@ -42,14 +42,19 @@ function waitlistHref(title: string) {
 /**
  * One course as a cloth tag: stitched hem, the kind on a side label sewn
  * into the seam, weekday and time in the display face, prices, and a velcro
- * tab to book.
+ * tab to book. On a phone it is set tight enough that the whole tag fits one
+ * screen; from a tablet up it gets its room back. A quick-book tab in the
+ * hero lands here, on the tag's `book-…` id.
  */
 export function WrapsCourseTag(props: WrapsCourseTagProps) {
   const course = props.course;
   const title = localized(course.title, props.locale);
 
   return (
-    <article className={`wraps-tag wraps-course wraps-course--${course.kind}`}>
+    <article
+      className={`wraps-tag wraps-course wraps-course--${course.kind}`}
+      id={`book-${course.slug}`}
+    >
       <p className={`wraps-label wraps-course__kind ${kindBand[course.kind]}`}>
         {courseKindLabel(course.kind)}
       </p>
@@ -57,17 +62,17 @@ export function WrapsCourseTag(props: WrapsCourseTagProps) {
         {courseStatusLabel(course.status)}
       </p>
 
-      <div className="grid gap-x-8 gap-y-7 px-6 pt-20 pb-8 sm:px-10 lg:grid-cols-[1.05fr_0.9fr_1fr] lg:pb-10">
+      <div className="grid gap-x-8 gap-y-3 px-[1.15rem] pt-8 pb-3 sm:gap-y-7 sm:px-10 sm:pt-20 sm:pb-8 lg:grid-cols-[1.05fr_0.9fr_1fr] lg:pb-10">
         <div>
-          <h3 className="wraps-display text-[clamp(2.6rem,11vw,3.5rem)] text-(--wr-berry)">
-            {title}
-          </h3>
-          <p className="mt-4">{localized(course.summary, props.locale)}</p>
-          <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="wraps-display text-[1.75rem] text-(--wr-plum)">
+          <h3 className="wraps-display wraps-course__title text-(--wr-berry)">{title}</h3>
+          <p className="wraps-course__summary mt-1.5 sm:mt-4">
+            {localized(course.summary, props.locale)}
+          </p>
+          <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:mt-5 sm:gap-x-3 sm:gap-y-2">
+            <span className="wraps-display text-[clamp(1.2rem,5.8vw,1.4rem)] text-(--wr-plum) sm:text-[1.75rem]">
               {m.course_starts({ date: courseStartDate(course, props.locale) })}
             </span>
-            <span className="rounded-full bg-(--wr-blush) px-3 py-0.5 text-base font-semibold text-(--wr-plum)">
+            <span className="rounded-full bg-(--wr-blush) px-2.5 py-0.5 text-[0.9375rem] leading-normal font-semibold text-(--wr-plum) sm:px-3 sm:text-base">
               {m.course_weeks({ weeks: course.weeks })}
             </span>
           </p>
@@ -77,31 +82,31 @@ export function WrapsCourseTag(props: WrapsCourseTagProps) {
               address: course.venue.address,
               venue: course.venue.name,
             })}
-            className="group mt-4 inline-flex min-h-11 items-center gap-2.5 rounded-lg"
+            className="group -mt-1 -mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg text-base sm:mt-4 sm:mb-0 sm:gap-2.5 sm:text-[length:inherit]"
             href={googleMapsUrl(course.venue)}
             rel="noopener"
             target="_blank"
           >
-            <PinIcon className="size-6 shrink-0 text-(--wr-berry)" />
+            <PinIcon className="size-5 shrink-0 text-(--wr-berry) sm:size-6" />
             <span className="wraps-link leading-snug group-hover:text-(--wr-berry)">
               {course.venue.name}, {course.venue.address}, {course.venue.city}
             </span>
           </a>
         </div>
 
-        <div className="lg:border-l-2 lg:border-dashed lg:border-(--wr-berry)/30 lg:pl-8">
+        <div className="max-sm:border-t-2 max-sm:border-dashed max-sm:border-(--wr-berry)/30 max-sm:pt-2.5 lg:border-l-2 lg:border-dashed lg:border-(--wr-berry)/30 lg:pl-8">
           <h4 className="sr-only">{m.course_when()}</h4>
           <ul className="wraps-seamed grid">
             {course.sessions.map((session) => (
-              <li className="py-4 first:pt-0 last:pb-0" key={session.id}>
-                <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <li className="py-2 first:pt-0 last:pb-0 sm:py-4" key={session.id}>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 sm:gap-x-4">
                   <span className="wraps-display wraps-weekday">
                     {weekdayPlural(session.weekday)}
                   </span>
                   <span className="wraps-time">{sessionTime(session)}</span>
                 </p>
                 {session.note ? (
-                  <p className="wraps-stitch-mark mt-2 text-base leading-snug text-(--wr-muted)">
+                  <p className="wraps-stitch-mark mt-1 text-[0.9375rem] leading-snug text-(--wr-muted) sm:mt-2 sm:text-base">
                     {localized(session.note, props.locale)}
                   </p>
                 ) : null}
@@ -110,16 +115,16 @@ export function WrapsCourseTag(props: WrapsCourseTagProps) {
           </ul>
         </div>
 
-        <div className="flex flex-col gap-5 lg:border-l-2 lg:border-dashed lg:border-(--wr-berry)/30 lg:pl-8">
+        <div className="flex flex-col gap-3 max-sm:border-t-2 max-sm:border-dashed max-sm:border-(--wr-berry)/30 max-sm:pt-2.5 sm:gap-5 lg:border-l-2 lg:border-dashed lg:border-(--wr-berry)/30 lg:pl-8">
           <div>
             <h4 className="sr-only">{m.course_price_label()}</h4>
-            <ul className="grid gap-2.5">
+            <ul className="grid grid-cols-2 gap-x-4 sm:grid-cols-1 sm:gap-2.5">
               {course.prices.map((price) => (
                 <li
-                  className="flex flex-wrap items-baseline justify-between gap-x-3"
+                  className="flex flex-col gap-x-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between"
                   key={price.sessionsPerWeek}
                 >
-                  <span className="font-semibold">
+                  <span className="text-[0.9375rem] leading-snug font-semibold sm:text-[length:inherit] sm:leading-[inherit]">
                     {sessionsPerWeekLabel(price.sessionsPerWeek)}
                   </span>
                   <span className="wraps-price">{priceLabel(price.amountSek, props.locale)}</span>
@@ -128,11 +133,11 @@ export function WrapsCourseTag(props: WrapsCourseTagProps) {
             </ul>
           </div>
 
-          <div className="mt-auto grid gap-2">
+          <div className="mt-auto grid gap-0.5 sm:gap-2">
             {course.status === "open" ? (
               <BookLink
                 ariaLabel={m.design_wraps_book_course({ course: title })}
-                className="wraps-tab w-full"
+                className="wraps-tab wraps-course__book w-full"
                 course={course}
               >
                 {m.course_book()}
@@ -142,7 +147,7 @@ export function WrapsCourseTag(props: WrapsCourseTagProps) {
             {course.status === "full" ? (
               <a
                 aria-label={m.design_wraps_waitlist_course({ course: title })}
-                className="wraps-tab wraps-tab--soft w-full text-[1.3rem]"
+                className="wraps-tab wraps-tab--soft wraps-course__book w-full text-[1.3rem]"
                 href={waitlistHref(title)}
               >
                 {m.course_join_waitlist()}

@@ -137,10 +137,10 @@ export function MapsLink(props: MapsLinkProps) {
       rel="noopener"
       target="_blank"
     >
-      <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full bg-(--nest-forest-deep) text-(--nest-cream) group-hover:bg-(--nest-forest)">
+      <span className="nest-maps__pin mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full bg-(--nest-forest-deep) text-(--nest-cream) group-hover:bg-(--nest-forest)">
         <NestIcon className="size-5" name="pin" />
       </span>
-      <span className="leading-snug">
+      <span className="nest-maps__lines leading-snug">
         <span className="nest-link block font-bold">{props.venue.name}</span>
         <span className="mt-0.5 block">{props.venue.address}</span>
         <span className="block">{props.venue.city}</span>

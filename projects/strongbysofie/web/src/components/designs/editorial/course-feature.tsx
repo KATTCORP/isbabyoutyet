@@ -72,7 +72,7 @@ function weekdayList(course: PublicCourse, locale: Locale) {
   );
 }
 
-export function featureId(course: PublicCourse) {
+function featureId(course: PublicCourse) {
   return `feature-${course.slug}`;
 }
 
@@ -172,23 +172,33 @@ export function CourseFeature(props: {
           ) : null}
         </div>
 
+        {/*
+          The spec sheet: everything about the course, tight enough on a phone to
+          fit one screen. Booking links land here, with the photo just above.
+        */}
         <div
-          className={`min-w-0 lg:row-start-1 ${flipped ? "lg:col-span-5 lg:col-start-1" : "lg:col-span-5 lg:col-start-8"}`}
+          className={`min-w-0 scroll-mt-4 lg:row-start-1 ${flipped ? "lg:col-span-5 lg:col-start-1" : "lg:col-span-5 lg:col-start-8"}`}
+          id={`book-${course.slug}`}
         >
-          <p className="ed-label flex flex-wrap items-center gap-x-3 text-sm text-(--plum)">
-            <span>{issueNumber(props.index)}</span>
-            <span aria-hidden="true" className="h-px w-8 bg-current" />
-            <span>{courseKindLabel(course.kind)}</span>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="ed-label flex flex-wrap items-center gap-x-3 text-sm text-(--plum)">
+              <span>{issueNumber(props.index)}</span>
+              <span aria-hidden="true" className="h-px w-8 bg-current max-sm:hidden" />
+              <span>{courseKindLabel(course.kind)}</span>
+            </p>
+            <StatusTag course={course} />
+          </div>
           <h3
-            className="ed-display mt-4 text-[2.6rem] wrap-break-word sm:text-6xl lg:text-5xl xl:text-[4rem] 2xl:text-7xl"
+            className="ed-display mt-2 text-[2.1rem] wrap-break-word sm:mt-4 sm:text-6xl lg:text-5xl xl:text-[4rem] 2xl:text-7xl"
             id={titleId}
           >
             {localized(course.title, locale)}
           </h3>
-          <p className="ed-lede mt-6 text-lg sm:text-xl">{localized(course.summary, locale)}</p>
+          <p className="ed-lede mt-2 text-base leading-[1.4] sm:mt-6 sm:text-xl sm:leading-normal">
+            {localized(course.summary, locale)}
+          </p>
 
-          <p className="ed-caption mt-9 text-base text-(--plum)">
+          <p className="ed-caption mt-3 text-[0.9375rem] text-(--plum) sm:mt-9 sm:text-base">
             {m.course_starts({ date: courseStartDate(course, locale) })}
             <span
               aria-hidden="true"
@@ -196,23 +206,23 @@ export function CourseFeature(props: {
             />
             {m.course_weeks({ weeks: course.weeks })}
           </p>
-          {/* When: the biggest thing after the title. */}
+          {/* When: the biggest thing after the title, weekday and time on one line. */}
           <ul
             aria-label={m.course_when()}
-            className="mt-3 divide-y divide-(--ed-rule) border-y-2 border-(--plum)"
+            className="mt-1.5 divide-y divide-(--ed-rule) border-y-2 border-(--plum) sm:mt-3"
           >
             {course.sessions.map((session) => (
-              <li className="py-4" key={session.id}>
-                <p className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5">
-                  <span className="ed-display text-[2rem] capitalize sm:text-[2.5rem]">
+              <li className="py-2 sm:py-4" key={session.id}>
+                <p className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+                  <span className="ed-display text-2xl capitalize sm:text-[2.5rem]">
                     {weekdayPlural(session.weekday)}
                   </span>
-                  <span className="ed-serif text-2xl leading-none whitespace-nowrap tabular-nums sm:text-[1.75rem]">
+                  <span className="ed-serif text-lg leading-none whitespace-nowrap tabular-nums sm:text-[1.75rem]">
                     {sessionTime(session)}
                   </span>
                 </p>
                 {session.note === null ? null : (
-                  <p className="ed-serif mt-2 leading-snug text-(--plum) italic">
+                  <p className="ed-serif mt-0.5 text-[0.9375rem] leading-snug text-(--plum) italic sm:mt-2 sm:text-[1.0625rem]">
                     {localized(session.note, locale)}
                   </p>
                 )}
@@ -222,28 +232,33 @@ export function CourseFeature(props: {
 
           <dl className="divide-y divide-(--ed-rule) border-b border-(--ed-rule)">
             <SpecRow label={m.course_where()}>
-              <span className="font-semibold">{course.venue.name}</span>
               {/* The address as small print, with the map one tap away. */}
               <a
-                className="ed-caption ed-link flex min-h-9 items-center text-[0.9375rem]"
+                className="flex min-h-11 flex-wrap items-center gap-x-2.5 sm:block"
                 href={googleMapsUrl(course.venue)}
                 rel="noopener"
                 target="_blank"
               >
-                {course.venue.address}
-                {", "}
-                {course.venue.city}
+                <span className="font-semibold">{course.venue.name}</span>
+                <span className="ed-caption ed-link text-[0.9375rem] sm:flex sm:min-h-9 sm:items-center">
+                  {course.venue.address}
+                  {", "}
+                  {course.venue.city}
+                </span>
               </a>
             </SpecRow>
             <SpecRow label={m.course_price_label()}>
-              <ul className="space-y-2">
+              {/* Side by side on a phone, one under the other with room. */}
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 py-2 sm:block sm:space-y-2 sm:py-0">
                 {course.prices.map((price) => (
                   <li
-                    className="flex items-baseline justify-between gap-4"
+                    className="sm:flex sm:items-baseline sm:justify-between sm:gap-4"
                     key={price.sessionsPerWeek}
                   >
-                    <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
-                    <span className="ed-numeral text-3xl whitespace-nowrap text-(--plum) sm:text-4xl">
+                    <span className="block text-[0.9375rem] leading-snug sm:text-[1.0625rem]">
+                      {sessionsPerWeekLabel(price.sessionsPerWeek)}
+                    </span>
+                    <span className="ed-numeral mt-1.5 block text-[1.7rem] whitespace-nowrap text-(--plum) sm:mt-0 sm:text-4xl">
                       {priceLabel(price.amountSek, locale)}
                     </span>
                   </li>
@@ -252,28 +267,21 @@ export function CourseFeature(props: {
             </SpecRow>
           </dl>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-4">
+          <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-1 sm:mt-8 sm:gap-y-3">
             <CourseAction course={course} locale={locale} />
-            <p className="ed-label flex items-center gap-2 text-sm">
-              <span
-                aria-hidden="true"
-                className={`size-2.5 rounded-full ${course.status === "open" ? "bg-(--blush)" : "border border-(--ink)/60"}`}
-              />
-              {courseStatusLabel(course.status)}
-            </p>
+            <AddToCalendar className="ed-smallprint" course={course} locale={locale} />
           </div>
-          <AddToCalendar className="ed-smallprint mt-4" course={course} locale={locale} />
         </div>
       </div>
     </article>
   );
 }
 
-/** Label above on a phone (so the content gets the full width), beside from `sm`. */
+/** Label hidden on a phone (the row speaks for itself there), beside from `sm`. */
 function SpecRow(props: { children: ReactNode; label: string }) {
   return (
-    <div className="grid gap-x-4 gap-y-1 py-4 sm:grid-cols-[6.5rem_1fr]">
-      <dt className="ed-label text-sm text-(--plum) sm:pt-0.5">{props.label}</dt>
+    <div className="grid gap-x-4 sm:grid-cols-[6.5rem_1fr] sm:py-4">
+      <dt className="ed-label text-sm text-(--plum) max-sm:sr-only sm:pt-0.5">{props.label}</dt>
       <dd>{props.children}</dd>
     </div>
   );

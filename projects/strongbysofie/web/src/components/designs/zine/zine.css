@@ -349,17 +349,76 @@
   box-shadow: 6px 6px 0 var(--zine-yellow);
 }
 
-/* Pinned notes hang a little crooked. */
-.zine-board > :nth-child(3n + 1) {
-  rotate: -0.9deg;
+/*
+  The cover's tear-off tickets, one per course you can book. The ticket and
+  its stub are each punched at the perforation, and the drop shadow (the blue
+  plate, off-register) follows the real cut-out. The link itself is left
+  unmasked so its focus ring shows whole.
+*/
+.zine-stub__paper {
+  filter: drop-shadow(4px 4px 0 var(--zine-blue));
 }
 
-.zine-board > :nth-child(3n + 2) {
-  rotate: 0.8deg;
+.zine-stub__body,
+.zine-stub__tear {
+  --hole: transparent 7.5px, #000 8px;
+  mask-composite: intersect;
 }
 
-.zine-board > :nth-child(3n + 3) {
-  rotate: -0.4deg;
+.zine-stub__body {
+  mask-image:
+    radial-gradient(circle at 100% 0, var(--hole)),
+    radial-gradient(circle at 100% 100%, var(--hole));
+}
+
+.zine-stub__tear {
+  border-left: 2px dashed rgb(42 22 80 / 0.6);
+  mask-image:
+    radial-gradient(circle at 0 0, var(--hole)), radial-gradient(circle at 0 100%, var(--hole));
+}
+
+.zine-stubs > :nth-child(odd) {
+  rotate: -0.7deg;
+}
+
+.zine-stubs > :nth-child(even) {
+  rotate: 0.6deg;
+}
+
+@media (hover: hover) {
+  .zine-stub__paper {
+    transition:
+      translate 150ms ease,
+      filter 150ms ease;
+  }
+
+  .zine-stub:hover .zine-stub__paper {
+    translate: 2px 2px;
+    filter: drop-shadow(2px 2px 0 var(--zine-blue));
+  }
+}
+
+/*
+  Pinned notes hang a little crooked, where there is room: on a phone a note
+  is as tall as the screen, and a tilt would push its corners off it.
+*/
+@media (min-width: 40rem) {
+  .zine-board > :nth-child(3n + 1) {
+    rotate: -0.9deg;
+  }
+
+  .zine-board > :nth-child(3n + 2) {
+    rotate: 0.8deg;
+  }
+
+  .zine-board > :nth-child(3n + 3) {
+    rotate: -0.4deg;
+  }
+}
+
+/* A booking link lands on a note with just its tape showing above it. */
+.zine .zine-note {
+  scroll-margin-top: 0.875rem;
 }
 
 .zine-scatter > :nth-child(odd) {

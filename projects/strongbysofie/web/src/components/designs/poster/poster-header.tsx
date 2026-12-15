@@ -17,16 +17,16 @@ const navLinks = [
 export function PosterHeader() {
   return (
     <header className="poster-grain z-40 border-b-[3px] border-double border-(--p-ink) bg-(--p-paper) lg:sticky lg:top-0">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 px-4 pt-1 sm:px-6 lg:flex-nowrap lg:py-1">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 px-4 sm:px-6 sm:pt-1 lg:flex-nowrap lg:py-1">
         <a
-          className={`rounded-sm py-2 font-display text-[1.7rem] leading-none uppercase sm:text-3xl ${focusRing}`}
+          className={`rounded-sm py-1.5 font-display text-[clamp(1.4rem,6.6vw,1.7rem)] leading-none uppercase sm:py-2 sm:text-3xl ${focusRing}`}
           href="#top"
         >
           <span className="poster-print">{m.app_name()}</span>
         </a>
         <div className="ml-auto flex items-center gap-1 lg:order-last lg:ml-2">
           <a
-            className={`rounded-sm px-2 py-3.5 text-xs font-bold tracking-wide text-(--p-muted) uppercase underline-offset-4 hover:text-(--p-ink) hover:underline ${focusRing}`}
+            className={`rounded-sm px-2 py-3 text-xs font-bold tracking-wide text-(--p-muted) uppercase underline-offset-4 hover:text-(--p-ink) hover:underline ${focusRing}`}
             href="/designs"
           >
             {m.designs_title()}
@@ -38,7 +38,7 @@ export function PosterHeader() {
             {navLinks.map((link) => (
               <li className="flex-none" key={link.href}>
                 <a
-                  className={`poster-slab block rounded-sm px-2.5 py-3 text-[0.8125rem] uppercase transition-colors hover:bg-(--p-gold) ${focusRing}`}
+                  className={`poster-slab block rounded-sm px-2.5 py-2.5 text-[0.8125rem] uppercase sm:py-3 transition-colors hover:bg-(--p-gold) ${focusRing}`}
                   href={link.href}
                 >
                   {link.label()}

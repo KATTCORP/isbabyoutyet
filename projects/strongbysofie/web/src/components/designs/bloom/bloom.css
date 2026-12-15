@@ -239,19 +239,51 @@
 
   /* ---------- Hero ---------- */
 
+  /*
+    Phones: a low, wide arch and a smaller headline, so the courses to book
+    make the first screen. The arch is lower still on a short screen and
+    taller on a long one.
+  */
   .bloom-hero__figure {
-    --arch-aspect: 1.14;
+    --arch-aspect: 1.65;
+  }
+
+  @media (max-height: 37.5rem) {
+    .bloom-hero__figure {
+      --arch-aspect: 2;
+    }
+  }
+
+  @media (min-height: 46rem) {
+    .bloom-hero__figure {
+      --arch-aspect: 1.35;
+    }
   }
 
   .bloom-hero__title {
-    font-size: clamp(3.4rem, 16.2vw, 10rem);
+    font-size: clamp(2.9rem, 14.4vw, 4rem);
     line-height: 0.88;
   }
 
-  /* Tablets: a wider, lower arch, so the button still makes the first screen. */
+  .bloom-hero__eyebrow {
+    margin-top: 0.5rem;
+    font-size: 1.2rem;
+    line-height: 1.2;
+  }
+
+  /* Tablets: a wider, lower arch, so the courses still make the first screen. */
   @media (min-width: 40rem) {
     .bloom-hero__figure {
-      --arch-aspect: 1.45;
+      --arch-aspect: 1.7;
+    }
+
+    .bloom-hero__title {
+      font-size: clamp(3.4rem, 16.2vw, 10rem);
+    }
+
+    .bloom-hero__eyebrow {
+      margin-top: 1rem;
+      font-size: 1.75rem;
     }
   }
 
@@ -266,6 +298,10 @@
 
     .bloom-hero__title {
       font-size: min(11.4vw, 10.5rem, 18svh);
+    }
+
+    .bloom-hero__eyebrow {
+      margin-top: 2.25rem;
     }
 
     /* The headline runs on over the photo; everything under it stops short of it. */
@@ -298,16 +334,132 @@
       center / 100% no-repeat;
   }
 
-  .bloom-teaser {
-    display: block;
-    border-left: 2px solid var(--bloom-terracotta);
-    padding: 0.1rem 0 0.1rem 1rem;
+  /* ---------- Quick book: the open courses, in the first screen ---------- */
+
+  .bloom-quick {
+    margin-top: 0.85rem;
+  }
+
+  .bloom-quick__label {
+    margin-bottom: 0.4rem;
+    color: var(--bloom-terracotta);
+    font-size: 0.95rem;
+    font-weight: 800;
     line-height: 1.3;
   }
 
-  .bloom-teaser:hover .bloom-teaser__title {
-    text-decoration: underline var(--bloom-apricot) 3px;
-    text-underline-offset: 5px;
+  .bloom-quick__list {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  /*
+    One course to book: an arch on its side, pointing at the way in. It wears
+    the colour of its course card; the round end holds the arrow.
+  */
+  .bloom-book {
+    --book-field: var(--bloom-apricot);
+    --book-hover: #f8c29b;
+    --book-ink: var(--bloom-plum);
+    --book-go: var(--bloom-plum);
+    --book-go-ink: var(--bloom-cream);
+    display: flex;
+    min-height: 4rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-radius: 0.9rem 999px 999px 0.9rem;
+    background: var(--book-field);
+    color: var(--book-ink);
+    padding: 0.45rem 0.6rem 0.45rem 1.1rem;
+    transition: background-color 200ms ease;
+  }
+
+  .bloom-book--tjejtraning {
+    --book-field: var(--bloom-terracotta);
+    --book-hover: #933d23;
+    --book-ink: var(--bloom-cream);
+    --book-go: var(--bloom-cream);
+    --book-go-ink: var(--bloom-plum);
+  }
+
+  .bloom-book:hover {
+    background: var(--book-hover);
+  }
+
+  .bloom-book__title {
+    display: block;
+    font-size: 1.4rem;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .bloom-book__meta {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+
+  /* Each fact stays whole when the line has to break. */
+  .bloom-book__meta > span {
+    display: inline-block;
+  }
+
+  .bloom-book__meta > * + *::before {
+    margin: 0 0.35em;
+  }
+
+  /* The narrowest phones: tighter, so the facts still share one line. */
+  @media (max-width: 23.4rem) {
+    .bloom-book {
+      gap: 0.5rem;
+      padding-right: 0.4rem;
+      padding-left: 0.8rem;
+    }
+
+    .bloom-book__title {
+      font-size: 1.3rem;
+    }
+  }
+
+  .bloom-book__go {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--book-go);
+    color: var(--book-go-ink);
+  }
+
+  .bloom-book__go svg {
+    transition: transform 200ms ease;
+  }
+
+  .bloom-book:hover .bloom-book__go svg {
+    transform: translateX(3px);
+  }
+
+  @media (min-width: 40rem) {
+    .bloom-quick {
+      max-width: 34rem;
+      margin-top: 1.5rem;
+    }
+
+    .bloom-book {
+      padding-left: 1.4rem;
+    }
+
+    .bloom-book__title {
+      font-size: 1.6rem;
+    }
+
+    .bloom-book__meta {
+      font-size: 1rem;
+    }
   }
 
   /* ---------- Pieces ---------- */
@@ -434,17 +586,19 @@
     --course-pill-ink: var(--bloom-plum);
   }
 
-  /* Taller than half its width, so the top stays a true semicircle. */
+  /*
+    Phones: the whole course in one screen. A shallow arch holds kind, status,
+    title and start; everything under it is one fact per line. From tablets up
+    the arch is a true semicircle again and the card has room to breathe.
+  */
   .bloom-course__arch {
     display: flex;
-    min-height: 21.5rem;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    border-radius: 999px 999px 0 0;
+    border-radius: 50% 50% 0 0 / 2.75rem 2.75rem 0 0;
     background: var(--course-field);
     color: var(--course-ink);
-    padding: 5rem 1.5rem 2rem;
+    padding: 1.4rem 1rem 0.8rem;
     text-align: center;
   }
 
@@ -452,23 +606,32 @@
     box-shadow: inset 0 0 0 2px var(--bloom-rule);
   }
 
+  .bloom-course__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem 0.6rem;
+    font-size: 0.9375rem;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+
   .bloom-course__status {
     display: inline-flex;
-    min-height: 2rem;
+    min-height: 1.625rem;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.4rem;
     border-radius: 999px;
     background: var(--course-pill);
     color: var(--course-pill-ink);
-    padding: 0.2rem 0.95rem;
-    font-size: 0.95rem;
-    font-weight: 800;
+    padding: 0.1rem 0.7rem;
   }
 
   .bloom-course__status::before {
     content: "";
-    width: 0.55rem;
-    height: 0.55rem;
+    width: 0.5rem;
+    height: 0.5rem;
     border-radius: 999px;
     background: var(--bloom-apricot);
   }
@@ -485,35 +648,73 @@
     display: none;
   }
 
+  .bloom-course__title {
+    margin-top: 0.4rem;
+    font-size: 1.75rem;
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+
+  .bloom-course__facts {
+    margin-top: 0.35rem;
+    font-size: 0.9375rem;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+
   .bloom-course__body {
     display: flex;
     flex: 1;
     flex-direction: column;
     border: 2px solid var(--bloom-rule);
     border-top: 0;
-    border-radius: 0 0 1.75rem 1.75rem;
+    border-radius: 0 0 1.5rem 1.5rem;
     background: var(--bloom-card);
-    padding: 0.5rem 1.5rem 1.75rem;
+    padding: 0.7rem 0.9rem 0.3rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
   }
 
-  @media (min-width: 40rem) {
-    .bloom-course__body {
-      padding-inline: 2rem;
-    }
+  .bloom-course__summary {
+    line-height: 1.42;
+    text-wrap: pretty;
   }
 
+  .bloom-course__sessions {
+    margin-top: 0.55rem;
+    border-top: 1.5px solid var(--bloom-rule);
+  }
+
+  /* Weekday and time on one line; a short note sits beside them, a long one under. */
   .bloom-course__sessions > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.75rem;
     border-bottom: 1.5px solid var(--bloom-rule);
-    padding: 1rem 0;
+    padding: 0.4rem 0;
   }
 
-  .bloom-course__sessions .bloom-display > span {
-    display: block;
+  .bloom-course__sessions .bloom-display {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    color: var(--bloom-plum);
+    font-size: 1.3rem;
+    line-height: 1.15;
   }
 
-  .bloom-course__sessions .bloom-display,
+  .bloom-course__note {
+    color: var(--bloom-muted);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
   .bloom-course__price {
     color: var(--bloom-plum);
+    font-size: 1.5rem;
+    line-height: 1.15;
   }
 
   /* Still readable, but no longer the loudest thing on the card. */
@@ -522,10 +723,177 @@
     color: var(--bloom-muted);
   }
 
+  /* "Where" and "Price" are said by the map arrow and the price labels on a phone. */
   .bloom-course__label {
-    color: var(--bloom-terracotta);
-    font-size: 1rem;
-    font-weight: 800;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bloom-course__venue {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1.5px solid var(--bloom-rule);
+    padding: 0.3rem 0;
+    line-height: 1.3;
+  }
+
+  .bloom-course__map {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--bloom-oat);
+    color: var(--bloom-plum);
+    transition: background-color 200ms ease;
+  }
+
+  .bloom-course__venue:hover .bloom-course__map {
+    background: var(--bloom-apricot);
+  }
+
+  /* Prices side by side: what you pay for once a week, and for twice. */
+  .bloom-course__prices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0.4rem 1rem;
+    padding-top: 0.45rem;
+    line-height: 1.3;
+  }
+
+  .bloom-course__actions {
+    display: grid;
+    margin-top: auto;
+    padding-top: 0.6rem;
+  }
+
+  .bloom-course__actions .bloom-button {
+    min-height: 3.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    /* Taller than half its width, so the top stays a true semicircle. */
+    .bloom-course__arch {
+      min-height: 21.5rem;
+      justify-content: flex-end;
+      border-radius: 999px 999px 0 0;
+      padding: 5rem 1.5rem 2rem;
+    }
+
+    .bloom-course__chips {
+      flex-direction: column-reverse;
+      gap: 1.25rem;
+      font-size: 1.125rem;
+    }
+
+    .bloom-course__status {
+      min-height: 2rem;
+      gap: 0.5rem;
+      padding: 0.2rem 0.95rem;
+      font-size: 0.95rem;
+    }
+
+    .bloom-course__status::before {
+      width: 0.55rem;
+      height: 0.55rem;
+    }
+
+    .bloom-course__title {
+      margin-top: 0.25rem;
+      font-size: 3rem;
+      line-height: 0.94;
+    }
+
+    .bloom-course__facts {
+      margin-top: 1rem;
+      font-size: 1.125rem;
+    }
+
+    .bloom-course__body {
+      border-radius: 0 0 1.75rem 1.75rem;
+      padding: 1.5rem 2rem 1.75rem;
+      font-size: 1.125rem;
+      line-height: 1.5;
+    }
+
+    .bloom-course__summary {
+      line-height: 1.625;
+    }
+
+    .bloom-course__sessions {
+      margin-top: 1.25rem;
+    }
+
+    .bloom-course__sessions > li {
+      padding: 0.9rem 0;
+    }
+
+    /* With room, the weekday stands over its time again. */
+    .bloom-course__sessions .bloom-display {
+      display: block;
+      font-size: 1.85rem;
+      line-height: 0.94;
+    }
+
+    .bloom-course__sessions .bloom-display > span {
+      display: block;
+    }
+
+    .bloom-course__sessions .bloom-display > span:first-child {
+      margin-bottom: 0.25rem;
+      font-size: 2.4rem;
+    }
+
+    .bloom-course__note {
+      flex-basis: 100%;
+      margin-top: 0.25rem;
+      font-size: 1.125rem;
+    }
+
+    .bloom-course__label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      margin-top: 1.5rem;
+      color: var(--bloom-terracotta);
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .bloom-course__venue {
+      border-bottom: 0;
+      padding: 0.25rem 0 0;
+      line-height: 1.375;
+    }
+
+    .bloom-course__map {
+      width: 3rem;
+      height: 3rem;
+    }
+
+    .bloom-course__prices {
+      padding-top: 0.25rem;
+    }
+
+    .bloom-course__price {
+      font-size: 2.1rem;
+      line-height: 1.2;
+    }
+
+    .bloom-course__actions {
+      gap: 0.5rem;
+      padding-top: 1.75rem;
+    }
   }
 
   /* ---------- Pillars: four big numerals ---------- */
@@ -749,6 +1117,9 @@
   @media (prefers-reduced-motion: reduce) {
     .bloom-button,
     .bloom-button svg,
+    .bloom-book,
+    .bloom-book__go svg,
+    .bloom-course__map,
     .bloom-link,
     .bloom-nav a,
     .bloom-faq__icon,
@@ -757,7 +1128,8 @@
       transition: none;
     }
 
-    .bloom-button:hover svg {
+    .bloom-button:hover svg,
+    .bloom-book:hover .bloom-book__go svg {
       transform: none;
     }
   }

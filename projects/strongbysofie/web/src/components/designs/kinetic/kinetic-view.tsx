@@ -39,7 +39,6 @@ export function KineticView(props: KineticViewProps) {
     ...props.courses.filter((course) => course.status === "open"),
     ...props.courses.filter((course) => course.status !== "open"),
   ];
-  const nextCourse = courses.find((course) => course.status === "open") ?? null;
   const captions = [
     m.tagline_show_them(),
     m.design_kinetic_ticker_2(),
@@ -53,7 +52,7 @@ export function KineticView(props: KineticViewProps) {
     <div className="kt" id={TOP_ID}>
       <KineticHeader />
       <main>
-        <KineticHero locale={props.locale} nextCourse={nextCourse} />
+        <KineticHero courses={courses} locale={props.locale} />
         <KineticMarquee label={m.design_kinetic_ticker_label()} lines={captions} />
         <TrainingRound />
         <BabiesRound />

@@ -38,14 +38,11 @@ function waitlistHref(title: string) {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(title)}`;
 }
 
-/** The hero's "next start" ticket jumps to this card. */
-export function courseCardId(course: Pick<PublicCourse, "slug">) {
-  return `course-${course.slug}`;
-}
-
 /**
- * One course as a big colour card: the weekday and the time are the largest
- * thing on it, the status is a sticker on the corner, prices are chips.
+ * One course as a colour card: the weekday and the time are the largest
+ * thing on it, the status is a sticker on the corner, prices are chips. On a
+ * phone the whole card, booking button included, is one screen. `BookLink`
+ * lands on its id.
  */
 export function HejCourseCard(props: HejCourseCardProps) {
   const course = props.course;
@@ -55,7 +52,7 @@ export function HejCourseCard(props: HejCourseCardProps) {
   return (
     <article
       className={`hej-card ${isOpen ? openCard[course.kind] : "hej-card--cream"}`}
-      id={courseCardId(course)}
+      id={`book-${course.slug}`}
     >
       <p
         className={`hej-sticker hej-card__status ${isOpen ? openSticker[course.kind] : "[--hej-sticker:var(--hej-lilac)]"}`}
@@ -64,7 +61,7 @@ export function HejCourseCard(props: HejCourseCardProps) {
       </p>
       <p className="hej-card__kind">{courseKindLabel(course.kind)}</p>
       <h3 className="hej-display hej-card__title">{title}</h3>
-      <p className="mt-3 text-[1.1rem] leading-normal">{localized(course.summary, props.locale)}</p>
+      <p className="hej-card__summary">{localized(course.summary, props.locale)}</p>
       <ul className="hej-card__facts">
         <li className="hej-chip">
           {m.course_starts({ date: courseStartDate(course, props.locale) })}

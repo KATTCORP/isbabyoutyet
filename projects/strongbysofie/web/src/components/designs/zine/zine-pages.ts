@@ -17,7 +17,7 @@ export function anchorHref(id: string) {
   return `#${id}`;
 }
 
-/** The id of a course's pinned note, so the cover can point straight at it. */
+/** The id of a course's pinned note: where its `BookLink` lands. */
 export function courseAnchorId(course: Pick<PublicCourse, "slug">) {
-  return `course-${course.slug}`;
+  return `book-${course.slug}`;
 }

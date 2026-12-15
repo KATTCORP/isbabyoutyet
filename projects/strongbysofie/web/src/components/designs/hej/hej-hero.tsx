@@ -1,12 +1,20 @@
-import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { CourseKind, PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 
-import { courseCardId } from "@/components/designs/hej/hej-course-card";
-import { nextOpenCourse, startDayAndMonth } from "@/components/designs/hej/hej-format";
+import { BookLink } from "@/components/book-link";
+import { startDayAndMonth } from "@/components/designs/hej/hej-format";
 import { HejPhoto, HejScallop } from "@/components/designs/hej/hej-ui";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { localized, lowestPrice, priceLabel } from "@/lib/course-format";
+import {
+  courseDaysShort,
+  courseStartShort,
+  localized,
+  lowestPrice,
+  priceLabel,
+} from "@/lib/course-format";
 import { photos } from "@/lib/placeholder-photos";
+import { quickBook } from "@/lib/quick-book";
+import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -26,7 +34,7 @@ const navItems = [
 /** Wordmark, anchors and language. On a phone the anchors fold into one "Meny" pill. */
 function HejHeader() {
   return (
-    <header className="hej-wrap flex items-center justify-between gap-3 pt-4 sm:pt-6">
+    <header className="hej-wrap flex items-center justify-between gap-3 pt-3 sm:pt-6">
       <a className="hej-wordmark" href="#top">
         {m.app_name()}
       </a>
@@ -67,33 +75,73 @@ function HejHeader() {
   );
 }
 
-type HejNextCourseProps = {
+type HejQuickRowProps = {
   readonly course: PublicCourse;
   readonly locale: Locale;
 };
 
-/** The next open course as a ticket: start day as a big numeral, title and from-price. */
-function HejNextCourse(props: HejNextCourseProps) {
+/** The same colours as the course cards further down: butter for mums, pink for the women's class. */
+const rowColour = {
+  mammatraning: "",
+  tjejtraning: "hej-quick__row--pink",
+} as const satisfies Record<CourseKind, string>;
+
+/** One open course as a ticket you press: start day in a disc, title, days and from-price. */
+function HejQuickRow(props: HejQuickRowProps) {
   const start = startDayAndMonth(props.course, props.locale);
   const from = lowestPrice(props.course);
   return (
-    <a className="hej-next" href={`#${courseCardId(props.course)}`}>
-      <span className="hej-next__date">
-        <span>
-          <span className="hej-next__day">{start.day}</span>
-          <span className="hej-next__month">{start.month}</span>
+    <BookLink
+      ariaLabel={null}
+      className={`hej-quick__row ${rowColour[props.course.kind]}`}
+      course={props.course}
+    >
+      <span aria-hidden="true" className="hej-quick__date">
+        <span className="hej-quick__day">{start.day}</span>
+        <span className="hej-quick__month">{start.month}</span>
+      </span>
+      <span className="hej-quick__text">
+        <span className="hej-quick__title">{localized(props.course.title, props.locale)}</span>
+        <span className="sr-only">
+          {m.course_starts({ date: courseStartShort(props.course, props.locale) })}
+        </span>
+        <span className="hej-quick__meta">
+          <span>{courseDaysShort(props.course, props.locale)}</span>
+          {from === null ? null : (
+            <span>{m.quick_book_from_price({ price: priceLabel(from, props.locale) })}</span>
+          )}
         </span>
       </span>
-      <span>
-        <span className="hej-next__label">{m.design_hej_next_label()}</span>
-        <span className="hej-next__title">{localized(props.course.title, props.locale)}</span>
-        {from === null ? null : (
-          <span className="hej-next__price">
-            {m.design_hej_from_price({ price: priceLabel(from, props.locale) })}
-          </span>
-        )}
-      </span>
-    </a>
+      <span aria-hidden="true" className="hej-quick__go" />
+    </BookLink>
+  );
+}
+
+type HejQuickBookProps = {
+  readonly listed: QuickBook;
+  readonly locale: Locale;
+};
+
+/** Every course you can book right now, in the first screen, each row straight to booking. */
+function HejQuickBook(props: HejQuickBookProps) {
+  return (
+    <nav aria-label={m.quick_book_label()} className="hej-quick">
+      <p aria-hidden="true" className="hej-quick__label">
+        {m.quick_book_label()}
+      </p>
+      <ul className="hej-quick__list">
+        {props.listed.courses.map((course) => (
+          <li key={course.id}>
+            <HejQuickRow course={course} locale={props.locale} />
+          </li>
+        ))}
+      </ul>
+      {props.listed.hasMore ? (
+        <a className="hej-link mt-3 inline-flex min-h-11 items-center" href="#courses">
+          {m.quick_book_more()}
+        </a>
+      ) : null}
+    </nav>
   );
 }
 
@@ -103,45 +151,45 @@ type HejHeroProps = {
 };
 
 /**
- * The cover of the book: a coral page, a greeting, the promise set huge, a
- * mum and her baby in a big round frame with the "babies welcome" sticker,
- * the way to book and the next course.
+ * The cover of the book: a coral page, a greeting, the promise set big, a
+ * mum and her baby in a round frame with the "babies welcome" sticker, and
+ * every course you can book as a row of tickets. On a phone all of that is
+ * one screen: the photo takes whatever height the rest leaves over, and the
+ * longer hello waits under the tickets.
  */
 export function HejHero(props: HejHeroProps) {
-  const next = nextOpenCourse(props.courses);
+  const listed = quickBook(props.courses);
   return (
     <div className="bg-(--hej-coral) pb-14 lg:pb-24" id="top">
       <HejHeader />
-      <section className="hej-wrap hej-hero pt-6 sm:pt-10 lg:pt-14">
-        <div className="hej-hero__head">
-          <p className="hej-sticker [--hej-sticker:var(--hej-butter)]">{m.design_hej_hello()}</p>
-          <h1 className="hej-display hej-hero-title mt-4 lg:mt-6">{m.hero_title()}</h1>
-        </div>
-        <div className="hej-hero__photo">
-          <HejPhoto
-            className="hej-shape--pill"
-            eager
-            imgClassName="object-[45%_44%] lg:object-[45%_46%]"
-            photo={photos.babyHold}
-          />
-          <HejScallop className="" label={m.design_hej_sticker_babies()} />
+      <section className="hej-wrap hej-hero pt-3 sm:pt-10 lg:pt-14">
+        <div className="hej-hero__fold">
+          <div className="hej-hero__head">
+            <p className="hej-sticker [--hej-sticker:var(--hej-butter)]">{m.design_hej_hello()}</p>
+            <h1 className="hej-display hej-hero-title mt-2.5 sm:mt-4 lg:mt-6">{m.hero_title()}</h1>
+          </div>
+          <div className="hej-hero__photo">
+            <HejPhoto
+              className="hej-shape--pill"
+              eager
+              imgClassName="object-[45%_45%] lg:object-[45%_46%]"
+              photo={photos.babyHold}
+            />
+            <HejScallop className="" label={m.design_hej_sticker_babies()} />
+          </div>
+          <div className="hej-hero__book">
+            {listed.courses.length === 0 ? (
+              <a className="hej-btn hej-btn--arrow max-sm:w-full" href="#courses">
+                {m.hero_cta()}
+              </a>
+            ) : (
+              <HejQuickBook listed={listed} locale={props.locale} />
+            )}
+          </div>
         </div>
         <div className="hej-hero__body">
           <p className="hej-lede">{m.design_hej_hero_lede()}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4 lg:mt-7">
-            <a className="hej-btn hej-btn--arrow max-sm:w-full" href="#courses">
-              {m.hero_cta()}
-            </a>
-            <a className="hej-link hidden min-h-11 items-center sm:inline-flex" href="#training">
-              {m.hero_cta_secondary()}
-            </a>
-          </div>
-          {next === null ? null : (
-            <div className="mt-6 lg:mt-8">
-              <HejNextCourse course={next} locale={props.locale} />
-            </div>
-          )}
-          <a className="hej-link mt-5 inline-flex min-h-11 items-center sm:hidden" href="#training">
+          <a className="hej-link mt-3 inline-flex min-h-11 items-center lg:mt-4" href="#training">
             {m.hero_cta_secondary()}
           </a>
         </div>

@@ -70,7 +70,7 @@ function WrapsCourses(props: WrapsViewProps) {
           </a>
         </p>
       ) : (
-        <ul className="mt-16 grid gap-14 lg:mt-20 lg:gap-16">
+        <ul className="-mx-2 mt-10 grid gap-9 sm:mx-0 sm:mt-16 sm:gap-14 lg:mt-20 lg:gap-16">
           {props.courses.map((course) => (
             <li key={course.id}>
               <WrapsCourseTag course={course} locale={props.locale} />

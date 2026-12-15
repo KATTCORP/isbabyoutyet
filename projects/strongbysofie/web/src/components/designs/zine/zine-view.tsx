@@ -62,7 +62,7 @@ export function ZineView(props: ZineViewProps) {
     <div className="zine min-h-dvh overflow-x-clip">
       <ZineHeader />
       <main>
-        <ZineHero locale={props.locale} nextCourse={props.courses.find(isOpen) ?? null} />
+        <ZineHero courses={props.courses} locale={props.locale} />
         <ZineTagline />
         <ZineFirstTime />
         <ZineCourses courses={pinned} locale={props.locale} />
@@ -83,7 +83,7 @@ export function ZineView(props: ZineViewProps) {
 
 function ZineHeader() {
   return (
-    <header className="mx-auto max-w-6xl px-4 pt-3 sm:px-6 sm:pt-6">
+    <header className="mx-auto max-w-6xl px-4 pt-1.5 sm:px-6 sm:pt-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-5">
           <a
@@ -106,12 +106,12 @@ function ZineHeader() {
           <LocaleSwitcher />
         </div>
       </div>
-      <nav aria-label={m.design_zine_contents()} className="mt-2 sm:mt-4">
-        <ul className="zine-scatter -mx-4 flex gap-2.5 overflow-x-auto px-4 pt-1 pb-3 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <nav aria-label={m.design_zine_contents()} className="sm:mt-3">
+        <ul className="zine-scatter -mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-3">
           {navItems.map((item) => (
             <li className="shrink-0" key={item.id}>
               <a
-                className="flex min-h-11 items-center gap-2 border-2 border-(--zine-ink) bg-(--zine-card) px-3 font-display text-lg uppercase hover:bg-(--zine-yellow)"
+                className="relative flex min-h-9 items-center gap-1.5 border-2 border-(--zine-ink) bg-(--zine-card) px-2.5 font-display text-base uppercase after:absolute after:-inset-x-0.5 after:-inset-y-1.5 hover:bg-(--zine-yellow) sm:min-h-11 sm:gap-2 sm:px-3 sm:text-lg"
                 href={anchorHref(item.id)}
               >
                 <span

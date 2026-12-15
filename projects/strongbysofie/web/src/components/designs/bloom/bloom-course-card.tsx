@@ -34,10 +34,12 @@ function waitlistHref(title: string) {
 }
 
 /**
- * One course as a doorway: an arched colour field with the title and start,
- * then weekday and time in display serif, the place, the prices and the way
- * in. A full or finished course keeps its warmth but loses the colour and
- * the filled button.
+ * One course as a doorway: an arched colour field with the kind, status,
+ * title and start, then Sofie's summary, weekday and time in display serif,
+ * the place, the prices and the way in. On a phone the arch is shallow and
+ * every fact sits tight, so the whole course fits one screen. A full or
+ * finished course keeps its warmth but loses the colour and the filled
+ * button.
  */
 export function BloomCourseCard(props: BloomCourseCardProps) {
   const course = props.course;
@@ -50,10 +52,12 @@ export function BloomCourseCard(props: BloomCourseCardProps) {
       id={`book-${course.slug}`}
     >
       <header className="bloom-course__arch">
-        <p className="bloom-course__status">{courseStatusLabel(course.status)}</p>
-        <p className="mt-5 text-lg font-extrabold">{courseKindLabel(course.kind)}</p>
-        <h3 className="bloom-display mt-1 text-[clamp(2.5rem,10vw,3rem)] text-balance">{title}</h3>
-        <p className="bloom-dots mt-4 text-lg leading-snug font-bold">
+        <p className="bloom-course__chips">
+          <span>{courseKindLabel(course.kind)}</span>
+          <span className="bloom-course__status">{courseStatusLabel(course.status)}</span>
+        </p>
+        <h3 className="bloom-display bloom-course__title">{title}</h3>
+        <p className="bloom-dots bloom-course__facts">
           <span className="inline-block">
             {m.course_starts({ date: courseStartDate(course, props.locale) })}
           </span>
@@ -62,20 +66,18 @@ export function BloomCourseCard(props: BloomCourseCardProps) {
       </header>
 
       <div className="bloom-course__body">
+        <p className="bloom-course__summary">{localized(course.summary, props.locale)}</p>
+
         <h4 className="sr-only">{m.course_when()}</h4>
         <ul className="bloom-course__sessions">
           {course.sessions.map((session) => (
             <li key={session.id}>
               <p className="bloom-display">
-                <span className="text-[2.4rem] first-letter:uppercase">
-                  {weekdayPlural(session.weekday)}
-                </span>
-                <span className="mt-1 text-[1.85rem] whitespace-nowrap tabular-nums">
-                  {sessionTime(session)}
-                </span>
+                <span className="first-letter:uppercase">{weekdayPlural(session.weekday)}</span>
+                <span className="whitespace-nowrap tabular-nums">{sessionTime(session)}</span>
               </p>
               {session.note ? (
-                <p className="bloom-italic mt-1.5 text-lg leading-snug text-(--bloom-muted)">
+                <p className="bloom-italic bloom-course__note">
                   {localized(session.note, props.locale)}
                 </p>
               ) : null}
@@ -83,53 +85,46 @@ export function BloomCourseCard(props: BloomCourseCardProps) {
           ))}
         </ul>
 
-        <p className="mt-5 text-lg leading-relaxed">{localized(course.summary, props.locale)}</p>
-
-        <h4 className="bloom-course__label mt-6">{m.course_where()}</h4>
+        <h4 className="bloom-course__label">{m.course_where()}</h4>
         <a
           aria-label={m.design_bloom_open_map_venue({
             address: course.venue.address,
             venue: course.venue.name,
           })}
-          className="group mt-1 flex items-center justify-between gap-4"
+          className="bloom-course__venue group"
           href={googleMapsUrl(course.venue)}
           rel="noopener noreferrer"
           target="_blank"
         >
-          <address className="text-lg leading-snug not-italic">
-            <span className="font-extrabold">{course.venue.name}</span>
-            <br />
-            {course.venue.address}
-            <br />
-            {course.venue.city}
+          <address className="not-italic">
+            <span className="block font-extrabold">{course.venue.name}</span>
+            <span className="bloom-dots block">
+              <span>{course.venue.address}</span>
+              <span>{course.venue.city}</span>
+            </span>
           </address>
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-(--bloom-oat) text-(--bloom-plum) transition-colors group-hover:bg-(--bloom-apricot) motion-reduce:transition-none">
-            <BloomExternal className="size-6" />
+          <span className="bloom-course__map">
+            <BloomExternal className="size-5 sm:size-6" />
           </span>
         </a>
 
-        <h4 className="bloom-course__label mt-6">{m.course_price_label()}</h4>
-        <ul className="mt-1">
+        <h4 className="bloom-course__label">{m.course_price_label()}</h4>
+        <ul className="bloom-course__prices">
           {course.prices.map((price) => (
-            <li
-              className="flex flex-wrap items-baseline justify-between gap-x-4"
-              key={price.sessionsPerWeek}
-            >
-              <span className="text-lg font-bold">
-                {sessionsPerWeekLabel(price.sessionsPerWeek)}
-              </span>
-              <span className="bloom-course__price bloom-display text-[2.1rem] leading-[1.2] whitespace-nowrap">
+            <li key={price.sessionsPerWeek}>
+              <span className="block font-bold">{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
+              <span className="bloom-course__price bloom-display block whitespace-nowrap">
                 {priceLabel(price.amountSek, props.locale)}
               </span>
             </li>
           ))}
         </ul>
 
-        <div className="mt-auto grid gap-2 pt-7">
+        <div className="bloom-course__actions">
           {isOpen ? (
             <BookLink
               ariaLabel={m.design_bloom_book_course({ course: title })}
-              className="bloom-button bloom-button--plum min-h-16 w-full text-xl"
+              className="bloom-button bloom-button--plum w-full sm:min-h-16 sm:text-xl"
               course={course}
             >
               {m.course_book()}

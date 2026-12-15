@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { SiteHeader } from "@/components/site-header";
 import { CourseList } from "@/components/course-list";
+import { QuickBookList } from "@/components/quick-book-list";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
 
@@ -27,13 +28,15 @@ function HomePage() {
     <>
       <SiteHeader />
       <main>
-        <section className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-6xl flex-col justify-center px-4 py-20 sm:px-6">
+        {/* Tight on a phone, so the courses you can book are in the first screen. */}
+        <section className="mx-auto flex max-w-6xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-16 lg:min-h-[calc(100dvh-4rem)]">
           <p className="text-sm font-semibold tracking-[0.2em] text-accent uppercase">
             {m.hero_kicker()}
           </p>
-          <h1 className="mt-4 font-display text-[clamp(3.5rem,12vw,9rem)] leading-[0.85] uppercase">
+          <h1 className="mt-3 font-display text-[clamp(3.25rem,12vw,9rem)] leading-[0.85] uppercase">
             {m.hero_title()}
           </h1>
+          <QuickBookList courses={courses} locale={locale} />
           <p className="mt-6 max-w-xl text-lg text-muted-foreground">{m.hero_body()}</p>
         </section>
         <CourseList courses={courses} locale={locale} />

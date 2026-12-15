@@ -28,7 +28,11 @@ export function CourseList(props: { courses: ReadonlyArray<PublicCourse>; locale
       ) : (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {props.courses.map((course) => (
-            <li className="rounded-lg border border-border bg-card p-6" key={course.id}>
+            <li
+              className="scroll-mt-4 rounded-lg border border-border bg-card p-6"
+              id={`book-${course.slug}`}
+              key={course.id}
+            >
               <p className="text-xs font-semibold tracking-[0.2em] text-accent uppercase">
                 {courseKindLabel(course.kind)} · {courseStatusLabel(course.status)}
               </p>

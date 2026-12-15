@@ -1,37 +1,47 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { BookLink } from "@/components/book-link";
 import {
   ZineArrowRight,
   ZineBabyFace,
   ZineStar,
   ZineSun,
 } from "@/components/designs/zine/zine-doodles";
-import { anchorHref, courseAnchorId } from "@/components/designs/zine/zine-pages";
+import { anchorHref } from "@/components/designs/zine/zine-pages";
 import { Overprint, Tape, ZinePhoto } from "@/components/designs/zine/zine-ui";
-import { courseStartDate, localized, lowestPrice, priceLabel } from "@/lib/course-format";
+import {
+  courseDaysShort,
+  courseStartShort,
+  localized,
+  lowestPrice,
+  priceLabel,
+} from "@/lib/course-format";
 import { photos } from "@/lib/placeholder-photos";
+import { quickBook } from "@/lib/quick-book";
+import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 type ZineHeroProps = {
+  readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
-  /** The next course that can still be booked, teased under the button. */
-  readonly nextCourse: PublicCourse | null;
 };
 
 /**
- * The cover: the headline, a taped-in collage (a mum and her baby as the big
- * print, a pad kick as the small one), the babies-welcome sticker, the
- * booking button and a yellow note with the next start.
+ * The cover: the headline with the babies-welcome sticker slapped beside it,
+ * then straight to business: every course you can book as a tear-off ticket.
+ * The taped-in collage (a mum and her baby as the big print, a pad kick as
+ * the small one) and the pitch follow; on a phone they start at the fold.
  */
 export function ZineHero(props: ZineHeroProps) {
+  const listed = quickBook(props.courses);
   return (
     <section
-      className="mx-auto grid max-w-6xl px-4 pt-5 pb-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-x-10 lg:pt-12 lg:pb-20"
+      className="mx-auto grid max-w-6xl px-4 pt-2 pb-10 sm:px-6 sm:pt-6 sm:pb-16 lg:grid-cols-[1.15fr_0.85fr] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:pt-8 lg:pb-20"
       id="top"
     >
-      <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="relative lg:col-start-1 lg:row-start-1">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-24 sm:pr-40 lg:pr-0">
           <span className="-rotate-2 bg-(--zine-yellow) px-2 py-1 font-display text-base leading-none uppercase sm:px-2.5 sm:text-xl">
             {m.design_zine_for_who()}
           </span>
@@ -39,39 +49,120 @@ export function ZineHero(props: ZineHeroProps) {
             {m.hero_kicker()}
           </span>
         </p>
-        <h1 className="mt-4 font-display text-[clamp(3.4rem,17vw,7.75rem)] leading-[0.8] uppercase lg:mt-6 lg:text-[clamp(5.75rem,9vw,7.25rem)]">
+        <h1 className="mt-2.5 font-display text-[clamp(3.1rem,16vw,7.75rem)] leading-[0.8] uppercase sm:mt-4 lg:mt-5 lg:text-[clamp(5.75rem,9vw,7.25rem)]">
           <Overprint text={m.hero_title()} tone="blue" />
         </h1>
+        <BabiesSticker />
+      </div>
+
+      <div className="mt-5 sm:mt-7 lg:col-start-1 lg:row-start-2 lg:mt-6">
+        {listed.courses.length > 0 ? (
+          <BookingStubs listed={listed} locale={props.locale} />
+        ) : (
+          <a
+            className="zine-offset-blue inline-flex min-h-14 items-center gap-3 bg-(--zine-pink) px-7 font-display text-3xl text-(--zine-ink) uppercase transition-[box-shadow,translate] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0_var(--zine-blue)]"
+            href={anchorHref("courses")}
+          >
+            {m.hero_cta()}
+            <ZineArrowRight className="h-5 w-8" />
+          </a>
+        )}
       </div>
 
       <HeroCollage />
 
-      <div className="mt-14 grid justify-items-start gap-y-6 lg:col-start-1 lg:row-start-2 lg:mt-7 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-x-7 lg:gap-y-8 lg:self-start">
-        <p className="order-4 mt-2 max-w-lg text-lg leading-relaxed lg:order-none lg:col-span-2 lg:mt-0">
-          {m.hero_body()}
-        </p>
+      <div className="mt-16 grid justify-items-start gap-y-3 lg:col-start-1 lg:row-start-3 lg:mt-8">
+        <p className="max-w-lg text-lg leading-relaxed">{m.hero_body()}</p>
         <a
-          className="zine-offset-blue order-1 inline-flex min-h-14 items-center gap-3 bg-(--zine-pink) px-7 font-display text-3xl text-(--zine-ink) uppercase transition-[box-shadow,translate] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0_var(--zine-blue)] lg:order-none"
-          href={anchorHref("courses")}
-        >
-          {m.hero_cta()}
-          <ZineArrowRight className="h-5 w-8" />
-        </a>
-        <a
-          className="zine-marker order-3 inline-flex min-h-11 items-center text-xl text-(--zine-blue) underline decoration-(--zine-pink) decoration-4 underline-offset-[6px] hover:decoration-(--zine-blue) lg:order-none"
+          className="zine-marker inline-flex min-h-11 items-center text-xl text-(--zine-blue) underline decoration-(--zine-pink) decoration-4 underline-offset-[6px] hover:decoration-(--zine-blue)"
           href={anchorHref("training")}
         >
           {m.hero_cta_secondary()}
         </a>
-        {props.nextCourse ? <NextStart course={props.nextCourse} locale={props.locale} /> : null}
       </div>
     </section>
   );
 }
 
+type BookingStubsProps = {
+  readonly listed: QuickBook;
+  readonly locale: Locale;
+};
+
+/**
+ * Every course that is open, as tear-off tickets right under the headline:
+ * a yellow ticket with the course and when it runs, and a pink stub with the
+ * from-price and "Boka". The whole ticket is the booking link.
+ */
+function BookingStubs(props: BookingStubsProps) {
+  return (
+    <nav aria-label={m.quick_book_label()} className="max-w-xl">
+      <p
+        aria-hidden="true"
+        className="zine-marker flex items-center gap-2 text-[1.35rem] leading-none text-(--zine-blue)"
+      >
+        {m.quick_book_label()}
+        <ZineArrowRight className="h-4 w-7 translate-y-0.5 rotate-90 text-(--zine-pink)" />
+      </p>
+      <ul className="zine-stubs mt-2.5 grid gap-3">
+        {props.listed.courses.map((course) => (
+          <li key={course.id}>
+            <BookingStub course={course} locale={props.locale} />
+          </li>
+        ))}
+      </ul>
+      {props.listed.hasMore ? (
+        <a
+          className="zine-marker mt-2 inline-flex min-h-11 items-center text-xl text-(--zine-blue) underline decoration-(--zine-pink) decoration-4 underline-offset-[6px] hover:decoration-(--zine-blue)"
+          href={anchorHref("courses")}
+        >
+          {m.quick_book_more()}
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
+type BookingStubProps = {
+  readonly course: PublicCourse;
+  readonly locale: Locale;
+};
+
+function BookingStub(props: BookingStubProps) {
+  const from = lowestPrice(props.course);
+  return (
+    <BookLink ariaLabel={null} className="zine-stub group block" course={props.course}>
+      <span className="zine-stub__paper grid min-h-16 grid-cols-[1fr_auto] text-(--zine-ink)">
+        <span className="zine-stub__body flex flex-col justify-center bg-(--zine-yellow) py-2 pr-3 pl-4">
+          <span className="font-display text-[clamp(1.45rem,6.7vw,1.65rem)] leading-[0.95] uppercase">
+            {localized(props.course.title, props.locale)}
+          </span>
+          <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-[0.9375rem] leading-tight font-semibold">
+            <span>{courseDaysShort(props.course, props.locale)}</span>
+            <span className="before:mr-1.5 before:content-['·']">
+              {m.course_starts({ date: courseStartShort(props.course, props.locale) })}
+            </span>
+          </span>
+        </span>
+        <span className="zine-stub__tear flex min-w-[5.5rem] flex-col items-center justify-center bg-(--zine-pink) px-2.5 py-2">
+          {from === null ? null : (
+            <span className="text-[0.8125rem] leading-tight font-bold whitespace-nowrap">
+              {m.quick_book_from_price({ price: priceLabel(from, props.locale) })}
+            </span>
+          )}
+          <span className="flex items-center gap-1.5 font-display text-[1.6rem] leading-none uppercase">
+            {m.course_book()}
+            <ZineArrowRight className="h-4 w-5.5 transition-[translate] group-hover:translate-x-1" />
+          </span>
+        </span>
+      </span>
+    </BookLink>
+  );
+}
+
 function HeroCollage() {
   return (
-    <div className="relative mx-auto mt-8 w-[80%] max-w-sm lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-24 lg:w-full lg:max-w-none lg:self-start">
+    <div className="relative mx-auto mt-10 w-[80%] max-w-sm lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-20 lg:w-full lg:max-w-none lg:self-start">
       <ZineSun className="absolute -bottom-9 -left-12 size-28 text-(--zine-yellow) lg:-top-20 lg:-right-6 lg:bottom-auto lg:left-auto lg:size-56 xl:-right-12" />
       <figure className="zine-print @container relative rotate-2 p-2.5 pb-11 lg:p-3.5 lg:pb-16">
         <Tape className="-top-3 left-5 -rotate-6" />
@@ -94,19 +185,19 @@ function HeroCollage() {
           tone="duo"
         />
       </div>
-      <BabiesSticker />
       <ZineStar className="absolute -bottom-6 left-[38%] size-7 text-(--zine-blue) lg:-bottom-12 lg:size-9" />
     </div>
   );
 }
 
 /**
- * The round "babies welcome" sticker, slapped half on the big print and half
- * on the page, right next to the headline. Real text, so it is read out too.
+ * The round "babies welcome" sticker, slapped on the page right beside the
+ * headline (and half on the big print where the collage sits next to it).
+ * Real text, so it is read out too.
  */
 function BabiesSticker() {
   return (
-    <p className="zine-slap @container absolute -top-7 -right-9 grid w-32 -rotate-12 place-items-center sm:w-36 lg:-top-28 lg:right-auto lg:-left-16 lg:w-48">
+    <p className="zine-slap @container absolute -top-1 -right-3 z-10 grid w-24 rotate-12 place-items-center sm:top-0 sm:right-0 sm:w-40 lg:-top-6 lg:right-auto lg:left-[calc(100%-2rem)] lg:w-48 lg:-rotate-12">
       <svg aria-hidden="true" className="col-start-1 row-start-1 size-full" viewBox="0 0 200 200">
         <circle
           cx="100"
@@ -133,40 +224,5 @@ function BabiesSticker() {
         {m.design_zine_sticker()}
       </span>
     </p>
-  );
-}
-
-type NextStartProps = {
-  readonly course: PublicCourse;
-  readonly locale: Locale;
-};
-
-/** A yellow note under the button: what starts next, when, and from how much. */
-function NextStart(props: NextStartProps) {
-  const from = lowestPrice(props.course);
-  return (
-    <a
-      className="group relative order-2 flex max-w-full -rotate-1 items-center gap-4 bg-(--zine-yellow) py-3 pr-4 pl-5 text-(--zine-ink) shadow-[0_10px_16px_-12px_rgb(42_22_80/0.5)] transition-[rotate] hover:rotate-0 lg:order-none lg:col-span-2"
-      href={anchorHref(courseAnchorId(props.course))}
-    >
-      <Tape className="zine-tape--pink -top-3 right-5 [--zine-tape-width:3.5rem] rotate-6" />
-      <span>
-        <span className="zine-marker block text-xl leading-tight text-(--zine-blue)">
-          {m.design_zine_next_start()}
-        </span>
-        <span className="block font-display text-[1.75rem] leading-[0.95] uppercase">
-          {localized(props.course.title, props.locale)}
-        </span>
-        <span className="mt-1 flex flex-wrap gap-x-2 text-base leading-snug font-semibold">
-          <span>{courseStartDate(props.course, props.locale)}</span>
-          {from === null ? null : (
-            <span className="before:mr-2 before:content-['·']">
-              {m.design_zine_from_price({ price: priceLabel(from, props.locale) })}
-            </span>
-          )}
-        </span>
-      </span>
-      <ZineArrowRight className="h-5 w-8 shrink-0 text-(--zine-blue) transition-[translate] group-hover:translate-x-1" />
-    </a>
   );
 }

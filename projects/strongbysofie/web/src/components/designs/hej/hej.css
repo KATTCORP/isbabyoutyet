@@ -69,7 +69,7 @@ body:has(.hej) {
 }
 
 .hej-hero-title {
-  font-size: clamp(3.5rem, 18.4vw, 8rem);
+  font-size: clamp(3rem, 16.4vw, 8rem);
   line-height: 0.86;
 }
 
@@ -395,7 +395,7 @@ body:has(.hej) {
 
 .hej-hero {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .hej-hero__photo {
@@ -403,15 +403,58 @@ body:has(.hej) {
   width: 100%;
 }
 
-.hej-hero__photo .hej-shape {
-  aspect-ratio: 2 / 1;
-}
-
 .hej-hero__photo .hej-scallop {
   position: absolute;
-  right: -0.4rem;
-  bottom: -1.6rem;
   z-index: 2;
+}
+
+/*
+  Phone and tablet: greeting, headline, photo and the courses to book are one
+  screen. The fold is as tall as the screen under the header (never taller
+  than its content at full size), and the photo is the part that gives: it
+  takes whatever height the headline and the tickets leave over.
+*/
+@media (max-width: 63.99rem) {
+  .hej-hero__fold {
+    --hej-photo-max: 58vw;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: min(calc(100vh - var(--hej-fold-top, 5.25rem)), calc(var(--hej-photo-max) + 23rem));
+    min-height: min(
+      calc(100svh - var(--hej-fold-top, 5.25rem)),
+      calc(var(--hej-photo-max) + 23rem)
+    );
+  }
+
+  .hej-hero__photo {
+    flex: 1 1 5.5rem;
+    min-height: 5.5rem;
+    max-height: var(--hej-photo-max);
+  }
+
+  .hej-hero__photo .hej-shape {
+    position: absolute;
+    inset: 0 var(--hej-drop-size) var(--hej-drop-size) 0;
+  }
+
+  .hej-hero__photo .hej-scallop {
+    right: -0.4rem;
+    bottom: -0.7rem;
+    width: clamp(5.75rem, 25vw, 9.5rem);
+  }
+
+  .hej-hero__photo .hej-scallop span {
+    font-size: clamp(0.85rem, 3.7vw, 1.4rem);
+  }
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .hej-hero__fold {
+    --hej-fold-top: 7.75rem;
+    --hej-photo-max: 46vw;
+    gap: 1.5rem;
+  }
 }
 
 @media (min-width: 64rem) {
@@ -419,16 +462,25 @@ body:has(.hej) {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
     grid-template-areas:
       "head photo"
+      "book photo"
       "body photo";
     column-gap: 3.5rem;
     row-gap: 2rem;
     align-items: start;
   }
 
+  .hej-hero__fold {
+    display: contents;
+  }
+
   .hej-hero__head {
     grid-area: head;
     position: relative;
     z-index: 3;
+  }
+
+  .hej-hero__book {
+    grid-area: book;
   }
 
   .hej-hero__body {
@@ -445,76 +497,156 @@ body:has(.hej) {
   }
 
   .hej-hero__photo .hej-scallop {
-    right: auto;
-    bottom: 1rem;
-    left: -3.5rem;
+    bottom: 0.5rem;
+    left: -2.25rem;
   }
 }
 
-/* The next course, from the data: a ticket you can tap. */
-.hej-next {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 1rem;
-  width: 100%;
-  max-width: 26rem;
-  padding: 0.6rem 1.5rem 0.65rem 0.75rem;
-  border: var(--hej-line) solid var(--hej-ink);
-  border-radius: 999px;
-  background: var(--hej-cream);
+/* The courses you can book, from the data: tickets you press, like the buttons. */
+.hej-quick__label {
+  margin-bottom: 0.5rem;
+  font-size: 1.05rem;
+  font-stretch: 88%;
+  font-weight: 800;
   line-height: 1.2;
-  text-decoration: none;
-  transition: transform 0.12s ease;
 }
 
-.hej-next:hover {
-  transform: rotate(-1deg);
+.hej-quick__label::after {
+  content: " ↓";
+  font-stretch: 100%;
 }
 
-.hej-next__date {
+.hej-quick__list {
   display: grid;
-  place-items: center;
-  width: 4.5rem;
+  gap: 0.8rem;
+  /* The last ticket's shadow stays inside the list. */
+  padding-bottom: 5px;
+}
+
+.hej-quick__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.7rem;
+  min-height: 4rem;
+  padding: 0.3rem 0.55rem 0.3rem 0.4rem;
+  border: var(--hej-line) solid var(--hej-ink);
+  border-radius: 2.25rem;
+  background: var(--hej-butter);
+  box-shadow: 0 5px 0 0 var(--hej-ink);
+  line-height: 1.15;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.hej-quick__row--pink {
+  background: var(--hej-pink);
+}
+
+.hej-quick__row:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 0 var(--hej-ink);
+}
+
+.hej-quick__row:active {
+  transform: translateY(5px);
+  box-shadow: 0 0 0 0 var(--hej-ink);
+}
+
+/* The page's ink focus ring, clear of the ticket's shadow. */
+.hej .hej-quick__row:focus-visible {
+  border-radius: 2.25rem;
+  outline-offset: 7px;
+}
+
+.hej-quick__date {
+  display: grid;
+  align-content: center;
+  width: 2.9rem;
   aspect-ratio: 1;
+  border: 2px solid var(--hej-ink);
   border-radius: 50%;
-  background: var(--hej-lilac);
+  background: var(--hej-cream);
   text-align: center;
 }
 
-.hej-next__day {
+.hej-quick__day {
   display: block;
-  font-size: 2.1rem;
+  font-size: 1.45rem;
   font-stretch: 78%;
   font-weight: 800;
   line-height: 0.85;
   letter-spacing: -0.03em;
 }
 
-.hej-next__month {
+.hej-quick__month {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 750;
   line-height: 1;
 }
 
-.hej-next__label {
+.hej-quick__title {
   display: block;
+  font-size: 1.2rem;
+  font-stretch: 86%;
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.hej-quick__meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35em;
+  margin-top: 0.15rem;
   font-size: 0.95rem;
   font-weight: 650;
 }
 
-.hej-next__title {
-  display: block;
-  font-size: 1.2rem;
-  font-stretch: 88%;
-  font-weight: 800;
+.hej-quick__meta > span {
+  white-space: nowrap;
 }
 
-.hej-next__price {
-  display: block;
-  font-size: 1rem;
-  font-weight: 650;
+.hej-quick__meta > span + span::before {
+  content: "·";
+  margin-right: 0.35em;
+}
+
+.hej-quick__go {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--hej-ink);
+  color: var(--hej-cream);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.hej-quick__go::before {
+  content: "→";
+}
+
+@media (min-width: 40rem) {
+  .hej-quick__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .hej-quick__row {
+    min-height: 4.5rem;
+    padding-left: 0.5rem;
+  }
+
+  .hej-quick__date {
+    width: 3.25rem;
+  }
 }
 
 /* ---------- Marquee: her caption line, the one thing that moves ---------- */
@@ -800,6 +932,173 @@ body:has(.hej) {
   text-decoration-line: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.2em;
+}
+
+.hej-card__summary {
+  margin-top: 0.75rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+/*
+  On a phone a course card is one screen, top to Boka: same parts, same
+  order, set tighter. The session note sits beside the time when it fits,
+  prices stand side by side, and nothing is cut.
+*/
+@media (max-width: 39.99rem) {
+  .hej-card {
+    padding: 1rem 0.9rem 0.6rem;
+    border-radius: 1.75rem;
+    box-shadow: 5px 6px 0 0 var(--hej-ink);
+    scroll-margin-top: 1.5rem;
+  }
+
+  .hej-card__status {
+    top: -1rem;
+    right: 0.9rem;
+    padding: 0.2rem 0.8rem 0.25rem;
+    font-size: 0.95rem;
+  }
+
+  .hej-card__kind {
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+
+  .hej-card__title {
+    margin-top: 0.15rem;
+    font-size: 1.85rem;
+  }
+
+  .hej-card__summary {
+    margin-top: 0.35rem;
+    font-size: 0.95rem;
+    line-height: 1.38;
+  }
+
+  .hej-card__facts {
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+  }
+
+  .hej-card .hej-chip {
+    min-height: 1.7rem;
+    padding: 0.05rem 0.65rem 0.1rem;
+    font-size: 0.95rem;
+    font-stretch: 90%;
+  }
+
+  .hej-card__sessions {
+    margin-top: 0.65rem;
+    border-bottom-width: 2px;
+  }
+
+  .hej-card__sessions > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.7rem;
+    padding-block: 0.4rem 0.45rem;
+    border-top-width: 2px;
+  }
+
+  .hej-session {
+    column-gap: 0.6rem;
+  }
+
+  .hej-session__day,
+  .hej-session__time {
+    font-size: 1.7rem;
+  }
+
+  .hej-session__end {
+    margin-left: -0.3rem;
+    font-size: 1.05rem;
+  }
+
+  .hej-session__note {
+    margin-top: 0;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  .hej-place {
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: 0.2rem;
+    padding-block: 0;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  .hej-place::before {
+    margin-top: 0;
+  }
+
+  .hej-place__name {
+    display: inline;
+  }
+
+  .hej-place__name::after {
+    content: ", ";
+  }
+
+  .hej-prices {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.5rem;
+    margin-top: 0.15rem;
+  }
+
+  .hej-price {
+    flex-direction: column-reverse;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    min-height: 0;
+    padding: 0.3rem 0.8rem 0.4rem;
+    border-radius: 1.25rem;
+  }
+
+  /* One price on its own keeps the wide pill: label left, amount right. */
+  .hej-price:only-child {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 0.45rem 0.5rem;
+    border-radius: 999px;
+  }
+
+  .hej-price__amount {
+    font-size: 1.55rem;
+  }
+
+  .hej-price__often {
+    font-size: 0.95rem;
+    font-stretch: 86%;
+    white-space: nowrap;
+  }
+
+  .hej-card__actions {
+    gap: 0.3rem;
+    padding-top: 0.75rem;
+  }
+
+  .hej-card .hej-btn {
+    min-height: 3.25rem;
+    padding-block: 0.5rem;
+  }
+
+  /* Room for the button's shadow before the calendar link. */
+  .hej-cal {
+    margin-top: 6px;
+  }
+
+  .hej-cal > summary {
+    min-height: 2.75rem;
+    font-size: 0.95rem;
+  }
 }
 
 /* ---------- Pillars: four tiles, four sizes, counted in huge numerals ---------- */
@@ -1140,7 +1439,7 @@ body:has(.hej) {
   }
 
   .hej-btn,
-  .hej-next,
+  .hej-quick__row,
   .hej-address,
   .hej-contact-link,
   .hej-faq details {

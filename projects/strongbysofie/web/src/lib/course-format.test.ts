@@ -2,7 +2,9 @@ import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { describe, expect, it } from "vitest";
 
 import {
+  courseDaysShort,
   courseStartDate,
+  courseStartShort,
   lowestPrice,
   priceLabel,
   sessionsPerWeekLabel,
@@ -25,6 +27,16 @@ describe("course-format", () => {
     overwriteGetLocale(() => "en");
     expect(priceLabel(1650, "en")).toBe("SEK 1,650");
     expect(lowestPrice(mamma)).toBe(960);
+  });
+
+  it("has short forms for tight spaces", () => {
+    if (!mamma) {
+      throw new Error("missing placeholder course");
+    }
+    expect(courseStartShort(mamma, "sv")).toBe("19 jan.");
+    expect(courseStartShort(mamma, "en")).toBe("19 Jan");
+    expect(courseDaysShort(mamma, "sv")).toBe("tis & tors");
+    expect(courseDaysShort(mamma, "en")).toBe("Tue & Thu");
   });
 
   it("names weekdays and session counts", () => {

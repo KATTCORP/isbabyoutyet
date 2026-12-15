@@ -107,7 +107,7 @@ body:has(.wraps) {
   }
 
   .wraps-h1 {
-    font-size: min(15.4vw, 6rem);
+    font-size: min(14.4vw, 6rem);
     line-height: 0.82;
     color: var(--wr-berry);
   }
@@ -752,24 +752,233 @@ body:has(.wraps) {
     pointer-events: none;
   }
 
+  /* The hero's column: headline, photo, the courses to book, then the paragraph. */
+  .wraps-hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wraps-hero__photo {
+    width: 100%;
+    max-width: 28rem;
+    margin-top: 0.85rem;
+  }
+
+  /* Pinned over the foot of the photo, a little wider than it. */
+  .wraps-hero__quick {
+    margin: -2.4rem -0.5rem 0;
+  }
+
+  @media (min-width: 40rem) {
+    .wraps-hero__photo {
+      max-width: 32rem;
+      margin-top: 1.75rem;
+    }
+
+    .wraps-hero__quick {
+      width: 25rem;
+      margin: -5.5rem 0 0 auto;
+    }
+  }
+
+  /* Wide: the photo beside the headline, the courses under the headline. */
+  @media (min-width: 64rem) {
+    .wraps-hero__grid {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      column-gap: 5rem;
+    }
+
+    .wraps-hero__photo {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      align-self: center;
+      max-width: none;
+      margin-top: 0;
+    }
+
+    /* With courses to book there are three rows beside it. */
+    .wraps-hero__grid--quick .wraps-hero__photo {
+      grid-row: 1 / span 3;
+    }
+
+    .wraps-hero__quick {
+      width: auto;
+      max-width: 32rem;
+      margin: 2.25rem 0 0;
+    }
+
+    .wraps-quick__tab {
+      min-height: 4.4rem;
+      padding-left: 1.3rem;
+    }
+
+    .wraps-quick__title {
+      font-size: 1.75rem;
+    }
+
+    .wraps-quick__meta {
+      font-size: 1.05rem;
+    }
+  }
+
+  /* ---------- Quick book: the courses she can book, in the first screen ---------- */
+
+  /* The woven label, sewn on so it sticks out over the first tab's corner. */
+  .wraps-quick__label {
+    position: relative;
+    z-index: 2;
+    min-height: 1.85rem;
+    margin: 0 0 -0.55rem -0.5rem;
+    padding: 0.3rem 0.8rem 0.25rem;
+    font-size: 1.05rem;
+    rotate: -2.5deg;
+    box-shadow: 0 5px 8px -5px rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-quick__list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  /* One course: a blush velcro tab, the whole of it the link. */
+  .wraps-quick__tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 4rem;
+    padding: 0.55rem 0.5rem 0.5rem 1.1rem;
+    border-radius: 1.1rem;
+    background: var(--wr-blush);
+    color: var(--wr-plum);
+    box-shadow:
+      0 5px 0 var(--wr-rose-deep),
+      0 16px 18px -10px rgb(74 19 56 / 0.45);
+    transition:
+      translate 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .wraps-quick__tab::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1.5px dashed rgb(179 19 75 / 0.5);
+    border-radius: 0.82rem;
+    pointer-events: none;
+  }
+
+  .wraps-quick__tab:hover {
+    translate: 0 -2px;
+    box-shadow:
+      0 7px 0 var(--wr-rose-deep),
+      0 18px 18px -10px rgb(74 19 56 / 0.45);
+  }
+
+  .wraps-quick__tab:active {
+    translate: 0 4px;
+    box-shadow: 0 1px 0 var(--wr-rose-deep);
+  }
+
+  .wraps-quick__tab .wraps-tab__hook {
+    background-color: var(--wr-berry);
+    color: var(--wr-cream);
+  }
+
+  .wraps-quick__tab:hover .wraps-tab__hook {
+    rotate: -6deg;
+  }
+
+  .wraps-quick__text {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .wraps-quick__title {
+    font-family: var(--font-display);
+    /* Follows the phone's width, so a long title still takes one line on a small one. */
+    font-size: clamp(1.25rem, 6vw, 1.5rem);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 0.95;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  /* When, then from what price; the price drops to its own line when it must. */
+  .wraps-quick__meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.6rem;
+    font-size: clamp(0.85rem, 3.9vw, 0.95rem);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .wraps-quick__when,
+  .wraps-quick__price {
+    white-space: nowrap;
+  }
+
+  .wraps-quick__when > span + span::before {
+    content: "\00a0\00b7\00a0";
+    content: "\00a0\00b7\00a0" / "";
+  }
+
+  .wraps-quick__price {
+    color: var(--wr-berry);
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wraps-quick__tab {
+      transition: none;
+    }
+
+    .wraps-quick__tab:hover,
+    .wraps-quick__tab:active {
+      translate: none;
+    }
+
+    .wraps-quick__tab:hover .wraps-tab__hook {
+      rotate: none;
+    }
+  }
+
   /* ---------- Course tags ---------- */
 
+  /*
+    On a phone a tag is set tight, so everything about the course fits one
+    screen; from 40rem up it gets its room back.
+  */
   .wraps-course {
     --course: var(--wr-rose);
+    /* Where a quick-book tab lands: clear of the status patch on the top edge. */
+    scroll-margin-top: 1.75rem;
+    font-size: 1rem;
+    line-height: 1.4;
   }
 
   .wraps-course--tjejtraning {
     --course: var(--wr-butter);
   }
 
-  /* The little side label sewn into the seam, sticking out past the edge. */
+  /*
+    The little side label sewn into the seam, sticking out past the edge. On
+    a phone it sits on the top hem beside the status patch, so neither takes
+    a line of the tag.
+  */
   .wraps-course__kind {
     position: absolute;
     z-index: 2;
-    top: 1.75rem;
+    top: -0.55rem;
     left: -0.55rem;
-    padding-left: 1.2rem;
+    min-height: 1.9rem;
+    padding-inline: 1.15rem 0.75rem;
     border-radius: 0.2rem 0.35rem 0.35rem 0.2rem;
+    font-size: 1.05rem;
     rotate: -2.5deg;
     box-shadow: 0 5px 8px -5px rgb(74 19 56 / 0.5);
   }
@@ -778,18 +987,24 @@ body:has(.wraps) {
     position: absolute;
     z-index: 2;
     top: -0.9rem;
-    right: 1.1rem;
+    right: 0.9rem;
+    font-size: 1.15rem;
     rotate: 3deg;
   }
 
+  .wraps-course__title {
+    font-size: 2rem;
+    line-height: 0.9;
+  }
+
   .wraps-weekday {
-    font-size: clamp(2.5rem, 11vw, 3.25rem);
+    font-size: 1.6rem;
     color: var(--wr-plum);
   }
 
   .wraps-time {
     font-family: var(--font-display);
-    font-size: clamp(1.75rem, 7.6vw, 2.25rem);
+    font-size: 1.35rem;
     font-style: italic;
     font-weight: 800;
     line-height: 1;
@@ -801,12 +1016,66 @@ body:has(.wraps) {
 
   .wraps-price {
     font-family: var(--font-display);
-    font-size: 2.35rem;
+    font-size: 1.75rem;
     font-style: italic;
     font-weight: 900;
     line-height: 1;
     color: var(--wr-plum);
     white-space: nowrap;
+  }
+
+  .wraps-course__book {
+    min-height: 3.1rem;
+  }
+
+  .wraps-course__book .wraps-tab__hook {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+
+  @media (min-width: 40rem) {
+    .wraps-course {
+      font-size: inherit;
+      line-height: inherit;
+    }
+
+    .wraps-course__kind {
+      top: 1.75rem;
+      min-height: 2.25rem;
+      padding-inline: 1.2rem 0.95rem;
+      font-size: 1.25rem;
+    }
+
+    .wraps-course__status {
+      right: 1.1rem;
+      font-size: 1.35rem;
+    }
+
+    .wraps-course__title {
+      font-size: 3.5rem;
+      line-height: 0.86;
+    }
+
+    .wraps-weekday {
+      font-size: 3.25rem;
+    }
+
+    .wraps-time {
+      font-size: 2.25rem;
+    }
+
+    .wraps-price {
+      font-size: 2.35rem;
+    }
+
+    .wraps-course__book {
+      min-height: 3.5rem;
+    }
+
+    .wraps-course__book .wraps-tab__hook {
+      width: 2.6rem;
+      height: 2.6rem;
+    }
   }
 
   /* A cross-stitch as a list marker. */

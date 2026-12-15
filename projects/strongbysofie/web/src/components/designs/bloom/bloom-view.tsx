@@ -1,5 +1,5 @@
 import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
-import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { CourseKind, PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 
 import { BookLink } from "@/components/book-link";
@@ -19,8 +19,16 @@ import {
 } from "@/components/designs/bloom/bloom-sections";
 import { BloomArch } from "@/components/designs/bloom/bloom-ui";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { courseStartDate, localized, lowestPrice, priceLabel } from "@/lib/course-format";
+import {
+  courseDaysShort,
+  courseStartShort,
+  localized,
+  lowestPrice,
+  priceLabel,
+} from "@/lib/course-format";
 import { photos } from "@/lib/placeholder-photos";
+import { quickBook } from "@/lib/quick-book";
+import type { QuickBook } from "@/lib/quick-book";
 import { INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -127,16 +135,6 @@ function openCourses(courses: ReadonlyArray<PublicCourse>) {
   return courses.filter((course) => course.status === "open").toSorted(byStartDate);
 }
 
-/**
- * The course the hero offers: the next open postnatal course, since the
- * hero speaks to mums ("bring your baby"), else the next open course of any
- * kind.
- */
-function featuredCourse(courses: ReadonlyArray<PublicCourse>) {
-  const open = openCourses(courses);
-  return open.find((course) => course.kind === "mammatraning") ?? open[0] ?? null;
-}
-
 /** Bookable courses first, soonest first; full and finished ones after, as they came. */
 function bookableFirst(courses: ReadonlyArray<PublicCourse>) {
   return [...openCourses(courses), ...courses.filter((course) => course.status !== "open")];
@@ -149,15 +147,16 @@ const ticks = [
 ] as const satisfies ReadonlyArray<() => string>;
 
 /**
- * First screen: a mum and her baby in an arch as tall as the screen, the
- * headline laid over its edge, three reassurances, one button and the next
- * course to start.
+ * First screen: a mum and her baby in an arch, the headline laid over its
+ * edge, and every course she can book as one big link each. On a phone the
+ * arch is low and wide so the list makes the first screen, with the
+ * reassurances after it; the longer hello always follows the list.
  */
 function BloomHero(props: BloomViewProps) {
-  const featured = featuredCourse(props.courses);
+  const listed = quickBook(openCourses(props.courses));
   return (
     <section
-      className={`scroll-mt-4 pt-2 pb-16 lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8 lg:pt-6 lg:pb-24 ${COLUMN}`}
+      className={`scroll-mt-4 pt-1 pb-16 sm:pt-2 lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8 lg:pt-6 lg:pb-24 ${COLUMN}`}
       id="top"
     >
       <div className="bloom-hero__figure bloom-echo lg:col-span-6 lg:col-start-7 lg:row-start-1">
@@ -170,61 +169,97 @@ function BloomHero(props: BloomViewProps) {
             <span className="bloom-underline">{m.design_bloom_hero_title_em()}</span>
           </em>
         </h1>
-        <p className="bloom-italic mt-4 text-[1.25rem] leading-tight text-balance text-(--bloom-terracotta) sm:text-[1.75rem] lg:mt-9">
+        <p className="bloom-italic bloom-hero__eyebrow text-balance text-(--bloom-terracotta)">
           {m.design_bloom_hero_eyebrow()}
         </p>
-        <p className="order-last mt-8 text-lg leading-relaxed max-lg:max-w-[34rem] lg:order-none lg:mt-4 lg:text-xl">
-          {m.hero_body()}
-        </p>
-        <ul className="bloom-ticks mt-4 lg:mt-6">
+        <ul className="bloom-ticks mt-6 max-lg:order-1 lg:mt-7">
           {ticks.map((tick) => (
             <li key={tick()}>{tick()}</li>
           ))}
         </ul>
-        <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4 lg:mt-8">
-          {featured === null ? (
+        {listed.courses.length === 0 ? (
+          <div className="mt-5 lg:mt-8">
             <a className="bloom-button bloom-button--plum" href="#courses">
               {m.hero_cta()}
               <BloomArrow className="size-5" />
             </a>
-          ) : (
-            <BloomHeroBooking course={featured} locale={props.locale} />
-          )}
-        </div>
+          </div>
+        ) : (
+          <BloomQuickBook listed={listed} locale={props.locale} />
+        )}
+        <p className="order-2 mt-6 text-lg leading-relaxed max-lg:max-w-[34rem] lg:mt-7 lg:text-xl">
+          {m.hero_body()}
+        </p>
       </div>
     </section>
   );
 }
 
-type BloomHeroBookingProps = {
+const bookKindClass = {
+  mammatraning: "bloom-book--mammatraning",
+  tjejtraning: "bloom-book--tjejtraning",
+} as const satisfies Record<CourseKind, string>;
+
+type BloomQuickBookProps = {
+  readonly listed: QuickBook;
+  readonly locale: Locale;
+};
+
+/**
+ * The courses open for booking, each one a doorway on its side: the whole
+ * row is the link, in the colour its course card wears further down.
+ */
+function BloomQuickBook(props: BloomQuickBookProps) {
+  return (
+    <nav aria-label={m.quick_book_label()} className="bloom-quick">
+      <p aria-hidden="true" className="bloom-quick__label">
+        {m.quick_book_label()}
+      </p>
+      <ul className="bloom-quick__list">
+        {props.listed.courses.map((course) => (
+          <li key={course.id}>
+            <BloomBookRow course={course} locale={props.locale} />
+          </li>
+        ))}
+      </ul>
+      {props.listed.hasMore ? (
+        <a className="bloom-link mt-1 inline-flex min-h-11 items-center" href="#courses">
+          {m.quick_book_more()}
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
+type BloomBookRowProps = {
   readonly course: PublicCourse;
   readonly locale: Locale;
 };
 
-/** The button books the featured course; the note beside it says which one and leads to them all. */
-function BloomHeroBooking(props: BloomHeroBookingProps) {
+function BloomBookRow(props: BloomBookRowProps) {
   const from = lowestPrice(props.course);
   return (
-    <>
-      <BookLink ariaLabel={null} className="bloom-button bloom-button--plum" course={props.course}>
-        {m.hero_cta()}
-        <BloomArrow className="size-5" />
-      </BookLink>
-      <a className="bloom-teaser" href="#courses">
-        <span className="block text-[0.95rem] font-extrabold text-(--bloom-terracotta)">
-          {m.design_bloom_next_label()}
-        </span>
-        <span className="bloom-teaser__title bloom-display block text-[1.5rem] leading-[1.15] text-(--bloom-plum)">
+    <BookLink
+      ariaLabel={null}
+      className={`bloom-book ${bookKindClass[props.course.kind]}`}
+      course={props.course}
+    >
+      <span className="min-w-0">
+        <span className="bloom-display bloom-book__title">
           {localized(props.course.title, props.locale)}
         </span>
-        <span className="bloom-dots block font-bold">
-          <span>{courseStartDate(props.course, props.locale)}</span>
+        <span className="bloom-dots bloom-book__meta">
+          <span>{courseDaysShort(props.course, props.locale)}</span>
+          <span>{m.course_starts({ date: courseStartShort(props.course, props.locale) })}</span>
           {from === null ? null : (
-            <span>{m.design_bloom_from_price({ price: priceLabel(from, props.locale) })}</span>
+            <span>{m.quick_book_from_price({ price: priceLabel(from, props.locale) })}</span>
           )}
         </span>
-      </a>
-    </>
+      </span>
+      <span className="bloom-book__go">
+        <BloomArrow className="size-5" />
+      </span>
+    </BookLink>
   );
 }
 

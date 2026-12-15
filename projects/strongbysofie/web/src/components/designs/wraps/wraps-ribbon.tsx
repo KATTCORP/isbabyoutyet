@@ -95,8 +95,8 @@ const HERO_FRONT = "M23,86 C36,90 50,104 50,122 C50,142 32,150 32,172 L32,202";
 
 /** On a phone or tablet it comes in from off the right edge instead… */
 const HERO_BEHIND_PHONE = "M320,14 C200,14 106,10 95,24 C80,50 52,60 27,64 C15,66 13,82 23,86";
-/** …and after the corner slips under the next-course tag and down the left edge. */
-const HERO_FRONT_PHONE = "M23,86 C36,90 50,104 50,120 C50,140 16,132 16,152 L16,330";
+/** …and after the corner slips under the courses to book and down the left edge. */
+const HERO_FRONT_PHONE = "M23,86 C36,90 50,104 50,120 C50,140 16,132 16,152 L16,460";
 
 /** Goes under the photo. */
 export function HeroWrapBehind() {

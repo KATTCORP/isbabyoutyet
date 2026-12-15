@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -19,6 +19,8 @@ import { NestView } from "@/components/designs/nest/nest-view";
 import { PosterView } from "@/components/designs/poster/poster-view";
 import { WrapsView } from "@/components/designs/wraps/wraps-view";
 import { ZineView } from "@/components/designs/zine/zine-view";
+import { quickBook } from "@/lib/quick-book";
+import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 
@@ -68,11 +70,34 @@ describe.each(designs)("%s design", (_name, View) => {
     expect(document.querySelector('a[href^="mailto:"]')).not.toBeNull();
   });
 
+  it("lists every open course as a booking link in its quick-book list", async () => {
+    using _window = stubJsdomWindow();
+    using _view = await renderDesign(View, PLACEHOLDER_COURSES);
+
+    const list = screen.getByRole("navigation", { name: m.quick_book_label() });
+    const hrefs = within(list)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    for (const course of quickBook(PLACEHOLDER_COURSES).courses) {
+      expect(hrefs).toContain(`#book-${course.slug}`);
+    }
+  });
+
+  it("gives every course a card a booking link can land on", async () => {
+    using _window = stubJsdomWindow();
+    using _view = await renderDesign(View, PLACEHOLDER_COURSES);
+
+    for (const course of PLACEHOLDER_COURSES) {
+      expect(document.querySelector(`#book-${course.slug}`)).not.toBeNull();
+    }
+  });
+
   it("still renders with no courses (production starts empty)", async () => {
     using _window = stubJsdomWindow();
     using _view = await renderDesign(View, []);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(document.querySelector('a[href^="#book-"]')).toBeNull();
+    expect(screen.queryByRole("navigation", { name: m.quick_book_label() })).toBeNull();
   });
 });

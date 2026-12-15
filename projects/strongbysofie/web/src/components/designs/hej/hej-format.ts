@@ -50,9 +50,3 @@ const statusOrder = {
 export function bookableFirst(courses: ReadonlyArray<PublicCourse>) {
   return courses.toSorted((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 }
-
-/** The course the hero points at: the next open mammaträning, else the next open course. */
-export function nextOpenCourse(courses: ReadonlyArray<PublicCourse>) {
-  const open = courses.filter((course) => course.status === "open");
-  return open.find((course) => course.kind === "mammatraning") ?? open[0] ?? null;
-}

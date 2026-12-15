@@ -1,26 +1,29 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
-import { BookLink } from "@/components/book-link";
 import { BellIcon } from "@/components/designs/kinetic/kinetic-icons";
 import { anchorHref, ROUND_IDS } from "@/components/designs/kinetic/kinetic-links";
 import { KineticPhoto } from "@/components/designs/kinetic/kinetic-photo";
-import { courseStartDate, localized, lowestPrice, priceLabel } from "@/lib/course-format";
+import { KineticQuickBook } from "@/components/designs/kinetic/kinetic-quick-book";
 import { photos } from "@/lib/placeholder-photos";
+import { quickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 type KineticHeroProps = {
+  readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
-  /** The first course that takes bookings, teased under the CTAs. */
-  readonly nextCourse: PublicCourse | null;
 };
 
 /**
  * The first screen: who it's for, a mum and her baby inside a kitchen timer
  * ("din timme") whose coral rim drains as you scroll on, babies welcome on a
- * sticker, the booking button and the next open course.
+ * sticker, and every course she can book as one tap. The paragraph comes
+ * after them. With nothing open yet, the booking button points at the
+ * course section instead.
  */
 export function KineticHero(props: KineticHeroProps) {
+  const listed = quickBook(props.courses);
+  const hasList = listed.courses.length > 0;
   return (
     <section aria-labelledby="kt-hero-title" className="kt-hero">
       <div className="kt-hero__inner">
@@ -39,42 +42,20 @@ export function KineticHero(props: KineticHeroProps) {
           </p>
         </div>
 
+        {hasList ? <KineticQuickBook listed={listed} locale={props.locale} /> : null}
+
         <p className="kt-hero__body">{m.hero_body()}</p>
         <div className="kt-ctas">
-          <a className="kt-btn kt-hero__book" href={anchorHref(ROUND_IDS.courses)}>
-            {m.hero_cta()}
-          </a>
+          {hasList ? null : (
+            <a className="kt-btn kt-hero__book" href={anchorHref(ROUND_IDS.courses)}>
+              {m.hero_cta()}
+            </a>
+          )}
           <a className="kt-link kt-hero__more" href={anchorHref(ROUND_IDS.training)}>
             {m.hero_cta_secondary()}
           </a>
         </div>
-        {props.nextCourse ? <NextRound course={props.nextCourse} locale={props.locale} /> : null}
       </div>
     </section>
-  );
-}
-
-type NextRoundProps = {
-  readonly course: PublicCourse;
-  readonly locale: Locale;
-};
-
-/** The next open course from the course data: one tap books it. */
-function NextRound(props: NextRoundProps) {
-  const from = lowestPrice(props.course);
-  return (
-    <BookLink ariaLabel={null} className="kt-next" course={props.course}>
-      <span className="kt-next__text">
-        <span className="kt-next__label">{m.design_kinetic_next_round()}</span>
-        <span className="kt-next__title">{localized(props.course.title, props.locale)}</span>
-        <span className="kt-next__meta">
-          <span>{m.course_starts({ date: courseStartDate(props.course, props.locale) })}</span>
-          {from === null ? null : (
-            <span>{m.design_kinetic_from({ price: priceLabel(from, props.locale) })}</span>
-          )}
-        </span>
-      </span>
-      <span className="kt-next__go">{m.course_book()}</span>
-    </BookLink>
   );
 }
