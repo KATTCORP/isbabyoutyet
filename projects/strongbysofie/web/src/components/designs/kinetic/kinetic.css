@@ -3,8 +3,8 @@
 
   The page is a session split into rounds. Each round is a soft, coloured
   gym mat on a cream floor, with a slim pill that sticks to the top and
-  counts 3:00 down as you scroll through it. The hero photo sits inside a
-  kitchen-timer ring that drains as you scroll away.
+  counts 3:00 down as you scroll through it. Sofie's clip from a class plays
+  inside a kitchen-timer ring that drains as you scroll away.
 
   Motion budget: one caption ticker near the top runs on its own; everything
   else only moves when she scrolls. All of it lives behind
@@ -391,12 +391,12 @@
   transform-origin: 0 100%;
 }
 
-/* The hour: her photo as the face of a kitchen timer. */
+/* The hour: her clip from a class as the face of a kitchen timer. */
 .kt-hero__clock {
   position: relative;
   justify-self: center;
   /* Sized by the screen's height too, so the courses under it stay in the first screen. */
-  width: clamp(9rem, min(52vw, 30svh), 19rem);
+  width: clamp(9rem, min(58vw, 35svh), 19rem);
   aspect-ratio: 1;
   margin: 0.6rem 0 0;
   border-radius: 50%;
@@ -436,16 +436,38 @@
   mask-image: radial-gradient(closest-side, transparent 88%, #000 88.5% 96.5%, transparent 97%);
 }
 
-.kt-hero__photo {
-  background: var(--kt-blush);
+/*
+  The face: `ReelVideo`'s frame, kept square and unclipped so only the
+  picture is round and the clip's own pause button stays whole.
+*/
+.kt-hero__reel {
   position: absolute;
   inset: 8.5%;
-  width: 83%;
-  height: 83%;
+  overflow: visible;
+}
+
+.kt-hero__reel > video {
   border: 2px solid var(--kt-plum);
   border-radius: 50%;
-  object-fit: cover;
-  object-position: 45% 45%;
+  background: var(--kt-blush);
+}
+
+/* The pause button, on the rim at half past four: the timer's stop button. */
+.kt-hero__reel > button {
+  top: 88.9%;
+  right: auto;
+  bottom: auto;
+  left: 88.9%;
+  border: 2px solid var(--kt-plum);
+  background: var(--kt-butter);
+  box-shadow: 0 0.2rem 0 var(--kt-plum);
+  color: var(--kt-plum);
+  translate: -50% -50%;
+  backdrop-filter: none;
+}
+
+.kt-hero__reel > button:hover {
+  background: var(--kt-paper);
 }
 
 .kt-hero__sticker {
@@ -967,27 +989,78 @@
   margin: 0 0.75rem 0.75rem 0;
 }
 
+/* Her photos are tall phone photos, so the frames are portraits. */
 .kt-photo__img {
   background: var(--kt-blush);
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   border: 2px solid var(--kt-plum);
   border-radius: clamp(1.25rem, 3vw, 2rem);
   box-shadow: 0.75rem 0.75rem 0 var(--kt-butter);
   object-fit: cover;
 }
 
-.kt-photo--friends .kt-photo__img {
-  aspect-ratio: 4 / 5;
+/* The gym: Sofie and a pad partner small in the room, mirror and bags behind. */
+.kt-photo__img--gym {
   box-shadow: 0.75rem 0.75rem 0 var(--kt-coral);
-  object-position: 50% 30%;
+  object-position: 50% 77%;
+}
+
+.kt-venue > .kt-photo {
+  justify-self: center;
+  max-width: 26rem;
 }
 
 @media (min-width: 56rem) {
-  .kt-photo--friends {
-    max-width: 26rem;
+  .kt-venue > .kt-photo {
+    justify-self: end;
+  }
+}
+
+/*
+  A one-two: the kick, then the punch overlapping its lower right corner
+  (clear of both faces in the kick). The punch lands as she scrolls.
+*/
+.kt-duo {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  justify-self: center;
+  width: 100%;
+  max-width: 30rem;
+  padding: 0 0.75rem 0.75rem 0;
+}
+
+.kt-duo__one,
+.kt-duo__two {
+  grid-row: 1;
+  margin: 0;
+}
+
+.kt-duo__one {
+  grid-column: 1 / span 8;
+  rotate: -1.5deg;
+}
+
+.kt-duo__two {
+  z-index: 1;
+  grid-column: 7 / span 6;
+  margin-top: 90%;
+  rotate: 2deg;
+}
+
+.kt-duo__kick {
+  object-position: 50% 74%;
+}
+
+.kt-duo__punch {
+  box-shadow: 0.6rem 0.6rem 0 var(--kt-coral);
+  object-position: 62% 64%;
+}
+
+@media (min-width: 56rem) {
+  .kt-duo {
     justify-self: end;
   }
 }
@@ -1113,18 +1186,21 @@
 }
 
 .kt-shout__media {
+  width: min(100%, 24rem);
   margin: 0;
 }
 
+/* A mum grinning behind her gloves: her face is at the very top of the photo. */
 .kt-shout__img {
   background: var(--kt-blush);
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 5;
   border: 2px solid var(--kt-plum);
   border-radius: clamp(1.25rem, 3vw, 2rem);
   object-fit: cover;
+  object-position: 50% 0%;
 }
 
 .kt-shout__copy {
@@ -1161,7 +1237,7 @@
 
 @media (min-width: 56rem) {
   .kt-shout {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: 24rem minmax(0, 1fr);
     align-items: center;
   }
 
@@ -1200,7 +1276,8 @@
   border-radius: 999px 999px 1.5rem 1.5rem;
   box-shadow: 0.75rem 0.75rem 0 var(--kt-coral);
   object-fit: cover;
-  object-position: 42% 50%;
+  /* Both mums and the baby sit in the middle band; leave headroom under the arch. */
+  object-position: 50% 33%;
 }
 
 .kt-baby__copy {
@@ -1210,6 +1287,7 @@
 
 .kt-bring {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.75rem;
   margin-top: 1rem;
   padding: clamp(1.25rem, 3vw, 2rem);
@@ -1228,7 +1306,31 @@
   margin: 0;
 }
 
+/* What is already on the mat: pads and baby toys, peeking over the card's corner. */
+.kt-bring__img {
+  background: var(--kt-blush);
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: start;
+  width: clamp(5.5rem, 20vw, 7.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin-top: -2rem;
+  border: 2px solid var(--kt-plum);
+  border-radius: 50%;
+  box-shadow: 0.3rem 0.3rem 0 var(--kt-coral);
+  object-fit: cover;
+  object-position: 50% 60%;
+  rotate: 6deg;
+}
+
+.kt-bring__title,
+.kt-bring__intro {
+  grid-column: 1;
+}
+
 .kt-bring__list {
+  grid-column: 1 / -1;
   display: grid;
   gap: 0.6rem;
   margin: 0.25rem 0 0;
@@ -1800,21 +1902,22 @@
 
 .kt-about__media {
   justify-self: center;
-  width: min(78%, 22rem);
+  width: min(70%, 20rem);
   margin: 0;
 }
 
+/* Her selfie is very tall: a pill, from her fringe down to the gym keys. */
 .kt-about__img {
   background: var(--kt-blush);
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 5;
   border: 2px solid var(--kt-plum);
-  border-radius: 50%;
+  border-radius: 999px;
   box-shadow: 0.6rem 0.6rem 0 var(--kt-butter);
   object-fit: cover;
-  object-position: 55% 25%;
+  object-position: 50% 74%;
 }
 
 .kt-about__copy {
@@ -1845,7 +1948,7 @@
   }
 
   .kt-about__media {
-    width: min(100%, 24rem);
+    width: min(100%, 21rem);
   }
 }
 
@@ -2129,6 +2232,13 @@
       animation-range: exit 0% exit 90%;
     }
 
+    /* The second photo of the one-two comes in from the right and lands. */
+    .kt-duo__two {
+      animation: kt-land linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 50%;
+    }
+
     /* Each round's pill counts 3:00 down to 0:00 while she reads it. */
     .kt-pill {
       --kt-min: max(0, calc((var(--kt-sec) - 30) / 60));
@@ -2214,6 +2324,13 @@
 
   97% {
     rotate: 9deg;
+  }
+}
+
+@keyframes kt-land {
+  from {
+    translate: 16% 10%;
+    rotate: 7deg;
   }
 }
 

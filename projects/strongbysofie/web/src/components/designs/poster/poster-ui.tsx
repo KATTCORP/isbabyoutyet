@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 
 /** Focus ring in the section's own ink: plum on paper, gold on the dark bands. */
 export const focusRing =
@@ -69,8 +69,10 @@ export function PrintInks() {
 }
 
 /**
- * A photo printed in two inks on tinted paper, so every placeholder matches
- * the bill and faces stay soft. `lift` brightens a dark original before it
+ * One of Sofie's photos on the bill. `colour` pastes it in as it is, warmed a
+ * touch towards the paper, so mums, babies and Sofie keep their own faces.
+ * `blush` and `sun` run it through the press in two inks, for the smaller
+ * pictures without babies in them; `lift` brightens a dark original before it
  * goes to print (1 leaves it alone).
  */
 export function PosterPhoto(props: {
@@ -79,10 +81,16 @@ export function PosterPhoto(props: {
   imgClassName: string;
   lift: number;
   photo: Photo;
-  tone: PrintTone;
+  tone: PrintTone | "colour";
 }) {
+  const filter =
+    props.tone === "colour"
+      ? undefined
+      : `brightness(${props.lift}) url(#poster-print-${props.tone})`;
   return (
-    <div className={`poster-photo ${props.className}`}>
+    <div
+      className={`poster-photo ${props.tone === "colour" ? "poster-photo-colour" : ""} ${props.className}`}
+    >
       <img
         alt={props.photo.alt()}
         className={props.imgClassName}
@@ -91,7 +99,7 @@ export function PosterPhoto(props: {
         height={props.photo.height}
         loading={props.eager ? "eager" : "lazy"}
         src={props.photo.src}
-        style={{ filter: `brightness(${props.lift}) url(#poster-print-${props.tone})` }}
+        style={{ filter }}
         width={props.photo.width}
       />
     </div>

@@ -40,11 +40,31 @@ makes the account an admin again). `pnpm reset-dev` wipes the local backend.
   [the backend README](backend/README.md#admins)). Admins sign in at
   `/auth/login` and manage courses at `/admin`.
 
+## Photos
+
+Sofie's own photos and clips, from her classes at Malmö Muay Thai. Both
+folders are in Git LFS.
+
+| Path | What |
+| --- | --- |
+| [`photos/originals/`](photos/originals/) | The files as Sofie sent them (HEIC, PNG, MOV), untouched. Not fetched by default: [`.lfsconfig`](../../.lfsconfig) excludes the folder so deploys and fresh clones skip its 80 MB. Get them with `git -c lfs.fetchexclude=none lfs pull --include="projects/strongbysofie/photos/originals"`. |
+| [`web/public/photos/`](web/public/photos/) | What the site serves: WebP at most 1400 px wide (quality 78), and the two clips as silent 540×960 H.264. |
+
+[`web/src/lib/photos.ts`](web/src/lib/photos.ts) is the catalogue: one entry
+per photo with its size, alt text in both languages, and a note on where in
+the frame the people are, which matters because nearly all of them are tall
+phone photos. Designs pick photos by key. A new photo needs a web copy in
+`web/public/photos/`, an entry there, and `photo_alt_*` in both message
+files.
+
+Only Sofie is named in alt text and captions, and only in the photos the
+catalogue marks as her.
+
 ## Deploy
 
 Vercel project `strongbysofie`, Root Directory
 `projects/strongbysofie/web` with files outside it included, functions in
-`dub1`, domain `strongbysofie.katt.dev`. Convex project `strongbysofie`,
+`dub1`, Git LFS on (the photos), domain `strongbysofie.katt.dev`. Convex project `strongbysofie`,
 production in `eu-west-1`. Sentry project
 `personal-strongbysofie`.
 

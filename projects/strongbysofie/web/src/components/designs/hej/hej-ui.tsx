@@ -1,4 +1,4 @@
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 
 type HejPhotoProps = {
   /** Frame shape, size and shadow colour, e.g. `hej-shape--pill aspect-square`. */

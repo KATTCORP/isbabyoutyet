@@ -13,8 +13,9 @@ import {
 } from "@/components/designs/zine/zine-doodles";
 import { ZINE_PAGES, anchorHref } from "@/components/designs/zine/zine-pages";
 import { Overprint, SectionHeading, Tape, ZinePhoto } from "@/components/designs/zine/zine-ui";
+import { ReelVideo } from "@/components/reel-video";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos, reels } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
@@ -43,13 +44,13 @@ export function ZineFirstTime() {
         <p className="zine-marker max-w-md text-[1.85rem] leading-[1.15] text-(--zine-blue) sm:text-[2.4rem]">
           {m.tagline_body()}
         </p>
-        <div className="zine-print relative mt-9 ml-auto w-52 rotate-3 p-2 pb-8 sm:w-64 lg:mr-6">
+        <div className="zine-print relative mt-9 ml-auto w-56 rotate-3 p-2 pb-8 sm:w-64 lg:mr-6">
           <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-6" />
           <ZinePhoto
-            className="aspect-square [&_img]:origin-[45%_72%] [&_img]:scale-[1.9]"
+            className="aspect-[2/3] [&_img]:object-[50%_58%]"
             eager={false}
-            photo={photos.babyHold}
-            tone="blue"
+            photo={photos.weightsToddler}
+            tone="print"
           />
         </div>
       </div>
@@ -105,23 +106,15 @@ export function ZineTraining() {
             <span className="zine-highlight">{m.training_goal()}</span>
           </p>
         </SectionHeading>
-        <div className="relative mx-auto w-[88%] max-w-md pb-14 lg:w-full">
-          <div className="zine-print relative -rotate-2 p-2.5 pb-10">
-            <Tape className="zine-tape--blue -top-3 left-1/3 rotate-3" />
-            <ZinePhoto
-              className="aspect-[5/4] [--zine-photo-brightness:1.3] [&_img]:object-[18%_50%]"
-              eager={false}
-              photo={photos.floorWork}
-              tone="duo"
-            />
-          </div>
-          <div className="zine-print absolute -right-5 bottom-0 w-[46%] rotate-6 p-1.5 pb-5 sm:-right-8">
+        <div className="relative mx-auto w-[86%] max-w-md lg:mr-8 lg:w-full">
+          <ZineTelly />
+          <div className="zine-print absolute -right-8 bottom-6 w-[40%] rotate-6 p-1.5 pb-5 sm:-right-14 sm:p-2 sm:pb-7">
             <Tape className="-top-3 left-1/4 [--zine-tape-width:4rem] -rotate-6" />
             <ZinePhoto
-              className="aspect-[4/3]"
+              className="aspect-[4/5] [--zine-photo-brightness:1.2] [&_img]:object-[50%_43%]"
               eager={false}
-              photo={photos.glovesDetail}
-              tone="blue"
+              photo={photos.bagHook}
+              tone="duo"
             />
           </div>
         </div>
@@ -148,6 +141,71 @@ export function ZineTraining() {
   );
 }
 
+/**
+ * The club telly: a paper-cut portable set with Sofie's tjejträning clip on
+ * its upright screen. The clip carries her own caption, so the set only says
+ * what is on.
+ */
+function ZineTelly() {
+  return (
+    <div className="relative w-[72%] -rotate-2 pt-12 sm:w-[68%]">
+      <svg
+        aria-hidden="true"
+        className="absolute top-0 left-1/2 h-14 w-32 -translate-x-1/2 text-(--zine-ink)"
+        fill="none"
+        viewBox="0 0 128 56"
+      >
+        <path
+          d="M64 54 L 22 6 M 64 54 L 104 10"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeWidth={4}
+        />
+        <circle
+          cx="21"
+          cy="6"
+          fill="var(--zine-pink)"
+          r="5"
+          stroke="currentColor"
+          strokeWidth={3}
+        />
+        <circle
+          cx="105"
+          cy="9"
+          fill="var(--zine-pink)"
+          r="5"
+          stroke="currentColor"
+          strokeWidth={3}
+        />
+      </svg>
+      <div className="zine-offset-blue relative rounded-[1.75rem] border-[3px] border-(--zine-ink) bg-(--zine-yellow) p-3 sm:p-3.5">
+        <ReelVideo
+          className="aspect-[3/4] w-full rounded-[1.1rem] border-[3px] border-(--zine-ink) bg-(--zine-ink)"
+          reel={reels.tjejtraning}
+        />
+        <div className="mt-2.5 flex items-center justify-between gap-3 pl-1">
+          <p className="zine-mono text-[0.7rem] leading-tight font-bold tracking-wider text-(--zine-ink) uppercase sm:text-xs">
+            <span className="mr-1.5 inline-block size-2 rounded-full bg-(--zine-pink) align-middle" />
+            {m.design_zine_tv_now()}
+          </p>
+          <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
+            <span className="size-5 rounded-full border-[3px] border-(--zine-ink) bg-(--zine-card)" />
+            <span className="size-5 rounded-full border-[3px] border-(--zine-ink) bg-(--zine-pink)" />
+          </span>
+        </div>
+      </div>
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-2.5 left-[18%] h-3 w-6 -skew-x-12 rounded-b-sm bg-(--zine-ink)"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute right-[18%] -bottom-2.5 h-3 w-6 skew-x-12 rounded-b-sm bg-(--zine-ink)"
+      />
+    </div>
+  );
+}
+
 export function ZineBabies() {
   return (
     <section className="zine-zigzag my-8 bg-(--zine-pink) py-20 sm:py-24">
@@ -162,26 +220,32 @@ export function ZineBabies() {
             {m.babies_body()}
           </p>
         </div>
-        <div className="relative mx-auto w-[88%] max-w-md pb-10 lg:w-full lg:max-w-none">
-          <div className="zine-print relative rotate-2 p-2.5 pb-10 sm:p-3 sm:pb-12">
+        <div className="relative mx-auto w-[88%] max-w-md pb-28 sm:pb-32">
+          <div className="zine-print relative ml-auto w-[88%] rotate-2 p-2.5 pb-10 sm:p-3 sm:pb-12">
             <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-2" />
             <ZinePhoto
-              className="aspect-[3/2] [&_img]:object-[50%_45%]"
+              className="aspect-[4/5] [&_img]:object-[50%_45%]"
               eager={false}
-              photo={photos.liftPlay}
-              tone="blue"
+              photo={photos.padsAndBaby}
+              tone="print"
             />
           </div>
-          <div className="zine-print absolute -bottom-2 -left-5 w-[36%] -rotate-[8deg] p-1.5 pb-6 sm:-left-10 sm:p-2 sm:pb-8">
-            <Tape className="zine-tape--blue -top-3 left-2 [--zine-tape-width:4rem] -rotate-12" />
-            <ZinePhoto
-              className="aspect-[4/5] [--zine-photo-brightness:1.7] [&_img]:object-[35%_35%]"
-              eager={false}
-              photo={photos.babyLaugh}
-              tone="sun"
-            />
-          </div>
-          <ZineHeart className="absolute right-3 -bottom-1 size-10 rotate-12 text-(--zine-blue)" />
+          <figure className="absolute bottom-0 -left-5 flex w-[calc(100%+1.25rem)] items-end gap-3 sm:-left-10 sm:w-[calc(100%+2.5rem)]">
+            <div className="zine-print relative w-[42%] shrink-0 -rotate-[8deg] p-1.5 pb-6 sm:p-2 sm:pb-8">
+              <Tape className="zine-tape--blue -top-3 left-2 [--zine-tape-width:4rem] -rotate-12" />
+              <ZinePhoto
+                className="aspect-[4/5] [&_img]:object-[50%_44%]"
+                eager={false}
+                photo={photos.babyOnHip}
+                tone="print"
+              />
+            </div>
+            <figcaption className="zine-marker flex items-start gap-1.5 pb-3 text-[1.35rem] leading-[1.05] text-(--zine-ink) sm:text-2xl">
+              <ZineArrowRight className="mt-1 h-4 w-7 shrink-0 rotate-180 text-(--zine-blue)" />
+              {m.design_zine_carry_note()}
+            </figcaption>
+          </figure>
+          <ZineHeart className="absolute -top-4 -right-3 size-10 rotate-12 text-(--zine-blue)" />
         </div>
       </div>
     </section>
@@ -201,7 +265,7 @@ type BringAndVenueProps = {
 
 export function ZineBringAndVenue(props: BringAndVenueProps) {
   return (
-    <div className="mx-auto grid max-w-6xl gap-14 px-4 py-16 sm:px-6 md:grid-cols-2 md:items-start md:gap-12 lg:py-20">
+    <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-24 px-4 pt-16 pb-24 sm:px-6 md:grid-cols-2 md:items-start lg:pt-20">
       <section className="zine-ruled zine-offset-blue relative -rotate-1 py-8 pr-6 pl-14 sm:pl-16">
         <Tape className="zine-tape--pink -top-3 right-8 rotate-6" />
         <h2 className="font-display text-[2.6rem] leading-none text-(--zine-blue) uppercase sm:text-5xl">
@@ -216,6 +280,20 @@ export function ZineBringAndVenue(props: BringAndVenueProps) {
             </li>
           ))}
         </ul>
+        <figure className="mt-5 -mb-16 flex items-center gap-4">
+          <div className="zine-print relative w-36 shrink-0 rotate-[5deg] p-1.5 pb-5 sm:w-40">
+            <Tape className="-top-3 left-1/4 [--zine-tape-width:4rem] -rotate-6" />
+            <ZinePhoto
+              className="aspect-square [&_img]:object-[50%_38%]"
+              eager={false}
+              photo={photos.padsAndToys}
+              tone="print"
+            />
+          </div>
+          <figcaption className="zine-marker -rotate-2 text-[1.35rem] leading-[1.1] text-(--zine-blue)">
+            {m.design_zine_still_life()}
+          </figcaption>
+        </figure>
       </section>
 
       <section className="zine-on-blue zine-offset-yellow relative rotate-1 bg-(--zine-blue) p-6 text-(--zine-paper) sm:p-9 md:mt-10">
@@ -273,10 +351,10 @@ export function ZineCommunity() {
             <Tape className="-top-3 left-6 -rotate-[10deg]" />
             <Tape className="zine-tape--pink -top-2 right-5 rotate-[8deg]" />
             <ZinePhoto
-              className="aspect-[4/5] [&_img]:object-[50%_38%]"
+              className="aspect-square"
               eager={false}
-              photo={photos.highFive}
-              tone="sun"
+              photo={photos.groupCheer}
+              tone="print"
             />
             <p className="zine-marker absolute bottom-3 left-5 -rotate-2 text-2xl leading-none text-(--zine-blue) sm:text-3xl">
               {m.design_zine_join_us()}
@@ -300,10 +378,10 @@ export function ZineAbout() {
         <Tape className="-top-3 -left-4 -rotate-[30deg]" />
         <Tape className="zine-tape--pink -right-4 -bottom-2 -rotate-[30deg]" />
         <ZinePhoto
-          className="aspect-[4/5] [--zine-photo-brightness:1.2] [&_img]:object-[50%_18%]"
+          className="aspect-[4/5] [&_img]:object-[50%_37%]"
           eager={false}
-          photo={photos.kickBag}
-          tone="duo"
+          photo={photos.sofieSelfie}
+          tone="print"
         />
         <ZineStar className="absolute right-4 bottom-3 size-7 text-(--zine-pink)" />
       </div>
@@ -466,7 +544,12 @@ export function ZineContact() {
         <ZineSun className="absolute -top-12 -right-12 size-32 text-(--zine-yellow)" />
         <figure className="zine-print relative rotate-[4deg] p-2.5 pb-12">
           <Tape className="zine-tape--pink -top-3 left-1/2 -translate-x-1/2 -rotate-3" />
-          <ZinePhoto className="aspect-[5/4]" eager={false} photo={photos.babyFeet} tone="blue" />
+          <ZinePhoto
+            className="aspect-[4/5] [&_img]:object-[50%_74%]"
+            eager={false}
+            photo={photos.crawlTogether}
+            tone="print"
+          />
           <figcaption className="zine-marker absolute bottom-2.5 left-4 -rotate-1 text-2xl leading-none text-(--zine-blue)">
             {m.design_zine_come_as_you_are()}
           </figcaption>

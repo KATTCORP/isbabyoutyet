@@ -12,7 +12,7 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
@@ -151,11 +151,12 @@ type HejHeroProps = {
 };
 
 /**
- * The cover of the book: a coral page, a greeting, the promise set big, a
- * mum and her baby in a round frame with the "babies welcome" sticker, and
- * every course you can book as a row of tickets. On a phone all of that is
- * one screen: the photo takes whatever height the rest leaves over, and the
- * longer hello waits under the tickets.
+ * The cover of the book: a coral page, a greeting, the promise set big, and
+ * a little pile of stickers: a mum grinning behind her gloves, the babies at
+ * the tyres in a pill, and "babies welcome" on top. Under it every course
+ * you can book as a row of tickets. On a phone all of that is one screen:
+ * the pile takes whatever height the rest leaves over and scales with it, so
+ * no face is ever cropped, and the longer hello waits under the tickets.
  */
 export function HejHero(props: HejHeroProps) {
   const listed = quickBook(props.courses);
@@ -170,10 +171,16 @@ export function HejHero(props: HejHeroProps) {
           </div>
           <div className="hej-hero__photo">
             <HejPhoto
-              className="hej-shape--pill"
+              className="hej-hero__mum hej-shape--soft"
               eager
-              imgClassName="object-[45%_45%] lg:object-[45%_46%]"
-              photo={photos.babyHold}
+              imgClassName="object-top"
+              photo={photos.glovesGrin}
+            />
+            <HejPhoto
+              className="hej-hero__babies hej-shape--pill [--hej-shadow:var(--hej-pink)]"
+              eager={false}
+              imgClassName="origin-[54%_44%] scale-125 object-[50%_45%]"
+              photo={photos.tyreBabiesWide}
             />
             <HejScallop className="" label={m.design_hej_sticker_babies()} />
           </div>

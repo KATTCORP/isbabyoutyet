@@ -2,7 +2,7 @@ import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 
 import { MapsLink, NestIcon, NestPhoto, RingText } from "@/components/designs/nest/nest-ui";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
@@ -104,8 +104,8 @@ export function NestTraining() {
             <NestPhoto
               className="relative aspect-square w-full"
               eager={false}
-              imageClassName="object-[22%_50%]"
-              photo={photos.padKick}
+              imageClassName="object-[50%_45%]"
+              photo={photos.bodyKick}
             />
           </div>
         </div>
@@ -127,8 +127,8 @@ export function NestTraining() {
             <NestPhoto
               className="absolute inset-[9%]"
               eager={false}
-              imageClassName="object-[68%_40%]"
-              photo={photos.glovesUp}
+              imageClassName="object-[50%_45%]"
+              photo={photos.guardUp}
             />
           </div>
           <ul className="contents">
@@ -170,8 +170,8 @@ export function NestCommunity() {
           <NestPhoto
             className="aspect-square w-full"
             eager={false}
-            imageClassName="object-[50%_36%]"
-            photo={photos.highFive}
+            imageClassName="object-[50%_34%]"
+            photo={photos.smilePads}
           />
         </div>
         <div>
@@ -197,8 +197,8 @@ export function NestAbout() {
             <NestPhoto
               className="aspect-square w-full"
               eager={false}
-              imageClassName="object-[42%_30%]"
-              photo={photos.blueGloves}
+              imageClassName="object-[50%_30%]"
+              photo={photos.sofieSelfie}
             />
             <p className="nest-sticker absolute -right-[10%] -bottom-[6%] w-[40%] bg-(--nest-peach) text-[clamp(1rem,4.4vw,1.5rem)] text-(--nest-ink)">
               {m.design_nest_signature()}

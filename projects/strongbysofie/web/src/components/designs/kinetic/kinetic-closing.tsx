@@ -10,7 +10,7 @@ import {
 import { KineticPhoto } from "@/components/designs/kinetic/kinetic-photo";
 import { KineticRound } from "@/components/designs/kinetic/kinetic-round";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
 
 type Faq = {
@@ -44,7 +44,7 @@ export function AboutRound() {
     <KineticRound id={ROUND_IDS.about} number={5} title={m.nav_about()} tone="blush">
       <div className="kt-about">
         <figure className="kt-about__media">
-          <KineticPhoto className="kt-about__img" eager={false} photo={photos.blueGloves} />
+          <KineticPhoto className="kt-about__img" photo={photos.sofieSelfie} />
         </figure>
         <div className="kt-about__copy">
           <h3 className="kt-h3">{m.about_title()}</h3>

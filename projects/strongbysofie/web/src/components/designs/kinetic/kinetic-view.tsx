@@ -25,8 +25,8 @@ type KineticViewProps = {
 };
 
 /**
- * "Din timme" (your hour): the one-pager as the hour that is hers. The hero
- * photo sits in a kitchen timer, the sections are rounds on coloured mats
+ * "Din timme" (your hour): the one-pager as the hour that is hers. Her clip
+ * from a mammaträning class plays in a kitchen timer, the sections are rounds on coloured mats
  * with a pill that counts 3:00 down as you scroll, and the page ends on the
  * bell. One caption ticker moves by itself; everything else moves only with
  * the scroll, in CSS, and stands still under `prefers-reduced-motion`.

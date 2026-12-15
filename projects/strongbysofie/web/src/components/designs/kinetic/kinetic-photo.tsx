@@ -1,21 +1,19 @@
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 
 type KineticPhotoProps = {
   readonly className: string;
-  /** Only the hero photo loads eagerly; everything else is below the fold. */
-  readonly eager: boolean;
   readonly photo: Photo;
 };
 
+/** One of Sofie's photos. All of them are below the first screen (the hero is her clip), so they load lazily. */
 export function KineticPhoto(props: KineticPhotoProps) {
   return (
     <img
       alt={props.photo.alt()}
       className={props.className}
       decoding="async"
-      fetchPriority={props.eager ? "high" : "auto"}
       height={props.photo.height}
-      loading={props.eager ? "eager" : "lazy"}
+      loading="lazy"
       src={props.photo.src}
       width={props.photo.width}
     />

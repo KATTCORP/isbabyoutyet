@@ -6,7 +6,7 @@ import { lowestPriceByKind, nextOpenCourse } from "@/components/designs/nest/nes
 import { NestIcon, NestPhoto } from "@/components/designs/nest/nest-ui";
 import { courseKindLabel, localized, priceLabel } from "@/lib/course-format";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -60,18 +60,29 @@ function Step(props: StepProps) {
 }
 
 type StepPhotoProps = {
+  /** Sofie's own line about what the picture shows. */
+  readonly caption: string;
   readonly children: ReactNode;
   readonly disc: StepDisc;
 };
 
+/** One picture from a real class, in a tall capsule on its colour disc, with Sofie's caption under it. */
 function StepVisual(props: StepPhotoProps) {
-  return <div className={`nest-step__visual ${stepDisc[props.disc]}`}>{props.children}</div>;
+  return (
+    <figure className={`nest-step__visual ${stepDisc[props.disc]}`}>
+      <div className="relative">{props.children}</div>
+      <figcaption className="nest-step__caption">{props.caption}</figcaption>
+    </figure>
+  );
 }
 
 /**
  * "First time?": what a new mum actually worries about, asked out loud and
- * answered by Sofie, in the order she worries about it. The questions are
- * the design; the last answer hands her over to the courses.
+ * answered by Sofie, in the order she worries about it. Beside each answer
+ * is the proof, a photo from a real class: the babies' blanket next to the
+ * pad work, pads over a baby on the mat, what lies on the mat, Sofie with
+ * someone's baby on her arm, the babies at the tyres. The questions are the
+ * design; the last answer hands her over to the courses.
  */
 export function NestFirstTime(props: NestFirstTimeProps) {
   const prices = lowestPriceByKind(props.courses);
@@ -99,12 +110,12 @@ export function NestFirstTime(props: NestFirstTimeProps) {
           number={1}
           question={m.design_nest_step_baby_q()}
           visual={
-            <StepVisual disc="peach">
+            <StepVisual caption={m.design_nest_step_baby_caption()} disc="peach">
               <NestPhoto
-                className="aspect-square w-full"
+                className="aspect-[3/4] w-full"
                 eager={false}
-                imageClassName="object-[42%_50%]"
-                photo={photos.babyBright}
+                imageClassName="object-[50%_55%]"
+                photo={photos.playmat}
               />
             </StepVisual>
           }
@@ -117,12 +128,12 @@ export function NestFirstTime(props: NestFirstTimeProps) {
           number={2}
           question={m.design_nest_step_adapted_q()}
           visual={
-            <StepVisual disc="sage">
+            <StepVisual caption={m.design_nest_step_adapted_caption()} disc="sage">
               <NestPhoto
-                className="aspect-square w-full"
+                className="aspect-[3/4] w-full"
                 eager={false}
-                imageClassName="object-[62%_50%]"
-                photo={photos.liftPlay}
+                imageClassName="object-bottom"
+                photo={photos.padsOverBaby}
               />
             </StepVisual>
           }
@@ -135,12 +146,12 @@ export function NestFirstTime(props: NestFirstTimeProps) {
           number={3}
           question={m.design_nest_step_bring_q()}
           visual={
-            <StepVisual disc="oat">
+            <StepVisual caption={m.design_nest_step_bring_caption()} disc="oat">
               <NestPhoto
-                className="aspect-square w-full"
+                className="aspect-[3/4] w-full"
                 eager={false}
-                imageClassName="object-[60%_50%]"
-                photo={photos.glovesDetail}
+                imageClassName="object-[50%_58%]"
+                photo={photos.padsAndToys}
               />
             </StepVisual>
           }
@@ -164,12 +175,12 @@ export function NestFirstTime(props: NestFirstTimeProps) {
           number={4}
           question={m.design_nest_step_venue_q()}
           visual={
-            <StepVisual disc="sage">
+            <StepVisual caption={m.design_nest_step_venue_caption()} disc="sage">
               <NestPhoto
-                className="aspect-square w-full"
+                className="aspect-[3/4] w-full"
                 eager={false}
-                imageClassName="object-[50%_22%]"
-                photo={photos.kickBag}
+                imageClassName="object-[50%_40%]"
+                photo={photos.babyOnHip}
               />
               <a
                 aria-label={m.design_nest_maps_label({ place: props.venue.name })}
@@ -227,12 +238,12 @@ export function NestFirstTime(props: NestFirstTimeProps) {
           number={6}
           question={m.design_nest_step_book_q()}
           visual={
-            <StepVisual disc="peach">
+            <StepVisual caption={m.design_nest_step_book_caption()} disc="peach">
               <NestPhoto
-                className="aspect-square w-full"
+                className="aspect-[3/4] w-full"
                 eager={false}
-                imageClassName="object-[50%_72%]"
-                photo={photos.babyHold}
+                imageClassName="object-[50%_20%]"
+                photo={photos.tyreBabies}
               />
             </StepVisual>
           }

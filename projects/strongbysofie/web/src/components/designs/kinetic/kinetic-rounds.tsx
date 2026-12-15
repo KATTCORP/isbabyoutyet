@@ -7,7 +7,7 @@ import { KineticPhoto } from "@/components/designs/kinetic/kinetic-photo";
 import { KineticRound } from "@/components/designs/kinetic/kinetic-round";
 import { googleMapsUrl } from "@/lib/maps";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -25,7 +25,11 @@ const PILLARS = [
 
 const BRING_ITEMS = [m.bring_water, m.bring_blanket, m.bring_toy, m.bring_gloves] as const;
 
-/** Round 1: what the training is, the four-part combo, and her caption line. */
+/**
+ * Round 1: what the training is, beside a one-two of tall photos (a kick,
+ * then a punch that lands as you scroll), the four-part combo, and her
+ * caption line.
+ */
 export function TrainingRound() {
   return (
     <KineticRound id={ROUND_IDS.training} number={1} title={m.training_title()} tone="cream">
@@ -34,9 +38,14 @@ export function TrainingRound() {
           <p className="kt-lead">{m.training_body()}</p>
           <p>{m.training_goal()}</p>
         </div>
-        <figure className="kt-photo">
-          <KineticPhoto className="kt-photo__img" eager={false} photo={photos.padKick} />
-        </figure>
+        <div className="kt-duo">
+          <figure className="kt-duo__one">
+            <KineticPhoto className="kt-photo__img kt-duo__kick" photo={photos.bodyKick} />
+          </figure>
+          <figure className="kt-duo__two">
+            <KineticPhoto className="kt-photo__img kt-duo__punch" photo={photos.bagHook} />
+          </figure>
+        </div>
       </div>
 
       <div className="kt-combo">
@@ -54,7 +63,7 @@ export function TrainingRound() {
 
       <div className="kt-shout">
         <figure className="kt-shout__media">
-          <KineticPhoto className="kt-shout__img" eager={false} photo={photos.liftPlay} />
+          <KineticPhoto className="kt-shout__img" photo={photos.glovesGrin} />
         </figure>
         <div className="kt-shout__copy">
           <p className="kt-shout__line">
@@ -78,12 +87,13 @@ export function BabiesRound() {
     >
       <div className="kt-baby">
         <figure className="kt-baby__media">
-          <KineticPhoto className="kt-baby__img" eager={false} photo={photos.babyBright} />
+          <KineticPhoto className="kt-baby__img" photo={photos.padsAndBaby} />
         </figure>
         <div className="kt-baby__copy">
           <h3 className="kt-h3">{m.babies_title()}</h3>
           <p className="kt-lead">{m.babies_body()}</p>
           <div className="kt-bring">
+            <KineticPhoto className="kt-bring__img" photo={photos.padsAndToys} />
             <h3 className="kt-bring__title">{m.bring_title()}</h3>
             <p className="kt-bring__intro">{m.bring_intro()}</p>
             <ul className="kt-bring__list">
@@ -155,8 +165,8 @@ export function VenueRound() {
             <span className="kt-address__go">{m.calendar_map_link()}</span>
           </a>
         </div>
-        <figure className="kt-photo kt-photo--friends">
-          <KineticPhoto className="kt-photo__img" eager={false} photo={photos.highFive} />
+        <figure className="kt-photo">
+          <KineticPhoto className="kt-photo__img kt-photo__img--gym" photo={photos.padsMirror} />
         </figure>
         <div className="kt-community">
           <h3 className="kt-h3">{m.community_title()}</h3>

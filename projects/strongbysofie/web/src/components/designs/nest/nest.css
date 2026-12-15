@@ -689,17 +689,47 @@
   max-width: 34rem;
 }
 
-/* The picture side: a photo disc on a bigger solid disc that runs off the page. */
+/*
+  The picture side: a photo from a real class in a tall capsule (Sofie's
+  photos are tall, and a capsule keeps every face a circle would cut), on a
+  bigger solid disc that runs off the page, with her caption under it.
+*/
 .nest-step__visual {
   position: relative;
-  width: 82%;
-  max-width: 30rem;
+  width: 78%;
+  max-width: 26rem;
   justify-self: end;
+}
+
+.nest-step__caption {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+  color: var(--nest-forest-deep);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* The round Maps link hangs below its photo: the caption starts under it. */
+.nest-step__visual:has(.nest-maps-disc) .nest-step__caption {
+  margin-top: 3.25rem;
+}
+
+.nest-step__caption::before {
+  flex: none;
+  width: 0.7rem;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--nest-clay);
+  content: "";
 }
 
 .nest-step__visual::before {
   position: absolute;
-  top: -9%;
+  top: 6%;
   right: -34%;
   z-index: -1;
   width: 112%;
@@ -724,6 +754,7 @@
 
 .nest-step__visual--wide {
   width: 100%;
+  max-width: 30rem;
 }
 
 @media (min-width: 64rem) {
@@ -743,10 +774,16 @@
 
   .nest-step__visual {
     width: 100%;
+    justify-self: center;
+  }
+
+  .nest-step__caption {
+    font-size: 1.2rem;
   }
 
   .nest-step:nth-child(even) .nest-step__visual {
     order: -1;
+    justify-self: center;
   }
 }
 

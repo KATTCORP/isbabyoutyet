@@ -3,26 +3,27 @@ import type { CourseVenue, PublicCourse } from "@strongbysofie/backend/src/cours
 import { HejCourseCard } from "@/components/designs/hej/hej-course-card";
 import { bookableFirst } from "@/components/designs/hej/hej-format";
 import { HejPhoto } from "@/components/designs/hej/hej-ui";
+import { ReelVideo } from "@/components/reel-video";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos, reels } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 const MAILTO = `mailto:${CONTACT_EMAIL}`;
 
-/** Page two, straight under the marquee: what her body has done, said as big as it deserves. */
+/** Page two, straight under the marquee: what her body has done, said as big as it deserves, beside a mum with dumbbells whose toddler looks up at her. */
 export function HejStatement() {
   return (
     <section className="bg-(--hej-cream) pt-16 pb-[calc(4.5rem+var(--hej-page-radius))] lg:pt-28 lg:pb-[calc(7rem+var(--hej-page-radius))]">
       <div className="hej-wrap grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
         <h2 className="hej-display hej-statement lg:col-span-8">{m.tagline_body()}</h2>
-        <div className="mx-auto w-[min(74%,19rem)] lg:col-span-4 lg:w-full lg:max-w-sm">
+        <div className="mx-auto w-[min(70%,18rem)] lg:col-span-4 lg:w-full lg:max-w-xs">
           <HejPhoto
-            className="hej-shape--arch aspect-[3/4] rotate-3 [--hej-shadow:var(--hej-coral)]"
+            className="hej-shape--arch aspect-[2/3] rotate-3 [--hej-shadow:var(--hej-coral)]"
             eager={false}
-            imgClassName="object-[44%_50%]"
-            photo={photos.babyBright}
+            imgClassName="object-[50%_62%]"
+            photo={photos.weightsToddler}
           />
         </div>
       </div>
@@ -85,7 +86,11 @@ const pillars = [
   { body: m.pillar_mobility_body, title: m.pillar_mobility },
 ] as const satisfies ReadonlyArray<Pillar>;
 
-/** The training on butter: gloves and pads up top, then the four parts as counted tiles. */
+/**
+ * The training on butter. Beside the words, Sofie's own clip from a mums'
+ * class as one big sticker, labelled "this is what a class looks like", with
+ * a kick stuck on its corner. Then the four parts as counted tiles.
+ */
 export function HejTraining() {
   return (
     <section className="hej-page bg-(--hej-butter)" id="training">
@@ -99,12 +104,21 @@ export function HejTraining() {
             </p>
           </div>
           <div className="lg:col-span-6">
-            <HejPhoto
-              className="hej-shape--soft aspect-[4/3] -rotate-2 [--hej-shadow:var(--hej-lilac)]"
-              eager={false}
-              imgClassName="object-[38%_50%]"
-              photo={photos.padKick}
-            />
+            <div className="hej-reel">
+              <ReelVideo
+                className="hej-shape hej-shape--soft box-content aspect-[9/16] w-[calc(100%-2*var(--hej-line))] [--hej-shadow:var(--hej-lilac)]"
+                reel={reels.mammatraning}
+              />
+              <p className="hej-sticker hej-reel__label [--hej-sticker:var(--hej-pink)]">
+                {m.design_hej_reel_sticker()}
+              </p>
+              <HejPhoto
+                className="hej-shape--soft hej-reel__kick aspect-square [--hej-drop:6px] [--hej-shadow:var(--hej-coral)]"
+                eager={false}
+                imgClassName="object-[50%_45%]"
+                photo={photos.bodyKick}
+              />
+            </div>
           </div>
         </div>
 
@@ -126,7 +140,7 @@ export function HejTraining() {
   );
 }
 
-/** Babies welcome, on pink: one big round photo and the answer to "can I bring my baby?". */
+/** Babies welcome, on pink: a mum crawling beside her baby, pad work over a baby on the mat, and the answer to "can I bring my baby?". */
 export function HejBabies() {
   return (
     <section className="hej-page bg-(--hej-pink)">
@@ -135,14 +149,17 @@ export function HejBabies() {
           <HejPhoto
             className="hej-shape--blob aspect-[6/7] [--hej-shadow:var(--hej-butter)]"
             eager={false}
-            imgClassName="object-[50%_0%]"
-            photo={photos.babyLaugh}
+            imgClassName="object-[50%_82%]"
+            photo={photos.crawlTogether}
           />
+          <p className="hej-sticker absolute -top-3 -left-[2%] z-1 whitespace-nowrap [--hej-sticker:var(--hej-cream)] [--hej-tilt:-5deg]">
+            {m.design_hej_caption_crawl()}
+          </p>
           <HejPhoto
-            className="hej-shape--pill absolute! -right-[8%] -bottom-[7%] aspect-[3/2] w-[52%] rotate-6 [--hej-drop:6px] [--hej-shadow:var(--hej-lilac)]"
+            className="absolute! -right-[7%] -bottom-[12%] aspect-[4/5] w-[42%] rotate-6 rounded-[1.75rem] [--hej-drop:6px] [--hej-shadow:var(--hej-lilac)]"
             eager={false}
-            imgClassName="object-[60%_40%]"
-            photo={photos.liftPlay}
+            imgClassName="object-bottom"
+            photo={photos.padsOverBaby}
           />
         </div>
         <div>
@@ -167,18 +184,31 @@ type HejBringAndVenueProps = {
   readonly venue: CourseVenue;
 };
 
-/** A spread: the packing list as stickers on cream, the gym and its address on lilac. */
+/** A spread: the packing list as stickers on cream, next to the pads and baby toys that are already on the mat, then the gym and its address on lilac. */
 export function HejBringAndVenue(props: HejBringAndVenueProps) {
   return (
     <div className="hej-spread">
       <section className="hej-half bg-(--hej-cream)">
         <h2 className="hej-display hej-h2 lg:text-[clamp(3rem,6vw,5.25rem)]!">{m.bring_title()}</h2>
         <p className="hej-copy mt-6 font-[550]">{m.bring_intro()}</p>
-        <ul className="hej-pack mt-9">
-          {bringItems.map((item) => (
-            <li key={item()}>{item()}</li>
-          ))}
-        </ul>
+        <div className="hej-bring mt-9">
+          <ul className="hej-pack">
+            {bringItems.map((item) => (
+              <li key={item()}>{item()}</li>
+            ))}
+          </ul>
+          <figure className="hej-bring__photo">
+            <HejPhoto
+              className="hej-shape--soft aspect-square rotate-3 [--hej-shadow:var(--hej-coral)]"
+              eager={false}
+              imgClassName="object-[50%_62%]"
+              photo={photos.padsAndToys}
+            />
+            <figcaption className="hej-sticker [--hej-sticker:var(--hej-butter)] [--hej-tilt:-4deg]">
+              {m.design_hej_caption_toys()}
+            </figcaption>
+          </figure>
+        </div>
       </section>
       <section className="hej-half bg-(--hej-lilac)">
         <h2 className="hej-display hej-h2 lg:text-[clamp(3rem,6vw,5.25rem)]!">{m.venue_title()}</h2>
@@ -198,10 +228,10 @@ export function HejBringAndVenue(props: HejBringAndVenueProps) {
             <span className="hej-address__map">{m.calendar_map_link()}</span>
           </a>
           <HejPhoto
-            className="hej-shape--blob aspect-[5/4] w-[min(58%,12rem)] rotate-6 [--hej-shadow:var(--hej-pink)] max-sm:ml-auto"
+            className="hej-shape--blob aspect-[4/5] w-[min(62%,14rem)] rotate-6 [--hej-shadow:var(--hej-pink)] max-sm:ml-auto lg:w-64"
             eager={false}
-            imgClassName="object-[50%_50%]"
-            photo={photos.glovesDetail}
+            imgClassName="object-[50%_78%]"
+            photo={photos.padsMirror}
           />
         </div>
       </section>
@@ -213,13 +243,16 @@ export function HejAbout() {
   return (
     <section className="hej-page bg-(--hej-coral)" id="about">
       <div className="hej-wrap grid items-center gap-14 lg:grid-cols-12 lg:gap-16">
-        <div className="mx-auto w-[min(80%,24rem)] lg:col-span-5 lg:w-full lg:max-w-md">
+        <div className="relative mx-auto w-[min(72%,21rem)] lg:col-span-5 lg:w-full lg:max-w-sm">
           <HejPhoto
-            className="hej-shape--arch aspect-[4/5] -rotate-2 [--hej-shadow:var(--hej-butter)]"
+            className="hej-shape--arch aspect-[3/5] -rotate-2 [--hej-shadow:var(--hej-butter)]"
             eager={false}
-            imgClassName="object-[55%_30%]"
-            photo={photos.blueGloves}
+            imgClassName="object-[50%_76%]"
+            photo={photos.sofieSelfie}
           />
+          <p className="hej-sticker absolute -right-[12%] bottom-[9%] [--hej-sticker:var(--hej-butter)] [--hej-tilt:5deg]">
+            {m.design_hej_caption_keys()}
+          </p>
         </div>
         <div className="lg:col-span-7">
           <h2 className="hej-display hej-h2">{m.about_title()}</h2>
@@ -251,12 +284,12 @@ export function HejCommunity() {
             {m.design_hej_handle({ handle: INSTAGRAM_HANDLE })}
           </a>
         </div>
-        <div className="mx-auto w-[min(84%,26rem)] lg:col-span-5 lg:w-full lg:max-w-md">
+        <div className="mx-auto w-[min(84%,24rem)] lg:col-span-5 lg:w-full lg:max-w-sm">
           <HejPhoto
-            className="hej-shape--pill aspect-square rotate-2 [--hej-shadow:var(--hej-coral)]"
+            className="hej-shape--soft aspect-[4/5] rotate-2 [--hej-shadow:var(--hej-coral)]"
             eager={false}
-            imgClassName="object-[50%_52%]"
-            photo={photos.highFive}
+            imgClassName="object-[50%_42%]"
+            photo={photos.padsAndBaby}
           />
         </div>
       </div>
@@ -268,12 +301,12 @@ export function HejPersonalTraining() {
   return (
     <section className="hej-page bg-(--hej-lilac)">
       <div className="hej-wrap grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-6">
+        <div className="mx-auto w-[min(84%,24rem)] lg:col-span-6 lg:w-full lg:max-w-sm">
           <HejPhoto
-            className="hej-shape--pill aspect-[5/3] -rotate-2 [--hej-shadow:var(--hej-pink)]"
+            className="hej-shape--soft aspect-[3/4] -rotate-2 [--hej-shadow:var(--hej-pink)]"
             eager={false}
-            imgClassName="object-[35%_40%]"
-            photo={photos.floorWork}
+            imgClassName="object-[50%_8%]"
+            photo={photos.padsMural}
           />
         </div>
         <div className="lg:col-span-6">

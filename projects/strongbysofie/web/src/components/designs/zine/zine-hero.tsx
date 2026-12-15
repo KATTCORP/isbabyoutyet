@@ -8,7 +8,7 @@ import {
   ZineSun,
 } from "@/components/designs/zine/zine-doodles";
 import { anchorHref } from "@/components/designs/zine/zine-pages";
-import { Overprint, Tape, ZinePhoto } from "@/components/designs/zine/zine-ui";
+import { Overprint, Tape, ZineLabel, ZinePhoto } from "@/components/designs/zine/zine-ui";
 import {
   courseDaysShort,
   courseStartShort,
@@ -16,7 +16,7 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
@@ -30,8 +30,9 @@ type ZineHeroProps = {
 /**
  * The cover: the headline with the babies-welcome sticker slapped beside it,
  * then straight to business: every course you can book as a tear-off ticket.
- * The taped-in collage (a mum and her baby as the big print, a pad kick as
- * the small one) and the pitch follow; on a phone they start at the fold.
+ * The taped-in collage (Sofie's babies-at-the-tyres photo as the big print,
+ * a grin behind the gloves as the small one) and the pitch follow; on a phone
+ * the laughing mums are the last thing in the first screen.
  */
 export function ZineHero(props: ZineHeroProps) {
   const listed = quickBook(props.courses);
@@ -71,7 +72,7 @@ export function ZineHero(props: ZineHeroProps) {
 
       <HeroCollage />
 
-      <div className="mt-16 grid justify-items-start gap-y-3 lg:col-start-1 lg:row-start-3 lg:mt-8">
+      <div className="mt-10 grid content-start justify-items-start gap-y-3 lg:col-start-1 lg:row-start-3 lg:mt-8">
         <p className="max-w-lg text-lg leading-relaxed">{m.hero_body()}</p>
         <a
           className="zine-marker inline-flex min-h-11 items-center text-xl text-(--zine-blue) underline decoration-(--zine-pink) decoration-4 underline-offset-[6px] hover:decoration-(--zine-blue)"
@@ -160,32 +161,48 @@ function BookingStub(props: BookingStubProps) {
   );
 }
 
+/**
+ * The babies at the tyres, glued in whole and labelled with the label maker
+ * so nobody has to guess who is who; her grin behind the gloves is taped over
+ * the corner. The crop keeps the laughing mums at the top and a strip of
+ * empty mat at the bottom, which is where the small print lands.
+ */
 function HeroCollage() {
   return (
-    <div className="relative mx-auto mt-10 w-[80%] max-w-sm lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-20 lg:w-full lg:max-w-none lg:self-start">
-      <ZineSun className="absolute -bottom-9 -left-12 size-28 text-(--zine-yellow) lg:-top-20 lg:-right-6 lg:bottom-auto lg:left-auto lg:size-56 xl:-right-12" />
-      <figure className="zine-print @container relative rotate-2 p-2.5 pb-11 lg:p-3.5 lg:pb-16">
+    <div className="relative mx-auto mt-7 w-[80%] max-w-sm pb-12 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-20 lg:w-full lg:max-w-none lg:self-start lg:pb-16">
+      <ZineSun className="absolute bottom-0 -left-12 size-28 text-(--zine-yellow) lg:-top-20 lg:-right-6 lg:bottom-auto lg:left-auto lg:size-56 xl:-right-12" />
+      <figure className="zine-print @container relative rotate-2 p-2.5 lg:p-3.5">
         <Tape className="-top-3 left-5 -rotate-6" />
-        <ZinePhoto
-          className="aspect-[4/3] [&_img]:object-[35%_40%]"
-          eager
-          photo={photos.babyBright}
-          tone="print"
-        />
-        <figcaption className="zine-marker absolute bottom-2.5 left-4 -rotate-1 text-[8.2cqw] leading-none text-(--zine-blue) lg:bottom-5 lg:left-6 lg:text-[6.4cqw]">
-          {m.design_zine_come_as_you_are()}
+        <div className="relative">
+          <ZinePhoto
+            className="aspect-[4/5] [&_img]:object-[50%_35%]"
+            eager
+            photo={photos.tyreBabiesLaugh}
+            tone="print"
+          />
+          <p className="absolute top-[14%] -left-[5%] z-3 flex -rotate-3 items-center gap-[1cqw] lg:top-[22%]">
+            <ZineLabel className="text-[4.4cqw]" text={m.design_zine_label_mums()} />
+            <ZineArrowRight className="h-[5.5cqw] w-[8cqw] -rotate-12 text-(--zine-yellow)" />
+          </p>
+          <p className="absolute bottom-[5%] left-[5%] z-3 flex rotate-2 flex-col items-center">
+            <ZineArrowRight className="mb-[1cqw] h-[6cqw] w-[10cqw] -rotate-90 text-(--zine-yellow)" />
+            <ZineLabel className="text-[4.4cqw]" text={m.design_zine_label_babies()} />
+          </p>
+        </div>
+        <figcaption className="zine-marker w-[57%] -rotate-1 px-[1.5cqw] pt-[3.5cqw] pb-[1.5cqw] text-[7.4cqw] leading-none text-(--zine-blue) lg:text-[6.2cqw]">
+          {m.design_zine_hero_caption()}
         </figcaption>
       </figure>
-      <div className="zine-print absolute -right-6 -bottom-10 w-[44%] -rotate-[7deg] p-1.5 pb-5 lg:-right-4 lg:-bottom-24 lg:w-[48%] lg:p-2 lg:pb-8 xl:-right-8">
+      <div className="zine-print absolute -right-6 bottom-0 w-[42%] -rotate-[7deg] p-1.5 pb-5 lg:-right-4 lg:p-2 lg:pb-8 xl:-right-8">
         <Tape className="zine-tape--pink -top-3 left-1/4 [--zine-tape-width:4rem] rotate-3" />
         <ZinePhoto
-          className="aspect-[5/4] [&_img]:object-[50%_22%]"
-          eager
-          photo={photos.blueGloves}
-          tone="duo"
+          className="aspect-[4/5] [&_img]:object-top"
+          eager={false}
+          photo={photos.glovesGrin}
+          tone="print"
         />
       </div>
-      <ZineStar className="absolute -bottom-6 left-[38%] size-7 text-(--zine-blue) lg:-bottom-12 lg:size-9" />
+      <ZineStar className="absolute bottom-1 left-[36%] size-7 text-(--zine-blue) lg:bottom-2 lg:size-9" />
     </div>
   );
 }

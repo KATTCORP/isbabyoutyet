@@ -2,9 +2,9 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { BellIcon } from "@/components/designs/kinetic/kinetic-icons";
 import { anchorHref, ROUND_IDS } from "@/components/designs/kinetic/kinetic-links";
-import { KineticPhoto } from "@/components/designs/kinetic/kinetic-photo";
 import { KineticQuickBook } from "@/components/designs/kinetic/kinetic-quick-book";
-import { photos } from "@/lib/placeholder-photos";
+import { ReelVideo } from "@/components/reel-video";
+import { reels } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -15,11 +15,12 @@ type KineticHeroProps = {
 };
 
 /**
- * The first screen: who it's for, a mum and her baby inside a kitchen timer
- * ("din timme") whose coral rim drains as you scroll on, babies welcome on a
- * sticker, and every course she can book as one tap. The paragraph comes
- * after them. With nothing open yet, the booking button points at the
- * course section instead.
+ * The first screen: who it's for, Sofie's clip from a mammaträning class
+ * playing as the face of a kitchen timer ("din timme") whose coral rim
+ * drains as you scroll on, babies welcome on a sticker, and every course she
+ * can book as one tap. The clip's pause button sits on the rim like the
+ * timer's own stop button. The paragraph comes after them. With nothing open
+ * yet, the booking button points at the course section instead.
  */
 export function KineticHero(props: KineticHeroProps) {
   const listed = quickBook(props.courses);
@@ -34,7 +35,7 @@ export function KineticHero(props: KineticHeroProps) {
 
         <div className="kt-hero__clock">
           <span aria-hidden="true" className="kt-hero__ring" />
-          <KineticPhoto className="kt-hero__photo" eager photo={photos.babyHold} />
+          <ReelVideo className="kt-hero__reel" reel={reels.mammatraning} />
           <p className="kt-hero__sticker">{m.babies_title()}</p>
           <p className="kt-hero__hour">
             <BellIcon className="kt-hero__hour-bell" />

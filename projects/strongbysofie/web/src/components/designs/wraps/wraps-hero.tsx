@@ -5,7 +5,7 @@ import { WrapsQuickBook } from "@/components/designs/wraps/wraps-quick-book";
 import { HeroWrapBehind, HeroWrapFront } from "@/components/designs/wraps/wraps-ribbon";
 import { TabHook, WrapsPhoto } from "@/components/designs/wraps/wraps-ui";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -74,11 +74,14 @@ type WrapsHeroProps = {
 };
 
 /**
- * Her caption as the headline, and a mum with her baby wrapped by the
- * ribbon: it starts at its thumb loop, goes behind the photo, comes over
- * the corner and hangs down under the crossing bands below. The courses she
- * can book come next: pinned over the foot of the photo on a phone, under
- * the headline on a wide screen. The paragraph waits until after them.
+ * Her caption as the headline, and a mum with dumbbells and hand wraps, her
+ * toddler looking up at her, wrapped by the ribbon: it starts at its thumb
+ * loop, goes behind the photo, comes over the corner and hangs down under
+ * the crossing bands below. The photo is tall, so it stays a portrait: on a
+ * phone it takes the left of the column and the label sits beside it. The
+ * courses she can book come next: pinned over the foot of the photo on a
+ * phone, under the headline on a wide screen. The paragraph waits until
+ * after them.
  */
 export function WrapsHero(props: WrapsHeroProps) {
   const listed = quickBook(props.courses);
@@ -98,12 +101,12 @@ export function WrapsHero(props: WrapsHeroProps) {
         <div className="wraps-hero__photo relative">
           <HeroWrapBehind />
           <WrapsPhoto
-            className="wraps-photo--pebble relative z-10 aspect-[4/3] shadow-[0_30px_50px_-34px_rgb(74_19_56/0.6)] sm:aspect-[5/4] lg:aspect-[4/5] [&_img]:object-[40%_42%] lg:[&_img]:object-[40%_50%]"
+            className="wraps-photo--pebble relative z-10 aspect-[3/4] shadow-[0_30px_50px_-34px_rgb(74_19_56/0.6)] lg:aspect-[2/3] [&_img]:object-[50%_28%] lg:[&_img]:object-[50%_12%]"
             eager
-            photo={photos.babyBright}
+            photo={photos.weightsToddler}
           />
           <HeroWrapFront />
-          <p className="wraps-label wraps-band wraps-band--paper absolute top-[1%] -left-2 z-30 -rotate-6 text-[1.3rem] shadow-[0_6px_10px_-5px_rgb(74_19_56/0.45)] sm:text-[1.45rem] lg:-left-8 lg:text-[1.7rem]">
+          <p className="wraps-label wraps-band wraps-band--paper wraps-hero__label">
             {m.design_wraps_hero_babies()}
           </p>
         </div>

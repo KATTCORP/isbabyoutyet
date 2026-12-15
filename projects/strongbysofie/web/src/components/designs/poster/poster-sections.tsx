@@ -8,9 +8,10 @@ import {
   Ribbon,
   Star,
 } from "@/components/designs/poster/poster-ui";
+import { ReelVideo } from "@/components/reel-video";
 import { courseKindLabel } from "@/lib/course-format";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos, reels } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
@@ -95,12 +96,12 @@ export function TaglineBand() {
             </p>
           </div>
           <PosterPhoto
-            className="poster-frame mx-auto aspect-video w-full max-w-md rotate-2 [--frame-shadow:var(--p-ink)]"
+            className="poster-frame mx-auto aspect-[5/7] w-full max-w-[17rem] rotate-2 [--frame-shadow:var(--p-ink)]"
             eager={false}
-            imgClassName="object-[60%_40%]"
-            lift={1.1}
-            photo={photos.liftPlay}
-            tone="sun"
+            imgClassName="object-[50%_64%]"
+            lift={1}
+            photo={photos.weightsToddler}
+            tone="colour"
           />
         </div>
       </div>
@@ -134,11 +135,11 @@ export function TrainingRounds() {
             {m.training_goal()}
           </p>
           <PosterPhoto
-            className="poster-frame mt-10 aspect-video -rotate-1 [--frame-shadow:var(--p-gold)]"
+            className="poster-frame mt-10 aspect-[4/3] -rotate-1 [--frame-shadow:var(--p-gold)]"
             eager={false}
-            imgClassName="object-[40%_35%]"
-            lift={1.45}
-            photo={photos.padKick}
+            imgClassName="object-[50%_54%]"
+            lift={1.15}
+            photo={photos.bodyKick}
             tone="sun"
           />
         </div>
@@ -172,7 +173,7 @@ export function TrainingRounds() {
   );
 }
 
-/** Babies welcome, billed as the special guests of the show. */
+/** Babies welcome, billed as the special guests of the show, and pictured warming up at the tyres. */
 export function SpecialGuests() {
   return (
     <section
@@ -181,19 +182,21 @@ export function SpecialGuests() {
     >
       <div className="relative isolate overflow-hidden py-20 [--rays-x:22%] [--rays-y:50%] [--rays:var(--p-blush-soft)] max-md:[--rays-x:50%] max-md:[--rays-y:14rem] sm:py-24">
         <div aria-hidden="true" className="poster-rays -z-10" />
-        <div className="mx-auto grid max-w-6xl items-center gap-x-14 gap-y-10 px-4 sm:px-6 md:grid-cols-[0.8fr_1.2fr]">
-          <div className="relative mx-auto w-full max-w-[19rem] md:max-w-sm">
+        <div className="mx-auto grid max-w-6xl items-center gap-x-14 gap-y-12 px-4 sm:px-6 md:grid-cols-[0.8fr_1.2fr]">
+          <figure className="relative mx-auto w-full max-w-[19rem] md:max-w-sm">
             <PosterPhoto
-              className="aspect-square rounded-full border-[10px] border-(--p-card) shadow-[0_0_0_3px_var(--p-ink),10px_10px_0_3px_var(--p-tomato)]"
+              className="poster-frame aspect-[4/5] -rotate-2"
               eager={false}
-              imgClassName="object-[50%_5%]"
-              lift={1.5}
-              photo={photos.babyLaugh}
-              tone="sun"
+              imgClassName="object-[50%_34%]"
+              lift={1}
+              photo={photos.tyreBabies}
+              tone="colour"
             />
-            <Star className="absolute top-1 -right-1 size-14 rotate-12 bg-(--p-gold) md:size-16" />
-            <Star className="absolute bottom-4 -left-3 size-8 -rotate-12 bg-(--p-tomato)" />
-          </div>
+            <Star className="absolute -top-6 -right-5 size-14 rotate-12 bg-(--p-gold) md:size-16" />
+            <figcaption className="poster-slab absolute -right-2 -bottom-5 max-w-[85%] rotate-2 bg-(--p-ink) px-3.5 py-2 text-sm leading-tight text-balance text-(--p-gold) uppercase shadow-[4px_4px_0_var(--p-tomato)] sm:-right-5 sm:text-base">
+              {m.design_poster_guests_caption()}
+            </figcaption>
+          </figure>
           <div>
             <Ribbon className="bg-(--p-ink) text-(--p-gold)">
               {m.design_poster_special_guests()}
@@ -234,6 +237,14 @@ export function FightNightInfo() {
               <li key={item()}>{item()}</li>
             ))}
           </ul>
+          <PosterPhoto
+            className="poster-frame mt-8 mr-3 aspect-[4/3] w-full max-w-sm -rotate-1 [--frame-shadow:var(--p-gold)]"
+            eager={false}
+            imgClassName="object-[50%_42%]"
+            lift={1}
+            photo={photos.padsAndToys}
+            tone="colour"
+          />
         </section>
 
         <section aria-labelledby="venue-title" className={column}>
@@ -253,6 +264,14 @@ export function FightNightInfo() {
           >
             {m.calendar_map_link()}
           </a>
+          <PosterPhoto
+            className="poster-frame mt-8 mr-3 aspect-[4/3] w-full max-w-sm rotate-1 [--frame-shadow:var(--p-blush)]"
+            eager={false}
+            imgClassName="object-[50%_61%]"
+            lift={1.1}
+            photo={photos.padsMirror}
+            tone="blush"
+          />
         </section>
 
         <section aria-labelledby="community-title" className={column}>
@@ -264,14 +283,17 @@ export function FightNightInfo() {
             {m.community_title()}
           </h2>
           <p className="poster-copy mt-4">{m.community_body()}</p>
-          <PosterPhoto
-            className="poster-frame mt-7 mr-3 aspect-[3/2] rotate-1 [--frame-shadow:var(--p-blush)]"
-            eager={false}
-            imgClassName="object-[50%_58%]"
-            lift={1.05}
-            photo={photos.highFive}
-            tone="blush"
-          />
+          <div className="relative mt-8 mr-3 w-full max-w-[15rem] self-center lg:self-start">
+            <div className="poster-phone rotate-2">
+              <ReelVideo
+                className="aspect-[9/16] w-full rounded-[1.5rem]"
+                reel={reels.tjejtraning}
+              />
+            </div>
+            <p className="poster-slab absolute top-10 -left-4 -rotate-6 bg-(--p-gold) px-2.5 py-1 text-xs tracking-[0.1em] uppercase shadow-[3px_3px_0_var(--p-ink)]">
+              {courseKindLabel("tjejtraning")}
+            </p>
+          </div>
           <a
             className={`group mt-7 block self-start py-1 ${focusRing}`}
             href={INSTAGRAM_URL}
@@ -308,10 +330,10 @@ export function RedCorner() {
           <PosterPhoto
             className="poster-frame aspect-[4/5] -rotate-2"
             eager={false}
-            imgClassName="object-[86%_40%]"
-            lift={1.25}
-            photo={photos.glovesUp}
-            tone="blush"
+            imgClassName="object-[50%_79%]"
+            lift={1}
+            photo={photos.sofieWraps}
+            tone="colour"
           />
           <Star className="absolute -top-7 -right-5 size-16 rotate-12 bg-(--p-gold)" />
           <Ribbon className="absolute -bottom-4 -left-3 -rotate-3 bg-(--p-tomato) text-(--p-card) shadow-[3px_3px_0_var(--p-ink)]">
@@ -340,15 +362,25 @@ export function OneOnOne() {
   return (
     <section aria-labelledby="pt-title" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
       <div className="poster-ticket grid [--ticket-shadow:var(--p-ink)] md:grid-cols-[1fr_19rem]">
-        <div className="poster-ticket-body poster-grain bg-(--p-gold) px-5 pt-7 pb-9 sm:p-10">
-          <Kicker className="flex items-center gap-2">
-            <Star className="size-3 bg-(--p-ink)" />
-            {m.design_poster_one_on_one()}
-          </Kicker>
-          <h2 className={`mt-3 text-[clamp(2.75rem,11vw,5rem)] ${sectionTitle}`} id="pt-title">
-            {m.pt_title()}
-          </h2>
-          <p className="poster-copy mt-4 font-medium">{m.pt_body()}</p>
+        <div className="poster-ticket-body poster-grain grid items-center gap-x-10 gap-y-7 bg-(--p-gold) px-5 pt-7 pb-10 sm:grid-cols-[1fr_11rem] sm:p-10">
+          <div>
+            <Kicker className="flex items-center gap-2">
+              <Star className="size-3 bg-(--p-ink)" />
+              {m.design_poster_one_on_one()}
+            </Kicker>
+            <h2 className={`mt-3 text-[clamp(2.75rem,11vw,5rem)] ${sectionTitle}`} id="pt-title">
+              {m.pt_title()}
+            </h2>
+            <p className="poster-copy mt-4 font-medium">{m.pt_body()}</p>
+          </div>
+          <PosterPhoto
+            className="poster-frame aspect-[4/5] w-44 rotate-3 [--frame-shadow:var(--p-ink)] max-sm:ml-2"
+            eager={false}
+            imgClassName="object-[60%_30%]"
+            lift={1.3}
+            photo={photos.padsMural}
+            tone="sun"
+          />
         </div>
         <div className="poster-stub grid place-items-center bg-(--p-card) px-5 py-8 sm:p-8">
           <a
@@ -479,7 +511,7 @@ export function BoxOffice() {
   );
 }
 
-/** Footer: the wordmark sign-off and the photo disclaimer, on the one dark band. */
+/** Footer: the wordmark sign-off and whose photos these are, on the one dark band. */
 export function PosterFooter() {
   return (
     <footer className="relative bg-(--p-ink) text-(--p-paper) [--p-focus:var(--p-gold)]">

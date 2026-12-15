@@ -16,7 +16,7 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
@@ -106,7 +106,8 @@ function TonightsCard(props: { listed: QuickBook; locale: Locale }) {
 /**
  * The top of the bill: presenter line, stacked headline with the babies'
  * rosette pinned beside it, who's on, then tonight's card (the courses you
- * can book). The stars of the show and the pitch follow.
+ * can book). The whole cheering group is the picture on the bill, billed as
+ * the reigning champions; the pitch follows.
  */
 export function PosterHero(props: { courses: ReadonlyArray<PublicCourse>; locale: Locale }) {
   const listed = quickBook(props.courses);
@@ -182,19 +183,28 @@ export function PosterHero(props: { courses: ReadonlyArray<PublicCourse>; locale
           )}
         </div>
 
-        <div className="relative mx-auto mt-9 w-full max-w-md lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:max-w-none lg:self-center">
+        <figure className="relative mx-auto mt-9 w-full max-w-md lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:max-w-none lg:self-center">
           <PosterPhoto
-            className="poster-frame aspect-[8/5] rotate-1 lg:aspect-[4/5]"
+            className="poster-frame aspect-[5/4] rotate-1 lg:aspect-square"
             eager
-            imgClassName="object-[46%_30%]"
+            imgClassName="object-[50%_75%]"
             lift={1}
-            photo={photos.babyBright}
-            tone="blush"
+            photo={photos.groupCheer}
+            tone="colour"
           />
           <p className="poster-slab absolute -top-3 right-4 -rotate-2 bg-(--p-ink) px-2.5 py-1 text-xs tracking-[0.1em] text-(--p-gold) uppercase sm:hidden">
             {m.hero_kicker()}
           </p>
-        </div>
+          <figcaption className="absolute -bottom-5 -left-1 -rotate-3 border-[3px] border-(--p-ink) bg-(--p-gold) px-3.5 pt-1.5 pb-1 shadow-[4px_4px_0_var(--p-ink)] sm:-left-4 sm:px-5 sm:pt-2 sm:pb-1.5 lg:-bottom-7 lg:-left-7">
+            <span className="poster-slab flex items-center gap-1.5 text-[0.6875rem] tracking-[0.1em] text-(--p-tomato-deep) uppercase sm:text-sm">
+              <Star className="size-3 bg-(--p-tomato)" />
+              {m.design_poster_champions()}
+            </span>
+            <span className="block font-display text-[2rem] leading-[0.95] uppercase sm:text-[2.75rem] lg:text-[3.25rem]">
+              {m.design_poster_squad()}
+            </span>
+          </figcaption>
+        </figure>
 
         <div className="mt-7 flex min-w-0 flex-col gap-5 sm:mt-8 sm:gap-6 lg:col-start-1 lg:row-start-3 lg:mt-8">
           <p className="flex items-center justify-end gap-2.5 sm:gap-3 lg:justify-start">

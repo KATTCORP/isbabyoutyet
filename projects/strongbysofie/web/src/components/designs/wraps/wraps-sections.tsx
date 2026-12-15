@@ -11,11 +11,15 @@ import {
   WrapsSection,
 } from "@/components/designs/wraps/wraps-ui";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
+import type { Photo } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
-/** Her caption, full-bleed in berry: the one loud moment on the page. */
+/**
+ * Her caption, full-bleed in berry: the one loud moment on the page. Beside
+ * it the real thing, a hand being wrapped, with the slogan sewn across it.
+ */
 export function WrapsStatement() {
   return (
     <WrapsSection
@@ -24,10 +28,23 @@ export function WrapsStatement() {
       id={null}
       run="right"
     >
-      <h2 className="wraps-display wraps-statement">{m.tagline_show_them()}</h2>
-      <div className="mt-9 flex flex-wrap items-center gap-x-10 gap-y-6 lg:mt-12">
-        <p className="max-w-xl text-xl leading-snug font-medium lg:text-2xl">{m.tagline_body()}</p>
-        <p className="wraps-label wraps-band -rotate-2 text-[1.35rem]">{m.design_wraps_slogan()}</p>
+      <div className="grid gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1fr)_16rem] xl:items-center">
+        <div>
+          <h2 className="wraps-display wraps-statement">{m.tagline_show_them()}</h2>
+          <p className="mt-9 max-w-xl text-xl leading-snug font-medium lg:mt-12 lg:text-2xl">
+            {m.tagline_body()}
+          </p>
+        </div>
+        <figure className="relative mx-auto w-[68%] max-w-64 rotate-2 lg:mr-4 lg:-mt-32 xl:m-0 xl:w-full">
+          <WrapsPhoto
+            className="wraps-photo--soft aspect-[4/5] shadow-[0_30px_50px_-30px_rgb(43_18_48/0.9)] [&_img]:object-[35%_68%]"
+            eager={false}
+            photo={photos.wrapping}
+          />
+          <figcaption className="wraps-label wraps-band wraps-slogan">
+            {m.design_wraps_slogan()}
+          </figcaption>
+        </figure>
       </div>
     </WrapsSection>
   );
@@ -55,11 +72,11 @@ export function WrapsTraining() {
           <p className="wraps-measure mt-7">{m.training_body()}</p>
           <p className="wraps-measure mt-5 font-semibold text-(--wr-plum)">{m.training_goal()}</p>
         </div>
-        <div className="relative mx-auto w-full max-w-xl lg:rotate-1">
+        <div className="relative mx-auto w-[86%] max-w-sm lg:w-full lg:rotate-1">
           <WrapsPhoto
-            className="wraps-photo--soft aspect-[4/3] [&_img]:object-[45%_40%]"
+            className="wraps-photo--soft aspect-[4/5] [&_img]:object-[50%_92%]"
             eager={false}
-            photo={photos.padKick}
+            photo={photos.guardUp}
           />
           <span aria-hidden="true" className="wraps-band wraps-tape wraps-tape--tl" />
           <span aria-hidden="true" className="wraps-band wraps-tape wraps-tape--br" />
@@ -92,36 +109,87 @@ const bringItems = [
   m.bring_gloves,
 ] as const satisfies ReadonlyArray<Message>;
 
-/** Babies come along, and what to pack: a packing tag in butter. */
+type RollPhoto = {
+  readonly caption: () => string;
+  /** Where the 9:16 frame sits on the photo, as an `object-position` utility. */
+  readonly crop: string;
+  readonly photo: Photo;
+};
+
+const roll = [
+  {
+    caption: m.design_wraps_roll_pads,
+    crop: "[&_img]:object-[45%_50%]",
+    photo: photos.padsOverBaby,
+  },
+  {
+    caption: m.design_wraps_roll_hip,
+    crop: "[&_img]:object-[30%_50%]",
+    photo: photos.babyOnHip,
+  },
+  {
+    caption: m.design_wraps_roll_crawl,
+    crop: "[&_img]:object-[50%_50%]",
+    photo: photos.crawlTogether,
+  },
+  {
+    caption: m.design_wraps_roll_tyres,
+    crop: "[&_img]:object-[50%_50%]",
+    photo: photos.tyreBabiesLaugh,
+  },
+] as const satisfies ReadonlyArray<RollPhoto>;
+
+/**
+ * The wrap, unrolled: her tall phone photos hang from one length of it, each
+ * whole, each with a woven label saying what is in it. A phone swipes along
+ * the roll; a wide screen shows all of it.
+ */
+function WrapsRoll() {
+  return (
+    <div className="wraps-roll">
+      <ul aria-label={m.design_wraps_roll_label()} className="wraps-roll__strip">
+        {roll.map((item) => (
+          <li className="wraps-roll__item" key={item.photo.src}>
+            <figure>
+              <WrapsPhoto
+                className={`wraps-roll__photo aspect-[9/16] ${item.crop}`}
+                eager={false}
+                photo={item.photo}
+              />
+              <figcaption className="wraps-label wraps-band wraps-band--paper wraps-roll__caption">
+                {item.caption()}
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+        <li aria-hidden="true" className="wraps-band wraps-roll__band" />
+      </ul>
+    </div>
+  );
+}
+
+/** Babies come along: the roll of photos shows it, then what to pack on a tag in butter. */
 export function WrapsBabies() {
   return (
     <WrapsSection className="bg-(--wr-blush) py-20 lg:py-28" cross={false} id="babies" run="left">
-      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.05fr] lg:items-center">
-        <div className="relative mx-auto w-full max-w-xl lg:-rotate-1">
-          <WrapsPhoto
-            className="wraps-photo--soft aspect-[4/3] [&_img]:object-[55%_50%]"
-            eager={false}
-            photo={photos.liftPlay}
-          />
-          <span aria-hidden="true" className="wraps-band wraps-tape wraps-tape--tr" />
-          <WrapsPhoto
-            className="wraps-photo--round absolute -bottom-8 -left-3 size-28 border-[6px] border-(--wr-blush) sm:size-36 lg:-left-10"
-            eager={false}
-            photo={photos.babyFeet}
-          />
-        </div>
-        <div>
-          <h2 className="wraps-display wraps-h2 wraps-h2--small">{m.babies_title()}</h2>
-          <p className="wraps-measure mt-6">{m.babies_body()}</p>
-        </div>
+      <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[1fr_1.05fr] lg:items-end">
+        <h2 className="wraps-display wraps-h2 wraps-h2--small">{m.babies_title()}</h2>
+        <p className="wraps-measure">{m.babies_body()}</p>
       </div>
 
-      <div className="wraps-tag wraps-tag--butter mt-16 grid gap-x-12 gap-y-5 px-7 py-9 text-(--wr-plum) sm:px-10 lg:mt-20 lg:rotate-[0.6deg] lg:grid-cols-[1fr_1.2fr] lg:items-center lg:px-14 lg:py-11">
+      <WrapsRoll />
+
+      <div className="wraps-tag wraps-tag--butter mt-16 grid gap-x-12 gap-y-6 px-7 py-9 text-(--wr-plum) sm:px-10 lg:mt-20 lg:rotate-[0.6deg] lg:grid-cols-[auto_1fr_1.2fr] lg:items-center lg:px-14 lg:py-11">
+        <WrapsPhoto
+          className="wraps-photo--soft size-40 -rotate-3 rounded-[1.75rem] shadow-[0_18px_26px_-18px_rgb(74_19_56/0.7)] lg:size-48 [&_img]:object-[50%_60%]"
+          eager={false}
+          photo={photos.padsAndToys}
+        />
         <div>
           <h2 className="wraps-display wraps-h2 wraps-h2--small">{m.bring_title()}</h2>
           <p className="mt-4 font-semibold">{m.bring_intro()}</p>
         </div>
-        <ul className="grid gap-2.5 sm:grid-cols-2 sm:gap-x-8">
+        <ul className="grid gap-2.5 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-1 xl:grid-cols-2">
           {bringItems.map((item) => (
             <li className="wraps-stitch-mark font-semibold" key={item()}>
               {item()}
@@ -173,11 +241,11 @@ export function WrapsVenueAndCommunity(props: WrapsVenueProps) {
       </div>
 
       <div className="mt-20 grid gap-x-16 gap-y-12 lg:mt-28 lg:grid-cols-[0.8fr_1fr] lg:items-center">
-        <div className="relative mx-auto w-full max-w-sm lg:rotate-1">
+        <div className="relative mx-auto w-full max-w-md lg:rotate-1">
           <WrapsPhoto
-            className="wraps-photo--soft aspect-[4/5] [&_img]:object-[50%_62%]"
+            className="wraps-photo--soft aspect-[1080/1058] rounded-[2rem]"
             eager={false}
-            photo={photos.highFive}
+            photo={photos.groupCheer}
           />
           <span aria-hidden="true" className="wraps-band wraps-tape wraps-tape--tl" />
           <span
@@ -212,9 +280,9 @@ export function WrapsAbout() {
         <div className="lg:order-2">
           <div className="relative mx-auto w-full max-w-sm lg:-rotate-2">
             <WrapsPhoto
-              className="wraps-photo--pebble aspect-[10/11] [&_img]:object-[50%_25%]"
+              className="wraps-photo--pebble aspect-[4/5] [&_img]:object-[50%_92%]"
               eager={false}
-              photo={photos.blueGloves}
+              photo={photos.sofieWraps}
             />
             <p className="wraps-label wraps-band absolute right-0 -bottom-3 rotate-3 text-[1.4rem] shadow-[0_6px_10px_-5px_rgb(74_19_56/0.45)]">
               {m.design_wraps_signature()}

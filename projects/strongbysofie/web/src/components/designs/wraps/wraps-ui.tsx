@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { WrapCross, WrapRun } from "@/components/designs/wraps/wraps-ribbon";
 import type { WrapSide } from "@/components/designs/wraps/wraps-ribbon";
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 
 type WrapsPhotoProps = {
   /** Frame shape, size and crop, e.g. `wraps-photo--soft aspect-[4/3] [&_img]:object-[50%_30%]`. */

@@ -10,7 +10,7 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
@@ -88,7 +88,8 @@ function QuickBookList(props: QuickBookListProps) {
 
 /**
  * The first screen: deep green, cream type, and one giant photo disc that
- * runs off the edge. Who it is for, that babies come along and every round
+ * runs off the edge: two mums on the mat, a focus mitt, and the baby who
+ * grabs it. Who it is for, that babies come along and every round
  * you can book, before any scrolling: on a phone the disc takes whatever
  * height the headline and the list leave over. The longer hello and the
  * first-timer's path wait right under the list.
@@ -122,8 +123,8 @@ export function NestHero(props: NestHeroProps) {
             <NestPhoto
               className="nest-hero__photo"
               eager
-              imageClassName="object-[42%_0%]"
-              photo={photos.babyLaugh}
+              imageClassName="object-[50%_8%] lg:object-[50%_42%]"
+              photo={photos.padsAndBaby}
             />
             <p className="nest-sticker nest-hero__sticker">{m.babies_title()}</p>
           </div>

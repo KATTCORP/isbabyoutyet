@@ -737,6 +737,125 @@ body:has(.wraps) {
     border-radius: 50%;
   }
 
+  /* The slogan, sewn across the foot of the photo of a hand being wrapped. */
+  .wraps-slogan {
+    position: absolute;
+    z-index: 20;
+    bottom: 9%;
+    left: 50%;
+    width: max-content;
+    font-size: 1.2rem;
+    translate: -50% 0;
+    rotate: -6deg;
+    box-shadow: 0 6px 10px -5px rgb(43 18 48 / 0.7);
+  }
+
+  @media (min-width: 80rem) {
+    .wraps-slogan {
+      left: auto;
+      right: -1.5rem;
+      font-size: 1.35rem;
+      translate: none;
+    }
+  }
+
+  /* ---------- The roll: her photos hanging from a length of the wrap ---------- */
+
+  /* A phone swipes along it, so it runs off both edges of the page. */
+  .wraps-roll {
+    margin: 2.25rem -1.5rem 0;
+    padding: 0.5rem 1.5rem 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 1.5rem;
+    scrollbar-width: none;
+  }
+
+  .wraps-roll__strip {
+    position: relative;
+    display: flex;
+    gap: 1.1rem;
+    width: max-content;
+    padding-top: 0.9rem;
+  }
+
+  /* The length of wrap they hang from, over the top of every photo. */
+  .wraps-roll__band {
+    position: absolute;
+    z-index: 2;
+    top: 1.5rem;
+    right: -3rem;
+    left: -3rem;
+    height: var(--wrap-w);
+    box-shadow: 0 6px 8px -5px rgb(74 19 56 / 0.45);
+  }
+
+  .wraps-roll__item {
+    width: 62vw;
+    max-width: 16.5rem;
+    scroll-snap-align: start;
+    rotate: -1.3deg;
+  }
+
+  .wraps-roll__item:nth-child(even) {
+    margin-top: 0.7rem;
+    rotate: 1.1deg;
+  }
+
+  .wraps-roll__photo {
+    border: 5px solid var(--wr-paper);
+    border-radius: 1.6rem;
+    box-shadow: 0 22px 30px -24px rgb(74 19 56 / 0.65);
+  }
+
+  /* What is in the photo, on a label sewn just under it. */
+  .wraps-roll__caption {
+    position: relative;
+    z-index: 3;
+    max-width: 94%;
+    margin: -0.9rem 0 0 0.6rem;
+    font-size: 1.05rem;
+    line-height: 1.05;
+    rotate: -1.5deg;
+    box-shadow: 0 6px 10px -6px rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-roll__item:nth-child(even) .wraps-roll__caption {
+    rotate: 1.5deg;
+  }
+
+  /* Wide: the whole roll at once, the wrap running off both sides of the page. */
+  @media (min-width: 64rem) {
+    .wraps-roll {
+      margin: 3.5rem 0 0;
+      padding: 0;
+      overflow: visible;
+    }
+
+    .wraps-roll__strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.75rem;
+      width: auto;
+    }
+
+    .wraps-roll__band {
+      right: -50vw;
+      left: -50vw;
+      rotate: -0.5deg;
+    }
+
+    .wraps-roll__item {
+      width: auto;
+      max-width: none;
+    }
+
+    .wraps-roll__caption {
+      font-size: 1.2rem;
+    }
+  }
+
   /* The wrap's tail is cut off at the bottom of the hero, under the bands. */
   .wraps-hero {
     clip-path: inset(-10rem 0 0 0);
@@ -758,21 +877,45 @@ body:has(.wraps) {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* A tall photo, so a portrait: on a phone it takes the left of the column. */
   .wraps-hero__photo {
-    width: 100%;
-    max-width: 28rem;
+    width: 59%;
     margin-top: 0.85rem;
   }
 
-  /* Pinned over the foot of the photo, a little wider than it. */
+  /* The woven label: beside the photo on a phone, in two lines. */
+  .wraps-hero__label {
+    position: absolute;
+    z-index: 30;
+    top: 26%;
+    left: 89%;
+    width: max-content;
+    max-width: 10rem;
+    padding-block: 0.6rem;
+    font-size: 1.4rem;
+    line-height: 1;
+    rotate: 5deg;
+    box-shadow: 0 6px 10px -5px rgb(74 19 56 / 0.45);
+  }
+
+  /* Pinned over the foot of the photo, wider than it. */
   .wraps-hero__quick {
-    margin: -2.4rem -0.5rem 0;
+    margin: -1.5rem -0.5rem 0;
   }
 
   @media (min-width: 40rem) {
     .wraps-hero__photo {
-      max-width: 32rem;
+      width: 100%;
+      max-width: 24rem;
       margin-top: 1.75rem;
+    }
+
+    .wraps-hero__label {
+      top: 12%;
+      left: 84%;
+      max-width: none;
+      padding-block: 0;
+      font-size: 1.45rem;
     }
 
     .wraps-hero__quick {
@@ -792,8 +935,17 @@ body:has(.wraps) {
       grid-row: 1 / span 2;
       grid-column: 2;
       align-self: center;
-      max-width: none;
+      justify-self: center;
+      max-width: 23rem;
       margin-top: 0;
+    }
+
+    /* Over the top-left corner, clear of her head. */
+    .wraps-hero__label {
+      top: 2%;
+      left: -3.5rem;
+      font-size: 1.7rem;
+      rotate: -6deg;
     }
 
     /* With courses to book there are three rows beside it. */

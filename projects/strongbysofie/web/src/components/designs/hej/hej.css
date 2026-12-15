@@ -398,9 +398,25 @@ body:has(.hej) {
   gap: 1.25rem;
 }
 
+/*
+  A pile of three stickers: the mum behind her gloves (her face is in the
+  top left of a tall photo, so the frame keeps square corners up there
+  instead of a circle that would cut her forehead), the babies at the tyres
+  in a pill that overlaps her elbow, and the scalloped "babies welcome".
+*/
 .hej-hero__photo {
   position: relative;
   width: 100%;
+}
+
+.hej-hero__photo .hej-shape {
+  position: absolute;
+}
+
+.hej-hero__babies {
+  z-index: 1;
+  aspect-ratio: 5 / 3;
+  rotate: 3deg;
 }
 
 .hej-hero__photo .hej-scallop {
@@ -409,10 +425,12 @@ body:has(.hej) {
 }
 
 /*
-  Phone and tablet: greeting, headline, photo and the courses to book are one
-  screen. The fold is as tall as the screen under the header (never taller
-  than its content at full size), and the photo is the part that gives: it
-  takes whatever height the headline and the tickets leave over.
+  Phone and tablet: greeting, headline, photos and the courses to book are
+  one screen. The fold is as tall as the screen under the header (never
+  taller than its content at full size), and the photos are the part that
+  gives: they take whatever height the headline and the tickets leave over.
+  Everything in the pile is measured from that height (cqh), so on a short
+  screen the stickers get smaller instead of being cropped.
 */
 @media (max-width: 63.99rem) {
   .hej-hero__fold {
@@ -428,19 +446,29 @@ body:has(.hej) {
   }
 
   .hej-hero__photo {
+    --hej-mum: min(100cqh, 62cqw);
+    container-type: size;
     flex: 1 1 5.5rem;
     min-height: 5.5rem;
     max-height: var(--hej-photo-max);
   }
 
-  .hej-hero__photo .hej-shape {
-    position: absolute;
-    inset: 0 var(--hej-drop-size) var(--hej-drop-size) 0;
+  .hej-hero__mum {
+    top: 0;
+    left: 0;
+    width: calc(var(--hej-mum) - var(--hej-drop-size));
+    height: calc(100cqh - var(--hej-drop-size));
+  }
+
+  .hej-hero__babies {
+    bottom: var(--hej-drop-size);
+    left: calc(var(--hej-mum) - 1.5rem);
+    width: min(100cqw - var(--hej-mum) + 1.5rem - var(--hej-drop-size), 48cqw, 150cqh);
   }
 
   .hej-hero__photo .hej-scallop {
+    top: -0.6rem;
     right: -0.4rem;
-    bottom: -0.7rem;
     width: clamp(5.75rem, 25vw, 9.5rem);
   }
 
@@ -460,6 +488,8 @@ body:has(.hej) {
 @media (min-width: 64rem) {
   .hej-hero {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    /* The photo is taller than the words: the last row takes the slack, so the tickets stay up. */
+    grid-template-rows: auto auto 1fr;
     grid-template-areas:
       "head photo"
       "book photo"
@@ -490,15 +520,27 @@ body:has(.hej) {
   .hej-hero__photo {
     grid-area: photo;
     align-self: center;
+    justify-self: center;
+    /* Never taller than a laptop screen leaves room for. */
+    width: min(100%, 27rem, 54vh);
+    aspect-ratio: 5 / 6;
   }
 
-  .hej-hero__photo .hej-shape {
-    aspect-ratio: 1;
+  .hej-hero__mum {
+    inset: 0;
+    rotate: -2deg;
+  }
+
+  .hej-hero__babies {
+    right: -9%;
+    bottom: -5%;
+    width: 58%;
+    rotate: 4deg;
   }
 
   .hej-hero__photo .hej-scallop {
-    bottom: 0.5rem;
-    left: -2.25rem;
+    top: -2.25rem;
+    right: -1.75rem;
   }
 }
 
@@ -1189,7 +1231,78 @@ body:has(.hej) {
   }
 }
 
-/* ---------- What to bring: a packing list of stickers ---------- */
+/* ---------- Sofie's clip as one big sticker, with a label and a kick stuck on it ---------- */
+
+.hej-reel {
+  position: relative;
+  width: min(70%, 20rem);
+  margin-inline: auto;
+  rotate: 2deg;
+}
+
+.hej-reel__label {
+  position: absolute;
+  top: -1.1rem;
+  left: -13%;
+  z-index: 1;
+  max-width: 11.5em;
+  text-wrap: balance;
+  --hej-tilt: -6deg;
+}
+
+/* Bottom left: the pause button lives in the bottom right corner of the clip. */
+.hej-reel__kick {
+  position: absolute;
+  bottom: -6%;
+  left: -20%;
+  z-index: 1;
+  width: 56%;
+  border-radius: 1.75rem;
+  rotate: -7deg;
+}
+
+@media (min-width: 64rem) {
+  .hej-reel {
+    width: min(64%, 21rem);
+  }
+}
+
+/* ---------- What to bring: a packing list of stickers, and what is already on the mat ---------- */
+
+.hej-bring {
+  display: grid;
+  gap: 2.25rem;
+}
+
+.hej-bring__photo {
+  position: relative;
+  width: min(62%, 15rem);
+  margin-left: auto;
+  margin-right: 6%;
+}
+
+.hej-bring__photo figcaption {
+  position: absolute;
+  bottom: -1.1rem;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+@media (min-width: 80rem) {
+  .hej-bring {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .hej-bring__photo {
+    width: 100%;
+    margin-right: 0;
+  }
+}
+
+/* ---------- The packing list ---------- */
 
 .hej-pack {
   display: flex;

@@ -3,7 +3,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { googleMapsUrl } from "@/lib/maps";
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
 
 type NestIconName = "arrow" | "check" | "glove" | "heart" | "instagram" | "mail" | "pin" | "plus";
@@ -66,7 +66,7 @@ export function NestIcon(props: NestIconProps) {
 }
 
 type NestPhotoProps = {
-  /** Size and placement of the circle. */
+  /** Size and placement. A square box gives a circle, a tall one a capsule. */
   readonly className: string;
   /** Hero photos load eagerly; everything else waits for the scroll. */
   readonly eager: boolean;
@@ -75,7 +75,7 @@ type NestPhotoProps = {
   readonly photo: Photo;
 };
 
-/** A photo cropped to a circle. */
+/** A photo cropped to a circle, or to a capsule when its box is taller than wide. */
 export function NestPhoto(props: NestPhotoProps) {
   return (
     <div className={`nest-photo ${props.className}`}>

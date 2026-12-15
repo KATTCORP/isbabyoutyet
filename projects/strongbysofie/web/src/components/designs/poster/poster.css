@@ -209,11 +209,45 @@ body:has(.poster) {
   object-fit: cover;
 }
 
+/*
+  A colour photo pasted on the bill as it is. The gym's blue mats are loud next
+  to tomato and gold, so the colour is turned down a notch and warmed towards
+  the paper; skin stays skin.
+*/
+.poster-photo-colour img {
+  filter: saturate(0.88) sepia(0.1) contrast(1.03) brightness(1.02);
+}
+
 /* A printed photo pasted on the bill: card border, ink keyline, offset second ink. */
 .poster-frame {
   border: 10px solid var(--p-card);
   outline: 2px solid var(--p-ink);
   box-shadow: 12px 12px 0 var(--frame-shadow, var(--p-tomato));
+}
+
+/*
+  Sofie's clip, playing on a phone propped against the bill: ink bezel, a
+  speaker slot at the top, the offset second ink behind it.
+*/
+.poster-phone {
+  position: relative;
+  padding: 0.6rem;
+  border-radius: 2.1rem;
+  background: var(--p-ink);
+  box-shadow: 10px 10px 0 var(--p-tomato);
+}
+
+.poster-phone::before {
+  content: "";
+  position: absolute;
+  top: 1.15rem;
+  left: 50%;
+  z-index: 1;
+  width: 3.25rem;
+  height: 0.7rem;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: var(--p-ink);
 }
 
 /* ---------- Rosette ---------- */
