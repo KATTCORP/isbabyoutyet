@@ -5,6 +5,7 @@ import editorialCss from "@/components/designs/editorial/editorial.css?url";
 import { EditorialView } from "@/components/designs/editorial/editorial-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 /** Playfair Display for the magazine voice, its small caps for captions. */
 const fontsHref =
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/designs/editorial")({
       { href: signatureFontHref, rel: "stylesheet" },
       { href: editorialCss, rel: "stylesheet" },
     ],
-    meta: [{ title: `${m.design_editorial_page_title()} · ${m.app_name()}` }],
+    meta: [{ title: `${designName("editorial")} · ${m.app_name()}` }],
   }),
   component: EditorialPage,
 });

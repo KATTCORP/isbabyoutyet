@@ -5,6 +5,7 @@ import nestCss from "@/components/designs/nest/nest.css?url";
 import { NestView } from "@/components/designs/nest/nest-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 const GOOGLE_FONTS_CSS =
   "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/designs/nest")({
       { href: GOOGLE_FONTS_CSS, rel: "stylesheet" },
       { href: nestCss, rel: "stylesheet" },
     ],
-    meta: [{ title: `${m.design_nest_name()} · ${m.app_name()}` }],
+    meta: [{ title: `${designName("nest")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {

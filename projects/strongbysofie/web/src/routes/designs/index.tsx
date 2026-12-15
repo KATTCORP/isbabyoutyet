@@ -11,17 +11,6 @@ export const Route = createFileRoute("/designs/")({
 
 type DesignSlug = (typeof DESIGNS)[number]["slug"];
 
-const titles = {
-  bloom: m.designs_index_bloom_title,
-  editorial: m.designs_index_editorial_title,
-  hej: m.designs_index_hej_title,
-  kinetic: m.designs_index_kinetic_title,
-  nest: m.designs_index_nest_title,
-  poster: m.designs_index_poster_title,
-  wraps: m.designs_index_wraps_title,
-  zine: m.designs_index_zine_title,
-} as const satisfies Record<DesignSlug, () => string>;
-
 const pitches = {
   bloom: m.designs_index_bloom_pitch,
   editorial: m.designs_index_editorial_pitch,
@@ -58,7 +47,7 @@ function DesignsIndex() {
           {DESIGNS.map((design, index) => (
             <li key={design.slug}>
               <a
-                aria-label={m.designs_index_open({ design: titles[design.slug]() })}
+                aria-label={m.designs_index_open({ design: design.name })}
                 className="group flex h-full flex-col overflow-hidden rounded-3xl border-2 border-[#2b1230] bg-white transition-[translate,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_6px_0_#2b1230] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#b3134b] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 href={`/designs/${design.slug}`}
               >
@@ -81,7 +70,7 @@ function DesignsIndex() {
                     </span>
                   </span>
                   <span className="font-display text-4xl leading-none uppercase group-hover:underline">
-                    {titles[design.slug]()}
+                    {design.name}
                   </span>
                   <span className="text-[1.05rem] leading-relaxed">{pitches[design.slug]()}</span>
                 </span>

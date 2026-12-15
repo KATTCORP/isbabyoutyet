@@ -5,6 +5,7 @@ import bloomCss from "@/components/designs/bloom/bloom.css?url";
 import { BloomView } from "@/components/designs/bloom/bloom-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 const GOOGLE_FONTS_CSS =
   "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=Nunito:ital,wght@0,400..800;1,400..800&display=swap";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/designs/bloom")({
       { href: GOOGLE_FONTS_CSS, rel: "stylesheet" },
       { href: bloomCss, rel: "stylesheet" },
     ],
-    meta: [{ title: `${m.design_bloom_name()} · ${m.app_name()}` }],
+    meta: [{ title: `${designName("bloom")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {

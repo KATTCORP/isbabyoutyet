@@ -5,12 +5,13 @@ import wrapsCss from "@/components/designs/wraps/wraps.css?url";
 import { WrapsView } from "@/components/designs/wraps/wraps-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 export const Route = createFileRoute("/designs/wraps")({
   component: WrapsPage,
   head: () => ({
     links: [{ href: wrapsCss, rel: "stylesheet" }],
-    meta: [{ title: `${m.design_wraps_name()} · ${m.app_name()}` }],
+    meta: [{ title: `${designName("wraps")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {

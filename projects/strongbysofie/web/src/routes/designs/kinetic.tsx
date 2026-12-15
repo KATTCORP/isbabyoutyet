@@ -5,6 +5,7 @@ import kineticCss from "@/components/designs/kinetic/kinetic.css?url";
 import { KineticView } from "@/components/designs/kinetic/kinetic-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 export const Route = createFileRoute("/designs/kinetic")({
   component: KineticDesign,
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/designs/kinetic")({
       },
       { href: kineticCss, rel: "stylesheet" },
     ],
-    meta: [{ title: m.design_kinetic_meta_title() }],
+    meta: [{ title: `${designName("kinetic")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {

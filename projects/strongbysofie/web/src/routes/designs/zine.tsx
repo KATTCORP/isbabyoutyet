@@ -5,6 +5,7 @@ import zineCss from "@/components/designs/zine/zine.css?url";
 import { ZineView } from "@/components/designs/zine/zine-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 const GOOGLE_FONTS_CSS =
   "https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Space+Mono:wght@400;700&display=swap";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/designs/zine")({
       { href: GOOGLE_FONTS_CSS, rel: "stylesheet" },
       { href: zineCss, rel: "stylesheet" },
     ],
-    meta: [{ title: `${m.design_zine_name()} · ${m.app_name()}` }],
+    meta: [{ title: `${designName("zine")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
