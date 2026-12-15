@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 
 import { ReelVideo } from "@/components/reel-video";
 import { reels } from "@/lib/photos";
+import { PAUSED_BY_VISITOR } from "@/lib/play-when-visible";
 import { m } from "@/paraglide/messages";
 
 type Playback = Disposable & {
@@ -45,6 +46,22 @@ test("the button starts a clip that is paused", () => {
 
   expect(reel.play).toHaveBeenCalledOnce();
   expect(reel.pause).not.toHaveBeenCalled();
+});
+
+test("pausing marks the clip as paused by the visitor, and playing clears it", () => {
+  using _reel = renderReel(false);
+  const video = document.querySelector("video");
+
+  fireEvent.click(screen.getByRole("button", { name: m.reel_toggle() }));
+
+  expect(video?.dataset[PAUSED_BY_VISITOR]).toBe("");
+});
+
+test("nothing is downloaded before the clip is on screen", () => {
+  using _reel = renderReel(true);
+
+  expect(document.querySelector("video")?.getAttribute("preload")).toBe("none");
+  expect(document.querySelector("video")?.autoplay).toBe(false);
 });
 
 test("the clip is only offered to visitors who haven't asked for less motion", () => {

@@ -1,4 +1,5 @@
 import type { Reel } from "@/lib/photos";
+import { PAUSED_BY_VISITOR, playWhenVisible } from "@/lib/play-when-visible";
 import { m } from "@/paraglide/messages";
 
 type ReelVideoProps = {
@@ -13,14 +14,17 @@ function togglePlayback(frame: Element | null) {
     return;
   }
   if (video.paused) {
-    void video.play();
+    delete video.dataset[PAUSED_BY_VISITOR];
+    video.play().catch(() => undefined);
     return;
   }
+  video.dataset[PAUSED_BY_VISITOR] = "";
   video.pause();
 }
 
 /**
- * One of Sofie's clips, looping silently in a frame. The clip is only offered
+ * One of Sofie's clips, looping silently in a frame while it is on screen and
+ * not downloaded before it first scrolls into view. The clip is only offered
  * to visitors who haven't asked for reduced motion; they get the first frame
  * as a still, and no pause button since nothing moves.
  */
@@ -29,13 +33,13 @@ export function ReelVideo(props: ReelVideoProps) {
     <div className={`relative isolate overflow-hidden ${props.className}`}>
       <video
         aria-label={props.reel.label()}
-        autoPlay
         className="absolute inset-0 size-full object-cover"
         loop
         muted
         playsInline
         poster={props.reel.poster.src}
-        preload="metadata"
+        preload="none"
+        ref={playWhenVisible}
       >
         <source
           media="(prefers-reduced-motion: no-preference)"
