@@ -27,9 +27,7 @@ export function WrapsStatement() {
       <h2 className="wraps-display wraps-statement">{m.tagline_show_them()}</h2>
       <div className="mt-9 flex flex-wrap items-center gap-x-10 gap-y-6 lg:mt-12">
         <p className="max-w-xl text-xl leading-snug font-medium lg:text-2xl">{m.tagline_body()}</p>
-        <p className="wraps-label wraps-band wraps-band--butter -rotate-2 text-[1.35rem]">
-          {m.design_wraps_slogan()}
-        </p>
+        <p className="wraps-label wraps-band -rotate-2 text-[1.35rem]">{m.design_wraps_slogan()}</p>
       </div>
     </WrapsSection>
   );
@@ -184,7 +182,7 @@ export function WrapsVenueAndCommunity(props: WrapsVenueProps) {
           <span aria-hidden="true" className="wraps-band wraps-tape wraps-tape--tl" />
           <span
             aria-hidden="true"
-            className="wraps-band wraps-band--butter wraps-tape wraps-tape--br"
+            className="wraps-band wraps-band--rose wraps-tape wraps-tape--br"
           />
         </div>
         <div>
@@ -218,7 +216,7 @@ export function WrapsAbout() {
               eager={false}
               photo={photos.blueGloves}
             />
-            <p className="wraps-label wraps-band wraps-band--butter absolute right-0 -bottom-3 rotate-3 text-[1.4rem] shadow-[0_6px_10px_-5px_rgb(74_19_56/0.45)]">
+            <p className="wraps-label wraps-band absolute right-0 -bottom-3 rotate-3 text-[1.4rem] shadow-[0_6px_10px_-5px_rgb(74_19_56/0.45)]">
               {m.design_wraps_signature()}
             </p>
           </div>

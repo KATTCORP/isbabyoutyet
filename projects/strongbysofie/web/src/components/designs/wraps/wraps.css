@@ -30,6 +30,13 @@ body:has(.wraps) {
     --wr-butter: #f4c95d;
     --wr-stitch: #fff7ee;
 
+    /* The wrap is sunny yellow, on purpose: a pink ribbon with a loop reads
+       as Rosa Bandet, the breast cancer ribbon. Pink stays for small patches.
+       Its stitches are cream: dark ones turn it into a measuring tape. */
+    --wr-wrap: var(--wr-butter);
+    --wr-wrap-deep: #dba632;
+    --wr-wrap-stitch: #fffdf9;
+
     /* The ribbon: how wide it is, how far in from the page edge its centre
        runs, how much it sways, and how tall a sweep across the page is. */
     --wrap-w: 26px;
@@ -162,23 +169,23 @@ body:has(.wraps) {
   }
 
   .wraps-stroke__base {
-    stroke: var(--wr-rose);
+    stroke: var(--wr-wrap);
     stroke-width: var(--wrap-w);
   }
 
   .wraps-stroke__hem {
-    stroke: var(--wr-stitch);
+    stroke: var(--wr-wrap-stitch);
     stroke-width: calc(var(--wrap-w) - 8px);
     stroke-dasharray: 7 6;
   }
 
   .wraps-stroke__fill {
-    stroke: var(--wr-rose);
+    stroke: var(--wr-wrap);
     stroke-width: calc(var(--wrap-w) - 11px);
   }
 
   .wraps-stroke__stripe {
-    stroke: var(--wr-rose-deep);
+    stroke: var(--wr-wrap-deep);
     stroke-width: 2.5px;
   }
 
@@ -236,8 +243,8 @@ body:has(.wraps) {
     height: var(--wrap-w);
     translate: -3px -50%;
     border-radius: 0 0.5rem 0.5rem 0;
-    background-color: var(--wr-butter);
-    background-image: radial-gradient(rgb(74 19 56 / 0.5) 1px, transparent 1.5px);
+    background-color: var(--wr-berry);
+    background-image: radial-gradient(rgb(255 247 238 / 0.45) 1px, transparent 1.5px);
     background-size: 5px 5px;
     box-shadow: inset 0 0 0 2px rgb(74 19 56 / 0.25);
   }
@@ -249,10 +256,10 @@ body:has(.wraps) {
     width: calc(var(--wrap-w) * 2.3);
     height: calc(var(--wrap-w) * 2.3);
     translate: -22% -78%;
-    border: calc(var(--wrap-w) * 0.42) solid var(--wr-rose);
+    border: calc(var(--wrap-w) * 0.42) solid var(--wr-wrap);
     border-radius: 50%;
     box-shadow:
-      inset 0 0 0 1.5px var(--wr-rose-deep),
+      inset 0 0 0 1.5px var(--wr-wrap-deep),
       0 5px 6px -3px rgb(74 19 56 / 0.25);
   }
 
@@ -328,8 +335,8 @@ body:has(.wraps) {
   /* ---------- The ribbon, flat: bands you can print on ---------- */
 
   .wraps-band {
-    --band: var(--wr-rose);
-    --band-stitch: var(--wr-stitch);
+    --band: var(--wr-wrap);
+    --band-stitch: var(--wr-wrap-stitch);
     background-color: var(--band);
     /* Two stitched hems. */
     background-image:
@@ -343,9 +350,9 @@ body:has(.wraps) {
     color: var(--wr-plum);
   }
 
-  .wraps-band--butter {
-    --band: var(--wr-butter);
-    --band-stitch: rgb(74 19 56 / 0.55);
+  .wraps-band--rose {
+    --band: var(--wr-rose);
+    --band-stitch: var(--wr-stitch);
   }
 
   .wraps-band--berry {
@@ -558,6 +565,11 @@ body:has(.wraps) {
 
   .wraps-tag--butter::after {
     border-color: rgb(74 19 56 / 0.45);
+  }
+
+  /* For a tag that sits on the wrap, where butter would disappear. */
+  .wraps-tag--blush {
+    background: var(--wr-blush);
   }
 
   /* A stitched seam between rows. */

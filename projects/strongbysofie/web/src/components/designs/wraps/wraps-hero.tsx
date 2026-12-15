@@ -79,12 +79,12 @@ type TeaserProps = {
   readonly locale: Locale;
 };
 
-/** The next start on a butter tag, pinned over the corner of the hero photo. */
+/** The next start on a blush tag, pinned over the corner of the hero photo. */
 function NextCourseTeaser(props: TeaserProps) {
   const title = localized(props.course.title, props.locale);
   const from = lowestPrice(props.course);
   return (
-    <div className="wraps-tag wraps-tag--butter py-4 pr-4 pl-6 text-(--wr-plum)">
+    <div className="wraps-tag wraps-tag--blush py-4 pr-4 pl-6 text-(--wr-plum)">
       <p className="text-base leading-tight font-semibold">{m.design_wraps_next_course()}</p>
       <p className="wraps-display mt-1 text-[2.2rem]">
         {courseStartDate(props.course, props.locale)}

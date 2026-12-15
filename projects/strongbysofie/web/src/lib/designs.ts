@@ -8,7 +8,7 @@ type DesignInfo = {
 };
 
 export const DESIGNS: ReadonlyArray<DesignInfo> = [
-  { isNew: true, slug: "wraps", swatches: ["#b3134b", "#f58aa8", "#f4c95d", "#fff7ee"] },
+  { isNew: true, slug: "wraps", swatches: ["#b3134b", "#f4c95d", "#ffd9e0", "#fff7ee"] },
   { isNew: true, slug: "hej", swatches: ["#ff7859", "#ffd65c", "#cdbcff", "#ffc1d9"] },
   { isNew: false, slug: "bloom", swatches: ["#a8482b", "#f5b384", "#4e1f3d", "#f2e5d4"] },
   { isNew: false, slug: "nest", swatches: ["#34564a", "#f4b8a0", "#cfdcca", "#f8f5ef"] },

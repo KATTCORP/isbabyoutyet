@@ -31,8 +31,8 @@ const statusPatch = {
 } as const satisfies Record<PublicCourseStatus, string>;
 
 const kindBand = {
-  mammatraning: "wraps-band",
-  tjejtraning: "wraps-band wraps-band--butter",
+  mammatraning: "wraps-band wraps-band--rose",
+  tjejtraning: "wraps-band",
 } as const satisfies Record<PublicCourse["kind"], string>;
 
 function waitlistHref(title: string) {
