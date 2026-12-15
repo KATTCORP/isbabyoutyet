@@ -17,6 +17,7 @@ import { HejView } from "@/components/designs/hej/hej-view";
 import { KineticView } from "@/components/designs/kinetic/kinetic-view";
 import { NestView } from "@/components/designs/nest/nest-view";
 import { PosterView } from "@/components/designs/poster/poster-view";
+import { StephView } from "@/components/designs/steph/steph-view";
 import { WrapsView } from "@/components/designs/wraps/wraps-view";
 import { ZineView } from "@/components/designs/zine/zine-view";
 import { quickBook } from "@/lib/quick-book";
@@ -27,6 +28,7 @@ import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 type DesignView = ComponentType<{ courses: ReadonlyArray<PublicCourse>; locale: Locale }>;
 
 const designs: ReadonlyArray<[string, DesignView]> = [
+  ["steph", StephView],
   ["nest", NestView],
   ["wraps", WrapsView],
   ["hej", HejView],

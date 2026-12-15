@@ -1,10 +1,19 @@
 /** What `/designs` shows about each variant under `/designs/<slug>`, in order. */
 type DesignInfo = {
-  /** Added in the "bold and friendly" round; the others were reworked in it. */
+  /** Added in the latest round; the others have been reworked since Sofie first saw them. */
   readonly isNew: boolean;
   /** What we call the design, the same in every language: its slug, capitalised. */
   readonly name: string;
-  readonly slug: "wraps" | "hej" | "bloom" | "nest" | "zine" | "poster" | "editorial" | "kinetic";
+  readonly slug:
+    | "steph"
+    | "wraps"
+    | "hej"
+    | "bloom"
+    | "nest"
+    | "zine"
+    | "poster"
+    | "editorial"
+    | "kinetic";
   /** The design's main colours, strongest first. */
   readonly swatches: ReadonlyArray<string>;
 };
@@ -12,11 +21,22 @@ type DesignInfo = {
 export const DESIGNS: ReadonlyArray<DesignInfo> = [
   {
     isNew: true,
+    name: "Steph",
+    slug: "steph",
+    swatches: ["#a44d61", "#35292b", "#f9f1ec", "#fffcf9"],
+  },
+  {
+    isNew: false,
     name: "Wraps",
     slug: "wraps",
     swatches: ["#b3134b", "#f4c95d", "#ffd9e0", "#fff7ee"],
   },
-  { isNew: true, name: "Hej", slug: "hej", swatches: ["#ff7859", "#ffd65c", "#cdbcff", "#ffc1d9"] },
+  {
+    isNew: false,
+    name: "Hej",
+    slug: "hej",
+    swatches: ["#ff7859", "#ffd65c", "#cdbcff", "#ffc1d9"],
+  },
   {
     isNew: false,
     name: "Bloom",

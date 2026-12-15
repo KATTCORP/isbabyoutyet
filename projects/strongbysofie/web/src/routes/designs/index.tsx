@@ -18,6 +18,7 @@ const pitches = {
   kinetic: m.designs_index_kinetic_pitch,
   nest: m.designs_index_nest_pitch,
   poster: m.designs_index_poster_pitch,
+  steph: m.designs_index_steph_pitch,
   wraps: m.designs_index_wraps_pitch,
   zine: m.designs_index_zine_pitch,
 } as const satisfies Record<DesignSlug, () => string>;
