@@ -10,6 +10,9 @@ import { quickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 64rem) 23rem, 52vw";
+
 type NavItem = {
   readonly id: string;
   readonly label: () => string;
@@ -102,7 +105,7 @@ export function WrapsHero(props: WrapsHeroProps) {
           <HeroWrapBehind />
           <WrapsPhoto
             className="wraps-photo--pebble relative z-10 aspect-[3/4] shadow-[0_30px_50px_-34px_rgb(74_19_56/0.6)] lg:aspect-[2/3] [&_img]:object-[50%_28%] lg:[&_img]:object-[50%_12%]"
-            eager
+            eager={HERO_PHOTO_SIZES}
             photo={photos.weightsToddler}
           />
           <HeroWrapFront />

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Photo } from "@/lib/photos";
+import { PhotoImage } from "@/components/photo-image";
 
 /** Focus ring in the section's own ink: plum on paper, gold on the dark bands. */
 export const focusRing =
@@ -77,7 +78,7 @@ export function PrintInks() {
  */
 export function PosterPhoto(props: {
   className: string;
-  eager: boolean;
+  eager: string | false;
   imgClassName: string;
   lift: number;
   photo: Photo;
@@ -91,16 +92,11 @@ export function PosterPhoto(props: {
     <div
       className={`poster-photo ${props.tone === "colour" ? "poster-photo-colour" : ""} ${props.className}`}
     >
-      <img
-        alt={props.photo.alt()}
+      <PhotoImage
         className={props.imgClassName}
-        decoding="async"
-        fetchPriority={props.eager ? "high" : "auto"}
-        height={props.photo.height}
-        loading={props.eager ? "eager" : "lazy"}
-        src={props.photo.src}
+        eager={props.eager}
+        photo={props.photo}
         style={{ filter }}
-        width={props.photo.width}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
+import { PhotoImage } from "@/components/photo-image";
 
 /** Anchors the masthead, the cover and the spreads link to. */
 export const sectionIds = {
@@ -68,14 +69,11 @@ export function Babies() {
       id={sectionIds.babies}
     >
       <div className="lg:absolute lg:inset-y-0 lg:left-0 lg:w-1/2">
-        <img
-          alt={photos.padsAndBaby.alt()}
+        <PhotoImage
           className="block aspect-[4/5] w-full object-cover object-[50%_43%] sm:aspect-square lg:absolute lg:inset-0 lg:aspect-auto lg:h-full"
-          decoding="async"
-          height={photos.padsAndBaby.height}
-          loading="lazy"
-          src={photos.padsAndBaby.src}
-          width={photos.padsAndBaby.width}
+          eager={false}
+          photo={photos.padsAndBaby}
+          style={null}
         />
       </div>
       <div className={`${wrap} grid lg:min-h-[54rem] lg:grid-cols-12 lg:items-center`}>
@@ -307,14 +305,11 @@ export function Community() {
     >
       <div className={`${wrap} grid gap-x-10 lg:grid-cols-12 lg:items-center`}>
         <figure className="-mx-5 sm:-mx-8 lg:order-last lg:col-span-7 lg:mx-0 lg:-mr-12 lg:py-16">
-          <img
-            alt={photos.groupCheer.alt()}
+          <PhotoImage
             className="block aspect-[1080/1058] w-full object-cover"
-            decoding="async"
-            height={photos.groupCheer.height}
-            loading="lazy"
-            src={photos.groupCheer.src}
-            width={photos.groupCheer.width}
+            eager={false}
+            photo={photos.groupCheer}
+            style={null}
           />
           <figcaption className="ed-caption mt-2.5 px-5 sm:px-8 lg:px-0">
             {m.design_editorial_caption_group_cheer()}

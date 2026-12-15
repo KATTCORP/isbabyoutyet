@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { googleMapsUrl } from "@/lib/maps";
 import type { Photo } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
+import { PhotoImage } from "@/components/photo-image";
 
 type NestIconName = "arrow" | "check" | "glove" | "heart" | "instagram" | "mail" | "pin" | "plus";
 
@@ -68,8 +69,8 @@ export function NestIcon(props: NestIconProps) {
 type NestPhotoProps = {
   /** Size and placement. A square box gives a circle, a tall one a capsule. */
   readonly className: string;
-  /** Hero photos load eagerly; everything else waits for the scroll. */
-  readonly eager: boolean;
+  /** `false` waits for the scroll. The hero photo passes its `sizes` and loads at once. */
+  readonly eager: string | false;
   /** Where the crop centres, as a Tailwind `object-*` class. */
   readonly imageClassName: string;
   readonly photo: Photo;
@@ -79,14 +80,11 @@ type NestPhotoProps = {
 export function NestPhoto(props: NestPhotoProps) {
   return (
     <div className={`nest-photo ${props.className}`}>
-      <img
-        alt={props.photo.alt()}
+      <PhotoImage
         className={props.imageClassName}
-        decoding="async"
-        height={props.photo.height}
-        loading={props.eager ? "eager" : "lazy"}
-        src={props.photo.src}
-        width={props.photo.width}
+        eager={props.eager}
+        photo={props.photo}
+        style={null}
       />
     </div>
   );

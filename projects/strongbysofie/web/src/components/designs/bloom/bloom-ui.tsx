@@ -1,4 +1,5 @@
 import type { Photo } from "@/lib/photos";
+import { PhotoImage } from "@/components/photo-image";
 
 type BloomArchProps = {
   /**
@@ -7,8 +8,8 @@ type BloomArchProps = {
    * keeps the faces inside the window.
    */
   readonly className: string;
-  /** Hero photos load eagerly; everything else waits for the scroll. */
-  readonly eager: boolean;
+  /** `false` waits for the scroll. The hero photo passes its `sizes` and loads at once. */
+  readonly eager: string | false;
   readonly photo: Photo;
 };
 
@@ -16,14 +17,7 @@ type BloomArchProps = {
 export function BloomArch(props: BloomArchProps) {
   return (
     <div className={`bloom-arch ${props.className}`}>
-      <img
-        alt={props.photo.alt()}
-        decoding="async"
-        height={props.photo.height}
-        loading={props.eager ? "eager" : "lazy"}
-        src={props.photo.src}
-        width={props.photo.width}
-      />
+      <PhotoImage className="" eager={props.eager} photo={props.photo} style={null} />
     </div>
   );
 }

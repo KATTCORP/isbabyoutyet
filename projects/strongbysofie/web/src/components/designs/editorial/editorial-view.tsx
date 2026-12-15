@@ -29,6 +29,10 @@ import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
+import { PhotoImage } from "@/components/photo-image";
+
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 64rem) 44vw, 100vw";
 
 type NavItem = { readonly id: string; readonly label: () => string };
 
@@ -194,14 +198,11 @@ function Cover(props: { courses: ReadonlyArray<PublicCourse>; locale: Locale }) 
       id={sectionIds.cover}
     >
       <div className="ed-cover__plate">
-        <img
-          alt={photos.tyreBabies.alt()}
+        <PhotoImage
           className="ed-cover__photo"
-          decoding="async"
-          fetchPriority="high"
-          height={photos.tyreBabies.height}
-          src={photos.tyreBabies.src}
-          width={photos.tyreBabies.width}
+          eager={HERO_PHOTO_SIZES}
+          photo={photos.tyreBabies}
+          style={null}
         />
         {fromPrice === null ? null : (
           <p className="ed-sticker absolute flex -rotate-12 flex-col items-center justify-center rounded-full bg-(--blush) text-center text-(--ink) shadow-lg lg:top-10 lg:left-[3%] lg:size-28 xl:size-36 2xl:size-40">

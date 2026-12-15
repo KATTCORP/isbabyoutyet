@@ -33,6 +33,9 @@ import { INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 64rem) 40vw, 92vw";
+
 type BloomViewProps = {
   readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
@@ -164,7 +167,7 @@ function BloomHero(props: BloomViewProps) {
       id="top"
     >
       <div className="bloom-hero__figure bloom-echo lg:col-span-6 lg:col-start-7 lg:row-start-1">
-        <BloomArch className="" eager photo={photos.crawlTogether} />
+        <BloomArch className="" eager={HERO_PHOTO_SIZES} photo={photos.crawlTogether} />
       </div>
       <div className="bloom-hero__copy relative z-10 flex flex-col lg:col-span-6 lg:col-start-1 lg:row-start-1">
         <h1 className="bloom-display bloom-hero__title -mt-[0.5em] pb-[0.1em] whitespace-nowrap text-(--bloom-plum) lg:mt-0">

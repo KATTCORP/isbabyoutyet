@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { WrapCross, WrapRun } from "@/components/designs/wraps/wraps-ribbon";
 import type { WrapSide } from "@/components/designs/wraps/wraps-ribbon";
 import type { Photo } from "@/lib/photos";
+import { PhotoImage } from "@/components/photo-image";
 
 type WrapsPhotoProps = {
   /** Frame shape, size and crop, e.g. `wraps-photo--soft aspect-[4/3] [&_img]:object-[50%_30%]`. */
   readonly className: string;
-  /** Hero photos load eagerly; everything else waits for the scroll. */
-  readonly eager: boolean;
+  /** `false` waits for the scroll. The hero photo passes its `sizes` and loads at once. */
+  readonly eager: string | false;
   readonly photo: Photo;
 };
 
@@ -16,14 +17,7 @@ type WrapsPhotoProps = {
 export function WrapsPhoto(props: WrapsPhotoProps) {
   return (
     <div className={`wraps-photo ${props.className}`}>
-      <img
-        alt={props.photo.alt()}
-        decoding="async"
-        height={props.photo.height}
-        loading={props.eager ? "eager" : "lazy"}
-        src={props.photo.src}
-        width={props.photo.width}
-      />
+      <PhotoImage className="" eager={props.eager} photo={props.photo} style={null} />
     </div>
   );
 }

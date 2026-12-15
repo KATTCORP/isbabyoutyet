@@ -1,10 +1,11 @@
 import type { Photo } from "@/lib/photos";
+import { PhotoImage } from "@/components/photo-image";
 
 type HejPhotoProps = {
   /** Frame shape, size and shadow colour, e.g. `hej-shape--pill aspect-square`. */
   readonly className: string;
-  /** The hero photo loads eagerly; everything else waits for the scroll. */
-  readonly eager: boolean;
+  /** `false` waits for the scroll. The hero photo passes its `sizes` and loads at once. */
+  readonly eager: string | false;
   /** Where the crop looks, e.g. `object-[50%_25%]`, so faces stay in the shape. */
   readonly imgClassName: string;
   readonly photo: Photo;
@@ -14,14 +15,11 @@ type HejPhotoProps = {
 export function HejPhoto(props: HejPhotoProps) {
   return (
     <div className={`hej-shape ${props.className}`}>
-      <img
-        alt={props.photo.alt()}
+      <PhotoImage
         className={props.imgClassName}
-        decoding="async"
-        height={props.photo.height}
-        loading={props.eager ? "eager" : "lazy"}
-        src={props.photo.src}
-        width={props.photo.width}
+        eager={props.eager}
+        photo={props.photo}
+        style={null}
       />
     </div>
   );

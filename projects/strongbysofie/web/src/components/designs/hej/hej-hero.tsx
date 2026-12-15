@@ -18,6 +18,9 @@ import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 64rem) 28rem, (min-width: 48rem) 36vw, 53vw";
+
 type NavItem = {
   readonly id: string;
   readonly label: () => string;
@@ -172,7 +175,7 @@ export function HejHero(props: HejHeroProps) {
           <div className="hej-hero__photo">
             <HejPhoto
               className="hej-hero__mum hej-shape--soft"
-              eager
+              eager={HERO_PHOTO_SIZES}
               imgClassName="object-top"
               photo={photos.glovesGrin}
             />

@@ -57,6 +57,15 @@ phone photos. Designs pick photos by key. A new photo needs a web copy in
 `web/public/photos/`, an entry there, and `photo_alt_*` in both message
 files.
 
+Every photo is drawn by `PhotoImage`
+([`web/src/components/photo-image.tsx`](web/src/components/photo-image.tsx)).
+On Vercel it asks Vercel's image optimizer for the width the browser needs
+(`srcset`, AVIF or WebP); Vercel resizes on first request and keeps the
+result, so no build processes an image. Under `pnpm dev-sofie` there is no
+optimizer and the files are served as they are. The allowed widths are
+`PHOTO_WIDTHS` in [`web/src/lib/photo-url.ts`](web/src/lib/photo-url.ts),
+which the build hands to Vercel.
+
 Only Sofie is named in alt text and captions, and only in the photos the
 catalogue marks as her.
 

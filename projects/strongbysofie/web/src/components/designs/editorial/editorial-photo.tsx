@@ -1,4 +1,5 @@
 import type { Photo } from "@/lib/photos";
+import { PhotoImage } from "@/components/photo-image";
 
 /**
  * A photo, optionally with a printed caption under it. The caption is
@@ -19,14 +20,11 @@ export function EditorialPhoto(props: {
   return (
     <figure className={props.className}>
       <div className={`overflow-hidden ${props.frameClassName}`}>
-        <img
-          alt={props.photo.alt()}
+        <PhotoImage
           className={`block w-full object-cover ${props.imageClassName}`}
-          decoding="async"
-          height={props.photo.height}
-          loading="lazy"
-          src={props.photo.src}
-          width={props.photo.width}
+          eager={false}
+          photo={props.photo}
+          style={null}
         />
       </div>
       {props.caption === null ? null : (

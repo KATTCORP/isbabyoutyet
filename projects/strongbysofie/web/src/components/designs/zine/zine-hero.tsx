@@ -22,6 +22,9 @@ import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 64rem) 28rem, (min-width: 48rem) 49vw, 72vw";
+
 type ZineHeroProps = {
   readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
@@ -176,7 +179,7 @@ function HeroCollage() {
         <div className="relative">
           <ZinePhoto
             className="aspect-[4/5] [&_img]:object-[50%_35%]"
-            eager
+            eager={HERO_PHOTO_SIZES}
             photo={photos.tyreBabiesLaugh}
             tone="print"
           />

@@ -16,6 +16,9 @@ import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 48rem) 56vw, 82vw";
+
 type NestHeroProps = {
   readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
@@ -122,7 +125,7 @@ export function NestHero(props: NestHeroProps) {
             <span aria-hidden="true" className="nest-hero__disc" />
             <NestPhoto
               className="nest-hero__photo"
-              eager
+              eager={HERO_PHOTO_SIZES}
               imageClassName="object-[50%_8%] lg:object-[50%_42%]"
               photo={photos.padsAndBaby}
             />

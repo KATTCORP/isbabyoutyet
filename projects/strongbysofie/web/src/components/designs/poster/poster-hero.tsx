@@ -22,6 +22,9 @@ import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
+const HERO_PHOTO_SIZES = "(min-width: 64rem) 33rem, (min-width: 48rem) 57vw, 89vw";
+
 type Message = () => string;
 
 const wordInks = [
@@ -186,7 +189,7 @@ export function PosterHero(props: { courses: ReadonlyArray<PublicCourse>; locale
         <figure className="relative mx-auto mt-9 w-full max-w-md lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:max-w-none lg:self-center">
           <PosterPhoto
             className="poster-frame aspect-[5/4] rotate-1 lg:aspect-square"
-            eager
+            eager={HERO_PHOTO_SIZES}
             imgClassName="object-[50%_75%]"
             lift={1}
             photo={photos.groupCheer}
