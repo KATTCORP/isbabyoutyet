@@ -8,8 +8,10 @@ import {
   BloomPlus,
 } from "@/components/designs/bloom/bloom-ornaments";
 import { BloomArch } from "@/components/designs/bloom/bloom-ui";
+import { ReelVideo } from "@/components/reel-video";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos, reels } from "@/lib/photos";
+import type { Photo } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
@@ -30,7 +32,10 @@ const pillars = [
   { body: m.pillar_mobility_body, title: m.pillar_mobility },
 ] as const satisfies ReadonlyArray<Pillar>;
 
-/** The strength spread: a plum field behind a doorway, gloves on, four numbered parts. */
+/**
+ * The strength spread: a plum field behind a doorway, a punch into the red
+ * bag with a smile over the pads beside it, four numbered parts.
+ */
 export function BloomTraining() {
   return (
     <section className="scroll-mt-4 pt-6" id="training">
@@ -50,12 +55,12 @@ export function BloomTraining() {
             </div>
             <div className="relative mx-auto mt-14 w-full max-w-[32rem] pb-10 pl-6 lg:col-span-5 lg:col-start-8 lg:mt-0 lg:pl-10">
               <div className="bloom-echo [--arch-aspect:0.86] [--echo:var(--bloom-terracotta)]">
-                <BloomArch className="[--focus:27%_50%]" eager={false} photo={photos.padKick} />
+                <BloomArch className="[--focus:50%_30%]" eager={false} photo={photos.bagHook} />
               </div>
               <BloomArch
-                className="bloom-arch--rim absolute bottom-0 left-0 w-[40%] [--arch-aspect:0.74] [--rim:var(--bloom-plum)] [--focus:72%_40%]"
+                className="bloom-arch--rim absolute bottom-0 left-0 w-[40%] [--arch-aspect:0.74] [--rim:var(--bloom-plum)] [--focus:50%_18%]"
                 eager={false}
-                photo={photos.glovesUp}
+                photo={photos.smilePads}
               />
             </div>
           </div>
@@ -77,26 +82,75 @@ export function BloomTraining() {
   );
 }
 
+type ArcadeWindow = {
+  readonly caption: () => string;
+  /** The `--focus` that keeps every face under the curve of the arch. */
+  readonly crop: string;
+  readonly photo: Photo;
+};
+
+/**
+ * In this order no face sits in the left edge of a window, which is the
+ * sliver that peeks in beside its neighbour on a phone.
+ */
+const arcade = [
+  {
+    caption: m.design_bloom_arcade_playmat,
+    crop: "[--focus:50%_60%]",
+    photo: photos.playmat,
+  },
+  {
+    caption: m.design_bloom_arcade_tyres,
+    crop: "[--focus:50%_40%]",
+    photo: photos.tyreBabies,
+  },
+  {
+    caption: m.design_bloom_arcade_carry,
+    crop: "[--focus:62%_40%]",
+    photo: photos.babyOnHip,
+  },
+  {
+    caption: m.design_bloom_arcade_between,
+    crop: "[--focus:50%_50%]",
+    photo: photos.padsOverBaby,
+  },
+  {
+    caption: m.design_bloom_arcade_weights,
+    crop: "[--focus:50%_50%]",
+    photo: photos.weightsToddler,
+  },
+] as const satisfies ReadonlyArray<ArcadeWindow>;
+
+/**
+ * Babies are welcome, and here they are: an arcade of five small arched
+ * windows onto the mat, each with a line from Sofie under it. A row you
+ * swipe along on a phone, a colonnade across the field on a wide screen.
+ */
 export function BloomBabies() {
   return (
     <section className="bloom-field--apricot">
-      <div
-        className={`py-20 lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8 lg:py-28 ${COLUMN}`}
-      >
-        <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1">
-          <h2 className="bloom-display bloom-title text-(--bloom-plum)">{m.babies_title()}</h2>
-          <p className="mt-7 max-w-[35rem] text-lg leading-relaxed lg:text-xl">{m.babies_body()}</p>
+      <div className={`py-20 lg:py-28 ${COLUMN}`}>
+        <div className="lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-8">
+          <h2 className="bloom-display bloom-title text-(--bloom-plum) lg:col-span-7">
+            {m.babies_title()}
+          </h2>
+          <p className="mt-7 max-w-[35rem] text-lg leading-relaxed lg:col-span-5 lg:mt-0 lg:pb-2 lg:text-xl">
+            {m.babies_body()}
+          </p>
         </div>
-        <div className="relative mt-12 max-w-[34rem] pr-6 pb-12 lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:mt-0 lg:max-w-none lg:pr-12 lg:pb-16">
-          <div className="bloom-echo [--arch-aspect:1.12] [--echo:var(--bloom-terracotta)]">
-            <BloomArch className="[--focus:58%_50%]" eager={false} photo={photos.liftPlay} />
-          </div>
-          <BloomArch
-            className="bloom-arch--rim absolute right-0 bottom-0 w-[36%] [--arch-aspect:0.7] [--rim:var(--bloom-apricot)] [--focus:50%_62%]"
-            eager={false}
-            photo={photos.babyHold}
-          />
-        </div>
+        <h3 className="bloom-italic mt-12 text-[1.6rem] leading-tight text-(--bloom-plum) sm:text-[2rem] lg:mt-16">
+          {m.design_bloom_arcade_title()}
+        </h3>
+        <ul className="bloom-arcade mt-6">
+          {arcade.map((window) => (
+            <li key={window.photo.src}>
+              <figure>
+                <BloomArch className={window.crop} eager={false} photo={window.photo} />
+                <figcaption className="bloom-italic">{window.caption()}</figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -133,7 +187,7 @@ export function BloomBringAndVenue(props: BringAndVenueProps) {
       </section>
 
       <div className="bloom-echo mt-14 w-[78%] max-w-[24rem] [--arch-aspect:0.66] [--echo:var(--bloom-blush)] lg:sticky lg:top-10 lg:col-span-4 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:w-full lg:max-w-none lg:self-start">
-        <BloomArch className="[--focus:62%_50%]" eager={false} photo={photos.glovesDetail} />
+        <BloomArch className="[--focus:50%_45%]" eager={false} photo={photos.padsAndToys} />
       </div>
 
       <section className="mt-20 lg:col-span-7 lg:col-start-6 lg:row-start-2 lg:mt-24">
@@ -168,6 +222,10 @@ export function BloomBringAndVenue(props: BringAndVenueProps) {
   );
 }
 
+/**
+ * The group chat lives on Instagram, and so does this: Sofie's own clip of a
+ * mums' class, looping in a doorway. The page's one film.
+ */
 export function BloomCommunity() {
   return (
     <section className="bloom-field--blush">
@@ -185,9 +243,14 @@ export function BloomCommunity() {
             <BloomArrow className="size-5" />
           </a>
         </div>
-        <div className="bloom-echo mt-14 ml-auto w-[78%] max-w-[24rem] [--arch-aspect:0.68] [--echo:var(--bloom-terracotta)] lg:col-span-4 lg:col-start-9 lg:mt-0 lg:w-full lg:max-w-none">
-          <BloomArch className="[--focus:55%_50%]" eager={false} photo={photos.highFive} />
-        </div>
+        <figure className="mt-14 ml-auto w-[78%] max-w-[24rem] lg:col-span-4 lg:col-start-9 lg:mt-0 lg:w-full lg:max-w-none">
+          <div className="bloom-echo [--arch-aspect:0.6] [--echo:var(--bloom-terracotta)]">
+            <ReelVideo className="bloom-arch" reel={reels.mammatraning} />
+          </div>
+          <figcaption className="bloom-italic mt-7 text-[1.35rem] leading-tight text-balance text-(--bloom-plum) lg:mt-10 lg:text-[1.6rem]">
+            {m.design_bloom_reel_caption()}
+          </figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -200,7 +263,7 @@ export function BloomAbout() {
       id="about"
     >
       <div className="bloom-echo w-[78%] max-w-[24rem] [--arch-aspect:0.76] [--echo:var(--bloom-apricot)] lg:col-span-4 lg:w-full lg:max-w-none">
-        <BloomArch className="[--focus:50%_30%]" eager={false} photo={photos.blueGloves} />
+        <BloomArch className="[--focus:50%_42%]" eager={false} photo={photos.sofieSelfie} />
       </div>
       <div className="mt-14 lg:col-span-7 lg:col-start-6 lg:mt-0">
         <h2 className="bloom-display bloom-title text-(--bloom-plum)">
@@ -216,11 +279,20 @@ export function BloomAbout() {
   );
 }
 
+/**
+ * One to one: Sofie holding pads for one woman, in an arch that stands on the
+ * terracotta card and rises out of its top edge.
+ */
 export function BloomPersonalTraining() {
   return (
-    <section className={COLUMN}>
-      <div className="bloom-field--terracotta rounded-[2rem] px-7 py-10 sm:px-12 sm:py-14 lg:flex lg:items-end lg:justify-between lg:gap-12">
-        <div>
+    <section className={`pt-10 lg:pt-16 ${COLUMN}`}>
+      <div className="bloom-field--terracotta rounded-[2rem] px-7 pb-10 sm:px-12 sm:pb-14 lg:grid lg:grid-cols-[15rem_1fr_auto] lg:items-end lg:gap-x-12">
+        <BloomArch
+          className="bloom-arch--rim -mt-10 w-[58%] max-w-[15rem] [--arch-aspect:0.74] [--focus:50%_0%] [--rim:var(--bloom-terracotta)] lg:-mt-16 lg:w-full"
+          eager={false}
+          photo={photos.padsMural}
+        />
+        <div className="mt-8 lg:mt-14">
           <h2 className="bloom-display bloom-title--sm">{m.pt_title()}</h2>
           <p className="mt-4 max-w-[35rem] text-lg leading-relaxed lg:text-xl">{m.pt_body()}</p>
         </div>
@@ -358,7 +430,7 @@ export function BloomFooter() {
         </div>
         <div className="space-y-1.5 md:text-right">
           <p>{m.footer_made_with()}</p>
-          <p>{m.placeholder_photos_note()}</p>
+          <p>{m.photos_note()}</p>
           <p>
             <Link className="bloom-link inline-flex min-h-11 items-center" to="/designs">
               {m.design_bloom_back()}

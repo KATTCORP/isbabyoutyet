@@ -141,7 +141,7 @@ export function KineticFooter() {
     <footer className="kt-footer">
       <p className="kt-footer__mark">{m.app_name()}</p>
       <p>{m.footer_made_with()}</p>
-      <p className="kt-fineprint">{m.placeholder_photos_note()}</p>
+      <p className="kt-fineprint">{m.photos_note()}</p>
       <p className="kt-footer__links">
         <a href={anchorHref(TOP_ID)}>{m.design_kinetic_top()}</a>
         <Link to="/designs">{m.design_kinetic_back()}</Link>

@@ -284,6 +284,10 @@
   color: var(--ink);
 }
 
+.ed-cover-line__label {
+  display: none;
+}
+
 /* A small dot between two facts on one line. */
 .ed-dot {
   display: inline-block;
@@ -295,7 +299,8 @@
   vertical-align: middle;
 }
 
-@media (min-width: 40rem) {
+/* By the width of the column the list sits in (`.ed-cover__mat`), not the screen: on a short tablet the cover is narrow. */
+@container ed-cover (min-width: 28rem) {
   .ed-cover-line {
     min-height: 4.25rem;
     grid-template-columns: auto 1fr auto;
@@ -320,12 +325,178 @@
     width: auto;
     padding: 0 1.15rem;
   }
+
+  .ed-cover-line__label {
+    display: inline;
+  }
 }
 
-/* The cover photo dissolves into the paper on the side the headline is. */
+/*
+  The cover. Sofie's photo is 9:16: mums at the top, babies at the tyres in
+  the middle, empty blue mat in the bottom third. Everything below is placed
+  in shares of the photo's width (--ed-cover-w), so the type keeps its
+  register with the picture at every size:
+
+    13%  of the photo's height is cropped off the top (--ed-cover-crop:
+         ceiling); the mums' heads start at 15%
+    66%  is where the mat is empty (the babies' feet end at 65%)
+
+  The photo is 1.7779 times as tall as it is wide (--ed-cover-h).
+*/
+.ed-cover {
+  --ed-cover-w: 100vw;
+  --ed-cover-h: calc(var(--ed-cover-w) * 1.7779);
+  --ed-cover-crop: 0.13;
+}
+
+/* A short phone (Safari's bars showing): a sliver more ceiling goes, so a course still makes the first screen. */
+@media (max-width: 39.99rem) and (max-height: 37.5rem) {
+  .ed-cover {
+    --ed-cover-crop: 0.14;
+  }
+}
+
+.ed-cover__mat {
+  container: ed-cover / inline-size;
+}
+
+/* Tablets: inside the page gutters, and never so big the courses leave the first screen. */
+@media (min-width: 40rem) {
+  .ed-cover {
+    --ed-cover-w: min(100vw - 4rem, max(22rem, (100svh - 15rem) / 1.06));
+  }
+}
+
+@media (max-width: 63.99rem) {
+  /* The whole photo from just above the mums down to its foot. */
+  .ed-cover__plate {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--ed-cover-w);
+    height: calc(var(--ed-cover-h) * (1 - var(--ed-cover-crop)));
+    overflow: hidden;
+    translate: -50% 0;
+  }
+
+  .ed-cover__photo {
+    position: absolute;
+    top: calc(var(--ed-cover-h) * var(--ed-cover-crop) * -1);
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+
+  /* Headline and courses start where the mat is empty; the copy after them starts under the photo. */
+  .ed-cover__mat {
+    width: min(100%, var(--ed-cover-w));
+    min-height: calc(var(--ed-cover-h) * (1 - var(--ed-cover-crop)));
+    margin-inline: auto;
+    padding-top: calc(var(--ed-cover-h) * (0.66 - var(--ed-cover-crop)));
+  }
+
+  .ed-cover__title {
+    color: var(--bone);
+    font-size: calc(var(--ed-cover-w) * 0.086);
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: 0 1px 0.6em oklch(0.3 0.09 255 / 0.55);
+  }
+
+  /* On the mat the list is a slip of paper. */
+  .ed-cover-lines {
+    margin-top: 0.25rem;
+    background: var(--ed-paper);
+    padding-inline: 0.75rem;
+  }
+
+  /*
+    The wall left of the mums is the one free corner: the price sticker goes
+    there with "babies welcome" under it in two short lines, both sized off
+    the photo so neither ever reaches a face.
+  */
+  .ed-sticker {
+    top: calc(var(--ed-cover-w) * 0.028);
+    left: calc(var(--ed-cover-w) * 0.03);
+    width: calc(var(--ed-cover-w) * 0.185);
+    height: calc(var(--ed-cover-w) * 0.185);
+    font-size: max(0.5625rem, var(--ed-cover-w) * 0.0256);
+  }
+
+  .ed-sticker__from {
+    font-size: 1em;
+  }
+
+  .ed-sticker__price {
+    margin-top: 0.1em;
+    font-size: 2em;
+    line-height: 0.9;
+  }
+
+  .ed-cover__lines {
+    position: absolute;
+    top: calc(var(--ed-cover-w) * 0.245);
+    left: calc(var(--ed-cover-w) * 0.028);
+  }
+
+  .ed-cover__shout {
+    width: min-content;
+    font-size: calc(var(--ed-cover-w) * 0.04);
+    line-height: 1.15;
+  }
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .ed-cover__mat {
+    padding-inline: min(1.5rem, var(--ed-cover-w) * 0.05);
+  }
+}
+
+/* With room: a tall page bleeding off the right edge, the cover lines on its mat. */
 @media (min-width: 64rem) {
-  .ed-cover-photo {
-    mask-image: linear-gradient(to right, transparent, #000 16%);
+  .ed-cover__plate {
+    --ed-plate-w: min(44vw, 42rem);
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--ed-plate-w);
+    /* Never taller than the photo itself, or the babies at its edges would be cropped away. */
+    height: min(100%, var(--ed-plate-w) * 1.7779);
+  }
+
+  .ed-cover__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 62%;
+  }
+
+  .ed-cover__title {
+    color: var(--plum);
+  }
+
+  .ed-cover__lines {
+    position: absolute;
+    right: 0;
+    bottom: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.375rem;
+  }
+
+  .ed-cover__shout {
+    font-size: 1.875rem;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 96rem) {
+  .ed-cover__shout {
+    font-size: 2.25rem;
   }
 }
 

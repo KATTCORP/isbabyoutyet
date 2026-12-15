@@ -24,7 +24,7 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
@@ -69,8 +69,12 @@ export function EditorialView(props: { courses: ReadonlyArray<PublicCourse>; loc
       <Masthead />
       <main>
         <Cover courses={props.courses} locale={props.locale} />
+        {/* Below the cover on phones and tablets, where the cover is the whole first screen. */}
+        <div className={`${wrap} lg:hidden`}>
+          <SectionNav />
+        </div>
         {/* One spread: the editor's letter on the left page, the contents on the right. */}
-        <div className="overflow-x-clip border-t-2 border-(--plum)">
+        <div className="overflow-x-clip border-(--plum) lg:border-t-2">
           <div className={`${wrap} lg:grid lg:grid-cols-12`}>
             <Letter />
             <Contents courses={props.courses} locale={props.locale} />
@@ -98,16 +102,24 @@ export function EditorialView(props: { courses: ReadonlyArray<PublicCourse>; loc
   );
 }
 
+/**
+ * The masthead. With room it is the full nameplate over the contents bar; on
+ * phones and tablets it is one line, because there the cover photo below is
+ * the whole first screen and the contents bar follows it.
+ */
 function Masthead() {
   return (
     <header>
       <div className="border-b border-(--ed-rule)">
         <div className={`${wrap} flex min-h-11 items-center justify-between gap-4`}>
-          <p className="ed-caption truncate">{m.design_editorial_issue()}</p>
+          <p className="ed-caption truncate max-lg:hidden">{m.design_editorial_issue()}</p>
+          <p className="ed-display text-[1.45rem] leading-none whitespace-nowrap text-(--plum) lg:hidden">
+            {m.app_name()}
+          </p>
           <p className="ed-label hidden text-sm lg:block">{m.hero_kicker()}</p>
           <div className="flex items-center gap-1 sm:gap-4">
             <a
-              className="ed-caption ed-link inline-flex min-h-11 items-center whitespace-nowrap"
+              className="ed-caption ed-link inline-flex min-h-11 items-center whitespace-nowrap max-sm:hidden"
               href="/designs"
             >
               {m.design_editorial_back()}
@@ -116,46 +128,61 @@ function Masthead() {
           </div>
         </div>
       </div>
-      <div className={wrap}>
-        {/* Small on a phone: the cover's job there is the courses, not the logo. */}
-        <p className="ed-display pt-2 text-center text-[clamp(1.9rem,8.8vw,2.4rem)] leading-none tracking-[-0.04em] text-(--plum) sm:pt-3 sm:text-[11.5vw] lg:pb-5 lg:text-[clamp(5rem,min(11.5vw,17svh),11.5rem)] lg:leading-[0.92]">
+      <div className={`${wrap} max-lg:hidden`}>
+        <p className="ed-display pt-3 pb-5 text-center text-[clamp(5rem,min(11.5vw,17svh),11.5rem)] leading-[0.92] tracking-[-0.04em] text-(--plum)">
           {m.app_name()}
         </p>
-        <p className="ed-label pt-1 pb-1.5 text-center text-[0.6875rem] sm:pt-4 sm:pb-3 sm:text-sm lg:hidden">
-          {m.hero_kicker()}
-        </p>
-        <nav
-          aria-label={m.design_editorial_nav_label()}
-          className="ed-nav -mx-5 overflow-x-auto border-y-2 border-(--plum) px-5 sm:mx-0 sm:px-0"
-        >
-          <ul className="flex min-w-max items-center justify-between gap-6 sm:justify-center sm:gap-12">
-            {navItems.map((item, index) => (
-              <li key={item.id}>
-                <a
-                  className="ed-label group inline-flex min-h-11 items-center gap-2 text-sm hover:text-(--plum) sm:text-base"
-                  href={`#${item.id}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="ed-numeral text-base tracking-normal text-(--plum) normal-case sm:text-lg"
-                  >
-                    {issueNumber(index)}
-                  </span>
-                  <span className="group-hover:underline">{item.label()}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SectionNav />
       </div>
     </header>
   );
 }
 
+/** The contents bar: numbered jumps to the spreads. Rendered once per layout, only one ever shows. */
+function SectionNav() {
+  return (
+    <nav
+      aria-label={m.design_editorial_nav_label()}
+      className="ed-nav -mx-5 overflow-x-auto border-y-2 border-(--plum) px-5 sm:mx-0 sm:px-0"
+    >
+      <ul className="flex min-w-max items-center justify-between gap-6 sm:justify-center sm:gap-12">
+        {navItems.map((item, index) => (
+          <li key={item.id}>
+            <a
+              className="ed-label group inline-flex min-h-11 items-center gap-2 text-sm hover:text-(--plum) sm:text-base"
+              href={`#${item.id}`}
+            >
+              <span
+                aria-hidden="true"
+                className="ed-numeral text-base tracking-normal text-(--plum) normal-case sm:text-lg"
+              >
+                {issueNumber(index)}
+              </span>
+              <span className="group-hover:underline">{item.label()}</span>
+            </a>
+          </li>
+        ))}
+        <li className="sm:hidden">
+          <a className="ed-caption ed-link inline-flex min-h-11 items-center" href="/designs">
+            {m.design_editorial_back()}
+          </a>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 /**
- * The cover: a mum and her baby, the headline, and this issue's cover lines,
- * which are the courses open for booking. On a phone the photo is a strip, so
- * headline and cover lines both make the first screen.
+ * The cover. Sofie's photo is a tall one: laughing mums at the top, their
+ * babies pulling themselves up on two tractor tyres in the middle, and a
+ * third of empty blue mat at the foot. So the type is set on the picture the
+ * way a printed cover does it.
+ *
+ * On phones and tablets the photo is the whole first screen: the headline
+ * and the courses open for booking sit on the mat, "babies welcome" on the
+ * wall beside the mums. With room it is a tall page on the right, bleeding
+ * off the edge, with the cover lines on the mat and the headline and the
+ * courses beside it on paper. The geometry lives in `.ed-cover` (CSS).
  */
 function Cover(props: { courses: ReadonlyArray<PublicCourse>; locale: Locale }) {
   const fromPrice = cheapestOpenPrice(props.courses);
@@ -163,84 +190,91 @@ function Cover(props: { courses: ReadonlyArray<PublicCourse>; locale: Locale }) 
   return (
     <section
       aria-labelledby="ed-cover-title"
-      className="relative isolate overflow-hidden"
+      className="ed-cover relative isolate overflow-hidden"
       id={sectionIds.cover}
     >
-      <div className="relative lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%]">
+      <div className="ed-cover__plate">
         <img
-          alt={photos.babyBright.alt()}
-          className="ed-cover-photo block h-[clamp(8.5rem,calc(100svh-29.5rem),15rem)] w-full object-cover object-[50%_32%] sm:h-[clamp(15rem,calc(100svh-45rem),30rem)] sm:object-[40%_30%] lg:absolute lg:inset-0 lg:h-full lg:object-[30%_35%]"
+          alt={photos.tyreBabies.alt()}
+          className="ed-cover__photo"
           decoding="async"
           fetchPriority="high"
-          height={photos.babyBright.height}
-          src={photos.babyBright.src}
-          width={photos.babyBright.width}
+          height={photos.tyreBabies.height}
+          src={photos.tyreBabies.src}
+          width={photos.tyreBabies.width}
         />
         {fromPrice === null ? null : (
-          <p className="ed-sticker absolute top-2.5 left-3 flex size-[4.5rem] -rotate-12 flex-col items-center justify-center rounded-full bg-(--blush) text-center text-(--ink) shadow-lg sm:top-8 sm:left-8 sm:size-36 lg:top-10 lg:left-[3%] lg:size-40">
-            <span className="ed-label text-[0.625rem] sm:text-sm">{m.design_editorial_from()}</span>
-            <span className="ed-numeral mt-0.5 text-[1.25rem] leading-[0.9] sm:mt-1 sm:text-4xl sm:leading-[0.9] lg:text-[2.75rem] lg:leading-[0.9]">
+          <p className="ed-sticker absolute flex -rotate-12 flex-col items-center justify-center rounded-full bg-(--blush) text-center text-(--ink) shadow-lg lg:top-10 lg:left-[3%] lg:size-28 xl:size-36 2xl:size-40">
+            <span className="ed-label ed-sticker__from lg:text-xs xl:text-sm">
+              {m.design_editorial_from()}
+            </span>
+            <span className="ed-numeral ed-sticker__price lg:mt-1 lg:text-[1.75rem] lg:leading-[0.9] xl:text-4xl xl:leading-[0.9] 2xl:text-[2.75rem] 2xl:leading-[0.9]">
               {priceLabel(fromPrice, props.locale)}
             </span>
           </p>
         )}
-        <ul className="absolute right-0 bottom-2.5 flex flex-col items-end gap-1.5 sm:bottom-8 lg:bottom-10">
+        <ul className="ed-cover__lines">
           <li className="-rotate-2">
-            <span className="ed-strip ed-strip-loud ed-label text-xl sm:text-4xl lg:text-5xl">
+            <span className="ed-strip ed-strip-loud ed-label ed-cover__shout">
               {m.design_editorial_cover_babies()}
             </span>
           </li>
           {coverLines.map((line) => (
-            <li className="hidden lg:list-item" key={line()}>
-              <span className="ed-strip ed-serif text-lg italic lg:text-xl">{line()}</span>
+            <li className="hidden xl:list-item" key={line()}>
+              <span className="ed-strip ed-serif text-xl italic">{line()}</span>
             </li>
           ))}
         </ul>
       </div>
 
-      <div
-        className={`${wrap} relative grid lg:min-h-[clamp(34rem,calc(100svh-16.5rem),50rem)] lg:grid-cols-12 lg:items-center`}
-      >
-        <div className="flex min-w-0 flex-col pt-3.5 pb-10 sm:pt-8 sm:pb-14 lg:col-span-6 lg:py-8">
-          <p className="ed-label text-xs text-(--plum) sm:text-base">
-            {m.design_editorial_cover_star()}
-          </p>
-          <h1
-            className="ed-display mt-1.5 text-[clamp(2.4rem,11.6vw,3.4rem)] text-(--plum) sm:mt-2 sm:text-[clamp(3.25rem,12vw,6.5rem)] lg:mt-3 lg:text-[clamp(4.5rem,min(8.4vw,13.5svh),8.25rem)]"
-            id="ed-cover-title"
-          >
-            {m.hero_title()}
-          </h1>
-          {listed.courses.length === 0 ? (
-            <a
-              className="group ed-button ed-label mt-5 flex-none self-start sm:mt-8"
-              href={`#${sectionIds.courses}`}
+      <div className={`${wrap} relative lg:grid lg:min-h-[min(61.1vw,58.33rem)] lg:grid-cols-12`}>
+        <div className="flex min-w-0 flex-col pb-10 sm:pb-14 lg:col-span-6 lg:justify-between lg:gap-10 lg:py-8">
+          <div className="ed-cover__mat">
+            <p className="ed-label text-base text-(--plum) max-lg:hidden">
+              {m.design_editorial_cover_star()}
+            </p>
+            <h1
+              className="ed-display ed-cover__title lg:mt-3 lg:text-[clamp(4.5rem,min(8.4vw,13.5svh),8.25rem)]"
+              id="ed-cover-title"
             >
-              {m.hero_cta()}
-              <ArrowIcon className="size-5 transition-transform group-hover:translate-x-1" />
-            </a>
-          ) : (
-            <CoverLines listed={listed} locale={props.locale} />
-          )}
-          <p className="ed-lede mt-6 max-w-[31rem] sm:text-xl">{m.hero_body()}</p>
-          {/* Until the photo is tall enough to carry them, the quieter cover lines run here. */}
-          <ul className="mt-6 border-t border-(--ed-rule) lg:hidden">
-            {coverLines.map((line) => (
-              <li
-                className="ed-serif flex items-center gap-3 border-b border-(--ed-rule) py-2.5 text-lg italic"
-                key={line()}
+              {m.hero_title()}
+            </h1>
+            {listed.courses.length === 0 ? (
+              <a
+                className="group ed-button ed-label mt-4 flex-none self-start sm:mt-6"
+                href={`#${sectionIds.courses}`}
               >
-                <span aria-hidden="true" className="size-2 flex-none rounded-full bg-(--blush)" />
-                {line()}
-              </li>
-            ))}
-          </ul>
-          <a
-            className="ed-serif ed-link mt-3 inline-flex min-h-11 items-center self-start text-lg italic sm:mt-4"
-            href={`#${sectionIds.training}`}
-          >
-            {m.hero_cta_secondary()}
-          </a>
+                {m.hero_cta()}
+                <ArrowIcon className="size-5 transition-transform group-hover:translate-x-1" />
+              </a>
+            ) : (
+              <CoverLines listed={listed} locale={props.locale} />
+            )}
+          </div>
+          <div className="flex flex-col pt-5 sm:pt-8 lg:pt-0">
+            <p className="ed-label text-xs text-(--plum) sm:text-base lg:hidden">
+              {m.design_editorial_cover_star()}
+            </p>
+            <p className="ed-lede mt-2 max-w-[31rem] sm:text-xl lg:mt-0">{m.hero_body()}</p>
+            {/* Until the photo is big enough to carry them, the quieter cover lines run here. */}
+            <ul className="mt-6 border-t border-(--ed-rule) lg:max-w-[31rem] xl:hidden">
+              {coverLines.map((line) => (
+                <li
+                  className="ed-serif flex items-center gap-3 border-b border-(--ed-rule) py-2.5 text-lg italic"
+                  key={line()}
+                >
+                  <span aria-hidden="true" className="size-2 flex-none rounded-full bg-(--blush)" />
+                  {line()}
+                </li>
+              ))}
+            </ul>
+            <a
+              className="ed-serif ed-link mt-3 inline-flex min-h-11 items-center self-start text-lg italic sm:mt-4"
+              href={`#${sectionIds.training}`}
+            >
+              {m.hero_cta_secondary()}
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -258,7 +292,7 @@ function Dot() {
  */
 function CoverLines(props: { listed: QuickBook; locale: Locale }) {
   return (
-    <nav aria-label={m.quick_book_label()} className="mt-3 sm:mt-6 lg:mt-5">
+    <nav aria-label={m.quick_book_label()} className="mt-1 sm:mt-3 lg:mt-5">
       <p aria-hidden="true" className="-rotate-1">
         <span className="ed-strip ed-strip-loud ed-label text-[0.8125rem] sm:text-base">
           {m.quick_book_label()}
@@ -273,7 +307,7 @@ function CoverLines(props: { listed: QuickBook; locale: Locale }) {
       </ul>
       {props.listed.hasMore ? (
         <a
-          className="ed-caption ed-link inline-flex min-h-11 items-center text-base"
+          className="ed-caption ed-link inline-flex min-h-11 items-center text-base max-lg:bg-(--ed-paper) max-lg:px-3"
           href={`#${sectionIds.courses}`}
         >
           {m.quick_book_more()}
@@ -311,7 +345,7 @@ function CoverLine(props: { course: PublicCourse; index: number; locale: Locale 
         </span>
       </span>
       <span className="ed-label ed-cover-line__go">
-        <span className="max-sm:hidden">{m.course_book()}</span>
+        <span className="ed-cover-line__label">{m.course_book()}</span>
         <ArrowIcon className="size-5 transition-transform group-hover:translate-x-0.5" />
       </span>
     </BookLink>
@@ -336,12 +370,12 @@ function Letter() {
           {m.design_editorial_letter()}
         </h2>
         <EditorialPhoto
-          captionClassName={null}
-          className="w-28 flex-none sm:w-36"
-          eager={false}
+          caption={null}
+          captionClassName=""
+          className="w-32 flex-none sm:w-40"
           frameClassName="ed-arch"
-          imageClassName="aspect-[3/4] object-[38%_30%]"
-          photo={photos.blueGloves}
+          imageClassName="aspect-[3/4] object-[50%_52%]"
+          photo={photos.sofieSelfie}
         />
       </div>
       <p className="ed-serif mt-8 text-2xl font-bold italic sm:text-3xl">{m.about_title()}</p>

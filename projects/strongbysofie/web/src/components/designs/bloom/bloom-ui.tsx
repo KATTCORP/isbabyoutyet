@@ -1,4 +1,4 @@
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 
 type BloomArchProps = {
   /**

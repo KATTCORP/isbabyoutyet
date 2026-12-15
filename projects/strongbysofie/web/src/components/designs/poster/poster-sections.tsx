@@ -524,7 +524,7 @@ export function PosterFooter() {
           <p className="mt-3 text-lg">{m.footer_made_with()}</p>
         </div>
         <div className="text-[0.9375rem] text-(--p-paper)/85 sm:text-right">
-          <p>{m.placeholder_photos_note()}</p>
+          <p>{m.photos_note()}</p>
           <a
             className={`mt-1 inline-block py-3 underline underline-offset-4 hover:text-(--p-gold) ${focusRing}`}
             href="/designs"

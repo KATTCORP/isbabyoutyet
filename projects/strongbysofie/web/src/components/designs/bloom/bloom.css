@@ -137,7 +137,11 @@
     height: 100%;
     object-fit: cover;
     object-position: var(--focus, 50% 50%);
-    /* A touch warm, so the gym shots sit with the baby shots. */
+  }
+
+  /* A touch warm and a touch calmer, so the gym's blue and red mats sit on oat paper. Skin stays skin. */
+  .bloom-arch img,
+  .bloom-arch video {
     filter: saturate(0.92) sepia(0.08);
   }
 
@@ -246,17 +250,25 @@
   */
   .bloom-hero__figure {
     --arch-aspect: 1.65;
+    /*
+      The photo is a tall one and the arch a low one, so only a band of it
+      shows: from the top of mum's hair down past her baby's head. Each
+      shape of arch below moves the band to keep both.
+    */
+    --focus: 50% 45%;
   }
 
   @media (max-height: 37.5rem) {
     .bloom-hero__figure {
       --arch-aspect: 2;
+      --focus: 50% 44%;
     }
   }
 
   @media (min-height: 46rem) {
     .bloom-hero__figure {
       --arch-aspect: 1.35;
+      --focus: 50% 50%;
     }
   }
 
@@ -275,6 +287,7 @@
   @media (min-width: 40rem) {
     .bloom-hero__figure {
       --arch-aspect: 1.7;
+      --focus: 50% 45%;
     }
 
     .bloom-hero__title {
@@ -291,6 +304,7 @@
     /* Nearly the whole first screen, however tall the screen is. */
     .bloom-hero__figure {
       --arch-aspect: 0.82;
+      --focus: 50% 66%;
       width: min(100%, max(22rem, calc((100svh - 8.5rem) * 0.82)));
       /* Stepped left, under the end of the headline. */
       margin-left: max(-5vw, -4.5rem);
@@ -893,6 +907,77 @@
     .bloom-course__actions {
       gap: 0.5rem;
       padding-top: 1.75rem;
+    }
+  }
+
+  /* ---------- The arcade: five small windows onto the mat ---------- */
+
+  /*
+    Phones and tablets: a row to swipe along, bleeding to the screen's edges,
+    one window (two on a tablet) at a time with a sliver of the next peeking
+    in. Desktop: all five stand in a row, every other one a step lower.
+  */
+  .bloom-arcade {
+    --arch-aspect: 0.64;
+    display: flex;
+    gap: 1.5rem;
+    margin-inline: -1.25rem;
+    overflow-x: auto;
+    padding-inline: 1.25rem;
+    scroll-padding-inline: 1.25rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  /* Wide enough that the sliver of the next window is its frame, never half a face. */
+  .bloom-arcade > li {
+    width: 90%;
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  .bloom-arcade figcaption {
+    margin-top: 0.85rem;
+    color: var(--bloom-plum);
+    font-size: 1.3rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 40rem) {
+    .bloom-arcade {
+      gap: 1.25rem;
+      margin-inline: -2rem;
+      padding-inline: 2rem;
+      scroll-padding-inline: 2rem;
+    }
+
+    .bloom-arcade > li {
+      width: 47%;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .bloom-arcade {
+      --arch-aspect: 0.6;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 1.75rem;
+      margin-inline: 0;
+      overflow: visible;
+      padding-inline: 0;
+    }
+
+    .bloom-arcade > li {
+      width: auto;
+    }
+
+    .bloom-arcade > li:nth-child(even) {
+      margin-top: 3.5rem;
+    }
+
+    .bloom-arcade figcaption {
+      font-size: 1.45rem;
     }
   }
 

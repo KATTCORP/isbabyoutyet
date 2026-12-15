@@ -574,7 +574,7 @@ export function ZineFooter() {
         <div className="space-y-2 text-base md:text-right">
           <p className="zine-marker text-2xl text-(--zine-yellow)">{m.footer_made_with()}</p>
           <p>{m.design_zine_colophon()}</p>
-          <p>{m.placeholder_photos_note()}</p>
+          <p>{m.photos_note()}</p>
           <p>
             <Link
               className="inline-flex min-h-11 items-center underline decoration-(--zine-pink) decoration-2 underline-offset-4"

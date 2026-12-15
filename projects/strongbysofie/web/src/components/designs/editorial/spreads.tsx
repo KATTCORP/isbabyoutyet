@@ -3,7 +3,7 @@ import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import { ArrowIcon, EditorialPhoto } from "@/components/designs/editorial/editorial-photo";
 import { issueNumber, mailtoContact, wrap } from "@/components/designs/editorial/layout";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
@@ -55,7 +55,11 @@ const bringItems: ReadonlyArray<() => string> = [
   m.bring_gloves,
 ];
 
-/** Babies welcome: a full spread, the photo bleeding off the page. */
+/**
+ * Babies welcome: a full spread. The photo bleeds off the page (two mums on
+ * the mat, the baby with a hand on the mitt), its caption runs under the
+ * story, and a mum lifting with her toddler at her feet sits in the corner.
+ */
 export function Babies() {
   return (
     <section
@@ -65,19 +69,22 @@ export function Babies() {
     >
       <div className="lg:absolute lg:inset-y-0 lg:left-0 lg:w-1/2">
         <img
-          alt={photos.babyLaugh.alt()}
-          className="block aspect-[4/5] w-full object-cover object-[50%_26%] sm:aspect-square sm:object-[50%_12%] lg:absolute lg:inset-0 lg:aspect-auto lg:h-full lg:object-[50%_20%]"
+          alt={photos.padsAndBaby.alt()}
+          className="block aspect-[4/5] w-full object-cover object-[50%_43%] sm:aspect-square lg:absolute lg:inset-0 lg:aspect-auto lg:h-full"
           decoding="async"
-          height={photos.babyLaugh.height}
+          height={photos.padsAndBaby.height}
           loading="lazy"
-          src={photos.babyLaugh.src}
-          width={photos.babyLaugh.width}
+          src={photos.padsAndBaby.src}
+          width={photos.padsAndBaby.width}
         />
       </div>
       <div className={`${wrap} grid lg:min-h-[54rem] lg:grid-cols-12 lg:items-center`}>
-        <div className="pt-12 pb-16 sm:py-20 lg:col-span-5 lg:col-start-8 lg:py-28">
+        <div className="pt-4 pb-16 sm:pb-20 lg:col-span-5 lg:col-start-8 lg:py-28">
+          <p className="ed-caption text-(--ed-ink-soft)">
+            {m.design_editorial_caption_pads_and_baby()}
+          </p>
           <h2
-            className="ed-display text-[clamp(3.25rem,13.5vw,6rem)] text-(--plum) lg:text-[clamp(4rem,6vw,5.75rem)]"
+            className="ed-display mt-9 text-[clamp(3.25rem,13.5vw,6rem)] text-(--plum) sm:mt-12 lg:text-[clamp(4rem,6vw,5.75rem)]"
             id="ed-babies-title"
           >
             {m.babies_title()}
@@ -89,12 +96,12 @@ export function Babies() {
               <ArrowIcon className="size-5 transition-transform group-hover:translate-x-1" />
             </a>
             <EditorialPhoto
-              captionClassName={null}
-              className="w-24 flex-none sm:w-40"
-              eager={false}
+              caption={null}
+              captionClassName=""
+              className="w-28 flex-none sm:w-44"
               frameClassName="ed-arch"
-              imageClassName="aspect-[3/4] object-[45%_50%]"
-              photo={photos.babyFeet}
+              imageClassName="aspect-[3/4] object-[50%_62%]"
+              photo={photos.weightsToddler}
             />
           </div>
         </div>
@@ -103,7 +110,10 @@ export function Babies() {
   );
 }
 
-/** The one dark spread: her tagline as a giant pull-quote on plum. */
+/**
+ * The one dark spread: her tagline as a giant pull-quote on plum, beside the
+ * portrait of Sofie looking over her wrapped fists.
+ */
 export function Tagline() {
   return (
     <section aria-labelledby="ed-tagline" className="ed-plum">
@@ -111,17 +121,27 @@ export function Tagline() {
         <h2 className="ed-shout text-[clamp(4.25rem,17.5vw,15rem)] text-(--blush)" id="ed-tagline">
           {m.tagline_show_them()}
         </h2>
-        <figure className="mt-10 sm:mt-14 lg:ml-[33%]">
-          <blockquote>
-            <p className="ed-serif text-3xl leading-[1.18] italic sm:text-4xl lg:text-5xl">
-              <q>{m.tagline_body()}</q>
-            </p>
-          </blockquote>
-          <figcaption className="ed-caption mt-6 flex items-center gap-3 text-base">
-            <span aria-hidden="true" className="h-px w-10 bg-(--blush)" />
-            {m.design_editorial_byline()}
-          </figcaption>
-        </figure>
+        <div className="mt-10 grid gap-x-10 gap-y-10 sm:mt-14 lg:grid-cols-12 lg:items-end">
+          <EditorialPhoto
+            caption={null}
+            captionClassName=""
+            className="w-[82%] max-w-md lg:col-span-4 lg:w-auto lg:max-w-none"
+            frameClassName="rounded-sm"
+            imageClassName="aspect-[4/5] object-[50%_57%]"
+            photo={photos.sofieWraps}
+          />
+          <figure className="lg:col-span-7 lg:col-start-6 lg:pb-2">
+            <blockquote>
+              <p className="ed-serif text-3xl leading-[1.18] italic sm:text-4xl lg:text-5xl">
+                <q>{m.tagline_body()}</q>
+              </p>
+            </blockquote>
+            <figcaption className="ed-caption mt-6 flex items-center gap-3 text-base">
+              <span aria-hidden="true" className="h-px w-10 bg-(--blush)" />
+              {m.design_editorial_byline()}
+            </figcaption>
+          </figure>
+        </div>
       </div>
     </section>
   );
@@ -138,25 +158,25 @@ export function Training() {
           >
             {m.training_title()}
           </h2>
-          <div className="relative pb-16 lg:col-span-6 lg:pb-24">
+          <div className="relative pb-16 lg:col-span-5 lg:pb-24">
             <EditorialPhoto
-              captionClassName="pr-[44%] text-(--ed-ink-soft) lg:pr-[40%]"
+              caption={m.design_editorial_caption_partner_drill}
+              captionClassName="pr-[calc(38%+2rem)] text-balance text-(--ed-ink-soft) lg:pr-[calc(38%+3rem)]"
               className="ed-reveal"
-              eager={false}
               frameClassName="rounded-sm"
-              imageClassName="aspect-[4/3] object-[42%_50%] lg:aspect-[5/4]"
-              photo={photos.padKick}
+              imageClassName="aspect-[4/5] object-[50%_18%]"
+              photo={photos.partnerDrill}
             />
             <EditorialPhoto
-              captionClassName={null}
+              caption={null}
+              captionClassName=""
               className="absolute right-4 bottom-0 w-[38%] max-w-56 lg:right-8"
-              eager={false}
               frameClassName="ed-arch border-[6px] border-b-0 border-(--ed-paper)"
-              imageClassName="aspect-[3/4] object-[100%_50%]"
-              photo={photos.glovesUp}
+              imageClassName="aspect-[3/4] object-[50%_52%]"
+              photo={photos.bagHook}
             />
           </div>
-          <div className="lg:col-span-5 lg:col-start-8">
+          <div className="lg:col-span-6 lg:col-start-7">
             <p className="ed-lede ed-dropcap text-lg sm:text-xl">{m.training_body()}</p>
             <blockquote className="mt-10 border-l-4 border-(--blush) pl-5 sm:pl-7">
               <p className="ed-serif text-2xl leading-[1.28] text-(--plum) italic sm:text-3xl">
@@ -198,12 +218,12 @@ export function Training() {
           className="ed-rose mt-16 grid items-center gap-6 rounded-[2rem] p-6 sm:mt-20 sm:grid-cols-[11rem_1fr] sm:gap-10 sm:p-10 lg:ml-auto lg:max-w-4xl"
         >
           <EditorialPhoto
-            captionClassName={null}
-            className="w-32 sm:w-auto"
-            eager={false}
-            frameClassName="rounded-full"
-            imageClassName="aspect-square object-[50%_24%]"
-            photo={photos.kickBag}
+            caption={null}
+            captionClassName=""
+            className="w-40 sm:w-auto"
+            frameClassName="rounded-sm"
+            imageClassName="aspect-[4/5] object-top"
+            photo={photos.padsMural}
           />
           <div>
             <p className="ed-label text-sm text-(--plum)">{m.design_editorial_also()}</p>
@@ -251,12 +271,12 @@ export function GoodToKnow() {
         </article>
         <article className="lg:col-span-6 lg:col-start-7">
           <EditorialPhoto
+            caption={m.design_editorial_caption_pads_and_toys}
             captionClassName="text-(--ed-ink-soft)"
             className=""
-            eager={false}
             frameClassName="rounded-sm"
-            imageClassName="aspect-[16/9]"
-            photo={photos.glovesDetail}
+            imageClassName="aspect-[5/4] object-[50%_58%]"
+            photo={photos.padsAndToys}
           />
           <h3 className="ed-display mt-8 text-4xl sm:text-5xl">{m.venue_title()}</h3>
           <p className="ed-lede mt-4 text-lg sm:text-xl">{m.venue_body()}</p>
@@ -274,26 +294,33 @@ export function GoodToKnow() {
   );
 }
 
-/** The Instagram group chat: three women high-fiving on a page of blush. */
+/**
+ * The Instagram group chat, on a page of blush: the whole group cheering in
+ * front of the mural. The photo is near square and people fill it edge to
+ * edge, so it runs uncropped and bleeds off the right of the page.
+ */
 export function Community() {
   return (
     <section
       aria-labelledby="ed-community-title"
-      className="relative overflow-hidden bg-(--blush) text-(--ink)"
+      className="overflow-hidden bg-(--blush) text-(--ink)"
     >
-      <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2">
-        <img
-          alt={photos.highFive.alt()}
-          className="block aspect-[5/4] w-full object-cover object-[50%_36%] sm:aspect-[16/9] lg:absolute lg:inset-0 lg:aspect-auto lg:h-full lg:object-[50%_30%]"
-          decoding="async"
-          height={photos.highFive.height}
-          loading="lazy"
-          src={photos.highFive.src}
-          width={photos.highFive.width}
-        />
-      </div>
-      <div className={`${wrap} grid lg:min-h-[44rem] lg:grid-cols-12 lg:items-center`}>
-        <div className="pt-12 pb-16 sm:py-20 lg:col-span-5 lg:py-24">
+      <div className={`${wrap} grid gap-x-10 lg:grid-cols-12 lg:items-center`}>
+        <figure className="-mx-5 sm:-mx-8 lg:order-last lg:col-span-7 lg:mx-0 lg:-mr-12 lg:py-16">
+          <img
+            alt={photos.groupCheer.alt()}
+            className="block aspect-[1080/1058] w-full object-cover"
+            decoding="async"
+            height={photos.groupCheer.height}
+            loading="lazy"
+            src={photos.groupCheer.src}
+            width={photos.groupCheer.width}
+          />
+          <figcaption className="ed-caption mt-2.5 px-5 sm:px-8 lg:px-0">
+            {m.design_editorial_caption_group_cheer()}
+          </figcaption>
+        </figure>
+        <div className="pt-10 pb-16 sm:py-20 lg:col-span-5 lg:py-24">
           <h2 className="ed-display text-5xl sm:text-6xl xl:text-7xl" id="ed-community-title">
             {m.community_title()}
           </h2>
@@ -457,7 +484,7 @@ export function Colophon() {
           <p>{m.footer_made_with()}</p>
         </div>
         <div className="ed-caption space-y-1 lg:col-span-3">
-          <p>{m.placeholder_photos_note()}</p>
+          <p>{m.photos_note()}</p>
           <a className="ed-link inline-flex min-h-11 items-center" href="/designs">
             {m.design_editorial_back()}
           </a>

@@ -90,7 +90,7 @@ function DesignsIndex() {
           ))}
         </ol>
 
-        <p className="mt-10 text-sm text-[#2b1230]/70">{m.placeholder_photos_note()}</p>
+        <p className="mt-10 text-sm text-[#2b1230]/70">{m.photos_note()}</p>
       </main>
     </div>
   );

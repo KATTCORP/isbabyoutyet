@@ -26,7 +26,7 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { INSTAGRAM_URL } from "@/lib/site";
@@ -58,8 +58,11 @@ const COLUMN = "mx-auto max-w-[84rem] px-5 sm:px-8";
  * "Soft Strength": the gentlest page of the set, with a spine. Oat paper
  * and whole fields of terracotta, plum and apricot; one shape, the arch, at
  * doorway scale; a soft serif set big. Reassurance first, then her tagline
- * as a statement, then the courses. The only motion is the hero photo
- * settling into its arch, and it stops under `prefers-reduced-motion`.
+ * as a statement, then the courses. Sofie's own photos sit in arched
+ * windows throughout: a doorway for the hero, an arcade of five for the
+ * babies, and her clip of a mums' class looping in one more. The only other
+ * motion is the hero photo settling into its arch; both stop under
+ * `prefers-reduced-motion`.
  *
  * @internal Presentational; the `/designs/bloom` route feeds it.
  */
@@ -147,10 +150,11 @@ const ticks = [
 ] as const satisfies ReadonlyArray<() => string>;
 
 /**
- * First screen: a mum and her baby in an arch, the headline laid over its
- * edge, and every course she can book as one big link each. On a phone the
- * arch is low and wide so the list makes the first screen, with the
- * reassurances after it; the longer hello always follows the list.
+ * First screen: a mum crawling beside her baby in an arch, the headline laid
+ * over its edge, and every course she can book as one big link each. On a
+ * phone the arch is low and wide so the list makes the first screen, with
+ * the reassurances after it; the longer hello always follows the list. The
+ * crop follows the arch's shape (`--focus` on `.bloom-hero__figure`).
  */
 function BloomHero(props: BloomViewProps) {
   const listed = quickBook(openCourses(props.courses));
@@ -160,7 +164,7 @@ function BloomHero(props: BloomViewProps) {
       id="top"
     >
       <div className="bloom-hero__figure bloom-echo lg:col-span-6 lg:col-start-7 lg:row-start-1">
-        <BloomArch className="[--focus:42%_45%]" eager photo={photos.babyBright} />
+        <BloomArch className="" eager photo={photos.crawlTogether} />
       </div>
       <div className="bloom-hero__copy relative z-10 flex flex-col lg:col-span-6 lg:col-start-1 lg:row-start-1">
         <h1 className="bloom-display bloom-hero__title -mt-[0.5em] pb-[0.1em] whitespace-nowrap text-(--bloom-plum) lg:mt-0">
@@ -297,7 +301,7 @@ function BloomPromises() {
         </ul>
       </div>
       <div className="bloom-echo mt-12 ml-auto w-[78%] max-w-[24rem] [--arch-aspect:0.64] [--echo:var(--bloom-blush)] lg:sticky lg:top-10 lg:col-span-4 lg:col-start-9 lg:mt-20 lg:w-full lg:max-w-none lg:self-start">
-        <BloomArch className="[--focus:45%_40%]" eager={false} photo={photos.babyLaugh} />
+        <BloomArch className="[--focus:50%_55%]" eager={false} photo={photos.padsAndBaby} />
       </div>
     </section>
   );

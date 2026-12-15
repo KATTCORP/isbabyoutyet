@@ -16,43 +16,70 @@ import {
   weekdayPlural,
 } from "@/lib/course-format";
 import { googleMapsUrl } from "@/lib/maps";
-import { photos } from "@/lib/placeholder-photos";
-import type { Photo } from "@/lib/placeholder-photos";
+import { photos } from "@/lib/photos";
+import type { Photo } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 type FeaturePhoto = {
-  /** Whether the alt text also runs as a printed caption. */
-  readonly captioned: boolean;
-  /** Aspect and object position that keep the faces in the crop. */
+  /** Sofie's line about the picture, printed under it. */
+  readonly caption: () => string;
+  /** Object position that keeps every face in the 4:5 page. */
   readonly crop: string;
   readonly photo: Photo;
+  /** How far down the "fully booked" stamp lands: on wall, ceiling or mat, never on a face. */
+  readonly stamp: string;
 };
 
 /**
  * Each kind of course cycles through its own pictures: mums and babies for
- * mammaträning, pads and gloves for tjejträning.
+ * mammaträning, technique for tjejträning. Sofie's photos are tall, so every
+ * one runs as a portrait page.
  */
 const featurePhotos = {
   mammatraning: [
-    { captioned: false, crop: "aspect-[3/2] object-[75%_50%]", photo: photos.liftPlay },
     {
-      captioned: true,
-      crop: "aspect-[4/5] object-[50%_62%] sm:aspect-[5/4] lg:aspect-[4/5]",
-      photo: photos.babyHold,
+      caption: m.design_editorial_caption_gloves_grin,
+      crop: "object-top",
+      photo: photos.glovesGrin,
+      stamp: "top-[86%]",
+    },
+    {
+      caption: m.design_editorial_caption_pads_over_baby,
+      crop: "object-bottom",
+      photo: photos.padsOverBaby,
+      stamp: "top-[14%]",
+    },
+    {
+      caption: m.design_editorial_caption_crawl_together,
+      crop: "object-[50%_73%]",
+      photo: photos.crawlTogether,
+      stamp: "top-[90%]",
     },
   ],
   tjejtraning: [
-    { captioned: false, crop: "aspect-[5/4] object-[0%_50%]", photo: photos.floorWork },
-    { captioned: true, crop: "aspect-[3/2] object-[45%_50%]", photo: photos.padKick },
+    {
+      caption: m.design_editorial_caption_body_kick,
+      crop: "object-[50%_74%]",
+      photo: photos.bodyKick,
+      stamp: "top-[12%]",
+    },
+    {
+      caption: m.design_editorial_caption_guard_up,
+      crop: "object-[50%_88%]",
+      photo: photos.guardUp,
+      stamp: "top-[12%]",
+    },
+    {
+      caption: m.design_editorial_caption_pad_cross,
+      crop: "object-[50%_69%]",
+      photo: photos.padCross,
+      stamp: "top-[10%]",
+    },
   ],
 } as const satisfies Record<CourseKind, ReadonlyArray<FeaturePhoto>>;
 
-const fallbackPhoto: FeaturePhoto = {
-  captioned: false,
-  crop: "aspect-[3/2] object-[75%_50%]",
-  photo: photos.liftPlay,
-};
+const fallbackPhoto: FeaturePhoto = featurePhotos.mammatraning[0];
 
 /** The picture for the course at `index`: the nth of its kind gets the nth photo. */
 function featurePhoto(courses: ReadonlyArray<PublicCourse>, index: number): FeaturePhoto {
@@ -123,7 +150,7 @@ function StatusTag(props: { course: PublicCourse }) {
   );
 }
 
-/** One course as a magazine spread: photo, huge number, story, spec sheet. */
+/** One course as a magazine spread: a portrait photo with its caption, huge number, story, spec sheet. */
 export function CourseFeature(props: {
   courses: ReadonlyArray<PublicCourse>;
   index: number;
@@ -152,11 +179,11 @@ export function CourseFeature(props: {
           className={`ed-reveal relative min-w-0 lg:row-start-1 ${flipped ? "lg:col-span-6 lg:col-start-7" : "lg:col-span-6 lg:col-start-1"}`}
         >
           <EditorialPhoto
-            captionClassName={picture.captioned ? "text-(--ed-ink-soft)" : null}
+            caption={picture.caption}
+            captionClassName="text-(--ed-ink-soft)"
             className=""
-            eager={false}
             frameClassName="rounded-sm"
-            imageClassName={picture.crop}
+            imageClassName={`aspect-[4/5] ${picture.crop}`}
             photo={picture.photo}
           />
           <span
@@ -166,7 +193,9 @@ export function CourseFeature(props: {
             {issueNumber(props.index)}
           </span>
           {course.status === "full" ? (
-            <p className="ed-stamp ed-label absolute top-1/2 left-1/2 -translate-1/2 bg-(--ed-paper) px-5 py-3 text-2xl whitespace-nowrap text-(--plum) sm:text-4xl">
+            <p
+              className={`ed-stamp ed-label absolute -translate-1/2 bg-(--ed-paper) px-5 py-3 text-2xl whitespace-nowrap text-(--plum) sm:text-4xl ${picture.stamp} ${flipped ? "left-[64%]" : "left-[36%]"}`}
+            >
               {courseStatusLabel(course.status)}
             </p>
           ) : null}

@@ -425,7 +425,7 @@ export function WrapsContactAndFooter() {
           </div>
           <div className="text-base text-(--wr-cream)/85">
             <p>{m.footer_made_with()}</p>
-            <p>{m.placeholder_photos_note()}</p>
+            <p>{m.photos_note()}</p>
             <Link
               className="wraps-link mt-2 inline-flex min-h-11 items-center text-(--wr-cream)"
               to="/designs"

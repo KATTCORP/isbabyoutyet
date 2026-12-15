@@ -352,7 +352,7 @@ export function NestFooter() {
         </div>
         <div className="space-y-1.5 text-base text-(--nest-sage) md:text-right">
           <p>{m.footer_made_with()}</p>
-          <p>{m.placeholder_photos_note()}</p>
+          <p>{m.photos_note()}</p>
           <p>
             <Link
               className="inline-flex min-h-11 items-center underline decoration-(--nest-peach) underline-offset-4"

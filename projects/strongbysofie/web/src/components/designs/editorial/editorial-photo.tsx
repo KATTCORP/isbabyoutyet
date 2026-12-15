@@ -1,13 +1,15 @@
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
 
 /**
- * A photo, optionally with a print-style credit line. The caption repeats the
- * alt text, so it is hidden from screen readers to avoid reading it twice.
+ * A photo, optionally with a printed caption under it. The caption is
+ * Sofie's own line about the picture, not the alt text, so it is read out
+ * too.
  */
 export function EditorialPhoto(props: {
-  captionClassName: string | null;
+  /** The line printed under the photo, or `null` for none. */
+  caption: (() => string) | null;
+  captionClassName: string;
   className: string;
-  eager: boolean;
   /** Classes for the box that clips the photo, e.g. an arched top. */
   frameClassName: string;
   /** Classes for the `<img>`: crop, aspect and object position. */
@@ -21,16 +23,15 @@ export function EditorialPhoto(props: {
           alt={props.photo.alt()}
           className={`block w-full object-cover ${props.imageClassName}`}
           decoding="async"
-          fetchPriority={props.eager ? "high" : "auto"}
           height={props.photo.height}
-          loading={props.eager ? "eager" : "lazy"}
+          loading="lazy"
           src={props.photo.src}
           width={props.photo.width}
         />
       </div>
-      {props.captionClassName === null ? null : (
-        <figcaption aria-hidden="true" className={`ed-caption mt-2 ${props.captionClassName}`}>
-          {props.photo.alt()}
+      {props.caption === null ? null : (
+        <figcaption className={`ed-caption mt-2.5 ${props.captionClassName}`}>
+          {props.caption()}
         </figcaption>
       )}
     </figure>

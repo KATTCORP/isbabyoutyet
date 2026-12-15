@@ -110,7 +110,7 @@ export function HejFooter() {
           <p className="mt-3 font-[650]">{m.footer_made_with()}</p>
         </div>
         <div className="text-base">
-          <p>{m.placeholder_photos_note()}</p>
+          <p>{m.photos_note()}</p>
           <Link className="hej-link mt-1 inline-flex min-h-11 items-center" to="/designs">
             {m.design_hej_back()}
           </Link>
