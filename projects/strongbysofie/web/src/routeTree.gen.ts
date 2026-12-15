@@ -20,9 +20,11 @@ import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/c
 import { Route as DesignsIndexRouteImport } from './routes/designs/index'
 import { Route as DesignsBloomRouteImport } from './routes/designs/bloom'
 import { Route as DesignsEditorialRouteImport } from './routes/designs/editorial'
+import { Route as DesignsHejRouteImport } from './routes/designs/hej'
 import { Route as DesignsKineticRouteImport } from './routes/designs/kinetic'
 import { Route as DesignsNestRouteImport } from './routes/designs/nest'
 import { Route as DesignsPosterRouteImport } from './routes/designs/poster'
+import { Route as DesignsWrapsRouteImport } from './routes/designs/wraps'
 import { Route as DesignsZineRouteImport } from './routes/designs/zine'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
@@ -84,6 +86,11 @@ const DesignsEditorialRoute = DesignsEditorialRouteImport.update({
   path: '/designs/editorial',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesignsHejRoute = DesignsHejRouteImport.update({
+  id: '/designs/hej',
+  path: '/designs/hej',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DesignsKineticRoute = DesignsKineticRouteImport.update({
   id: '/designs/kinetic',
   path: '/designs/kinetic',
@@ -97,6 +104,11 @@ const DesignsNestRoute = DesignsNestRouteImport.update({
 const DesignsPosterRoute = DesignsPosterRouteImport.update({
   id: '/designs/poster',
   path: '/designs/poster',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignsWrapsRoute = DesignsWrapsRouteImport.update({
+  id: '/designs/wraps',
+  path: '/designs/wraps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignsZineRoute = DesignsZineRouteImport.update({
@@ -130,9 +142,11 @@ export interface FileRoutesByFullPath {
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
+  '/designs/hej': typeof DesignsHejRoute
   '/designs/kinetic': typeof DesignsKineticRoute
   '/designs/nest': typeof DesignsNestRoute
   '/designs/poster': typeof DesignsPosterRoute
+  '/designs/wraps': typeof DesignsWrapsRoute
   '/designs/zine': typeof DesignsZineRoute
   '/admin/': typeof AdminIndexRoute
   '/designs/': typeof DesignsIndexRoute
@@ -149,9 +163,11 @@ export interface FileRoutesByTo {
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
+  '/designs/hej': typeof DesignsHejRoute
   '/designs/kinetic': typeof DesignsKineticRoute
   '/designs/nest': typeof DesignsNestRoute
   '/designs/poster': typeof DesignsPosterRoute
+  '/designs/wraps': typeof DesignsWrapsRoute
   '/designs/zine': typeof DesignsZineRoute
   '/admin': typeof AdminIndexRoute
   '/designs': typeof DesignsIndexRoute
@@ -170,9 +186,11 @@ export interface FileRoutesById {
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
+  '/designs/hej': typeof DesignsHejRoute
   '/designs/kinetic': typeof DesignsKineticRoute
   '/designs/nest': typeof DesignsNestRoute
   '/designs/poster': typeof DesignsPosterRoute
+  '/designs/wraps': typeof DesignsWrapsRoute
   '/designs/zine': typeof DesignsZineRoute
   '/admin/': typeof AdminIndexRoute
   '/designs/': typeof DesignsIndexRoute
@@ -192,9 +210,11 @@ export interface FileRouteTypes {
     | '/calendar/{$slug}.ics'
     | '/designs/bloom'
     | '/designs/editorial'
+    | '/designs/hej'
     | '/designs/kinetic'
     | '/designs/nest'
     | '/designs/poster'
+    | '/designs/wraps'
     | '/designs/zine'
     | '/admin/'
     | '/designs/'
@@ -211,9 +231,11 @@ export interface FileRouteTypes {
     | '/calendar/{$slug}.ics'
     | '/designs/bloom'
     | '/designs/editorial'
+    | '/designs/hej'
     | '/designs/kinetic'
     | '/designs/nest'
     | '/designs/poster'
+    | '/designs/wraps'
     | '/designs/zine'
     | '/admin'
     | '/designs'
@@ -231,9 +253,11 @@ export interface FileRouteTypes {
     | '/calendar/{$slug}.ics'
     | '/designs/bloom'
     | '/designs/editorial'
+    | '/designs/hej'
     | '/designs/kinetic'
     | '/designs/nest'
     | '/designs/poster'
+    | '/designs/wraps'
     | '/designs/zine'
     | '/admin/'
     | '/designs/'
@@ -252,9 +276,11 @@ export interface RootRouteChildren {
   CalendarChar123slugChar125DoticsRoute: typeof CalendarChar123slugChar125DoticsRoute
   DesignsBloomRoute: typeof DesignsBloomRoute
   DesignsEditorialRoute: typeof DesignsEditorialRoute
+  DesignsHejRoute: typeof DesignsHejRoute
   DesignsKineticRoute: typeof DesignsKineticRoute
   DesignsNestRoute: typeof DesignsNestRoute
   DesignsPosterRoute: typeof DesignsPosterRoute
+  DesignsWrapsRoute: typeof DesignsWrapsRoute
   DesignsZineRoute: typeof DesignsZineRoute
   DesignsIndexRoute: typeof DesignsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -339,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignsEditorialRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/designs/hej': {
+      id: '/designs/hej'
+      path: '/designs/hej'
+      fullPath: '/designs/hej'
+      preLoaderRoute: typeof DesignsHejRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/designs/kinetic': {
       id: '/designs/kinetic'
       path: '/designs/kinetic'
@@ -358,6 +391,13 @@ declare module '@tanstack/react-router' {
       path: '/designs/poster'
       fullPath: '/designs/poster'
       preLoaderRoute: typeof DesignsPosterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designs/wraps': {
+      id: '/designs/wraps'
+      path: '/designs/wraps'
+      fullPath: '/designs/wraps'
+      preLoaderRoute: typeof DesignsWrapsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/designs/zine': {
@@ -417,9 +457,11 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarChar123slugChar125DoticsRoute: CalendarChar123slugChar125DoticsRoute,
   DesignsBloomRoute: DesignsBloomRoute,
   DesignsEditorialRoute: DesignsEditorialRoute,
+  DesignsHejRoute: DesignsHejRoute,
   DesignsKineticRoute: DesignsKineticRoute,
   DesignsNestRoute: DesignsNestRoute,
   DesignsPosterRoute: DesignsPosterRoute,
+  DesignsWrapsRoute: DesignsWrapsRoute,
   DesignsZineRoute: DesignsZineRoute,
   DesignsIndexRoute: DesignsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

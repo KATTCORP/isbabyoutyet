@@ -61,7 +61,7 @@ export const photos = {
     src: "/placeholder/gloves-up.jpg",
     width: 1600,
   },
-  /** Landscape: woman in black top and red shorts doing floor exercise. */
+  /** Landscape: woman in black top and red shorts kicking a heavy bag (a man holds it, partly in frame). */
   floorWork: {
     alt: m.photo_alt_floor_work,
     height: 1048,
@@ -89,6 +89,34 @@ export const photos = {
     src: "/placeholder/gloves-detail.jpg",
     width: 1600,
   },
-  /** Landscape, very dark: two fighters in a lit ring, lots of black space on the right. */
+  /** Landscape, very dark: two MALE fighters in a lit ring. Avoid on mum-facing designs. */
   ring: { alt: m.photo_alt_ring, height: 1067, src: "/placeholder/ring.jpg", width: 1600 },
+  /** Landscape, bright living room: a mum on her back lifting her laughing child on her feet. Strength as play. */
+  liftPlay: {
+    alt: m.photo_alt_lift_play,
+    height: 900,
+    src: "/placeholder/lift-play.jpg",
+    width: 1600,
+  },
+  /** Portrait, daylight: three laughing women in gym clothes high-fiving. Community. */
+  highFive: {
+    alt: m.photo_alt_high_five,
+    height: 2400,
+    src: "/placeholder/high-five.jpg",
+    width: 1600,
+  },
+  /** Landscape, very light and airy: a smiling mum forehead to forehead with her baby. */
+  babyBright: {
+    alt: m.photo_alt_baby_bright,
+    height: 1067,
+    src: "/placeholder/baby-bright.jpg",
+    width: 1600,
+  },
+  /** Portrait, warm and moody: a laughing baby on a smiling mum's shoulder. */
+  babyLaugh: {
+    alt: m.photo_alt_baby_laugh,
+    height: 2400,
+    src: "/placeholder/baby-laugh.jpg",
+    width: 1600,
+  },
 } as const satisfies Record<string, Photo>;

@@ -1,125 +1,103 @@
 import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
-import type { ComponentType } from "react";
 
 import {
+  BloomArchMark,
   BloomArrow,
   BloomExternal,
-  BloomFeet,
-  BloomFlower,
-  BloomGlove,
-  BloomHeart,
-  BloomLeaf,
-  BloomPin,
   BloomPlus,
-  BloomSprig,
-  BloomWave,
 } from "@/components/designs/bloom/bloom-ornaments";
-import { BloomPhoto, SectionIntro } from "@/components/designs/bloom/bloom-ui";
+import { BloomArch } from "@/components/designs/bloom/bloom-ui";
 import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
-import type { Photo } from "@/lib/placeholder-photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
 const MAILTO = `mailto:${CONTACT_EMAIL}`;
 
+/** The page's column: wide enough for display type, with phone-safe gutters. */
+const COLUMN = "mx-auto max-w-[84rem] px-5 sm:px-8";
+
 type Pillar = {
   readonly body: () => string;
-  readonly icon: ComponentType<{ readonly className: string }>;
   readonly title: () => string;
 };
 
 const pillars = [
-  { body: m.pillar_technique_body, icon: BloomGlove, title: m.pillar_technique },
-  { body: m.pillar_strength_body, icon: BloomFlower, title: m.pillar_strength },
-  { body: m.pillar_cardio_body, icon: BloomHeart, title: m.pillar_cardio },
-  { body: m.pillar_mobility_body, icon: BloomLeaf, title: m.pillar_mobility },
+  { body: m.pillar_technique_body, title: m.pillar_technique },
+  { body: m.pillar_strength_body, title: m.pillar_strength },
+  { body: m.pillar_cardio_body, title: m.pillar_cardio },
+  { body: m.pillar_mobility_body, title: m.pillar_mobility },
 ] as const satisfies ReadonlyArray<Pillar>;
 
-const pillarWashes = [
-  "bg-(--bloom-blush)",
-  "bg-(--bloom-apricot-soft)",
-  "bg-(--bloom-plum-soft)",
-  "bg-(--bloom-oat)",
-] as const;
-
+/** The strength spread: a plum field behind a doorway, gloves on, four numbered parts. */
 export function BloomTraining() {
   return (
-    <section className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8 sm:py-24" id="training">
-      <div className="grid gap-16 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-16">
-        <SectionIntro eyebrow={m.design_bloom_training_eyebrow()} title={m.training_title()}>
-          <p className="mt-6 text-lg leading-relaxed">{m.training_body()}</p>
-          <p className="bloom-italic mt-7 border-l-2 border-(--bloom-blush-deep) pl-5 text-xl leading-relaxed text-(--bloom-plum) sm:text-[1.4rem]">
-            {m.training_goal()}
-          </p>
-        </SectionIntro>
-        <div className="relative mx-auto w-full max-w-sm">
-          <span
-            aria-hidden="true"
-            className="bloom-blob bloom-blob--b absolute -inset-6 bg-(--bloom-plum-soft)"
-          />
-          <BloomPhoto
-            className="bloom-arch bloom-ringed relative aspect-[3/4]"
-            eager={false}
-            photo={photos.kickBag}
-          />
-          <BloomPhoto
-            className="bloom-round absolute -right-4 -bottom-6 size-32 border-[6px] border-(--bloom-paper) sm:-right-10 sm:size-40"
-            eager={false}
-            photo={photos.glovesDetail}
-          />
+    <section className="scroll-mt-4 pt-6" id="training">
+      <div className="bloom-dome bloom-field--plum">
+        <div className={`bloom-dome__inner pb-20 lg:pb-28 ${COLUMN}`}>
+          <div className="lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8">
+            <div className="lg:col-span-6">
+              <h2 className="bloom-display bloom-title text-center lg:text-left">
+                {m.training_title()}
+              </h2>
+              <p className="mt-8 max-w-[35rem] text-lg leading-relaxed lg:text-xl">
+                {m.training_body()}
+              </p>
+              <p className="bloom-italic mt-8 max-w-[35rem] text-[1.45rem] leading-[1.25] text-(--bloom-apricot) sm:text-[1.9rem]">
+                {m.training_goal()}
+              </p>
+            </div>
+            <div className="relative mx-auto mt-14 w-full max-w-[32rem] pb-10 pl-6 lg:col-span-5 lg:col-start-8 lg:mt-0 lg:pl-10">
+              <div className="bloom-echo [--arch-aspect:0.86] [--echo:var(--bloom-terracotta)]">
+                <BloomArch className="[--focus:27%_50%]" eager={false} photo={photos.padKick} />
+              </div>
+              <BloomArch
+                className="bloom-arch--rim absolute bottom-0 left-0 w-[40%] [--arch-aspect:0.74] [--rim:var(--bloom-plum)] [--focus:72%_40%]"
+                eager={false}
+                photo={photos.glovesUp}
+              />
+            </div>
+          </div>
+
+          <h3 className="bloom-italic mt-20 text-[2rem] leading-tight text-(--bloom-apricot) sm:text-[2.5rem] lg:mt-28">
+            {m.design_bloom_pillars_title()}
+          </h3>
+          <ol className="bloom-pillars mt-6 grid gap-x-8 lg:grid-cols-4">
+            {pillars.map((pillar) => (
+              <li className="bloom-pillar" key={pillar.title()}>
+                <h4 className="bloom-display text-[2.1rem] sm:text-[2.4rem]">{pillar.title()}</h4>
+                <p className="mt-2 text-lg leading-relaxed">{pillar.body()}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
-
-      <h3 className="bloom-serif mt-20 text-3xl text-(--bloom-plum) sm:text-4xl">
-        {m.design_bloom_pillars_title()}
-      </h3>
-      <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {pillars.map((pillar, index) => (
-          <li
-            className={`rounded-[2rem] px-6 pt-6 pb-7 ${pillarWashes[index % pillarWashes.length]}`}
-            key={pillar.title()}
-          >
-            <span className="grid size-14 place-items-center rounded-full bg-(--bloom-card) text-(--bloom-terracotta)">
-              <pillar.icon className="size-8" />
-            </span>
-            <h4 className="bloom-serif mt-5 text-2xl text-(--bloom-plum)">{pillar.title()}</h4>
-            <p className="mt-2 leading-relaxed">{pillar.body()}</p>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
 
 export function BloomBabies() {
   return (
-    <section>
-      <BloomWave fill="var(--bloom-apricot-soft)" flip={false} />
-      <div className="bg-(--bloom-apricot-soft) py-16 sm:py-20">
-        <div className="mx-auto grid max-w-6xl gap-14 px-5 sm:px-8 md:grid-cols-[0.9fr_1.1fr] md:items-center">
-          <div className="relative mx-auto w-full max-w-[19rem] sm:max-w-sm">
-            <span aria-hidden="true" className="bloom-blob absolute -inset-5 bg-(--bloom-blush)" />
-            <BloomPhoto
-              className="bloom-pebble relative aspect-square"
-              eager={false}
-              photo={photos.babyFeet}
-            />
-            <span className="absolute -top-3 -right-2 grid size-20 rotate-6 place-items-center rounded-full bg-(--bloom-card) text-(--bloom-terracotta) shadow-[0_14px_30px_-20px_rgb(90_39_71/0.6)]">
-              <BloomFeet className="size-11" />
-            </span>
+    <section className="bloom-field--apricot">
+      <div
+        className={`py-20 lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8 lg:py-28 ${COLUMN}`}
+      >
+        <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1">
+          <h2 className="bloom-display bloom-title text-(--bloom-plum)">{m.babies_title()}</h2>
+          <p className="mt-7 max-w-[35rem] text-lg leading-relaxed lg:text-xl">{m.babies_body()}</p>
+        </div>
+        <div className="relative mt-12 max-w-[34rem] pr-6 pb-12 lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:mt-0 lg:max-w-none lg:pr-12 lg:pb-16">
+          <div className="bloom-echo [--arch-aspect:1.12] [--echo:var(--bloom-terracotta)]">
+            <BloomArch className="[--focus:58%_50%]" eager={false} photo={photos.liftPlay} />
           </div>
-          <div>
-            <p className="bloom-eyebrow">{m.design_bloom_babies_eyebrow()}</p>
-            <h2 className="bloom-serif mt-4 text-balance text-[clamp(2.25rem,7vw,3.75rem)] leading-[1.05] text-(--bloom-plum)">
-              {m.babies_title()}
-            </h2>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed">{m.babies_body()}</p>
-          </div>
+          <BloomArch
+            className="bloom-arch--rim absolute right-0 bottom-0 w-[36%] [--arch-aspect:0.7] [--rim:var(--bloom-apricot)] [--focus:50%_62%]"
+            eager={false}
+            photo={photos.babyHold}
+          />
         </div>
       </div>
-      <BloomWave fill="var(--bloom-apricot-soft)" flip />
     </section>
   );
 }
@@ -135,105 +113,82 @@ type BringAndVenueProps = {
   readonly venue: CourseVenue;
 };
 
+/** Before you come: a tall list beside a tall arch, then where to find us. */
 export function BloomBringAndVenue(props: BringAndVenueProps) {
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-5 py-20 sm:px-8 sm:py-24 md:grid-cols-2 md:gap-8">
-      <section className="relative overflow-hidden rounded-[2.5rem] bg-(--bloom-oat) px-7 py-9 sm:px-10 sm:py-11">
-        <BloomSprig className="absolute -right-2 -bottom-6 h-56 w-20 rotate-12 text-(--bloom-sage)/70" />
-        <h2 className="bloom-serif text-[2rem] leading-tight text-(--bloom-plum) sm:text-[2.5rem]">
-          {m.bring_title()}
-        </h2>
-        <p className="mt-3 text-lg leading-relaxed">{m.bring_intro()}</p>
-        <ul className="mt-6 grid gap-3 pr-10">
+    <div className={`py-20 lg:grid lg:grid-cols-12 lg:gap-x-8 lg:py-28 ${COLUMN}`}>
+      <section className="lg:col-span-7 lg:col-start-6 lg:row-start-1">
+        <h2 className="bloom-display bloom-title text-(--bloom-plum)">{m.bring_title()}</h2>
+        <p className="mt-6 max-w-[35rem] text-lg leading-relaxed lg:text-xl">{m.bring_intro()}</p>
+        <ul className="bloom-lines mt-8">
           {bringItems.map((item) => (
-            <li className="flex items-start gap-3 text-lg leading-snug" key={item()}>
-              <BloomLeaf className="mt-0.5 size-6 shrink-0 text-(--bloom-sage)" />
-              <span>{item()}</span>
+            <li
+              className="bloom-display py-4 text-[1.7rem] leading-[1.1] text-(--bloom-plum) sm:py-5 sm:text-[2.25rem]"
+              key={item()}
+            >
+              {item()}
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="bloom-card overflow-hidden rounded-[2.5rem]">
-        <BloomPhoto
-          className="aspect-[16/8] overflow-hidden"
-          eager={false}
-          photo={photos.padKick}
-        />
-        <div className="px-7 pt-8 pb-9 sm:px-10">
-          <h2 className="bloom-serif text-[2rem] leading-tight text-(--bloom-plum) sm:text-[2.5rem]">
-            {m.venue_title()}
-          </h2>
-          <p className="mt-3 text-lg leading-relaxed">{m.venue_body()}</p>
-          <a
-            aria-label={m.design_bloom_open_map_venue({
-              address: props.venue.address,
-              venue: props.venue.name,
-            })}
-            className="mt-6 flex items-center gap-4 rounded-3xl bg-(--bloom-blush) px-5 py-4 transition-colors hover:bg-(--bloom-blush-deep)"
-            href={googleMapsUrl(props.venue)}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-(--bloom-card) text-(--bloom-terracotta)">
-              <BloomPin className="size-6" />
-            </span>
-            <address className="flex-1 not-italic">
-              <span className="font-bold">{props.venue.name}</span>
-              <br />
+      <div className="bloom-echo mt-14 w-[78%] max-w-[24rem] [--arch-aspect:0.66] [--echo:var(--bloom-blush)] lg:sticky lg:top-10 lg:col-span-4 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:w-full lg:max-w-none lg:self-start">
+        <BloomArch className="[--focus:62%_50%]" eager={false} photo={photos.glovesDetail} />
+      </div>
+
+      <section className="mt-20 lg:col-span-7 lg:col-start-6 lg:row-start-2 lg:mt-24">
+        <h2 className="bloom-display bloom-title--sm text-(--bloom-plum)">{m.venue_title()}</h2>
+        <p className="mt-5 max-w-[35rem] text-lg leading-relaxed lg:text-xl">{m.venue_body()}</p>
+        <a
+          aria-label={m.design_bloom_open_map_venue({
+            address: props.venue.address,
+            venue: props.venue.name,
+          })}
+          className="bloom-field--oat group mt-8 flex max-w-[35rem] items-center justify-between gap-4 rounded-[1.75rem] px-6 py-5 sm:px-8 sm:py-6"
+          href={googleMapsUrl(props.venue)}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <address className="text-lg leading-snug not-italic">
+            <span className="font-extrabold">{props.venue.name}</span>
+            <br />
+            <span className="bloom-display text-[2rem] leading-[1.1] text-(--bloom-plum) sm:text-[2.4rem]">
               {props.venue.address}
-              <br />
-              {props.venue.city}
-            </address>
-            <span className="flex items-center gap-1 text-sm font-bold text-(--bloom-plum)">
-              <span className="hidden sm:inline">{m.design_bloom_open_map()}</span>
-              <BloomExternal className="size-5" />
             </span>
-          </a>
-        </div>
+            <br />
+            {props.venue.city}
+            <span className="bloom-link mt-2 block">{m.design_bloom_open_map()}</span>
+          </address>
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-(--bloom-plum) text-(--bloom-cream) transition-colors group-hover:bg-(--bloom-terracotta) motion-reduce:transition-none">
+            <BloomExternal className="size-7" />
+          </span>
+        </a>
       </section>
     </div>
   );
 }
 
-const communityPhotos = [
-  { frame: "bloom-arch aspect-[3/4]", photo: photos.glovesUp },
-  { frame: "bloom-round aspect-square", photo: photos.blueGloves },
-  { frame: "bloom-pebble aspect-[3/4]", photo: photos.bagWall },
-] as const satisfies ReadonlyArray<{ readonly frame: string; readonly photo: Photo }>;
-
 export function BloomCommunity() {
   return (
-    <section>
-      <BloomWave fill="var(--bloom-plum)" flip={false} />
-      <div className="bg-(--bloom-plum) py-16 text-[#fbf1ec] sm:py-20">
-        <div className="mx-auto grid max-w-6xl gap-14 px-5 sm:px-8 md:grid-cols-2 md:items-center">
-          <div>
-            <p className="bloom-eyebrow text-(--bloom-apricot)">{m.contact_instagram_label()}</p>
-            <h2 className="bloom-serif mt-4 text-balance text-[clamp(2.25rem,7vw,3.5rem)] leading-[1.05]">
-              {m.community_title()}
-            </h2>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#f3e3e6]">
-              {m.community_body()}
-            </p>
-            <a
-              className="bloom-button mt-9 bg-(--bloom-apricot) text-lg text-(--bloom-plum) hover:bg-(--bloom-apricot-soft)"
-              href={INSTAGRAM_URL}
-            >
-              <BloomHeart className="size-5" />
-              {m.design_bloom_handle({ handle: INSTAGRAM_HANDLE })}
-            </a>
-          </div>
-          <ul className="grid grid-cols-3 items-end gap-3 sm:gap-5">
-            {communityPhotos.map((item, index) => (
-              <li className={index === 1 ? "pb-10" : ""} key={item.photo.src}>
-                <BloomPhoto className={item.frame} eager={false} photo={item.photo} />
-              </li>
-            ))}
-          </ul>
+    <section className="bloom-field--blush">
+      <div
+        className={`py-20 lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8 lg:py-28 ${COLUMN}`}
+      >
+        <div className="lg:col-span-7">
+          <h2 className="bloom-display bloom-title text-(--bloom-plum)">{m.community_title()}</h2>
+          <p className="mt-7 max-w-[35rem] text-lg leading-relaxed lg:text-xl">
+            {m.community_body()}
+          </p>
+          <a className="bloom-button bloom-button--plum mt-9" href={INSTAGRAM_URL}>
+            <span className="sr-only">{m.contact_instagram_label()}</span>
+            {m.design_bloom_handle({ handle: INSTAGRAM_HANDLE })}
+            <BloomArrow className="size-5" />
+          </a>
+        </div>
+        <div className="bloom-echo mt-14 ml-auto w-[78%] max-w-[24rem] [--arch-aspect:0.68] [--echo:var(--bloom-terracotta)] lg:col-span-4 lg:col-start-9 lg:mt-0 lg:w-full lg:max-w-none">
+          <BloomArch className="[--focus:55%_50%]" eager={false} photo={photos.highFive} />
         </div>
       </div>
-      <BloomWave fill="var(--bloom-plum)" flip />
     </section>
   );
 }
@@ -241,26 +196,18 @@ export function BloomCommunity() {
 export function BloomAbout() {
   return (
     <section
-      className="mx-auto grid max-w-6xl scroll-mt-6 gap-16 px-5 py-20 sm:px-8 sm:py-24 md:grid-cols-[0.85fr_1.15fr] md:items-center md:gap-20"
+      className={`scroll-mt-4 py-20 lg:grid lg:grid-cols-12 lg:items-center lg:gap-x-8 lg:py-28 ${COLUMN}`}
       id="about"
     >
-      <div className="relative mx-auto w-full max-w-[19rem] sm:max-w-sm">
-        <span
-          aria-hidden="true"
-          className="bloom-blob absolute -inset-x-6 top-12 -bottom-6 bg-(--bloom-blush)"
-        />
-        <BloomSprig className="bloom-sway absolute -top-6 -right-8 h-40 w-14 text-(--bloom-sage)" />
-        <BloomPhoto
-          className="bloom-arch bloom-ringed relative aspect-[4/5]"
-          eager={false}
-          photo={photos.blueGloves}
-        />
+      <div className="bloom-echo w-[78%] max-w-[24rem] [--arch-aspect:0.76] [--echo:var(--bloom-apricot)] lg:col-span-4 lg:w-full lg:max-w-none">
+        <BloomArch className="[--focus:50%_30%]" eager={false} photo={photos.blueGloves} />
       </div>
-      <div>
-        <SectionIntro eyebrow={m.design_bloom_about_eyebrow()} title={m.about_title()}>
-          <p className="mt-6 text-lg leading-relaxed">{m.about_body()}</p>
-        </SectionIntro>
-        <p className="bloom-serif bloom-italic mt-7 text-3xl text-(--bloom-terracotta)">
+      <div className="mt-14 lg:col-span-7 lg:col-start-6 lg:mt-0">
+        <h2 className="bloom-display bloom-title text-(--bloom-plum)">
+          <em>{m.about_title()}</em>
+        </h2>
+        <p className="mt-7 max-w-[36rem] text-lg leading-relaxed lg:text-xl">{m.about_body()}</p>
+        <p className="bloom-italic mt-7 text-[2.25rem] leading-none text-(--bloom-terracotta)">
           {m.design_bloom_signature()}
         </p>
         <p className="mt-5 text-sm text-(--bloom-muted)">{m.about_placeholder_note()}</p>
@@ -271,27 +218,16 @@ export function BloomAbout() {
 
 export function BloomPersonalTraining() {
   return (
-    <section className="mx-auto max-w-6xl px-5 sm:px-8">
-      <div className="relative isolate overflow-hidden rounded-[2.5rem] bg-(--bloom-apricot-soft) px-7 py-10 sm:px-12 sm:py-12">
-        <span
-          aria-hidden="true"
-          className="bloom-blob absolute -top-20 -right-16 -z-10 size-64 bg-(--bloom-apricot)/60"
-        />
-        <div className="grid gap-7 md:grid-cols-[auto_1fr_auto] md:items-center md:gap-10">
-          <span className="grid size-16 place-items-center rounded-full bg-(--bloom-card) text-(--bloom-terracotta)">
-            <BloomGlove className="size-9" />
-          </span>
-          <div>
-            <h2 className="bloom-serif text-[2rem] leading-tight text-(--bloom-plum) sm:text-[2.5rem]">
-              {m.pt_title()}
-            </h2>
-            <p className="mt-2 max-w-xl text-lg leading-relaxed">{m.pt_body()}</p>
-          </div>
-          <a className="bloom-button bloom-button--plum justify-self-start text-lg" href={MAILTO}>
-            {m.pt_cta()}
-            <BloomArrow className="size-5" />
-          </a>
+    <section className={COLUMN}>
+      <div className="bloom-field--terracotta rounded-[2rem] px-7 py-10 sm:px-12 sm:py-14 lg:flex lg:items-end lg:justify-between lg:gap-12">
+        <div>
+          <h2 className="bloom-display bloom-title--sm">{m.pt_title()}</h2>
+          <p className="mt-4 max-w-[35rem] text-lg leading-relaxed lg:text-xl">{m.pt_body()}</p>
         </div>
+        <a className="bloom-button bloom-button--cream mt-8 shrink-0 lg:mt-0" href={MAILTO}>
+          {m.pt_cta()}
+          <BloomArrow className="size-5" />
+        </a>
       </div>
     </section>
   );
@@ -315,30 +251,28 @@ const faqs = [
 export function BloomFaq() {
   return (
     <section
-      className="mx-auto grid max-w-6xl scroll-mt-6 gap-12 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16"
+      className={`scroll-mt-4 py-20 lg:grid lg:grid-cols-12 lg:gap-x-8 lg:py-28 ${COLUMN}`}
       id="faq"
     >
-      <div className="lg:sticky lg:top-10 lg:self-start">
-        <SectionIntro eyebrow={m.design_bloom_faq_eyebrow()} title={m.faq_title()}>
-          <p className="mt-5 text-lg leading-relaxed">{m.design_bloom_faq_more()}</p>
-        </SectionIntro>
-        <a className="bloom-link mt-5 inline-block text-lg" href={MAILTO}>
+      <div className="lg:sticky lg:top-10 lg:col-span-5 lg:self-start">
+        <h2 className="bloom-display bloom-title text-(--bloom-plum)">{m.faq_title()}</h2>
+        <p className="mt-6 max-w-[26rem] text-lg leading-relaxed lg:text-xl">
+          {m.design_bloom_faq_more()}
+        </p>
+        <a className="bloom-link mt-3 inline-flex min-h-11 items-center text-lg" href={MAILTO}>
           {CONTACT_EMAIL}
         </a>
       </div>
-      <div className="grid gap-3">
+      <div className="mt-10 lg:col-span-7 lg:mt-3">
         {faqs.map((faq) => (
-          <details
-            className="bloom-faq rounded-[1.75rem] bg-(--bloom-oat) transition-colors"
-            key={faq.question()}
-          >
-            <summary className="flex min-h-16 items-center justify-between gap-4 rounded-[1.75rem] px-6 py-4 text-lg leading-snug font-bold hover:text-(--bloom-plum)">
+          <details className="bloom-faq" key={faq.question()}>
+            <summary>
               <span>{faq.question()}</span>
-              <span className="bloom-faq__icon grid size-9 shrink-0 place-items-center rounded-full bg-(--bloom-card) text-(--bloom-plum)">
+              <span className="bloom-faq__icon">
                 <BloomPlus className="size-5" />
               </span>
             </summary>
-            <p className="px-6 pb-6 text-lg leading-relaxed">{faq.answer()}</p>
+            <p className="max-w-[38rem] pr-4 pb-7 text-lg leading-relaxed">{faq.answer()}</p>
           </details>
         ))}
       </div>
@@ -357,21 +291,12 @@ const terms = [
 
 export function BloomTerms() {
   return (
-    <section className="mx-auto max-w-6xl px-5 sm:px-8">
-      <div className="rounded-[2.5rem] border border-(--bloom-plum)/15 px-7 py-10 sm:px-12 sm:py-12">
-        <p className="bloom-eyebrow">{m.design_bloom_small_print()}</p>
-        <h2 className="bloom-serif mt-3 text-[2rem] text-(--bloom-plum) sm:text-[2.5rem]">
-          {m.terms_title()}
-        </h2>
-        <ol className="mt-8 grid gap-x-12 gap-y-6 md:grid-cols-2">
-          {terms.map((term, index) => (
-            <li className="flex gap-4 leading-relaxed" key={term()}>
-              <span
-                aria-hidden="true"
-                className="bloom-serif grid size-9 shrink-0 place-items-center rounded-full bg-(--bloom-blush) text-lg text-(--bloom-plum)"
-              >
-                {index + 1}
-              </span>
+    <section className="bloom-field--oat">
+      <div className={`py-16 lg:py-20 ${COLUMN}`}>
+        <h2 className="bloom-display bloom-title--sm text-(--bloom-plum)">{m.terms_title()}</h2>
+        <ol className="bloom-terms mt-9 grid gap-x-12 gap-y-6 md:grid-cols-2">
+          {terms.map((term) => (
+            <li className="leading-relaxed" key={term()}>
               <span>{term()}</span>
             </li>
           ))}
@@ -381,65 +306,64 @@ export function BloomTerms() {
   );
 }
 
+/** The last doorway: one more plum field, the question asked out loud. */
 export function BloomContact() {
   return (
-    <section
-      className="mx-auto max-w-4xl scroll-mt-6 px-5 pt-24 pb-24 text-center sm:px-8"
-      id="contact"
-    >
-      <BloomHeart className="mx-auto size-10 text-(--bloom-terracotta)" />
-      <p className="bloom-eyebrow mt-5 justify-center">{m.design_bloom_contact_eyebrow()}</p>
-      <h2 className="bloom-serif mt-4 text-balance text-[clamp(2.4rem,8vw,4.25rem)] leading-[1.04] text-(--bloom-plum)">
-        {m.contact_title()}
-      </h2>
-      <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed sm:text-xl">{m.contact_body()}</p>
-      <ul className="mt-10 flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center">
-        <li>
-          <a className="bloom-button bloom-button--plum w-full text-lg sm:w-auto" href={MAILTO}>
-            <span className="sr-only">{m.contact_email_label()}</span>
-            {CONTACT_EMAIL}
-          </a>
-        </li>
-        <li>
-          <a
-            className="bloom-button bloom-button--soft w-full text-lg sm:w-auto"
-            href={INSTAGRAM_URL}
-          >
-            <span className="sr-only">{m.contact_instagram_label()}</span>
-            {m.design_bloom_handle({ handle: INSTAGRAM_HANDLE })}
-          </a>
-        </li>
-      </ul>
+    <section className="bloom-field--oat scroll-mt-4" id="contact">
+      <div className="bloom-dome bloom-field--plum">
+        <div className={`bloom-dome__inner pb-20 text-center lg:pb-24 ${COLUMN}`}>
+          <h2 className="bloom-display mx-auto max-w-[12ch] text-[clamp(3.25rem,14vw,8.5rem)] text-balance">
+            <em>{m.contact_title()}</em>
+          </h2>
+          <p className="mx-auto mt-7 max-w-[30rem] text-lg leading-relaxed lg:text-xl">
+            {m.contact_body()}
+          </p>
+          <ul className="mt-9 flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center">
+            <li>
+              <a className="bloom-button bloom-button--apricot w-full sm:w-auto" href={MAILTO}>
+                <span className="sr-only">{m.contact_email_label()}</span>
+                {CONTACT_EMAIL}
+              </a>
+            </li>
+            <li>
+              <a
+                className="bloom-button bloom-button--outline w-full sm:w-auto"
+                href={INSTAGRAM_URL}
+              >
+                <span className="sr-only">{m.contact_instagram_label()}</span>
+                {m.design_bloom_handle({ handle: INSTAGRAM_HANDLE })}
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }
 
 export function BloomFooter() {
   return (
-    <footer>
-      <BloomWave fill="var(--bloom-oat)" flip={false} />
-      <div className="bg-(--bloom-oat) pt-10 pb-12">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 sm:px-8 md:grid-cols-[1fr_auto] md:items-end">
-          <div>
-            <p className="flex items-center gap-3">
-              <BloomFlower className="size-10 text-(--bloom-terracotta)" />
-              <span className="bloom-serif text-4xl text-(--bloom-plum) sm:text-5xl">
-                {m.app_name()}
-              </span>
-            </p>
-            <p className="bloom-italic mt-3 text-xl text-(--bloom-plum)">
-              {m.design_bloom_footer_tagline()}
-            </p>
-          </div>
-          <div className="space-y-1.5 text-sm text-(--bloom-muted) md:text-right">
-            <p>{m.footer_made_with()}</p>
-            <p>{m.placeholder_photos_note()}</p>
-            <p>
-              <Link className="bloom-link inline-block py-2" to="/designs">
-                {m.design_bloom_back()}
-              </Link>
-            </p>
-          </div>
+    <footer className="bloom-field--plum">
+      <div
+        className={`grid gap-8 border-t-[1.5px] border-(--bloom-cream)/25 pt-10 pb-12 md:grid-cols-[1fr_auto] md:items-end ${COLUMN}`}
+      >
+        <div>
+          <p className="flex items-center gap-3">
+            <BloomArchMark className="h-9 w-6 shrink-0 text-(--bloom-apricot) sm:h-12 sm:w-8" />
+            <span className="bloom-display text-[2.5rem] sm:text-6xl">{m.app_name()}</span>
+          </p>
+          <p className="bloom-italic mt-4 text-2xl text-(--bloom-apricot)">
+            {m.design_bloom_footer_tagline()}
+          </p>
+        </div>
+        <div className="space-y-1.5 md:text-right">
+          <p>{m.footer_made_with()}</p>
+          <p>{m.placeholder_photos_note()}</p>
+          <p>
+            <Link className="bloom-link inline-flex min-h-11 items-center" to="/designs">
+              {m.design_bloom_back()}
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

@@ -1,6 +1,13 @@
 import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 
-import { focusRing, Kicker, PosterPhoto } from "@/components/designs/poster/poster-ui";
+import {
+  Bunting,
+  focusRing,
+  Kicker,
+  PosterPhoto,
+  Ribbon,
+  Star,
+} from "@/components/designs/poster/poster-ui";
 import { courseKindLabel } from "@/lib/course-format";
 import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
@@ -10,10 +17,11 @@ import { m } from "@/paraglide/messages";
 type Message = () => string;
 
 const tickerItems = [
-  m.tagline_show_them,
+  m.design_poster_babies_welcome,
   () => courseKindLabel("mammatraning"),
-  m.hero_kicker,
+  m.design_poster_promise_beginners,
   () => courseKindLabel("tjejtraning"),
+  m.hero_kicker,
 ] as const satisfies ReadonlyArray<Message>;
 
 const pillars = [
@@ -33,7 +41,10 @@ const bringItems = [
 const faqs = [
   { answer: m.faq_experience_a, question: m.faq_experience_q },
   { answer: m.faq_postpartum_a, question: m.faq_postpartum_q },
+  { answer: m.faq_all_sessions_a, question: m.faq_all_sessions_q },
   { answer: m.faq_missed_a, question: m.faq_missed_q },
+  { answer: m.faq_gloves_a, question: m.faq_gloves_q },
+  { answer: m.faq_tjej_intensity_a, question: m.faq_tjej_intensity_q },
   { answer: m.faq_receipt_a, question: m.faq_receipt_q },
 ] as const satisfies ReadonlyArray<{ answer: Message; question: Message }>;
 
@@ -46,23 +57,16 @@ const terms = [
   m.terms_risk,
 ] as const satisfies ReadonlyArray<Message>;
 
-const sectionTitle = "font-display leading-[0.85] uppercase";
+const sectionTitle = "font-display leading-[0.86] uppercase";
 
-/** The tagline as a slanted banner, then a ticker tape of what's on the bill. */
+/** A ticker tape of what's on the bill, then the tagline on a gold ticket-roll band. */
 export function TaglineBand() {
   return (
     <div className="relative z-10">
-      <div className="-mx-4 -rotate-2 bg-(--p-red) px-8 py-6 shadow-[0_10px_0_var(--p-ink-2)] sm:py-8">
-        <div className="mx-auto max-w-6xl sm:flex sm:items-end sm:gap-8">
-          <p className="font-display text-[clamp(2.8rem,12vw,6.5rem)] leading-[0.85] text-(--p-bone) uppercase">
-            <span className="poster-print-ink">{m.tagline_show_them()}</span>
-          </p>
-          <p className="mt-3 max-w-md text-lg font-semibold text-(--p-bone) sm:mt-0 sm:pb-2">
-            {m.tagline_body()}
-          </p>
-        </div>
-      </div>
-      <div aria-hidden="true" className="mt-8 overflow-hidden bg-(--p-gold) py-3 text-(--p-ink)">
+      <div
+        aria-hidden="true"
+        className="overflow-hidden bg-(--p-ink) py-2.5 text-(--p-paper) [--p-focus:var(--p-gold)]"
+      >
         <div className="poster-marquee">
           {[0, 1].map((copy) => (
             <ul className="flex flex-none items-center" key={copy}>
@@ -71,266 +75,327 @@ export function TaglineBand() {
                   <span className="px-6 font-display text-2xl whitespace-nowrap uppercase">
                     {item()}
                   </span>
-                  <span className="poster-star inline-block size-4 bg-(--p-red) poster-star-still" />
+                  <Star className="size-4 bg-(--p-gold)" />
                 </li>
               ))}
             </ul>
           ))}
         </div>
       </div>
+      <div className="poster-scallop-b poster-grain bg-(--p-gold) [--edge:var(--p-gold)]">
+        <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-8 px-4 py-12 sm:px-6 sm:py-16 md:grid-cols-[1.25fr_1fr]">
+          <div>
+            <p
+              className={`poster-print -rotate-2 text-[clamp(3rem,13.5vw,6.75rem)] text-balance [--print:var(--p-card)] ${sectionTitle}`}
+            >
+              {m.tagline_show_them()}
+            </p>
+            <p className="mt-7 max-w-md text-xl leading-snug font-semibold sm:mt-9 sm:text-2xl">
+              {m.tagline_body()}
+            </p>
+          </div>
+          <PosterPhoto
+            className="poster-frame mx-auto aspect-video w-full max-w-md rotate-2 [--frame-shadow:var(--p-ink)]"
+            eager={false}
+            imgClassName="object-[60%_40%]"
+            lift={1.1}
+            photo={photos.liftPlay}
+            tone="sun"
+          />
+        </div>
+      </div>
     </div>
   );
 }
 
-/** The training as a tale of the tape: four rounds, one per pillar. */
+/** The training as a programme of four rounds, one per pillar. */
 export function TrainingRounds() {
   return (
     <section
       aria-labelledby="training-title"
-      className="relative isolate scroll-mt-28 overflow-hidden bg-(--p-paper) py-20 text-(--p-ink) sm:py-28"
+      className="relative isolate scroll-mt-16 overflow-hidden py-20 sm:py-28"
       id="training"
     >
-      <div
-        aria-hidden="true"
-        className="poster-halftone -z-10 [--dot-at:0%_0%] [--dot-opacity:0.25] [--dot:var(--p-ink)]"
-      />
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
+      <div aria-hidden="true" className="poster-dots -z-10 [--dot-at:0%_0%]" />
+      <div className="mx-auto grid max-w-6xl gap-x-16 gap-y-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
         <div>
-          <Kicker className="text-(--p-red-deep)">{m.design_poster_tale_of_the_tape()}</Kicker>
+          <Ribbon className="bg-(--p-tomato) text-(--p-card)">
+            {m.design_poster_tale_of_the_tape()}
+          </Ribbon>
           <h2
-            className={`mt-3 text-[clamp(3.2rem,15vw,7.5rem)] ${sectionTitle}`}
+            className={`poster-print mt-4 text-[clamp(3.4rem,16vw,7.5rem)] ${sectionTitle}`}
             id="training-title"
           >
             {m.training_title()}
           </h2>
-          <p className="mt-6 text-lg">{m.training_body()}</p>
-          <p className="mt-4 border-l-8 border-(--p-red) pl-4 text-lg font-semibold">
+          <p className="poster-copy mt-6">{m.training_body()}</p>
+          <p className="poster-copy mt-5 flex gap-3 font-semibold">
+            <Star className="mt-1 size-5 bg-(--p-tomato)" />
             {m.training_goal()}
           </p>
           <PosterPhoto
-            className="mt-10 aspect-video -rotate-1 border-8 border-(--p-ink) shadow-[10px_10px_0_var(--p-gold)]"
+            className="poster-frame mt-10 aspect-video -rotate-1 [--frame-shadow:var(--p-gold)]"
             eager={false}
+            imgClassName="object-[40%_35%]"
+            lift={1.45}
             photo={photos.padKick}
-            tone="blush"
+            tone="sun"
           />
         </div>
-        <ol className="grid content-start gap-5">
-          {pillars.map((pillar, index) => (
-            <li
-              className="poster-round grid grid-cols-[auto_1fr] border-4 border-(--p-ink) bg-(--p-bone) shadow-[6px_6px_0_var(--p-ink)]"
-              key={pillar.title()}
-            >
-              <p className="grid w-20 place-items-center bg-(--p-ink) px-2 py-4 text-center text-(--p-gold) sm:w-28">
-                <span className="poster-slab text-[0.65rem] leading-tight uppercase sm:text-xs">
-                  {m.design_poster_round({ number: index + 1 })}
-                </span>
-              </p>
-              <div className="p-4 sm:p-5">
-                <h3 className="font-display text-3xl uppercase sm:text-4xl">{pillar.title()}</h3>
-                <p className="mt-1">{pillar.body()}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className="lg:pt-16">
+          <ol className="border-t-[3px] border-(--p-ink)">
+            {pillars.map((pillar, index) => (
+              <li
+                className="grid grid-cols-[4.5rem_1fr] items-center gap-x-4 border-b-2 border-dashed border-(--p-ink)/45 py-4 sm:grid-cols-[6rem_1fr] sm:gap-x-6"
+                key={pillar.title()}
+              >
+                <p className="text-center">
+                  <span className="block text-xs font-bold tracking-[0.16em] text-(--p-tomato-deep) uppercase">
+                    {m.design_poster_round()}
+                  </span>
+                  <span className="poster-slab poster-print block text-6xl leading-none text-(--p-tomato) [--print:var(--p-ink)] sm:text-7xl">
+                    {index + 1}
+                  </span>
+                </p>
+                <div>
+                  <h3 className="font-display text-[2rem] leading-none uppercase sm:text-4xl">
+                    {pillar.title()}
+                  </h3>
+                  <p className="mt-1.5 text-[1.0625rem] leading-snug">{pillar.body()}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );
 }
 
-/** Babies welcome, billed as the special guests of the night. */
+/** Babies welcome, billed as the special guests of the show. */
 export function SpecialGuests() {
   return (
     <section
       aria-labelledby="babies-title"
-      className="relative isolate overflow-hidden bg-(--p-blush) py-20 text-(--p-ink) sm:py-24"
+      className="poster-scallop-t poster-scallop-b poster-grain bg-(--p-blush) [--edge:var(--p-blush)]"
     >
-      <div
-        aria-hidden="true"
-        className="poster-halftone -z-10 [--dot-at:100%_100%] [--dot-opacity:0.35] [--dot:var(--p-red)]"
-      />
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 md:grid-cols-[0.9fr_1.1fr]">
-        <div className="relative mx-auto w-full max-w-sm">
-          <PosterPhoto
-            className="aspect-square rounded-full border-8 border-(--p-ink) shadow-[0_0_0_8px_var(--p-gold)]"
-            eager={false}
-            photo={photos.babyHold}
-            tone="gold"
-          />
-        </div>
-        <div>
-          <Kicker className="inline-block bg-(--p-ink) px-3 py-1 text-(--p-blush)">
-            {m.design_poster_special_guests()}
-          </Kicker>
-          <h2 className={`mt-4 text-[clamp(2.8rem,11vw,6rem)] ${sectionTitle}`} id="babies-title">
-            {m.babies_title()}
-          </h2>
-          <p className="mt-5 max-w-xl text-lg font-medium">{m.babies_body()}</p>
+      <div className="relative isolate overflow-hidden py-20 [--rays-x:22%] [--rays-y:50%] [--rays:var(--p-blush-soft)] max-md:[--rays-x:50%] max-md:[--rays-y:14rem] sm:py-24">
+        <div aria-hidden="true" className="poster-rays -z-10" />
+        <div className="mx-auto grid max-w-6xl items-center gap-x-14 gap-y-10 px-4 sm:px-6 md:grid-cols-[0.8fr_1.2fr]">
+          <div className="relative mx-auto w-full max-w-[19rem] md:max-w-sm">
+            <PosterPhoto
+              className="aspect-square rounded-full border-[10px] border-(--p-card) shadow-[0_0_0_3px_var(--p-ink),10px_10px_0_3px_var(--p-tomato)]"
+              eager={false}
+              imgClassName="object-[50%_5%]"
+              lift={1.5}
+              photo={photos.babyLaugh}
+              tone="sun"
+            />
+            <Star className="absolute top-1 -right-1 size-14 rotate-12 bg-(--p-gold) md:size-16" />
+            <Star className="absolute bottom-4 -left-3 size-8 -rotate-12 bg-(--p-tomato)" />
+          </div>
+          <div>
+            <Ribbon className="bg-(--p-ink) text-(--p-gold)">
+              {m.design_poster_special_guests()}
+            </Ribbon>
+            <h2
+              className={`poster-print mt-4 text-[clamp(3rem,13vw,6.5rem)] [--print:var(--p-card)] ${sectionTitle}`}
+              id="babies-title"
+            >
+              {m.babies_title()}
+            </h2>
+            <p className="poster-copy mt-5 font-medium">{m.babies_body()}</p>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-/** Practicalities as three corner cards: what to bring, the venue, the group chat. */
+/** Practicalities set like the lower half of a bill: three columns between dashed rules. */
 export function FightNightInfo() {
-  const card =
-    "relative flex flex-col border-2 border-(--p-bone)/20 bg-(--p-ink-2) p-6 pt-9 sm:p-8 sm:pt-10";
-  const cardTitle = "mt-2 font-display text-4xl uppercase leading-[0.9]";
+  const column = "flex flex-col py-10 lg:px-9 lg:py-2 lg:first:pl-0 lg:last:pr-0";
+  const columnTitle = "mt-3 font-display text-[2.5rem] leading-[0.9] uppercase";
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-3">
-      <section aria-labelledby="bring-title" className={card}>
-        <div aria-hidden="true" className="poster-stripes absolute inset-x-0 top-0 h-3" />
-        <Kicker className="text-(--p-gold)">{m.design_poster_corner()}</Kicker>
-        <h2 className={cardTitle} id="bring-title">
-          {m.bring_title()}
-        </h2>
-        <p className="mt-4 text-(--p-bone)/90">{m.bring_intro()}</p>
-        <ul className="poster-tick mt-5 grid gap-3">
-          {bringItems.map((item) => (
-            <li className="flex gap-3 font-semibold" key={item()}>
-              {item()}
-            </li>
-          ))}
-        </ul>
-      </section>
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-24">
+      <div className="grid divide-y-2 divide-dashed divide-(--p-ink)/45 lg:grid-cols-3 lg:divide-x-2 lg:divide-y-0">
+        <section aria-labelledby="bring-title" className={column}>
+          <Kicker className="flex items-center gap-2 text-(--p-tomato-deep)">
+            <Star className="size-3 bg-(--p-tomato)" />
+            {m.design_poster_corner()}
+          </Kicker>
+          <h2 className={columnTitle} id="bring-title">
+            {m.bring_title()}
+          </h2>
+          <p className="poster-copy mt-4">{m.bring_intro()}</p>
+          <ul className="poster-ticks mt-5 grid gap-3 text-[1.0625rem] font-semibold">
+            {bringItems.map((item) => (
+              <li key={item()}>{item()}</li>
+            ))}
+          </ul>
+        </section>
 
-      <section aria-labelledby="venue-title" className={card}>
-        <div
-          aria-hidden="true"
-          className="poster-stripes absolute inset-x-0 top-0 h-3 [--stripe-a:var(--p-blush)] [--stripe-b:var(--p-ink)]"
-        />
-        <Kicker className="text-(--p-blush)">{m.design_poster_arena()}</Kicker>
-        <h2 className={cardTitle} id="venue-title">
-          {m.venue_title()}
-        </h2>
-        <p className="mt-4 text-(--p-bone)/90">{m.venue_body()}</p>
-        <a
-          className={`mt-3 self-start font-semibold text-(--p-blush) underline decoration-2 underline-offset-4 hover:text-(--p-bone) ${focusRing}`}
-          href={googleMapsUrl(MALMO_MUAY_THAI)}
-          rel="noopener"
-          target="_blank"
-        >
-          {m.calendar_map_link()}
-        </a>
-        <PosterPhoto
-          className="mt-6 aspect-[3/2] border-4 border-(--p-paper)"
-          eager={false}
-          photo={photos.ring}
-          tone="red"
-        />
-      </section>
+        <section aria-labelledby="venue-title" className={column}>
+          <Kicker className="flex items-center gap-2 text-(--p-tomato-deep)">
+            <Star className="size-3 bg-(--p-tomato)" />
+            {m.design_poster_arena()}
+          </Kicker>
+          <h2 className={columnTitle} id="venue-title">
+            {m.venue_title()}
+          </h2>
+          <p className="poster-copy mt-4">{m.venue_body()}</p>
+          <a
+            className={`mt-6 grid min-h-12 place-items-center self-start rounded-sm border-[3px] border-(--p-ink) bg-(--p-card) px-5 py-2 text-center font-bold shadow-[4px_4px_0_var(--p-gold)] transition-colors hover:bg-(--p-gold) ${focusRing}`}
+            href={googleMapsUrl(MALMO_MUAY_THAI)}
+            rel="noopener"
+            target="_blank"
+          >
+            {m.calendar_map_link()}
+          </a>
+        </section>
 
-      <section aria-labelledby="community-title" className={card}>
-        <div
-          aria-hidden="true"
-          className="poster-stripes absolute inset-x-0 top-0 h-3 [--stripe-a:var(--p-gold)] [--stripe-b:var(--p-ink)]"
-        />
-        <Kicker className="text-(--p-gold)">{m.design_poster_cheer_squad()}</Kicker>
-        <h2 className={cardTitle} id="community-title">
-          {m.community_title()}
-        </h2>
-        <p className="mt-4 text-(--p-bone)/90">{m.community_body()}</p>
-        <a
-          className={`group mt-auto inline-flex flex-col pt-8 ${focusRing}`}
-          href={INSTAGRAM_URL}
-          rel="noreferrer"
-          target="_blank"
-        >
-          <span className="text-xs font-semibold tracking-[0.2em] text-(--p-bone)/75 uppercase">
-            {m.contact_instagram_label()}
-          </span>
-          <span className="poster-handle font-display text-3xl break-all text-(--p-blush) uppercase group-hover:underline">
-            {INSTAGRAM_HANDLE}
-          </span>
-        </a>
-      </section>
+        <section aria-labelledby="community-title" className={column}>
+          <Kicker className="flex items-center gap-2 text-(--p-tomato-deep)">
+            <Star className="size-3 bg-(--p-tomato)" />
+            {m.design_poster_cheer_squad()}
+          </Kicker>
+          <h2 className={columnTitle} id="community-title">
+            {m.community_title()}
+          </h2>
+          <p className="poster-copy mt-4">{m.community_body()}</p>
+          <PosterPhoto
+            className="poster-frame mt-7 mr-3 aspect-[3/2] rotate-1 [--frame-shadow:var(--p-blush)]"
+            eager={false}
+            imgClassName="object-[50%_58%]"
+            lift={1.05}
+            photo={photos.highFive}
+            tone="blush"
+          />
+          <a
+            className={`group mt-7 block self-start py-1 ${focusRing}`}
+            href={INSTAGRAM_URL}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <span className="block text-xs font-bold tracking-[0.16em] text-(--p-muted) uppercase">
+              {m.contact_instagram_label()}
+            </span>
+            <span className="poster-handle block font-display text-4xl leading-none break-all text-(--p-tomato-deep) uppercase group-hover:underline">
+              {INSTAGRAM_HANDLE}
+            </span>
+          </a>
+        </section>
+      </div>
     </div>
   );
 }
 
-/** Sofie as the fighter in the red corner. */
+/** Sofie, introduced from the red corner. */
 export function RedCorner() {
   return (
     <section
       aria-labelledby="about-title"
-      className="relative isolate scroll-mt-28 overflow-hidden bg-(--p-red-deep) py-20 sm:py-28"
+      className="poster-grain relative isolate scroll-mt-16 overflow-hidden bg-(--p-paper-2) py-20 sm:py-28"
       id="about"
     >
       <div
         aria-hidden="true"
-        className="poster-stripes absolute inset-y-0 right-0 -z-10 hidden w-24 opacity-60 [--stripe-a:var(--p-red)] [--stripe-b:transparent] md:block"
+        className="poster-dots -z-10 [--dot-at:0%_0%] [--dot:var(--p-tomato)]"
       />
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 md:grid-cols-[1fr_1.2fr]">
-        <PosterPhoto
-          className="mx-auto aspect-[4/5] w-full max-w-sm -rotate-2 border-[10px] border-(--p-paper) shadow-[12px_12px_0_var(--p-ink)]"
-          eager={false}
-          photo={photos.glovesUp}
-          tone="gold"
-        />
+      <div className="mx-auto grid max-w-6xl items-center gap-x-16 gap-y-12 px-4 sm:px-6 md:grid-cols-[0.85fr_1.15fr]">
+        <div className="relative mx-auto w-full max-w-[17rem] md:max-w-sm">
+          <PosterPhoto
+            className="poster-frame aspect-[4/5] -rotate-2"
+            eager={false}
+            imgClassName="object-[86%_40%]"
+            lift={1.25}
+            photo={photos.glovesUp}
+            tone="blush"
+          />
+          <Star className="absolute -top-7 -right-5 size-16 rotate-12 bg-(--p-gold)" />
+          <Ribbon className="absolute -bottom-4 -left-3 -rotate-3 bg-(--p-tomato) text-(--p-card) shadow-[3px_3px_0_var(--p-ink)]">
+            {m.design_poster_red_corner()}
+          </Ribbon>
+        </div>
         <div>
-          <Kicker className="text-(--p-gold)">{m.design_poster_red_corner()}</Kicker>
           <h2
-            className={`mt-3 text-[clamp(3rem,13vw,7rem)] text-(--p-bone) ${sectionTitle}`}
+            className={`poster-print text-[clamp(3rem,13vw,6.5rem)] ${sectionTitle}`}
             id="about-title"
           >
-            <span className="poster-print-ink">{m.about_title()}</span>
+            {m.about_title()}
           </h2>
-          <p className="mt-6 text-lg text-(--p-bone)">{m.about_body()}</p>
-          <p className="mt-4 text-sm text-(--p-bone)/80 italic">{m.about_placeholder_note()}</p>
+          <p className="poster-copy mt-6">{m.about_body()}</p>
+          <p className="mt-4 text-[0.9375rem] text-(--p-muted) italic">
+            {m.about_placeholder_note()}
+          </p>
         </div>
       </div>
     </section>
   );
 }
 
-/** Personal training as a one-on-one bout. */
+/** Personal training as its own ticket: one on one. */
 export function OneOnOne() {
   return (
-    <section aria-labelledby="pt-title" className="bg-(--p-gold) py-14 text-(--p-ink) sm:py-16">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-center md:justify-between">
-        <div className="max-w-2xl">
-          <Kicker className="text-(--p-red-deep)">{m.design_poster_one_on_one()}</Kicker>
-          <h2 className={`mt-2 text-[clamp(2.6rem,10vw,5rem)] ${sectionTitle}`} id="pt-title">
+    <section aria-labelledby="pt-title" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
+      <div className="poster-ticket grid [--ticket-shadow:var(--p-ink)] md:grid-cols-[1fr_19rem]">
+        <div className="poster-ticket-body poster-grain bg-(--p-gold) px-5 pt-7 pb-9 sm:p-10">
+          <Kicker className="flex items-center gap-2">
+            <Star className="size-3 bg-(--p-ink)" />
+            {m.design_poster_one_on_one()}
+          </Kicker>
+          <h2 className={`mt-3 text-[clamp(2.75rem,11vw,5rem)] ${sectionTitle}`} id="pt-title">
             {m.pt_title()}
           </h2>
-          <p className="mt-3 text-lg font-medium">{m.pt_body()}</p>
+          <p className="poster-copy mt-4 font-medium">{m.pt_body()}</p>
         </div>
-        <a
-          className={`inline-block flex-none -skew-x-12 self-start bg-(--p-ink) px-8 py-4 text-(--p-gold) shadow-[6px_6px_0_var(--p-red)] transition-transform hover:-translate-y-0.5 md:self-center ${focusRing}`}
-          href={`mailto:${CONTACT_EMAIL}`}
-        >
-          <span className="block skew-x-12 font-display text-3xl uppercase">{m.pt_cta()}</span>
-        </a>
+        <div className="poster-stub grid place-items-center bg-(--p-card) px-5 py-8 sm:p-8">
+          <a
+            className={`grid min-h-14 w-full -skew-x-6 place-items-center rounded-sm bg-(--p-ink) px-6 py-2 text-(--p-gold) shadow-[5px_5px_0_var(--p-tomato)] transition-transform hover:-translate-y-0.5 ${focusRing}`}
+            href={`mailto:${CONTACT_EMAIL}`}
+          >
+            <span className="block skew-x-6 font-display text-[2rem] leading-none uppercase">
+              {m.pt_cta()}
+            </span>
+          </a>
+        </div>
       </div>
     </section>
   );
 }
 
-/** The FAQ as the pre-fight press conference. */
+/** The FAQ as the press conference before the show. */
 export function PressConference() {
   return (
     <section
       aria-labelledby="faq-title"
-      className="mx-auto max-w-4xl scroll-mt-28 px-4 py-20 sm:px-6 sm:py-28"
+      className="mx-auto grid max-w-6xl scroll-mt-16 gap-x-16 gap-y-10 px-4 pt-4 pb-20 sm:px-6 sm:pb-28 lg:grid-cols-[0.8fr_1.2fr]"
       id="faq"
     >
-      <Kicker className="text-(--p-blush)">{m.design_poster_press_conference()}</Kicker>
-      <h2 className={`mt-3 text-[clamp(3rem,13vw,6.5rem)] ${sectionTitle}`} id="faq-title">
-        <span className="poster-print-red">{m.faq_title()}</span>
-      </h2>
-      <div className="mt-10 border-t-4 border-(--p-gold)">
+      <div className="lg:sticky lg:top-24 lg:self-start">
+        <Ribbon className="bg-(--p-ink) text-(--p-gold)">
+          {m.design_poster_press_conference()}
+        </Ribbon>
+        <h2
+          className={`poster-print mt-4 text-[clamp(3.2rem,14vw,6.5rem)] ${sectionTitle}`}
+          id="faq-title"
+        >
+          {m.faq_title()}
+        </h2>
+      </div>
+      <div className="border-t-[3px] border-(--p-ink)">
         {faqs.map((faq) => (
           <details
-            className="poster-faq border-b-2 border-dashed border-(--p-bone)/25"
+            className="poster-faq border-b-2 border-dashed border-(--p-ink)/45"
             key={faq.question()}
           >
             <summary
-              className={`flex items-center justify-between gap-4 py-5 font-display text-2xl uppercase sm:text-3xl ${focusRing}`}
+              className={`flex items-center justify-between gap-4 py-4 font-display text-[1.6rem] leading-[1.05] sm:text-[1.9rem] ${focusRing}`}
             >
               {faq.question()}
             </summary>
-            <p className="pb-6 text-lg text-(--p-bone)/90">{faq.answer()}</p>
+            <p className="poster-copy pr-4 pb-6">{faq.answer()}</p>
           </details>
         ))}
       </div>
@@ -338,22 +403,25 @@ export function PressConference() {
   );
 }
 
-/** Booking terms, set like the small print at the foot of a bill. */
+/** Booking terms, set like the small print at the foot of a bill (but readable). */
 export function FinePrint() {
   return (
     <section
       aria-labelledby="terms-title"
-      className="border-y-2 border-(--p-bone)/15 bg-(--p-ink-2)"
+      className="poster-grain border-y-[3px] border-double border-(--p-ink) bg-(--p-paper-2)"
     >
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        <Kicker className="text-(--p-gold)">{m.design_poster_fine_print()}</Kicker>
-        <h2 className={`mt-2 text-4xl ${sectionTitle}`} id="terms-title">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+        <Kicker className="flex items-center gap-2 text-(--p-tomato-deep)">
+          <Star className="size-3 bg-(--p-tomato)" />
+          {m.design_poster_fine_print()}
+        </Kicker>
+        <h2 className={`mt-2 text-4xl sm:text-5xl ${sectionTitle}`} id="terms-title">
           {m.terms_title()}
         </h2>
-        <ol className="mt-6 list-inside list-decimal gap-x-10 text-sm leading-relaxed text-(--p-bone)/80 marker:font-bold marker:text-(--p-gold) md:columns-2">
+        <ol className="poster-terms mt-7 gap-x-12 text-base leading-relaxed md:columns-2">
           {terms.map((term) => (
-            <li className="mb-3 break-inside-avoid" key={term()}>
-              {term()}
+            <li className="mb-4 flex break-inside-avoid gap-3" key={term()}>
+              <span>{term()}</span>
             </li>
           ))}
         </ol>
@@ -362,59 +430,71 @@ export function FinePrint() {
   );
 }
 
-/** Contact as the box office. */
+/** Contact as the box office, under its striped awning. */
 export function BoxOffice() {
-  const linkLabel = "block text-xs font-semibold tracking-[0.2em] text-(--p-bone)/75 uppercase";
-  const linkCard = `group block border-2 border-(--p-bone)/25 p-5 transition-colors hover:border-(--p-gold) ${focusRing}`;
+  const windowLabel = "block text-xs font-bold tracking-[0.16em] text-(--p-muted) uppercase";
+  const windowCard = `group block rounded-sm border-[3px] border-(--p-ink) bg-(--p-card) px-5 py-5 shadow-[6px_6px_0_var(--p-gold)] transition-colors hover:bg-(--p-gold) hover:shadow-[6px_6px_0_var(--p-tomato)] sm:px-7 sm:py-6 ${focusRing}`;
 
   return (
     <section
       aria-labelledby="contact-title"
-      className="relative isolate scroll-mt-28 overflow-hidden py-20 sm:py-28"
+      className="relative isolate scroll-mt-16 overflow-hidden pb-24 [--rays-y:100%] sm:pb-32"
       id="contact"
     >
-      <div aria-hidden="true" className="poster-rays -z-10 [--rays-top:100%]" />
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <Kicker className="text-(--p-gold)">{m.design_poster_box_office()}</Kicker>
-        <h2 className={`mt-3 text-[clamp(3rem,14vw,8rem)] ${sectionTitle}`} id="contact-title">
-          <span className="poster-print-red">{m.contact_title()}</span>
-        </h2>
-        <p className="mt-5 text-xl">{m.contact_body()}</p>
-        <div className="mt-10 grid gap-4 md:grid-cols-2">
-          <a className={linkCard} href={`mailto:${CONTACT_EMAIL}`}>
-            <span className={linkLabel}>{m.contact_email_label()}</span>
-            <span className="mt-1 block font-display text-[clamp(1.6rem,7vw,2.75rem)] break-all text-(--p-gold) group-hover:underline">
-              {CONTACT_EMAIL}
-            </span>
-          </a>
-          <a className={linkCard} href={INSTAGRAM_URL} rel="noreferrer" target="_blank">
-            <span className={linkLabel}>{m.contact_instagram_label()}</span>
-            <span className="poster-handle mt-1 block font-display text-[clamp(1.6rem,7vw,2.75rem)] break-all text-(--p-blush) group-hover:underline">
-              {INSTAGRAM_HANDLE}
-            </span>
-          </a>
+      <div aria-hidden="true" className="poster-rays -z-10" />
+      <div className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 sm:pt-24">
+        <div className="mx-auto max-w-4xl">
+          <div aria-hidden="true" className="poster-awning" />
+          <div className="mx-3 border-x-[3px] border-b-[3px] border-(--p-ink) bg-(--p-paper) px-4 pt-8 pb-8 sm:mx-6 sm:px-10 sm:pt-10 sm:pb-12">
+            <p className="text-center">
+              <span className="poster-slab inline-block bg-(--p-ink) px-4 py-1.5 text-sm text-(--p-gold) uppercase sm:text-base">
+                {m.design_poster_box_office()}
+              </span>
+            </p>
+            <h2
+              className={`poster-print mt-5 text-center text-[clamp(2.9rem,12.5vw,6rem)] text-balance ${sectionTitle}`}
+              id="contact-title"
+            >
+              {m.contact_title()}
+            </h2>
+            <p className="mt-4 text-center text-lg sm:text-xl">{m.contact_body()}</p>
+            <div className="mt-8 grid gap-5 md:grid-cols-2">
+              <a className={windowCard} href={`mailto:${CONTACT_EMAIL}`}>
+                <span className={windowLabel}>{m.contact_email_label()}</span>
+                <span className="mt-1 block font-display text-[clamp(1.5rem,6.6vw,2.1rem)] leading-tight break-all group-hover:underline">
+                  {CONTACT_EMAIL}
+                </span>
+              </a>
+              <a className={windowCard} href={INSTAGRAM_URL} rel="noreferrer" target="_blank">
+                <span className={windowLabel}>{m.contact_instagram_label()}</span>
+                <span className="poster-handle mt-1 block font-display text-[clamp(1.5rem,6.6vw,2.1rem)] leading-tight break-all group-hover:underline">
+                  {INSTAGRAM_HANDLE}
+                </span>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-/** Footer: the wordmark sign-off and the photo disclaimer. */
+/** Footer: the wordmark sign-off and the photo disclaimer, on the one dark band. */
 export function PosterFooter() {
   return (
-    <footer className="relative">
-      <div aria-hidden="true" className="poster-stripes h-3" />
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+    <footer className="relative bg-(--p-ink) text-(--p-paper) [--p-focus:var(--p-gold)]">
+      <Bunting className="absolute inset-x-0 top-0 h-10 w-full [--p-ink:var(--p-card)]" />
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-20 pb-10 sm:flex-row sm:items-end sm:justify-between sm:px-6">
         <div>
-          <p className="font-display text-4xl uppercase">
-            <span className="poster-print-red">{m.app_name()}</span>
+          <p className="poster-print font-display text-5xl leading-none uppercase">
+            {m.app_name()}
           </p>
-          <p className="mt-2 text-(--p-bone)/85">{m.footer_made_with()}</p>
+          <p className="mt-3 text-lg">{m.footer_made_with()}</p>
         </div>
-        <div className="text-sm text-(--p-bone)/70 sm:text-right">
+        <div className="text-[0.9375rem] text-(--p-paper)/85 sm:text-right">
           <p>{m.placeholder_photos_note()}</p>
           <a
-            className={`mt-1 inline-block underline underline-offset-4 hover:text-(--p-bone) ${focusRing}`}
+            className={`mt-1 inline-block py-3 underline underline-offset-4 hover:text-(--p-gold) ${focusRing}`}
             href="/designs"
           >
             {m.designs_title()}

@@ -1,6 +1,7 @@
 /**
- * Hand-drawn marker doodles. All decorative: `aria-hidden`, stroked in
- * `currentColor`, and drawn on (`.zine-draw`) when motion is welcome.
+ * Hand-drawn felt-tip doodles. All decorative: `aria-hidden`, inked in
+ * `currentColor`; the underline and the loop draw themselves on
+ * (`.zine-draw`) when motion is welcome.
  */
 
 type DoodleProps = {
@@ -43,27 +44,6 @@ export function ZineCircle(props: DoodleProps) {
         pathLength={1}
         stroke="currentColor"
         strokeLinecap="round"
-        strokeWidth={4}
-      />
-    </svg>
-  );
-}
-
-/** A curly arrow pointing down and to the right. */
-export function ZineArrow(props: DoodleProps) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={`zine-draw ${props.className}`}
-      fill="none"
-      viewBox="0 0 120 100"
-    >
-      <path
-        d="M8 10 C 30 60, 60 20, 70 48 C 78 70, 62 82, 50 70 C 40 58, 70 50, 104 84 M 104 84 L 82 82 M 104 84 L 102 62"
-        pathLength={1}
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
         strokeWidth={4}
       />
     </svg>
@@ -139,6 +119,68 @@ export function ZinePin(props: DoodleProps) {
         fill="currentColor"
       />
       <circle cx="16" cy="15" fill="var(--zine-paper)" r="5" />
+    </svg>
+  );
+}
+
+/** The yellow plate's sun stamp: a wobbly disc with felt-tip rays. */
+export function ZineSun(props: DoodleProps) {
+  return (
+    <svg aria-hidden="true" className={props.className} viewBox="0 0 120 120">
+      <path
+        d="M60 31 C 77 30, 90 43, 89 60 C 89 77, 76 90, 60 89 C 43 90, 30 77, 31 60 C 30 43, 44 30, 60 31 Z"
+        fill="currentColor"
+      />
+      <path
+        d="M60 6 L 61 20 M 87 14 L 80 26 M 106 33 L 94 40 M 114 60 L 100 61 M 106 88 L 94 81 M 86 107 L 80 95 M 60 114 L 59 100 M 33 106 L 40 94 M 14 87 L 26 80 M 6 60 L 20 59 M 14 33 L 26 40 M 34 13 L 40 26"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth={6}
+      />
+    </svg>
+  );
+}
+
+/** A baby's face in three felt-tip strokes and a curl, for the sticker. */
+export function ZineBabyFace(props: DoodleProps) {
+  return (
+    <svg aria-hidden="true" className={props.className} fill="none" viewBox="0 0 48 48">
+      <path
+        d="M24 6 C 35 6, 43 14, 43 25 C 43 36, 35 44, 24 44 C 13 44, 5 36, 5 25 C 5 14, 13 6, 24 6 Z"
+        fill="var(--zine-yellow)"
+        stroke="currentColor"
+        strokeWidth={3}
+      />
+      <path
+        d="M24 6 C 20 1, 28 0, 27 4 C 26 7, 23 6, 24 3"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth={2.5}
+      />
+      <path
+        d="M15 23 C 16 20, 19 20, 20 23 M 28 23 C 29 20, 32 20, 33 23 M 16 31 C 20 37, 28 37, 32 31"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth={3}
+      />
+      <circle cx="12" cy="30" fill="var(--zine-pink)" r="3" />
+      <circle cx="36" cy="30" fill="var(--zine-pink)" r="3" />
+    </svg>
+  );
+}
+
+/** A short felt-tip arrow pointing right, for links and buttons. */
+export function ZineArrowRight(props: DoodleProps) {
+  return (
+    <svg aria-hidden="true" className={props.className} fill="none" viewBox="0 0 40 24">
+      <path
+        d="M3 13 C 12 10, 22 11, 35 12 M 35 12 L 25 4 M 35 12 L 26 21"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={4}
+      />
     </svg>
   );
 }

@@ -13,8 +13,8 @@ export const Route = createFileRoute("/designs/kinetic")({
       { href: "https://fonts.googleapis.com", rel: "preconnect" },
       { crossOrigin: "anonymous", href: "https://fonts.gstatic.com", rel: "preconnect" },
       {
-        // A digital-clock face for the round timers.
-        href: "https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap",
+        // A soft, rounded face for the timers, times and small labels.
+        href: "https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&display=swap",
         rel: "stylesheet",
       },
       { href: kineticCss, rel: "stylesheet" },

@@ -25,54 +25,76 @@ const PILLARS = [
 
 const BRING_ITEMS = [m.bring_water, m.bring_blanket, m.bring_toy, m.bring_gloves] as const;
 
-/** Round 1: what the training is, the four-part combo, babies, and the kit list. */
+/** Round 1: what the training is, the four-part combo, and her caption line. */
 export function TrainingRound() {
   return (
-    <KineticRound id={ROUND_IDS.training} number={1} title={m.training_title()} tone="blush">
+    <KineticRound id={ROUND_IDS.training} number={1} title={m.training_title()} tone="cream">
       <div className="kt-split">
-        <div className="kt-prose kt-reveal">
+        <div className="kt-prose">
           <p className="kt-lead">{m.training_body()}</p>
           <p>{m.training_goal()}</p>
         </div>
-        <figure className="kt-photo kt-photo--wide">
+        <figure className="kt-photo">
           <KineticPhoto className="kt-photo__img" eager={false} photo={photos.padKick} />
         </figure>
       </div>
 
-      <h3 className="kt-subhead">{m.design_kinetic_pillars_title()}</h3>
-      <ol className="kt-pillars">
-        {PILLARS.map((pillar) => (
-          <li className="kt-pillar kt-reveal" key={pillar.title()}>
-            <h4 className="kt-pillar__title">{pillar.title()}</h4>
-            <p className="kt-pillar__body">{pillar.body()}</p>
-          </li>
-        ))}
-      </ol>
-
-      <div className="kt-band">
-        <div className="kt-band__inner">
-          <figure className="kt-band__media">
-            <KineticPhoto className="kt-band__img" eager={false} photo={photos.babyHold} />
-          </figure>
-          <div className="kt-band__copy kt-reveal">
-            <h3 className="kt-band__title">{m.babies_title()}</h3>
-            <p className="kt-band__body">{m.babies_body()}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="kt-bring">
-        <div className="kt-reveal">
-          <h3 className="kt-subhead kt-subhead--flush">{m.bring_title()}</h3>
-          <p className="kt-bring__intro">{m.bring_intro()}</p>
-        </div>
-        <ul className="kt-bring__list">
-          {BRING_ITEMS.map((item) => (
-            <li className="kt-bring__item kt-reveal" key={item()}>
-              {item()}
+      <div className="kt-combo">
+        <h3 className="kt-h3">{m.design_kinetic_pillars_title()}</h3>
+        <ol className="kt-combo__list">
+          {PILLARS.map((pillar) => (
+            <li className="kt-combo__item" key={pillar.title()}>
+              <span aria-hidden="true" className="kt-combo__dial" />
+              <h4 className="kt-combo__title">{pillar.title()}</h4>
+              <p className="kt-combo__body">{pillar.body()}</p>
             </li>
           ))}
-        </ul>
+        </ol>
+      </div>
+
+      <div className="kt-shout">
+        <figure className="kt-shout__media">
+          <KineticPhoto className="kt-shout__img" eager={false} photo={photos.liftPlay} />
+        </figure>
+        <div className="kt-shout__copy">
+          <p className="kt-shout__line">
+            <span>{m.tagline_show_them()}</span>
+          </p>
+          <p className="kt-shout__body">{m.tagline_body()}</p>
+        </div>
+      </div>
+    </KineticRound>
+  );
+}
+
+/** Round 2: babies come along, and what to pack. */
+export function BabiesRound() {
+  return (
+    <KineticRound
+      id={ROUND_IDS.babies}
+      number={2}
+      title={m.design_kinetic_round_babies()}
+      tone="butter"
+    >
+      <div className="kt-baby">
+        <figure className="kt-baby__media">
+          <KineticPhoto className="kt-baby__img" eager={false} photo={photos.babyBright} />
+        </figure>
+        <div className="kt-baby__copy">
+          <h3 className="kt-h3">{m.babies_title()}</h3>
+          <p className="kt-lead">{m.babies_body()}</p>
+          <div className="kt-bring">
+            <h3 className="kt-bring__title">{m.bring_title()}</h3>
+            <p className="kt-bring__intro">{m.bring_intro()}</p>
+            <ul className="kt-bring__list">
+              {BRING_ITEMS.map((item) => (
+                <li className="kt-bring__item" key={item()}>
+                  {item()}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
     </KineticRound>
   );
@@ -83,12 +105,14 @@ type CoursesRoundProps = {
   readonly locale: Locale;
 };
 
-/** Round 2: every course on the card. */
+/** Round 3: every course on a card. */
 export function CoursesRound(props: CoursesRoundProps) {
   return (
-    <KineticRound id={ROUND_IDS.courses} number={2} title={m.nav_courses()} tone="gold">
-      <h3 className="kt-subhead kt-subhead--flush">{m.courses_title()}</h3>
-      <p className="kt-lead kt-courses__intro">{m.courses_intro()}</p>
+    <KineticRound id={ROUND_IDS.courses} number={3} title={m.nav_courses()} tone="coral">
+      <div className="kt-courses__intro">
+        <h3 className="kt-h3">{m.courses_title()}</h3>
+        <p className="kt-lead">{m.courses_intro()}</p>
+      </div>
       {props.courses.length === 0 ? (
         <p className="kt-empty">{m.courses_empty()}</p>
       ) : (
@@ -104,43 +128,43 @@ export function CoursesRound(props: CoursesRoundProps) {
   );
 }
 
-/** Round 3: the gym, and the Instagram group chat. */
+/** Round 4: the gym, how to get there, and the Instagram group chat. */
 export function VenueRound() {
   return (
     <KineticRound
       id={ROUND_IDS.venue}
-      number={3}
+      number={4}
       title={m.design_kinetic_round_venue()}
-      tone="acid"
+      tone="cream"
     >
-      <div className="kt-split kt-split--venue">
-        <figure className="kt-photo kt-photo--wide">
-          <KineticPhoto className="kt-photo__img" eager={false} photo={photos.sparring} />
-        </figure>
-        <div className="kt-prose kt-reveal">
-          <h3 className="kt-subhead kt-subhead--flush">{m.venue_title()}</h3>
+      <div className="kt-venue">
+        <div className="kt-prose">
+          <h3 className="kt-h3">{m.venue_title()}</h3>
           <p className="kt-lead">{m.venue_body()}</p>
           <a
-            className="kt-map-link"
+            className="kt-address"
             href={googleMapsUrl(MALMO_MUAY_THAI)}
             rel="noopener"
             target="_blank"
           >
-            {m.calendar_map_link()}
+            <span className="kt-address__name">{MALMO_MUAY_THAI.name}</span>
+            <span className="kt-address__street">
+              <span>{MALMO_MUAY_THAI.address}</span>
+              <span>{MALMO_MUAY_THAI.city}</span>
+            </span>
+            <span className="kt-address__go">{m.calendar_map_link()}</span>
           </a>
         </div>
-      </div>
-
-      <div className="kt-community kt-reveal">
-        <div>
-          <h3 className="kt-subhead kt-subhead--flush">{m.community_title()}</h3>
+        <figure className="kt-photo kt-photo--friends">
+          <KineticPhoto className="kt-photo__img" eager={false} photo={photos.highFive} />
+        </figure>
+        <div className="kt-community">
+          <h3 className="kt-h3">{m.community_title()}</h3>
           <p className="kt-community__body">{m.community_body()}</p>
-        </div>
-        <a className="kt-btn kt-btn--acid" href={INSTAGRAM_URL} rel="noreferrer" target="_blank">
-          <span className="kt-btn__label">
+          <a className="kt-btn" href={INSTAGRAM_URL} rel="noreferrer" target="_blank">
             {m.design_kinetic_instagram_handle({ handle: INSTAGRAM_HANDLE })}
-          </span>
-        </a>
+          </a>
+        </div>
       </div>
     </KineticRound>
   );

@@ -1,6 +1,7 @@
-import { AddToCalendar } from "@/components/add-to-calendar";
 import type { PublicCourse, PublicCourseStatus } from "@strongbysofie/backend/src/courses";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
+import { BookLink } from "@/components/book-link";
 import { MapsLink, NestIcon } from "@/components/designs/nest/nest-ui";
 import {
   courseKindLabel,
@@ -16,132 +17,124 @@ import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
-type NestCourseCardProps = {
+type NestCourseProps = {
   readonly course: PublicCourse;
   readonly locale: Locale;
 };
 
-const statusChip = {
-  closed: "bg-(--nest-sand) text-(--nest-muted)",
-  full: "bg-(--nest-peach-soft) text-(--nest-rose-ink)",
-  open: "bg-(--nest-sage-soft) text-(--nest-forest)",
-} as const satisfies Record<PublicCourseStatus, string>;
-
-const statusDot = {
-  closed: "bg-(--nest-muted)",
-  full: "bg-(--nest-rose-ink)",
-  open: "bg-(--nest-forest)",
+const statusDisc = {
+  closed: "nest-status--closed",
+  full: "nest-status--full",
+  open: "nest-status--open",
 } as const satisfies Record<PublicCourseStatus, string>;
 
 function waitlistHref(title: string) {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(title)}`;
 }
 
-/** One course as a calm schedule card: days and times first, then where and what it costs. */
-export function NestCourseCard(props: NestCourseCardProps) {
+/**
+ * One course, laid open on the page rather than boxed in: the weekday and
+ * the time are the biggest words, the status is a disc, and price and
+ * booking sit together on the right.
+ */
+export function NestCourse(props: NestCourseProps) {
   const course = props.course;
   const title = localized(course.title, props.locale);
+  const isOpen = course.status === "open";
 
   return (
-    <article className="flex h-full flex-col rounded-[2rem] bg-(--nest-card) p-6 shadow-[0_1px_0_var(--nest-oat),0_18px_40px_-28px_rgb(36_51_46/0.35)] sm:p-7">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="rounded-full border border-(--nest-oat) px-3 py-1 text-sm font-medium text-(--nest-muted)">
-          {courseKindLabel(course.kind)}
-        </p>
-        <p
-          className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${statusChip[course.status]}`}
-        >
-          <span aria-hidden="true" className={`size-2 rounded-full ${statusDot[course.status]}`} />
-          {courseStatusLabel(course.status)}
-        </p>
-      </div>
+    <article
+      className="grid gap-x-16 gap-y-9 border-t-[3px] border-(--nest-forest-deep) pt-7 lg:grid-cols-[1.3fr_0.7fr] lg:pt-10"
+      id={`course-${course.slug}`}
+    >
+      <div>
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xl font-bold text-(--nest-forest)">{courseKindLabel(course.kind)}</p>
+            <h3 className="nest-display mt-2 text-[clamp(2rem,7.5vw,3.75rem)] wrap-break-word hyphens-auto">
+              {title}
+            </h3>
+          </div>
+          <p className={`nest-sticker nest-status ${statusDisc[course.status]}`}>
+            {courseStatusLabel(course.status)}
+          </p>
+        </div>
+        <p className="mt-5 max-w-[36rem]">{localized(course.summary, props.locale)}</p>
 
-      <h3 className="nest-heading mt-5 text-[1.75rem]">{title}</h3>
-      <p className="mt-3 text-(--nest-muted)">{localized(course.summary, props.locale)}</p>
-
-      <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.95rem]">
-        <NestIcon className="size-5 text-(--nest-eucalyptus)" name="calendar" />
-        <p className="font-semibold">
-          {m.course_starts({ date: courseStartDate(course, props.locale) })}
-        </p>
-        <p className="text-(--nest-muted)">{m.course_weeks({ weeks: course.weeks })}</p>
-        <ol aria-hidden="true" className="flex flex-wrap gap-1">
-          {Array.from({ length: course.weeks }, (_, week) => (
-            <li
-              className={`size-2.5 rounded-full ${week === 0 ? "bg-(--nest-forest)" : "border-[1.5px] border-(--nest-eucalyptus)"}`}
-              key={week}
-            />
-          ))}
-        </ol>
-      </div>
-
-      <h4 className="sr-only">{m.course_when()}</h4>
-      <ul className="mt-5 grid gap-2.5">
-        {course.sessions.map((session) => (
-          <li className="rounded-3xl bg-(--nest-sage-soft) px-5 py-4" key={session.id}>
-            <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <span className="nest-heading block text-[1.6rem] first-letter:uppercase">
+        <h4 className="sr-only">{m.course_when()}</h4>
+        <ul className="mt-8 grid gap-7">
+          {course.sessions.map((session) => (
+            <li key={session.id}>
+              <p className={`nest-weekday ${isOpen ? "" : "opacity-60"}`}>
                 {weekdayPlural(session.weekday)}
-              </span>
-              <span className="text-lg font-semibold text-(--nest-forest)">
-                {sessionTime(session)}
-              </span>
-            </p>
-            {session.note ? (
-              <p className="mt-1.5 flex items-start gap-2 text-[0.95rem] leading-snug text-(--nest-rose-ink)">
-                <NestIcon className="mt-0.5 size-4 shrink-0" name="heart" />
-                {localized(session.note, props.locale)}
               </p>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+              <p className="mt-2 text-[clamp(1.5rem,6vw,2.25rem)] leading-tight font-bold tracking-tight">
+                {sessionTime(session)}
+              </p>
+              {session.note ? (
+                <p className="mt-2 flex max-w-[32rem] items-start gap-2 leading-snug font-medium text-(--nest-forest-deep)">
+                  <NestIcon className="mt-1 size-4.5 shrink-0" name="heart" />
+                  {localized(session.note, props.locale)}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </div>
 
-      <h4 className="sr-only">{m.course_where()}</h4>
-      <MapsLink
-        className="nest-lift mt-5 rounded-2xl text-[0.95rem] leading-snug"
-        venue={course.venue}
-      />
+      <div className="flex flex-col gap-7">
+        <p className="leading-snug">
+          <span className="block text-2xl font-bold tracking-tight">
+            {m.course_starts({ date: courseStartDate(course, props.locale) })}
+          </span>
+          <span className="block">{m.course_weeks({ weeks: course.weeks })}</span>
+        </p>
 
-      <h4 className="mt-6 text-xs font-semibold tracking-[0.16em] text-(--nest-muted) uppercase">
-        {m.course_price_label()}
-      </h4>
-      <ul className="mt-2 divide-y divide-(--nest-oat) border-y border-(--nest-oat)">
-        {course.prices.map((price) => (
-          <li
-            className="flex items-baseline justify-between gap-3 py-2.5"
-            key={price.sessionsPerWeek}
-          >
-            <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
-            <span className="text-xl font-semibold whitespace-nowrap">
-              {priceLabel(price.amountSek, props.locale)}
-            </span>
-          </li>
-        ))}
-      </ul>
+        <div>
+          <h4 className="sr-only">{m.course_where()}</h4>
+          <MapsLink className="" venue={course.venue} />
+        </div>
 
-      <div className="mt-auto grid gap-2 pt-6">
-        {course.status === "open" ? (
-          <a
-            aria-label={m.design_nest_book_course({ course: title })}
-            className="nest-lift inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-(--nest-forest) px-6 text-lg font-semibold text-(--nest-card) hover:bg-(--nest-forest-deep)"
-            href={`#book-${course.slug}`}
-          >
-            {m.course_book()}
-            <NestIcon className="size-5" name="arrow" />
-          </a>
-        ) : null}
-        {course.status === "full" ? (
-          <a
-            aria-label={m.design_nest_waitlist_course({ course: title })}
-            className="nest-lift inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-(--nest-forest) px-6 text-center font-semibold text-(--nest-forest) hover:bg-(--nest-sage-soft)"
-            href={waitlistHref(title)}
-          >
-            <NestIcon className="size-5 shrink-0" name="mail" />
-            {m.course_join_waitlist()}
-          </a>
-        ) : null}
-        <AddToCalendar className="nest-calendar" course={course} locale={props.locale} />
+        <div>
+          <h4 className="font-bold">{m.course_price_label()}</h4>
+          <ul className="mt-1 border-t-2 border-(--nest-forest-deep)">
+            {course.prices.map((price) => (
+              <li
+                className="flex items-baseline justify-between gap-3 border-b border-(--nest-forest)/40 py-3"
+                key={price.sessionsPerWeek}
+              >
+                <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
+                <span className="text-3xl leading-none font-extrabold tracking-tight whitespace-nowrap">
+                  {priceLabel(price.amountSek, props.locale)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="grid gap-2">
+          {isOpen ? (
+            <BookLink
+              ariaLabel={m.design_nest_book_course({ course: title })}
+              className="nest-button nest-button--forest min-h-16 text-xl"
+              course={course}
+            >
+              {m.course_book()}
+              <NestIcon className="size-6" name="arrow" />
+            </BookLink>
+          ) : null}
+          {course.status === "full" ? (
+            <a
+              aria-label={m.design_nest_waitlist_course({ course: title })}
+              className="nest-button nest-button--outline min-h-16"
+              href={waitlistHref(title)}
+            >
+              <NestIcon className="size-5 shrink-0" name="mail" />
+              {m.course_join_waitlist()}
+            </a>
+          ) : null}
+          <AddToCalendar className="nest-calendar" course={course} locale={props.locale} />
+        </div>
       </div>
     </article>
   );

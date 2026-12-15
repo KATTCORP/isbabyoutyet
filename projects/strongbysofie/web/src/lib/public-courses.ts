@@ -43,8 +43,25 @@ export const publicCoursesQuery = convexQuery(api.courses.listPublic);
 /** What a loader's `load` returns for {@link publicCoursesQuery}; pass it to {@link usePublicCourses}. */
 export type PublicCoursesHandle = ConvexQueryHandle<typeof api.courses.listPublic>;
 
-/** The live public courses for a handle the route's loader returned. */
+const STATUS_ORDER = {
+  closed: 2,
+  full: 1,
+  open: 0,
+} as const satisfies Record<PublicCourse["status"], number>;
+
+/**
+ * What a visitor can book comes first: open courses, then full ones, then
+ * finished ones, each group keeping the order it arrived in (earliest start
+ * first).
+ *
+ * @internal Exported for tests.
+ */
+export function bookableFirst(courses: ReadonlyArray<PublicCourse>): ReadonlyArray<PublicCourse> {
+  return courses.toSorted((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+}
+
+/** The live public courses for a handle the route's loader returned, bookable ones first. */
 export function usePublicCourses(handle: PublicCoursesHandle): ReadonlyArray<PublicCourse> {
   const [thenable] = useQuery(publicCoursesQuery, handle);
-  return use(thenable);
+  return bookableFirst(use(thenable));
 }

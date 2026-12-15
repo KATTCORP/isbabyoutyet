@@ -1,18 +1,8 @@
-import type {
-  CourseKind,
-  PublicCourse,
-  PublicCourseStatus,
-} from "@strongbysofie/backend/src/courses";
+import type { CourseKind, PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { AddToCalendar } from "@/components/add-to-calendar";
-import {
-  BloomArrow,
-  BloomCalendar,
-  BloomExternal,
-  BloomFlower,
-  BloomHeart,
-  BloomPin,
-} from "@/components/designs/bloom/bloom-ornaments";
+import { BookLink } from "@/components/book-link";
+import { BloomArrow, BloomExternal } from "@/components/designs/bloom/bloom-ornaments";
 import {
   courseKindLabel,
   courseStartDate,
@@ -33,151 +23,123 @@ type BloomCourseCardProps = {
   readonly locale: Locale;
 };
 
-/** The wash at the top of a card: blush for mums, apricot for the women's class. */
-const kindWash = {
-  mammatraning: "bg-(--bloom-blush)",
-  tjejtraning: "bg-(--bloom-apricot-soft)",
+/** The colour of the arch: apricot for mums, terracotta for the women's class. */
+const kindClass = {
+  mammatraning: "bloom-course--mammatraning",
+  tjejtraning: "bloom-course--tjejtraning",
 } as const satisfies Record<CourseKind, string>;
-
-const kindBlob = {
-  mammatraning: "bg-(--bloom-blush-deep)",
-  tjejtraning: "bg-(--bloom-apricot)",
-} as const satisfies Record<CourseKind, string>;
-
-const statusPill = {
-  closed: "bg-(--bloom-oat) text-(--bloom-muted)",
-  full: "bg-(--bloom-card) text-(--bloom-terracotta)",
-  open: "bg-(--bloom-plum) text-[#fffaf6]",
-} as const satisfies Record<PublicCourseStatus, string>;
-
-function bookingHref(slug: string) {
-  return `#book-${slug}`;
-}
 
 function waitlistHref(title: string) {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(title)}`;
 }
 
-/** One course as a soft card: wash header, schedule, place, prices, next steps. */
+/**
+ * One course as a doorway: an arched colour field with the title and start,
+ * then weekday and time in display serif, the place, the prices and the way
+ * in. A full or finished course keeps its warmth but loses the colour and
+ * the filled button.
+ */
 export function BloomCourseCard(props: BloomCourseCardProps) {
   const course = props.course;
   const title = localized(course.title, props.locale);
-  const isClosed = course.status === "closed";
-  const wash = isClosed ? "bg-(--bloom-oat)" : kindWash[course.kind];
+  const isOpen = course.status === "open";
 
   return (
-    <article className="bloom-card flex h-full flex-col overflow-hidden rounded-[2rem]">
-      <header className={`relative isolate overflow-hidden px-6 pt-7 pb-7 sm:px-8 ${wash}`}>
-        <span
-          aria-hidden="true"
-          className={`bloom-blob absolute -top-16 -right-14 -z-10 size-44 opacity-70 ${isClosed ? "bg-(--bloom-paper)" : kindBlob[course.kind]}`}
-        />
-        <BloomFlower className="absolute top-6 right-6 size-9 text-(--bloom-plum)/45" />
-        <div className="flex flex-wrap items-center gap-2 pr-12">
-          <p className="bloom-pill bg-(--bloom-card)/80 text-(--bloom-plum)">
-            {courseKindLabel(course.kind)}
-          </p>
-          <p className={`bloom-pill ${statusPill[course.status]}`}>
-            {courseStatusLabel(course.status)}
-          </p>
-        </div>
-        <h3 className="bloom-serif mt-5 text-[2rem] leading-[1.08] text-(--bloom-plum) sm:text-[2.25rem]">
-          {title}
-        </h3>
-        <p className="mt-3 leading-relaxed">{localized(course.summary, props.locale)}</p>
-        <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.95rem] font-bold">
-          <span className="inline-flex items-center gap-2">
-            <BloomCalendar className="size-5 text-(--bloom-terracotta)" />
+    <article
+      className={`bloom-course ${kindClass[course.kind]} ${isOpen ? "" : "bloom-course--shut"}`}
+      id={`book-${course.slug}`}
+    >
+      <header className="bloom-course__arch">
+        <p className="bloom-course__status">{courseStatusLabel(course.status)}</p>
+        <p className="mt-5 text-lg font-extrabold">{courseKindLabel(course.kind)}</p>
+        <h3 className="bloom-display mt-1 text-[clamp(2.5rem,10vw,3rem)] text-balance">{title}</h3>
+        <p className="bloom-dots mt-4 text-lg leading-snug font-bold">
+          <span className="inline-block">
             {m.course_starts({ date: courseStartDate(course, props.locale) })}
           </span>
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-(--bloom-terracotta)" />
-          <span>{m.course_weeks({ weeks: course.weeks })}</span>
+          <span className="inline-block">{m.course_weeks({ weeks: course.weeks })}</span>
         </p>
       </header>
 
-      <div className="flex flex-1 flex-col gap-7 px-6 pt-7 pb-8 sm:px-8">
-        <section>
-          <h4 className="bloom-eyebrow">{m.course_when()}</h4>
-          <ul className="mt-3 grid gap-2.5">
-            {course.sessions.map((session) => (
-              <li className="rounded-2xl bg-(--bloom-paper) px-4 py-3" key={session.id}>
-                <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="bloom-serif text-xl text-(--bloom-plum) first-letter:uppercase">
-                    {weekdayPlural(session.weekday)}
-                  </span>
-                  <span className="font-bold tabular-nums">{sessionTime(session)}</span>
-                </p>
-                {session.note ? (
-                  <p className="mt-1 flex items-start gap-2 text-[0.95rem] leading-snug text-(--bloom-muted)">
-                    <BloomHeart className="mt-0.5 size-4 shrink-0 text-(--bloom-terracotta)" />
-                    <span className="bloom-italic">{localized(session.note, props.locale)}</span>
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section>
-          <h4 className="bloom-eyebrow">{m.course_where()}</h4>
-          <a
-            aria-label={m.design_bloom_open_map_venue({
-              address: course.venue.address,
-              venue: course.venue.name,
-            })}
-            className="group mt-3 flex items-start gap-3 rounded-2xl px-1 py-1 transition-colors hover:bg-(--bloom-paper)"
-            href={googleMapsUrl(course.venue)}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            <BloomPin className="mt-0.5 size-6 shrink-0 text-(--bloom-terracotta)" />
-            <address className="not-italic">
-              <span className="font-bold">{course.venue.name}</span>
-              <br />
-              {course.venue.address}
-              <br />
-              {course.venue.city}
-              <span className="bloom-link mt-1 flex items-center gap-1 text-sm">
-                {m.design_bloom_open_map()}
-                <BloomExternal className="size-4" />
-              </span>
-            </address>
-          </a>
-        </section>
-
-        <section>
-          <h4 className="bloom-eyebrow">{m.course_price_label()}</h4>
-          <p className="mt-2 text-sm text-(--bloom-muted)">{m.design_bloom_pick_how_often()}</p>
-          <ul className="mt-3 grid gap-2">
-            {course.prices.map((price) => (
-              <li
-                className="flex items-center justify-between gap-3 border-b border-dashed border-(--bloom-plum)/20 pb-2 last:border-0 last:pb-0"
-                key={price.sessionsPerWeek}
-              >
-                <span className="font-semibold">{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
-                <span className="bloom-serif text-2xl whitespace-nowrap text-(--bloom-plum)">
-                  {priceLabel(price.amountSek, props.locale)}
+      <div className="bloom-course__body">
+        <h4 className="sr-only">{m.course_when()}</h4>
+        <ul className="bloom-course__sessions">
+          {course.sessions.map((session) => (
+            <li key={session.id}>
+              <p className="bloom-display">
+                <span className="text-[2.4rem] first-letter:uppercase">
+                  {weekdayPlural(session.weekday)}
                 </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                <span className="mt-1 text-[1.85rem] whitespace-nowrap tabular-nums">
+                  {sessionTime(session)}
+                </span>
+              </p>
+              {session.note ? (
+                <p className="bloom-italic mt-1.5 text-lg leading-snug text-(--bloom-muted)">
+                  {localized(session.note, props.locale)}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
 
-        <div className="mt-auto grid gap-3 pt-2">
-          {course.status === "open" ? (
-            <a
-              aria-label={m.design_bloom_book_course({ course: title })}
-              className="bloom-button bloom-button--plum w-full text-lg"
-              href={bookingHref(course.slug)}
+        <p className="mt-5 text-lg leading-relaxed">{localized(course.summary, props.locale)}</p>
+
+        <h4 className="bloom-course__label mt-6">{m.course_where()}</h4>
+        <a
+          aria-label={m.design_bloom_open_map_venue({
+            address: course.venue.address,
+            venue: course.venue.name,
+          })}
+          className="group mt-1 flex items-center justify-between gap-4"
+          href={googleMapsUrl(course.venue)}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <address className="text-lg leading-snug not-italic">
+            <span className="font-extrabold">{course.venue.name}</span>
+            <br />
+            {course.venue.address}
+            <br />
+            {course.venue.city}
+          </address>
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-(--bloom-oat) text-(--bloom-plum) transition-colors group-hover:bg-(--bloom-apricot) motion-reduce:transition-none">
+            <BloomExternal className="size-6" />
+          </span>
+        </a>
+
+        <h4 className="bloom-course__label mt-6">{m.course_price_label()}</h4>
+        <ul className="mt-1">
+          {course.prices.map((price) => (
+            <li
+              className="flex flex-wrap items-baseline justify-between gap-x-4"
+              key={price.sessionsPerWeek}
+            >
+              <span className="text-lg font-bold">
+                {sessionsPerWeekLabel(price.sessionsPerWeek)}
+              </span>
+              <span className="bloom-course__price bloom-display text-[2.1rem] leading-[1.2] whitespace-nowrap">
+                {priceLabel(price.amountSek, props.locale)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-auto grid gap-2 pt-7">
+          {isOpen ? (
+            <BookLink
+              ariaLabel={m.design_bloom_book_course({ course: title })}
+              className="bloom-button bloom-button--plum min-h-16 w-full text-xl"
+              course={course}
             >
               {m.course_book()}
-              <BloomArrow className="size-5" />
-            </a>
+              <BloomArrow className="size-6" />
+            </BookLink>
           ) : null}
           {course.status === "full" ? (
             <a
               aria-label={m.design_bloom_waitlist_course({ course: title })}
-              className="bloom-button bloom-button--soft w-full text-center"
+              className="bloom-button bloom-button--outline w-full text-(--bloom-plum)"
               href={waitlistHref(title)}
             >
               {m.course_join_waitlist()}

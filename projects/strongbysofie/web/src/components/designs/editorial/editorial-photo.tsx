@@ -1,20 +1,22 @@
 import type { Photo } from "@/lib/placeholder-photos";
 
 /**
- * A photo with a print-style credit line. The caption repeats the alt text,
- * so it is hidden from screen readers to avoid reading it twice.
+ * A photo, optionally with a print-style credit line. The caption repeats the
+ * alt text, so it is hidden from screen readers to avoid reading it twice.
  */
 export function EditorialPhoto(props: {
   captionClassName: string | null;
   className: string;
   eager: boolean;
+  /** Classes for the box that clips the photo, e.g. an arched top. */
+  frameClassName: string;
   /** Classes for the `<img>`: crop, aspect and object position. */
   imageClassName: string;
   photo: Photo;
 }) {
   return (
     <figure className={props.className}>
-      <div className="overflow-hidden">
+      <div className={`overflow-hidden ${props.frameClassName}`}>
         <img
           alt={props.photo.alt()}
           className={`block w-full object-cover ${props.imageClassName}`}
@@ -43,7 +45,8 @@ export function ArrowIcon(props: { className: string }) {
       className={props.className}
       fill="none"
       stroke="currentColor"
-      strokeLinecap="square"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       strokeWidth="1.75"
       viewBox="0 0 24 24"
     >

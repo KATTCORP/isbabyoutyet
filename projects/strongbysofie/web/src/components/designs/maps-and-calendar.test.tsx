@@ -14,9 +14,11 @@ import { describe, expect, it } from "vitest";
 import { CourseList } from "@/components/course-list";
 import { BloomView } from "@/components/designs/bloom/bloom-view";
 import { EditorialView } from "@/components/designs/editorial/editorial-view";
+import { HejView } from "@/components/designs/hej/hej-view";
 import { KineticView } from "@/components/designs/kinetic/kinetic-view";
 import { NestView } from "@/components/designs/nest/nest-view";
 import { PosterView } from "@/components/designs/poster/poster-view";
+import { WrapsView } from "@/components/designs/wraps/wraps-view";
 import { ZineView } from "@/components/designs/zine/zine-view";
 import { courseCalendarPath } from "@/lib/calendar";
 import { googleMapsUrl } from "@/lib/maps";
@@ -29,6 +31,8 @@ type CoursesView = ComponentType<{ courses: ReadonlyArray<PublicCourse>; locale:
 const views: ReadonlyArray<[string, CoursesView]> = [
   ["bloom", BloomView],
   ["nest", NestView],
+  ["wraps", WrapsView],
+  ["hej", HejView],
   ["poster", PosterView],
   ["zine", ZineView],
   ["editorial", EditorialView],

@@ -2,57 +2,15 @@ import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-import type { Photo } from "@/lib/placeholder-photos";
 import { googleMapsUrl } from "@/lib/maps";
+import type { Photo } from "@/lib/placeholder-photos";
 import { m } from "@/paraglide/messages";
 
-export type NestIconName =
-  | "arrow"
-  | "baby"
-  | "bag"
-  | "calendar"
-  | "calendarPlus"
-  | "cardio"
-  | "check"
-  | "glove"
-  | "heart"
-  | "instagram"
-  | "mail"
-  | "mobility"
-  | "pin"
-  | "plus"
-  | "strength"
-  | "tag";
+type NestIconName = "arrow" | "check" | "glove" | "heart" | "instagram" | "mail" | "pin" | "plus";
 
-/** Thin, rounded line drawings on a 24px grid; colour comes from `currentColor`. */
+/** Rounded line drawings on a 24px grid; colour comes from `currentColor`. */
 const iconPaths = {
   arrow: <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />,
-  baby: (
-    <>
-      <circle cx="12" cy="8.5" r="3.6" />
-      <path d="M5.5 20.5c0-3.9 2.9-6.6 6.5-6.6s6.5 2.7 6.5 6.6" />
-      <path d="M11 5.2c.5-1 1.6-1.3 2.4-.7" />
-    </>
-  ),
-  bag: (
-    <>
-      <path d="M5 9h14l-1.1 10.6a1.6 1.6 0 0 1-1.6 1.4H7.7a1.6 1.6 0 0 1-1.6-1.4L5 9Z" />
-      <path d="M9 9V7a3 3 0 0 1 6 0v2" />
-    </>
-  ),
-  calendar: (
-    <>
-      <rect height="15" rx="3" width="16" x="4" y="5.5" />
-      <path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4M9 15.5l2 2 4-4" />
-    </>
-  ),
-  calendarPlus: (
-    <>
-      <rect height="15" rx="3" width="16" x="4" y="5.5" />
-      <path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4M12 13v5M9.5 15.5h5" />
-    </>
-  ),
-  cardio: <path d="M3 12.5h4l2.2-5 4 10 2.3-5H21" />,
   check: <path d="m5.5 12.5 4 4 9-9" />,
   glove: (
     <>
@@ -76,7 +34,6 @@ const iconPaths = {
       <path d="m4 7.5 8 6 8-6" />
     </>
   ),
-  mobility: <path d="M3 15c3-6.5 6-6.5 9 0s6 6.5 9 0" />,
   pin: (
     <>
       <path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11Z" />
@@ -84,13 +41,6 @@ const iconPaths = {
     </>
   ),
   plus: <path d="M12 5.5v13M5.5 12h13" />,
-  strength: <path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" />,
-  tag: (
-    <>
-      <path d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6l8 8a1.5 1.5 0 0 1 0 2.1l-7 7a1.5 1.5 0 0 1-2.1 0Z" />
-      <circle cx="8.2" cy="8.2" r="1.5" />
-    </>
-  ),
 } as const satisfies Record<NestIconName, ReactNode>;
 
 type NestIconProps = {
@@ -107,7 +57,7 @@ export function NestIcon(props: NestIconProps) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth={1.7}
+      strokeWidth={2}
       viewBox="0 0 24 24"
     >
       {iconPaths[props.name]}
@@ -142,92 +92,32 @@ export function NestPhoto(props: NestPhotoProps) {
   );
 }
 
-type SectionHeadingProps = {
-  readonly children: ReactNode;
-  readonly kicker: string;
-  readonly title: string;
-};
-
-/** Kicker, heading and an intro, left-aligned. */
-export function SectionHeading(props: SectionHeadingProps) {
-  return (
-    <div>
-      <p className="nest-kicker">{props.kicker}</p>
-      <h2 className="nest-heading mt-4 text-[clamp(2.1rem,6vw,3.4rem)]">{props.title}</h2>
-      {props.children}
-    </div>
-  );
-}
-
-type RingBadgeProps = {
-  /** Must position the badge (`absolute …`): the heart centres on it. */
+type RingTextProps = {
+  /** Sizes and places the ring; the words run just inside its edge. */
   readonly className: string;
+  /** Ends with its own separator, since it repeats around the ring. */
   readonly text: string;
 };
 
-/** A round badge with text running around its edge and a heart in the middle. */
-export function RingBadge(props: RingBadgeProps) {
+/**
+ * About how many characters fill the ring at its type size, so the phrase
+ * repeats a whole number of times and `textLength` only has to nudge it.
+ */
+const RING_CHARACTERS = 124;
+
+/** Words running slowly around a circle, to wrap around a photo disc. */
+export function RingText(props: RingTextProps) {
   const pathId = useId();
   return (
-    <div aria-hidden="true" className={props.className}>
-      <svg className="nest-spin size-full" viewBox="0 0 200 200">
-        <defs>
-          <path d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0" id={pathId} />
-        </defs>
-        <circle cx="100" cy="100" fill="var(--nest-sage)" r="98" />
-        <circle
-          cx="100"
-          cy="100"
-          fill="none"
-          r="54"
-          stroke="var(--nest-eucalyptus)"
-          strokeDasharray="1 5"
-          strokeLinecap="round"
-          strokeWidth="2"
-        />
-        <text fill="var(--nest-forest-deep)" fontSize="17" fontWeight="600" letterSpacing="1.5">
-          <textPath href={`#${pathId}`} lengthAdjust="spacing" textLength="446">
-            {props.text}
-          </textPath>
-        </text>
-      </svg>
-      <span className="absolute inset-0 m-auto flex size-[42%] items-center justify-center rounded-full bg-(--nest-peach) text-(--nest-rose-ink)">
-        <NestIcon className="size-1/2" name="heart" />
-      </span>
-    </div>
-  );
-}
-
-type RingsProps = {
-  readonly className: string;
-};
-
-/** Thin concentric rings with one peach arc: the quiet ornament behind sections. */
-export function Rings(props: RingsProps) {
-  return (
-    <svg aria-hidden="true" className={props.className} fill="none" viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="98" stroke="var(--nest-sage)" strokeWidth="1.2" />
-      <circle cx="100" cy="100" r="76" stroke="var(--nest-sage)" strokeWidth="1.2" />
-      <circle
-        cx="100"
-        cy="100"
-        r="54"
-        stroke="var(--nest-eucalyptus)"
-        strokeDasharray="1 6"
-        strokeLinecap="round"
-        strokeWidth="2"
-      />
-      <circle
-        cx="100"
-        cy="100"
-        pathLength="100"
-        r="87"
-        stroke="var(--nest-peach)"
-        strokeDasharray="22 78"
-        strokeLinecap="round"
-        strokeWidth="5"
-        transform="rotate(-140 100 100)"
-      />
+    <svg aria-hidden="true" className={`nest-spin ${props.className}`} viewBox="0 0 200 200">
+      <defs>
+        <path d="M100,100 m-91,0 a91,91 0 1,1 182,0 a91,91 0 1,1 -182,0" id={pathId} />
+      </defs>
+      <text fill="currentColor" fontSize="10.8" fontWeight="700">
+        <textPath href={`#${pathId}`} lengthAdjust="spacing" textLength="568">
+          {props.text.repeat(Math.max(1, Math.round(RING_CHARACTERS / props.text.length)))}
+        </textPath>
+      </text>
     </svg>
   );
 }
@@ -242,20 +132,18 @@ export function MapsLink(props: MapsLinkProps) {
   return (
     <a
       aria-label={m.design_nest_maps_label({ place: props.venue.name })}
-      className={`group inline-flex items-start gap-3 ${props.className}`}
+      className={`group inline-flex items-start gap-3 rounded-2xl ${props.className}`}
       href={googleMapsUrl(props.venue)}
       rel="noopener"
       target="_blank"
     >
-      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-(--nest-peach-soft) text-(--nest-rose-ink)">
+      <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full bg-(--nest-forest-deep) text-(--nest-cream) group-hover:bg-(--nest-forest)">
         <NestIcon className="size-5" name="pin" />
       </span>
-      <span className="not-italic">
-        <span className="block font-semibold underline decoration-(--nest-eucalyptus) decoration-2 underline-offset-4 group-hover:decoration-(--nest-forest)">
-          {props.venue.name}
-        </span>
-        <span className="block text-(--nest-muted)">{props.venue.address}</span>
-        <span className="block text-(--nest-muted)">{props.venue.city}</span>
+      <span className="leading-snug">
+        <span className="nest-link block font-bold">{props.venue.name}</span>
+        <span className="mt-0.5 block">{props.venue.address}</span>
+        <span className="block">{props.venue.city}</span>
       </span>
     </a>
   );

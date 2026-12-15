@@ -5,21 +5,15 @@ type KineticMarqueeProps = {
   /** Names the list for screen readers, which only ever get the first copy. */
   readonly label: string;
   readonly lines: ReadonlyArray<string>;
-  readonly reverse: boolean;
-  readonly tone: "blush" | "gold" | "acid";
 };
 
 /**
- * A tilted ticker band like her reel captions. CSS slides it forever; with
- * reduced motion it stops and wraps into a static, centred list.
+ * One coral ribbon of her reel captions, the only thing on the page that
+ * moves by itself. With reduced motion it stops and wraps into a centred list.
  */
 export function KineticMarquee(props: KineticMarqueeProps) {
   return (
-    <div
-      className="kt-marquee"
-      data-reverse={props.reverse ? "true" : "false"}
-      data-tone={props.tone}
-    >
+    <div className="kt-marquee">
       <div className="kt-marquee__track">
         {COPIES.map((copy) => (
           <ul

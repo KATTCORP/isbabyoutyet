@@ -28,8 +28,12 @@ type ZinePhotoProps = {
   /** Hero photos load eagerly; everything else waits for the scroll. */
   readonly eager: boolean;
   readonly photo: Photo;
-  /** `duo` prints blue shadows on pink, `blue`/`pink` one ink on paper. */
-  readonly tone: "duo" | "blue" | "pink";
+  /**
+   * `duo` prints blue shadows on pink, `blue` one ink on paper, `sun` blue on
+   * a yellow sheet. `print` is a real photo glued in: natural colour with a
+   * light riso tint, so faces stay faces.
+   */
+  readonly tone: "duo" | "blue" | "sun" | "print";
 };
 
 export function ZinePhoto(props: ZinePhotoProps) {

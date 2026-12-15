@@ -2,22 +2,86 @@ import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 
 import {
+  ZineArrowRight,
   ZineCheck,
   ZineHeart,
   ZinePin,
   ZineScissors,
   ZineStar,
+  ZineSun,
   ZineUnderline,
 } from "@/components/designs/zine/zine-doodles";
-import { ZINE_PAGES } from "@/components/designs/zine/zine-pages";
+import { ZINE_PAGES, anchorHref } from "@/components/designs/zine/zine-pages";
 import { Overprint, SectionHeading, Tape, ZinePhoto } from "@/components/designs/zine/zine-ui";
 import { googleMapsUrl } from "@/lib/maps";
 import { photos } from "@/lib/placeholder-photos";
-import type { Photo } from "@/lib/placeholder-photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
 const MAILTO = `mailto:${CONTACT_EMAIL}`;
+
+type FirstTimeAnswer = {
+  readonly note: () => string;
+  readonly title: () => string;
+};
+
+const firstTimeAnswers = [
+  { note: m.design_zine_first_babies_note, title: m.design_zine_first_babies },
+  { note: m.design_zine_first_beginner_note, title: m.design_zine_first_beginner },
+  { note: m.design_zine_first_adapted_note, title: m.design_zine_first_adapted },
+  { note: m.design_zine_first_gear_note, title: m.design_zine_first_gear },
+] as const satisfies ReadonlyArray<FirstTimeAnswer>;
+
+/**
+ * Right after the cover: Sofie's line to a new mum, and a notebook page that
+ * ticks off what she is wondering before she dares to book.
+ */
+export function ZineFirstTime() {
+  return (
+    <section className="mx-auto grid max-w-6xl gap-x-14 gap-y-14 px-4 pt-6 pb-16 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-center lg:pt-10">
+      <div>
+        <p className="zine-marker max-w-md text-[1.85rem] leading-[1.15] text-(--zine-blue) sm:text-[2.4rem]">
+          {m.tagline_body()}
+        </p>
+        <div className="zine-print relative mt-9 ml-auto w-52 rotate-3 p-2 pb-8 sm:w-64 lg:mr-6">
+          <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-6" />
+          <ZinePhoto
+            className="aspect-square [&_img]:origin-[45%_72%] [&_img]:scale-[1.9]"
+            eager={false}
+            photo={photos.babyHold}
+            tone="blue"
+          />
+        </div>
+      </div>
+
+      <div className="zine-ruled zine-offset relative rotate-1 py-8 pr-5 pl-14 sm:pr-9 sm:pl-16">
+        <Tape className="-top-3 left-10 -rotate-6" />
+        <Tape className="zine-tape--pink -top-2 right-8 rotate-[8deg]" />
+        <h2 className="font-display text-[2.75rem] leading-none text-(--zine-blue) uppercase sm:text-6xl">
+          <span className="zine-highlight">{m.design_zine_first_title()}</span>
+        </h2>
+        <ul className="mt-5 grid gap-5">
+          {firstTimeAnswers.map((answer) => (
+            <li className="relative" key={answer.title()}>
+              <ZineCheck className="absolute top-0 -left-11 size-8 text-(--zine-blue) sm:-left-12 sm:size-9" />
+              <p className="zine-marker text-[1.6rem] leading-[1.15] sm:text-[1.75rem]">
+                {answer.title()}
+              </p>
+              <p className="mt-1 leading-relaxed">{answer.note()}</p>
+            </li>
+          ))}
+        </ul>
+        <a
+          className="zine-marker mt-6 inline-flex min-h-11 items-center gap-2 text-xl text-(--zine-blue) underline decoration-(--zine-pink) decoration-4 underline-offset-[6px] hover:decoration-(--zine-blue)"
+          href={anchorHref("faq")}
+        >
+          {m.design_zine_first_more()}
+          <ZineArrowRight className="h-4 w-7" />
+        </a>
+      </div>
+    </section>
+  );
+}
 
 type Pillar = {
   readonly body: () => string;
@@ -33,82 +97,91 @@ const pillars = [
 
 export function ZineTraining() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" id="training">
-      <div className="grid gap-16 lg:grid-cols-[1fr_0.9fr] lg:items-start lg:gap-12">
+    <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20" id="training">
+      <div className="grid gap-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-16">
         <SectionHeading page={ZINE_PAGES.training} title={m.training_title()}>
-          <p className="mt-6 text-lg leading-relaxed">{m.training_body()}</p>
-          <p className="mt-5 text-lg leading-relaxed font-semibold">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed">{m.training_body()}</p>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed font-semibold">
             <span className="zine-highlight">{m.training_goal()}</span>
           </p>
         </SectionHeading>
-        <div className="relative mx-auto w-full max-w-md -rotate-2 pb-12 lg:mt-20">
-          <Tape className="zine-tape--blue -top-3 left-1/3 rotate-3" />
-          <ZinePhoto
-            className="zine-torn aspect-[16/10]"
-            eager={false}
-            photo={photos.padKick}
-            tone="blue"
-          />
-          <div className="absolute -right-2 bottom-0 w-1/2 rotate-6 bg-(--zine-card) p-1.5 sm:-right-6">
+        <div className="relative mx-auto w-[88%] max-w-md pb-14 lg:w-full">
+          <div className="zine-print relative -rotate-2 p-2.5 pb-10">
+            <Tape className="zine-tape--blue -top-3 left-1/3 rotate-3" />
             <ZinePhoto
-              className="aspect-[3/2]"
+              className="aspect-[5/4] [--zine-photo-brightness:1.3] [&_img]:object-[18%_50%]"
               eager={false}
-              photo={photos.glovesPortrait}
+              photo={photos.floorWork}
               tone="duo"
+            />
+          </div>
+          <div className="zine-print absolute -right-5 bottom-0 w-[46%] rotate-6 p-1.5 pb-5 sm:-right-8">
+            <Tape className="-top-3 left-1/4 [--zine-tape-width:4rem] -rotate-6" />
+            <ZinePhoto
+              className="aspect-[4/3]"
+              eager={false}
+              photo={photos.glovesDetail}
+              tone="blue"
             />
           </div>
         </div>
       </div>
 
-      <h3 className="mt-16 font-display text-3xl text-(--zine-blue) uppercase sm:text-4xl">
-        {m.design_zine_pillars_title()}
-      </h3>
-      <ul className="zine-scatter mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {pillars.map((pillar, index) => (
-          <li
-            className={`zine-wiggle relative border-2 border-(--zine-ink) p-5 ${index % 2 === 0 ? "bg-(--zine-pink)" : "bg-(--zine-card)"}`}
-            key={pillar.title()}
-          >
-            <p aria-hidden="true" className="font-display text-6xl leading-none">
-              <Overprint text={String(index + 1).padStart(2, "0")} tone="blue" />
-            </p>
-            <h4 className="mt-2 font-display text-3xl uppercase">{pillar.title()}</h4>
-            <p className="mt-1.5 leading-relaxed">{pillar.body()}</p>
-          </li>
-        ))}
-      </ul>
+      <div className="zine-print relative mt-16 -rotate-[0.6deg] px-6 pt-8 pb-9 sm:px-10 lg:mt-20">
+        <Tape className="zine-tape--pink -top-3 left-8 -rotate-3" />
+        <Tape className="-top-3 right-10 rotate-6" />
+        <h3 className="font-display text-3xl leading-none uppercase sm:text-4xl">
+          <span className="zine-highlight">{m.design_zine_pillars_title()}</span>
+        </h3>
+        <ol className="zine-sum mt-8 grid gap-x-12 gap-y-14 sm:grid-cols-2 lg:grid-cols-4 lg:gap-y-0">
+          {pillars.map((pillar) => (
+            <li className="relative" key={pillar.title()}>
+              <h4 className="font-display text-[2.6rem] leading-none uppercase lg:text-[2rem] xl:text-[2.6rem]">
+                <Overprint text={pillar.title()} tone="blue" />
+              </h4>
+              <p className="mt-2 leading-relaxed">{pillar.body()}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
 
 export function ZineBabies() {
   return (
-    <section className="zine-zigzag my-10 bg-(--zine-pink) py-20 sm:py-24">
-      <div className="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 md:grid-cols-[0.85fr_1.15fr] md:items-center">
-        <div className="relative mx-auto w-full max-w-[17rem] sm:max-w-xs">
-          <div className="relative -rotate-3 bg-(--zine-card) p-3 pb-10">
-            <Tape className="-top-3 left-1/2 -translate-x-1/2 rotate-2" />
-            <ZinePhoto className="aspect-[3/4]" eager={false} photo={photos.babyHold} tone="blue" />
-          </div>
-          <div className="absolute -right-8 -bottom-10 w-36 rotate-[8deg] bg-(--zine-card) p-2 pb-6 sm:-right-14 sm:w-40">
-            <Tape className="zine-tape--blue -top-3 left-2 w-16 -rotate-12" />
-            <ZinePhoto
-              className="aspect-square"
-              eager={false}
-              photo={photos.babyFeet}
-              tone="blue"
-            />
-          </div>
-        </div>
+    <section className="zine-zigzag my-8 bg-(--zine-pink) py-20 sm:py-24">
+      <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-20 px-4 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center">
         <div className="relative">
-          <ZineHeart className="absolute -top-10 right-2 size-10 rotate-12 text-(--zine-blue)" />
-          <h2 className="font-display text-[clamp(2.6rem,11vw,5.5rem)] leading-[0.86] text-(--zine-ink) uppercase">
+          <ZineSun className="absolute -top-12 right-0 size-20 text-(--zine-yellow) sm:size-24" />
+          <h2 className="relative font-display text-[clamp(2.9rem,13vw,5.75rem)] leading-[0.86] text-(--zine-ink) uppercase">
             {m.babies_title()}
           </h2>
           <ZineUnderline className="mt-1 h-4 w-56 text-(--zine-blue)" />
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-(--zine-ink)">
             {m.babies_body()}
           </p>
+        </div>
+        <div className="relative mx-auto w-[88%] max-w-md pb-10 lg:w-full lg:max-w-none">
+          <div className="zine-print relative rotate-2 p-2.5 pb-10 sm:p-3 sm:pb-12">
+            <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-2" />
+            <ZinePhoto
+              className="aspect-[3/2] [&_img]:object-[50%_45%]"
+              eager={false}
+              photo={photos.liftPlay}
+              tone="blue"
+            />
+          </div>
+          <div className="zine-print absolute -bottom-2 -left-5 w-[36%] -rotate-[8deg] p-1.5 pb-6 sm:-left-10 sm:p-2 sm:pb-8">
+            <Tape className="zine-tape--blue -top-3 left-2 [--zine-tape-width:4rem] -rotate-12" />
+            <ZinePhoto
+              className="aspect-[4/5] [--zine-photo-brightness:1.7] [&_img]:object-[35%_35%]"
+              eager={false}
+              photo={photos.babyLaugh}
+              tone="sun"
+            />
+          </div>
+          <ZineHeart className="absolute right-3 -bottom-1 size-10 rotate-12 text-(--zine-blue)" />
         </div>
       </div>
     </section>
@@ -123,86 +196,95 @@ const bringItems = [
 ] as const satisfies ReadonlyArray<() => string>;
 
 type BringAndVenueProps = {
-  readonly venue: CourseVenue | null;
+  readonly venue: CourseVenue;
 };
 
 export function ZineBringAndVenue(props: BringAndVenueProps) {
   return (
-    <div className="mx-auto grid max-w-6xl gap-14 px-4 py-16 sm:px-6 md:grid-cols-2 md:gap-10">
-      <section className="zine-ruled zine-offset-blue relative -rotate-1 py-8 pr-6 pl-14">
+    <div className="mx-auto grid max-w-6xl gap-14 px-4 py-16 sm:px-6 md:grid-cols-2 md:items-start md:gap-12 lg:py-20">
+      <section className="zine-ruled zine-offset-blue relative -rotate-1 py-8 pr-6 pl-14 sm:pl-16">
         <Tape className="zine-tape--pink -top-3 right-8 rotate-6" />
-        <h2 className="font-display text-4xl leading-none text-(--zine-blue) uppercase sm:text-5xl">
+        <h2 className="font-display text-[2.6rem] leading-none text-(--zine-blue) uppercase sm:text-5xl">
           {m.bring_title()}
         </h2>
-        <p className="mt-3 leading-8">{m.bring_intro()}</p>
-        <ul className="mt-2">
+        <p className="mt-3 text-lg leading-8">{m.bring_intro()}</p>
+        <ul className="mt-3 grid gap-1">
           {bringItems.map((item) => (
-            <li className="flex min-h-12 items-center gap-3" key={item()}>
-              <ZineCheck className="size-8 shrink-0 text-(--zine-blue)" />
-              <span className="zine-marker text-lg leading-snug">{item()}</span>
+            <li className="relative flex min-h-12 items-center" key={item()}>
+              <ZineCheck className="absolute -left-11 size-8 text-(--zine-blue) sm:-left-12" />
+              <span className="zine-marker text-[1.45rem] leading-tight">{item()}</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="zine-on-blue relative rotate-1 self-start bg-(--zine-blue) p-6 text-(--zine-paper) sm:p-8">
-        <Tape className="-top-3 left-6 -rotate-6" />
-        <h2 className="font-display text-4xl leading-none uppercase sm:text-5xl">
+      <section className="zine-on-blue zine-offset-yellow relative rotate-1 bg-(--zine-blue) p-6 text-(--zine-paper) sm:p-9 md:mt-10">
+        <Tape className="zine-tape--solid -top-3 left-6 -rotate-6" />
+        <h2 className="font-display text-[2.6rem] leading-none uppercase sm:text-5xl">
           {m.venue_title()}
         </h2>
         <p className="mt-4 text-lg leading-relaxed">{m.venue_body()}</p>
-        {props.venue ? (
-          <address className="zine-mono mt-7 flex -rotate-2 items-center gap-4 bg-(--zine-paper) p-4 text-sm text-(--zine-ink) not-italic">
+        <address className="mt-7 -rotate-2 bg-(--zine-card) text-(--zine-ink) not-italic">
+          <a
+            className="group flex items-center gap-4 p-4"
+            href={googleMapsUrl(props.venue)}
+            rel="noopener"
+            target="_blank"
+          >
             <ZinePin className="h-11 w-8 shrink-0 text-(--zine-pink)" />
-            <a
-              className="underline-offset-4 hover:underline"
-              href={googleMapsUrl(props.venue)}
-              rel="noopener"
-              target="_blank"
-            >
-              <strong className="font-bold">{props.venue.name}</strong>
-              <br />
-              {props.venue.address}
-              <br />
-              {props.venue.city}
-            </a>
-          </address>
-        ) : null}
+            <span className="leading-snug">
+              <strong className="block font-display text-2xl leading-none uppercase">
+                {props.venue.name}
+              </strong>
+              <span className="mt-1 block decoration-(--zine-pink) decoration-wavy underline-offset-4 group-hover:underline">
+                {props.venue.address}
+                <span className="before:mr-1 before:content-[',']">{props.venue.city}</span>
+              </span>
+              <span className="zine-marker mt-1 block text-lg text-(--zine-blue)">
+                {m.calendar_map_link()}
+              </span>
+            </span>
+          </a>
+        </address>
       </section>
     </div>
   );
 }
 
-const communityPhotos = [
-  photos.sparring,
-  photos.glovesUp,
-  photos.blueGloves,
-] as const satisfies ReadonlyArray<Photo>;
-
 export function ZineCommunity() {
   return (
-    <section className="zine-zigzag zine-on-blue my-10 bg-(--zine-blue) py-20 text-(--zine-paper) sm:py-24">
-      <div className="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 md:grid-cols-2 md:items-center">
+    <section className="zine-zigzag zine-on-blue my-8 bg-(--zine-blue) py-20 text-(--zine-paper) sm:py-24">
+      <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-16 px-4 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
-          <h2 className="font-display text-[clamp(2.4rem,10vw,4.75rem)] leading-[0.88] uppercase">
+          <h2 className="font-display text-[clamp(2.6rem,11.5vw,5rem)] leading-[0.88] uppercase">
             <Overprint text={m.community_title()} tone="paper" />
           </h2>
           <p className="mt-6 max-w-lg text-lg leading-relaxed">{m.community_body()}</p>
           <a
-            className="zine-marker mt-9 inline-flex min-h-12 -rotate-2 items-center gap-3 bg-(--zine-pink) px-5 py-2 text-2xl text-(--zine-ink) shadow-[5px_5px_0_var(--zine-paper)] transition-[box-shadow,translate] hover:translate-x-1 hover:translate-y-1 hover:shadow-[1px_1px_0_var(--zine-paper)]"
+            className="zine-marker mt-9 inline-flex min-h-13 -rotate-2 items-center gap-3 bg-(--zine-yellow) px-5 py-2 text-[1.7rem] text-(--zine-ink) shadow-[5px_5px_0_var(--zine-pink)] transition-[box-shadow,translate] hover:translate-x-1 hover:translate-y-1 hover:shadow-[1px_1px_0_var(--zine-pink)]"
             href={INSTAGRAM_URL}
           >
-            <ZineHeart className="size-6 text-(--zine-blue)" />
+            <ZineHeart className="size-6 text-(--zine-pink)" />
             {m.design_zine_handle({ handle: INSTAGRAM_HANDLE })}
           </a>
         </div>
-        <ul className="zine-scatter grid grid-cols-3 gap-3 sm:gap-4">
-          {communityPhotos.map((photo) => (
-            <li className="bg-(--zine-card) p-1.5 pb-6 sm:p-2 sm:pb-8" key={photo.src}>
-              <ZinePhoto className="aspect-square" eager={false} photo={photo} tone="pink" />
-            </li>
-          ))}
-        </ul>
+        <div className="relative mx-auto w-[86%] max-w-sm lg:w-full">
+          <div className="zine-print relative rotate-3 p-2.5 pb-12 sm:p-3 sm:pb-14">
+            <Tape className="-top-3 left-6 -rotate-[10deg]" />
+            <Tape className="zine-tape--pink -top-2 right-5 rotate-[8deg]" />
+            <ZinePhoto
+              className="aspect-[4/5] [&_img]:object-[50%_38%]"
+              eager={false}
+              photo={photos.highFive}
+              tone="sun"
+            />
+            <p className="zine-marker absolute bottom-3 left-5 -rotate-2 text-2xl leading-none text-(--zine-blue) sm:text-3xl">
+              {m.design_zine_join_us()}
+            </p>
+          </div>
+          <ZineHeart className="absolute -right-5 -bottom-5 size-12 rotate-12 text-(--zine-pink)" />
+          <ZineStar className="absolute -top-6 -right-5 size-10 text-(--zine-yellow)" />
+        </div>
       </div>
     </section>
   );
@@ -211,18 +293,23 @@ export function ZineCommunity() {
 export function ZineAbout() {
   return (
     <section
-      className="mx-auto grid max-w-6xl gap-14 px-4 py-16 sm:px-6 md:grid-cols-[0.8fr_1.2fr] md:items-center"
+      className="mx-auto grid max-w-6xl gap-14 px-4 py-16 sm:px-6 md:grid-cols-[0.8fr_1.2fr] md:items-center lg:py-20"
       id="about"
     >
-      <div className="relative mx-auto w-full max-w-[17rem] -rotate-3 bg-(--zine-card) p-3 pb-12 zine-offset sm:max-w-xs">
-        <Tape className="zine-tape--pink -top-3 -left-4 -rotate-[30deg]" />
-        <Tape className="-right-4 -bottom-2 -rotate-[30deg]" />
-        <ZinePhoto className="aspect-[4/5]" eager={false} photo={photos.bagWall} tone="duo" />
+      <div className="zine-offset relative mx-auto w-[72%] max-w-xs -rotate-3 bg-(--zine-card) p-3 pb-12 md:w-full">
+        <Tape className="-top-3 -left-4 -rotate-[30deg]" />
+        <Tape className="zine-tape--pink -right-4 -bottom-2 -rotate-[30deg]" />
+        <ZinePhoto
+          className="aspect-[4/5] [--zine-photo-brightness:1.2] [&_img]:object-[50%_18%]"
+          eager={false}
+          photo={photos.kickBag}
+          tone="duo"
+        />
         <ZineStar className="absolute right-4 bottom-3 size-7 text-(--zine-pink)" />
       </div>
       <SectionHeading page={ZINE_PAGES.about} title={m.about_title()}>
-        <p className="mt-6 text-lg leading-relaxed">{m.about_body()}</p>
-        <p className="zine-marker mt-6 -rotate-2 text-3xl text-(--zine-blue)">
+        <p className="mt-6 max-w-xl text-lg leading-relaxed">{m.about_body()}</p>
+        <p className="zine-marker mt-6 w-fit -rotate-2 text-4xl text-(--zine-blue)">
           {m.design_zine_signature()}
         </p>
         <p className="zine-mono mt-5 text-xs">{m.about_placeholder_note()}</p>
@@ -234,22 +321,23 @@ export function ZineAbout() {
 export function ZinePersonalTraining() {
   return (
     <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <p className="zine-mono mb-2 flex items-center gap-2 text-xs font-bold tracking-widest text-(--zine-blue) uppercase">
+      <p className="zine-marker mb-1 flex items-center gap-2 text-xl text-(--zine-blue)">
         <ZineScissors className="h-5 w-8 shrink-0" />
         {m.design_zine_cut_out()}
       </p>
-      <div className="zine-coupon grid gap-6 bg-(--zine-card) p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
+      <div className="zine-coupon grid gap-6 bg-(--zine-card) p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-10 sm:p-9">
         <div>
-          <h2 className="font-display text-4xl leading-none text-(--zine-blue) uppercase sm:text-5xl">
-            {m.pt_title()}
+          <h2 className="font-display text-[2.6rem] leading-none text-(--zine-blue) uppercase sm:text-5xl">
+            <span className="zine-highlight">{m.pt_title()}</span>
           </h2>
-          <p className="mt-3 text-lg leading-relaxed">{m.pt_body()}</p>
+          <p className="mt-3 max-w-lg text-lg leading-relaxed">{m.pt_body()}</p>
         </div>
         <a
-          className="zine-offset inline-flex min-h-12 items-center justify-center bg-(--zine-blue) px-7 font-display text-2xl text-(--zine-paper) uppercase transition-[box-shadow,translate] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0_var(--zine-pink)]"
+          className="zine-offset inline-flex min-h-14 items-center justify-center gap-3 bg-(--zine-blue) px-7 font-display text-[1.7rem] text-(--zine-paper) uppercase transition-[box-shadow,translate] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0_var(--zine-pink)]"
           href={MAILTO}
         >
           {m.pt_cta()}
+          <ZineArrowRight className="h-5 w-8" />
         </a>
       </div>
     </section>
@@ -264,27 +352,31 @@ type Faq = {
 const faqs = [
   { answer: m.faq_experience_a, question: m.faq_experience_q },
   { answer: m.faq_postpartum_a, question: m.faq_postpartum_q },
+  { answer: m.faq_gloves_a, question: m.faq_gloves_q },
+  { answer: m.faq_all_sessions_a, question: m.faq_all_sessions_q },
   { answer: m.faq_missed_a, question: m.faq_missed_q },
+  { answer: m.faq_tjej_intensity_a, question: m.faq_tjej_intensity_q },
   { answer: m.faq_receipt_a, question: m.faq_receipt_q },
 ] as const satisfies ReadonlyArray<Faq>;
 
+/** Questions on slips of paper in the mums' handwriting; Sofie answers in type. */
 export function ZineFaq() {
   return (
-    <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6" id="faq">
+    <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:py-20" id="faq">
       <SectionHeading page={ZINE_PAGES.faq} title={m.faq_title()}>
         {null}
       </SectionHeading>
-      <div className="mt-10 grid gap-4">
+      <div className="mt-10 grid gap-3.5">
         {faqs.map((faq, index) => (
           <details
-            className={`zine-faq border-2 border-(--zine-ink) bg-(--zine-card) open:bg-(--zine-pink-soft) ${index % 2 === 0 ? "-rotate-[0.6deg]" : "rotate-[0.5deg]"}`}
+            className={`zine-faq zine-print ${index % 2 === 0 ? "-rotate-[0.5deg]" : "rotate-[0.4deg] sm:ml-8"} ${index % 3 === 0 ? "sm:mr-8" : ""}`}
             key={faq.question()}
           >
-            <summary className="flex min-h-14 items-center justify-between gap-4 px-4 py-3 font-display text-2xl leading-tight uppercase hover:text-(--zine-blue) sm:px-5 sm:text-3xl">
+            <summary className="zine-marker flex min-h-16 items-center justify-between gap-4 px-4 py-3 text-[1.55rem] leading-[1.15] text-(--zine-blue) sm:px-6 sm:text-[1.8rem]">
               <span>{faq.question()}</span>
               <svg
                 aria-hidden="true"
-                className="zine-faq__plus size-7 shrink-0 text-(--zine-blue)"
+                className="zine-faq__plus size-7 shrink-0 text-(--zine-pink)"
                 fill="none"
                 viewBox="0 0 28 28"
               >
@@ -296,7 +388,7 @@ export function ZineFaq() {
                 />
               </svg>
             </summary>
-            <p className="px-4 pb-5 text-lg leading-relaxed sm:px-5">{faq.answer()}</p>
+            <p className="max-w-2xl px-4 pb-5 text-lg leading-relaxed sm:px-6">{faq.answer()}</p>
           </details>
         ))}
       </div>
@@ -315,15 +407,15 @@ const terms = [
 
 export function ZineTerms() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="border-y-2 border-dashed border-(--zine-blue) py-10">
         <p className="zine-mono text-xs font-bold tracking-widest text-(--zine-blue) uppercase">
           {m.design_zine_small_print()}
         </p>
         <h2 className="mt-2 font-display text-4xl uppercase sm:text-5xl">{m.terms_title()}</h2>
-        <ol className="zine-mono mt-7 grid list-decimal gap-x-12 gap-y-4 pl-6 text-sm leading-relaxed marker:font-bold marker:text-(--zine-blue) md:grid-cols-2">
+        <ol className="mt-7 grid list-decimal gap-x-14 gap-y-4 pl-6 text-base leading-relaxed marker:font-display marker:text-xl marker:text-(--zine-blue) md:grid-cols-2">
           {terms.map((term) => (
-            <li className="pl-1" key={term()}>
+            <li className="pl-1.5" key={term()}>
               {term()}
             </li>
           ))}
@@ -335,38 +427,51 @@ export function ZineTerms() {
 
 export function ZineContact() {
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-12 pb-24 sm:px-6" id="contact">
-      <SectionHeading page={ZINE_PAGES.contact} title={m.contact_title()}>
-        <p className="mt-5 text-xl">{m.contact_body()}</p>
-      </SectionHeading>
-      <ul className="zine-scatter mt-12 flex flex-col gap-8 sm:flex-row sm:flex-wrap">
-        <li className="zine-wiggle">
-          <a
-            className="zine-offset-blue flex min-h-12 flex-col bg-(--zine-pink) px-6 py-4 text-(--zine-ink)"
-            href={MAILTO}
-          >
-            <span className="zine-mono text-xs font-bold tracking-widest uppercase">
-              {m.contact_email_label()}
-            </span>
-            <span className="font-display text-[1.75rem] leading-tight break-all sm:text-4xl">
-              {CONTACT_EMAIL}
-            </span>
-          </a>
-        </li>
-        <li className="zine-wiggle">
-          <a
-            className="zine-offset flex min-h-12 flex-col bg-(--zine-blue) px-6 py-4 text-(--zine-paper)"
-            href={INSTAGRAM_URL}
-          >
-            <span className="zine-mono text-xs font-bold tracking-widest uppercase">
-              {m.contact_instagram_label()}
-            </span>
-            <span className="font-display text-[1.75rem] leading-tight sm:text-4xl">
-              {m.design_zine_handle({ handle: INSTAGRAM_HANDLE })}
-            </span>
-          </a>
-        </li>
-      </ul>
+    <section
+      className="mx-auto grid max-w-6xl gap-x-14 gap-y-16 px-4 pt-14 pb-24 sm:px-6 lg:grid-cols-[1.25fr_0.75fr] lg:items-center"
+      id="contact"
+    >
+      <div>
+        <SectionHeading page={ZINE_PAGES.contact} title={m.contact_title()}>
+          <p className="mt-5 text-xl">{m.contact_body()}</p>
+        </SectionHeading>
+        <ul className="zine-scatter mt-10 flex flex-col items-start gap-8 sm:flex-row sm:flex-wrap">
+          <li className="zine-wiggle max-w-full">
+            <a
+              className="zine-offset-blue flex min-h-12 flex-col bg-(--zine-pink) px-6 py-4 text-(--zine-ink)"
+              href={MAILTO}
+            >
+              <span className="zine-marker text-lg leading-tight">{m.contact_email_label()}</span>
+              <span className="font-display text-[1.75rem] leading-tight break-all sm:text-4xl">
+                {CONTACT_EMAIL}
+              </span>
+            </a>
+          </li>
+          <li className="zine-wiggle max-w-full">
+            <a
+              className="zine-on-blue zine-offset-yellow flex min-h-12 flex-col bg-(--zine-blue) px-6 py-4 text-(--zine-paper)"
+              href={INSTAGRAM_URL}
+            >
+              <span className="zine-marker text-lg leading-tight">
+                {m.contact_instagram_label()}
+              </span>
+              <span className="font-display text-[1.75rem] leading-tight sm:text-4xl">
+                {m.design_zine_handle({ handle: INSTAGRAM_HANDLE })}
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div className="relative mx-auto w-[70%] max-w-[17rem] lg:w-full">
+        <ZineSun className="absolute -top-12 -right-12 size-32 text-(--zine-yellow)" />
+        <figure className="zine-print relative rotate-[4deg] p-2.5 pb-12">
+          <Tape className="zine-tape--pink -top-3 left-1/2 -translate-x-1/2 -rotate-3" />
+          <ZinePhoto className="aspect-[5/4]" eager={false} photo={photos.babyFeet} tone="blue" />
+          <figcaption className="zine-marker absolute bottom-2.5 left-4 -rotate-1 text-2xl leading-none text-(--zine-blue)">
+            {m.design_zine_come_as_you_are()}
+          </figcaption>
+        </figure>
+      </div>
     </section>
   );
 }
@@ -375,16 +480,21 @@ export function ZineFooter() {
   return (
     <footer className="zine-zigzag-top zine-on-blue bg-(--zine-blue) pt-16 pb-10 text-(--zine-paper)">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-2 md:items-end">
-        <p className="font-display text-6xl leading-[0.85] uppercase sm:text-8xl">
-          <Overprint text={m.app_name()} tone="paper" />
-        </p>
-        <div className="zine-mono space-y-2 text-sm md:text-right">
-          <p>{m.footer_made_with()}</p>
+        <div>
+          <p className="font-display text-6xl leading-[0.85] uppercase sm:text-8xl">
+            <Overprint text={m.app_name()} tone="paper" />
+          </p>
+          <p className="zine-mono mt-4 text-xs tracking-widest uppercase">
+            {m.design_zine_issue()}
+          </p>
+        </div>
+        <div className="space-y-2 text-base md:text-right">
+          <p className="zine-marker text-2xl text-(--zine-yellow)">{m.footer_made_with()}</p>
           <p>{m.design_zine_colophon()}</p>
           <p>{m.placeholder_photos_note()}</p>
           <p>
             <Link
-              className="inline-block py-2 underline decoration-(--zine-pink) decoration-2 underline-offset-4"
+              className="inline-flex min-h-11 items-center underline decoration-(--zine-pink) decoration-2 underline-offset-4"
               to="/designs"
             >
               {m.design_zine_back()}

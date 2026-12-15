@@ -12,6 +12,7 @@ type NavItem = {
 /** Rounds in page order; the last one is the final bell. */
 const NAV_ITEMS = [
   { href: anchorHref(ROUND_IDS.training), label: m.nav_training },
+  { href: anchorHref(ROUND_IDS.babies), label: m.design_kinetic_round_babies },
   { href: anchorHref(ROUND_IDS.courses), label: m.nav_courses },
   { href: anchorHref(ROUND_IDS.venue), label: m.design_kinetic_round_venue },
   { href: anchorHref(ROUND_IDS.about), label: m.nav_about },
@@ -20,15 +21,16 @@ const NAV_ITEMS = [
 ] as const satisfies ReadonlyArray<NavItem>;
 
 /**
- * Sticky header. The ring by the wordmark and the bar along the bottom fill
- * as you scroll the page, like a round clock (CSS `scroll()` timeline).
+ * Wordmark with a little kitchen timer, the rounds as numbered links, and the
+ * tools. It scrolls away on phones (the round pill is the only sticky thing
+ * there) and sticks as one slim row on wide screens.
  */
 export function KineticHeader() {
   return (
     <header className="kt-header">
       <div className="kt-header__bar">
         <a className="kt-wordmark" href={anchorHref(TOP_ID)}>
-          <span aria-hidden="true" className="kt-roundclock" />
+          <span aria-hidden="true" className="kt-wordmark__dial" />
           <span>{m.app_name()}</span>
         </a>
         <nav aria-label={m.design_kinetic_nav_label()} className="kt-nav">
@@ -49,7 +51,6 @@ export function KineticHeader() {
           <LocaleSwitcher />
         </div>
       </div>
-      <div aria-hidden="true" className="kt-progress" />
     </header>
   );
 }

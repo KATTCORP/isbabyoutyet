@@ -1,417 +1,764 @@
 /*
-  Soft Strength: a light, warm page for mums who have just had a baby. Oat
-  paper, blush and apricot washes, terracotta and a deep plum for anything
-  that has to be read. Organic blobs instead of hard edges, arched photo
-  frames, fine-line botanical sprigs, and a soft wonky serif (Fraunces) over
-  a rounded sans (Nunito). Strength is still there, just never shouting.
+  Soft Strength: the gentlest page of the set, with a spine. Oat paper, then
+  whole fields of terracotta, plum and apricot. One shape, the arch, at
+  doorway scale: the hero photo, the top of every dark field, every course
+  card. Fraunces at real display sizes with its wonky italic on the words
+  that matter, over a rounded sans (Nunito) for everything you read.
+
+  The whole sheet sits in Tailwind's `components` layer (same layer order as
+  `app.css`, restated so it holds whichever sheet loads first), so a utility
+  on an element still wins over these classes.
 */
 
-.bloom {
-  --bloom-paper: #fbf6ef;
-  --bloom-oat: #f4eadf;
-  --bloom-card: #fffcf8;
-  --bloom-blush: #f7dcd5;
-  --bloom-blush-deep: #eebdb1;
-  --bloom-apricot: #f6c9a4;
-  --bloom-apricot-soft: #fbe6d3;
-  --bloom-terracotta: #a54a2e;
-  --bloom-plum: #5a2747;
-  --bloom-plum-soft: #ead9e3;
-  --bloom-sage: #7d8c6d;
-  --bloom-ink: #3b2631;
-  --bloom-muted: #6e5560;
+@layer theme, base, components, utilities;
 
-  /* The shared shadcn tokens, re-inked for paper (LocaleSwitcher reads them). */
-  --foreground: var(--bloom-ink);
-  --accent: var(--bloom-blush);
-  --accent-foreground: var(--bloom-ink);
-  --muted: var(--bloom-blush);
-  --ring: var(--bloom-plum);
+@layer components {
+  .bloom {
+    --bloom-paper: #fbf5ec;
+    --bloom-oat: #f2e5d4;
+    --bloom-card: #fffbf5;
+    --bloom-cream: #fff6ea;
+    --bloom-blush: #f5cdc2;
+    --bloom-apricot: #f5b384;
+    --bloom-terracotta: #a8482b;
+    --bloom-plum: #4e1f3d;
+    --bloom-ink: #36212c;
+    --bloom-muted: #6b515c;
+    --bloom-rule: rgb(78 31 61 / 0.18);
+    --bloom-focus: var(--bloom-plum);
 
-  color-scheme: light;
-  color: var(--bloom-ink);
-  background-color: var(--bloom-paper);
-  font-family: "Nunito", var(--font-sans);
-  font-feature-settings: "kern";
-}
+    /* The shared shadcn tokens, re-inked for paper (LocaleSwitcher reads them). */
+    --foreground: var(--bloom-ink);
+    --accent: var(--bloom-blush);
+    --accent-foreground: var(--bloom-ink);
+    --muted: var(--bloom-blush);
+    --ring: var(--bloom-plum);
 
-/* The page behind the page: no dark band when someone overscrolls. */
-html:has(.bloom),
-body:has(.bloom) {
-  color-scheme: light;
-  background-color: #fbf6ef;
-}
-
-.bloom :focus-visible {
-  outline: 3px solid var(--bloom-plum);
-  outline-offset: 3px;
-  border-radius: 999px;
-}
-
-.bloom ::selection {
-  background: var(--bloom-blush-deep);
-  color: var(--bloom-ink);
-}
-
-/* ---------- Type ---------- */
-
-.bloom-serif {
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-optical-sizing: auto;
-  font-variation-settings:
-    "SOFT" 100,
-    "WONK" 0;
-  font-weight: 400;
-  letter-spacing: -0.015em;
-}
-
-.bloom-serif em,
-.bloom-italic {
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-style: italic;
-  font-variation-settings:
-    "SOFT" 100,
-    "WONK" 1;
-}
-
-.bloom-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--bloom-terracotta);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-@media (min-width: 40rem) {
-  .bloom-eyebrow {
-    font-size: 0.8rem;
-    letter-spacing: 0.14em;
-  }
-}
-
-.bloom-eyebrow::before {
-  content: "";
-  flex: none;
-  width: 1.75rem;
-  height: 1px;
-  background: currentColor;
-}
-
-/* ---------- Shapes ---------- */
-
-/* Organic blobs: soft, uneven, slowly breathing. */
-.bloom-blob {
-  border-radius: 58% 42% 55% 45% / 47% 56% 44% 53%;
-  animation: bloom-breathe 18s ease-in-out infinite alternate;
-}
-
-.bloom-blob--b {
-  border-radius: 41% 59% 38% 62% / 58% 39% 61% 42%;
-  animation-duration: 22s;
-  animation-direction: alternate-reverse;
-}
-
-@keyframes bloom-breathe {
-  0% {
-    border-radius: 58% 42% 55% 45% / 47% 56% 44% 53%;
-    transform: rotate(0deg) scale(1);
-  }
-  50% {
-    border-radius: 45% 55% 42% 58% / 56% 44% 58% 42%;
-    transform: rotate(4deg) scale(1.03);
-  }
-  100% {
-    border-radius: 52% 48% 62% 38% / 42% 60% 40% 58%;
-    transform: rotate(-3deg) scale(0.98);
-  }
-}
-
-/* An arched window frame for photos. */
-.bloom-arch {
-  overflow: hidden;
-  border-radius: 999px 999px 2rem 2rem;
-}
-
-.bloom-arch img,
-.bloom-round img,
-.bloom-pebble img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.bloom-round {
-  overflow: hidden;
-  border-radius: 999px;
-}
-
-.bloom-pebble {
-  overflow: hidden;
-  border-radius: 44% 56% 48% 52% / 55% 45% 55% 45%;
-}
-
-/* Photos sit a touch warm and soft, so the gym shots feel gentle. */
-.bloom-warm img {
-  filter: saturate(0.88) sepia(0.12) brightness(1.03);
-}
-
-/* A fine inner ring, like a passe-partout. */
-.bloom-ringed {
-  position: relative;
-}
-
-.bloom-ringed::after {
-  content: "";
-  position: absolute;
-  inset: 0.6rem;
-  border: 1px solid rgb(255 252 248 / 0.75);
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-/* Waves between sections; the SVG fills with the colour of the next band. */
-.bloom-wave {
-  display: block;
-  width: 100%;
-  height: clamp(2.5rem, 6vw, 5rem);
-}
-
-/* ---------- Pieces ---------- */
-
-.bloom-card {
-  background: var(--bloom-card);
-  border: 1px solid rgb(90 39 71 / 0.1);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.8) inset,
-    0 18px 40px -28px rgb(90 39 71 / 0.35);
-}
-
-.bloom-button {
-  display: inline-flex;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  border-radius: 999px;
-  padding: 0 1.6rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  transition:
-    background-color 200ms ease,
-    color 200ms ease,
-    transform 200ms ease,
-    box-shadow 200ms ease;
-}
-
-.bloom-button--plum {
-  background: var(--bloom-plum);
-  color: #fffaf6;
-  box-shadow: 0 12px 24px -14px rgb(90 39 71 / 0.8);
-}
-
-.bloom-button--plum:hover {
-  background: #6e3159;
-  transform: translateY(-2px);
-}
-
-.bloom-button--soft {
-  background: var(--bloom-card);
-  color: var(--bloom-plum);
-  box-shadow: inset 0 0 0 1.5px rgb(90 39 71 / 0.3);
-}
-
-.bloom-button--soft:hover {
-  background: var(--bloom-blush);
-  box-shadow: inset 0 0 0 1.5px var(--bloom-plum);
-}
-
-.bloom-link {
-  color: var(--bloom-plum);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: var(--bloom-blush-deep);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-  transition: text-decoration-color 200ms ease;
-}
-
-.bloom-link:hover {
-  text-decoration-color: var(--bloom-plum);
-}
-
-.bloom-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border-radius: 999px;
-  padding: 0.2rem 0.75rem;
-  font-size: 0.8rem;
-  font-weight: 800;
-}
-
-/* Header nav: soft pills that scroll sideways on phones. */
-.bloom-nav a {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0 1rem;
-  color: var(--bloom-ink);
-  font-weight: 700;
-  white-space: nowrap;
-  transition: background-color 200ms ease;
-}
-
-.bloom-nav a:hover {
-  background: var(--bloom-blush);
-}
-
-/* Soft highlighter behind a phrase. */
-.bloom-mark {
-  background: linear-gradient(
-    transparent 58%,
-    var(--bloom-apricot-soft) 58%,
-    var(--bloom-apricot-soft) 92%,
-    transparent 92%
-  );
-  padding: 0 0.15em;
-  box-decoration-break: clone;
-}
-
-/* ---------- FAQ ---------- */
-
-.bloom-faq summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.bloom-faq summary::-webkit-details-marker {
-  display: none;
-}
-
-.bloom-faq__icon {
-  transition: transform 250ms ease;
-}
-
-.bloom-faq[open] .bloom-faq__icon {
-  transform: rotate(45deg);
-}
-
-.bloom-faq[open] {
-  background: var(--bloom-card);
-  box-shadow: 0 18px 40px -30px rgb(90 39 71 / 0.4);
-}
-
-/* ---------- Add to calendar (shared `<AddToCalendar>` disclosure) ---------- */
-
-.bloom-calendar {
-  text-align: center;
-}
-
-.bloom-calendar summary {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  padding: 0 1rem;
-  color: var(--bloom-plum);
-  font-size: 0.95rem;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-  text-decoration: underline;
-  text-decoration-color: var(--bloom-blush-deep);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-}
-
-.bloom-calendar summary::-webkit-details-marker {
-  display: none;
-}
-
-/* A soft chevron that turns when the list opens. */
-.bloom-calendar summary::after {
-  content: "";
-  width: 0.45rem;
-  height: 0.45rem;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 200ms ease;
-}
-
-.bloom-calendar[open] summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-
-.bloom-calendar summary:hover {
-  text-decoration-color: var(--bloom-plum);
-}
-
-.bloom-calendar ul {
-  display: grid;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-  border-radius: 1.5rem;
-  background: var(--bloom-paper);
-  padding: 0.4rem;
-  text-align: left;
-}
-
-.bloom-calendar a {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0.35rem 1rem;
-  color: var(--bloom-ink);
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.3;
-  transition: background-color 200ms ease;
-}
-
-.bloom-calendar a:hover {
-  background: var(--bloom-blush);
-  color: var(--bloom-plum);
-}
-
-/* ---------- Motion ---------- */
-
-.bloom-sway {
-  transform-origin: 50% 100%;
-  animation: bloom-sway 9s ease-in-out infinite alternate;
-}
-
-@keyframes bloom-sway {
-  from {
-    transform: rotate(-3deg);
-  }
-  to {
-    transform: rotate(3deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bloom-blob,
-  .bloom-blob--b,
-  .bloom-sway {
-    animation: none;
+    color-scheme: light;
+    color: var(--bloom-ink);
+    background-color: var(--bloom-paper);
+    font-family: "Nunito", var(--font-sans);
+    font-feature-settings: "kern";
   }
 
-  .bloom-button,
-  .bloom-faq__icon,
-  .bloom-calendar summary::after,
-  .bloom-calendar a {
-    transition: none;
+  /* The page behind the page: no dark band when someone overscrolls. */
+  html:has(.bloom),
+  body:has(.bloom) {
+    color-scheme: light;
+    background-color: #fbf5ec;
+  }
+
+  .bloom :focus-visible {
+    outline: 3px solid var(--bloom-focus);
+    outline-offset: 3px;
+  }
+
+  .bloom ::selection {
+    background: var(--bloom-apricot);
+    color: var(--bloom-ink);
+  }
+
+  /* ---------- Type ---------- */
+
+  .bloom-display {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-optical-sizing: auto;
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 0;
+    font-weight: 420;
+    letter-spacing: -0.035em;
+    line-height: 0.94;
+  }
+
+  .bloom-display em,
+  .bloom-italic {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
+    font-weight: 420;
+    letter-spacing: -0.02em;
+  }
+
+  /* Section headings: big enough to be the first thing you read. */
+  .bloom-title {
+    font-size: clamp(3rem, 12.5vw, 6.5rem);
+    /* Room for Sofie's emoji, which stand taller than the letters. */
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  .bloom-title--sm {
+    font-size: clamp(2.5rem, 9vw, 4.25rem);
+    text-wrap: balance;
+  }
+
+  /* A hand-drawn stroke under the words that matter. */
+  .bloom-underline {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9 C 38 3 70 12 112 6 S 190 4 237 8' fill='none' stroke='%23f5b384' stroke-width='6.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 100% 0.24em;
+    padding-bottom: 0.08em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* "a · b · c" without the dots living in the copy. */
+  .bloom-dots > * + *::before {
+    content: "·";
+    margin: 0 0.45em;
+  }
+
+  /* ---------- The arch ---------- */
+
+  /*
+    A true semicircle on top whatever the size: the vertical radius is half
+    the width, written as a share of the height through `--arch-aspect`
+    (width / height), which also sets the box's aspect ratio.
+  */
+  .bloom-arch,
+  .bloom-echo::before {
+    border-radius: 50% 50% 0.9rem 0.9rem / calc(50% * var(--arch-aspect, 0.75))
+      calc(50% * var(--arch-aspect, 0.75)) 0.9rem 0.9rem;
+  }
+
+  .bloom-arch {
+    aspect-ratio: var(--arch-aspect, 0.75);
+    overflow: hidden;
+    background: var(--bloom-oat);
+  }
+
+  .bloom-arch img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--focus, 50% 50%);
+    /* A touch warm, so the gym shots sit with the baby shots. */
+    filter: saturate(0.92) sepia(0.08);
+  }
+
+  /* A second arch behind the photo, stepped aside like an open door. */
+  .bloom-echo {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .bloom-echo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--echo, var(--bloom-apricot));
+    translate: var(--echo-x, 0.9rem) var(--echo-y, 0.9rem);
+  }
+
+  @media (min-width: 64rem) {
+    .bloom-echo {
+      --echo-x: 1.5rem;
+      --echo-y: 1.5rem;
+    }
+  }
+
+  /* A small arch laid over a big one keeps a rim of the field it sits on. */
+  .bloom-arch--rim {
+    box-shadow: 0 0 0 0.45rem var(--rim, var(--bloom-paper));
+  }
+
+  /* The doorway into a colour field: a semicircle on phones, a wide vault on desktop. */
+  .bloom-dome {
+    border-radius: 50% 50% 0 0 / min(50vw, 19rem) min(50vw, 19rem) 0 0;
+  }
+
+  .bloom-dome__inner {
+    padding-top: clamp(6.5rem, 30vw, 12.5rem);
+  }
+
+  /* ---------- Colour fields ---------- */
+
+  .bloom-field--terracotta {
+    --bloom-focus: var(--bloom-cream);
+    background: var(--bloom-terracotta);
+    color: var(--bloom-cream);
+  }
+
+  .bloom-field--plum {
+    --bloom-focus: var(--bloom-apricot);
+    --bloom-rule: rgb(255 246 234 / 0.28);
+    background: var(--bloom-plum);
+    color: var(--bloom-cream);
+  }
+
+  .bloom-field--apricot {
+    --bloom-rule: rgb(78 31 61 / 0.3);
+    background: var(--bloom-apricot);
+    color: var(--bloom-ink);
+  }
+
+  .bloom-field--blush {
+    --bloom-rule: rgb(78 31 61 / 0.3);
+    background: var(--bloom-blush);
+    color: var(--bloom-ink);
+  }
+
+  .bloom-field--oat {
+    background: var(--bloom-oat);
+  }
+
+  /* ---------- Header ---------- */
+
+  .bloom-nav a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: 0 0.8rem;
+    color: var(--bloom-ink);
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: underline transparent 2px;
+    text-underline-offset: 6px;
+    transition: text-decoration-color 200ms ease;
+  }
+
+  .bloom-nav a:hover {
+    text-decoration-color: var(--bloom-terracotta);
+  }
+
+  .bloom-nav ul {
+    scrollbar-width: none;
+  }
+
+  /* The shared language button, brought up to a full tap target. */
+  .bloom > header button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  /* ---------- Hero ---------- */
+
+  .bloom-hero__figure {
+    --arch-aspect: 1.14;
+  }
+
+  .bloom-hero__title {
+    font-size: clamp(3.4rem, 16.2vw, 10rem);
+    line-height: 0.88;
+  }
+
+  /* Tablets: a wider, lower arch, so the button still makes the first screen. */
+  @media (min-width: 40rem) {
+    .bloom-hero__figure {
+      --arch-aspect: 1.45;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    /* Nearly the whole first screen, however tall the screen is. */
+    .bloom-hero__figure {
+      --arch-aspect: 0.82;
+      width: min(100%, max(22rem, calc((100svh - 8.5rem) * 0.82)));
+      /* Stepped left, under the end of the headline. */
+      margin-left: max(-5vw, -4.5rem);
+    }
+
+    .bloom-hero__title {
+      font-size: min(11.4vw, 10.5rem, 18svh);
+    }
+
+    /* The headline runs on over the photo; everything under it stops short of it. */
+    .bloom-hero__copy > :not(h1) {
+      max-width: min(34rem, calc(100% - 5vw - 1rem));
+    }
+  }
+
+  .bloom-ticks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.25rem;
+    font-weight: 800;
+  }
+
+  .bloom-ticks li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .bloom-ticks li::before {
+    content: "";
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 999px;
+    background: var(--bloom-apricot)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5 L 10.5 16.5 L 17.5 8' fill='none' stroke='%234e1f3d' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 100% no-repeat;
+  }
+
+  .bloom-teaser {
+    display: block;
+    border-left: 2px solid var(--bloom-terracotta);
+    padding: 0.1rem 0 0.1rem 1rem;
+    line-height: 1.3;
+  }
+
+  .bloom-teaser:hover .bloom-teaser__title {
+    text-decoration: underline var(--bloom-apricot) 3px;
+    text-underline-offset: 5px;
+  }
+
+  /* ---------- Pieces ---------- */
+
+  .bloom-button {
+    display: inline-flex;
+    min-height: 3.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    border-radius: 999px;
+    padding: 0.5rem 1.9rem;
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      background-color 200ms ease,
+      color 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .bloom-button svg {
+    flex: none;
+    transition: transform 200ms ease;
+  }
+
+  .bloom-button:hover svg {
+    transform: translateX(4px);
+  }
+
+  .bloom-button--plum {
+    background: var(--bloom-plum);
+    color: var(--bloom-cream);
   }
 
   .bloom-button--plum:hover {
-    transform: none;
+    background: #6a2b54;
+  }
+
+  .bloom-button--apricot {
+    background: var(--bloom-apricot);
+    color: var(--bloom-plum);
+  }
+
+  .bloom-button--apricot:hover {
+    background: var(--bloom-cream);
+  }
+
+  .bloom-button--cream {
+    background: var(--bloom-cream);
+    color: var(--bloom-plum);
+  }
+
+  .bloom-button--cream:hover {
+    background: var(--bloom-apricot);
+  }
+
+  .bloom-button--outline {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
+  .bloom-button--outline:hover {
+    box-shadow: inset 0 0 0 3.5px currentColor;
+  }
+
+  .bloom-link {
+    font-weight: 800;
+    text-decoration: underline var(--bloom-apricot) 3px;
+    text-underline-offset: 6px;
+    transition: text-decoration-color 200ms ease;
+  }
+
+  .bloom-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Lists as tall serif lines between hairlines. */
+  .bloom-lines > li {
+    border-top: 1.5px solid var(--bloom-rule);
+  }
+
+  .bloom-lines > li:last-child {
+    border-bottom: 1.5px solid var(--bloom-rule);
+  }
+
+  /* ---------- Course cards ---------- */
+
+  .bloom-courses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
+    gap: 3rem 2rem;
+  }
+
+  .bloom-courses > li {
+    width: 100%;
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+
+  .bloom-course {
+    --course-field: var(--bloom-apricot);
+    --course-ink: var(--bloom-plum);
+    --course-pill: var(--bloom-plum);
+    --course-pill-ink: var(--bloom-cream);
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    scroll-margin-top: 1.5rem;
+  }
+
+  .bloom-course--tjejtraning {
+    --course-field: var(--bloom-terracotta);
+    --course-ink: var(--bloom-cream);
+    --course-pill: var(--bloom-cream);
+    --course-pill-ink: var(--bloom-plum);
+  }
+
+  /* Full or finished: the door is still there, just not lit. */
+  .bloom-course--shut {
+    --course-field: var(--bloom-oat);
+    --course-ink: var(--bloom-plum);
+    --course-pill: transparent;
+    --course-pill-ink: var(--bloom-plum);
+  }
+
+  /* Taller than half its width, so the top stays a true semicircle. */
+  .bloom-course__arch {
+    display: flex;
+    min-height: 21.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    border-radius: 999px 999px 0 0;
+    background: var(--course-field);
+    color: var(--course-ink);
+    padding: 5rem 1.5rem 2rem;
+    text-align: center;
+  }
+
+  .bloom-course--shut .bloom-course__arch {
+    box-shadow: inset 0 0 0 2px var(--bloom-rule);
+  }
+
+  .bloom-course__status {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    background: var(--course-pill);
+    color: var(--course-pill-ink);
+    padding: 0.2rem 0.95rem;
+    font-size: 0.95rem;
+    font-weight: 800;
+  }
+
+  .bloom-course__status::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--bloom-apricot);
+  }
+
+  .bloom-course--tjejtraning .bloom-course__status::before {
+    background: var(--bloom-terracotta);
+  }
+
+  .bloom-course--shut .bloom-course__status {
+    box-shadow: inset 0 0 0 2px var(--bloom-plum);
+  }
+
+  .bloom-course--shut .bloom-course__status::before {
+    display: none;
+  }
+
+  .bloom-course__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    border: 2px solid var(--bloom-rule);
+    border-top: 0;
+    border-radius: 0 0 1.75rem 1.75rem;
+    background: var(--bloom-card);
+    padding: 0.5rem 1.5rem 1.75rem;
+  }
+
+  @media (min-width: 40rem) {
+    .bloom-course__body {
+      padding-inline: 2rem;
+    }
+  }
+
+  .bloom-course__sessions > li {
+    border-bottom: 1.5px solid var(--bloom-rule);
+    padding: 1rem 0;
+  }
+
+  .bloom-course__sessions .bloom-display > span {
+    display: block;
+  }
+
+  .bloom-course__sessions .bloom-display,
+  .bloom-course__price {
+    color: var(--bloom-plum);
+  }
+
+  /* Still readable, but no longer the loudest thing on the card. */
+  .bloom-course--shut .bloom-course__sessions .bloom-display,
+  .bloom-course--shut .bloom-course__price {
+    color: var(--bloom-muted);
+  }
+
+  .bloom-course__label {
+    color: var(--bloom-terracotta);
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  /* ---------- Pillars: four big numerals ---------- */
+
+  .bloom-pillars {
+    counter-reset: bloom-pillar;
+  }
+
+  .bloom-pillar {
+    display: grid;
+    grid-template-columns: 4.25rem 1fr;
+    column-gap: 1rem;
+    border-top: 1.5px solid var(--bloom-rule);
+    padding: 1.5rem 0 1.75rem;
+    counter-increment: bloom-pillar;
+  }
+
+  .bloom-pillar::before {
+    content: counter(bloom-pillar);
+    grid-row: 1 / span 2;
+    color: var(--bloom-apricot);
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 5.75rem;
+    font-style: italic;
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
+    font-weight: 400;
+    line-height: 0.8;
+  }
+
+  .bloom-pillar > * {
+    grid-column: 2;
+  }
+
+  @media (min-width: 64rem) {
+    .bloom-pillar {
+      display: block;
+      padding-top: 1.75rem;
+    }
+
+    .bloom-pillar::before {
+      display: block;
+      margin-bottom: 1.5rem;
+      font-size: 9.5rem;
+    }
+  }
+
+  /* ---------- Terms: small print, still numbered in serif ---------- */
+
+  .bloom-terms {
+    counter-reset: bloom-term;
+  }
+
+  .bloom-terms li {
+    display: grid;
+    font-size: 1.0625rem;
+    grid-template-columns: 2.25rem 1fr;
+    column-gap: 0.75rem;
+    counter-increment: bloom-term;
+  }
+
+  .bloom-terms li::before {
+    content: counter(bloom-term);
+    color: var(--bloom-terracotta);
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 2rem;
+    font-style: italic;
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
+    line-height: 0.95;
+  }
+
+  /* ---------- FAQ ---------- */
+
+  .bloom-faq {
+    border-top: 1.5px solid var(--bloom-rule);
+  }
+
+  .bloom-faq:last-child {
+    border-bottom: 1.5px solid var(--bloom-rule);
+  }
+
+  .bloom-faq summary {
+    display: flex;
+    min-height: 4.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 0;
+    color: var(--bloom-plum);
+    font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.4rem, 5vw, 1.85rem);
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 0;
+    letter-spacing: -0.02em;
+    line-height: 1.12;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .bloom-faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .bloom-faq__icon {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--bloom-apricot);
+    color: var(--bloom-plum);
+    transition:
+      transform 250ms ease,
+      background-color 250ms ease,
+      color 250ms ease;
+  }
+
+  .bloom-faq summary:hover .bloom-faq__icon,
+  .bloom-faq[open] .bloom-faq__icon {
+    background: var(--bloom-plum);
+    color: var(--bloom-cream);
+  }
+
+  .bloom-faq[open] .bloom-faq__icon {
+    transform: rotate(45deg);
+  }
+
+  /* ---------- Add to calendar (shared `<AddToCalendar>` disclosure) ---------- */
+
+  .bloom-calendar {
+    text-align: center;
+  }
+
+  .bloom-calendar summary {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0 0.5rem;
+    color: var(--bloom-plum);
+    font-weight: 800;
+    cursor: pointer;
+    list-style: none;
+    text-decoration: underline var(--bloom-apricot) 3px;
+    text-underline-offset: 6px;
+  }
+
+  .bloom-calendar summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* A soft chevron that turns when the list opens. */
+  .bloom-calendar summary::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2.5px solid currentColor;
+    border-bottom: 2.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 200ms ease;
+  }
+
+  .bloom-calendar[open] summary::after {
+    transform: translateY(2px) rotate(-135deg);
+  }
+
+  .bloom-calendar summary:hover {
+    text-decoration-color: var(--bloom-plum);
+  }
+
+  .bloom-calendar ul {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+    border-radius: 1.25rem;
+    background: var(--bloom-oat);
+    padding: 0.4rem;
+    text-align: left;
+  }
+
+  .bloom-calendar a {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    border-radius: 0.9rem;
+    padding: 0.35rem 0.9rem;
+    color: var(--bloom-ink);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    transition: background-color 200ms ease;
+  }
+
+  .bloom-calendar a:hover {
+    background: var(--bloom-card);
+    color: var(--bloom-plum);
+  }
+
+  /* ---------- Motion: the hero photo settles into its arch, once ---------- */
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bloom-hero__figure .bloom-arch img {
+      animation: bloom-settle 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+  }
+
+  @keyframes bloom-settle {
+    from {
+      transform: scale(1.07);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bloom-button,
+    .bloom-button svg,
+    .bloom-link,
+    .bloom-nav a,
+    .bloom-faq__icon,
+    .bloom-calendar summary::after,
+    .bloom-calendar a {
+      transition: none;
+    }
+
+    .bloom-button:hover svg {
+      transform: none;
+    }
   }
 }
