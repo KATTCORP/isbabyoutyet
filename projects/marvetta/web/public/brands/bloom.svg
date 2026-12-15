@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Marvetta">
+  <circle cx="10.5" cy="10.5" r="7" fill="#FF5A3C" />
+  <circle cx="21.5" cy="10.5" r="7" fill="#C9B6FF" />
+  <circle cx="10.5" cy="21.5" r="7" fill="#C9B6FF" />
+  <circle cx="21.5" cy="21.5" r="7" fill="#FFC93C" />
+  <circle cx="16" cy="16" r="4.2" fill="#2B1638" />
+</svg>

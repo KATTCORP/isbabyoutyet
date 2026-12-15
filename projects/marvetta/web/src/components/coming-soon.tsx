@@ -1,3 +1,5 @@
+import type { BrandViewProps } from "@/components/brands/content";
+import { points } from "@/components/brands/content";
 import { mailtoHref } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { locales } from "@/paraglide/runtime";
@@ -12,24 +14,12 @@ const localeLabels = {
   sv: () => m.locale_sv(),
 } satisfies Record<Locale, () => string>;
 
-const points = [
-  { body: () => m.point_studio_body(), title: () => m.point_studio_title() },
-  { body: () => m.point_payments_body(), title: () => m.point_payments_title() },
-  { body: () => m.point_offerings_body(), title: () => m.point_offerings_title() },
-] as const satisfies ReadonlyArray<{ body: () => string; title: () => string }>;
-
-type ComingSoonViewProps = {
-  contactEmail: string;
-  locale: Locale;
-  onLocaleChange: (locale: Locale) => void;
-};
-
 /**
- * The whole coming-soon page: wordmark, pitch, the three selling points and a
- * way to get in touch. Presentational: the `/` route passes the locale and
- * the switch handler.
+ * The whole coming-soon page in the Plum brand, the look marvetta.com launched
+ * with: wordmark, pitch, the three selling points and a way to get in touch.
+ * Presentational: the `/` route passes the locale and the switch handler.
  */
-export function ComingSoonView(props: ComingSoonViewProps) {
+export function ComingSoonView(props: BrandViewProps) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-5 pt-[env(safe-area-inset-top)] sm:px-8">
       <header className="flex h-16 items-center justify-between gap-4 sm:h-20">

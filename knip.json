@@ -63,7 +63,8 @@
         "src/instrument.server.ts!",
         "src/server.ts!",
         "src/start.ts!",
-        "vite.config.ts!"
+        "vite.config.ts!",
+        "src/lib/brand-env.ts!"
       ]
     },
     "projects/strongbysofie/web": {

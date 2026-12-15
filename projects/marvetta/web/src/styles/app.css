@@ -1,54 +1,39 @@
 @import "@workspace/ui/globals.css";
+/* Plum, the production brand. */
 @import "@fontsource-variable/source-serif-4/wght.css";
 @import "@fontsource-variable/source-sans-3/wght.css";
+/*
+ * The candidate brands (see src/lib/brands.ts). These only declare
+ * @font-face rules: a browser downloads a font file when a page uses that
+ * family, so production, which only renders Plum, never fetches them.
+ */
+@import "@fontsource-variable/instrument-sans/wght.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource/anton/400.css";
+@import "@fontsource-variable/archivo/wght.css";
+@import "@fontsource-variable/fraunces/full.css";
+@import "@fontsource-variable/fraunces/full-italic.css";
+@import "@fontsource-variable/dm-sans/wght.css";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+@import "@fontsource-variable/inter-tight/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+
+/*
+ * Colours, radius and fonts come from the selected brand: the root route
+ * renders `brandStyleSheet()` into a <style> in the head, keyed on
+ * <html data-brand>. Only things every brand shares live here.
+ */
+@theme inline {
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+}
 
 :root {
-  color-scheme: light;
-  --font-serif: "Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-  --font-sans: "Source Sans 3 Variable", "Avenir Next", "Segoe UI", sans-serif;
-  --background: oklch(0.975 0.01 60);
-  --foreground: oklch(0.22 0.03 330);
-  --card: oklch(0.99 0.006 60);
-  --card-foreground: oklch(0.22 0.03 330);
-  --popover: oklch(0.99 0.006 60);
-  --popover-foreground: oklch(0.22 0.03 330);
-  --primary: oklch(0.42 0.12 340);
-  --primary-foreground: oklch(0.98 0.01 60);
-  --secondary: oklch(0.94 0.02 340);
-  --secondary-foreground: oklch(0.3 0.06 340);
-  --muted: oklch(0.95 0.012 60);
-  --muted-foreground: oklch(0.48 0.03 330);
-  --accent: oklch(0.93 0.03 340);
-  --accent-foreground: oklch(0.28 0.06 340);
   --destructive: oklch(0.55 0.2 25);
-  --border: oklch(0.88 0.02 340);
-  --input: oklch(0.9 0.015 340);
-  --ring: oklch(0.55 0.12 340);
-  --radius: 0.75rem;
-  --brand-glow: oklch(0.8 0.1 20);
 }
 
 .dark {
-  color-scheme: dark;
-  --background: oklch(0.17 0.02 330);
-  --foreground: oklch(0.95 0.01 60);
-  --card: oklch(0.21 0.025 330);
-  --card-foreground: oklch(0.95 0.01 60);
-  --popover: oklch(0.21 0.025 330);
-  --popover-foreground: oklch(0.95 0.01 60);
-  --primary: oklch(0.78 0.11 345);
-  --primary-foreground: oklch(0.2 0.04 340);
-  --secondary: oklch(0.27 0.03 330);
-  --secondary-foreground: oklch(0.93 0.015 60);
-  --muted: oklch(0.25 0.025 330);
-  --muted-foreground: oklch(0.74 0.03 340);
-  --accent: oklch(0.3 0.04 340);
-  --accent-foreground: oklch(0.95 0.01 60);
   --destructive: oklch(0.6 0.18 25);
-  --border: oklch(0.32 0.03 330);
-  --input: oklch(0.3 0.03 330);
-  --ring: oklch(0.7 0.1 345);
-  --brand-glow: oklch(0.45 0.12 345);
 }
 
 html,
@@ -58,12 +43,16 @@ body {
 
 body {
   margin: 0;
-  font-family: var(--font-sans);
+  font-family: var(--brand-font-body);
   color: var(--foreground);
+  background: var(--background);
+}
+
+[data-brand="plum"] body {
   background:
     radial-gradient(
       900px 480px at 85% -10%,
-      color-mix(in oklab, var(--brand-glow) 35%, transparent),
+      color-mix(in oklab, var(--highlight) 35%, transparent),
       transparent 65%
     ),
     radial-gradient(
@@ -76,6 +65,167 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-serif);
+  font-family: var(--brand-font-display);
   font-optical-sizing: auto;
+}
+
+.font-accent {
+  font-family: var(--brand-font-accent);
+}
+
+/* Motion, one set per brand. */
+
+@keyframes brand-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes brand-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.studio-rise {
+  animation: brand-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.studio-float > div {
+  animation: brand-float 7s ease-in-out 1s infinite;
+}
+
+@keyframes ringside-punch {
+  from {
+    opacity: 0;
+    transform: translateX(-48px) skewX(-12deg);
+  }
+  60% {
+    transform: translateX(6px) skewX(-6deg);
+  }
+  to {
+    transform: skewX(-6deg);
+  }
+}
+
+@keyframes ringside-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ringside-punch {
+  transform: skewX(-6deg);
+  transform-origin: left bottom;
+  animation: ringside-punch 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.ringside-marquee {
+  animation: ringside-marquee 18s linear infinite;
+}
+
+@keyframes atelier-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.atelier-draw {
+  transform-origin: left;
+  animation: atelier-draw 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+
+.atelier-nameplate {
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1;
+  animation: brand-rise 1.2s 0.2s ease-out both;
+}
+
+.atelier-dropcap::first-letter {
+  float: left;
+  margin: 0.08em 0.12em 0 0;
+  font-family: var(--brand-font-display);
+  font-size: 3.6em;
+  font-style: italic;
+  line-height: 0.8;
+  color: var(--primary);
+}
+
+@keyframes bloom-drift {
+  33% {
+    transform: translate(12px, -16px) rotate(4deg);
+  }
+  66% {
+    transform: translate(-10px, 8px) rotate(-3deg);
+  }
+}
+
+@keyframes bloom-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.bloom-drift {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bloom-drift 14s ease-in-out infinite;
+}
+
+.bloom-pop {
+  animation: bloom-pop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.bloom-spin {
+  transition: transform 0.6s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.bloom-spin:hover {
+  transform: rotate(90deg);
+}
+
+.bloom-wiggle {
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.bloom-wiggle:hover {
+  transform: rotate(0deg) scale(1.03);
+}
+
+@keyframes signal-slide {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes signal-flip {
+  from {
+    opacity: 0;
+    transform: perspective(400px) rotateX(-90deg);
+  }
+}
+
+.signal-slide {
+  animation: signal-slide 0.9s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+.signal-flip {
+  transform-origin: top;
+  animation: signal-flip 0.5s 0.6s ease-out both;
+}
+
+.signal-rise {
+  animation: brand-rise 1s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-brand] *,
+  [data-brand] *::before,
+  [data-brand] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

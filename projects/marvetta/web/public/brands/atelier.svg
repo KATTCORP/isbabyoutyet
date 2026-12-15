@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Marvetta">
+  <circle cx="16" cy="16" r="15.5" fill="#B2492A" />
+  <circle cx="16" cy="16" r="12.6" fill="none" stroke="#FBF6EF" stroke-width="0.7" />
+  <g fill="none" stroke="#FBF6EF" stroke-linecap="square">
+    <path d="M11.2 11.2v10.3M20.8 11.2v10.3" stroke-width="1.9" />
+    <path d="M11.2 11.2 16 20.2l4.8-9" stroke-width="1.2" />
+    <path d="M9.6 21.6h3.2M19.2 21.6h3.2M9.8 11h1.4M20.8 11h1.4" stroke-width="0.9" />
+  </g>
+</svg>
