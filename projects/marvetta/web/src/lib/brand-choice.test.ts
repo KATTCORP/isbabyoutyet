@@ -33,35 +33,35 @@ function clearBrandCookie(): Disposable {
 
 describe("resolveBrand", () => {
   it("prefers a valid ?brand=, then the saved brand, then the default", () => {
-    expect(resolveBrand({ enabled: true, param: "bloom", saved: "signal" })).toBe("bloom");
-    expect(resolveBrand({ enabled: true, param: "nope", saved: "signal" })).toBe("signal");
-    expect(resolveBrand({ enabled: true, param: null, saved: "signal" })).toBe("signal");
+    expect(resolveBrand({ enabled: true, param: "today", saved: "punch" })).toBe("today");
+    expect(resolveBrand({ enabled: true, param: "nope", saved: "punch" })).toBe("punch");
+    expect(resolveBrand({ enabled: true, param: null, saved: "punch" })).toBe("punch");
     expect(resolveBrand({ enabled: true, param: null, saved: "nope" })).toBe("plum");
     expect(resolveBrand({ enabled: true, param: null, saved: undefined })).toBe("plum");
   });
 
   it("ignores both in production", () => {
-    expect(resolveBrand({ enabled: false, param: "bloom", saved: "signal" })).toBe("plum");
+    expect(resolveBrand({ enabled: false, param: "today", saved: "punch" })).toBe("plum");
   });
 });
 
 describe("the ?brand= parameter", () => {
   it("is read from the search string among other parameters", () => {
-    expect(brandParam("?utm_source=x&brand=atelier")).toBe("atelier");
+    expect(brandParam("?utm_source=x&brand=weave")).toBe("weave");
     expect(brandParam("")).toBeNull();
   });
 });
 
 describe("the brand cookie", () => {
   it("is found among other cookies", () => {
-    expect(readBrandCookie(`PARAGLIDE_LOCALE=sv; ${BRAND_COOKIE}=studio; other=1`)).toBe("studio");
+    expect(readBrandCookie(`PARAGLIDE_LOCALE=sv; ${BRAND_COOKIE}=chalk; other=1`)).toBe("chalk");
     expect(readBrandCookie("PARAGLIDE_LOCALE=sv")).toBeUndefined();
     expect(readBrandCookie("")).toBeUndefined();
   });
 
   it("lasts a year across the whole site", () => {
-    expect(serializeBrandCookie("ringside")).toBe(
-      `${BRAND_COOKIE}=ringside; Path=/; Max-Age=31536000; SameSite=Lax`,
+    expect(serializeBrandCookie("lap")).toBe(
+      `${BRAND_COOKIE}=lap; Path=/; Max-Age=31536000; SameSite=Lax`,
     );
   });
 
@@ -69,32 +69,32 @@ describe("the brand cookie", () => {
     using _cookie = clearBrandCookie();
     expect(documentBrandCookie.read()).toBeUndefined();
 
-    documentBrandCookie.write("atelier");
+    documentBrandCookie.write("weave");
 
-    expect(documentBrandCookie.read()).toBe("atelier");
+    expect(documentBrandCookie.read()).toBe("weave");
   });
 });
 
 describe("chooseBrand", () => {
   it("saves a brand picked with ?brand= so it sticks after a reload", () => {
-    const jar = fakeStore("signal");
+    const jar = fakeStore("punch");
 
-    expect(chooseBrand("?brand=bloom", { enabled: true, store: jar.store })).toBe("bloom");
-    expect(jar.write).toHaveBeenCalledExactlyOnceWith("bloom");
+    expect(chooseBrand("?brand=today", { enabled: true, store: jar.store })).toBe("today");
+    expect(jar.write).toHaveBeenCalledExactlyOnceWith("today");
   });
 
   it("uses the saved brand without saving it again", () => {
-    const jar = fakeStore("signal");
+    const jar = fakeStore("punch");
 
-    expect(chooseBrand("", { enabled: true, store: jar.store })).toBe("signal");
-    expect(chooseBrand("?brand=unknown", { enabled: true, store: jar.store })).toBe("signal");
+    expect(chooseBrand("", { enabled: true, store: jar.store })).toBe("punch");
+    expect(chooseBrand("?brand=unknown", { enabled: true, store: jar.store })).toBe("punch");
     expect(jar.write).not.toHaveBeenCalled();
   });
 
   it("serves the default in production and leaves the cookie alone", () => {
-    const jar = fakeStore("signal");
+    const jar = fakeStore("punch");
 
-    expect(chooseBrand("?brand=bloom", { enabled: false, store: jar.store })).toBe("plum");
+    expect(chooseBrand("?brand=today", { enabled: false, store: jar.store })).toBe("plum");
     expect(jar.write).not.toHaveBeenCalled();
   });
 });

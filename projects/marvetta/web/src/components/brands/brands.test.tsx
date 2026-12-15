@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 
 import { brandViews } from "@/components/brands/registry";
-import { BRAND_KEYS } from "@/lib/brands";
+import { BRAND_KEYS, DEFAULT_BRAND } from "@/lib/brands";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -57,5 +57,25 @@ describe.each(BRAND_KEYS)("the %s brand", (key) => {
     expect(view.onLocaleChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: m.locale_en_gb() }));
     expect(view.onLocaleChange).toHaveBeenCalledExactlyOnceWith("en-GB");
+  });
+});
+
+describe.each(BRAND_KEYS.filter((key) => key !== DEFAULT_BRAND))("the %s direction", (key) => {
+  it("shows coaches' classes from the example week, booked the same way", () => {
+    using _view = renderBrand(key);
+
+    const text = document.body.textContent;
+    expect(text).toContain(m.sample_mums_title());
+    expect(text).toContain(m.sample_with_coach({ name: "Nina" }));
+    expect(text).toContain(m.sample_yoga_title());
+    expect(text).toMatch(new RegExp(`${m.sample_full()}|${m.sample_full_stamp()}`));
+  });
+
+  it("keeps its motif out of the accessibility tree", () => {
+    using _view = renderBrand(key);
+
+    for (const svg of document.querySelectorAll("svg")) {
+      expect(svg.closest("[aria-hidden]")).not.toBeNull();
+    }
   });
 });

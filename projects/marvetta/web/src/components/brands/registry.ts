@@ -1,20 +1,20 @@
 import type { ComponentType } from "react";
 
-import { AtelierView } from "@/components/brands/atelier-view";
-import { BloomView } from "@/components/brands/bloom-view";
 import type { BrandViewProps } from "@/components/brands/content";
-import { RingsideView } from "@/components/brands/ringside-view";
-import { SignalView } from "@/components/brands/signal-view";
-import { StudioView } from "@/components/brands/studio-view";
+import { ChalkView } from "@/components/brands/chalk/chalk-view";
+import { LapView } from "@/components/brands/lap/lap-view";
+import { PunchView } from "@/components/brands/punch/punch-view";
+import { TodayView } from "@/components/brands/today/today-view";
+import { WeaveView } from "@/components/brands/weave/weave-view";
 import { ComingSoonView } from "@/components/coming-soon";
 import type { BrandKey } from "@/lib/brands";
 
 /** The coming-soon page as each brand lays it out. */
 export const brandViews = {
-  atelier: AtelierView,
-  bloom: BloomView,
+  chalk: ChalkView,
+  lap: LapView,
   plum: ComingSoonView,
-  ringside: RingsideView,
-  signal: SignalView,
-  studio: StudioView,
+  punch: PunchView,
+  today: TodayView,
+  weave: WeaveView,
 } as const satisfies Record<BrandKey, ComponentType<BrandViewProps>>;

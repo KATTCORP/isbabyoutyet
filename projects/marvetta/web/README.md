@@ -29,25 +29,29 @@ Run `pnpm dev-marvetta` from the repo root to serve it at
 The coming-soon page can wear one of several candidate brand identities, so
 we can compare them on a preview before choosing one:
 
-| Key        | Direction                                        | View                                                           |
-| ---------- | ------------------------------------------------ | -------------------------------------------------------------- |
-| `plum`     | The look marvetta.com launched with; the default | [`coming-soon.tsx`](src/components/coming-soon.tsx)            |
-| `studio`   | Scandinavian minimal, calm and premium           | [`studio-view.tsx`](src/components/brands/studio-view.tsx)     |
-| `ringside` | Sporty, kinetic fight night                      | [`ringside-view.tsx`](src/components/brands/ringside-view.tsx) |
-| `atelier`  | Warm editorial magazine                          | [`atelier-view.tsx`](src/components/brands/atelier-view.tsx)   |
-| `bloom`    | Playful stickers and soft shapes                 | [`bloom-view.tsx`](src/components/brands/bloom-view.tsx)       |
-| `signal`   | Bold Swiss poster and timetable                  | [`signal-view.tsx`](src/components/brands/signal-view.tsx)     |
+| Key     | Direction                                             | View                                                   |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------ |
+| `plum`  | The look marvetta.com launched with; the default      | [`coming-soon.tsx`](src/components/coming-soon.tsx)    |
+| `punch` | A stamped ten-class card on a cobalt page             | [`punch/`](src/components/brands/punch/punch-view.tsx) |
+| `chalk` | The studio chalkboard: the week in coloured chalk     | [`chalk/`](src/components/brands/chalk/chalk-view.tsx) |
+| `lap`   | A stopwatch sweeping to 0:30 over running-track lanes | [`lap/`](src/components/brands/lap/lap-view.tsx)       |
+| `weave` | The premium one: a handwoven studio mat               | [`weave/`](src/components/brands/weave/weave-view.tsx) |
+| `today` | A tear-off calendar on the studio wall                | [`today/`](src/components/brands/today/today-view.tsx) |
 
 - **Tokens** live in one typed object per brand in
   [`src/lib/brands.ts`](src/lib/brands.ts): light and dark palettes, fonts,
-  radius, theme colour and favicon (`public/brands/<key>.svg`). The root route
+  radius, theme colour, favicon (`public/brands/<key>.svg`), the motif's own
+  colours (`motif`, emitted as `--<key>-*`) and its stylesheet. The root route
   renders `brandStyleSheet()` into a `<style>` scoped to
   `<html data-brand="<key>">`, so the shadcn variables (`--background`,
   `--primary`, …) and `@workspace/ui` follow the brand. Applying the chosen
   brand to the rest of the product means keeping its object and deleting the
-  others. Each brand's layout and motion are its view plus a few classes in
-  `src/styles/app.css`; logo marks are in
-  [`marks.tsx`](src/components/brands/marks.tsx).
+  others. Each brand's layout is its view in `src/components/brands/<key>/`;
+  its motif and motion are the `<key>.css` beside it, which the root head
+  links (via `?url`) only while that brand is showing, so a page loads one
+  brand's CSS. Logo marks are in
+  [`marks.tsx`](src/components/brands/marks.tsx). Motion stops under
+  `prefers-reduced-motion`, and every brand has a light and a dark scheme.
 - **Choosing one:** `?brand=<key>` picks a brand and saves it in the
   `MARVETTA_BRAND` cookie for a year, so it sticks after the parameter is
   gone. The root `beforeLoad` resolves it (`chooseBrand` in

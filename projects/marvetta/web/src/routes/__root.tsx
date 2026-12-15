@@ -48,6 +48,8 @@ export const Route = createRootRouteWithContext<{
     return {
       links: [
         { href: appCss, rel: "stylesheet" },
+        // The brand's fonts, motif and motion: only the showing brand's.
+        ...(brand.stylesheet === null ? [] : [{ href: brand.stylesheet, rel: "stylesheet" }]),
         { href: brand.favicon, rel: "icon", type: "image/svg+xml" },
         { href: siteUrl, rel: "canonical" },
       ],

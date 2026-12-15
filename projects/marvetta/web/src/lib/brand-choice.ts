@@ -10,7 +10,7 @@ import type { BrandKey } from "@/lib/brands";
  */
 export const BRAND_COOKIE = "MARVETTA_BRAND";
 
-/** The query parameter that picks a brand: `/?brand=ringside`. */
+/** The query parameter that picks a brand: `/?brand=lap`. */
 const BRAND_PARAM = "brand";
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;

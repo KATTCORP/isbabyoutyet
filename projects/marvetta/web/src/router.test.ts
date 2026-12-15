@@ -39,11 +39,11 @@ test("the router loads / and carries the page's locale in route context", async 
 });
 
 test("?brand= picks the brand, and the cookie remembers it without the parameter", async () => {
-  const brandCookies = memoryBrandCookie("studio");
+  const brandCookies = memoryBrandCookie("chalk");
 
-  const picked = await loadRouter("/?brand=signal", brandCookies);
-  expect(picked.state.matches[1]?.context).toMatchObject({ brand: "signal" });
+  const picked = await loadRouter("/?brand=punch", brandCookies);
+  expect(picked.state.matches[1]?.context).toMatchObject({ brand: "punch" });
 
   const reloaded = await loadRouter("/", brandCookies);
-  expect(reloaded.state.matches[1]?.context).toMatchObject({ brand: "signal" });
+  expect(reloaded.state.matches[1]?.context).toMatchObject({ brand: "punch" });
 });

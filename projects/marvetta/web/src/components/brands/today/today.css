@@ -1,0 +1,464 @@
+/*
+  Today: a tear-off calendar on the studio wall. Paper pages with a red
+  header and a torn top edge hang from rings; pencil notes in Reenie Beanie;
+  pages pinned with pushpins; a sticky note with tape. Sky-blue wall by
+  day, a lamp-lit navy wall at night. Colours come from `--today-*` in
+  src/lib/brands.ts.
+*/
+
+.today {
+  overflow: clip;
+  color: var(--foreground);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3.5rem,
+      color-mix(in oklab, var(--today-wall-shade) 70%, transparent) 3.5rem 3.6rem
+    ),
+    var(--today-wall);
+}
+
+.dark .today {
+  background:
+    radial-gradient(50rem 32rem at 75% 8%, rgb(255 214 140 / 0.16), transparent 70%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3.5rem,
+      color-mix(in oklab, var(--today-wall-shade) 80%, transparent) 3.5rem 3.6rem
+    ),
+    var(--today-wall);
+}
+
+.today ::selection {
+  background: var(--today-butter);
+  color: var(--today-ink);
+}
+
+.today :focus-visible {
+  outline: 3px solid var(--today-red);
+  outline-offset: 3px;
+}
+
+.today-wordmark {
+  font-stretch: 78%;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.today-tab {
+  border: 2px solid transparent;
+  border-radius: 0.45rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.today-tab[aria-pressed="true"] {
+  border-color: var(--today-ink);
+  background: var(--today-paper);
+  color: var(--today-ink);
+  box-shadow: 2px 2px 0 var(--today-ink);
+}
+
+.dark .today-tab[aria-pressed="true"] {
+  border-color: var(--today-paper);
+}
+
+.today-pencil {
+  font-family: var(--brand-font-accent);
+  color: var(--today-pencil);
+  line-height: 1;
+}
+
+.dark .today-pencil {
+  color: color-mix(in oklab, var(--today-pencil) 40%, white);
+}
+
+/* Inside paper, pencil is always graphite on white. */
+.today-page .today-pencil,
+.today-week .today-pencil,
+.today-sticky .today-pencil {
+  color: var(--today-pencil);
+}
+
+.today-pen {
+  display: inline-block;
+  rotate: -4deg;
+  border: 2px solid var(--today-red);
+  border-radius: 50% 45% 55% 40%;
+  padding: 0.05rem 0.45rem;
+  color: var(--today-red);
+}
+
+/* ---------- The pad ---------- */
+
+.today-nail {
+  position: absolute;
+  z-index: 5;
+  top: -1.9rem;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #d9d9d9, #6b6b6b);
+  box-shadow: 0 3px 4px rgb(0 0 0 / 0.35);
+}
+
+.today-page {
+  position: relative;
+  border: 2.5px solid var(--today-ink);
+  border-radius: 0.8rem;
+  background: var(--today-paper);
+  color: var(--today-ink);
+}
+
+.today-page--today {
+  z-index: 2;
+  box-shadow:
+    0 2px 0 var(--today-paper-edge),
+    0 4px 0 var(--today-ink);
+}
+
+.today-page--under-1,
+.today-page--under-2 {
+  position: absolute;
+  inset: 0;
+}
+
+.today-page--under-1 {
+  z-index: 1;
+  rotate: 2.5deg;
+  translate: 0.5rem 0.6rem;
+  background: var(--today-mint);
+}
+
+.today-page--under-2 {
+  z-index: 0;
+  rotate: -3deg;
+  translate: -0.4rem 1.1rem;
+  background: var(--today-butter);
+}
+
+.today-pad-wrap::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 8% -4% -6%;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 0.18);
+  filter: blur(18px);
+}
+
+.today-page__head {
+  height: 3.6rem;
+  border-bottom: 2.5px solid var(--today-ink);
+  border-radius: 0.6rem 0.6rem 0 0;
+  padding: 1.25rem 1rem 0;
+  background: var(--today-red);
+  color: var(--today-paper);
+  font-family: var(--brand-font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Perforation stubs left behind by pages already torn off. */
+.today-tear {
+  display: block;
+  height: 0.6rem;
+  background: conic-gradient(from -45deg at 50% 100%, var(--today-paper-edge) 90deg, transparent 0)
+    0 0 / 0.8rem 0.6rem;
+  opacity: 0.9;
+}
+
+.today-rings {
+  position: absolute;
+  z-index: 3;
+  top: -1.1rem;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 40%;
+  pointer-events: none;
+}
+
+.today-rings > span {
+  width: 0.8rem;
+  height: 2.1rem;
+  border: 3px solid var(--today-ink);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c9c9c9, #f1f1f1 45%, #9c9c9c);
+}
+
+.today-big {
+  font-family: var(--brand-font-display);
+  font-size: clamp(8rem, 30vw, 12rem);
+  font-stretch: 75%;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  text-align: center;
+  color: var(--today-red);
+}
+
+/* Yesterday's page: it tears from the rings and drops away. */
+.today-page--torn {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  transform-origin: 20% 0;
+  pointer-events: none;
+  animation: today-tear 1.3s 0.5s cubic-bezier(0.5, 0, 0.75, 0.3) both;
+}
+
+.today-page--torn::after {
+  content: "";
+  position: absolute;
+  inset: 3.6rem 0 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 1.9rem,
+    color-mix(in oklab, var(--today-pencil) 18%, transparent) 1.9rem 2rem
+  );
+}
+
+@keyframes today-tear {
+  0% {
+    rotate: 0deg;
+    translate: 0 0;
+    opacity: 1;
+  }
+  20% {
+    rotate: -7deg;
+    translate: 0.5rem 0.25rem;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    rotate: 28deg;
+    translate: 6rem 70vh;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ---------- Pages pinned to the wall ---------- */
+
+.today-pinned {
+  position: relative;
+  border: 2.5px solid var(--today-ink);
+  border-radius: 0.7rem;
+  background: var(--today-paper);
+  color: var(--today-ink);
+  box-shadow: 6px 6px 0 color-mix(in oklab, var(--today-ink) 85%, transparent);
+  transition: rotate 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.today-pinned:hover {
+  rotate: 0deg;
+}
+
+.today-pinned__head {
+  border-bottom: 2.5px solid var(--today-ink);
+  border-radius: 0.5rem 0.5rem 0 0;
+  padding: 0.75rem 1.25rem 0.5rem;
+  font-family: var(--brand-font-display);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.today-pinned--red .today-pinned__head {
+  background: var(--today-red);
+  color: var(--today-paper);
+}
+.today-pinned--mint .today-pinned__head {
+  background: var(--today-mint);
+}
+.today-pinned--butter .today-pinned__head {
+  background: var(--today-butter);
+}
+
+.today-pin {
+  position: absolute;
+  z-index: 1;
+  top: -0.75rem;
+  left: 50%;
+  width: 1.3rem;
+  height: 1.3rem;
+  translate: -50% 0;
+  border: 2px solid var(--today-ink);
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fff8 0 18%, transparent 22%), var(--today-red);
+  box-shadow: 2px 3px 0 rgb(0 0 0 / 0.25);
+}
+
+.today-pinned--red .today-pin {
+  background: radial-gradient(circle at 35% 30%, #fff8 0 18%, transparent 22%), var(--today-butter);
+}
+
+/* ---------- The week pad ---------- */
+
+.today-week {
+  position: relative;
+  border: 2.5px solid var(--today-ink);
+  border-radius: 0.9rem;
+  background: var(--today-paper);
+  color: var(--today-ink);
+  box-shadow: 8px 8px 0 color-mix(in oklab, var(--today-ink) 85%, transparent);
+}
+
+.today-week .today-rings {
+  gap: 18%;
+}
+
+.today-days {
+  display: grid;
+  border-top: 2.5px solid var(--today-ink);
+}
+
+.today-day {
+  display: grid;
+  gap: 0.75rem;
+  border-bottom: 1.5px solid var(--today-paper-edge);
+  padding: 0.85rem 1.25rem 1rem;
+}
+
+.today-day:last-child {
+  border-bottom: 0;
+}
+
+.today-day--empty {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .today-days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .today-day,
+  .today-day--empty {
+    display: flex;
+    flex-direction: column;
+    align-content: start;
+    min-height: 14rem;
+    border-right: 1.5px solid var(--today-paper-edge);
+    border-bottom: 0;
+    padding: 0.7rem 0.6rem;
+  }
+
+  .today-day:last-child {
+    border-right: 0;
+  }
+}
+
+.today-day__date {
+  font-family: var(--brand-font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
+  color: color-mix(in oklab, var(--today-ink) 35%, transparent);
+}
+
+.today-day:nth-child(7) .today-day__date {
+  color: var(--today-red);
+}
+
+/* Today, ringed in red pen and swiped with highlighter. */
+.today-day--today {
+  background: color-mix(in oklab, var(--today-butter) 42%, transparent);
+}
+
+.today-day--today .today-day__date {
+  border: 2.5px solid var(--today-red);
+  border-radius: 50% 45% 55% 42%;
+  padding: 0.1rem 0.35rem;
+  color: var(--today-red);
+  rotate: -6deg;
+}
+
+.today-entry--full .today-pencil {
+  text-decoration: line-through 2px var(--today-red);
+}
+
+/* ---------- Sticky note and button ---------- */
+
+.today-sticky {
+  position: relative;
+  rotate: 2deg;
+  padding: 2.25rem 1.75rem 1.75rem;
+  background: linear-gradient(
+    180deg,
+    var(--today-butter),
+    color-mix(in oklab, var(--today-butter) 88%, #000)
+  );
+  color: var(--today-ink);
+  box-shadow: 0 18px 30px -16px rgb(0 0 0 / 0.45);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 8% 100%, 0 92%);
+}
+
+.today-tape {
+  position: absolute;
+  top: -0.2rem;
+  left: 50%;
+  width: 6rem;
+  height: 1.7rem;
+  translate: -50% 0;
+  rotate: -3deg;
+  background: color-mix(in oklab, var(--today-paper) 70%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.today-button {
+  display: inline-flex;
+  align-items: center;
+  height: 3.5rem;
+  border: 2.5px solid var(--today-ink);
+  border-radius: 0.7rem;
+  padding: 0 1.75rem;
+  background: var(--today-red);
+  color: var(--today-paper);
+  font-family: var(--brand-font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  box-shadow: 4px 4px 0 var(--today-ink);
+  transition:
+    translate 0.15s ease-out,
+    box-shadow 0.15s ease-out;
+}
+
+.today-button:hover {
+  translate: 2px 2px;
+  box-shadow: 2px 2px 0 var(--today-ink);
+}
+
+.today-footer {
+  border-top: 2.5px solid var(--today-ink);
+  background: var(--today-paper);
+  color: var(--today-ink);
+}
+
+.dark .today-footer {
+  border-top-color: var(--border);
+  background: var(--today-wall-shade);
+  color: var(--foreground);
+}
+
+.today-rise {
+  animation: today-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes today-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}

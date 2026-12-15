@@ -1,0 +1,436 @@
+/*
+  Chalk: the board by the studio door. A slate (green by day, black at
+  night) in a wooden frame on a plaster wall, with eraser smudges, chalk
+  grain (the #chalk-grain SVG filter) and a ledge with chalk and an eraser.
+  Colours come from `--chalk-*` in src/lib/brands.ts.
+*/
+
+.chalk {
+  color: var(--chalk-white);
+  background:
+    radial-gradient(
+      60rem 30rem at 50% 0%,
+      color-mix(in oklab, white 30%, transparent),
+      transparent 70%
+    ),
+    var(--chalk-wall);
+}
+
+.dark .chalk {
+  background: var(--chalk-wall);
+}
+
+.chalk ::selection {
+  background: var(--chalk-yellow);
+  color: var(--chalk-board);
+}
+
+.chalk :focus-visible {
+  outline: 3px dashed var(--chalk-yellow);
+  outline-offset: 4px;
+}
+
+/* ---------- Frame, slate, ledge ---------- */
+
+.chalk-frame {
+  position: relative;
+  border-radius: 0.9rem;
+  padding: 0.6rem;
+  background:
+    repeating-linear-gradient(
+      92deg,
+      transparent 0 9px,
+      color-mix(in oklab, black 10%, transparent) 9px 11px,
+      transparent 11px 23px
+    ),
+    linear-gradient(180deg, var(--chalk-frame-light), var(--chalk-frame));
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.45),
+    inset 0 2px 0 color-mix(in oklab, white 30%, transparent);
+}
+
+@media (min-width: 40rem) {
+  .chalk-frame {
+    padding: 1rem;
+  }
+}
+
+.chalk-board {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background:
+    /* Smudges from the last swipes of the eraser. */
+    radial-gradient(
+      40rem 9rem at 20% 18%,
+      color-mix(in oklab, var(--chalk-white) 7%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30rem 7rem at 80% 46%,
+      color-mix(in oklab, var(--chalk-white) 6%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      44rem 10rem at 35% 82%,
+      color-mix(in oklab, var(--chalk-white) 5%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(circle at 50% 40%, var(--chalk-board-glow), var(--chalk-board) 75%);
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 0.25),
+    inset 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.chalk-ledge {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.7rem;
+  height: 1.6rem;
+  margin: 0.6rem -0.6rem -0.6rem;
+  padding: 0 2rem 0.55rem;
+  border-radius: 0 0 0.9rem 0.9rem;
+  background: linear-gradient(
+    180deg,
+    var(--chalk-frame),
+    var(--chalk-frame-light) 40%,
+    var(--chalk-frame)
+  );
+  box-shadow: 0 8px 14px -6px rgb(0 0 0 / 0.5);
+}
+
+@media (min-width: 40rem) {
+  .chalk-ledge {
+    margin: 1rem -1rem -1rem;
+    padding-inline: 4rem;
+  }
+}
+
+.chalk-stick {
+  width: 3.2rem;
+  height: 0.7rem;
+  border-radius: 0.3rem;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.15);
+}
+
+.chalk-stick--white {
+  width: 2.4rem;
+  rotate: -4deg;
+  background: var(--chalk-white);
+}
+
+.chalk-stick--pink {
+  background: var(--chalk-pink);
+}
+
+.chalk-stick--yellow {
+  width: 1.6rem;
+  rotate: 6deg;
+  background: var(--chalk-yellow);
+}
+
+.chalk-eraser {
+  width: 5.5rem;
+  height: 1.5rem;
+  margin-left: auto;
+  border-radius: 0.3rem;
+  background: linear-gradient(180deg, #8a5a32 0 55%, #3a3f45 55%);
+  box-shadow: inset 0 -3px 0 color-mix(in oklab, var(--chalk-white) 45%, transparent);
+  transition: translate 0.6s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.chalk-frame:hover .chalk-eraser {
+  translate: -1.5rem 0;
+}
+
+/* ---------- Chalk itself ---------- */
+
+.chalk-dust {
+  filter: url(#chalk-grain);
+}
+
+.chalk-wordmark {
+  letter-spacing: 0.01em;
+}
+
+/* Hand-drawn wobbly ovals, the classic border-radius trick. */
+.chalk-tab {
+  border: 2px solid transparent;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  padding: 0.05rem 0.6rem;
+  font-family: var(--brand-font-accent);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.chalk-tab[aria-pressed="true"] {
+  border-color: var(--chalk-yellow);
+  color: var(--chalk-yellow);
+  filter: url(#chalk-rough);
+}
+
+.chalk-ink--white {
+  color: var(--chalk-white);
+}
+.chalk-ink--pink {
+  color: var(--chalk-pink);
+}
+.chalk-ink--yellow {
+  color: var(--chalk-yellow);
+}
+.chalk-ink--blue {
+  color: var(--chalk-blue);
+}
+.chalk-ink--mint {
+  color: var(--chalk-mint);
+}
+
+.chalk-doodle path,
+.chalk-doodle circle,
+.chalk-underline path,
+.chalk-tally path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chalk-doodle,
+.chalk-underline {
+  filter: url(#chalk-grain);
+}
+
+.chalk-doodle path,
+.chalk-doodle circle {
+  stroke-width: 5;
+}
+
+.chalk-underline path {
+  stroke-width: 4;
+}
+
+.chalk-stroke--yellow {
+  stroke: var(--chalk-yellow);
+}
+.chalk-stroke--white {
+  stroke: var(--chalk-white);
+}
+.chalk-stroke--pink {
+  stroke: var(--chalk-pink);
+}
+
+.chalk-tally {
+  display: inline-flex;
+  gap: 0.2rem;
+  filter: url(#chalk-grain);
+}
+
+.chalk-tally path {
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+
+/* "Full", circled twice in a hurry. */
+.chalk-circled {
+  position: relative;
+  padding: 0 0.5rem;
+  border: 2.5px solid var(--chalk-pink);
+  border-radius: 255px 25px 225px 25px / 25px 225px 25px 255px;
+  color: var(--chalk-pink);
+  rotate: -3deg;
+  filter: url(#chalk-grain);
+}
+
+/* ---------- The timetable ---------- */
+
+.chalk-timetable {
+  border-top: 3px solid color-mix(in oklab, var(--chalk-white) 70%, transparent);
+  padding-top: 1.75rem;
+}
+
+.chalk-days {
+  display: grid;
+  gap: 0;
+}
+
+.chalk-day {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  align-items: start;
+  gap: 0 1rem;
+  padding: 1rem 0;
+  border-bottom: 2px dashed color-mix(in oklab, var(--chalk-white) 30%, transparent);
+}
+
+.chalk-day > .chalk-entry {
+  grid-column: 2;
+}
+
+@media (min-width: 64rem) {
+  .chalk-days {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .chalk-day {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 16rem;
+    padding: 0 1rem;
+    border-bottom: 0;
+    border-left: 2px solid color-mix(in oklab, var(--chalk-white) 35%, transparent);
+  }
+
+  .chalk-day:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+.chalk-rest {
+  filter: url(#chalk-rough);
+}
+
+.chalk-rest {
+  rotate: -4deg;
+}
+
+/* On a phone, rest days are not worth a row. */
+@media (max-width: 63.99rem) {
+  .chalk-day:has(.chalk-rest) {
+    display: none;
+  }
+}
+
+/* ---------- Boxes, button, footer ---------- */
+
+.chalk-box {
+  position: relative;
+  padding: 1.5rem 1.5rem 1.35rem;
+}
+
+/* The box is drawn in chalk; the words inside stay crisp. */
+.chalk-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid currentColor;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  filter: url(#chalk-rough);
+}
+
+.chalk-box > p {
+  color: var(--chalk-white);
+}
+
+.chalk-box--pink {
+  color: var(--chalk-pink);
+  rotate: -1deg;
+}
+.chalk-box--blue {
+  color: var(--chalk-blue);
+  rotate: 0.8deg;
+}
+.chalk-box--mint {
+  color: var(--chalk-mint);
+  rotate: -0.6deg;
+}
+
+.chalk-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 4rem;
+  padding: 0 2.4rem;
+  border: 3px solid var(--chalk-yellow);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  color: var(--chalk-board);
+  font-family: var(--brand-font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  /* Coloured in with the side of the chalk: diagonal strokes. */
+  background: repeating-linear-gradient(
+    -62deg,
+    var(--chalk-yellow) 0 6px,
+    color-mix(in oklab, var(--chalk-yellow) 82%, var(--chalk-board)) 6px 8px
+  );
+  filter: url(#chalk-rough);
+  transition: rotate 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.chalk-button:hover {
+  rotate: -2deg;
+}
+
+.chalk-footer {
+  color: color-mix(in oklab, var(--chalk-board) 85%, black);
+}
+
+.dark .chalk-footer {
+  color: var(--muted-foreground);
+}
+
+/* ---------- Motion: written, then drawn ---------- */
+
+.chalk-write {
+  animation: chalk-write 1.1s steps(18, end) both;
+}
+
+.chalk-write--late {
+  animation-duration: 1.6s;
+  animation-delay: 0.35s;
+}
+
+@keyframes chalk-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -5% 0 0);
+  }
+}
+
+.chalk-draw path,
+.chalk-draw circle {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 0;
+  animation: chalk-draw 1.4s 1.8s ease-out both;
+}
+
+.chalk-tally path {
+  stroke-dasharray: 30;
+  animation: chalk-draw 0.25s ease-out both;
+}
+
+.chalk-tally path:nth-child(1) {
+  animation-delay: 2.2s;
+}
+.chalk-tally path:nth-child(2) {
+  animation-delay: 2.35s;
+}
+.chalk-tally path:nth-child(3) {
+  animation-delay: 2.5s;
+}
+.chalk-tally path:nth-child(4) {
+  animation-delay: 2.65s;
+}
+.chalk-tally path:nth-child(5) {
+  animation-delay: 2.85s;
+}
+
+@keyframes chalk-draw {
+  from {
+    stroke-dashoffset: 600;
+  }
+}
+
+.chalk-tally path {
+  animation-name: chalk-tick;
+}
+
+@keyframes chalk-tick {
+  from {
+    stroke-dashoffset: 30;
+  }
+}

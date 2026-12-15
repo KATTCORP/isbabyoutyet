@@ -5,18 +5,25 @@
 /*
  * The candidate brands (see src/lib/brands.ts). These only declare
  * @font-face rules: a browser downloads a font file when a page uses that
- * family, so production, which only renders Plum, never fetches them.
+ * family, so production, which only renders Plum, never fetches them. Each
+ * brand's motif and motion are in its own stylesheet beside its view,
+ * linked only while that brand is showing.
  */
-@import "@fontsource-variable/instrument-sans/wght.css";
-@import "@fontsource/instrument-serif/400-italic.css";
-@import "@fontsource/anton/400.css";
-@import "@fontsource-variable/archivo/wght.css";
-@import "@fontsource-variable/fraunces/full.css";
-@import "@fontsource-variable/fraunces/full-italic.css";
+@import "@fontsource/bowlby-one/400.css";
+@import "@fontsource/courier-prime/400.css";
+@import "@fontsource/courier-prime/700.css";
 @import "@fontsource-variable/dm-sans/wght.css";
-@import "@fontsource-variable/bricolage-grotesque/wdth.css";
-@import "@fontsource-variable/inter-tight/wght.css";
+@import "@fontsource/cabin-sketch/400.css";
+@import "@fontsource/cabin-sketch/700.css";
+@import "@fontsource-variable/caveat/wght.css";
+@import "@fontsource-variable/nunito/wght.css";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/archivo/wdth-italic.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "@fontsource/young-serif/400.css";
+@import "@fontsource-variable/figtree/wght.css";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+@import "@fontsource/reenie-beanie/400.css";
 
 /*
  * Colours, radius and fonts come from the selected brand: the root route
@@ -71,154 +78,6 @@ body {
 
 .font-accent {
   font-family: var(--brand-font-accent);
-}
-
-/* Motion, one set per brand. */
-
-@keyframes brand-rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-
-@keyframes brand-float {
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-.studio-rise {
-  animation: brand-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.studio-float > div {
-  animation: brand-float 7s ease-in-out 1s infinite;
-}
-
-@keyframes ringside-punch {
-  from {
-    opacity: 0;
-    transform: translateX(-48px) skewX(-12deg);
-  }
-  60% {
-    transform: translateX(6px) skewX(-6deg);
-  }
-  to {
-    transform: skewX(-6deg);
-  }
-}
-
-@keyframes ringside-marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.ringside-punch {
-  transform: skewX(-6deg);
-  transform-origin: left bottom;
-  animation: ringside-punch 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-}
-
-.ringside-marquee {
-  animation: ringside-marquee 18s linear infinite;
-}
-
-@keyframes atelier-draw {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-.atelier-draw {
-  transform-origin: left;
-  animation: atelier-draw 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
-}
-
-.atelier-nameplate {
-  font-variation-settings:
-    "SOFT" 100,
-    "WONK" 1;
-  animation: brand-rise 1.2s 0.2s ease-out both;
-}
-
-.atelier-dropcap::first-letter {
-  float: left;
-  margin: 0.08em 0.12em 0 0;
-  font-family: var(--brand-font-display);
-  font-size: 3.6em;
-  font-style: italic;
-  line-height: 0.8;
-  color: var(--primary);
-}
-
-@keyframes bloom-drift {
-  33% {
-    transform: translate(12px, -16px) rotate(4deg);
-  }
-  66% {
-    transform: translate(-10px, 8px) rotate(-3deg);
-  }
-}
-
-@keyframes bloom-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
-
-.bloom-drift {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: bloom-drift 14s ease-in-out infinite;
-}
-
-.bloom-pop {
-  animation: bloom-pop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both;
-}
-
-.bloom-spin {
-  transition: transform 0.6s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-
-.bloom-spin:hover {
-  transform: rotate(90deg);
-}
-
-.bloom-wiggle {
-  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-
-.bloom-wiggle:hover {
-  transform: rotate(0deg) scale(1.03);
-}
-
-@keyframes signal-slide {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
-@keyframes signal-flip {
-  from {
-    opacity: 0;
-    transform: perspective(400px) rotateX(-90deg);
-  }
-}
-
-.signal-slide {
-  animation: signal-slide 0.9s cubic-bezier(0.7, 0, 0.2, 1) both;
-}
-
-.signal-flip {
-  transform-origin: top;
-  animation: signal-flip 0.5s 0.6s ease-out both;
-}
-
-.signal-rise {
-  animation: brand-rise 1s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

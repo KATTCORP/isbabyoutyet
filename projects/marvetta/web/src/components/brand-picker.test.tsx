@@ -41,16 +41,16 @@ describe("BrandPicker", () => {
   });
 
   it("links to every brand by ?brand= and marks the current one", async () => {
-    using _view = await renderPicker("atelier", true);
+    using _view = await renderPicker("weave", true);
 
-    expect(screen.getByText(m.brand_picker_current({ name: m.brand_atelier_name() }))).toBeTruthy();
+    expect(screen.getByText(m.brand_picker_current({ name: m.brand_weave_name() }))).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: m.brand_picker_label() });
     const links = [...nav.querySelectorAll("a")];
     expect(links.map((link) => link.getAttribute("href"))).toEqual(
       BRAND_KEYS.map((key) => `/?brand=${key}`),
     );
     expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(
-      BRAND_KEYS.map((key) => (key === "atelier" ? "true" : null)),
+      BRAND_KEYS.map((key) => (key === "weave" ? "true" : null)),
     );
     for (const key of BRAND_KEYS) {
       expect(nav.textContent).toContain(brands[key].rationale());
