@@ -77,6 +77,7 @@ async function refreshDemoCopy(
     contact: content.contact,
     currency: content.currency,
     defaultLocale: content.defaultLocale,
+    isShowcase: true,
     languages: [...content.languages],
     location: content.location,
     name: content.name,

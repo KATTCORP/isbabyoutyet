@@ -170,6 +170,7 @@ export const seedShowcaseStudio = internalMutation({
         // restyled theme along, as the demo studio's refresh does.
         await ctx.db.patch("studios", studio._id, {
           accent: showcase.content.accent,
+          isShowcase: true,
           theme: showcase.content.theme,
         });
         return { created: false, studioId: studio._id };
