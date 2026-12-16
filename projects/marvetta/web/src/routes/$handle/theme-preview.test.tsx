@@ -166,6 +166,9 @@ test("the switcher tries themes and colours by link, and resets to the studio's 
     expect(bodyLook()).toStrictEqual({ accent: "clay", theme: "riso" });
   });
   expect(app.router.state.location.search).toEqual({ theme: "riso", week: 1 });
+  // Only the pick showing is current: not the studio's own any more.
+  expect(own.getAttribute("aria-current")).toBeNull();
+  expect(riso.getAttribute("aria-current")).toBe("page");
 
   const accents = within(panel).getByRole("region", { name: m.site_try_theme_accents({}, sv) });
   expect(within(accents).getAllByRole("link")).toHaveLength(9);

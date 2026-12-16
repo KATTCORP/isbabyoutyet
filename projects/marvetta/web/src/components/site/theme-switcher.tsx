@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ActiveOptions } from "@tanstack/react-router";
 import { ACCENT_KEYS, THEME_KEYS } from "@marvetta/backend/src/studioOptions";
 import { cn } from "cn";
 import { CheckIcon, PaletteIcon, RotateCcwIcon, XIcon } from "lucide-react";
@@ -112,6 +113,13 @@ export function ThemeSwitcherView(props: SwitcherProps) {
   );
 }
 
+/**
+ * A pick counts as the current page only on exactly its URL: a link that
+ * drops a param (back to the studio's own theme) would otherwise match every
+ * URL that has it, since the router's match is partial by default.
+ */
+const EXACT: ActiveOptions = { exact: true };
+
 type TextSlot = ComponentType<{ children: ReactNode; className: string }>;
 
 /** The panel inside the popover or the sheet: themes, accents, reset. */
@@ -125,7 +133,7 @@ function SwitcherPanel(
   const Description = props.description;
   const tried = props.look.theme !== props.own.theme || props.look.accent !== props.own.accent;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 sm:gap-5">
       <div className="flex flex-col gap-1 pr-8 sm:pr-0">
         <span className="text-[0.7rem] font-bold tracking-[0.14em] text-mk-plum-ink uppercase">
           {m.site_try_theme_eyebrow({}, { locale })}
@@ -142,12 +150,15 @@ function SwitcherPanel(
         <h3 className="text-xs font-bold tracking-wider text-mk-ink-muted uppercase" id={themesId}>
           {m.site_try_theme_themes({}, { locale })}
         </h3>
-        <ul className="grid grid-cols-2 gap-2">
+        {/* A strip that scrolls sideways in the phone's sheet, so the page
+            stays in view above it; a grid in the popover. */}
+        <ul className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
           {THEME_KEYS.map((theme) => {
             const current = props.look.theme === theme;
             return (
-              <li key={theme}>
+              <li className="w-36 shrink-0 snap-start sm:w-auto" key={theme}>
                 <Link
+                  activeOptions={EXACT}
                   aria-current={current ? "page" : undefined}
                   className="group flex flex-col overflow-hidden rounded-mk-sm border-2 border-mk-line bg-mk-paper text-left transition hover:border-mk-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-plum aria-[current]:border-mk-plum"
                   resetScroll={false}
@@ -192,13 +203,14 @@ function SwitcherPanel(
         <h3 className="text-xs font-bold tracking-wider text-mk-ink-muted uppercase" id={accentsId}>
           {m.site_try_theme_accents({}, { locale })}
         </h3>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="-mx-5 flex gap-1 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0">
           {ACCENT_KEYS.map((accent) => {
             const current = props.look.accent === accent;
             const name = ACCENT_NAMES[accent]({}, { locale });
             return (
-              <li key={accent}>
+              <li className="shrink-0" key={accent}>
                 <Link
+                  activeOptions={EXACT}
                   aria-current={current ? "page" : undefined}
                   aria-label={name}
                   className="flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-plum"
@@ -227,6 +239,7 @@ function SwitcherPanel(
       </section>
 
       <Link
+        activeOptions={EXACT}
         className="inline-flex items-center gap-2 self-start rounded-full border border-mk-line px-3.5 py-2 text-sm font-semibold text-mk-ink transition hover:bg-mk-paper-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-plum aria-disabled:pointer-events-none aria-disabled:opacity-50"
         disabled={!tried}
         resetScroll={false}
