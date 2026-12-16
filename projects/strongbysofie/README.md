@@ -72,8 +72,9 @@ details, so receipts can be issued straight away.
   they chose. Nothing is paid online. It is **booked** (the place is held;
   Sofie invoices the participant herself), then **paid** (she marked it so
   at `/admin` when the money arrived) or **cancelled** (she cancelled it,
-  which frees its spots). The person who booked has no account and no way
-  back to the booking: the confirmation email is their record. _Avoid:_
+  which frees its spots). The person who booked has no account: the booking has its
+  own page, `/booking/<token>`, which the confirmation and receipt emails
+  link to and which shows where it stands. _Avoid:_
   order, registration.
 - **Receipt:** what a booking gets when it is marked paid: a number in the
   year's series (`SBS-2027-0001`) and a fixed copy of who sold what to whom,

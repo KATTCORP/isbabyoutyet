@@ -175,6 +175,7 @@ test("a booking is priced from the course and answered once, without personnumme
   );
 
   expect(confirmation).toEqual({
+    accessToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
     amountSek: 1650,
     course: {
       id: courseId,
@@ -247,6 +248,110 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
     updatedAt: Date.parse("2027-01-12T09:30:00.000Z"),
   });
   expect(await admin.query(api.bookings.listForCourse, { courseId: "not-an-id" })).toEqual([]);
+});
+
+test("a booking's token opens its own page, live, with nothing sensitive in it", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
+
+  // 256 bits as base64url; only its hash and a sealed copy are stored.
+  expect(anna.accessToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(anna.accessToken).not.toBe(bea.accessToken);
+  const row = await bookingRow(t, anna.reference);
+  expect(row.accessTokenHash).toMatch(/^[0-9a-f]{64}$/);
+  expect(row.accessTokenEncrypted).toMatch(/^v1\./);
+  expect(JSON.stringify(await bookingRows(t))).not.toContain(anna.accessToken);
+
+  // No sign-in: the token is the key.
+  const page = await t.query(api.bookings.byToken, { token: anna.accessToken });
+  const { accessToken: _token, ...confirmed } = anna;
+  expect(page).toEqual({ ...confirmed, paidOn: null, receiptNumber: null });
+  const everything = JSON.stringify(page);
+  for (const hidden of [PERSONAL_NUMBER, "9802", STREET, "211 34", "0701234567", "46701234567"]) {
+    expect(everything).not.toContain(hidden);
+  }
+  expect((await t.query(api.bookings.byToken, { token: bea.accessToken }))?.reference).toBe(
+    bea.reference,
+  );
+
+  // Anything that isn't a booking's token finds nothing: another token, the reference, junk.
+  for (const token of [
+    `${anna.accessToken.slice(0, 42)}${anna.accessToken.endsWith("A") ? "B" : "A"}`,
+    anna.reference,
+    "",
+    "x".repeat(500),
+  ]) {
+    expect(await t.query(api.bookings.byToken, { token })).toBeNull();
+  }
+
+  // What Sofie does shows on the page.
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: row._id,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  expect(await t.query(api.bookings.byToken, { token: anna.accessToken })).toMatchObject({
+    paidOn: "2027-01-12",
+    receiptNumber: "SBS-2027-0001",
+    status: "paid",
+  });
+  await admin.mutation(api.bookings.cancel, {
+    bookingId: (await bookingRow(t, bea.reference))._id,
+  });
+  expect(await t.query(api.bookings.byToken, { token: bea.accessToken })).toMatchObject({
+    paidOn: null,
+    receiptNumber: null,
+    status: "cancelled",
+  });
+});
+
+test("the confirmation and the receipt email link to the booking's page, and nothing else does", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: (await bookingRow(t, anna.reference))._id,
+    method: "bankgiro",
+    paidOn: "2027-01-12",
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  const [confirmation, notification, receipt] = emailsSent(env.log);
+  const link = `/booking/${anna.accessToken}`;
+  expect(confirmation?.text).toContain(link);
+  expect(receipt?.text).toContain(link);
+  // Sofie's notification is about the booking, not a key to it.
+  expect(notification?.to).toBe("sofie@example.com");
+  expect(notification?.text).not.toContain(anna.accessToken);
+});
+
+test("an email whose link can't be made isn't sent", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  using _errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const row = await bookingRow(t, anna.reference);
+  await t.run(async (ctx) => {
+    await ctx.db.patch("bookings", row._id, {
+      accessTokenEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
+    });
+  });
+
+  await expect(
+    t.action(internal.bookingEmail.sendBookingEmails, { bookingId: row._id }),
+  ).rejects.toThrow("access token is unreadable");
+  expect(emailsSent(env.log)).toEqual([]);
 });
 
 test("admins list every booking across courses, newest first, without personnummer or address", async () => {

@@ -9,6 +9,7 @@ export default defineSchema({
   // cancelled booking keeps its row. The personnummer is stored sealed.
   bookings: defineTable(bookingFieldsValidator)
     .index("by_reference", ["reference"])
+    .index("by_accessTokenHash", ["accessTokenHash"])
     .index("by_courseId_and_status", ["courseId", "status"])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 

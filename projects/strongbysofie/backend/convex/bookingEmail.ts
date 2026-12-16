@@ -14,6 +14,7 @@ import { v } from "convex/values";
 import type { BookingDetails, Experience } from "../src/bookings";
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "../src/courses";
 import type { SupportedLocale } from "../src/i18n";
+import { bookingPageUrl } from "../src/accessToken";
 import { formatPhone } from "../src/phone";
 import { formatDay, formatSek, openedReceipt, receiptView, sessionLines } from "../src/receipts";
 import type { Receipt, ReceiptView } from "../src/receipts";
@@ -38,6 +39,8 @@ export type BookingEmailContext = {
     readonly reference: string;
     readonly sessionIds: ReadonlyArray<string>;
   };
+  /** The booking's own page, `<site>/booking/<token>`; the notification to admins never has it. */
+  readonly bookingUrl: string;
   readonly course: {
     readonly kind: CourseKind;
     readonly sessions: ReadonlyArray<CourseSession>;
@@ -50,6 +53,8 @@ export type BookingEmailContext = {
 
 /** A paid booking's receipt, opened, and who it goes to. */
 export type ReceiptEmailContext = {
+  /** The booking's own page, `<site>/booking/<token>`. */
+  readonly bookingUrl: string;
   readonly locale: SupportedLocale;
   readonly participant: { readonly email: string; readonly name: string };
   readonly receipt: Receipt;
@@ -107,6 +112,25 @@ type ConfirmationCopy = {
   readonly subject: (title: string) => string;
   readonly weeks: (weeks: number) => string;
 };
+
+/** Before the link to the booking's own page, in the confirmation and the receipt email. */
+const SEE_BOOKING = {
+  en: "See your booking, and where it stands, any time:",
+  sv: "Se din bokning, och hur det går med den, när du vill:",
+} as const satisfies Record<SupportedLocale, string>;
+
+/**
+ * The address of a booking's own page, from its sealed token. Throws when
+ * the token can't be opened (the deployment's key changed), so the email
+ * is retried or seen failing rather than sent without its link.
+ */
+async function bookingUrlFrom(sealed: string) {
+  const [token] = await openWithDeploymentKey([{ sealed, what: "bookings.accessToken" }]);
+  if (token === null || token === undefined) {
+    throw new Error("A booking's access token is unreadable");
+  }
+  return bookingPageUrl({ siteUrl: env.SITE_URL ?? "", token });
+}
 
 const CONFIRMATION_COPY = {
   en: {
@@ -318,6 +342,7 @@ export function renderBookingConfirmationEmail(
       ],
     },
     { kind: "paragraph", text: copy.invoice },
+    { kind: "paragraph", text: `${SEE_BOOKING[locale]} ${context.bookingUrl}` },
     { kind: "paragraph", text: copy.bring[course.kind] },
     ...(groupChat === null ? [] : [{ kind: "paragraph", text: groupChat } as const]),
     { kind: "paragraph", text: `${copy.signOff}\n${copy.signature}` },
@@ -420,6 +445,7 @@ export function renderReceiptEmail(
     { kind: "paragraph", text: copy.greeting(firstName(context.participant.name)) },
     { kind: "paragraph", text: copy.intro },
     { kind: "receipt", view: receiptView(context.receipt, context.locale) },
+    { kind: "paragraph", text: `${SEE_BOOKING[context.locale]} ${context.bookingUrl}` },
     { kind: "paragraph", text: copy.signOff },
   ];
   return {
@@ -457,7 +483,11 @@ export const sendBookingEmails = internalAction({
     if (!found) {
       return null;
     }
-    const context: BookingEmailContext = { booking: found.booking, course: found.course };
+    const context: BookingEmailContext = {
+      booking: found.booking,
+      bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
+      course: found.course,
+    };
     const deps = defaultEmailDeliveryDeps();
     await deliver({
       deps,
@@ -503,6 +533,7 @@ export const sendReceiptEmail = internalAction({
       throw new Error(`Receipt ${found.receipt.number} can't be printed: its seller is unreadable`);
     }
     const context: ReceiptEmailContext = {
+      bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
       locale: found.locale,
       participant: found.participant,
       receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),

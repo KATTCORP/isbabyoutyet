@@ -582,5 +582,19 @@
   "test_data_fill": "🧪 Fill in test data",
   "test_data_hint": "Test mode: only exists locally and on previews, never on the real site. Sends nothing.",
   "test_data_booking_hint": "Test mode: only exists locally and on previews. Emails go to an @example.com address that delivers to no one, unless you already typed your own. Sends nothing.",
-  "book_day_fixed": "The class you are booking"
+  "book_day_fixed": "The class you are booking",
+  "booking_meta_title": "Your booking",
+  "booking_keep_link": "This page is yours: keep the link and you'll find your way back. It's in the email you get, too.",
+  "booking_status_label": "Status",
+  "booking_status_booked": "Booked. The invoice comes by email.",
+  "booking_status_paid": "Paid {date}",
+  "booking_status_cancelled": "Cancelled",
+  "booking_receipt_label": "Receipt number",
+  "booking_paid_title": "Booked and paid! 🥊✨",
+  "booking_paid_body": "Thank you, {name}! Your payment has arrived, and your receipt is in your inbox. See you on the mat! 💕",
+  "booking_cancelled_title": "This booking has been cancelled",
+  "booking_cancelled_body": "The spot is no longer yours. If that isn't right, or you'd like to book again, email me at {email} and we'll sort it out! 💛",
+  "booking_not_found_title": "I can't find that booking 🤔",
+  "booking_not_found_body": "The link may be wrong or incomplete. Check the email you got when you booked, or get in touch and I'll help you!",
+  "booking_amount_paid": "Paid"
 }

@@ -11,22 +11,22 @@ Before writing Convex code, read
 `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` (this backend
 doesn't install its own copy; `aiFiles` is off in `convex.json`).
 
-| Path                                                                                                                                 | What                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                       |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                                   |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                            |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                           |
-| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                |
-| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`             |
-| [`convex/bookingEmail.ts`](convex/bookingEmail.ts)                                                                                   | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`)         |
-| [`convex/settings.ts`](convex/settings.ts)                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print                                                          |
-| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                 |
-| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)         | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                              |
-| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                    |
-| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts) | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer |
-| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                               | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                               |
-| [`scripts/`](scripts/)                                                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                             |
+| Path                                                                                                                                 | What                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`convex/auth.ts`](convex/auth.ts)                                                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                  |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                                              |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                       |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                      |
+| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                           |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel` |
+| [`convex/bookingEmail.ts`](convex/bookingEmail.ts)                                                                                   | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`)                    |
+| [`convex/settings.ts`](convex/settings.ts)                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print                                                                     |
+| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                            |
+| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)         | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                         |
+| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                               |
+| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts) | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer            |
+| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                               | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                          |
+| [`scripts/`](scripts/)                                                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                                        |
 
 ## Courses
 
@@ -115,10 +115,13 @@ address), she invoices from Fortnox, and marks the booking paid at `/admin`
 when the money has arrived. Rows live in the `bookings` table and are never
 deleted.
 
-People who book get no account and **no way back to their booking**: there
-is no access token and no public query that reads one. `bookings.start`
-answers everything the confirmation view shows, once, and the confirmation
-email is the participant's lasting record.
+People who book get no account. Their way back to a booking is **its own
+page, `/booking/<token>`**: `bookings.start` answers a random token, the
+confirmation and receipt emails link to the page, and `bookings.byToken`
+answers what the page shows. Whoever holds the token sees the booking, so
+it is long (256 random bits, base64url), never the short reference, and
+stored only as a SHA-256 hash (to find the booking by) and sealed (to
+write the links in the emails). See [The booking's page](#the-bookings-page).
 
 ```text
 start ──► booked ──markPaid──► paid       (final: receipt issued and emailed)
@@ -157,6 +160,7 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
 
 // returns BookingConfirmation (src/bookings.ts): never the personnummer or address
 {
+  accessToken: string; // the key to /booking/<accessToken>: 43 base64url characters
   reference: string; // "SBS" + 8 characters, e.g. "SBS7KQ2MXHP"
   status: "booked";
   amountSek: number; // the course's price for sessionsPerWeek days
@@ -242,6 +246,51 @@ is read as the latest such birthday, or a century before that when it is
 written with a plus (`YYMMDD+NNNN`: someone who has turned 100).
 Coordination numbers (samordningsnummer, the day plus 60) pass. Someone
 without either can't book online.
+
+### The booking's page
+
+`bookings.byToken({ token: string })` (public, no sign-in: the token is the
+key) → `BookingView | null`, live:
+
+```ts
+// BookingView (src/bookings.ts): BookingConfirmation without the token, plus where it stands
+{
+  reference: string;
+  status: "booked" | "paid" | "cancelled";
+  paidOn: string | null; // "YYYY-MM-DD"; null unless paid
+  receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
+  amountSek: number;
+  sessionsPerWeek: number;
+  sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
+  course: {
+    id;
+    kind;
+    slug;
+    startDate;
+    title;
+    venue;
+    weeks;
+  } // as the course is now
+  participant: {
+    name: string;
+    email: string;
+  }
+}
+```
+
+It answers `null` for anything that isn't a booking's token: a wrong one,
+the reference, or text that doesn't have a token's shape (which is never
+hashed or looked up). The token is hashed with SHA-256 and the booking
+found through the `by_accessTokenHash` index. **Never the personnummer,
+the address or the phone number.**
+
+The token ([`accessToken.ts`](src/accessToken.ts)) lives in three places
+only: the URL of the page, the two emails to the participant, and the
+booking row, as `accessTokenHash` and as `accessTokenEncrypted` (sealed
+like a personnummer, see [Personal data](#personal-data), and opened only
+by the email actions). It is never logged, never an argument of a
+scheduled function, and the web app cuts it out of what it sends to
+Sentry. The admin API never answers it.
 
 ### Admin API
 
@@ -343,14 +392,24 @@ What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
 
 ### Emails
 
-Sent through the same `EmailSender` as the password reset (logged on local
-backends, Resend on Vercel), each once; `bookings.emails` on the row records
+**Only production delivers email to its recipient**
+([`deliveredMessage`](convex/emailSender.ts), one rule for every email:
+bookings, receipts, admin notifications and password resets):
+
+| Where           | What happens to a message                                                                                                                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production      | Sent through Resend to the recipient                                                                                                                                                                                                                             |
+| Vercel previews | Sent through Resend to its test inbox, `delivered@resend.dev`, which accepts and discards: it shows in Resend's log, reaches nobody and never bounces. The subject keeps `[Preview]` and ends with `[To: <who it was for>]`, which is also the body's first line |
+| Local backends  | Logged (`email.skipped_local_delivery`), never sent                                                                                                                                                                                                              |
+
+Sent through the same `EmailSender` as the password reset, each once; `bookings.emails` on the row records
 when.
 
 - **When a booking is made:** the participant's confirmation, in the
   language they booked in. It is their only lasting record, so it says
   everything: course, the chosen days and times, start date, length, place,
-  price, booking reference, that the invoice comes separately from Sofie
+  price, booking reference, a link to the booking's own page, that the
+  invoice comes separately from Sofie
   (and a receipt once it is paid), what to bring, and that she adds them to
   the Instagram group chat if they ticked it. For tjejträning it also says,
   kindly, that the class is without babies.
@@ -363,7 +422,7 @@ when.
   (`booking.notification_failed`, with the reference) and doesn't stop the
   rest.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
-  participant.
+  participant, with the same link to the booking's page.
 
 **No email carries a personnummer or the participant's address.**
 
@@ -448,11 +507,12 @@ A participant's **personnummer** and the seller's **organisation number**
 so nobody can read them in the Convex dashboard, in an export or in a
 backup. The address, name, email and phone are stored as they are.
 
-| Value                        | Stored as                                             | Read by                                                    |
-| ---------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
-| Participant's personnummer   | `bookings.participant.personalNumberEncrypted`        | `bookings.listForCourse`, `bookings.personalData` (admins) |
-| Seller's organisation number | `settings.seller.organisationNumberEncrypted`         | `settings.getSeller` (admins)                              |
-| Its copy on each receipt     | `bookings.receipt.seller.organisationNumberEncrypted` | `bookingEmail.sendReceiptEmail`, to print the receipt      |
+| Value                        | Stored as                                                              | Read by                                                         |
+| ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Participant's personnummer   | `bookings.participant.personalNumberEncrypted`                         | `bookings.listForCourse`, `bookings.personalData` (admins)      |
+| Seller's organisation number | `settings.seller.organisationNumberEncrypted`                          | `settings.getSeller` (admins)                                   |
+| A booking's page token       | `bookings.accessTokenEncrypted` (and its SHA-256 as `accessTokenHash`) | `bookingEmail.ts`, to link the page in the participant's emails |
+| Its copy on each receipt     | `bookings.receipt.seller.organisationNumberEncrypted`                  | `bookingEmail.sendReceiptEmail`, to print the receipt           |
 
 **How** ([`personalDataCrypto.ts`](src/personalDataCrypto.ts)): AES-256-GCM
 through WebCrypto. Each value gets a fresh random 96-bit IV, and GCM's tag
@@ -593,8 +653,8 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   exception is `PERSONAL_DATA_KEY` on previews, which falls back to the
   development key (see [Personal data](#personal-data)); production must
   have its own.
-- Preview backends send real email through Resend, with `[Preview]` in the
-  subject and sender name.
+- Preview backends send through Resend, but only ever to its test inbox
+  (see [Emails](#emails)), with `[Preview]` in the subject and sender name.
 - Env vars the deployment reads are declared in `convex/convex.config.ts` and
   validated by `src/env.ts`.
 

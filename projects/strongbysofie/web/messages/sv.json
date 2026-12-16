@@ -582,5 +582,19 @@
   "test_data_fill": "🧪 Fyll i testdata",
   "test_data_hint": "Testläge: finns bara lokalt och på förhandsversioner, aldrig på riktiga sidan. Skickar ingenting.",
   "test_data_booking_hint": "Testläge: finns bara lokalt och på förhandsversioner. Mejlen går till en @example.com-adress som inte levereras till någon, om du inte redan skrivit din egen. Skickar ingenting.",
-  "book_day_fixed": "Passet du bokar"
+  "book_day_fixed": "Passet du bokar",
+  "booking_meta_title": "Din bokning",
+  "booking_keep_link": "Den här sidan är din: spara länken så hittar du tillbaka. Den finns också i mejlet du får.",
+  "booking_status_label": "Status",
+  "booking_status_booked": "Bokad. Fakturan kommer på mejl.",
+  "booking_status_paid": "Betald {date}",
+  "booking_status_cancelled": "Avbokad",
+  "booking_receipt_label": "Kvittonummer",
+  "booking_paid_title": "Bokad och betald! 🥊✨",
+  "booking_paid_body": "Tack, {name}! Din betalning har kommit in, och kvittot har du fått på mejl. Vi ses på mattan! 💕",
+  "booking_cancelled_title": "Den här bokningen är avbokad",
+  "booking_cancelled_body": "Platsen är inte längre din. Stämmer inte det, eller vill du boka igen? Maila mig på {email} så löser vi det! 💛",
+  "booking_not_found_title": "Den bokningen hittar jag inte 🤔",
+  "booking_not_found_body": "Länken kan vara fel eller ofullständig. Kolla mejlet du fick när du bokade, eller hör av dig så hjälper jag dig!",
+  "booking_amount_paid": "Betalt"
 }

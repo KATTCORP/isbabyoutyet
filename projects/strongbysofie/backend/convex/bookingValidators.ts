@@ -129,6 +129,13 @@ export const receiptValidator = v.object({
 
 /** A stored booking, without system fields. */
 export const bookingFieldsValidator = v.object({
+  /**
+   * The token of the booking's own page (`src/accessToken.ts`), sealed: opened
+   * only to write the link into the participant's emails.
+   */
+  accessTokenEncrypted: v.string(),
+  /** The token's SHA-256 hash: what `bookings.byToken` finds the booking by. */
+  accessTokenHash: v.string(),
   /** From the course's price for `sessionsPerWeek`, never from the client. */
   amountSek: v.number(),
   courseId: v.id("courses"),

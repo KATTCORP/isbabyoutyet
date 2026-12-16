@@ -67,6 +67,12 @@ export type BookingDetails = {
  * Never the personnummer or the address.
  */
 export type BookingConfirmation = {
+  /**
+   * The key to the booking's own page, `/booking/<accessToken>`
+   * (`accessToken.ts`). Answered here once and written into the
+   * participant's emails; whoever holds it sees the booking.
+   */
+  readonly accessToken: string;
   /** From the course's price for `sessionsPerWeek`, in whole kronor. */
   readonly amountSek: number;
   readonly course: {
@@ -107,3 +113,16 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
   const characters = [...bytes].map((byte) => REFERENCE_ALPHABET.charAt(byte % 32));
   return `${BOOKING_REFERENCE_PREFIX}${characters.join("")}`;
 }
+
+/**
+ * A booking as its own page shows it (`bookings.byToken`): what was booked
+ * and where it stands. Name and email, but never the personnummer, the
+ * address or the phone number.
+ */
+export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
+  /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
+  readonly paidOn: string | null;
+  /** For example `SBS-2027-0001`; `null` unless `paid`. */
+  readonly receiptNumber: string | null;
+  readonly status: BookingStatus;
+};

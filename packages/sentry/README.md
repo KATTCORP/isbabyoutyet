@@ -37,3 +37,11 @@ token never takes that path: to check a change to the server entry or to this
 package, build once with any value, for example
 `SENTRY_AUTH_TOKEN=x pnpm --filter @isbabyoutyet/web build`. The upload then
 fails with a 401, which does not fail the build.
+
+## Keeping a secret out of events
+
+`redactEvents(redact)` (from `./browser` and `./server`) runs every event
+through `redact` as JSON text before it is sent: errors and transactions,
+with their breadcrumbs, spans and URLs. An app whose URLs carry a secret
+(Strong by Sofie's `/booking/<token>`) calls it right after init with a
+function that replaces the secret with plain text.

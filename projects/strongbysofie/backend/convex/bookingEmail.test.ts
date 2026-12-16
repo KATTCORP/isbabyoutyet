@@ -7,6 +7,8 @@ import {
 } from "./bookingEmail";
 import type { BookingEmailContext, ReceiptEmailContext } from "./bookingEmail";
 
+const BOOKING_URL = "https://strongbysofie.se/booking/TOKEN";
+
 function context(overrides: Partial<BookingEmailContext["booking"]> = {}): BookingEmailContext {
   return {
     booking: {
@@ -24,6 +26,7 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
       sessionIds: ["thu", "tue"],
       ...overrides,
     },
+    bookingUrl: BOOKING_URL,
     course: {
       kind: "mammatraning",
       sessions: [
@@ -78,10 +81,12 @@ test("only the women's class is confirmed as being without babies", () => {
   const mamma = context();
   const women: BookingEmailContext = {
     booking: mamma.booking,
+    bookingUrl: BOOKING_URL,
     course: { ...mamma.course, kind: "tjejtraning" },
   };
   const english = (from: BookingEmailContext): BookingEmailContext => ({
     booking: { ...from.booking, locale: "en" },
+    bookingUrl: from.bookingUrl,
     course: from.course,
   });
 
@@ -132,8 +137,13 @@ test("the receipt email prints the receipt in the participant's language", () =>
     name: "Anna Andersson",
   };
 
-  const sv = renderReceiptEmail({ locale: "sv", participant, receipt }, "");
-  const en = renderReceiptEmail({ locale: "en", participant, receipt }, "[Preview] ");
+  const bookingUrl = BOOKING_URL;
+  const sv = renderReceiptEmail({ bookingUrl, locale: "sv", participant, receipt }, "");
+  const en = renderReceiptEmail({ bookingUrl, locale: "en", participant, receipt }, "[Preview] ");
+  // Both link to the booking's own page.
+  for (const body of [sv.text, sv.html, en.text, en.html]) {
+    expect(body).toContain(BOOKING_URL);
+  }
 
   expect(sv.subject).toContain("SBS-2027-0001");
   expect(en.subject).toMatch(/^\[Preview\] .*SBS-2027-0001/);

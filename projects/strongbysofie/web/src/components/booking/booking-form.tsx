@@ -7,7 +7,7 @@ import {
   checkBooking,
 } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingRequest } from "@strongbysofie/backend/src/bookingRules";
-import type { BookingConfirmation, Experience } from "@strongbysofie/backend/src/bookings";
+import type { Experience } from "@strongbysofie/backend/src/bookings";
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
 import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
 import { formatPhone, normalizePhone } from "@strongbysofie/backend/src/phone";
@@ -502,7 +502,7 @@ const TEXT = {
  * and the group chat, a note, and the course kind's terms.
  *
  * It checks itself with the backend's `checkBooking`, then hands
- * `bookings.start` args to `onBook` and its answer to `onBooked`. A
+ * `bookings.start` args to `onBook`. A
  * `BOOKING_REJECTED` shows on the fields it is about: a day that filled up
  * is unticked and named, and problems with the booking as a whole show
  * above the button, like any other failure.
@@ -512,8 +512,8 @@ const TEXT = {
 export function BookingFormView(props: {
   course: PublicCourse;
   locale: Locale;
-  onBook: (args: StartBookingArgs) => Promise<BookingConfirmation>;
-  onBooked: (confirmation: BookingConfirmation) => void;
+  /** Makes the booking and moves on to its page; rejects with what `bookings.start` threw. */
+  onBook: (args: StartBookingArgs) => Promise<void>;
   /** Offer the "fill in test data" button: local dev and previews only (`hasDemoLogin`). */
   testData: boolean;
 }) {
@@ -529,7 +529,7 @@ export function BookingFormView(props: {
     <Form
       form={form}
       handleSubmit={async (args) => {
-        await props.onBook(args).then(props.onBooked, (error) => {
+        await props.onBook(args).catch((error) => {
           const rejection = bookingRejection(error);
           if (rejection === null) {
             form.setError("root", { message: m.book_failed(), type: "server" });

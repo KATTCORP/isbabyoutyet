@@ -99,12 +99,18 @@ page is `noindex`.
   while typing, by the backend's own parsers (`normalizePersonalNumber`,
   `normalizePhone` / `formatPhone`): `ÅÅÅÅMMDD-NNNN` and `070-123 45 67`.
   Invalid input is left as typed.
-- **The confirmation** shows in the form's place from what `bookings.start`
-  answered, and is held only in memory
-  ([`use-booking-confirmation.ts`](src/lib/use-booking-confirmation.ts), an
-  audited state seam): nothing about a booking is in the URL, the history
-  entry or storage, so a reload is an empty form. Nothing typed is logged,
-  and error messages never repeat it.
+- **After booking** the form moves on (replacing itself in the history) to
+  the booking's own page, `/booking/$token`
+  ([`src/routes/booking/$token.tsx`](src/routes/booking/$token.tsx),
+  [`BookingStatusView`](src/components/booking/booking-status-view.tsx)):
+  what was booked and where it stands, live from `bookings.byToken`:
+  booked, paid (receipt number and day) or cancelled. The emails link to
+  it. The address is the key to the booking, so the page is `noindex`,
+  `Cache-Control: private, no-store`, sends no referrer, and its token is
+  cut out of everything sent to Sentry
+  ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in
+  `instrument.*.ts`). A token that is nobody's says so plainly. Nothing
+  typed in the form is logged, and error messages never repeat it.
 - **One submit at a time:** [`Form`](src/components/Form.tsx) ignores a
   second submit while one is being sent.
 - **A single class** (a course of one week) is named by its date and priced

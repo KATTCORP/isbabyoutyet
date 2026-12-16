@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { checkBooking } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingProblem, BookingRejection } from "@strongbysofie/backend/src/bookingRules";
-import type { BookingConfirmation } from "@strongbysofie/backend/src/bookings";
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { ConvexError } from "convex/values";
 import { describe, expect, test, vi } from "vitest";
 
@@ -32,35 +31,11 @@ const FULL = placeholder("mammatraning-host-2026");
 /** From Skatteverket's published test numbers; nobody's. */
 const PERSONAL_NUMBER = "18900101-9802";
 
-function confirmationFor(course: PublicCourse, args: StartBookingArgs): BookingConfirmation {
-  const sessions = course.sessions
-    .filter((session) => args.sessionIds.includes(session.id))
-    .map(({ spotsLeft: _spotsLeft, ...session }) => session);
-  return {
-    amountSek:
-      course.prices.find((price) => price.sessionsPerWeek === sessions.length)?.amountSek ?? 0,
-    course: {
-      id: course.id,
-      kind: course.kind,
-      slug: course.slug,
-      startDate: course.startDate,
-      title: course.title,
-      venue: course.venue,
-      weeks: course.weeks,
-    },
-    participant: { email: "anna@example.com", name: "Anna Andersson" },
-    reference: "SBS7KQ2MXHP",
-    sessions,
-    sessionsPerWeek: sessions.length,
-    status: "booked",
-  };
-}
+type OnBook = (args: StartBookingArgs) => Promise<void>;
 
-type OnBook = (args: StartBookingArgs) => Promise<BookingConfirmation>;
-
-/** A `bookings.start` that books whatever it is sent. */
-function bookingSpy(course: PublicCourse) {
-  return vi.fn<OnBook>(async (args) => confirmationFor(course, args));
+/** A `bookings.start` that books whatever it is sent (the route then moves on to the booking's page). */
+function bookingSpy(_course: PublicCourse) {
+  return vi.fn<OnBook>().mockResolvedValue(undefined);
 }
 
 /** A `bookings.start` that rejects with `problems`. */
@@ -391,7 +366,6 @@ describe("what bookings.start says no to", () => {
       expect(invalid(label())).toBe(true);
     });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByText(m.book_done_title())).toBeNull();
   });
 
   const dayProblems: ReadonlyArray<BookingProblem> = [
@@ -481,46 +455,8 @@ describe("what bookings.start says no to", () => {
   });
 });
 
-describe("after booking", () => {
-  test("the confirmation replaces the form, from what bookings.start answered", async () => {
-    const onBook = bookingSpy(MAMMA);
-    const view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
-    );
-    using _view = view;
-
-    fireEvent.click(day(/Tisdagar/));
-    fireEvent.click(day(/Torsdagar/));
-    fillRequired();
-    submit();
-
-    expect(
-      await screen.findByRole("heading", { level: 1, name: m.book_done_title() }),
-    ).toBeTruthy();
-    const confirmation = view.container.querySelector<HTMLElement>("[data-booking-confirmation]");
-    if (!confirmation) {
-      throw new Error("expected the confirmation");
-    }
-    const text = confirmation.textContent ?? "";
-    for (const expected of [
-      "SBS7KQ2MXHP",
-      MAMMA.title.sv,
-      "Tisdagar 10:00–11:00",
-      "Torsdagar 10:00–11:00",
-      priceLabel(1650, "sv"),
-      m.book_done_invoice(),
-      m.book_done_email({ email: "anna@example.com" }),
-    ]) {
-      expect(text).toContain(expected);
-    }
-    // Nothing typed for the invoice is shown back, and the form is gone.
-    expect(text).not.toContain("9802");
-    expect(text).not.toContain("Exempelgatan");
-    expect(screen.queryByRole("button", { name: m.book_submit() })).toBeNull();
-    expect(within(confirmation).getByRole("link", { name: m.book_done_home() })).toBeTruthy();
-  });
-
-  test("a single class is confirmed by its date", async () => {
+describe("a single class", () => {
+  test("is named by its date, shown as fixed, and priced without 'a week'", async () => {
     const single: PublicCourse = {
       ...TJEJ,
       sessions: [
@@ -529,61 +465,42 @@ describe("after booking", () => {
       startDate: "2026-12-29",
       weeks: 1,
     };
+    const onBook = bookingSpy(single);
     const view = await renderWithRouter(
-      <BookingPageView course={single} locale="sv" onBook={bookingSpy(single)} testData={false} />,
+      <BookingPageView course={single} locale="sv" onBook={onBook} testData={false} />,
     );
     using _view = view;
 
-    // The page and the form name it by its date too.
-    expect(screen.getByRole("heading", { level: 1 }).closest("section")?.textContent).toContain(
-      "Tisdag 29 december 18:00–19:15",
-    );
+    const brief = screen.getByRole("heading", { level: 1 }).closest("section")?.textContent ?? "";
+    expect(brief).toContain("Tisdag 29 december 18:00–19:15");
+    expect(brief).toContain(priceLabel(1299, "sv"));
+    expect(brief).not.toContain(m.course_sessions_per_week_1());
+    expect(brief).not.toContain("Tisdagar");
+    expect(brief).not.toContain(m.course_weeks({ weeks: 1 }));
     // One class is nothing to choose between: it is shown, with its places, not ticked.
     expect(screen.queryByRole("checkbox", { name: /Tisdag/ })).toBeNull();
     const fixed = view.container.querySelector("[data-fixed-day]")?.textContent ?? "";
     expect(fixed).toContain("Tisdag 29 december 18:00–19:15");
     expect(fixed).toContain(m.course_spots_left({ left: 9, total: 14 }));
-    // Its price is the price of the class, not of "once a week".
-    const brief = screen.getByRole("heading", { level: 1 }).closest("section")?.textContent ?? "";
-    expect(brief).toContain(priceLabel(1299, "sv"));
-    expect(brief).not.toContain(m.course_sessions_per_week_1());
-    expect(brief).not.toContain("Tisdagar");
-    expect(brief).not.toContain(m.course_weeks({ weeks: 1 }));
     expect(view.container.querySelector("[data-booking-total]")?.textContent).toBe(
       m.book_total({ price: priceLabel(1299, "sv") }),
     );
+
     fillRequired();
     submit();
-
-    await screen.findByRole("heading", { level: 1, name: m.book_done_title() });
-    const text = view.container.querySelector("[data-booking-confirmation]")?.textContent ?? "";
-    expect(text).toContain("Tisdag 29 december 18:00–19:15");
-    expect(text).not.toContain(m.book_done_starts({ date: "29 december 2026", weeks: 1 }));
-    expect(text).toContain(m.book_no_babies());
+    await vi.waitFor(() => {
+      expect(onBook).toHaveBeenCalledOnce();
+    });
+    expect(onBook.mock.calls[0]?.[0].sessionIds).toEqual(["tue"]);
   });
+});
 
-  test("a new visit starts from an empty form", async () => {
-    const onBook = bookingSpy(TJEJ);
-    {
-      using _first = await renderWithRouter(
-        <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
-      );
-      fillRequired();
-      submit();
-      await screen.findByRole("heading", { level: 1, name: m.book_done_title() });
-    }
-    using _second = await renderWithRouter(
-      <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
-    );
-
-    expect(screen.queryByText(m.book_done_title())).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_name_label()).value).toBe("");
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_personal_number_label()).value).toBe("");
-  });
-
+describe("sending", () => {
   test("the button can't send the booking twice while it is being sent", async () => {
-    const sending = Promise.withResolvers<BookingConfirmation>();
-    const onBook = vi.fn<OnBook>(async () => await sending.promise);
+    const sending = Promise.withResolvers<void>();
+    const onBook = vi.fn<OnBook>(async () => {
+      await sending.promise;
+    });
     using _view = await renderWithRouter(
       <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
     );
@@ -605,12 +522,10 @@ describe("after booking", () => {
     submit();
     expect(onBook).toHaveBeenCalledOnce();
 
-    const sent = onBook.mock.calls[0]?.[0];
-    if (!sent) {
-      throw new Error("expected the booking to have been sent");
-    }
-    sending.resolve(confirmationFor(TJEJ, sent));
-    expect(await screen.findByText(m.book_done_title())).toBeTruthy();
+    sending.resolve();
+    await vi.waitFor(() => {
+      expect(submitButton().disabled).toBe(false);
+    });
     expect(onBook).toHaveBeenCalledOnce();
   });
 });

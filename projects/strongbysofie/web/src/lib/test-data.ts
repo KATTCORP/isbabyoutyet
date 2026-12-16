@@ -9,10 +9,17 @@ import type { CourseFormValues } from "@/lib/course-form";
  * The buttons load this module when they are pressed, so production never
  * fetches it.
  *
- * Nobody here is real: the personnummer is from Skatteverket's published
- * test numbers, the phone number from the range PTS keeps for fiction, and
+ * Nobody here is real: the personnummer is a test number (see
+ * `TEST_PERSONAL_NUMBER`), the phone number from the range PTS keeps for fiction, and
  * the email address is at example.com, which delivers to no one.
  */
+
+/**
+ * An adult's personnummer for test bookings: born 1 January 1990, with a
+ * birth number in the 980–999 range that test numbers use. Its check digit
+ * holds, so it books like a real one.
+ */
+const TEST_PERSONAL_NUMBER = "19900101-9802";
 
 /** What a test booking types into the booking form, apart from its days. */
 export type TestBooking = {
@@ -41,7 +48,7 @@ export function testBooking(suffix: number): TestBooking {
     instagramHandle: "test.tranar",
     name: `Test Testsson ${suffix}`,
     note: "Testbokning. Lite ont i ena axeln.",
-    personalNumber: "18900101-9802",
+    personalNumber: TEST_PERSONAL_NUMBER,
     phone: "070-174 06 55",
     postalCode: "211 00",
     street: `Exempelgatan ${suffix}`,

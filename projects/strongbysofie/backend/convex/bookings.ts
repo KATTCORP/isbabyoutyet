@@ -1,13 +1,14 @@
 /**
- * Bookings: the public `start`, the admin reads (`listForCourse`, `listAll`,
+ * Bookings: the public `start` and `byToken`, the admin reads (`listForCourse`, `listAll`,
  * `personalData`, `counts`) and writes (`markPaid`, `cancel`), and the
  * internal steps the emails (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
  * a booking back. The backend README's Bookings section describes the flow.
  */
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
+import { hashAccessToken, isAccessToken, newAccessToken } from "../src/accessToken";
 import { bookingReferenceFromBytes } from "../src/bookings";
-import type { BookingConfirmation, PaymentMethod } from "../src/bookings";
+import type { BookingConfirmation, BookingView, PaymentMethod } from "../src/bookings";
 import { checkBooking } from "../src/bookingRules";
 import type { BookingProblem, BookingRejection } from "../src/bookingRules";
 import { isIsoDate } from "../src/courseRules";
@@ -131,6 +132,7 @@ async function fullSessionIds(
 
 /** `BookingConfirmation` (`src/bookings.ts`): what `start` answers. */
 const bookingConfirmationValidator = v.object({
+  accessToken: v.string(),
   amountSek: v.number(),
   course: v.object({
     id: v.string(),
@@ -191,7 +193,10 @@ export const start = mutation({
     }
 
     const reference = await uniqueReference(ctx);
+    const accessToken = newAccessToken();
     const bookingId = await ctx.db.insert("bookings", {
+      accessTokenEncrypted: await sealWithDeploymentKey(accessToken),
+      accessTokenHash: await hashAccessToken(accessToken),
       amountSek: accepted.amountSek,
       courseId: course._id,
       createdAt: now,
@@ -214,6 +219,7 @@ export const start = mutation({
     });
     await ctx.scheduler.runAfter(0, internal.bookingEmail.sendBookingEmails, { bookingId });
     return {
+      accessToken,
       amountSek: accepted.amountSek,
       course: {
         id: course._id,
@@ -234,6 +240,60 @@ export const start = mutation({
     };
   },
   returns: bookingConfirmationValidator,
+});
+
+/** `BookingView` (`src/bookings.ts`): what `byToken` answers. */
+const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "status").extend({
+  paidOn: v.union(v.string(), v.null()),
+  receiptNumber: v.union(v.string(), v.null()),
+  status: bookingStatusValidator,
+});
+
+/**
+ * The booking whose page `token` opens (`/booking/<token>`), as that page
+ * shows it, live: what was booked and whether it is booked, paid (with the
+ * receipt number and the day) or cancelled. No sign-in: the token is the
+ * key. It is hashed and looked up by the hash; `null` for anything that
+ * isn't a booking's token. Never the personnummer, address or phone.
+ */
+export const byToken = query({
+  args: { token: v.string() },
+  handler: async (ctx, args): Promise<BookingView | null> => {
+    if (!isAccessToken(args.token)) {
+      return null;
+    }
+    const accessTokenHash = await hashAccessToken(args.token);
+    const booking = await ctx.db
+      .query("bookings")
+      .withIndex("by_accessTokenHash", (q) => q.eq("accessTokenHash", accessTokenHash))
+      .unique();
+    const course = booking ? await ctx.db.get("courses", booking.courseId) : null;
+    if (!booking || !course) {
+      return null;
+    }
+    return {
+      amountSek: booking.amountSek,
+      course: {
+        id: course._id,
+        kind: course.kind,
+        slug: course.slug,
+        startDate: course.startDate,
+        title: course.title,
+        venue: course.venue,
+        weeks: course.weeks,
+      },
+      paidOn: booking.receipt?.payment.paidOn ?? null,
+      participant: { email: booking.participant.email, name: booking.participant.name },
+      receiptNumber: booking.receipt?.number ?? null,
+      reference: booking.reference,
+      sessions: booking.sessionIds.flatMap(
+        (id) => course.sessions.find((session) => session.id === id) ?? [],
+      ),
+      sessionsPerWeek: booking.sessionsPerWeek,
+      status: booking.status,
+    };
+  },
+  returns: v.union(bookingViewValidator, v.null()),
 });
 
 /** A booking as admins see it in `listForCourse`. */
@@ -653,6 +713,7 @@ export const bookingEmailContext = internalQuery({
       return null;
     }
     return {
+      accessTokenEncrypted: booking.accessTokenEncrypted,
       booking: {
         amountSek: booking.amountSek,
         details: booking.details,
@@ -678,6 +739,7 @@ export const bookingEmailContext = internalQuery({
   },
   returns: v.union(
     v.object({
+      accessTokenEncrypted: v.string(),
       booking: v.object({
         amountSek: v.number(),
         details: bookingDetailsValidator,
@@ -713,6 +775,7 @@ export const receiptEmailContext = internalQuery({
       return null;
     }
     return {
+      accessTokenEncrypted: booking.accessTokenEncrypted,
       locale: booking.locale,
       participant: { email: booking.participant.email, name: booking.participant.name },
       receipt: booking.receipt,
@@ -720,6 +783,7 @@ export const receiptEmailContext = internalQuery({
   },
   returns: v.union(
     v.object({
+      accessTokenEncrypted: v.string(),
       locale: supportedLocaleValidator,
       participant: emailParticipantValidator,
       receipt: receiptValidator,

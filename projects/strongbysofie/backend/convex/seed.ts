@@ -6,6 +6,7 @@
  * to run there.
  */
 import { v } from "convex/values";
+import { hashAccessToken, newAccessToken } from "../src/accessToken";
 import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
 import type { DemoBooking } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
@@ -91,7 +92,11 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     throw new Error(`Demo booking ${index} has no price or no seller to be made with`);
   }
   const createdAt = middayOn(demo.bookedOn);
+  // Its own page works like a real booking's; the token is only in the (unsent) emails.
+  const accessToken = newAccessToken();
   const booking = {
+    accessTokenEncrypted: await sealWithDeploymentKey(accessToken),
+    accessTokenHash: await hashAccessToken(accessToken),
     amountSek: price.amountSek,
     courseId: course._id,
     createdAt,

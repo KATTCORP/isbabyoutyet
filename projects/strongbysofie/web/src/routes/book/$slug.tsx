@@ -1,12 +1,12 @@
 import { load, swr } from "@raf-query/react";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
 import noirCss from "@/components/designs/noir/noir.css?url";
-import { hasDemoLogin } from "@/lib/has-demo-login";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
+import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
 import { m } from "@/paraglide/messages";
 
@@ -31,17 +31,29 @@ export const Route = createFileRoute("/book/$slug")({
 
 function BookingPage() {
   const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const router = useRouter();
   // Live in the browser: the places left count down while the form is open.
   const course = usePublicCourse(Route.useLoaderData().course);
   const startBooking = useMutation(api.bookings.start);
 
-  // The answer goes straight to the view, which keeps it in memory only:
-  // nothing about a booking is put in the URL, the history or storage.
+  // Gone since the page loaded (an admin deleted or unpublished it).
+  if (!course) {
+    throw notFound();
+  }
   return (
     <BookingPageView
       course={course}
       locale={locale}
-      onBook={(args) => startBooking(args)}
+      onBook={async (args) => {
+        const booked = await startBooking(args);
+        // The booking's own page replaces the form, so "back" doesn't offer
+        // to send it again and a reload keeps the confirmation.
+        await router.navigate({
+          params: { token: booked.accessToken },
+          replace: true,
+          to: "/booking/$token",
+        });
+      }}
       testData={hasDemoLogin}
     />
   );
