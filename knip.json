@@ -63,13 +63,21 @@
         "src/instrument.server.ts!",
         "src/server.ts!",
         "src/start.ts!",
+        "src/test/fakeConvexSession.ts!",
         "src/test/renderApp.tsx!",
         "src/test/renderWithRouter.tsx!",
+        "src/test/stubAuthServer.ts!",
+        "src/test/stubBetterAuthHost.ts!",
+        "src/test/stubQueryClient.ts!",
         "vite.config.ts!"
       ]
     },
     "projects/marvetta/backend": {
-      "entry": ["scripts/deployVercel.ts!"]
+      "entry": [
+        "scripts/configureVercel.ts!",
+        "scripts/deployVercel.ts!",
+        "scripts/ensureLocalEnv.ts!"
+      ]
     },
     "projects/strongbysofie/web": {
       "tanstack-router": {

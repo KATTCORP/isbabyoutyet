@@ -1,0 +1,297 @@
+import type { AppQueryClient } from "@/lib/query-client";
+import { removeMany } from "@raf-query/react";
+import type { ConvexWatchClient } from "@workspace/convex-query";
+import { createAuthClient } from "better-auth/react";
+import { convexClient } from "@convex-dev/better-auth/client/plugins";
+import type { FunctionReturnType } from "convex/server";
+import type { ConvexReactClient } from "convex/react";
+import { INVALID_INVITE_CODE, INVITE_CODE_FIELD } from "@marvetta/backend/src/coachInvite";
+import { parseConvexTokenFromAuthResponse } from "@marvetta/backend/src/convexToken";
+import { isValidTimeZone, TIME_ZONE_HINT_HEADER } from "@marvetta/backend/src/timeZone";
+import { convexQuery, watchConvexQuery } from "@workspace/convex-query";
+import { api } from "@marvetta/backend/convex/_generated/api";
+import { m } from "@/paraglide/messages";
+
+function browserTimeZone() {
+  try {
+    const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return timeZone && isValidTimeZone(timeZone) ? timeZone : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Headers for sign-in / sign-up: the browser's time zone, which the backend
+ * stores on a new coach's profile (`profileBootstrap.ts`).
+ *
+ * @internal
+ */
+export function getBrowserAuthHeaders() {
+  const timeZone = globalThis.window === undefined ? null : browserTimeZone();
+  return timeZone ? { [TIME_ZONE_HINT_HEADER]: timeZone } : {};
+}
+
+const authClient = createAuthClient({
+  baseURL: import.meta.env.VITE_SITE_URL,
+  // Look up `fetch` per request instead of capturing it at startup, so tests
+  // can stub the host API.
+  fetchOptions: { customFetchImpl: (input, init) => globalThis.fetch(input, init) },
+  plugins: [convexClient()],
+});
+
+/**
+ * The browser Convex client, as far as the auth flows need it: `setAuth` /
+ * `clearAuth` to switch identity and `watchQuery` to see the switch land.
+ * `ConvexReactClient` in the app; tests pass an in-memory stand-in.
+ */
+export type AuthConvexClient = ConvexWatchClient & Pick<ConvexReactClient, "clearAuth" | "setAuth">;
+
+/**
+ * Sole `setAuth` owner for the browser Convex client (router `hydrate`, login,
+ * signup). A known JWT (SSR cookie, sign-in response) authenticates without a
+ * round trip; `null` and every later refresh go to `/convex/token`, which
+ * answers 401 for anonymous visitors and re-mints for a live session cookie.
+ *
+ * Sign-out uses `clearAuth` instead: `setAuth` pauses the socket while it
+ * fetches, and a `clearAuth` issued during that pause is dropped, so the
+ * server would keep the old identity.
+ */
+export function setClientToken(client: Pick<AuthConvexClient, "setAuth">, token: string | null) {
+  let nextToken = token;
+  client.setAuth(async (opts) => {
+    if (!opts.forceRefreshToken && nextToken) {
+      return nextToken;
+    }
+    const result = await authClient.convex
+      .token({ fetchOptions: { throw: false } })
+      .catch(() => null);
+
+    nextToken = result?.data?.token ?? null;
+    return nextToken;
+  });
+}
+
+/**
+ * Start as an anonymous visitor at once (router `hydrate`, when the request
+ * carried no session cookie). `setClientToken` with `null` asks
+ * `/convex/token` twice before the socket sends anything, and for a visitor
+ * without a session both answers are known to be 401.
+ */
+export function setClientAnonymous(client: Pick<AuthConvexClient, "setAuth">) {
+  client.setAuth(async () => null);
+}
+
+type MePresence = "present" | "absent";
+
+function meMatchesPresence(
+  value: FunctionReturnType<typeof api.profile.get> | undefined,
+  presence: MePresence,
+) {
+  if (value === undefined) {
+    return false;
+  }
+  return presence === "present" ? value !== null : value === null;
+}
+
+/** @internal So a stuck websocket cannot pin the submit button forever. */
+export const SETTLED_ME_WAIT_MS = 10_000;
+
+/**
+ * Watches `profile.get` (call this *before* sign-in / sign-up / sign-out) and
+ * resolves once a value matches `opts.presence`, or after
+ * {@link SETTLED_ME_WAIT_MS}.
+ *
+ * On a match every other cache entry is removed, so the next screen loads
+ * with the new identity.
+ */
+async function waitForMe(opts: {
+  convexClient: ConvexWatchClient;
+  presence: MePresence;
+  queryClient: AppQueryClient;
+}) {
+  // Convex can answer with the old identity until the auth change re-runs the
+  // query, so wait for a matching value instead of reading once.
+  const matched = Promise.withResolvers<boolean>();
+  const timer = setTimeout(() => {
+    matched.resolve(false);
+  }, SETTLED_ME_WAIT_MS);
+  const stop = watchConvexQuery(
+    { client: opts.convexClient, queryClient: opts.queryClient },
+    {
+      args: {},
+      onValue: (value) => {
+        if (meMatchesPresence(value, opts.presence)) {
+          matched.resolve(true);
+        }
+      },
+      query: api.profile.get,
+    },
+  );
+  const settled = await matched.promise;
+  clearTimeout(timer);
+  stop();
+  if (settled) {
+    const meKey = convexQuery(api.profile.get)({}).queryKey;
+    removeMany(opts.queryClient, {
+      where: (query) => query.queryKey[0] !== meKey[0] || query.queryKey[1] !== meKey[1],
+    });
+  }
+}
+
+/**
+ * What a failed Better Auth client call resolves with, as far as the message
+ * needs it: the HTTP status and, for Better Auth's own errors, a code.
+ */
+type AuthClientError = Partial<Record<"code", string>> & { status: number };
+
+/**
+ * A coach-facing message for a failed auth call. Better Auth's own messages
+ * are English, so known codes map to the catalog and everything else gets the
+ * action's `fallback`.
+ *
+ * @internal exported for tests
+ */
+export function authErrorMessage(opts: { error: AuthClientError; fallback: string }) {
+  if (opts.error.status === 429) {
+    return m.auth_error_rate_limited();
+  }
+  switch (opts.error.code) {
+    case INVALID_INVITE_CODE:
+      return m.auth_error_invite_code();
+    case "INVALID_EMAIL_OR_PASSWORD":
+      return m.auth_error_credentials();
+    case "USER_ALREADY_EXISTS":
+    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+      return m.auth_error_email_taken();
+    case "PASSWORD_TOO_SHORT":
+      return m.validation_password_too_short();
+    case "INVALID_TOKEN":
+      return m.reset_link_invalid();
+    default:
+      return opts.fallback;
+  }
+}
+
+type AuthThenGoOpts = {
+  convexClient: AuthConvexClient;
+  navigate: () => Promise<void> | void;
+  queryClient: AppQueryClient;
+};
+
+/** Sign in, then SPA-navigate. Callers own the destination. */
+export async function signInThenGo(
+  values: { email: string; password: string },
+  opts: AuthThenGoOpts,
+) {
+  const settled = waitForMe({
+    convexClient: opts.convexClient,
+    presence: "present",
+    queryClient: opts.queryClient,
+  });
+  const result = await authClient.signIn.email(
+    { email: values.email, password: values.password, rememberMe: true },
+    { headers: getBrowserAuthHeaders() },
+  );
+  if (result.error) {
+    throw new Error(authErrorMessage({ error: result.error, fallback: m.sign_in_failed() }));
+  }
+  setClientToken(opts.convexClient, parseConvexTokenFromAuthResponse(result.data));
+  await settled;
+  await opts.navigate();
+}
+
+/** What the sign-up form sends: the account plus the coach's invite code. */
+export type NewCoachAccount = {
+  email: string;
+  inviteCode: string;
+  name: string;
+  password: string;
+};
+
+/**
+ * Create the coach account, then SPA-navigate. The invite code travels in
+ * the request body, where the backend's `/sign-up/email` hook checks it.
+ */
+export async function signUpThenGo(values: NewCoachAccount, opts: AuthThenGoOpts) {
+  const settled = waitForMe({
+    convexClient: opts.convexClient,
+    presence: "present",
+    queryClient: opts.queryClient,
+  });
+  // Better Auth types the body without extra keys; its schema accepts them.
+  const body: SignUpBody = {
+    email: values.email,
+    [INVITE_CODE_FIELD]: values.inviteCode,
+    name: values.name,
+    password: values.password,
+  };
+  const result = await authClient.signUp.email(body, { headers: getBrowserAuthHeaders() });
+  if (result.error) {
+    throw new Error(authErrorMessage({ error: result.error, fallback: m.sign_up_failed() }));
+  }
+  setClientToken(opts.convexClient, parseConvexTokenFromAuthResponse(result.data));
+  await settled;
+  await opts.navigate();
+}
+
+type SignUpBody = Record<typeof INVITE_CODE_FIELD, string> & {
+  email: string;
+  name: string;
+  password: string;
+};
+
+type GoOpts = {
+  navigate: () => Promise<void> | void;
+};
+
+/**
+ * Email a reset link, then SPA-navigate (the forgot-password page marks
+ * itself sent through the URL). No Convex identity changes here.
+ */
+export async function requestPasswordResetThenGo(values: { email: string }, opts: GoOpts) {
+  const result = await authClient.requestPasswordReset({
+    email: values.email,
+    redirectTo: `${import.meta.env.VITE_SITE_URL}/auth/reset-password`,
+  });
+  if (result.error) {
+    throw new Error(authErrorMessage({ error: result.error, fallback: m.reset_request_failed() }));
+  }
+  await opts.navigate();
+}
+
+/**
+ * Set the new password from a reset link, then SPA-navigate. Better Auth does
+ * not open a session here (and revokes the old ones), so the destination is
+ * the login page and there is no Convex identity to wait for.
+ */
+export async function resetPasswordThenGo(
+  values: { newPassword: string; token: string },
+  opts: GoOpts,
+) {
+  const result = await authClient.resetPassword({
+    newPassword: values.newPassword,
+    token: values.token,
+  });
+  if (result.error) {
+    throw new Error(authErrorMessage({ error: result.error, fallback: m.reset_failed() }));
+  }
+  await opts.navigate();
+}
+
+/** Sign out, then SPA-navigate. Callers own the destination (usually home). */
+export async function signOutThenGo(opts: AuthThenGoOpts) {
+  const settled = waitForMe({
+    convexClient: opts.convexClient,
+    presence: "absent",
+    queryClient: opts.queryClient,
+  });
+  const result = await authClient.signOut();
+  if (result.error) {
+    throw new Error(authErrorMessage({ error: result.error, fallback: m.sign_out_failed() }));
+  }
+  // Drop the identity on the live socket right away; see `setClientToken`.
+  opts.convexClient.clearAuth();
+  await settled;
+  await opts.navigate();
+}

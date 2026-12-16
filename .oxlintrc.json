@@ -619,6 +619,7 @@
       // Process env validators, not schema/RPC — absence is "unset in this deploy".
       "files": [
         "projects/isbabyoutyet/backend/convex/convex.config.ts",
+        "projects/marvetta/backend/convex/convex.config.ts",
         "projects/strongbysofie/backend/convex/convex.config.ts"
       ],
       "rules": {

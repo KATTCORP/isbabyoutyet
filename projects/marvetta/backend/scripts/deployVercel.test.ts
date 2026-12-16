@@ -3,13 +3,17 @@ import { describe, expect, it } from "@effect/vitest";
 import { ConvexCliError, ConvexSchemaValidationError } from "@workspace/convex-cli";
 import type { ConvexCliCall } from "@workspace/convex-cli/testing";
 import { fakeConvexCli } from "@workspace/convex-cli/testing";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Result } from "effect";
 import { MERGE_QUEUE_PLACEHOLDER_CONVEX_URL } from "../src/previewDeploy";
 import { deployVercel, webEnvFile } from "./deployVercel";
 
 const CONVEX_URL = "https://happy-otter-123.convex.cloud";
 
 const productionEnv = {
+  BETTER_AUTH_SECRET: "auth-secret-value",
+  COACH_INVITE_CODE: "invite-secret-value",
+  EMAIL_FROM: "hello@marvetta.com",
+  RESEND_API_KEY: "resend-secret-value",
   VERCEL_BRANCH_URL: "marvetta-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
@@ -178,6 +182,7 @@ describe("deployVercel", () => {
       const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
       const deploy = deployWith({
         convex,
+        // No runtime secrets: a merge-queue build has no backend to configure.
         env: {
           VERCEL_BRANCH_URL: previewEnv.VERCEL_BRANCH_URL,
           VERCEL_ENV: "preview",
@@ -193,5 +198,23 @@ describe("deployVercel", () => {
         `VITE_CONVEX_URL=${MERGE_QUEUE_PLACEHOLDER_CONVEX_URL}\n`,
       );
     }),
+  );
+
+  it.effect.each(["BETTER_AUTH_SECRET", "COACH_INVITE_CODE", "EMAIL_FROM", "RESEND_API_KEY"])(
+    "fails before deploying when %s, which `configure:vercel` needs, is missing",
+    (missing) =>
+      Effect.gen(function* () {
+        const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
+        const env = Object.fromEntries(
+          Object.entries(productionEnv).filter(([name]) => name !== missing),
+        );
+        const deploy = deployWith({ convex, env });
+
+        const result = yield* Effect.result(deploy.run);
+
+        expect(Result.isFailure(result)).toBe(true);
+        expect(convex.calls).toStrictEqual([]);
+        expect(deploy.written.size).toBe(0);
+      }),
   );
 });

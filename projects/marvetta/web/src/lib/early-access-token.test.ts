@@ -85,6 +85,7 @@ describe("early-access tokens", () => {
     "v1.soon.abc",
     "v1.1797000000.abc.extra",
     "v1.-1.abc",
+    `v1.${Math.floor(NOW / 1000) + 60}.too-short`,
   ])("refuse the malformed token %j", async (token) => {
     expect(await verifyEarlyAccessToken(token, { nowMs: NOW, secrets })).toBe(false);
   });

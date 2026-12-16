@@ -69,6 +69,15 @@ describe("submitWaitlist", () => {
     expect(join).not.toHaveBeenCalled();
   });
 
+  it("refuses a file where text belongs", async () => {
+    const data = form(filled);
+    data.set("email", new File(["x"], "email.txt"));
+    const join = joinAnswering("joined");
+
+    expect(await submitWaitlist(data, { join, locale: "en-GB" })).toBe("invalidEmail");
+    expect(join).not.toHaveBeenCalled();
+  });
+
   it("pretends a bot (a filled-in honeypot) joined, storing nothing", async () => {
     const join = joinAnswering("joined");
 
