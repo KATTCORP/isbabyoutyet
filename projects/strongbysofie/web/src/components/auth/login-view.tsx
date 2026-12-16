@@ -72,17 +72,25 @@ export function LoginView(props: {
             control={form.control}
             name="password"
             render={(field) => (
-              <FormItem>
-                <div className="flex items-center justify-between gap-3">
-                  <FormLabel>{m.auth_password_label()}</FormLabel>
-                  <Link className={`text-xs ${authLinkClassName}`} to="/auth/forgot-password">
-                    {m.auth_forgot_password_link()}
-                  </Link>
-                </div>
+              // The reset link sits beside the label but comes after the field
+              // in the markup, so Tab goes from email to password, not to the link.
+              <FormItem className="grid grid-cols-[1fr_auto] items-center gap-x-3">
+                <FormLabel>{m.auth_password_label()}</FormLabel>
                 <FormControl>
-                  <Input autoComplete="current-password" type="password" {...field.field} />
+                  <Input
+                    autoComplete="current-password"
+                    className="col-span-2 row-start-2"
+                    type="password"
+                    {...field.field}
+                  />
                 </FormControl>
-                <FormMessage />
+                <Link
+                  className={`col-start-2 row-start-1 text-xs ${authLinkClassName}`}
+                  to="/auth/forgot-password"
+                >
+                  {m.auth_forgot_password_link()}
+                </Link>
+                <FormMessage className="col-span-2 row-start-3" />
               </FormItem>
             )}
           />

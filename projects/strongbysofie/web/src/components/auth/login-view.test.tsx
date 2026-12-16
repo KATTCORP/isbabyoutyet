@@ -25,6 +25,21 @@ test("without the demo login, the form starts empty and links to password reset,
   expect(screen.queryByText(m.auth_demo_login_hint({ email: DEMO_ADMIN.email }))).toBeNull();
 });
 
+test("Tab goes from the email field to the password field, and only then to the reset link", async () => {
+  const onSignIn = vi.fn<(values: Credentials) => Promise<void>>();
+  using _view = await renderWithRouter(<LoginView demoLoginEnabled={false} onSignIn={onSignIn} />);
+
+  const form = screen.getByLabelText(m.auth_email_label()).closest("form");
+  const tabStops = Array.from(form?.querySelectorAll("input, a[href], button") ?? []);
+
+  expect(tabStops.indexOf(screen.getByLabelText(m.auth_password_label()))).toBe(
+    tabStops.indexOf(screen.getByLabelText(m.auth_email_label())) + 1,
+  );
+  expect(
+    tabStops.indexOf(screen.getByRole("link", { name: m.auth_forgot_password_link() })),
+  ).toBeGreaterThan(tabStops.indexOf(screen.getByLabelText(m.auth_password_label())));
+});
+
 test("with the demo login, the form starts filled in with the demo admin and signs it in", async () => {
   const onSignIn = vi.fn<(values: Credentials) => Promise<void>>().mockResolvedValue(undefined);
   using _view = await renderWithRouter(<LoginView demoLoginEnabled onSignIn={onSignIn} />);
