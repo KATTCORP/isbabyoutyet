@@ -33,6 +33,8 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
     participant: {
       address: { city: "Malmö", postalCode: "211 34", street: "Exempelgatan 1" },
       email: "anna@example.com",
+      firstName: "Anna",
+      lastName: "Andersson",
       name: "Anna Andersson",
       personalNumber: "189001019802",
     },
@@ -63,7 +65,12 @@ export function bookingSummary(overrides: Partial<BookingSummary>): BookingSumma
     createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
     id: bookingId("booking-anna"),
     paidOn: null,
-    participant: { email: "anna@example.com", name: "Anna Andersson" },
+    participant: {
+      email: "anna@example.com",
+      firstName: "Anna",
+      lastName: "Andersson",
+      name: "Anna Andersson",
+    },
     paymentMethod: null,
     receiptNumber: null,
     reference: "SBSANNA2222",

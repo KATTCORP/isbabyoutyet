@@ -308,7 +308,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
   expect(file?.mimeType).toBe("text/csv;charset=utf-8");
   const [, anna, bea, end] = (file?.text ?? "").slice(1).split("\r\n");
   expect(anna).toContain(
-    "Anna Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
+    "Anna Andersson;Anna;Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
   );
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;SBSANNA2222");
   expect(bea).toContain("SBS-2027-0001;2027-01-14;Mammaträning vår");

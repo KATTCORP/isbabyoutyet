@@ -6,8 +6,8 @@ import { m } from "@/paraglide/messages";
 
 /**
  * The admin's bookings as a CSV file, for Sofie's Fortnox customer import
- * (name, personnummer, street, postal code, city and email first, in the
- * order her booking form asks them) and her own overview: semicolon-separated with a byte order mark, which is
+ * (name, then first and last name apart, personnummer, street, postal code,
+ * city and email first, in the order her booking form asks them) and her own overview: semicolon-separated with a byte order mark, which is
  * what Excel in Swedish opens as columns with å, ä and ö intact.
  */
 
@@ -22,6 +22,11 @@ export type BookingCsvRow = {
   /** The days booked, already worded: "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00". */
   readonly days: string;
   readonly email: string;
+  /** `null` for a booking made before the form asked for it apart: its cell is empty. */
+  readonly firstName: string | null;
+  /** `null` like `firstName`. */
+  readonly lastName: string | null;
+  /** The full name, "First Last". */
   readonly name: string;
   /** `YYYY-MM-DD`; `null` unless paid. */
   readonly paidOn: string | null;
@@ -62,6 +67,8 @@ function line(cells: ReadonlyArray<string>) {
 export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
   const header = line([
     m.admin_csv_name(),
+    m.admin_csv_first_name(),
+    m.admin_csv_last_name(),
     m.admin_csv_personal_number(),
     m.admin_csv_street(),
     m.admin_csv_postal_code(),
@@ -79,6 +86,8 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
   const lines = rows.map((row) =>
     line([
       row.name,
+      row.firstName ?? "",
+      row.lastName ?? "",
       row.personalNumber === null ? "" : personalNumberLabel(row.personalNumber),
       row.street,
       row.postalCode,

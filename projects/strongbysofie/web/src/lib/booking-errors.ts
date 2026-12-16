@@ -24,9 +24,10 @@ export type BookingErrorField =
   | "babyAge"
   | "city"
   | "email"
+  | "firstName"
   | "health"
   | "instagramHandle"
-  | "name"
+  | "lastName"
   | "personalNumber"
   | "postalCode"
   | "root"
@@ -70,12 +71,13 @@ const problemErrors = {
   COURSE_NOT_FOUND: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   COURSE_NOT_OPEN: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   EMAIL_INVALID: () => ({ field: "email", message: m.book_validation_email() }),
+  FIRST_NAME_INVALID: () => ({ field: "firstName", message: m.book_validation_first_name() }),
   HEALTH_TOO_LONG: () => ({
     field: "health",
     message: m.book_validation_too_long({ max: HEALTH_MAX_LENGTH }),
   }),
   INSTAGRAM_INVALID: () => ({ field: "instagramHandle", message: m.book_validation_instagram() }),
-  NAME_INVALID: () => ({ field: "name", message: m.book_validation_name() }),
+  LAST_NAME_INVALID: () => ({ field: "lastName", message: m.book_validation_last_name() }),
   PERSONAL_NUMBER_INVALID: () => ({
     field: "personalNumber",
     message: m.book_validation_personal_number(),

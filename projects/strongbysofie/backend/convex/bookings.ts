@@ -7,7 +7,11 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { hashAccessToken, isAccessToken, newAccessToken } from "../src/accessToken";
-import { bookingDetailsFromStored, bookingReferenceFromBytes } from "../src/bookings";
+import {
+  bookingDetailsFromStored,
+  bookingReferenceFromBytes,
+  participantNamePartsFromStored,
+} from "../src/bookings";
 import type { BookingConfirmation, BookingView, PaymentMethod } from "../src/bookings";
 import { checkBooking } from "../src/bookingRules";
 import type { BookingProblem, BookingRejection } from "../src/bookingRules";
@@ -216,6 +220,8 @@ export const start = mutation({
       participant: {
         address: accepted.participant.address,
         email: accepted.participant.email,
+        firstName: accepted.participant.firstName,
+        lastName: accepted.participant.lastName,
         name: accepted.participant.name,
         personalNumberEncrypted: await sealWithDeploymentKey(accepted.participant.personalNumber),
       },
@@ -326,6 +332,15 @@ export const byToken = query({
   returns: v.union(bookingViewValidator, v.null()),
 });
 
+/**
+ * `ParticipantNameParts` (`src/bookings.ts`): the name in two parts for the
+ * CSV, `null` for a row booked before the form asked for them apart.
+ */
+const namePartsValidator = v.object({
+  firstName: v.union(v.string(), v.null()),
+  lastName: v.union(v.string(), v.null()),
+});
+
 /** A booking as admins see it in `listForCourse`. */
 const adminBookingValidator = v.object({
   amountSek: v.number(),
@@ -340,6 +355,8 @@ const adminBookingValidator = v.object({
   participant: v.object({
     address: postalAddressValidator,
     email: v.string(),
+    ...namePartsValidator.fields,
+    /** The full name, "First Last". */
     name: v.string(),
     /** Twelve digits, `YYYYMMDDNNNN`; `null` if it can't be opened with this deployment's key. */
     personalNumber: v.union(v.string(), v.null()),
@@ -396,6 +413,7 @@ export const listForCourse = query({
       participant: {
         address: booking.participant.address,
         email: booking.participant.email,
+        ...participantNamePartsFromStored(booking.participant),
         name: booking.participant.name,
         personalNumber: personalNumbers[index] ?? null,
       },
@@ -436,6 +454,8 @@ const bookingSummaryValidator = v.object({
   paidOn: v.union(v.string(), v.null()),
   participant: v.object({
     email: v.string(),
+    ...namePartsValidator.fields,
+    /** The full name, "First Last". */
     name: v.string(),
   }),
   /** `null` unless `paid`. */
@@ -491,6 +511,7 @@ export const listAll = query({
           paidOn: booking.receipt?.payment.paidOn ?? null,
           participant: {
             email: booking.participant.email,
+            ...participantNamePartsFromStored(booking.participant),
             name: booking.participant.name,
           },
           paymentMethod: booking.receipt?.payment.method ?? null,

@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { bookingDetailsFromStored, bookingReferenceFromBytes } from "./bookings";
+import {
+  bookingDetailsFromStored,
+  bookingReferenceFromBytes,
+  participantNamePartsFromStored,
+} from "./bookings";
 import type { BookableCourse, BookingProblem, BookingRequest } from "./bookingRules";
 import { checkBooking, normalizeEmail, normalizePostalCode } from "./bookingRules";
 import { PLACEHOLDER_COURSES } from "./courses";
@@ -18,7 +22,8 @@ function participant(overrides: Partial<Participant> = {}): Participant {
   return {
     address: { city: "  Malmö ", postalCode: "21134", street: " Storgatan   1 " },
     email: " Anna@Example.COM ",
-    name: "  Anna   Andersson ",
+    firstName: "  Anna  Maria ",
+    lastName: " von   Andersson  ",
     // From Skatteverket's published test numbers.
     personalNumber: "18900101-9802",
     ...overrides,
@@ -59,7 +64,9 @@ test("an accepted booking is normalized and priced from the course", () => {
       participant: {
         address: { city: "Malmö", postalCode: "211 34", street: "Storgatan 1" },
         email: "anna@example.com",
-        name: "Anna Andersson",
+        firstName: "Anna Maria",
+        lastName: "von Andersson",
+        name: "Anna Maria von Andersson",
         personalNumber: "189001019802",
       },
       sessionIds: ["thu", "tue"],
@@ -179,7 +186,8 @@ test("every broken rule is reported, in a stable order", () => {
         participant: {
           address: { city: "", postalCode: "", street: "" },
           email: "nope",
-          name: "A",
+          firstName: " ",
+          lastName: "x".repeat(61),
           personalNumber: "1",
         },
         sessionIds: ["tue", "tue", "fri"],
@@ -190,7 +198,8 @@ test("every broken rule is reported, in a stable order", () => {
     "SESSION_DUPLICATE",
     "SESSION_UNKNOWN",
     "PRICE_MISSING",
-    "NAME_INVALID",
+    "FIRST_NAME_INVALID",
+    "LAST_NAME_INVALID",
     "EMAIL_INVALID",
     "PERSONAL_NUMBER_INVALID",
     "ADDRESS_STREET_INVALID",
@@ -200,6 +209,27 @@ test("every broken rule is reported, in a stable order", () => {
     "BABY_AGE_TOO_LONG",
     "INSTAGRAM_INVALID",
   ]);
+});
+
+test("first and last name are each required, 1 to 60 characters once trimmed", () => {
+  const named = (firstName: string, lastName: string) =>
+    problemsOf(MAMMA, { participant: participant({ firstName, lastName }) });
+  expect(named("A", "B")).toEqual([]);
+  expect(named("x".repeat(60), ` ${"y".repeat(60)} `)).toEqual([]);
+  expect(named("", "Andersson")).toEqual(["FIRST_NAME_INVALID"]);
+  expect(named("Anna", "   ")).toEqual(["LAST_NAME_INVALID"]);
+  expect(named("x".repeat(61), "y".repeat(61))).toEqual([
+    "FIRST_NAME_INVALID",
+    "LAST_NAME_INVALID",
+  ]);
+});
+
+test("a stored participant's name parts, or null for an old row with only the full name", () => {
+  expect(participantNamePartsFromStored({ firstName: "Anna", lastName: "Andersson" })).toEqual({
+    firstName: "Anna",
+    lastName: "Andersson",
+  });
+  expect(participantNamePartsFromStored({})).toEqual({ firstName: null, lastName: null });
 });
 
 test("no days, a missing course and a closed course are refused", () => {

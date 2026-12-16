@@ -3,6 +3,7 @@
  * enforces it) and the booking form (which can check it before sending).
  * The price always comes from the course, never from the request.
  */
+import { fullName } from "./bookings";
 import type { BookingDetails, BookingParticipant, PostalAddress } from "./bookings";
 import type { CourseFields } from "./courseRules";
 import { normalizePersonalNumber } from "./personalNumber";
@@ -21,9 +22,10 @@ export const BOOKING_PROBLEMS = [
   "COURSE_NOT_FOUND",
   "COURSE_NOT_OPEN",
   "EMAIL_INVALID",
+  "FIRST_NAME_INVALID",
   "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",
-  "NAME_INVALID",
+  "LAST_NAME_INVALID",
   "PERSONAL_NUMBER_INVALID",
   "PRICE_MISSING",
   "SESSION_DUPLICATE",
@@ -43,7 +45,8 @@ export type BookingRejection = {
   problems: Array<BookingProblem>;
 };
 
-export const NAME_MAX_LENGTH = 100;
+/** The most characters a first name, or a last name, may have once trimmed. */
+export const NAME_PART_MAX_LENGTH = 60;
 export const HEALTH_MAX_LENGTH = 2000;
 export const BABY_AGE_MAX_LENGTH = 60;
 export const STREET_MAX_LENGTH = 100;
@@ -60,12 +63,18 @@ export type BookingRequest = {
   readonly sessionIds: ReadonlyArray<string>;
 };
 
+/** A participant who passed, normalized, with the full name stored next to its parts. */
+export type AcceptedParticipant = BookingParticipant & {
+  /** "First Last": what emails, the receipt and admin show. */
+  readonly name: string;
+};
+
 /** A request that passed: normalized participant and details, and the course's price. */
 export type AcceptedBooking = {
   readonly amountSek: number;
   readonly details: BookingDetails;
   /** `personalNumber` is twelve digits here, not yet encrypted. */
-  readonly participant: BookingParticipant;
+  readonly participant: AcceptedParticipant;
   readonly sessionIds: ReadonlyArray<string>;
   readonly sessionsPerWeek: number;
 };
@@ -103,6 +112,10 @@ export function normalizePostalCode(input: string) {
 
 function collapseWhitespace(value: string) {
   return value.trim().replaceAll(/\s+/g, " ");
+}
+
+function isNamePart(value: string) {
+  return value.length > 0 && value.length <= NAME_PART_MAX_LENGTH;
 }
 
 type AddressCheck = {
@@ -173,9 +186,13 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
     problems.push("PRICE_MISSING");
   }
 
-  const name = collapseWhitespace(request.participant.name);
-  if (name.length < 2 || name.length > NAME_MAX_LENGTH) {
-    problems.push("NAME_INVALID");
+  const firstName = collapseWhitespace(request.participant.firstName);
+  if (!isNamePart(firstName)) {
+    problems.push("FIRST_NAME_INVALID");
+  }
+  const lastName = collapseWhitespace(request.participant.lastName);
+  if (!isNamePart(lastName)) {
+    problems.push("LAST_NAME_INVALID");
   }
   const email = normalizeEmail(request.participant.email);
   if (email === null) {
@@ -222,7 +239,14 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
         health,
         instagramHandle,
       },
-      participant: { address: addressCheck.address, email, name, personalNumber },
+      participant: {
+        address: addressCheck.address,
+        email,
+        firstName,
+        lastName,
+        name: fullName({ firstName, lastName }),
+        personalNumber,
+      },
       sessionIds: [...request.sessionIds],
       sessionsPerWeek,
     },

@@ -71,11 +71,14 @@ async function sofie(t: TestConvex) {
   return await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 }
 
+/** `name` is "First Last": the first word is the first name, the rest the last name. */
 function participant(name: string): StartArgs["participant"] {
+  const [firstName = "", ...rest] = name.split(" ");
   return {
     address: { city: "Malmö", postalCode: "21134", street: STREET },
     email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
-    name,
+    firstName,
+    lastName: rest.join(" "),
     personalNumber: "18900101-9802",
   };
 }
@@ -169,7 +172,8 @@ test("a booking is priced from the course and answered once, without personnumme
       participant: {
         ...participant("Anna Andersson"),
         email: " Anna@Example.com ",
-        name: " Anna  Andersson ",
+        firstName: " Anna  Maria ",
+        lastName: " Andersson ",
       },
     }),
   );
@@ -186,11 +190,17 @@ test("a booking is priced from the course and answered once, without personnumme
       venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
       weeks: 6,
     },
-    participant: { email: "anna@example.com", name: "Anna Andersson" },
+    participant: { email: "anna@example.com", name: "Anna Maria Andersson" },
     reference: expect.stringMatching(/^SBS[A-HJ-NP-Z2-9]{8}$/),
     sessions: mamma().sessions,
     sessionsPerWeek: 2,
     status: "booked",
+  });
+  // Stored in its parts, single-spaced, and in full for everything that shows a name.
+  expect((await bookingRow(t, confirmation.reference)).participant).toMatchObject({
+    firstName: "Anna Maria",
+    lastName: "Andersson",
+    name: "Anna Maria Andersson",
   });
   const answered = JSON.stringify(confirmation);
   expect(answered).not.toContain(PERSONAL_NUMBER);
@@ -231,6 +241,8 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
   expect(Object.keys(row.participant).toSorted()).toEqual([
     "address",
     "email",
+    "firstName",
+    "lastName",
     "name",
     "personalNumberEncrypted",
   ]);
@@ -243,7 +255,9 @@ test("a booking made before the form changed still lists, its note shown as heal
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const booked = await t.mutation(api.bookings.start, startArgs(courseId));
   const row = await bookingRow(t, booked.reference);
-  // The shape production's first rows have: phone, experience, the group chat box and a note.
+  // The shape production's first rows have: phone, experience, the group chat box and a note,
+  // and one full name without its parts.
+  const { firstName: _first, lastName: _last, ...withoutParts } = row.participant;
   await t.run(async (ctx) => {
     await ctx.db.patch("bookings", row._id, {
       details: {
@@ -253,7 +267,7 @@ test("a booking made before the form changed still lists, its note shown as heal
         joinGroupChat: true,
         note: "Ont i ena handleden",
       },
-      participant: { ...row.participant, phone: "+46701740605" },
+      participant: { ...withoutParts, phone: "+46701740605" },
     });
   });
 
@@ -264,9 +278,16 @@ test("a booking made before the form changed still lists, its note shown as heal
     instagramHandle: null,
   });
   expect(listed?.participant).not.toHaveProperty("phone");
+  expect(listed?.participant).toMatchObject({
+    firstName: null,
+    lastName: null,
+    name: "Anna Andersson",
+  });
   const [summary] = (await admin.query(api.bookings.listAll, {})) ?? [];
   expect(summary?.participant).toEqual({
     email: "anna.andersson@example.com",
+    firstName: null,
+    lastName: null,
     name: "Anna Andersson",
   });
 });
@@ -301,6 +322,8 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
     participant: {
       address: { city: "Malmö", postalCode: "211 34", street: STREET },
       email: "anna.andersson@example.com",
+      firstName: "Anna",
+      lastName: "Andersson",
       name: "Anna Andersson",
       personalNumber: PERSONAL_NUMBER,
     },
@@ -581,7 +604,12 @@ test("admins list every booking across courses, newest first, without personnumm
       createdAt: Date.parse("2027-01-12T09:31:00.000Z"),
       id: (await bookingRow(t, bea.reference))._id,
       paidOn: null,
-      participant: { email: "bea.berg@example.com", name: "Bea Berg" },
+      participant: {
+        email: "bea.berg@example.com",
+        firstName: "Bea",
+        lastName: "Berg",
+        name: "Bea Berg",
+      },
       paymentMethod: null,
       receiptNumber: null,
       reference: bea.reference,

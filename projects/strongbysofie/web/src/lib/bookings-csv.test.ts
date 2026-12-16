@@ -11,6 +11,8 @@ function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
     createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
     days: "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
     email: "anna@example.com",
+    firstName: "Anna",
+    lastName: "Andersson",
     name: "Anna Andersson",
     paidOn: null,
     personalNumber: "189001019802",
@@ -36,6 +38,8 @@ test("the file starts with a byte order mark and a header, and has one line per 
   const [header, first, second, rest] = lines(csv);
   expect(header?.split(";")).toEqual([
     "Namn",
+    "Förnamn",
+    "Efternamn",
     "Personnummer",
     "Gatuadress",
     "Postnummer",
@@ -50,7 +54,7 @@ test("the file starts with a byte order mark and a header, and has one line per 
     "Betald",
     "Kurs",
   ]);
-  expect(first?.split(";")).toHaveLength(14);
+  expect(first?.split(";")).toHaveLength(16);
   expect(second).toContain("Bea Berg");
   expect(rest).toBe("");
 });
@@ -63,6 +67,8 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
   expect(line).toBe(
     [
       "Anna Andersson",
+      "Anna",
+      "Andersson",
       "18900101-9802",
       "Exempelgatan 1",
       "211 34",
@@ -83,8 +89,14 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
 test("a personnummer that couldn't be opened, and an unpaid booking, leave their cells empty", () => {
   const [, line] = lines(bookingsCsv([row({ personalNumber: null })]));
 
-  expect(line?.split(";")[1]).toBe("");
-  expect(line?.split(";").slice(11, 13)).toEqual(["", ""]);
+  expect(line?.split(";")[3]).toBe("");
+  expect(line?.split(";").slice(13, 15)).toEqual(["", ""]);
+});
+
+test("a booking made before the form asked for first and last name apart has its full name only", () => {
+  const [, line] = lines(bookingsCsv([row({ firstName: null, lastName: null })]));
+
+  expect(line?.split(";").slice(0, 4)).toEqual(["Anna Andersson", "", "", "18900101-9802"]);
 });
 
 test("a semicolon, a quote and a line break are quoted, with quotes doubled", () => {

@@ -34,6 +34,8 @@ export function bookingsExportFile(input: BookingsExport): TextFile {
       createdAt: booking.createdAt,
       days: summaryDays(booking, input.locale),
       email: booking.participant.email,
+      firstName: booking.participant.firstName,
+      lastName: booking.participant.lastName,
       name: booking.participant.name,
       paidOn: booking.paidOn,
       personalNumber: personal?.personalNumber ?? null,

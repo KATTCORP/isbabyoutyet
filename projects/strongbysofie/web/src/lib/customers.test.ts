@@ -8,13 +8,18 @@ const LATEST = bookingSummary({
   course: TJEJ_COURSE,
   createdAt: Date.parse("2027-01-14T08:00:00.000Z"),
   id: bookingId("booking-anna-2"),
-  participant: { email: "anna@example.com", name: "Anna Berg" },
+  participant: {
+    email: "anna@example.com",
+    firstName: "Anna",
+    lastName: "Berg",
+    name: "Anna Berg",
+  },
   reference: "SBSANNA3333",
 });
 const BEA = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
-  participant: { email: "bea@example.com", name: "Bea Berg" },
+  participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
   reference: "SBSBEAB2222",
 });
 const FIRST = bookingSummary({});
@@ -55,9 +60,11 @@ test("an export of a list across courses gets its personnummer and addresses fro
   expect(file.mimeType).toBe("text/csv;charset=utf-8");
   const [, bea, anna] = file.text.slice(1).split("\r\n");
   // Nothing was fetched for Bea: her cells are empty, never someone else's.
-  expect(bea?.split(";").slice(0, 5)).toEqual(["Bea Berg", "", "", "", ""]);
-  expect(anna?.split(";").slice(0, 5)).toEqual([
+  expect(bea?.split(";").slice(0, 7)).toEqual(["Bea Berg", "Bea", "Berg", "", "", "", ""]);
+  expect(anna?.split(";").slice(0, 7)).toEqual([
     "Anna Andersson",
+    "Anna",
+    "Andersson",
     "18900101-9802",
     "Exempelgatan 1",
     "211 34",
@@ -65,4 +72,21 @@ test("an export of a list across courses gets its personnummer and addresses fro
   ]);
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00");
   expect(anna?.endsWith("Mammaträning vår")).toBe(true);
+});
+
+test("a booking made before the form asked for first and last name apart still lists and exports", () => {
+  const old = bookingSummary({
+    participant: {
+      email: "anna@example.com",
+      firstName: null,
+      lastName: null,
+      name: "Anna Andersson",
+    },
+  });
+
+  expect(customersFromBookings([old]).map((customer) => customer.name)).toEqual(["Anna Andersson"]);
+  const [, line] = bookingsExportFile({ bookings: [old], locale: "sv", personalData: [] })
+    .text.slice(1)
+    .split("\r\n");
+  expect(line?.split(";").slice(0, 3)).toEqual(["Anna Andersson", "", ""]);
 });
