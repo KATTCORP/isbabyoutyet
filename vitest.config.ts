@@ -17,6 +17,7 @@ export default defineConfig({
     projects: [
       "projects/isbabyoutyet/backend",
       "projects/sous-vide-guide/web",
+      "projects/marvetta/backend",
       "projects/marvetta/web",
       "projects/strongbysofie/backend",
       "projects/strongbysofie/web",

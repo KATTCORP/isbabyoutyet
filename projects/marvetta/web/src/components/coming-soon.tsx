@@ -7,6 +7,8 @@ import {
   sessionDay,
   sessionPrice,
 } from "@/components/sample-week";
+import { WaitlistSection } from "@/components/waitlist";
+import type { WaitlistFormProps } from "@/components/waitlist";
 import { mailtoHref } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -132,14 +134,16 @@ type ComingSoonViewProps = {
   contactEmail: string;
   locale: Locale;
   onLocaleChange: (locale: Locale) => void;
+  waitlist: WaitlistFormProps;
 };
 
 /**
  * The whole coming-soon page: booking in under 30 seconds, on the clock.
  * Condensed italic caps leaning into the run, a stopwatch that sweeps to
  * 0:30, the three selling points as lanes on a tartan track with motion
- * lines racing down them, and an example week as a board of split times.
- * Presentational: the `/` route passes the locale and the switch handler.
+ * lines racing down them, an example week as a board of split times, and
+ * the waitlist as a start list. Presentational: the `/` route passes the
+ * locale, the switch handler and the waitlist's state.
  */
 export function ComingSoonView(props: ComingSoonViewProps) {
   return (
@@ -173,6 +177,10 @@ export function ComingSoonView(props: ComingSoonViewProps) {
             <p className="mt-7 max-w-xl text-lg/relaxed text-pretty sm:text-xl/relaxed">
               {m.intro()}
             </p>
+            <a className="hero-jump mt-8" href="#waitlist">
+              {m.waitlist_jump()}
+              <span aria-hidden>↓</span>
+            </a>
           </div>
           <Stopwatch />
         </section>
@@ -207,6 +215,8 @@ export function ComingSoonView(props: ComingSoonViewProps) {
         <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
           <SplitsBoard />
         </div>
+
+        <WaitlistSection {...props.waitlist} />
       </main>
 
       <footer className="site-footer">

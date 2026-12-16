@@ -3,9 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "lsof -ti:3003 | xargs kill -9 2>/dev/null || true && pnpm i18n:compile",
+    "predev": "run-s predev:*",
+    "predev:kill": "lsof -ti:3003 | xargs kill -9 2>/dev/null || true",
+    "predev:setup-if-needed": "[ -f .env.local ] || pnpm setup-dev",
+    "predev:i18n": "pnpm i18n:compile",
     "dev": "vite dev --port 3003",
     "build": "vite build",
+    "build:vercel": "vite build",
     "preview": "vite preview --port 3003",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy cookie custom-acceptLanguage baseLocale --output-structure message-modules --emit-ts-declarations --silent",
     "pretypecheck": "pnpm i18n:compile",
@@ -16,19 +20,24 @@
     "lint-fix": "oxlint --fix",
     "format": "oxfmt && oxlint --fix",
     "typecheck": "tsc --noEmit",
+    "setup-dev": "cp .env.example .env.local",
     "format:check": "oxfmt --check"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "catalog:",
     "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@marvetta/backend": "workspace:*",
+    "@sentry/tanstackstart-react": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@workspace/browser-support": "workspace:*",
     "@workspace/sentry": "workspace:*",
     "@workspace/ui": "workspace:*",
+    "convex": "catalog:",
     "next-themes": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^2.24.1",
@@ -41,6 +50,7 @@
     "@vitejs/plugin-react": "^6.0.5",
     "jsdom": "catalog:",
     "nitro": "latest",
+    "npm-run-all": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tailwindcss": "catalog:",

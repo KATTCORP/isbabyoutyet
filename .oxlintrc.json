@@ -632,6 +632,7 @@
         "**/scripts/**",
         "packages/scripts/src/**",
         "projects/isbabyoutyet/backend/convex/**",
+        "projects/marvetta/backend/convex/**",
         "projects/strongbysofie/backend/convex/**"
       ],
       "rules": {
@@ -645,6 +646,7 @@
         "packages/convex-cli/src/**",
         "packages/scripts/src/**",
         "projects/isbabyoutyet/backend/scripts/**",
+        "projects/marvetta/backend/scripts/**",
         "projects/strongbysofie/backend/scripts/**"
       ],
       "rules": {
