@@ -6,6 +6,7 @@ import type { ConvexReactClient } from "convex/react";
 
 import type { AppQueryClient } from "@/lib/query-client";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
+import { NoirLogo } from "@/components/designs/noir/noir-ui";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
@@ -54,7 +55,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         { content: m.site_summary(), name: "description" },
         { content: m.app_name(), property: "og:site_name" },
         { content: ogLocale(locale), property: "og:locale" },
-        { content: "#140d13", name: "theme-color" },
+        { content: "#0d0b0a", name: "theme-color" },
       ],
       scripts: legacyPolyfillsHeadScripts(),
     };
@@ -80,11 +81,18 @@ function RootComponent() {
   );
 }
 
+/** Any address that leads nowhere: the logo, what happened, and the way home. */
 function NotFoundComponent() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-24 sm:px-6">
-      <h1 className="font-display text-5xl uppercase">{m.not_found_title()}</h1>
-      <a className="mt-6 inline-block font-semibold text-primary underline" href="/">
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-start justify-center px-5 py-16 sm:px-8">
+      <a aria-label={m.not_found_home()} href="/">
+        <NoirLogo className="w-56 sm:w-72" />
+      </a>
+      <h1 className="mt-12 font-display text-5xl uppercase sm:text-6xl">{m.not_found_title()}</h1>
+      <a
+        className="mt-8 inline-flex min-h-12 items-center bg-primary px-7 text-[0.8125rem] font-semibold tracking-[0.16em] text-primary-foreground uppercase hover:opacity-90"
+        href="/"
+      >
         {m.not_found_home()}
       </a>
     </main>

@@ -17,9 +17,6 @@ type ShareImage = {
   readonly width: number;
 };
 
-/** Matches the page's black first screen, so a phone's browser bar blends in. */
-const THEME_COLOR = "#0d0b0a";
-
 type HeadMeta =
   | { readonly content: string; readonly name: string }
   | { readonly content: string; readonly property: string }
@@ -116,7 +113,6 @@ export function homeMeta(origin: string): ReadonlyArray<HeadMeta> {
   return [
     { title: m.home_meta_title() },
     { content: m.home_meta_description(), name: "description" },
-    { content: THEME_COLOR, name: "theme-color" },
     { content: "website", property: "og:type" },
     { content: absoluteUrl("/", origin), property: "og:url" },
     { content: m.home_meta_title(), property: "og:title" },

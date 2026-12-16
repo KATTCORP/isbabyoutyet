@@ -3,68 +3,58 @@ packages:
   - packages/*
   - tooling/*
 
-# Prefer the default catalog so shared versions live in one place.
-catalogMode: prefer
-
-# esbuild's postinstall swaps its JS launcher for the native binary.
-onlyBuiltDependencies:
-  - esbuild
-
-overrides:
-  # @react-email/ui pins next@16.3.3, which is affected by GHSA-vcvr-r3jv-pc5j.
-  # Drop once it depends on next >=16.3.6.
-  next: ^16.3.8
-
 catalog:
-  "@base-ui/react": ^1.8.0
-  "@convex-dev/better-auth": ^0.12.5
-  "@convex-dev/migrations": ^0.3.6
-  "@edge-runtime/vm": ^5.0.0
-  "@effect/platform-node": ^4.0.1
-  "@effect/vitest": ^4.0.1
-  "@fontsource-variable/archivo": ^5.3.1
-  "@fontsource-variable/jetbrains-mono": ^5.3.1
-  "@fontsource-variable/fraunces": ^5.3.2
-  "@fontsource-variable/instrument-sans": ^5.3.1
-  "@fontsource-variable/manrope": ^5.3.2
-  "@fontsource-variable/nunito": ^5.3.0
-  "@fontsource-variable/plus-jakarta-sans": ^5.3.1
-  "@fontsource-variable/space-grotesk": ^5.3.1
-  "@fontsource/anton": ^5.3.1
-  "@fontsource/instrument-serif": ^5.3.1
-  "@hookform/resolvers": ^5.9.1
-  "@inlang/paraglide-js": ^2.25.4
-  "@oxlint/plugins": ^1.87.0
-  "@phosphor-icons/react": ^2.1.10
-  "@raf-query/core": ^0.16.0
-  "@raf-query/react": ^0.16.0
-  "@react-email/ui": ^6.11.0
-  "@resvg/resvg-js": ^2.6.2
-  "@sentry/tanstackstart-react": 11.11.0
-  "@rrazvan.dev/oxlint-plugin-i18n-literal": ^1.0.1
-  "@shadcn/react": ^0.3.1
-  "@tailwindcss/vite": ^4.3.3
-  "@tanstack/devtools-vite": ^0.8.5
-  "@tanstack/history": 1.162.4
-  "@tanstack/react-devtools": ^0.10.13
-  "@tanstack/react-router": ^1.170.41
-  "@tanstack/react-router-devtools": ^1.167.2
-  "@tanstack/react-start": ^1.168.60
-  "@testing-library/dom": ^10.4.2
-  "@testing-library/react": ^16.3.3
-  "@types/node": ^26.6.4
-  "@types/react": ^19.3.0
-  "@types/react-dom": ^19.3.0
-  "@types/web-push": ^3.6.4
-  "@vercel/analytics": ^2.0.1
-  "@vercel/functions": ^3.9.11
-  "@vitejs/plugin-react": ^6.1.2
-  "@vitest/browser-playwright": ^5.0.3
-  "@vitest/coverage-v8": ^5.0.3
+  '@base-ui/react': ^1.8.0
+  '@convex-dev/better-auth': ^0.12.5
+  '@convex-dev/migrations': ^0.3.6
+  '@edge-runtime/vm': ^5.0.0
+  '@effect/platform-node': ^4.0.1
+  '@effect/vitest': ^4.0.1
+  '@fontsource-variable/archivo': ^5.3.1
+  '@fontsource-variable/fraunces': ^5.3.2
+  '@fontsource-variable/instrument-sans': ^5.3.1
+  '@fontsource-variable/jetbrains-mono': ^5.3.1
+  '@fontsource-variable/manrope': ^5.3.2
+  '@fontsource-variable/nunito': ^5.3.0
+  '@fontsource-variable/plus-jakarta-sans': ^5.3.1
+  '@fontsource-variable/space-grotesk': ^5.3.1
+  '@fontsource/anton': ^5.3.1
+  '@fontsource/instrument-serif': ^5.3.1
+  '@fontsource/jost': ^5.3.1
+  '@fontsource/mr-dafoe': ^5.3.1
+  '@hookform/resolvers': ^5.9.1
+  '@inlang/paraglide-js': ^2.25.4
+  '@oxlint/plugins': ^1.87.0
+  '@phosphor-icons/react': ^2.1.10
+  '@raf-query/core': ^0.16.0
+  '@raf-query/react': ^0.16.0
+  '@react-email/ui': ^6.11.0
+  '@resvg/resvg-js': ^2.6.2
+  '@rrazvan.dev/oxlint-plugin-i18n-literal': ^1.0.1
+  '@sentry/tanstackstart-react': 11.11.0
+  '@shadcn/react': ^0.3.1
+  '@tailwindcss/vite': ^4.3.3
+  '@tanstack/devtools-vite': ^0.8.5
+  '@tanstack/history': 1.162.4
+  '@tanstack/react-devtools': ^0.10.13
+  '@tanstack/react-router': ^1.170.41
+  '@tanstack/react-router-devtools': ^1.167.2
+  '@tanstack/react-start': ^1.168.60
+  '@testing-library/dom': ^10.4.2
+  '@testing-library/react': ^16.3.3
+  '@types/node': ^26.6.4
+  '@types/react': ^19.3.0
+  '@types/react-dom': ^19.3.0
+  '@types/web-push': ^3.6.4
+  '@vercel/analytics': ^2.0.1
+  '@vercel/functions': ^3.9.11
+  '@vitejs/plugin-react': ^6.1.2
+  '@vitest/browser-playwright': ^5.0.3
+  '@vitest/coverage-v8': ^5.0.3
   better-auth: ~1.6.30
   class-variance-authority: ^0.7.1
-  cn: ^0.4.0
   cmdk: ^1.1.1
+  cn: ^0.4.0
   convex: ^1.46.0
   convex-helpers: ^0.1.126
   convex-table-history: ^0.1.2
@@ -72,7 +62,6 @@ catalog:
   core-js: ^3.51.0
   core-js-compat: ^3.51.0
   date-fns: ^4.4.0
-  # Same major the Convex CLI parses `env set` / `env list` dotenv text with.
   dotenv: ^16.6.1
   effect: ^4.0.1
   embla-carousel-react: ^8.6.0
@@ -93,8 +82,8 @@ catalog:
   playwright: ^1.63.0
   react: ^19.3.0
   react-day-picker: ^10.0.2
-  react-email: ^6.11.0
   react-dom: ^19.3.0
+  react-email: ^6.11.0
   react-hook-form: ^7.89.0
   react-resizable-panels: ^4.14.2
   recharts: ^3.10.1
@@ -114,3 +103,11 @@ catalog:
   web-push: ^3.6.7
   web-vitals: ^6.2.3
   zod: ^4.6.5
+
+catalogMode: prefer
+
+onlyBuiltDependencies:
+  - esbuild
+
+overrides:
+  next: ^16.3.8

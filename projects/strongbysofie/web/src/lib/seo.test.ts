@@ -51,17 +51,24 @@ describe("home page head", () => {
 });
 
 describe("robots.txt and sitemap.xml", () => {
-  it("lets crawlers in, keeps them out of admin and sign-in, and names the sitemap", () => {
+  it("opens only the home page, the sitemap and the files the page is drawn with", () => {
     const lines = robotsTxt(ORIGIN).split("\n");
 
-    expect(lines).toContain("Allow: /");
-    expect(lines).toContain("Disallow: /admin");
-    expect(lines).toContain("Disallow: /auth/");
+    expect(lines).toContain("Disallow: /");
+    expect(lines).toContain("Allow: /$");
+    expect(lines).toContain("Allow: /sitemap.xml");
     expect(lines).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
+    const allowed = lines.filter((line) => line.startsWith("Allow: ")).map((line) => line.slice(7));
+    expect(
+      allowed.filter(
+        (path) =>
+          !/^\/(\$|sitemap\.xml|assets\/|photos\/|_vercel\/image|[\w-]+\.(svg|png))$/.test(path),
+      ),
+    ).toEqual([]);
   });
 
-  it("leaves the design proposals fetchable, so their noindex can be read", () => {
-    expect(robotsTxt(ORIGIN)).not.toContain("/designs");
+  it("names no page but the home page", () => {
+    expect(robotsTxt(ORIGIN)).not.toMatch(/admin|auth|designs|api|calendar|book/);
   });
 
   it("lists the home page in the sitemap", () => {
