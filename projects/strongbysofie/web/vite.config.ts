@@ -10,6 +10,9 @@ import { sentryVitePlugins } from "@workspace/sentry/vite";
 import { readFileSync } from "node:fs";
 
 import { parseBuildEnv } from "./src/lib/build-env.ts";
+import { PRODUCTION_SITE_URL, REDIRECTED_HOSTS } from "@strongbysofie/backend/src/site";
+
+import { hostRedirectRoutes } from "./src/lib/host-redirects.ts";
 import { localeCacheKeyRoutes } from "./src/lib/locale-cache-key.ts";
 import { PHOTO_WIDTHS } from "./src/lib/photo-url.ts";
 
@@ -148,10 +151,14 @@ const config = defineConfig({
             minimumCacheTTL: 60 * 60 * 24 * 31,
             sizes: [...PHOTO_WIDTHS],
           },
-          routes: localeCacheKeyRoutes({
-            cookieName: localeCookieName,
-            locales: inlangSettings.locales,
-          }),
+          routes: [
+            // The old addresses go to the site's own one first, before anything is served.
+            ...hostRedirectRoutes({ hosts: REDIRECTED_HOSTS, target: PRODUCTION_SITE_URL }),
+            ...localeCacheKeyRoutes({
+              cookieName: localeCookieName,
+              locales: inlangSettings.locales,
+            }),
+          ],
           version: 3,
         },
       },

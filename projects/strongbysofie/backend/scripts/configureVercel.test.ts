@@ -17,7 +17,6 @@ const productionEnv = {
   VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
-  VERCEL_PROJECT_PRODUCTION_URL: "strongbysofie.katt.dev",
 } satisfies Record<string, string>;
 
 const previewEnv = {
@@ -75,7 +74,7 @@ describe("configureVercel", () => {
       expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
         ...SECRETS,
         EMAIL_FROM: "hello@example.com",
-        SITE_URL: "https://strongbysofie.katt.dev",
+        SITE_URL: "https://strongbysofie.se",
         VERCEL_ENV: "production",
       });
       const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");

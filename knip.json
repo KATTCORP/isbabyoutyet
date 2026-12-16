@@ -93,6 +93,7 @@
         "src/start.ts!",
         "vite.config.ts!",
         "src/lib/build-env.ts!",
+        "src/lib/host-redirects.ts!",
         "src/test/stubJsdomWindow.ts!",
         "src/test/renderWithRouter.tsx!",
         "src/test/stubBetterAuthHost.ts!",

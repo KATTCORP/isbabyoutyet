@@ -5,13 +5,13 @@
  */
 import { Config, Effect, Schema } from "effect";
 import { planConvexDeploy } from "../src/previewDeploy";
+import { PRODUCTION_SITE_URL } from "../src/site";
 
 /** https://vercel.com/docs/environment-variables/system-environment-variables */
 const VercelConfig = Config.all({
   branchUrl: Config.NonEmptyString("VERCEL_BRANCH_URL"),
   env: Config.Literals(["production", "preview"], "VERCEL_ENV"),
   gitRef: Config.NonEmptyString("VERCEL_GIT_COMMIT_REF"),
-  productionUrl: Config.NonEmptyString("VERCEL_PROJECT_PRODUCTION_URL"),
 });
 
 const secret = (name: string) => Config.schema(Schema.Redacted(Schema.NonEmptyString), name);
@@ -44,6 +44,7 @@ export const vercelDeployment = Effect.gen(function* () {
   return {
     isPreview,
     plan: planConvexDeploy({ gitRef: vercel.gitRef, vercelEnv: vercel.env }),
-    siteUrl: `https://${isPreview ? vercel.branchUrl : vercel.productionUrl}`,
+    // A preview lives at its branch URL; production at the one address in `site.ts`.
+    siteUrl: isPreview ? `https://${vercel.branchUrl}` : PRODUCTION_SITE_URL,
   };
 });
