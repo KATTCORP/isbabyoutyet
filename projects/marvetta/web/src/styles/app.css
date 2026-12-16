@@ -1,46 +1,87 @@
 @import "@workspace/ui/globals.css";
-/* Plum, the production brand. */
-@import "@fontsource-variable/source-serif-4/wght.css";
-@import "@fontsource-variable/source-sans-3/wght.css";
-/*
- * The candidate brands (see src/lib/brands.ts). These only declare
- * @font-face rules: a browser downloads a font file when a page uses that
- * family, so production, which only renders Plum, never fetches them. Each
- * brand's motif and motion are in its own stylesheet beside its view,
- * linked only while that brand is showing.
- */
-@import "@fontsource/bowlby-one/400.css";
-@import "@fontsource/courier-prime/400.css";
-@import "@fontsource/courier-prime/700.css";
-@import "@fontsource-variable/dm-sans/wght.css";
-@import "@fontsource/cabin-sketch/400.css";
-@import "@fontsource/cabin-sketch/700.css";
-@import "@fontsource-variable/caveat/wght.css";
-@import "@fontsource-variable/nunito/wght.css";
 @import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/archivo/wdth-italic.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
-@import "@fontsource/young-serif/400.css";
-@import "@fontsource-variable/figtree/wght.css";
-@import "@fontsource-variable/bricolage-grotesque/wdth.css";
-@import "@fontsource/reenie-beanie/400.css";
+@import "./coming-soon.css";
 
 /*
- * Colours, radius and fonts come from the selected brand: the root route
- * renders `brandStyleSheet()` into a <style> in the head, keyed on
- * <html data-brand>. Only things every brand shares live here.
+ * Archivo for everything, set condensed, black and italic for display;
+ * JetBrains Mono for labels, times and prices.
  */
 @theme inline {
-  --color-highlight: var(--highlight);
-  --color-highlight-foreground: var(--highlight-foreground);
+  --font-sans: "Archivo Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
+  --color-lime: var(--lime);
+  --color-track: var(--track);
 }
 
+/*
+ * Cream paper, near-black ink, tartan red and a lime highlighter. The shadcn
+ * variables follow, so `@workspace/ui` components wear the same colours.
+ * The rest are the running track's own: `--track` is the tartan, `--lane`
+ * its white lines, `--watch-*` the stopwatch.
+ */
 :root {
+  color-scheme: light;
+  --background: #fff4e8;
+  --foreground: #15120f;
+  --card: #ffffff;
+  --card-foreground: #15120f;
+  --popover: #ffffff;
+  --popover-foreground: #15120f;
+  --primary: #15120f;
+  --primary-foreground: #d6f24b;
+  --secondary: #f6e6d4;
+  --secondary-foreground: #15120f;
+  --muted: #f6e6d4;
+  --muted-foreground: #5e554c;
+  --accent: #d8452b;
+  --accent-foreground: #fff4e8;
   --destructive: oklch(0.55 0.2 25);
+  --border: #15120f;
+  --input: #15120f;
+  --ring: #15120f;
+  --radius: 0.375rem;
+  --ink: #15120f;
+  --cream: #fff4e8;
+  --lime: #d6f24b;
+  --sky: #3c5cf0;
+  --track: #d8452b;
+  --lane: rgb(255 255 255 / 0.9);
+  --watch-body: #15120f;
+  --watch-face: #ffffff;
+  --watch-tick: #15120f;
 }
 
 .dark {
+  color-scheme: dark;
+  --background: #121110;
+  --foreground: #fff4e8;
+  --card: #1c1a18;
+  --card-foreground: #fff4e8;
+  --popover: #1c1a18;
+  --popover-foreground: #fff4e8;
+  --primary: #d6f24b;
+  --primary-foreground: #121110;
+  --secondary: #24211e;
+  --secondary-foreground: #fff4e8;
+  --muted: #1c1a18;
+  --muted-foreground: #bdb2a6;
+  --accent: #d8452b;
+  --accent-foreground: #fff4e8;
   --destructive: oklch(0.6 0.18 25);
+  --border: #fff4e8;
+  --input: #fff4e8;
+  --ring: #d6f24b;
+  --ink: #121110;
+  --sky: #6e8bff;
+  --track: #c63e26;
+  --lane: rgb(255 244 232 / 0.85);
+  --watch-body: #fff4e8;
+  --watch-face: #1c1a18;
+  --watch-tick: #fff4e8;
 }
 
 html,
@@ -50,40 +91,38 @@ body {
 
 body {
   margin: 0;
-  font-family: var(--brand-font-body);
+  font-family: --theme(--font-sans);
   color: var(--foreground);
   background: var(--background);
 }
 
-[data-brand="plum"] body {
-  background:
-    radial-gradient(
-      900px 480px at 85% -10%,
-      color-mix(in oklab, var(--highlight) 35%, transparent),
-      transparent 65%
-    ),
-    radial-gradient(
-      700px 420px at -10% 110%,
-      color-mix(in oklab, var(--primary) 14%, transparent),
-      transparent 60%
-    ),
-    var(--background);
-  background-attachment: fixed;
+::selection {
+  background: var(--lime);
+  color: var(--ink);
 }
 
+:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 3px;
+}
+
+/* The display face: condensed, black, italic, upper case. */
 .font-display {
-  font-family: var(--brand-font-display);
-  font-optical-sizing: auto;
-}
-
-.font-accent {
-  font-family: var(--brand-font-accent);
+  font-family: --theme(--font-sans);
+  font-stretch: 62%;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 0.9;
+  text-transform: uppercase;
+  /* Italic caps lean out of their box. */
+  padding-right: 0.08em;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-brand] *,
-  [data-brand] *::before,
-  [data-brand] *::after {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }

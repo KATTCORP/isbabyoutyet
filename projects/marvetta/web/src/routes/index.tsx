@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
-import { brandViews } from "@/components/brands/registry";
+import { ComingSoonView } from "@/components/coming-soon";
 import { setLocaleInPlace } from "@/lib/paraglide-setup";
 import { contactEmail } from "@/lib/site";
 
@@ -12,12 +12,10 @@ function HomePage() {
   // Subscribing to the context locale re-renders the page on an in-place
   // language switch, even though the URL is unchanged.
   const locale = Route.useRouteContext({ select: (context) => context.locale });
-  const brand = Route.useRouteContext({ select: (context) => context.brand });
   const router = useRouter();
-  const BrandView = brandViews[brand];
 
   return (
-    <BrandView
+    <ComingSoonView
       contactEmail={contactEmail}
       locale={locale}
       onLocaleChange={(next) => {

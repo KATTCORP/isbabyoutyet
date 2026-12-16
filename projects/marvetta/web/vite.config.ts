@@ -7,7 +7,6 @@ import { nitro } from "nitro/vite";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import { legacyPolyfills } from "@workspace/browser-support/vite";
 import { sentryVitePlugins } from "@workspace/sentry/vite";
-import { brandPickerEnabled } from "./src/lib/brand-env.ts";
 
 /**
  * Base UI pulls in `use-sync-external-store/shim`, a CJS-only module. Vite/Rolldown
@@ -66,10 +65,6 @@ function patchLeakedReactRequire(): Plugin {
 }
 
 const config = defineConfig({
-  define: {
-    // Brand directions are switchable everywhere but the production deploy.
-    BRAND_PICKER: JSON.stringify(brandPickerEnabled(process.env["VERCEL_ENV"])),
-  },
   plugins: [
     aliasUseSyncExternalStoreShim(),
     paraglideVitePlugin({

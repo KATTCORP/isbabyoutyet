@@ -27,39 +27,12 @@ catalogs:
     '@fontsource-variable/archivo':
       specifier: ^5.3.1
       version: 5.3.1
-    '@fontsource-variable/bricolage-grotesque':
-      specifier: ^5.3.2
-      version: 5.3.2
-    '@fontsource-variable/caveat':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource-variable/dm-sans':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource-variable/figtree':
-      specifier: ^5.3.1
-      version: 5.3.1
     '@fontsource-variable/jetbrains-mono':
       specifier: ^5.3.1
       version: 5.3.1
     '@fontsource-variable/nunito':
       specifier: ^5.3.0
       version: 5.3.0
-    '@fontsource/bowlby-one':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource/cabin-sketch':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource/courier-prime':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource/reenie-beanie':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource/young-serif':
-      specifier: ^5.3.1
-      version: 5.3.1
     '@hookform/resolvers':
       specifier: ^5.9.1
       version: 5.9.1
@@ -1020,43 +993,7 @@ importers:
       '@fontsource-variable/archivo':
         specifier: 'catalog:'
         version: 5.3.1
-      '@fontsource-variable/bricolage-grotesque':
-        specifier: 'catalog:'
-        version: 5.3.2
-      '@fontsource-variable/caveat':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource-variable/dm-sans':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource-variable/figtree':
-        specifier: 'catalog:'
-        version: 5.3.1
       '@fontsource-variable/jetbrains-mono':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource-variable/nunito':
-        specifier: 'catalog:'
-        version: 5.3.0
-      '@fontsource-variable/source-sans-3':
-        specifier: ^5.2.9
-        version: 5.3.0
-      '@fontsource-variable/source-serif-4':
-        specifier: ^5.2.9
-        version: 5.3.0
-      '@fontsource/bowlby-one':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource/cabin-sketch':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource/courier-prime':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource/reenie-beanie':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource/young-serif':
         specifier: 'catalog:'
         version: 5.3.1
       '@tanstack/react-router':
@@ -2311,18 +2248,6 @@ packages:
   '@fontsource-variable/archivo@5.3.1':
     resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
-  '@fontsource-variable/bricolage-grotesque@5.3.2':
-    resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
-
-  '@fontsource-variable/caveat@5.3.1':
-    resolution: {integrity: sha512-8fgFbsdZ9haWtTiHyBpojgjfTp+fKiy6zJYS7dLCFS9eY5gm+qbmBk/+u4V0OhfXHR3mokwuyOq5NLqG88rVHA==}
-
-  '@fontsource-variable/dm-sans@5.3.1':
-    resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
-
-  '@fontsource-variable/figtree@5.3.1':
-    resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
-
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
 
@@ -2340,21 +2265,6 @@ packages:
 
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
-
-  '@fontsource/bowlby-one@5.3.1':
-    resolution: {integrity: sha512-stgMxqGNG38OGn4rE/aAgUt5KKkoJroPLg+ZVTx8De7m0y7mUQZJhlxi0YVi520LJ7AT3Wc63VdC6seB3YfVlQ==}
-
-  '@fontsource/cabin-sketch@5.3.1':
-    resolution: {integrity: sha512-E08ScJNLgpoPYvzbaGcOajFRoPzk/+GHecnp+jTypaJA1Cb1+JI+ObCKRqE7mO5ecGHHSwIDMjii7dnz5BHk5w==}
-
-  '@fontsource/courier-prime@5.3.1':
-    resolution: {integrity: sha512-IsBDcWOzJV5BeOjIN/kv0/DMTLWgRNidVXoR6lceeKNnUzQxQQ3vPgituqXqCAjts3iicyE9KT/hWBV6+JwdAw==}
-
-  '@fontsource/reenie-beanie@5.3.1':
-    resolution: {integrity: sha512-84s6kE0vZ99eyFG+iIRA9P4xedjXHvQvo1zmdpcFzGkz2Vy8Jt01lHraaeqH11Tu9sZc18CDRyVjEcq/QHuGZw==}
-
-  '@fontsource/young-serif@5.3.1':
-    resolution: {integrity: sha512-Iw7FslB3GCn4MhW0+TeJR+MlI00xdo7lBE4lv9zhya+n7FHlSXNGyQ1R/fSflA2SgJt1q7tJbxqlL3R/lkrxwA==}
 
   '@hookform/resolvers@5.9.1':
     resolution: {integrity: sha512-7b7vsbraJxKgjVSA1Nur9tLwj539WGJUBLA7QNvXnFoT2pM5Z7G+6rlukk4B2/QrTZy6huRtH6wKeESPKuIr6w==}
@@ -8755,14 +8665,6 @@ snapshots:
 
   '@fontsource-variable/archivo@5.3.1': {}
 
-  '@fontsource-variable/bricolage-grotesque@5.3.2': {}
-
-  '@fontsource-variable/caveat@5.3.1': {}
-
-  '@fontsource-variable/dm-sans@5.3.1': {}
-
-  '@fontsource-variable/figtree@5.3.1': {}
-
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
   '@fontsource-variable/nunito@5.3.0': {}
@@ -8774,16 +8676,6 @@ snapshots:
   '@fontsource/barlow-condensed@5.3.1': {}
 
   '@fontsource/barlow@5.3.1': {}
-
-  '@fontsource/bowlby-one@5.3.1': {}
-
-  '@fontsource/cabin-sketch@5.3.1': {}
-
-  '@fontsource/courier-prime@5.3.1': {}
-
-  '@fontsource/reenie-beanie@5.3.1': {}
-
-  '@fontsource/young-serif@5.3.1': {}
 
   '@hookform/resolvers@5.9.1(@sinclair/typebox@0.31.30)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(effect@4.0.1)(react-hook-form@7.89.0(@types/react@19.3.0)(react@19.3.0))(valibot@1.5.0(typescript@7.0.2))(zod@4.6.5)':
     dependencies:

@@ -21,8 +21,8 @@ type LocaleButtonsProps = {
 };
 
 /**
- * The language switch, unstyled so each brand can dress it. Phones see
- * `EN` / `SV` so the header fits; the accessible name is always the full one.
+ * The language switch. Phones see `EN` / `SV` so the header fits; the
+ * accessible name is always the full one.
  */
 export function LocaleButtons(props: LocaleButtonsProps) {
   return (

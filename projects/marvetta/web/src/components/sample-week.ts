@@ -1,27 +1,7 @@
 import { m } from "@/paraglide/messages";
-import type { Locale } from "@/paraglide/runtime";
-
-/** Every brand's coming-soon view takes the same props. */
-export type BrandViewProps = {
-  contactEmail: string;
-  locale: Locale;
-  onLocaleChange: (locale: Locale) => void;
-};
-
-export type SellingPoint = {
-  body: () => string;
-  title: () => string;
-};
-
-/** The three selling points, in the order every brand shows them. */
-export const points = [
-  { body: () => m.point_studio_body(), title: () => m.point_studio_title() },
-  { body: () => m.point_payments_body(), title: () => m.point_payments_title() },
-  { body: () => m.point_offerings_body(), title: () => m.point_offerings_title() },
-] as const satisfies ReadonlyArray<SellingPoint>;
 
 /** Short weekday names, Monday first. */
-export const weekdays = [
+const weekdays = [
   () => m.day_mon(),
   () => m.day_tue(),
   () => m.day_wed(),
@@ -31,10 +11,8 @@ export const weekdays = [
   () => m.day_sun(),
 ] as const satisfies ReadonlyArray<() => string>;
 
-/** A made-up class from the example week some brands show. */
-export type SampleSession = {
-  /** Spots in the class; `null` for one-to-one sessions. */
-  capacity: number | null;
+/** A made-up class from the example week on the splits board. */
+type SampleSession = {
   /** A first name; names are the same in every language. */
   coach: string;
   /** Index into `weekdays`. */
@@ -52,11 +30,10 @@ export type SampleSession = {
 /**
  * The example week: five independent coaches, each with their own kind of
  * class, booked the same way. Marvetta is the platform under all of them,
- * so every brand shows it on a schedule, not on one coach's page.
+ * so the page shows it as a schedule, not as one coach's page.
  */
 export const sampleSessions = [
   {
-    capacity: 20,
     coach: "Jonas",
     day: 0,
     id: "run",
@@ -66,7 +43,6 @@ export const sampleSessions = [
     title: () => m.sample_run_title(),
   },
   {
-    capacity: 12,
     coach: "Nina",
     day: 1,
     id: "mums",
@@ -76,7 +52,6 @@ export const sampleSessions = [
     title: () => m.sample_mums_title(),
   },
   {
-    capacity: 14,
     coach: "Amira",
     day: 2,
     id: "yoga",
@@ -86,7 +61,6 @@ export const sampleSessions = [
     title: () => m.sample_yoga_title(),
   },
   {
-    capacity: 10,
     coach: "Leo",
     day: 3,
     id: "bells",
@@ -96,7 +70,6 @@ export const sampleSessions = [
     title: () => m.sample_bells_title(),
   },
   {
-    capacity: null,
     coach: "Elin",
     day: 5,
     id: "pt",
@@ -125,9 +98,4 @@ export function sessionAvailability(session: SampleSession) {
     return m.sample_one_to_one();
   }
   return session.spots === 0 ? m.sample_full() : m.sample_spots({ count: session.spots });
-}
-
-/** `01`, `02`, … for numbered lists. */
-export function ordinal(index: number) {
-  return String(index + 1).padStart(2, "0");
 }
