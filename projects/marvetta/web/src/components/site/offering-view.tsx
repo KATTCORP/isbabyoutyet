@@ -87,9 +87,7 @@ export function OfferingPageView(props: {
               </p>
             ) : null}
           </header>
-          {description ? (
-            <p className="site-dropcap max-w-2xl text-lg leading-relaxed">{description}</p>
-          ) : null}
+          {description ? <p className="max-w-2xl text-lg leading-relaxed">{description}</p> : null}
 
           <section aria-labelledby="dates-title" className="flex flex-col gap-4">
             <h2 className="site-display text-2xl" id="dates-title">

@@ -729,7 +729,7 @@ describe("the schedule cron", () => {
             name: `Studio ${index}`,
             placeholderId: `c-aaaa${index}`,
             tagline: { en: "", sv: "" },
-            theme: "classic",
+            theme: "chalkboard",
             timeZone: "Europe/Stockholm",
           }),
         );

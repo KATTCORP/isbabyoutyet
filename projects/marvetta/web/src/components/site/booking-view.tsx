@@ -23,7 +23,7 @@ import { Form, SiteSubmitButton, useZodForm } from "@/components/Form";
 import { kindName, studioMoney } from "@/components/site/site-text";
 import { SessionClock } from "@/components/site/site-ui";
 import { bookingEvents, googleCalendarUrl, mapUrl } from "@/lib/booking-calendar";
-import { formatLocalDateIn, localizedIn } from "@/lib/format";
+import { formatLocalDateIn, formatTimeIn, localizedIn } from "@/lib/format";
 import type { OverlayControl } from "@/lib/overlay-nav";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -91,6 +91,7 @@ export function BookingLinkView(props: {
   const location = view.sessions[0]?.location ?? studio.location;
   const directions = location ? localizedIn(location.directions, locale) : "";
   const course = view.offering.kind === "course";
+  const first = live[0] ?? null;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pt-8 pb-20 sm:px-8 sm:pt-12">
@@ -103,34 +104,49 @@ export function BookingLinkView(props: {
         {m.site_booking_more({ studio: studio.name }, { locale })}
       </Link>
 
-      <header className="site-rise mt-8 flex flex-col gap-4">
-        {props.fresh && !cancelled ? (
-          <span className="flex size-14 items-center justify-center rounded-full bg-site-accent text-site-on-accent">
-            <PartyPopperIcon aria-hidden="true" className="size-7" />
-          </span>
-        ) : null}
-        <span className="site-label text-site-accent-ink">
-          {cancelled
-            ? m.site_booking_cancelled_title({}, { locale })
-            : props.fresh
-              ? m.site_booking_new_title({}, { locale })
-              : m.site_booking_title({}, { locale })}
-        </span>
-        <h1
-          className={cn(
-            "site-display text-[clamp(2.4rem,6vw,4rem)]",
-            cancelled && "line-through decoration-2 opacity-70",
+      <header className="site-card site-ticket site-rise mt-8 overflow-hidden">
+        <div className="relative flex flex-col gap-4 p-6 sm:p-8">
+          {props.fresh && !cancelled ? (
+            <span className="site-stamp" data-fresh="">
+              <PartyPopperIcon aria-hidden="true" className="mr-2 size-4" />
+              {m.site_booking_new_title({}, { locale })}
+            </span>
+          ) : (
+            <span className="site-label text-site-accent-ink">
+              {cancelled
+                ? m.site_booking_cancelled_title({}, { locale })
+                : m.site_booking_title({}, { locale })}
+            </span>
           )}
-        >
-          {localizedIn(view.offering.title, locale)}
-        </h1>
-        <p className="text-lg text-site-muted">
-          {cancelled
-            ? m.site_booking_cancelled_body({}, { locale })
-            : props.fresh
-              ? m.site_booking_new_body({ name: view.customer.name }, { locale })
-              : m.site_booking_hello({ name: view.customer.name }, { locale })}
-        </p>
+          <h1
+            className={cn(
+              "site-display text-[clamp(2.4rem,6vw,4rem)]",
+              cancelled && "line-through decoration-2 opacity-70",
+            )}
+          >
+            {localizedIn(view.offering.title, locale)}
+          </h1>
+          <p className="text-lg text-site-muted">
+            {cancelled
+              ? m.site_booking_cancelled_body({}, { locale })
+              : props.fresh
+                ? m.site_booking_new_body({ name: view.customer.name }, { locale })
+                : m.site_booking_hello({ name: view.customer.name }, { locale })}
+          </p>
+        </div>
+        {first ? (
+          <div className="site-ticket-stub px-6 py-5 text-center">
+            <span className="site-label text-site-muted">
+              {m.site_booking_ticket({}, { locale })}
+            </span>
+            <span className="site-display text-3xl">
+              {formatLocalDateIn({ date: first.localDate, locale, style: "short" })}
+            </span>
+            <span className="site-numerals font-semibold">
+              {formatTimeIn({ at: first.startsAt, locale, timeZone: first.timeZone })}
+            </span>
+          </div>
+        ) : null}
       </header>
 
       <div className="mt-10 flex flex-col gap-5">

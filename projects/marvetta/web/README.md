@@ -280,34 +280,87 @@ the schedule and books. Components are in
 
 ### Themes
 
-`studios.theme` and `studios.accent` are keys; the look lives in
-[`studio-site.css`](src/styles/studio-site.css). On a studio page `<body>`
-carries `data-studio-theme` and `data-accent` (set in `__root.tsx` from the
-layout's loader), so dialogs in portals are themed too. Every theme fills the
-same variables (`--site-bg`, `--site-ink`, `--site-accent`,
-`--site-font-display`, `--site-radius`, `--site-shadow`, …), shadcn's own
-variables follow them, and components read only those plus a few
-`site-*` classes (`site-display`, `site-label`, `site-card`, `site-button`).
-Each theme also gets its own hero ([`site-hero.tsx`](src/components/site/site-hero.tsx)):
+`studios.theme` and `studios.accent` are keys (`THEME_KEYS`, `ACCENT_KEYS` in
+the backend's `studioOptions.ts`); the web owns how each looks. A theme is
+**data**: a token object in [`studio-theme.ts`](src/lib/studio-theme.ts),
+checked by `themeTokensSchema`, that only picks from closed lists:
 
-| Theme       | Look                                                                                                                                     |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `classic`   | Warm white, Plus Jakarta Sans, soft cards and pill buttons; the hero is a card beside an accent panel with the studio's monogram         |
-| `bold`      | A fight poster: ink and paper, Anton in capitals with Archivo, 2px ink borders and offset shadows, stripes and a marquee of what's on    |
-| `editorial` | A magazine: paper, Instrument Serif in roman and italics over Instrument Sans, a masthead rule, numbered sections, drop caps, no corners |
-| `soft`      | Calm and rounded: cream and blush washes, Fraunces (soft axis) with Nunito, big radii, pills and slowly drifting shapes                  |
-| `midnight`  | An evening studio: blue-black, Space Grotesk, glassy cards on a faint grid and a glowing accent orb                                      |
-| `nordic`    | Light and quiet: cool white, Manrope set light and large, hairlines instead of shadows, a northern-lights panel                          |
+| Token                                   | What it picks                                                                                                                                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scheme`                                | `light` or `dark` (forms, scrollbars, and the forced colour mode)                                                                                                                                                                                       |
+| `palette`                               | Roles (`bg`, `surface`, `sunken`, `ink`, `muted`, `line`, `heroBg`, `heroInk`, `heroMuted`, `headerBg`, `headerInk`), each a swatch key from `SWATCHES` or an accent role (`accent`, `on-accent`, `accent-ink`, `accent-soft`); `bg` is always a swatch |
+| `accentSoft`                            | How much accent tints `accent-soft` (`faint`, `soft`, `strong`)                                                                                                                                                                                         |
+| `fonts`                                 | `display`, `body`, `label`, `note` from the `FONTS` allowlist (self-hosted, imported in `studio-site.css`)                                                                                                                                              |
+| `display`, `label`                      | Case, italic, tracking and scale from short enums                                                                                                                                                                                                       |
+| `radius`, `buttons`, `border`, `shadow` | Corner size, button shape (`pill`, `match`, `square`), edge weight, shadow style (`soft`, `sticker`, `offset`, `offset-accent`, `glow`, `none`)                                                                                                         |
+| `motif`                                 | The hand-made part: the hero's composition and the touches on cards, tickets and the booking step                                                                                                                                                       |
+| `pattern`                               | The ground's texture (`dust`, `grain`, `halftone`, `tiles`, `sparkle`, `weave`, `none`)                                                                                                                                                                 |
+
+`studioThemeAttributes({ accent, theme })` turns it into what a themed element
+carries: `data-studio-theme`, `data-accent`, `data-scheme`, `data-motif`,
+`data-pattern` and a `style` with every `--site-*` custom property as a
+concrete value. Studio pages spread it on `<body>` (in `__root.tsx`, from the
+layout's loader), so portalled dialogs are themed too; previews spread it on
+their own box. [`studio-site.css`](src/styles/studio-site.css) never reads a
+theme key: it styles motifs and patterns, so any palette works with any
+motif. Because nothing in a token object is raw CSS, a colour or a font name,
+a later "remix my theme" can let a model emit a token object, validate it
+with the schema and store it, without ever running its CSS.
+
+Components read only the variables and a few hooks: `site-display`,
+`site-label`, `site-note` (the motif's handwriting), `site-card`,
+`site-session` + `site-stub` (a session card and its torn-off foot),
+`site-offering`, `site-step-top` (the booking step), `site-ticket` (the
+booking link), `site-header`, `site-footer`. Each motif has its hero in
+[`site-hero.tsx`](src/components/site/site-hero.tsx) and drawn parts in
+[`site-motifs.tsx`](src/components/site/site-motifs.tsx):
+
+| Theme                         | Motif       | Look                                                                                                                                                                                                                  |
+| ----------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sunrise` (Sunrise Mat)       | `sunrise`   | A striped half-sun rising over yoga-mat stripes, a die-cut city sticker, a note in Caveat; Fraunces (soft) with Nunito, big radii, mat-stripe tops on offerings. Yoga, pilates, mum-and-baby                          |
+| `chalkboard` (Chalkboard)     | `chalk`     | Dark slate in a wood-grain header, Cabin Sketch type with a chalk underline that draws itself, freehand card borders, magnets on session cards, a chalk ledge footer. Strength, PT, martial arts                      |
+| `fightnight` (Fight Night)    | `fightbill` | A stadium fight bill: Anton with an accent misprint, Alfa Slab billing, turning rays and halftone, a wobbling starburst, a marquee of what's on, ticket stubs with punched notches, "Full" as a rubber stamp          |
+| `riso` (Riso Zine)            | `riso`      | Two plates (blue ink and the accent) printed out of register, Bricolage Grotesque and Space Mono, a halftone blob, masking tape on cards, a cut-here line, a highlighter swipe, a torn footer. Dance crews, run clubs |
+| `pool` (Pool Tiles)           | `lanes`     | Tiled ground, water with moving caustics, bobbing lane ropes, the black T on the floor, a deck stencilled "1.2 M", stencilled lane numbers on offerings. Swimming, aqua fit                                           |
+| `botanical` (Botanical Press) | `linocut`   | Lino-cut sprigs stamped in the accent (with ink texture) that sway, a seal that presses down, a kraft price tag, seed-packet cards with a pinked flap. Yoga, breathwork, calm studios                                 |
+| `stage` (Stage Lights)        | `marquee`   | A dance hall: velvet and curtain folds, a sign framed in chasing bulbs, sweeping spotlights, Limelight type with a glow, admit-one tickets with punched corners. Dance, barre, pole                                   |
+
+**Contrast.** Swatches and the site's own accent swatches (`ACCENT_SWATCHES`:
+a fill, the text on it, accent text for light and for dark grounds) are
+OKLCH values in the token module, and
+[`studio-theme.test.ts`](src/lib/studio-theme.test.ts) checks every text role
+on every ground it sits on for every theme with every accent at WCAG AA
+(4.5:1), using [`color.ts`](src/lib/color.ts). A new swatch or theme that
+fails it fails the build.
 
 A studio page ignores the visitor's OS colour mode: the root forces
-`next-themes` to the theme's own (`studioColorScheme`: dark for `midnight`,
-light for the rest), so a light theme's inputs never turn grey. The
-booking and cancel dialogs use the theme's button (`site-button`, through
-`SiteSubmitButton`), input shape and card edge.
+`next-themes` to the theme's own (`studioColorScheme`, from the tokens'
+`scheme`), so a light theme's inputs never turn grey. The booking and cancel
+dialogs use the theme's button (`site-button`, through `SiteSubmitButton`),
+input shape and card edge; fields keep a visible edge even in a theme whose
+cards have none (`--site-field-border`).
 
-The manage app's previews (Look settings, onboarding, the overview) draw the
-same classes and variables (`StudioPreviewCard`), so they can't drift from the
-real pages. Animations stop under `prefers-reduced-motion`.
+The manage app's previews draw the same tokens, classes and motif art
+(`StudioPreviewCard`; `compact` is a tile in the Look picker, where every
+theme shows live in the studio's accent), so they can't drift from the real
+pages. Every animation sits behind `prefers-reduced-motion: no-preference`;
+without it the page is complete and still.
+
+**Trying a theme on a demo.** A seeded demo or showcase studio
+(`publicStudio.showcase`: the Norrsken demo everywhere, Kraft and Hannah on
+previews and locally) takes `?theme=` and `?accent=`
+([`theme-preview.ts`](src/lib/theme-preview.ts)): the `/$handle` loader
+renders that view in the asked-for look, server-side, so there's no flash,
+and saves nothing. Unknown keys are ignored, and so are both params on a
+coach's own studio. `retainSearchParams` keeps them on every link and
+navigation inside the site (home, schedule, offering, booking step,
+booking link). Such a studio also floats a **Try a theme** pill
+([`theme-switcher.tsx`](src/components/site/theme-switcher.tsx), in
+Marvetta's own brand): a popover from `sm` up, a sheet on phones, hidden in
+print. Its themes and swatches are links that set the params, so a look can
+be shared and back and forward step through the tries. The `/features`
+theme gallery links each theme to the demo in it, e.g.
+[`/norrsken-studio?theme=riso&accent=teal`](http://localhost:3003/norrsken-studio?theme=riso&accent=teal).
 
 ## Tests
 

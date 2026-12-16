@@ -29,7 +29,7 @@ function onboardingSession() {
     handle: null,
     name: "Yoga Loft",
     placeholderId: "c-9xk2mp",
-    theme: "classic",
+    theme: "sunrise",
   });
   const world = studioWorld({
     clients: [],

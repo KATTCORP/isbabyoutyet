@@ -42,16 +42,10 @@ catalogs:
     '@fontsource-variable/nunito':
       specifier: ^5.3.0
       version: 5.3.0
-    '@fontsource-variable/plus-jakarta-sans':
-      specifier: ^5.3.1
-      version: 5.3.1
     '@fontsource-variable/space-grotesk':
       specifier: ^5.3.1
       version: 5.3.1
     '@fontsource/anton':
-      specifier: ^5.3.1
-      version: 5.3.1
-    '@fontsource/instrument-serif':
       specifier: ^5.3.1
       version: 5.3.1
     '@hookform/resolvers':
@@ -1090,6 +1084,18 @@ importers:
       '@fontsource-variable/archivo':
         specifier: 'catalog:'
         version: 5.3.1
+      '@fontsource-variable/big-shoulders-display':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/big-shoulders-stencil-display':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/caveat':
+        specifier: 5.3.0
+        version: 5.3.0
       '@fontsource-variable/fraunces':
         specifier: 'catalog:'
         version: 5.3.2
@@ -1105,9 +1111,6 @@ importers:
       '@fontsource-variable/nunito':
         specifier: 'catalog:'
         version: 5.3.0
-      '@fontsource-variable/plus-jakarta-sans':
-        specifier: 'catalog:'
-        version: 5.3.1
       '@fontsource-variable/source-sans-3':
         specifier: ^5.2.9
         version: 5.3.0
@@ -1117,12 +1120,33 @@ importers:
       '@fontsource-variable/space-grotesk':
         specifier: 'catalog:'
         version: 5.3.1
+      '@fontsource/alfa-slab-one':
+        specifier: 5.3.0
+        version: 5.3.0
       '@fontsource/anton':
         specifier: 'catalog:'
         version: 5.3.1
-      '@fontsource/instrument-serif':
-        specifier: 'catalog:'
+      '@fontsource/barlow':
+        specifier: ^5.3.0
         version: 5.3.1
+      '@fontsource/barlow-condensed':
+        specifier: ^5.3.0
+        version: 5.3.1
+      '@fontsource/cabin-sketch':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/limelight':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/permanent-marker':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/space-mono':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/young-serif':
+        specifier: 5.3.0
+        version: 5.3.0
       '@hookform/resolvers':
         specifier: 'catalog:'
         version: 5.9.1(@sinclair/typebox@0.31.30)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(effect@4.0.1)(react-hook-form@7.89.0(@types/react@19.3.0)(react@19.3.0))(valibot@1.5.0(typescript@7.0.2))(zod@4.6.5)
@@ -2420,6 +2444,18 @@ packages:
   '@fontsource-variable/archivo@5.3.1':
     resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
+  '@fontsource-variable/big-shoulders-display@5.3.0':
+    resolution: {integrity: sha512-7k1REXMZFEa7gSWOURbmCJW5Gv9D0EbEFQgosZidM8Ob/qpPlK96vqyIzCTnNZ/C0XFZWxeKU53D3QdeHctYCA==}
+
+  '@fontsource-variable/big-shoulders-stencil-display@5.3.0':
+    resolution: {integrity: sha512-4GyjNB1u+hg6j+NuOwm3FsBgLuOGIbaT7P3HkMX+gcu5CP1DW4XEhwkX2dDI1dqepYKzrQjxjJXODSwfkqpZ4w==}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.0':
+    resolution: {integrity: sha512-TLi9Q4hJjS2UvoTMRSS2nHu6c4R56lAw60NR9QYtVRCHn0XtsFpiEhNffZ8Glsoxu6wEEwLKBP8lb94J52PNBA==}
+
+  '@fontsource-variable/caveat@5.3.0':
+    resolution: {integrity: sha512-Q3mjghoYIlXgwqBPJKZ4q6f3zu921Gq7UU76r9Z+NAmhapHfX130GIFpOCYf8vt2SIcgCi9RHDT7anfJKg/kiA==}
+
   '@fontsource-variable/fraunces@5.3.2':
     resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
 
@@ -2435,9 +2471,6 @@ packages:
   '@fontsource-variable/nunito@5.3.0':
     resolution: {integrity: sha512-tw0ch7evIDSwoeUy+0XzocYHfbRWLeCRPJy22KgbrLjDLAbNw/fErBiil10Ssrs3Sjr55zaZrr36a975j8cBkQ==}
 
-  '@fontsource-variable/plus-jakarta-sans@5.3.1':
-    resolution: {integrity: sha512-gAU0yNCltN+rvUKNdc5KkVfI8fli4yNd9LFvxQd+EQ7qArbV9CmcfrrDQMZvKYQat6XDqpQSOVZr0OKOJopqEg==}
-
   '@fontsource-variable/source-sans-3@5.3.0':
     resolution: {integrity: sha512-dpi0GZk7EQe2tYpg6Q0Fx0OmUgnuGu+0rHPgtXqtKhglYmJuP7jZ12Mu1uN+NfRaJRY1Emn8AQJEWzmoZ4wa9g==}
 
@@ -2446,6 +2479,9 @@ packages:
 
   '@fontsource-variable/space-grotesk@5.3.1':
     resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
+
+  '@fontsource/alfa-slab-one@5.3.0':
+    resolution: {integrity: sha512-J/ANFZ7S9CbZClr/QhMjmBtpFmmKipVkEXHj20aurR5uqJPCBChVPJn1/kx6vtrwnfnDY0kQaYSTYasSt4GruA==}
 
   '@fontsource/anton@5.3.1':
     resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
@@ -2456,8 +2492,20 @@ packages:
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
 
-  '@fontsource/instrument-serif@5.3.1':
-    resolution: {integrity: sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ==}
+  '@fontsource/cabin-sketch@5.3.0':
+    resolution: {integrity: sha512-POMjqxckXc72gBb/DqhJGvEDnLZ/Q2u7Z6evDjDekmITfzeps/oJxuSorzbb4KYGB/NDyZo83/dNW9UGC8Dvnw==}
+
+  '@fontsource/limelight@5.3.0':
+    resolution: {integrity: sha512-jiuuCdbk9/u0TA/bIZfp35cvJrfz1CJFSEFh4lk5Ma8Nh42897GbF0ny85emdYiJ6WJQjnD/BK/X0D5Oe6bxbg==}
+
+  '@fontsource/permanent-marker@5.3.0':
+    resolution: {integrity: sha512-ZO/NtYW4SCc/iY8N3dmjWyDITcXJ/vhWZFgnwRcvzwCKKnScMrM/a2/6VHlsjCVuIgmPzNrCFbedEYhv+/jJBg==}
+
+  '@fontsource/space-mono@5.3.0':
+    resolution: {integrity: sha512-FrpBMOVWn3PRdRHlrZWC55X3kZG/2BTH7SM5ZyS/bky3iKya2BturI5lk+t0RoDQL2JyHzURsVq/EisCsxpI5A==}
+
+  '@fontsource/young-serif@5.3.0':
+    resolution: {integrity: sha512-/ay2kPm7QzGKW/9tL7UVh+B5meX3J6gh2PLnHV2ohlIbQSMRGTuyzNNVWpzsHc3P3bcpMm1IPfuO7GRtFrXWvQ==}
 
   '@hookform/resolvers@5.9.1':
     resolution: {integrity: sha512-7b7vsbraJxKgjVSA1Nur9tLwj539WGJUBLA7QNvXnFoT2pM5Z7G+6rlukk4B2/QrTZy6huRtH6wKeESPKuIr6w==}
@@ -8858,6 +8906,14 @@ snapshots:
 
   '@fontsource-variable/archivo@5.3.1': {}
 
+  '@fontsource-variable/big-shoulders-display@5.3.0': {}
+
+  '@fontsource-variable/big-shoulders-stencil-display@5.3.0': {}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.0': {}
+
+  '@fontsource-variable/caveat@5.3.0': {}
+
   '@fontsource-variable/fraunces@5.3.2': {}
 
   '@fontsource-variable/instrument-sans@5.3.1': {}
@@ -8868,13 +8924,13 @@ snapshots:
 
   '@fontsource-variable/nunito@5.3.0': {}
 
-  '@fontsource-variable/plus-jakarta-sans@5.3.1': {}
-
   '@fontsource-variable/source-sans-3@5.3.0': {}
 
   '@fontsource-variable/source-serif-4@5.3.0': {}
 
   '@fontsource-variable/space-grotesk@5.3.1': {}
+
+  '@fontsource/alfa-slab-one@5.3.0': {}
 
   '@fontsource/anton@5.3.1': {}
 
@@ -8882,7 +8938,15 @@ snapshots:
 
   '@fontsource/barlow@5.3.1': {}
 
-  '@fontsource/instrument-serif@5.3.1': {}
+  '@fontsource/cabin-sketch@5.3.0': {}
+
+  '@fontsource/limelight@5.3.0': {}
+
+  '@fontsource/permanent-marker@5.3.0': {}
+
+  '@fontsource/space-mono@5.3.0': {}
+
+  '@fontsource/young-serif@5.3.0': {}
 
   '@hookform/resolvers@5.9.1(@sinclair/typebox@0.31.30)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(effect@4.0.1)(react-hook-form@7.89.0(@types/react@19.3.0)(react@19.3.0))(valibot@1.5.0(typescript@7.0.2))(zod@4.6.5)':
     dependencies:

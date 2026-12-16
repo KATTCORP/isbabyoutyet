@@ -40,7 +40,7 @@ test.each(THEME_KEYS)(
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Kraft Muay Thai" })).toBeTruthy();
-    expect(screen.getAllByText("Stockholm").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Stockholm/).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Women's training/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: m.site_book_cta({}, en) })).toBeTruthy();
   },
@@ -62,7 +62,7 @@ test("a home page with little written yet leaves the empty sections out", async 
     studioDoc({
       contact: { email: null, instagram: null, phone: null },
       location: null,
-      theme: "editorial",
+      theme: "riso",
     }),
   );
   using _view = await renderWithRouter(

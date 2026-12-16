@@ -17,7 +17,7 @@ const settingsForm: FunctionArgs<typeof api.studios.updateSettings>["settings"] 
   location: null,
   name: "  Kraft Gym  ",
   tagline: { en: "Tag", sv: "Tagg" },
-  theme: "bold",
+  theme: "fightnight",
   timeZone: "Europe/London",
 };
 
@@ -34,7 +34,12 @@ describe("creating a studio", () => {
     expect(mine[0]?.studio).toMatchObject({ feeBasisPoints: 300, handle: null, isDemo: false });
 
     const page = await t.query(api.publicStudio.page, { slug: elin.placeholderId });
-    expect(page).toMatchObject({ kind: "studio", offerings: [], studio: { booking: "open" } });
+    // A coach's own studio never takes `?theme=` overrides.
+    expect(page).toMatchObject({
+      kind: "studio",
+      offerings: [],
+      studio: { booking: "open", showcase: false },
+    });
   });
 
   test("needs a signed-in coach, a name and a real time zone", async () => {

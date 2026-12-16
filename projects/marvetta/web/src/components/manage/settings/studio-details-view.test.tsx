@@ -69,7 +69,7 @@ test("the studio page shows the saved details and saves edits as a whole setting
     location: studio.location,
     name: "Kraft Thaiboxning",
     tagline: { en: "Thai boxing for everyone", sv: "Thaiboxning på Södermalm" },
-    theme: "bold",
+    theme: "fightnight",
     timeZone: "Europe/London",
   });
   // Saved: the form is clean again.

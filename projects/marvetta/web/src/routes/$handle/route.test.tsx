@@ -31,8 +31,11 @@ test("the home page renders in the studio's language, themed, with every section
 
   expect(screen.getByRole("heading", { level: 1, name: "Kraft Muay Thai" })).toBeTruthy();
   expect(document.documentElement.lang).toBe("sv");
-  expect(document.body.dataset["studioTheme"]).toBe("bold");
+  expect(document.body.dataset["studioTheme"]).toBe("fightnight");
   expect(document.body.dataset["accent"]).toBe("clay");
+  // The theme's tokens ride along on <body>, so portalled dialogs wear them too.
+  expect(document.body.dataset["motif"]).toBe("fightbill");
+  expect(document.body.style.getPropertyValue("--site-font-display")).toContain("Anton");
   expect(screen.getByText("Thaiboxning på Södermalm")).toBeTruthy();
 
   const next = screen.getByRole("region", { name: m.site_next_title({}, sv) });
@@ -125,7 +128,7 @@ test("a young studio on its placeholder id: thinner, in English and pounds, kept
   await using _app = await renderApp({ initialEntry: "/c-h4nn4p", session });
 
   expect(screen.getByRole("heading", { level: 1, name: "Hannah Price Pilates" })).toBeTruthy();
-  expect(document.body.dataset["studioTheme"]).toBe("soft");
+  expect(document.body.dataset["studioTheme"]).toBe("sunrise");
   expect(screen.getAllByText(/£18 per session/).length).toBeGreaterThan(0);
   expect(screen.queryByRole("region", { name: m.site_testimonials_title({}, en) })).toBeNull();
   expect(screen.queryByRole("region", { name: m.site_faq_title({}, en) })).toBeNull();

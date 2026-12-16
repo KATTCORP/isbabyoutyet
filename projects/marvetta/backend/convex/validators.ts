@@ -6,7 +6,7 @@ import { ACCENT_KEYS, CURRENCIES, OFFERING_LEVELS, THEME_KEYS } from "../src/stu
 /**
  * A union of string literals from a closed list. Generic over the element
  * (not the array), so each `v.literal` keeps its literal type and the
- * union's type is `"classic" | "editorial" | …`, not `string`.
+ * union's type is `"sunrise" | "chalkboard" | …`, not `string`.
  */
 function literals<const Literal extends string>(values: ReadonlyArray<Literal>) {
   const [first, second, ...rest] = values.map((value) => v.literal(value));

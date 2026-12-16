@@ -81,6 +81,15 @@ export default defineSchema({
     /** The public demo studio: no owner login, booking disabled. */
     isDemo: v.boolean(),
     /**
+     * A seeded demo or showcase studio (the demo, and the test coaches'
+     * studios on previews and locally): its page lets visitors try any
+     * theme and accent with `?theme=` / `?accent=`, saving nothing. Real
+     * studios are made with false; a row from before the field reads as
+     * false (`toPublicStudio`).
+     * @todo Optional until every row sets this key (seeds set true, new studios false).
+     */
+    isShowcase: v.optional(v.boolean()),
+    /**
      * Open to the public while marvetta.com is still gated: its pages skip
      * the launch gate (`web/src/lib/launch-gate.ts`). Off until the coach
      * (or we) switch it on.

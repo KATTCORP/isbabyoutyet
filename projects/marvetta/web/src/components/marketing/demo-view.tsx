@@ -151,6 +151,7 @@ export function DemoView(props: {
           <aside className="mk-reveal flex flex-col gap-5 rounded-mk-xl border border-mk-line bg-mk-paper-raised p-7">
             <StudioPreviewCard
               accent={studio.accent}
+              compact={false}
               name={studio.name}
               tagline={localizedIn(studio.tagline, locale)}
               theme={studio.theme}

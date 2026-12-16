@@ -21,6 +21,7 @@ import {
   ThemeGallery,
 } from "@/components/marketing/product-shots";
 import { InviteAndDemoLinks } from "@/components/marketing/marketing-ui";
+import { THEME_SHOWCASE } from "@/content/showcase";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -116,7 +117,7 @@ export function FeaturesView(props: { locale: Locale }) {
           title={m.mk_themes_title()}
         />
         <div className="mt-12">
-          <ThemeGallery count={6} locale={locale} />
+          <ThemeGallery count={THEME_SHOWCASE.length} locale={locale} />
         </div>
       </Section>
 

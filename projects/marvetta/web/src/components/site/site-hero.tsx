@@ -1,9 +1,9 @@
 /**
- * The top of a studio's home page, composed differently for each theme:
- * a fight poster with a marquee (bold), a magazine masthead (editorial), a
- * soft panel with drifting shapes (soft), a glow over a grid (midnight), a
- * northern-lights split (nordic) and a calm card with the studio's monogram
- * (classic). All of them say the same things: the name, the tagline, where,
+ * The top of a studio's home page, composed around the theme's motif: a sun
+ * rising over a yoga mat (sunrise), a gym chalkboard (chalk), a stadium fight
+ * bill (fightbill), a risograph zine cover (riso), a swimming pool (lanes), a
+ * print shop's botanical run (linocut) and a dance hall at showtime
+ * (marquee). All of them say the same things: the name, the tagline, where,
  * what's next, and the way to book.
  */
 import { Link } from "@tanstack/react-router";
@@ -12,14 +12,16 @@ import type {
   PublicSession,
   PublicStudio,
 } from "@marvetta/backend/convex/publicDto";
-import type { ThemeKey } from "@marvetta/backend/src/studioOptions";
 import { cn } from "cn";
 import { ArrowRightIcon, MapPinIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ChalkLine, Seal, Sprigs } from "@/components/site/site-motifs";
 import { dayHeading, kindTitle } from "@/components/site/site-text";
-import { formatTimeIn, initials, localizedIn } from "@/lib/format";
-import { groupOfferings } from "@/lib/studio-site";
+import { formatTimeIn, localizedIn } from "@/lib/format";
+import { groupOfferings, isoWeek } from "@/lib/studio-site";
+import { themeTokens } from "@/lib/studio-theme";
+import type { MotifKey } from "@/lib/studio-theme";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -31,17 +33,18 @@ export type HeroProps = {
   today: string;
 };
 
-/** The hero for the studio's theme. */
+/** The hero for the studio theme's motif. */
 export function StudioHero(props: HeroProps) {
   const heroes = {
-    bold: BoldHero,
-    classic: ClassicHero,
-    editorial: EditorialHero,
-    midnight: MidnightHero,
-    nordic: NordicHero,
-    soft: SoftHero,
-  } satisfies Record<ThemeKey, (props: HeroProps) => ReactNode>;
-  const Hero = heroes[props.studio.theme];
+    chalk: ChalkHero,
+    fightbill: FightbillHero,
+    lanes: LanesHero,
+    linocut: LinocutHero,
+    marquee: MarqueeHero,
+    riso: RisoHero,
+    sunrise: SunriseHero,
+  } satisfies Record<MotifKey, (props: HeroProps) => ReactNode>;
+  const Hero = heroes[themeTokens(props.studio.theme).motif];
   return <Hero {...props} />;
 }
 
@@ -67,11 +70,11 @@ function Actions(props: { className: string; locale: Locale; studio: PublicStudi
 /** "Next up · Tomorrow 18:30 · Women's training", linking to its booking step. */
 function NextUp(props: {
   className: string;
+  label: string | null;
   locale: Locale;
   next: PublicSession | null;
   studio: PublicStudio;
   today: string;
-  tone: "card" | "plain";
 }) {
   const next = props.next;
   if (!next) {
@@ -80,20 +83,18 @@ function NextUp(props: {
   const locale = props.locale;
   return (
     <Link
-      className={cn(
-        "group flex items-center gap-4",
-        props.tone === "card" && "site-card p-4 pr-5 text-site-ink",
-        props.className,
-      )}
+      className={cn("group flex items-center gap-4", props.className)}
       params={{ handle: props.studio.slug, offeringId: next.offeringId }}
       resetScroll={false}
       search={{ session: next._id }}
       to="/$handle/$offeringId/book"
     >
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="site-label opacity-70">{m.site_hero_next({}, { locale })}</span>
+        <span className="site-label opacity-80">
+          {props.label ?? m.site_hero_next({}, { locale })}
+        </span>
         <span className="truncate font-bold">{localizedIn(next.title, locale)}</span>
-        <span className="site-numerals text-sm opacity-80">
+        <span className="site-numerals text-sm opacity-85">
           {dayHeading({ date: next.localDate, locale, today: props.today })}
           {" · "}
           {formatTimeIn({ at: next.startsAt, locale, timeZone: next.timeZone })}
@@ -114,47 +115,152 @@ function Tagline(props: { className: string; locale: Locale; studio: PublicStudi
   ) : null;
 }
 
-/** Bold: a dark poster, the name huge in capitals, stripes, and a marquee of what's on. */
-function BoldHero(props: HeroProps) {
+/** The card the next session sits on, in the page's own ink. */
+const NEXT_CARD = "site-card p-4 pr-5 text-site-ink";
+
+/** Sunrise: a striped sun rising over a mat, a sticker, a note in a round hand. */
+function SunriseHero(props: Omit<HeroProps, "offerings">) {
+  const locale = props.locale;
   const city = place(props.studio);
-  const titles = props.offerings.map((offering) => localizedIn(offering.title, props.locale));
   return (
-    <section className="relative overflow-hidden bg-site-hero text-site-hero-ink">
-      <div
-        aria-hidden="true"
-        className="site-stripes absolute top-0 -right-16 h-full w-64 -skew-x-12 opacity-80 [mask-image:linear-gradient(to_left,black,transparent)] sm:w-96"
-      />
-      <div className="relative mx-auto max-w-6xl px-5 pt-8 pb-14 sm:px-8 sm:pt-14 sm:pb-20">
-        {city ? (
-          <span className="site-chip site-rise">
-            <MapPinIcon aria-hidden="true" className="size-3.5" />
-            {city}
-          </span>
-        ) : null}
-        <h1 className="site-display site-hero-title site-rise site-rise-2 mt-6 max-w-5xl">
-          {props.studio.name}
-        </h1>
-        <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end">
-          <div className="site-rise site-rise-3 flex flex-col gap-8">
-            <Tagline
-              className="max-w-xl text-xl text-site-hero-muted"
-              locale={props.locale}
-              studio={props.studio}
-            />
-            <Actions className="" locale={props.locale} studio={props.studio} />
-          </div>
+    <section className="px-3 pt-2 sm:px-6">
+      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] bg-site-hero text-site-hero-ink">
+        <div aria-hidden="true" className="site-sun" />
+        <div aria-hidden="true" className="site-mat" />
+        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-6 pt-12 pb-24 text-center sm:pt-20 sm:pb-32">
+          {city ? (
+            <span className="site-sticker">
+              <MapPinIcon aria-hidden="true" className="size-3.5" />
+              {city}
+            </span>
+          ) : null}
+          <h1 className="site-display site-hero-title site-rise">{props.studio.name}</h1>
+          <Tagline
+            className="site-rise site-rise-2 max-w-xl text-xl text-site-hero-muted"
+            locale={locale}
+            studio={props.studio}
+          />
+          <Actions
+            className="site-rise site-rise-3 justify-center"
+            locale={locale}
+            studio={props.studio}
+          />
+          <p className="site-note">{m.site_motif_sunrise_note({}, { locale })}</p>
           <NextUp
-            className="md:rotate-2"
-            locale={props.locale}
+            className={cn(NEXT_CARD, "w-full max-w-sm -rotate-2 text-left")}
+            label={null}
+            locale={locale}
             next={props.next}
             studio={props.studio}
             today={props.today}
-            tone="card"
           />
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Chalk: the studio's name chalked on a board, and what's on it this week. */
+function ChalkHero(props: HeroProps) {
+  const locale = props.locale;
+  const city = place(props.studio);
+  const titles = props.offerings.slice(0, 5).map((offering) => localizedIn(offering.title, locale));
+  return (
+    <section className="relative overflow-hidden bg-site-hero text-site-hero-ink">
+      <div className="relative mx-auto grid max-w-6xl gap-10 px-5 pt-10 pb-16 sm:px-8 sm:pt-16 sm:pb-20 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:items-center">
+        <div className="flex flex-col gap-6">
+          {city ? <span className="site-label text-site-hero-muted">{city}</span> : null}
+          <h1 className="site-display site-hero-title relative w-fit">
+            {props.studio.name}
+            <ChalkLine className="site-chalk-line absolute -bottom-[0.25em] left-0 h-[0.3em] w-full" />
+          </h1>
+          <Tagline
+            className="site-rise site-rise-2 mt-2 max-w-xl text-xl text-site-hero-muted"
+            locale={locale}
+            studio={props.studio}
+          />
+          <Actions className="site-rise site-rise-3" locale={locale} studio={props.studio} />
+        </div>
+        <div className="site-chalk-box flex rotate-1 flex-col gap-4 p-6 sm:p-7">
+          <span className="site-note text-site-accent-ink">
+            {m.site_motif_chalk_board({}, { locale })}
+          </span>
+          {titles.length > 0 ? (
+            <ul className="flex flex-col gap-2 text-lg">
+              {titles.map((title, index) => (
+                <li className="flex items-center gap-3" key={index}>
+                  <span
+                    aria-hidden="true"
+                    className="size-4 shrink-0 rounded-[3px_6px_4px_7px] border-2 border-current/70"
+                  />
+                  {title}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <NextUp
+            className="border-t-2 border-dashed border-current/30 pt-4"
+            label={null}
+            locale={locale}
+            next={props.next}
+            studio={props.studio}
+            today={props.today}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Fight bill: the name in wood type over turning rays, a starburst, a marquee of what's on. */
+function FightbillHero(props: HeroProps) {
+  const locale = props.locale;
+  const city = place(props.studio);
+  const titles = props.offerings.map((offering) => localizedIn(offering.title, locale));
+  return (
+    <section className="relative overflow-hidden bg-site-hero text-site-hero-ink">
+      <div aria-hidden="true" className="site-rays" />
+      <div aria-hidden="true" className="site-halftone" />
+      <div className="relative mx-auto max-w-6xl px-5 pt-8 pb-14 sm:px-8 sm:pt-12 sm:pb-20">
+        <p className="site-label flex items-center gap-4 text-site-hero-muted">
+          <span aria-hidden="true" className="h-0.5 flex-1 bg-current/50" />
+          {city
+            ? m.site_motif_fightbill_live({ city }, { locale })
+            : m.site_motif_fightbill_weekly({}, { locale })}
+          <span aria-hidden="true" className="h-0.5 flex-1 bg-current/50" />
+        </p>
+        <h1 className="site-display site-hero-title site-rise mt-6 max-w-5xl">
+          {props.studio.name}
+        </h1>
+        <div className="mt-8 grid gap-10 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end">
+          <div className="site-rise site-rise-2 flex flex-col gap-8">
+            <Tagline
+              className="max-w-xl text-xl text-site-hero-muted"
+              locale={locale}
+              studio={props.studio}
+            />
+            <Actions className="" locale={locale} studio={props.studio} />
+          </div>
+          <div className="relative">
+            <span
+              aria-hidden="true"
+              className="site-starburst site-label absolute -top-14 -right-3 z-10 grid size-24 place-items-center bg-site-accent p-4 text-center text-[0.8rem] leading-tight text-site-on-accent sm:size-28"
+            >
+              {m.site_motif_fightbill_star({}, { locale })}
+            </span>
+            <NextUp
+              className={cn(NEXT_CARD, "md:rotate-2")}
+              label={null}
+              locale={locale}
+              next={props.next}
+              studio={props.studio}
+              today={props.today}
+            />
+          </div>
+        </div>
+      </div>
       {titles.length > 0 ? (
-        <div className="site-marquee border-y-2 border-site-ink bg-site-accent py-3 text-site-on-accent">
+        <div className="site-marquee border-y-[3px] border-site-ink bg-site-accent py-3 text-site-on-accent">
           <div aria-hidden="true" className="site-marquee-track">
             {[0, 1].map((copy) => (
               <span className="flex shrink-0 items-center" key={copy}>
@@ -173,201 +279,172 @@ function BoldHero(props: HeroProps) {
   );
 }
 
-/** Editorial: a masthead rule, the name set like a cover, the tagline in italics beside the story. */
-function EditorialHero(props: HeroProps) {
+/** Riso: a zine cover, the name printed in two plates slightly out of register. */
+function RisoHero(props: HeroProps) {
   const locale = props.locale;
   const city = place(props.studio);
   const kinds = groupOfferings(props.offerings).map((group) => kindTitle(group.kind, locale));
-  const about = localizedIn(props.studio.about, locale);
   return (
-    <section className="mx-auto max-w-6xl px-5 pt-6 sm:px-8 sm:pt-10">
-      <div className="site-label flex flex-wrap justify-between gap-x-6 gap-y-1 border-y border-site-ink py-2.5">
-        <span>{city}</span>
-        <span className="hidden sm:inline">{kinds.join(" · ")}</span>
-        <span>{props.studio.slug}</span>
-      </div>
-      <h1 className="site-display site-hero-title site-rise mt-8 sm:mt-12">{props.studio.name}</h1>
-      <div className="mt-10 grid gap-10 border-t border-site-line pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] md:gap-16">
-        <div className="flex flex-col gap-8">
-          {localizedIn(props.studio.tagline, locale) ? (
-            <p className="site-display text-3xl leading-tight italic sm:text-4xl">
-              {localizedIn(props.studio.tagline, locale)}
-            </p>
-          ) : null}
-          <NextUp
-            className="border-t border-site-line pt-4"
-            locale={props.locale}
-            next={props.next}
-            studio={props.studio}
-            today={props.today}
-            tone="plain"
-          />
-        </div>
-        <div className="flex flex-col gap-8">
-          {about ? <p className="site-dropcap text-lg leading-relaxed">{about}</p> : null}
-          <Actions className="" locale={props.locale} studio={props.studio} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Soft: a rounded panel washed in the accent, with slow drifting shapes. */
-function SoftHero(props: Omit<HeroProps, "offerings">) {
-  const city = place(props.studio);
-  return (
-    <section className="px-3 pt-1 sm:px-6">
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] bg-site-hero px-6 py-16 text-center sm:py-24">
-        <div
-          aria-hidden="true"
-          className="site-blob -top-24 -left-20 size-80 bg-[color-mix(in_oklab,var(--site-accent)_32%,transparent)] sm:size-[28rem]"
-        />
-        <div
-          aria-hidden="true"
-          className="site-blob -right-24 -bottom-32 size-96 bg-[color-mix(in_oklab,var(--site-accent)_22%,white)] [animation-delay:-6s] sm:size-[32rem]"
-        />
-        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6">
-          {city ? <span className="site-label text-site-accent-ink">{city}</span> : null}
-          <h1 className="site-display site-hero-title site-rise">{props.studio.name}</h1>
-          <Tagline
-            className="site-rise site-rise-2 max-w-xl text-xl text-site-muted"
-            locale={props.locale}
-            studio={props.studio}
-          />
-          <Actions
-            className="site-rise site-rise-3 justify-center"
-            locale={props.locale}
-            studio={props.studio}
-          />
-          <NextUp
-            className="mt-4 w-full max-w-sm rounded-full bg-site-surface/80 px-6 py-3 text-left shadow-sm backdrop-blur"
-            locale={props.locale}
-            next={props.next}
-            studio={props.studio}
-            today={props.today}
-            tone="plain"
-          />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Midnight: a glowing orb over a faint grid, the name in a technical grotesk. */
-function MidnightHero(props: Omit<HeroProps, "offerings">) {
-  const city = place(props.studio);
-  return (
-    <section className="relative overflow-hidden">
-      <div aria-hidden="true" className="site-grid-bg absolute inset-0" />
+    <section className="site-torn relative overflow-hidden bg-site-hero pb-16 text-site-hero-ink sm:pb-20">
       <div
         aria-hidden="true"
-        className="site-orb absolute -top-48 right-[-14rem] size-[36rem] rounded-full opacity-70 sm:right-[-6rem]"
+        className="site-halftone-blob -top-28 -right-28 size-[26rem] sm:size-[34rem]"
       />
-      <div className="relative mx-auto max-w-6xl px-5 pt-14 pb-20 sm:px-8 sm:pt-24 sm:pb-28">
-        {city ? (
-          <span className="site-label inline-flex items-center gap-2 rounded-full border border-site-line px-3 py-1.5 text-site-muted">
-            <span className="size-1.5 rounded-full bg-site-accent shadow-[0_0_12px_var(--site-accent)]" />
-            {city}
+      <div className="relative mx-auto max-w-6xl px-5 pt-6 sm:px-8 sm:pt-10">
+        <div className="site-label flex flex-wrap justify-between gap-x-6 gap-y-1 border-y-2 border-current py-2">
+          <span>{m.site_motif_riso_issue({ number: isoWeek(props.today) }, { locale })}</span>
+          {city ? <span>{city}</span> : null}
+          <span className="hidden sm:inline">{kinds.join(" / ")}</span>
+        </div>
+        <h1 className="site-display site-hero-title mt-8 sm:mt-12">
+          <span className="site-overprint">
+            <span aria-hidden="true" className="site-overprint-plate">
+              {props.studio.name}
+            </span>
+            <span className="site-overprint-key">{props.studio.name}</span>
           </span>
-        ) : null}
-        <h1 className="site-display site-hero-title site-rise mt-6 max-w-4xl">
-          {props.studio.name}
         </h1>
-        <Tagline
-          className="site-rise site-rise-2 mt-6 max-w-xl text-xl text-site-muted"
-          locale={props.locale}
-          studio={props.studio}
-        />
-        <div className="site-rise site-rise-3 mt-10 grid gap-6 md:grid-cols-[minmax(0,1fr)_22rem] md:items-end">
-          <Actions className="" locale={props.locale} studio={props.studio} />
-          <NextUp
-            className=""
-            locale={props.locale}
-            next={props.next}
-            studio={props.studio}
-            today={props.today}
-            tone="card"
-          />
+        <div className="mt-10 grid gap-10 md:grid-cols-[minmax(0,1fr)_22rem] md:items-end">
+          <div className="flex flex-col gap-7">
+            <Tagline
+              className="site-rise max-w-xl text-xl text-site-hero-muted"
+              locale={locale}
+              studio={props.studio}
+            />
+            <Actions className="site-rise site-rise-2" locale={locale} studio={props.studio} />
+          </div>
+          <div className="relative flex flex-col gap-4">
+            <p className="site-note">{m.site_motif_riso_note({}, { locale })}</p>
+            <NextUp
+              className={cn(NEXT_CARD, "-rotate-1")}
+              label={null}
+              locale={locale}
+              next={props.next}
+              studio={props.studio}
+              today={props.today}
+            />
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-/** Nordic: light type on white beside a northern-lights panel. */
-function NordicHero(props: Omit<HeroProps, "offerings">) {
+/** Lanes: the name over shimmering water, lane ropes, the deck stencilled with the depth. */
+function LanesHero(props: Omit<HeroProps, "offerings">) {
+  const locale = props.locale;
   const city = place(props.studio);
   return (
-    <section className="mx-auto grid max-w-6xl gap-8 px-5 pt-8 pb-4 sm:px-8 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:pt-14">
-      <div className="flex flex-col justify-center gap-7 py-4">
-        {city ? <span className="site-label text-site-muted">{city}</span> : null}
+    <section className="relative overflow-hidden text-site-hero-ink">
+      <div aria-hidden="true" className="site-water" />
+      <div aria-hidden="true" className="site-caustics" />
+      <div aria-hidden="true" className="site-lane-line hidden md:block" />
+      <div aria-hidden="true" className="site-rope absolute inset-x-0 top-5" />
+      <div className="relative mx-auto max-w-6xl px-5 pt-14 pb-14 sm:px-8 sm:pt-24 sm:pb-20">
+        {city ? <span className="site-label text-site-hero-muted">{city}</span> : null}
+        <h1 className="site-display site-hero-title site-rise mt-4 max-w-4xl">
+          {props.studio.name}
+        </h1>
+        <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:items-end">
+          <div className="flex flex-col gap-8">
+            <Tagline
+              className="site-rise site-rise-2 max-w-xl text-xl text-site-hero-muted"
+              locale={locale}
+              studio={props.studio}
+            />
+            <Actions className="site-rise site-rise-3" locale={locale} studio={props.studio} />
+          </div>
+          <NextUp
+            className={NEXT_CARD}
+            label={m.site_motif_lanes_note({}, { locale })}
+            locale={locale}
+            next={props.next}
+            studio={props.studio}
+            today={props.today}
+          />
+        </div>
+      </div>
+      <div aria-hidden="true" className="site-rope absolute inset-x-0 bottom-14" />
+      <div aria-hidden="true" className="site-deck" />
+    </section>
+  );
+}
+
+/** Linocut: the name beside a print of stamped sprigs, a seal, and a kraft price tag. */
+function LinocutHero(props: Omit<HeroProps, "offerings">) {
+  const locale = props.locale;
+  const city = place(props.studio);
+  const seal = m.site_motif_linocut_seal({}, { locale });
+  return (
+    <section className="mx-auto grid max-w-6xl gap-10 px-5 pt-8 sm:px-8 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:items-center md:pt-14">
+      <div className="flex flex-col gap-6">
+        {city ? <span className="site-label text-site-accent-ink">{city}</span> : null}
         <h1 className="site-display site-hero-title site-rise">{props.studio.name}</h1>
         <Tagline
-          className="site-rise site-rise-2 max-w-md text-site-muted"
-          locale={props.locale}
+          className="site-rise site-rise-2 max-w-lg text-site-muted"
+          locale={locale}
           studio={props.studio}
         />
-        <Actions className="site-rise site-rise-3" locale={props.locale} studio={props.studio} />
+        <Actions className="site-rise site-rise-3" locale={locale} studio={props.studio} />
       </div>
-      <div className="site-aurora relative flex min-h-72 items-end overflow-hidden rounded-[var(--site-radius)] p-4 sm:p-6 md:min-h-[28rem]">
-        <div aria-hidden="true" className="site-aurora-stars absolute inset-0" />
+      <div className="relative pb-6">
+        <div className="relative aspect-[5/4] overflow-hidden rounded-[var(--site-radius)] bg-site-sunken md:aspect-[4/5]">
+          <Sprigs className="site-stamp-ink absolute inset-x-6 bottom-0 h-[88%] w-[calc(100%-3rem)]" />
+          <span className="site-stamp-ink site-seal absolute top-4 right-4 block size-24 -rotate-12 sm:size-28">
+            <Seal className="size-full" text={city ? `${seal} · ${city}` : seal} />
+          </span>
+          <p className="site-note absolute top-6 left-6 max-w-[11rem] -rotate-3">
+            {m.site_motif_linocut_note({}, { locale })}
+          </p>
+        </div>
         <NextUp
-          className="relative w-full rounded-[var(--site-radius-sm)] bg-white/85 p-4 text-site-ink backdrop-blur"
-          locale={props.locale}
+          className="site-tag relative mx-4 -mt-10 py-4 pr-5 pl-12 text-site-ink shadow-[0_12px_24px_-14px_oklch(0.3_0.04_80/0.6)]"
+          label={null}
+          locale={locale}
           next={props.next}
           studio={props.studio}
           today={props.today}
-          tone="plain"
         />
       </div>
     </section>
   );
 }
 
-/** Classic: a calm card with the studio's monogram on its accent. */
-function ClassicHero(props: Omit<HeroProps, "offerings">) {
+/** Marquee: the name on a sign of chasing bulbs, spotlights sweeping the curtain. */
+function MarqueeHero(props: Omit<HeroProps, "offerings">) {
+  const locale = props.locale;
   const city = place(props.studio);
   return (
-    <section className="mx-auto max-w-6xl px-5 pt-4 sm:px-8 sm:pt-8">
-      <div className="grid overflow-hidden rounded-[var(--site-radius)] bg-site-hero md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6 p-8 sm:p-12">
-          {city ? <span className="site-label text-site-accent-ink">{city}</span> : null}
-          <h1 className="site-display site-hero-title site-rise">{props.studio.name}</h1>
-          <Tagline
-            className="site-rise site-rise-2 max-w-lg text-site-muted"
-            locale={props.locale}
-            studio={props.studio}
-          />
-          <Actions
-            className="site-rise site-rise-3 mt-2"
-            locale={props.locale}
-            studio={props.studio}
-          />
-        </div>
-        <div className="relative flex min-h-56 flex-col justify-end overflow-hidden bg-site-accent p-6 text-site-on-accent sm:p-8">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-20 -right-20 size-96 rounded-full border border-current/20 select-none"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-8 -right-8 size-72 rounded-full border border-current/25 select-none"
-          />
-          <span
-            aria-hidden="true"
-            className="site-display pointer-events-none absolute top-8 right-8 flex size-44 items-center justify-center rounded-full bg-current/12 text-6xl leading-none select-none sm:size-48 sm:text-7xl"
-          >
-            {initials(props.studio.name)}
+    <section className="relative overflow-hidden text-site-hero-ink">
+      <div aria-hidden="true" className="site-curtain" />
+      <div aria-hidden="true" className="site-spot -left-[12%]" />
+      <div aria-hidden="true" className="site-spot -right-[12%]" />
+      <div className="relative mx-auto flex max-w-5xl flex-col items-center gap-8 px-5 pt-10 pb-16 text-center sm:px-8 sm:pt-16 sm:pb-24">
+        <div className="site-bulbs site-rise w-full max-w-4xl px-6 py-9 sm:px-10 sm:py-12">
+          <span className="site-label text-site-hero-muted">
+            {m.site_motif_marquee_showing({}, { locale })}
           </span>
-          <NextUp
-            className="relative"
-            locale={props.locale}
-            next={props.next}
-            studio={props.studio}
-            today={props.today}
-            tone="card"
-          />
+          <h1 className="site-display site-hero-title mt-3">{props.studio.name}</h1>
+          {city ? <span className="site-label mt-4 block text-site-hero-muted">{city}</span> : null}
         </div>
+        <Tagline
+          className="site-rise site-rise-2 max-w-xl text-xl text-site-hero-muted"
+          locale={locale}
+          studio={props.studio}
+        />
+        <Actions
+          className="site-rise site-rise-3 justify-center"
+          locale={locale}
+          studio={props.studio}
+        />
+        <NextUp
+          className={cn(NEXT_CARD, "site-session w-full max-w-sm p-5 text-left")}
+          label={m.site_motif_marquee_admit({}, { locale })}
+          locale={locale}
+          next={props.next}
+          studio={props.studio}
+          today={props.today}
+        />
       </div>
     </section>
   );

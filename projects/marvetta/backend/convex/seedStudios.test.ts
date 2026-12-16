@@ -96,6 +96,7 @@ describe("the demo studio", () => {
         booking: "demo",
         currency: "SEK",
         languages: ["sv", "en-GB"],
+        showcase: true,
         slug: DEMO_STUDIO_HANDLE,
       },
     });
@@ -134,7 +135,7 @@ describe("the demo studio", () => {
     const demo = (await t.query(api.publicStudio.demo, {}))!;
     const course = demo.offerings.find((offering) => offering.kind === "course")!;
     await t.run(async (ctx) => {
-      await ctx.db.patch("studios", demo.studio._id, { name: "Edited" });
+      await ctx.db.patch("studios", demo.studio._id, { isShowcase: undefined, name: "Edited" });
     });
 
     const later = setClock(new Date(Date.parse(NOW) + 4 * WEEK).toISOString());
@@ -144,7 +145,10 @@ describe("the demo studio", () => {
     expect(moved!.offering.course!.firstStartsAt).toBeGreaterThan(later + WEEK);
 
     await t.mutation(internal.seed.seedDemoStudio, {});
-    expect((await t.query(api.publicStudio.demo, {}))?.studio.name).toBe("Norrsken Studio");
+    expect((await t.query(api.publicStudio.demo, {}))?.studio).toMatchObject({
+      name: "Norrsken Studio",
+      showcase: true,
+    });
   });
 
   test("never overwrites a real studio that holds its handle", async () => {
@@ -207,7 +211,7 @@ describe("the showcase studios", () => {
     const page = await t.query(api.publicStudio.page, { slug: "kraftmuaythai" });
     expect(page).toMatchObject({
       kind: "studio",
-      studio: { contact: { instagram: "kraftmuaythai" } },
+      studio: { contact: { instagram: "kraftmuaythai" }, showcase: true },
     });
     if (page?.kind !== "studio") {
       throw new Error("expected Kraft's page");
@@ -395,12 +399,26 @@ describe("the showcase studios", () => {
     expect(await bookings("mat")).toBe(true);
     expect(await bookings("mat")).toBe(false);
     expect(await bookings("lunch")).toBe(false);
+    // A studio seeded before a theme change gets the seed's look back.
+    await t.run(async (ctx) => {
+      await ctx.db.patch("studios", first.studioId, {
+        accent: "ink",
+        isShowcase: false,
+        theme: "stage",
+      });
+    });
     expect(
       await t.mutation(internal.seed.seedShowcaseStudio, { key, now: clock.now }),
     ).toStrictEqual({
       created: false,
       studioId: first.studioId,
     });
+    expect(
+      await t.run(async (ctx) => {
+        const studio = await ctx.db.get("studios", first.studioId);
+        return { accent: studio?.accent, showcase: studio?.isShowcase, theme: studio?.theme };
+      }),
+    ).toStrictEqual({ accent: "rose", showcase: true, theme: "sunrise" });
     expect(
       await t.mutation(internal.seed.seedShowcaseScenarios, {
         key,

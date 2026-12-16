@@ -19,7 +19,7 @@ export const DEMO_STUDIO: SeedStudio = {
     en: "Norrsken is a light, calm studio in Majorna for strength, yoga and mobility. Classes are small, coaching is personal, and there is always tea afterwards.",
     sv: "Norrsken är en ljus och lugn studio i Majorna för styrka, yoga och rörlighet. Klasserna är små, coachningen personlig och det finns alltid te efteråt.",
   },
-  accent: "ocean",
+  accent: "forest",
   bookingState: "open",
   cancellationWindowHours: 12,
   contact: { email: "hej@norrsken.example", instagram: "norrskenstudio", phone: null },
@@ -215,7 +215,7 @@ export const DEMO_STUDIO: SeedStudio = {
     en: "Strength, yoga and mobility in Majorna, Göteborg.",
     sv: "Styrka, yoga och rörlighet i Majorna, Göteborg.",
   },
-  theme: "nordic",
+  theme: "botanical",
   timeZone: "Europe/Stockholm",
 };
 

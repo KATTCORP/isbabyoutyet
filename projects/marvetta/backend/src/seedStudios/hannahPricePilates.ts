@@ -164,6 +164,6 @@ export const HANNAH_PRICE_PILATES: SeedStudio = {
   previousHandles: [],
   scenarios: { ...NO_SCENARIOS, payOnSiteRate: 0.5 },
   tagline: { en: "Small-group mat Pilates in Clerkenwell.", sv: "" },
-  theme: "soft",
+  theme: "sunrise",
   timeZone: "Europe/London",
 };

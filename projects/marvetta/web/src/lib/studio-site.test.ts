@@ -132,8 +132,10 @@ test("schedule weeks run Monday to Sunday on the studio's clock", () => {
 });
 
 test("a studio page paints in its theme's colour mode, whatever the visitor's OS says", () => {
-  expect(studioColorScheme("midnight")).toBe("dark");
-  for (const theme of ["classic", "bold", "editorial", "soft", "nordic"]) {
+  for (const theme of ["chalkboard", "stage"] as const) {
+    expect(studioColorScheme(theme)).toBe("dark");
+  }
+  for (const theme of ["sunrise", "fightnight", "riso", "pool", "botanical"] as const) {
     expect(studioColorScheme(theme)).toBe("light");
   }
 });

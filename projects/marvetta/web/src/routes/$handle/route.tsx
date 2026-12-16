@@ -5,6 +5,7 @@ import {
   notFound,
   Outlet,
   redirect,
+  retainSearchParams,
   useMatch,
   useRouter,
 } from "@tanstack/react-router";
@@ -16,6 +17,12 @@ import { StudioSiteView } from "@/components/site/site-shell";
 import { StudioNotFoundView } from "@/components/site/site-not-found";
 import { setLocaleInPlace } from "@/lib/paraglide-setup";
 import { movedHref, studioPageOr404 } from "@/lib/studio-page";
+import {
+  THEME_PREVIEW_PARAMS,
+  lookOverride,
+  studioLook,
+  themePreviewSearchSchema,
+} from "@/lib/theme-preview";
 import { m } from "@/paraglide/messages";
 
 /**
@@ -25,9 +32,14 @@ import { m } from "@/paraglide/messages";
  * claimed placeholder id (or the handle in other letter case) moves for
  * good to the studio's address, keeping the rest of the path. Pages render
  * in the language the visitor picked, else the studio's own; `<body>`
- * takes the studio's theme and accent (see `__root.tsx`).
+ * takes the studio's theme and accent (see `__root.tsx`). A showcase studio
+ * takes `?theme=` and `?accent=` to try another look (`theme-preview.ts`),
+ * kept on every link and navigation inside the site.
  */
 export const Route = createFileRoute("/$handle")({
+  validateSearch: themePreviewSearchSchema,
+  search: { middlewares: [retainSearchParams([...THEME_PREVIEW_PARAMS])] },
+  loaderDeps: (opts) => lookOverride(opts.search),
   loader: async (opts) => {
     const slug = opts.params.handle;
     const [handles, data] = await load(opts.context.queryClient, {
@@ -49,7 +61,7 @@ export const Route = createFileRoute("/$handle")({
     }
     return {
       locale: studioLocale({ studio: page.studio, wanted: opts.context.localeChoice() }),
-      look: { accent: page.studio.accent, theme: page.studio.theme },
+      look: studioLook({ override: opts.deps, studio: page.studio }),
       page: handles.page,
     };
   },

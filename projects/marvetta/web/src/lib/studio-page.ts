@@ -19,7 +19,10 @@ const studioRoute = getRouteApi("/$handle");
 export type StudioSite = {
   /** The visitor's chosen language, else the studio's own. */
   locale: Locale;
-  /** The studio, its content and published offerings, live. */
+  /**
+   * The studio, its content and published offerings, live; the studio in
+   * the look the page renders in (a showcase studio's `?theme=` try-out).
+   */
   page: StudioPage;
 };
 
@@ -46,7 +49,8 @@ export function studioPageOr404(
 export function useStudioSite(): StudioSite {
   const data = studioRoute.useLoaderData();
   const [pageThenable] = useQuery(convexQuery(api.publicStudio.page), data.page);
-  return { locale: data.locale, page: studioPageOr404(use(pageThenable)) };
+  const page = studioPageOr404(use(pageThenable));
+  return { locale: data.locale, page: { ...page, studio: { ...page.studio, ...data.look } } };
 }
 
 /** `/old-name/schedule?week=1` moved to `new-name`: `/new-name/schedule?week=1`. */

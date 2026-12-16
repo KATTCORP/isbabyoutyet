@@ -466,6 +466,6 @@ export const KRAFT_MUAY_THAI: SeedStudio = {
     en: "Muay Thai on Södermalm for beginners, women and new mums.",
     sv: "Muay Thai på Södermalm för nybörjare, tjejer och nyblivna mammor.",
   },
-  theme: "bold",
+  theme: "fightnight",
   timeZone: "Europe/Stockholm",
 };

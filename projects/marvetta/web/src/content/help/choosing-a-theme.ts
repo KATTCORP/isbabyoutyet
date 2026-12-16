@@ -12,21 +12,22 @@ export const choosingATheme: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
-              text: "Your page has six designed themes instead of a page builder. Each one sets the fonts, corners, surfaces and the shape of the top of your page; you add your accent colour. Everything you write stays the same when you switch.",
+              text: "Your page has seven designed themes instead of a page builder. Each one is built around one physical idea, from a yoga mat at sunrise to a chalkboard, and carries it through your whole page: the top of the page, the cards, the booking step and the ticket your clients get. You add your accent colour, and every theme works with every colour. Everything you write stays the same when you switch.",
             },
             {
               items: [
-                "Classic: warm white and soft cards. A safe, friendly start.",
-                "Bold: a fight poster in ink and paper, with a marquee of what's on.",
-                "Editorial: a magazine cover with serif type and numbered sections.",
-                "Soft: cream, blush and rounded shapes. Calm and welcoming.",
-                "Midnight: an evening studio in blue-black with a glowing accent.",
-                "Nordic: cool white, light type and a northern-lights panel.",
+                "Sunrise Mat: a striped sun rising over a yoga mat, stickers and handwritten notes. For yoga, pilates and mum-and-baby classes.",
+                "Chalkboard: your gym's slate in a wooden frame, everything chalked by hand. For strength, PT and martial arts.",
+                "Fight Night: a stadium fight bill with wood type, a starburst and tickets. For boxing, Muay Thai and bootcamps.",
+                "Riso Zine: a two-ink risograph zine with tape and marker. For dance crews and run clubs.",
+                "Pool Tiles: tiles, shimmering water and lane ropes. For swimming and aqua fit.",
+                "Botanical Press: lino-cut sprigs, kraft tags and seed packets. For yoga, breathwork and calm.",
+                "Stage Lights: a dance hall at showtime, with chasing bulbs and spotlights. For dance, barre and pole.",
               ],
               kind: "list",
             },
           ],
-          heading: "Six themes",
+          heading: "Seven themes",
           id: "themes",
         },
         {
@@ -34,7 +35,7 @@ export const choosingATheme: HelpArticle = {
             {
               items: [
                 "Open Settings → Look.",
-                "Pick a style. The live preview beside it shows your name and tagline in that theme.",
+                "Pick a style. Each one shows a small preview in your colour, and the live preview beside them shows your name and tagline.",
                 "Pick a colour: it colours your buttons and highlights, and your corner of the manage app too.",
                 "Press Save changes. Your page updates straight away.",
               ],
@@ -49,7 +50,7 @@ export const choosingATheme: HelpArticle = {
           id: "change",
         },
       ],
-      summary: "Six designed themes and nine accent colours, with a live preview.",
+      summary: "Seven designed themes and nine accent colours, with a live preview.",
       title: "Choosing a theme and a colour",
     },
     sv: {
@@ -58,21 +59,22 @@ export const choosingATheme: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
-              text: "Din sida har sex färdiga teman i stället för en sidbyggare. Varje tema bestämmer typsnitt, hörn, ytor och hur toppen av sidan ser ut; du lägger till din accentfärg. Allt du har skrivit är kvar när du byter.",
+              text: "Din sida har sju färdiga teman i stället för en sidbyggare. Varje tema bygger på en konkret idé, från en yogamatta i soluppgång till en griffeltavla, och den går igen på hela sidan: toppen, korten, bokningssteget och biljetten dina kunder får. Du lägger till din accentfärg, och alla teman fungerar med alla färger. Allt du har skrivit är kvar när du byter.",
             },
             {
               items: [
-                "Classic: varmt vitt och mjuka kort. En trygg och vänlig start.",
-                "Bold: en fightaffisch i svart och papper, med ett rullande band av vad som är på gång.",
-                "Editorial: ett tidningsomslag med seriffer och numrerade avsnitt.",
-                "Soft: grädde, rosa och rundade former. Lugnt och välkomnande.",
-                "Midnight: en kvällsstudio i blåsvart med en lysande accent.",
-                "Nordic: svalt vitt, lätt typografi och en norrskenspanel.",
+                "Sunrise Mat: en randig sol som går upp över yogamattan, klistermärken och handskrivna lappar. För yoga, pilates och mammaträning.",
+                "Chalkboard: gymmets griffeltavla i träram, allt skrivet med krita. För styrka, PT och kampsport.",
+                "Fight Night: en galaaffisch med trätyp, en stjärnsmäll och biljetter. För boxning, thaiboxning och bootcamps.",
+                "Riso Zine: ett tvåfärgstryckt risofanzine med tejp och tuschpenna. För danskrewer och löparklubbar.",
+                "Pool Tiles: kakel, glittrande vatten och banlinor. För simning och vattengympa.",
+                "Botanical Press: linoleumsnidade kvistar, kraftpapperslappar och fröpåsar. För yoga, andning och lugn.",
+                "Stage Lights: en dansbana vid showtime, med jagande glödlampor och strålkastare. För dans, barre och pole.",
               ],
               kind: "list",
             },
           ],
-          heading: "Sex teman",
+          heading: "Sju teman",
           id: "teman",
         },
         {
@@ -80,7 +82,7 @@ export const choosingATheme: HelpArticle = {
             {
               items: [
                 "Öppna Inställningar → Utseende.",
-                "Välj en stil. Förhandsvisningen bredvid visar ditt namn och din slogan i det temat.",
+                "Välj en stil. Varje stil visar en liten förhandsvisning i din färg, och förhandsvisningen bredvid visar ditt namn och din slogan.",
                 "Välj en färg: den färgar dina knappar och markeringar, och din del av appen också.",
                 "Tryck på Spara ändringarna. Sidan uppdateras direkt.",
               ],
@@ -95,9 +97,9 @@ export const choosingATheme: HelpArticle = {
           id: "byt",
         },
       ],
-      summary: "Sex färdiga teman och nio accentfärger, med förhandsvisning.",
+      summary: "Sju färdiga teman och nio accentfärger, med förhandsvisning.",
       title: "Välja tema och färg",
     },
   },
-  updated: "2026-12-15",
+  updated: "2026-12-16",
 };

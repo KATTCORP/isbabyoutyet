@@ -73,7 +73,7 @@ test("saving the studio section sends the whole settings object for this studio"
   const sent = sentMutations(session, api.studios.updateSettings);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({
-    settings: { accent: "clay", name: "Kraft Thaiboxning", theme: "bold" },
+    settings: { accent: "clay", name: "Kraft Thaiboxning", theme: "fightnight" },
     studioId: STUDIO_ID,
   });
 });
@@ -95,13 +95,13 @@ test("the look section saves the picked style and colour", async () => {
   await using session = studioSession();
   await using _app = await renderApp({ initialEntry: settingsUrl("/look"), session });
 
-  fireEvent.click(screen.getByRole("radio", { name: new RegExp(m.theme_nordic()) }));
+  fireEvent.click(screen.getByRole("radio", { name: new RegExp(m.theme_pool()) }));
   fireEvent.click(screen.getByRole("radio", { name: m.accent_teal() }));
   fireEvent.click(screen.getByRole("button", { name: m.settings_save() }));
 
   await vi.waitFor(() => {
     expect(sentMutations(session, api.studios.updateSettings)[0]).toMatchObject({
-      settings: { accent: "teal", theme: "nordic" },
+      settings: { accent: "teal", theme: "pool" },
     });
   });
 });

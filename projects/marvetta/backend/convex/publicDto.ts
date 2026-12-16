@@ -47,6 +47,12 @@ export const publicStudioValidator = v.object({
   location: v.union(locationValidator, v.null()),
   name: v.string(),
   placeholderId: v.string(),
+  /**
+   * A seeded demo or showcase studio: its page takes `?theme=` and
+   * `?accent=` and shows a theme switcher, to try every look. Never true for
+   * a coach's own studio.
+   */
+  showcase: v.boolean(),
   /** The address the page lives at: the handle, or the placeholder id. */
   slug: v.string(),
   tagline: localizedTextValidator,
@@ -70,6 +76,7 @@ export function toPublicStudio(studio: Doc<"studios">): PublicStudio {
     location: studio.location,
     name: studio.name,
     placeholderId: studio.placeholderId,
+    showcase: studio.isShowcase === true,
     slug: studioSlug(studio),
     tagline: studio.tagline,
     theme: studio.theme,

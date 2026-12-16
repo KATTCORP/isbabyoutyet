@@ -4,7 +4,6 @@ import type {
   PublicSession,
   PublicStudio,
 } from "@marvetta/backend/convex/publicDto";
-import { cn } from "cn";
 import { AtSignIcon, MailIcon, MapPinIcon, PhoneIcon, PlusIcon } from "lucide-react";
 
 import { StudioHero } from "@/components/site/site-hero";
@@ -39,7 +38,6 @@ export function StudioHomeView(props: {
   const groups = groupOfferings(props.offerings);
   const bio = localizedIn(props.page.bio, locale);
   const about = localizedIn(studio.about, locale);
-  const editorial = studio.theme === "editorial";
 
   return (
     <div className="site-sections flex flex-col gap-[var(--site-section-gap)] pb-[var(--site-section-gap)]">
@@ -112,8 +110,8 @@ export function StudioHomeView(props: {
         >
           <div className="grid gap-10 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-16">
             <div className="flex flex-col gap-5 text-lg leading-relaxed">
-              {bio ? <p className={cn(editorial && "site-dropcap")}>{bio}</p> : null}
-              {about && !editorial ? <p className="text-site-muted">{about}</p> : null}
+              {bio ? <p>{bio}</p> : null}
+              {about ? <p className="text-site-muted">{about}</p> : null}
             </div>
             {props.page.highlights.length > 0 ? (
               <div className="flex flex-col gap-4">
