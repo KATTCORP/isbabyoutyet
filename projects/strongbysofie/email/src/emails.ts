@@ -4,6 +4,7 @@
  */
 import type { EmailBlock, EmailContent, EmailEnvelope, EmailLocale, EmailRow } from "./content";
 import {
+  CALENDAR_COPY,
   CONFIRMATION_COPY,
   NOTIFICATION_COPY,
   PASSWORD_RESET_COPY,
@@ -12,6 +13,33 @@ import {
 import type { PaymentWords } from "./copy";
 
 type CourseKind = "mammatraning" | "tjejtraning";
+
+/**
+ * A booking's calendar links, as whole URLs on the site
+ * (`bookingCalendarLinks` in `backend/src/calendarLinks.ts`): the `.ics`
+ * file with only the booked days, and one Google Calendar link per day.
+ */
+export type CalendarLinks = {
+  readonly google: ReadonlyArray<{
+    /** The day it adds (`Tisdagar`); `null` when only one day was booked. */
+    readonly day: string | null;
+    readonly url: string;
+  }>;
+  readonly ics: string;
+};
+
+/** "Lägg in dina pass i kalendern": the `.ics` file, then a Google link per day. */
+function calendarBlock(locale: EmailLocale, calendar: CalendarLinks): EmailBlock {
+  const copy = CALENDAR_COPY[locale];
+  return {
+    intro: copy.intro,
+    kind: "links",
+    links: [
+      { label: copy.ics, url: calendar.ics },
+      ...calendar.google.map((link) => ({ label: copy.google(link.day), url: link.url })),
+    ],
+  };
+}
 
 /** How to pay a booking, formatted: amount and due date as the participant reads them. */
 export type PaymentDetails = PaymentWords;
@@ -22,6 +50,8 @@ export type BookingConfirmationEmailInput = EmailEnvelope & {
   readonly amount: string;
   /** The booking's own page, `<site>/booking/<token>`. */
   readonly bookingUrl: string;
+  /** The booked days in a calendar. */
+  readonly calendar: CalendarLinks;
   readonly courseKind: CourseKind;
   readonly courseTitle: string;
   /** Each chosen day with its time and note, in the order chosen: `Tisdagar 10:00–11:00 (Bara mammor)`, or a single class's date. */
@@ -64,7 +94,7 @@ function paymentBlock(locale: EmailLocale, payment: PaymentDetails): EmailBlock 
 /**
  * The participant's confirmation, in the language they booked in: what
  * they booked in full, how to pay (or that the invoice comes by email), the
- * link to the booking's own page, what to bring (for tjejträning also that
+ * link to the booking's own page, the booked days for a calendar, what to bring (for tjejträning also that
  * the class is without babies) and the Instagram group chat if they gave
  * their handle.
  */
@@ -103,6 +133,7 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
       label: copy.bookingButton,
       url: input.bookingUrl,
     },
+    calendarBlock(input.locale, input.calendar),
     ...lines(copy.bring[input.courseKind], groupChat).map((text): EmailBlock => ({
       kind: "paragraph",
       text,
@@ -193,6 +224,8 @@ export type ReceiptLayout = {
 /** A paid booking's receipt email. */
 export type ReceiptEmailInput = EmailEnvelope & {
   readonly bookingUrl: string;
+  /** The booked days in a calendar; `null` when the course is no longer on the site. */
+  readonly calendar: CalendarLinks | null;
   readonly firstName: string;
   readonly locale: EmailLocale;
   /** Printed exactly as given: every row of the receipt, in order. */
@@ -203,8 +236,8 @@ export type ReceiptEmailInput = EmailEnvelope & {
 
 /**
  * The receipt email, in the participant's language: the receipt itself,
- * every row as the backend made it from the fixed copy on the booking, and
- * the link to the booking's page.
+ * every row as the backend made it from the fixed copy on the booking, the
+ * link to the booking's page, and the booked days for a calendar.
  */
 export function receiptContent(input: ReceiptEmailInput): EmailContent {
   const copy = RECEIPT_EMAIL_COPY[input.locale];
@@ -224,6 +257,7 @@ export function receiptContent(input: ReceiptEmailInput): EmailContent {
         label: copy.bookingButton,
         url: input.bookingUrl,
       },
+      ...(input.calendar === null ? [] : [calendarBlock(input.locale, input.calendar)]),
       { kind: "paragraph", text: copy.signOff },
     ],
     locale: input.locale,

@@ -217,6 +217,36 @@ function Block(props: { block: EmailBlock }): ReactNode {
         </Section>
       );
     }
+    case "links": {
+      return (
+        <Section style={{ margin: "0 0 24px" }}>
+          <Text style={{ ...paragraph, margin: "0 0 12px" }}>{block.intro}</Text>
+          {block.links.map((link) => (
+            // One per line: outlined, smaller than the page's one blush button.
+            <Text key={link.url} style={{ margin: "0 0 10px" }}>
+              <Link
+                href={link.url}
+                style={{
+                  backgroundColor: theme.paper,
+                  border: `2px solid ${theme.ink}`,
+                  borderRadius: "2px",
+                  color: theme.ink,
+                  display: "inline-block",
+                  fontFamily: theme.bodyFont,
+                  fontSize: "15px",
+                  fontWeight: 600,
+                  lineHeight: "20px",
+                  padding: "10px 16px",
+                  textDecoration: "none",
+                }}
+              >
+                {link.label}
+              </Link>
+            </Text>
+          ))}
+        </Section>
+      );
+    }
     case "callout": {
       return (
         <Section

@@ -2,6 +2,7 @@ export type { EmailEnvelope, EmailLocale, EmailRow, RenderedEmail } from "./cont
 export type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
+  CalendarLinks,
   PasswordResetEmailInput,
   PaymentDetails,
   ReceiptEmailInput,

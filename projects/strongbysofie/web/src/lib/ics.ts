@@ -1,12 +1,15 @@
+import { bookedSessions } from "@strongbysofie/backend/src/calendarLinks";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { COURSE_TIME_ZONE, sessionEvent, sessionRecurrence } from "@/lib/calendar";
 import { localized } from "@/lib/course-format";
+import { noIndexHeaders } from "@/lib/robots";
 import type { Locale } from "@/paraglide/runtime";
 
 /**
  * A course as an iCalendar file (RFC 5545): one weekly repeating event per
- * session day, in Malmö time. Served at `/calendar/<slug>.ics`.
+ * session day, in Malmö time. Served at `/calendar/<slug>.ics`, optionally
+ * with only a booking's days (`?sessions=tue,thu`).
  */
 
 const CRLF = "\r\n";
@@ -87,6 +90,8 @@ export type CourseIcsOptions = {
   readonly locale: Locale;
   /** DTSTAMP: when the file was made. */
   readonly now: Date;
+  /** Only these session days (a booking's), in this order; `null` for every day. */
+  readonly sessionIds: ReadonlyArray<string> | null;
   /** The site's origin, e.g. `https://strongbysofie.se`. */
   readonly siteUrl: string;
 };
@@ -99,7 +104,9 @@ export type CourseIcsOptions = {
 export function courseIcs(opts: CourseIcsOptions) {
   const course = opts.course;
   const stamp = utcDateTime(opts.now);
-  const events = course.sessions.flatMap((session) => {
+  const sessions =
+    opts.sessionIds === null ? course.sessions : bookedSessions(course.sessions, opts.sessionIds);
+  const events = sessions.flatMap((session) => {
     const event = sessionEvent(course, {
       locale: opts.locale,
       session,
@@ -134,17 +141,26 @@ export function courseIcs(opts: CourseIcsOptions) {
   return lines.map((line) => foldLine(line)).join(CRLF) + CRLF;
 }
 
+/** Every session id asked for is a day of the course. */
+function hasEverySession(course: PublicCourse, sessionIds: ReadonlyArray<string> | null) {
+  return (
+    sessionIds === null ||
+    sessionIds.every((id) => course.sessions.some((session) => session.id === id))
+  );
+}
+
 /**
- * The HTTP answer for `/calendar/<slug>.ics`: the file as a download, or 404
- * when no public course has that slug.
+ * The HTTP answer for `/calendar/<slug>.ics` (`calendarFilePath`): the file
+ * as a download, or 404 when no public course has that slug or a day asked
+ * for (`?sessions=`) isn't one of its days.
  */
 export function courseIcsResponse(
   course: PublicCourse | null,
   opts: Omit<CourseIcsOptions, "course">,
 ) {
-  if (!course) {
+  if (!course || !hasEverySession(course, opts.sessionIds)) {
     return new Response("Not found", {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      headers: { "Content-Type": "text/plain; charset=utf-8", ...noIndexHeaders() },
       status: 404,
     });
   }
@@ -155,6 +171,7 @@ export function courseIcsResponse(
       "Cache-Control": "private, max-age=300",
       "Content-Disposition": `attachment; filename="${course.slug}.ics"`,
       "Content-Type": "text/calendar; charset=utf-8",
+      ...noIndexHeaders(),
     },
   });
 }

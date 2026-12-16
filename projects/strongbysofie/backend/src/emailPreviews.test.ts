@@ -62,3 +62,16 @@ test("an unknown case shows the email's first", () => {
   expect(previewVariant({ email: "receipt", variant: "nonsense" })).toBe("course");
   expect(previewVariant({ email: "receipt", variant: "single-vat" })).toBe("single-vat");
 });
+
+test("the confirmation and the receipt previews link the booked days to a calendar", async () => {
+  for (const email of ["booking-confirmation", "receipt"] as const) {
+    const { text } = await renderEmailPreview(
+      { email, locale: "en", variant: email === "receipt" ? "course" : "course-payment" },
+      ENVELOPE,
+    );
+    expect(text).toContain(
+      "(.ics): http://localhost:3004/calendar/mammatraning-var-2027.ics?sessions=",
+    );
+    expect(text).toContain("Google Calendar: Tuesdays: http://localhost:3004/calendar/");
+  }
+});

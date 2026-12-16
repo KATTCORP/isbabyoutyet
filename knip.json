@@ -96,6 +96,7 @@
         "src/lib/host-redirects.ts!",
         "src/test/stubJsdomWindow.ts!",
         "src/test/adminFixtures.ts!",
+        "src/test/calendarPopover.ts!",
         "src/test/renderWithRouter.tsx!",
         "src/test/stubBetterAuthHost.ts!",
         "src/test/stubIntersectionObserver.ts!",

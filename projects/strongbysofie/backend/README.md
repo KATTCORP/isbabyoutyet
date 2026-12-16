@@ -20,6 +20,7 @@ doesn't install its own copy; `aiFiles` is off in `convex.json`).
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                           |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel` |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                       | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts   |
+| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                       | The addresses of the web app's calendar routes (`/calendar/<slug>.ics?sessions=`, `/calendar/<slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                   | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                              |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                       | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)             |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                            |
@@ -564,6 +565,13 @@ when.
   rest.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
   participant, with the same link to the booking's page.
+- **Calendar links**, in the confirmation and the receipt: for exactly the
+  days booked, in the participant's language, as outlined buttons under
+  the booking's link (and `Label: URL` lines in the text): the `.ics` file
+  with only those days and one Google Calendar link per day, all on the
+  web app's own routes ([`calendarLinks.ts`](src/calendarLinks.ts)), so
+  they follow the course as it is when opened. A receipt for a course that
+  is deleted or back to draft (or no longer has the booked days) has none.
 
 **No email carries a personnummer or the participant's address.**
 

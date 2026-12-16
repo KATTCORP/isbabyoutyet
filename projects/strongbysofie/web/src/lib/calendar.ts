@@ -1,3 +1,4 @@
+import { parseCalendarLocale, parseSessionIds } from "@strongbysofie/backend/src/calendarLinks";
 import type { CourseSession, PublicCourse, Weekday } from "@strongbysofie/backend/src/courses";
 import { DEFAULT_TIME_ZONE } from "@strongbysofie/backend/src/timeZone";
 
@@ -8,15 +9,6 @@ import type { Locale } from "@/paraglide/runtime";
 
 /** Session times (`HH:MM`) are wall-clock times in Malmö. */
 export const COURSE_TIME_ZONE = DEFAULT_TIME_ZONE;
-
-/**
- * Where a course's calendar file lives: every session of the round as
- * events (`src/routes/calendar/{$slug}[.]ics.ts`). Designs link "add to
- * calendar" here.
- */
-export function courseCalendarPath(course: Pick<PublicCourse, "slug">) {
-  return `/calendar/${course.slug}.ics`;
-}
 
 /** ISO weekday (1 = Monday … 7 = Sunday) of a `YYYY-MM-DD` date. */
 function isoWeekday(date: Date) {
@@ -95,12 +87,11 @@ export function sessionRecurrence(event: SessionEvent) {
  * Google Calendar's "add event" page for one session day, repeating weekly
  * for the whole course, in Malmö time.
  * https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs/blob/main/services/google.md
+ *
+ * @internal Exported for tests; the site links `googleCalendarResponse`'s route.
  */
-export function googleCalendarSessionUrl(
-  course: PublicCourse,
-  opts: Pick<SessionEventOptions, "locale" | "session">,
-) {
-  const event = sessionEvent(course, { ...opts, siteUrl: import.meta.env.VITE_SITE_URL });
+export function googleCalendarSessionUrl(course: PublicCourse, opts: SessionEventOptions) {
+  const event = sessionEvent(course, opts);
   const params = new URLSearchParams({
     action: "TEMPLATE",
     ctz: COURSE_TIME_ZONE,
@@ -111,4 +102,61 @@ export function googleCalendarSessionUrl(
     text: event.summary,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/** What `/calendar/<slug>/google/<sessionId>` was asked for. */
+export type GoogleCalendarRequest = {
+  readonly locale: Locale;
+  readonly sessionId: string;
+  readonly siteUrl: string;
+};
+
+/** Never kept: the redirect follows the course as it is now. Never indexed. */
+const REDIRECT_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex, nofollow",
+} as const satisfies Record<string, string>;
+
+/**
+ * The HTTP answer for `/calendar/<slug>/google/<sessionId>`
+ * (`googleCalendarPath`): a `302` to Google Calendar's page for that
+ * session day, built from the course as it is now, so a link in an old
+ * email follows an edited time or venue. Any public course (open, full or
+ * closed): people book, then the course fills up or ends. `404` for no
+ * public course with that slug, or no such day on it.
+ */
+export function googleCalendarResponse(
+  course: PublicCourse | null,
+  request: GoogleCalendarRequest,
+) {
+  const session = course?.sessions.find((candidate) => candidate.id === request.sessionId);
+  if (!course || !session) {
+    return new Response("Not found", {
+      headers: { ...REDIRECT_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
+      status: 404,
+    });
+  }
+  const location = googleCalendarSessionUrl(course, {
+    locale: request.locale,
+    session,
+    siteUrl: request.siteUrl,
+  });
+  return new Response(null, { headers: { ...REDIRECT_HEADERS, Location: location }, status: 302 });
+}
+
+/** What a calendar route's query asks for. */
+export type CalendarQuery = {
+  /** `?lang=`, or the visitor's language. */
+  readonly locale: Locale;
+  /** `?sessions=tue,thu`, or `null` for every day. */
+  readonly sessionIds: ReadonlyArray<string> | null;
+};
+
+/** Reads `?lang=` and `?sessions=` off a calendar route's request. */
+export function calendarQuery(request: Request, visitorLocale: Locale): CalendarQuery {
+  const query = new URL(request.url).searchParams;
+  return {
+    locale: parseCalendarLocale(query.get("lang")) ?? visitorLocale,
+    sessionIds: parseSessionIds(query.get("sessions")),
+  };
 }
