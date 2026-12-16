@@ -1,13 +1,7 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import { supportedLocaleValidator } from "./i18n";
-import {
-  ACCENT_KEYS,
-  CURRENCIES,
-  LEGACY_THEME_KEYS,
-  OFFERING_LEVELS,
-  THEME_KEYS,
-} from "../src/studioOptions";
+import { ACCENT_KEYS, CURRENCIES, OFFERING_LEVELS, THEME_KEYS } from "../src/studioOptions";
 import { DEMO_SEED_KEYS } from "../src/seedStudios/keys";
 
 /**
@@ -26,14 +20,6 @@ export const localizedTextValidator = v.object({ en: v.string(), sv: v.string() 
 export type LocalizedText = Infer<typeof localizedTextValidator>;
 
 export const themeValidator = literals(THEME_KEYS);
-/**
- * `studios.theme` as stored: a current key, or a key from before the bold
- * themes on a row the migration hasn't reached yet.
- *
- * @todo Narrow to {@link themeValidator} once
- * `migrations:renameLegacyStudioThemes` has finished on production.
- */
-export const storedThemeValidator = v.union(themeValidator, literals(LEGACY_THEME_KEYS));
 export const accentValidator = literals(ACCENT_KEYS);
 /** Which seed a demo studio is made from (`demoSeeds.seed`). */
 export const demoSeedKeyValidator = literals(DEMO_SEED_KEYS);

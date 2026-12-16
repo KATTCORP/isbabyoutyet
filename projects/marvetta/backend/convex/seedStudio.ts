@@ -246,7 +246,7 @@ export async function restoreSeedStudio(
 ): Promise<Doc<"studios">> {
   const content = opts.content;
   const { bookingState: _restoredLast, ...settings } = seedStudioSettings(content);
-  await db.patch("studios", opts.studio._id, { ...settings, isShowcase: undefined });
+  await db.patch("studios", opts.studio._id, settings);
   // Every studio is made with its page.
   const page = (await db
     .query("studioPages")

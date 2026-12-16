@@ -166,11 +166,6 @@ before changing `schema.ts`. Migrations live in
 `migrations.test.ts`, and run one by hand with
 `npx convex run migrations:run '{"fn": "migrations:<name>"}'`.
 
-Pending: `studios.isShowcase` is a retired optional (`@todo`) that nothing reads
-or writes. `migrations:foldStudioIsShowcase` folds it into `isDemo` and
-removes the key; once that has finished on production, drop the field from
-`schema.ts` (and the migration's `isShowcase` reference) in its own PR.
-
 ## Tables
 
 A studio is the tenant. Every tenant table has `studioId` and every index

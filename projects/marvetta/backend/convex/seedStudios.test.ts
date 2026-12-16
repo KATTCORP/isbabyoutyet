@@ -407,7 +407,6 @@ describe("the showcase studios", () => {
       await ctx.db.patch("studios", first.studioId, {
         accent: "ink",
         isDemo: false,
-        isShowcase: true,
         theme: "stage",
       });
     });
@@ -418,7 +417,6 @@ describe("the showcase studios", () => {
     expect(
       await t.run(async (ctx) => {
         const studio = await ctx.db.get("studios", first.studioId);
-        expect(studio).not.toHaveProperty("isShowcase");
         return {
           accent: studio?.accent,
           demo: studio?.isDemo,

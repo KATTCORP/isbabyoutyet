@@ -133,7 +133,7 @@ describe("configureVercel", () => {
   it.effect("fails, before seeding, when a migration failed", () =>
     Effect.gen(function* () {
       const convex = fakeConvex([
-        { failed: ["migrations:foldStudioIsShowcase: boom"], isDone: false },
+        { failed: ["migrations:backfillSomething: boom"], isDone: false },
       ]);
 
       const result = yield* Effect.result(configureWith({ convex, env: productionEnv }));

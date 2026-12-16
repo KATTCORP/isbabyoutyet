@@ -1,5 +1,4 @@
 import { ACCENT_KEYS, THEME_KEYS } from "@marvetta/backend/src/studioOptions";
-import { currentTheme } from "@marvetta/backend/src/studioOptions";
 import { FormField } from "@workspace/ui/components/form";
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
@@ -29,7 +28,7 @@ export function LookView(props: {
   const studio = props.settings.studio;
   const guard = useFormGuard(null);
   const form = useZodForm({
-    defaultValues: { accent: studio.accent, theme: currentTheme(studio.theme) },
+    defaultValues: { accent: studio.accent, theme: studio.theme },
     schema: lookSchema,
   });
   const accent = useWatch({ control: form.control, name: "accent" });

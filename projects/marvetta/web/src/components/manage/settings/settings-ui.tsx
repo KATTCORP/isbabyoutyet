@@ -3,7 +3,6 @@
  * card, a field in the studio's languages, the save bar, and the settings
  * object `studios.updateSettings` takes as a whole.
  */
-import { currentTheme } from "@marvetta/backend/src/studioOptions";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { Doc } from "@marvetta/backend/convex/_generated/dataModel";
@@ -41,7 +40,7 @@ export function settingsInput(studio: Doc<"studios">): SettingsInput {
     location: studio.location,
     name: studio.name,
     tagline: studio.tagline,
-    theme: currentTheme(studio.theme),
+    theme: studio.theme,
     timeZone: studio.timeZone,
   };
 }

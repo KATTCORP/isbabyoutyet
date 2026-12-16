@@ -1,4 +1,3 @@
-import { currentTheme } from "../src/studioOptions";
 import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -623,7 +622,7 @@ describe("dashboard", () => {
         location: s.location,
         name: s.name,
         tagline: s.tagline,
-        theme: currentTheme(s.theme),
+        theme: s.theme,
         timeZone: s.timeZone,
       },
       studioId: studio.studioId,
