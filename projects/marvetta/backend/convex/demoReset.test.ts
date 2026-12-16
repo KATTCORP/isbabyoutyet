@@ -27,11 +27,41 @@ const DAY = 86_400_000;
 
 type Demo = { studioId: Id<"studios">; t: TestBackend };
 
-async function seededDemo(): Promise<Demo> {
+async function seedDemo(): Promise<Demo> {
   const t = setupBackend();
   await t.action(internal.seed.seedDemoStudio, {});
   const demo = (await t.query(api.publicStudio.demo, {}))!;
   return { studioId: demo.studio._id, t };
+}
+
+/** Tests below that start from a seeded demo studio, one backend each. */
+const SEEDED_DEMO_TESTS = 9;
+
+/**
+ * One freshly seeded demo studio per test that needs one, seeded at `NOW`
+ * while the file loads, as `seedStudios.test.ts` does: the seed writes about
+ * 900 rows through convex-test, and that shouldn't count against one test's
+ * time limit (on a busy CI runner it pushed resets past 5 s). Every test
+ * still gets a backend of its own.
+ */
+async function seedDemosAt(iso: string): Promise<Array<Demo>> {
+  using _clock = frozenClock(iso);
+  const demos: Array<Demo> = [];
+  for (let index = 0; index < SEEDED_DEMO_TESTS; index += 1) {
+    demos.push(await seedDemo());
+  }
+  return demos;
+}
+
+const freshDemos = await seedDemosAt(NOW);
+
+/** A demo studio seeded at `NOW` that no other test has touched. */
+function seededDemo(): Demo {
+  const demo = freshDemos.pop();
+  if (!demo) {
+    throw new Error("Raise SEEDED_DEMO_TESTS: more tests take a seeded demo than were seeded");
+  }
+  return demo;
 }
 
 /** The first open drop-in class on the demo's public schedule. */
@@ -81,7 +111,7 @@ async function studioRows(demo: Demo) {
 describe("the nightly reset", () => {
   test("wipes visitors' bookings and changes, and re-dates the seed around the new day", async () => {
     using clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     const before = await studioRows(demo);
     const session = await openClass(demo, clock.now);
     const booked = await demo.t.mutation(api.booking.bookSession, {
@@ -135,7 +165,7 @@ describe("the nightly reset", () => {
 
   test("skips a studio a visitor used in the last hour, and catches it the next night", async () => {
     using clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     const session = await openClass(demo, clock.now);
     setClock("2026-12-16T02:30:00.000Z");
     const booked = await demo.t.mutation(api.booking.bookSession, {
@@ -160,7 +190,7 @@ describe("the nightly reset", () => {
 
   test("does nothing outside 04:00 in Stockholm", async () => {
     using clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     const seededAt = (await studioRows(demo)).seed?.seededAt;
     expect(seededAt).toBe(clock.now);
     setClock("2026-12-16T12:00:00.000Z");
@@ -192,7 +222,7 @@ describe("the nightly reset", () => {
 
   test("a reset that stopped half-way is finished by the next night's", async () => {
     using _clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     const seeded = await studioRows(demo);
     await demo.t.mutation(internal.demoReset.beginReset, { force: true, studioId: demo.studioId });
     await demo.t.mutation(internal.demoReset.wipeBatch, { studioId: demo.studioId });
@@ -219,7 +249,7 @@ describe("the nightly reset", () => {
 
   test("seeds only offerings the studio's seed has", async () => {
     using _clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     await expect(
       demo.t.mutation(internal.demoReset.seedBookings, {
         now: Date.now(),
@@ -231,7 +261,7 @@ describe("the nightly reset", () => {
 
   test("a studio that fails is reported and the rest still run", async () => {
     using _clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     await demo.t.run(async (ctx) => {
       const { _creationTime, _id, ...fields } = (await ctx.db.get("studios", demo.studioId))!;
       const coachStudio = await ctx.db.insert("studios", { ...fields, isDemo: false });
@@ -253,7 +283,7 @@ describe("the nightly reset", () => {
 describe("booking a demo studio", () => {
   test(`one email gets ${DEMO_BOOKINGS_PER_EMAIL} bookings a day; others still can`, async () => {
     using clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     const schedule = await demo.t.query(api.publicStudio.schedule, {
       now: clock.now,
       slug: DEMO_STUDIO_HANDLE,
@@ -280,7 +310,7 @@ describe("booking a demo studio", () => {
 
   test("a demo studio no seed has registered yet still takes bookings", async () => {
     using clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     await demo.t.run(async (ctx) => {
       const seed = await ctx.db.query("demoSeeds").first();
       await ctx.db.delete("demoSeeds", seed!._id);
@@ -295,7 +325,7 @@ describe("booking a demo studio", () => {
 
   test("never mails anyone or charges: the demo's effects are no-ops, and nothing is scheduled", async () => {
     using clock = frozenClock(NOW);
-    const demo = await seededDemo();
+    const demo = seededDemo();
     expect(bookingEffectsFor({ isDemo: true })).toBe(DEMO_BOOKING_EFFECTS);
     expect(bookingEffectsFor({ isDemo: false })).toBe(LIVE_BOOKING_EFFECTS);
     expect(DEMO_BOOKING_EFFECTS.payment).toStrictEqual({ method: "on_site", paidAt: null });

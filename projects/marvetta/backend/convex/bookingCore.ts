@@ -204,6 +204,33 @@ export async function settleOrder(
 /** More bookings or orders than one client could make in years; keeps the read bounded. */
 const MAX_CUSTOMER_ROWS = 5000;
 
+/** What `refreshCustomerTotals` keeps on a customer row. */
+export type CustomerTotals = Pick<
+  Doc<"customers">,
+  "bookingCount" | "lastVisitAt" | "lifetimeValueOre"
+>;
+
+/**
+ * A customer's booking count, lifetime value (paid minus refunded, in the
+ * studio's current currency) and last visit, from their bookings (oldest
+ * session first) and orders.
+ */
+export function customerTotals(opts: {
+  bookings: ReadonlyArray<Doc<"bookings">>;
+  /** The studio's currency; `undefined` if the studio is gone (nothing counts then). */
+  currency: Doc<"studios">["currency"] | undefined;
+  orders: ReadonlyArray<Doc<"orders">>;
+}): CustomerTotals {
+  const bookingCount = opts.bookings.filter((booking) => takesSeat(booking.status)).length;
+  const lastVisitAt =
+    opts.bookings.findLast((booking) => booking.status === "attended")?.startsAt ?? null;
+  // In the studio's currency: orders paid before a currency change aren't added in.
+  const lifetimeValueOre = opts.orders
+    .filter((order) => order.paidAt !== null && order.currency === opts.currency)
+    .reduce((sum, order) => sum + order.totalOre - order.refundedOre, 0);
+  return { bookingCount, lastVisitAt, lifetimeValueOre };
+}
+
 /**
  * Recomputes a customer's booking count, lifetime value (paid minus
  * refunded, in the studio's current currency) and last visit.
@@ -227,14 +254,62 @@ export async function refreshCustomerTotals(
       )
       .take(MAX_CUSTOMER_ROWS),
   ]);
-  const bookingCount = bookings.filter((booking) => takesSeat(booking.status)).length;
-  const lastVisitAt =
-    bookings.findLast((booking) => booking.status === "attended")?.startsAt ?? null;
-  // In the studio's currency: orders paid before a currency change aren't added in.
-  const lifetimeValueOre = orders
-    .filter((order) => order.paidAt !== null && order.currency === studio?.currency)
-    .reduce((sum, order) => sum + order.totalOre - order.refundedOre, 0);
-  await db.patch("customers", customer._id, { bookingCount, lastVisitAt, lifetimeValueOre });
+  await db.patch(
+    "customers",
+    customer._id,
+    customerTotals({ bookings, currency: studio?.currency, orders }),
+  );
+}
+
+/** Each of `customerIds` with its rows among `rows`, in the order they came. */
+function rowsByCustomer<Row extends { customerId: Id<"customers"> }>(opts: {
+  customerIds: ReadonlyArray<Id<"customers">>;
+  rows: ReadonlyArray<Row>;
+}): Map<Id<"customers">, Array<Row>> {
+  const groups = new Map(opts.customerIds.map((id): [Id<"customers">, Array<Row>] => [id, []]));
+  for (const row of opts.rows) {
+    groups.get(row.customerId)?.push(row);
+  }
+  return groups;
+}
+
+/** More rows than a seeded studio has; keeps the seed's one-pass read bounded. */
+const MAX_SEEDED_STUDIO_ROWS = 20_000;
+
+/**
+ * `refreshCustomerTotals` for many customers of one studio at once, reading
+ * the studio's bookings and orders once instead of twice per customer. For
+ * the seed, which refreshes every client it made (a studio it just wrote, so
+ * small); live paths refresh one customer at a time.
+ */
+export async function refreshStudioCustomerTotals(
+  db: DatabaseWriter,
+  opts: { customerIds: ReadonlyArray<Id<"customers">>; studio: Doc<"studios"> },
+): Promise<void> {
+  const studioId = opts.studio._id;
+  const [bookings, orders] = await Promise.all([
+    db
+      .query("bookings")
+      .withIndex("by_studioId_and_startsAt", (q) => q.eq("studioId", studioId))
+      .take(MAX_SEEDED_STUDIO_ROWS),
+    db
+      .query("orders")
+      .withIndex("by_studioId_and_customerId", (q) => q.eq("studioId", studioId))
+      .take(MAX_SEEDED_STUDIO_ROWS),
+  ]);
+  const bookingsOf = rowsByCustomer({ customerIds: opts.customerIds, rows: bookings });
+  const ordersOf = rowsByCustomer({ customerIds: opts.customerIds, rows: orders });
+  for (const [customerId, customerBookings] of bookingsOf) {
+    await db.patch(
+      "customers",
+      customerId,
+      customerTotals({
+        bookings: customerBookings,
+        currency: opts.studio.currency,
+        orders: ordersOf.get(customerId)!,
+      }),
+    );
+  }
 }
 
 /** A queue: a session's, or (`sessionId` null) a whole course's. */
