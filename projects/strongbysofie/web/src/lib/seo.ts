@@ -1,5 +1,7 @@
 import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 
+import { courseKindLabel, sessionsPerWeekLabel } from "@/lib/course-format";
+import { COURSE_INFO } from "@/lib/course-info";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { absoluteUrl } from "@/lib/site-url";
 import { m } from "@/paraglide/messages";
@@ -38,6 +40,15 @@ type WebSiteNode = {
   readonly url: string;
 };
 
+/** schema.org's `Offer`: one way to book a course, and its price. */
+type OfferNode = {
+  readonly "@type": "Offer";
+  readonly description: string;
+  readonly name: string;
+  readonly price: number;
+  readonly priceCurrency: "SEK";
+};
+
 /** schema.org's `SportsActivityLocation`: Strong by Sofie as a place to train. */
 type BusinessNode = {
   readonly "@id": string;
@@ -56,6 +67,7 @@ type BusinessNode = {
   readonly description: string;
   readonly email: string;
   readonly image: string;
+  readonly makesOffer: ReadonlyArray<OfferNode>;
   readonly name: string;
   readonly sameAs: ReadonlyArray<string>;
   readonly url: string;
@@ -72,8 +84,25 @@ type HeadLink = {
 };
 
 /**
+ * One offer per way to book a course ("Mammaträning, 2 gånger i veckan"),
+ * with the price the page shows.
+ */
+function courseOffers(): ReadonlyArray<OfferNode> {
+  return COURSE_INFO.flatMap((info) =>
+    info.prices.map((price): OfferNode => ({
+      "@type": "Offer",
+      description: info.summary(),
+      name: `${courseKindLabel(info.kind)}, ${sessionsPerWeekLabel(price.sessionsPerWeek)}`,
+      price: price.amountSek,
+      priceCurrency: "SEK",
+    })),
+  );
+}
+
+/**
  * The home page as search engines read it (schema.org): the site, and
- * Strong by Sofie as a place to train, where it is and how to reach Sofie.
+ * Strong by Sofie as a place to train, where it is, how to reach Sofie and
+ * what the courses cost.
  */
 function homeStructuredData(origin: string): StructuredData {
   const home = absoluteUrl("/", origin);
@@ -99,6 +128,7 @@ function homeStructuredData(origin: string): StructuredData {
         description: m.home_meta_description(),
         email: CONTACT_EMAIL,
         image: absoluteUrl(SHARE_IMAGE.path, origin),
+        makesOffer: courseOffers(),
         name: m.app_name(),
         sameAs: [INSTAGRAM_URL],
         url: home,

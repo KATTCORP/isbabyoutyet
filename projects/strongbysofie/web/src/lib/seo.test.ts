@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { COURSE_INFO } from "@/lib/course-info";
 import { robotsTxt, sitemapXml } from "@/lib/robots";
 import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
 
@@ -17,7 +18,12 @@ function contentOf(key: string) {
 
 const structuredDataSchema = z.object({
   "@context": z.string(),
-  "@graph": z.array(z.object({ url: z.string() })),
+  "@graph": z.array(
+    z.object({
+      makesOffer: z.array(z.object({ price: z.number(), priceCurrency: z.string() })).optional(),
+      url: z.string(),
+    }),
+  ),
 });
 
 /** The JSON-LD script's contents, read back the way a crawler would. */
@@ -47,6 +53,14 @@ describe("home page head", () => {
       `${ORIGIN}/`,
       `${ORIGIN}/`,
     ]);
+  });
+
+  it("offers every price of every course in the structured data, in SEK", () => {
+    const offers = structuredData()["@graph"].flatMap((node) => node.makesOffer ?? []);
+    const prices = COURSE_INFO.flatMap((info) => info.prices.map((price) => price.amountSek));
+
+    expect(offers.map((offer) => offer.price)).toEqual(prices);
+    expect(new Set(offers.map((offer) => offer.priceCurrency))).toEqual(new Set(["SEK"]));
   });
 });
 

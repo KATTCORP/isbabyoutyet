@@ -1,7 +1,7 @@
 # Strong by Sofie
 
 Sofie's muay thai-based mammaträning and tjejträning in Malmö: one page
-that presents her training. For now you book by emailing her or writing to
+that presents her courses. For now you book by emailing her or writing to
 her on Instagram; the page only informs. Live at
 [strongbysofie.katt.dev](https://strongbysofie.katt.dev) until
 strongbysofie.se is pointed at it. A light, single-coach cousin of
