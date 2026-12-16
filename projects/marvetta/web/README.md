@@ -9,9 +9,31 @@ Run `pnpm dev-marvetta` from the repo root to serve it at
 
 ## Layout
 
-- One route, `/` ([`src/routes/index.tsx`](src/routes/index.tsx)), renders
-  the presentational `ComingSoonView`
-  ([`src/components/coming-soon.tsx`](src/components/coming-soon.tsx)).
+- `/` ([`src/routes/index.tsx`](src/routes/index.tsx)) renders the
+  presentational `ComingSoonView`
+  ([`src/components/coming-soon.tsx`](src/components/coming-soon.tsx)),
+  whose last section is the waitlist, styled as a start list
+  ([`src/components/waitlist.tsx`](src/components/waitlist.tsx)). The form
+  posts to `/` itself (`server.handlers.POST`), which calls Convex
+  `waitlist.join` from the server
+  ([`src/lib/waitlist-form.ts`](src/lib/waitlist-form.ts)). Without
+  JavaScript the browser posts and follows a 303 to
+  `/?waitlist=<status>#waitlist`; once hydrated, the page posts the same form
+  with `fetch` (JSON answer) and navigates to that URL itself, with
+  `useTransition` for the pending state.
+- `/early-access` ([`src/routes/early-access.tsx`](src/routes/early-access.tsx))
+  is the unlisted unlock page. Its forms post natively to the same URL
+  ([`src/lib/early-access.ts`](src/lib/early-access.ts)); see
+  [the launch gate](../README.md#launch-gate).
+- **The launch gate** is global request middleware in
+  [`src/start.ts`](src/start.ts) (with Sentry's and the CSRF middleware). It
+  also hands the router its verdict (`{ gated, unlocked }`) as server
+  context; the root loader returns it, renders it onto `<html>` as
+  `data-gated` / `data-unlocked`, and reads it back from there when it runs
+  in the browser ([`src/lib/launch-state.ts`](src/lib/launch-state.ts)).
+- `robots.txt` and `sitemap.xml` are server routes
+  ([`src/lib/crawl.ts`](src/lib/crawl.ts)). The root marks every page
+  `noindex`; only `/` overrides it.
 - Copy is in `messages/{en-GB,sv}.json` (Paraglide `m.*`). The contact
   address and canonical origin are in [`src/lib/site.ts`](src/lib/site.ts).
 - **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`

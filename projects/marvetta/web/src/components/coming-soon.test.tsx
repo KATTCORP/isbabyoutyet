@@ -18,6 +18,7 @@ function renderView(locale: Locale): RenderedView {
       contactEmail="hello@marvetta.com"
       locale={locale}
       onLocaleChange={onLocaleChange}
+      waitlist={{ onSubmit: () => {}, pending: false, status: null }}
     />,
   );
   return {
@@ -39,6 +40,7 @@ describe("ComingSoonView", () => {
       m.point_studio_title(),
       m.point_payments_title(),
       m.point_offerings_title(),
+      m.waitlist_title(),
     ]);
   });
 
@@ -72,8 +74,19 @@ describe("ComingSoonView", () => {
     expect(screen.getByRole("link", { name: "hello@marvetta.com" }).getAttribute("href")).toBe(
       "mailto:hello@marvetta.com",
     );
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
     expect(screen.getByRole("contentinfo").textContent).toContain(m.footer_copyright());
+  });
+
+  it("jumps from the hero down to the start list", () => {
+    using _view = renderView("en-GB");
+
+    expect(screen.getByRole("link", { name: m.waitlist_jump() }).getAttribute("href")).toBe(
+      "#waitlist",
+    );
+    expect(screen.getByRole("region", { name: m.waitlist_title() }).getAttribute("id")).toBe(
+      "waitlist",
+    );
   });
 
   it("marks the current language and switches only to another one", () => {

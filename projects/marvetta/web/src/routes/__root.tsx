@@ -9,6 +9,7 @@ import {
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { ThemeProvider } from "next-themes";
 
+import { launchAttributes, launchFromDocument } from "@/lib/launch-state";
 import { siteUrl } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { getLocale, locales } from "@/paraglide/runtime";
@@ -26,6 +27,10 @@ export const Route = createRootRouteWithContext<{ locale: Locale }>()({
   // Synchronous, so no loader waits on it. Locale is ALS-scoped by
   // paraglideMiddleware + custom Accept-Language strategy.
   beforeLoad: () => ({ locale: getLocale() }),
+  // The launch gate's verdict for this browser, from the request middleware
+  // (`start.ts`). Only the server knows it; in the browser the loader reads
+  // back what the server rendered onto `<html>`.
+  loader: (ctx) => ({ launch: ctx.serverContext?.launch ?? launchFromDocument() }),
   component: RootComponent,
   head: (ctx) => {
     const locale = ctx.match.context.locale;
@@ -43,6 +48,8 @@ export const Route = createRootRouteWithContext<{ locale: Locale }>()({
         },
         { title: m.meta_title() },
         { content: m.meta_description(), name: "description" },
+        // Only `/` may be indexed; it overrides this (the deepest route wins).
+        { content: "noindex", name: "robots" },
         { content: m.app_name(), property: "og:site_name" },
         { content: m.meta_title(), property: "og:title" },
         { content: m.meta_description(), property: "og:description" },
@@ -65,11 +72,12 @@ export const Route = createRootRouteWithContext<{ locale: Locale }>()({
 
 function RootComponent() {
   const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const launch = Route.useLoaderData({ select: (data) => data.launch });
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <TooltipProvider>
-        <html lang={locale}>
+        <html lang={locale} {...launchAttributes(launch)}>
           <head>
             <HeadContent />
           </head>

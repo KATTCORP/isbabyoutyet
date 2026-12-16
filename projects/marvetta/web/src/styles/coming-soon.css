@@ -333,6 +333,7 @@
   color: var(--cream);
 }
 
+.site-footer,
 .dark .site-footer {
   border-top: 2px solid color-mix(in oklab, var(--cream) 20%, transparent);
 }
@@ -383,4 +384,365 @@
   100% {
     translate: 100vw -50%;
   }
+}
+
+/* ---------- The start list (waitlist) ---------- */
+
+/* Jump from the hero down to the start list. */
+.hero-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border: 3px solid var(--foreground);
+  border-radius: 0.4rem;
+  padding: 0.55rem 1rem 0.5rem;
+  background: var(--lime);
+  color: var(--ink);
+  font-family: --theme(--font-sans);
+  font-size: 1.35rem;
+  font-stretch: 62%;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 5px 5px 0 var(--track);
+  transition:
+    translate 0.15s,
+    box-shadow 0.15s;
+}
+
+.hero-jump:hover {
+  translate: -2px -2px;
+  box-shadow: 7px 7px 0 var(--track);
+}
+
+/*
+  The starting straight: dark rubber with chalk lane lines, a thick white
+  start line across the top and a pair of starting blocks.
+*/
+.start-line {
+  position: relative;
+  overflow: hidden;
+  border-top: 1.25rem solid var(--ink);
+  box-shadow: inset 0 0.5rem 0 var(--cream);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 3px),
+      rgb(255 244 232 / 0.09) calc(25% - 3px) 25%
+    ),
+    var(--ink);
+  color: var(--cream);
+}
+
+.dark .start-line {
+  border-top-color: #0b0a09;
+  box-shadow: inset 0 0.5rem 0 var(--lime);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 3px),
+      rgb(255 244 232 / 0.07) calc(25% - 3px) 25%
+    ),
+    #0b0a09;
+}
+
+/* Two starting blocks, leaning back. */
+.start-blocks {
+  display: none;
+  gap: 1.75rem;
+  margin-top: 3.5rem;
+  padding-left: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .start-blocks {
+    display: flex;
+  }
+}
+
+.start-blocks > span {
+  width: 5.5rem;
+  height: 3.2rem;
+  skew: -28deg 0;
+  border-radius: 0.3rem;
+  background: var(--lime);
+  box-shadow: 0.55rem 0.55rem 0 var(--track);
+}
+
+.start-blocks > span + span {
+  translate: 0 1.6rem;
+  background: var(--cream);
+}
+
+/* The entry form, on a race bib with four safety pins. */
+.start-card {
+  position: relative;
+  border-radius: 0.6rem;
+  padding: 1.75rem 1.4rem 1.5rem;
+  background:
+    radial-gradient(circle at 1.2rem 1.2rem, var(--ink) 0.2rem, transparent 0.25rem),
+    radial-gradient(circle at calc(100% - 1.2rem) 1.2rem, var(--ink) 0.2rem, transparent 0.25rem),
+    radial-gradient(circle at 1.2rem calc(100% - 1.2rem), var(--ink) 0.2rem, transparent 0.25rem),
+    radial-gradient(
+      circle at calc(100% - 1.2rem) calc(100% - 1.2rem),
+      var(--ink) 0.2rem,
+      transparent 0.25rem
+    ),
+    var(--cream);
+  color: var(--ink);
+  box-shadow: 10px 10px 0 var(--track);
+  outline: 3px solid var(--track);
+  outline-offset: -0.6rem;
+}
+
+@media (min-width: 40rem) {
+  .start-card {
+    padding: 2.5rem 2.4rem 2.2rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .start-card {
+    rotate: -1.2deg;
+  }
+}
+
+.start-card__form {
+  display: grid;
+  gap: 1.6rem;
+}
+
+.start-card__label {
+  font-family: --theme(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.start-lanes {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.start-lanes > legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+}
+
+@media (min-width: 40rem) {
+  .start-lanes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* A lane you pick: tartan when it's yours. */
+.start-lane {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.4rem;
+  padding: 0.7rem 0.9rem;
+  background: #ffffff;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.start-lane:hover {
+  background: color-mix(in oklab, var(--lime) 35%, #ffffff);
+}
+
+.start-lane:has(input:checked) {
+  background: var(--track);
+  color: var(--cream);
+  box-shadow: inset 0 0 0 3px var(--cream);
+}
+
+.start-lane:has(input:focus-visible) {
+  outline: 3px solid var(--sky);
+  outline-offset: 3px;
+}
+
+.start-lane__number {
+  flex-shrink: 0;
+  width: 1.6ch;
+  font-family: --theme(--font-sans);
+  font-size: 3rem;
+  font-stretch: 62%;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.9;
+}
+
+.start-card__input {
+  height: 3.1rem;
+  width: 100%;
+  border: 3px solid var(--ink);
+  border-radius: 0.4rem;
+  padding-inline: 0.85rem;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.start-card__input::placeholder {
+  color: #8a8077;
+  font-weight: 500;
+}
+
+.start-card__input:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.start-card__input[aria-invalid="true"] {
+  border-color: #b3301a;
+  background: #fff1ec;
+}
+
+.start-card__error {
+  color: #b3301a;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.start-card__banner {
+  border-radius: 0.4rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--track);
+  color: var(--cream);
+  font-weight: 700;
+}
+
+/* The go button: a lime block, pushed off its shadow when pressed. */
+.start-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.4rem;
+  padding: 0.75rem 1.4rem 0.7rem;
+  background: var(--lime);
+  color: var(--ink);
+  font-family: --theme(--font-sans);
+  font-size: 1.75rem;
+  font-stretch: 62%;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 5px 5px 0 var(--ink);
+  cursor: pointer;
+  transition:
+    translate 0.12s,
+    box-shadow 0.12s;
+}
+
+.start-button:hover {
+  translate: -2px -2px;
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.start-button:active {
+  translate: 4px 4px;
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.start-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.start-button__arrow {
+  font-style: normal;
+  transition: translate 0.15s;
+}
+
+.start-button:hover .start-button__arrow {
+  translate: 0.3rem 0;
+}
+
+.start-card__done {
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+  padding-block: 1rem;
+}
+
+/* The race official's stamp. */
+.start-stamp {
+  rotate: -5deg;
+  border: 3px solid var(--track);
+  border-radius: 0.3rem;
+  padding: 0.25rem 0.7rem;
+  color: var(--track);
+  font-family: --theme(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.start-card__again {
+  font-weight: 700;
+  text-decoration: underline 2px var(--track);
+  text-underline-offset: 4px;
+}
+
+/* ---------- Early access ---------- */
+
+/* A lane line painted down the side of the page, where there's room for it. */
+@media (min-width: 64rem) {
+  .early-access {
+    background:
+      linear-gradient(
+          90deg,
+          transparent calc(100% - 4.5rem),
+          var(--track) calc(100% - 4.5rem) calc(100% - 3.5rem),
+          transparent calc(100% - 3.5rem)
+        )
+        no-repeat,
+      var(--background);
+  }
+}
+
+.early-access__line {
+  height: 0.6rem;
+  margin: 2.5rem 0 2.25rem;
+  background: conic-gradient(var(--ink) 25%, var(--cream) 0 50%, var(--ink) 0 75%, var(--cream) 0) 0
+    0 / 0.6rem 0.6rem;
+  outline: 2px solid var(--foreground);
+}
+
+.early-access__code {
+  font-family: --theme(--font-mono);
+  font-size: 1.4rem;
+  letter-spacing: 0.2em;
+}
+
+.early-access__note {
+  border-left: 4px solid var(--track);
+  padding-left: 0.8rem;
+  font-weight: 600;
+}
+
+.early-access__lock {
+  font-family: --theme(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: underline 2px var(--track);
+  text-underline-offset: 4px;
+  text-transform: uppercase;
+  cursor: pointer;
 }

@@ -19,6 +19,13 @@
       "dependsOn": ["^build", "@isbabyoutyet/backend#deploy:vercel"],
       "cache": false
     },
+    "@marvetta/backend#deploy:vercel": {
+      "cache": false
+    },
+    "@marvetta/web#build:vercel": {
+      "dependsOn": ["^build", "@marvetta/backend#deploy:vercel"],
+      "cache": false
+    },
     "@strongbysofie/backend#deploy:vercel": {
       "cache": false
     },

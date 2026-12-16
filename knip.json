@@ -63,8 +63,13 @@
         "src/instrument.server.ts!",
         "src/server.ts!",
         "src/start.ts!",
+        "src/test/renderApp.tsx!",
+        "src/test/renderWithRouter.tsx!",
         "vite.config.ts!"
       ]
+    },
+    "projects/marvetta/backend": {
+      "entry": ["scripts/deployVercel.ts!"]
     },
     "projects/strongbysofie/web": {
       "tanstack-router": {
