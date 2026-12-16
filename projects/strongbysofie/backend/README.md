@@ -11,24 +11,25 @@ Before writing Convex code, read
 `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` (this backend
 doesn't install its own copy; `aiFiles` is off in `convex.json`).
 
-| Path                                                                                                                                 | What                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                     |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                          |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                         |
-| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                                                              |
-| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`                                    |
-| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                       | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                      |
+| Path                                                                                                                                 | What                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`convex/auth.ts`](convex/auth.ts)                                                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                  |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                             |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                       |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                      |
+| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                           |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel` |
+| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                       | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts   |
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                       | The addresses of the web app's calendar routes (`/calendar/<slug>.ics?sessions=`, `/calendar/<slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs for its emails |
-| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                   | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                 |
-| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                       | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                |
-| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                               |
-| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)         | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                            |
-| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                  |
-| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts) | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                               |
-| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                               | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                             |
-| [`scripts/`](scripts/)                                                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                                                                           |
+| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                   | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                              |
+| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                       | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)             |
+| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                            |
+| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)         | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                         |
+| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                               |
+| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts) | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer            |
+| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                               | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                          |
+| [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)               | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens         |
+| [`scripts/`](scripts/)                                                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                                        |
 
 ## Courses
 
@@ -99,6 +100,17 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   number above zero or `null`, …) is rejected with a `ConvexError`
   `{ code: "COURSE_REJECTED", problems }` (`COURSE_PROBLEMS`, now with
   `SPOTS_INVALID`), which the admin form shows as messages.
+- **Past rounds.** A course that is already over (its last class,
+  [`lastSessionDate`](src/courseRules.ts), is before today in Stockholm)
+  can only be saved as `closed`: that is how Sofie's past rounds are
+  recorded, to keep and to copy into the next one. Creating one as `open`,
+  `full` or `draft`, or an edit whose status or dates make a course that
+  is over anything but `closed`, is refused with `PAST_COURSE_NOT_CLOSED`.
+  A round that has started but not ended may stay open, and the texts of
+  a course that is over can still be edited. The seeds (`insertCourse`)
+  skip this rule. A closed course is never bookable (`COURSE_NOT_OPEN`),
+  is not on the home page, its booking page says it is finished, and its
+  calendar file still downloads.
 - **The slug.** `courses.create` with `slug: null` makes the course's
   address itself, which is what the admin form does: the Swedish title
   without accents plus the year it starts ("Mammaträning vår" starting
@@ -108,6 +120,113 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   afterwards** unless an `update` patch names one: booking links
   (`/book/<slug>`) and calendar files use it, so the admin form never sends
   it.
+
+## MCP server for AI agents
+
+Admins can let an AI agent (Claude Code, Claude Desktop, …) manage courses,
+many at once, through an [MCP](https://modelcontextprotocol.io) server at
+**`https://strongbysofie.se/api/mcp`** (every deployment has its own:
+`<site>/api/mcp`). The web app's route
+([`web/src/lib/mcp/server.ts`](../web/src/lib/mcp/server.ts)) speaks the
+protocol; this backend ([`convex/mcp.ts`](convex/mcp.ts)) checks the token
+and does the work.
+
+**Transport.** Streamable HTTP, stateless: each `POST` carries one JSON-RPC
+message and gets one JSON response (no sessions, no server-sent events;
+`GET` and `DELETE` answer `405`). It is written by hand rather than with
+the MCP SDK: five methods (`initialize`, `ping`, `tools/list`,
+`tools/call`, notifications answered `202`) don't need the SDK's Node
+transport or session store in a Vercel function. Protocol versions
+`2025-11-25`, `2025-06-18` and `2025-03-26`.
+
+**Auth: personal access tokens.** An admin makes one at `/admin/api-keys`
+("API-nycklar") with a name and a lifetime (30, 90 (default) or 365 days,
+or never), and sees it **once**. A token is `sbs_mcp_` and 256 random
+bits (base64url); the `mcpTokens` table stores only its SHA-256 hash and
+its first characters (`sbs_mcp_ab12`) to recognise it. An admin may have
+ten that work. Every request needs `Authorization: Bearer <token>`:
+
+- The web route refuses anything without a token's shape with `401`
+  before calling the backend. It never reads cookies, sends no CORS
+  header, refuses any request with an `Origin` (`403`: browsers send one,
+  agents don't), caps the body at 1 MB, and answers `Cache-Control:
+  no-store` and `X-Robots-Tag: noindex` (`robots.txt` already disallows
+  it). API keys are cut out of Sentry events.
+- The backend (`mcp.authenticate`, `mcp.callTool`,
+  `mcp.recordInvalidCall`; public functions, like `bookings.byToken`,
+  because the token is the key) takes the token, never its hash (a leaked
+  hash must not work as a key), hashes it and finds it by the
+  `by_tokenHash` index only. The token must exist, not be revoked or
+  expired, and belong to a profile that is still `isAdmin`. Otherwise:
+  `401`, the same for every reason. Revoking a token or removing admin
+  rights cuts it off on the next request. The check, the rate limit and
+  a tool's write happen in one mutation, so one transaction.
+- **Rate limit:** 120 requests a minute per token (every request counts,
+  `MCP_RATE_LIMIT`), a fixed window kept on the token's row. Over it:
+  `429` with `Retry-After`.
+- The web function holds no Convex deploy or admin key: it calls these
+  functions with an unauthenticated `ConvexHttpClient`.
+
+**Tools: courses only.** Nothing about bookings, participants, customers,
+settings or emails, and no result carries anyone's details: a course
+answers its fields, `spotsLeft` per session day, `activeBookings` (a
+count), `endDate` (its last class) and `updatedAt`, plus `adminUrl` and
+`bookingUrl` (`null` for a draft) added by the web route. Arguments are
+checked against each tool's JSON Schema (strict: unknown keys are refused,
+`slug` can't be sent); a call that doesn't fit is logged and answered with
+what to fix. Courses are checked by the same code as the admin form
+(`createCourse`, `patchCourse`, `courseRules.ts`), so rejections carry the
+same `CourseProblem` codes, each explained to the agent.
+
+| Tool                | Arguments                                               | What it does                                                                                                                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_courses`      | `when?: "all" \| "past" \| "upcoming"`                  | Every live course, drafts included, earliest start first. `past`: its last class has been                                                                                                                                                                                                                                         |
+| `get_course`        | `id`                                                    | One live course, or `COURSE_NOT_FOUND`                                                                                                                                                                                                                                                                                            |
+| `create_course`     | `course`                                                | Adds a course; the slug is made from the title and start year (numbered if taken). Status `draft` unless given, so a person reviews it first. English left out repeats the Swedish; the venue defaults to Malmö Muay Thai; new session days get ids. A past round is recorded with status `closed`                                |
+| `create_courses`    | `courses` (1–50)                                        | **All or nothing:** every course is checked first; if any is rejected, none is created and the answer is `BATCH_REJECTED` with a result per course (`rejected` with its problems, or `not_created`). So an agent that fixes one and sends the batch again never makes the others twice. Same titles in one year get `-2`, `-3`, … |
+| `update_course`     | `id`, `patch` (any of the course's fields but the slug) | Changes only the keys given; arrays are replaced whole. Also refuses dropping a session day that a booking holds (`SESSION_HAS_BOOKINGS`)                                                                                                                                                                                         |
+| `set_course_status` | `id`, `status`                                          | `draft`, `open`, `full` or `closed`; a course that is over can only be `closed`                                                                                                                                                                                                                                                   |
+| `delete_course`     | `id`                                                    | The soft delete `courses.remove` does, but a course with bookings that hold a place (booked or paid) is only deleted once it is `closed` (`COURSE_HAS_BOOKINGS`)                                                                                                                                                                  |
+
+**Audit.** Every tool call is logged in `mcpAuditLog`: the token, its
+admin, the tool, the course ids it touched or was refused for, the
+outcome (`ok`, `rejected`, `not_found`, `invalid_arguments`) and the
+problem codes; never the token or a course's contents. Requests that call
+no tool, and requests refused with `401`/`429`, aren't logged. Admins see
+their own tokens' last 30 calls at `/admin/api-keys` ("Senaste
+API-anrop"); a daily cron ([`crons.ts`](convex/crons.ts),
+`mcp.pruneAuditLog`) deletes calls older than 90 days. Preview resets
+empty the log but keep the tokens (people made them, no seed does).
+
+**Connect.** Make a key at `/admin/api-keys`, then:
+
+- **Claude Code:** `claude mcp add --transport http strongbysofie
+  https://strongbysofie.se/api/mcp --header "Authorization: Bearer
+  <token>"` (the page shows this command with the new key filled in).
+- **Claude Desktop:** custom connectors in Claude Desktop sign in with
+  OAuth, which this server doesn't offer, so connect through
+  [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) in
+  `claude_desktop_config.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "strongbysofie": {
+        "command": "npx",
+        "args": [
+          "mcp-remote",
+          "https://strongbysofie.se/api/mcp",
+          "--header",
+          "Authorization:${SBS_TOKEN}"
+        ],
+        "env": { "SBS_TOKEN": "Bearer <token>" }
+      }
+    }
+  }
+  ```
+
+On local backends and previews the page also shows how to connect, with
+that deployment's address.
 
 ## Bookings
 

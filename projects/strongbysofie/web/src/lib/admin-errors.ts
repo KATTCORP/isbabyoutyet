@@ -1,4 +1,5 @@
 import { SELLER_PROBLEMS } from "@strongbysofie/backend/src/seller";
+import type { McpTokenProblem } from "@strongbysofie/backend/src/mcpTokens";
 import type { SellerProblem } from "@strongbysofie/backend/src/seller";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
@@ -42,4 +43,18 @@ export function sellerProblems(error: Error): ReadonlyArray<SellerProblem> | nul
   }
   const parsed = sellerRejection.safeParse(error.data);
   return parsed.success ? parsed.data.problems : null;
+}
+
+const mcpTokenRejection = z.object({
+  code: z.literal("TOKEN_REJECTED"),
+  problem: z.enum(["NAME_INVALID", "TOO_MANY_TOKENS"]),
+});
+
+/** Why `mcpTokens.create` refused to make a key, or `null` for another error. */
+export function mcpTokenProblem(error: Error): McpTokenProblem | null {
+  if (!(error instanceof ConvexError)) {
+    return null;
+  }
+  const parsed = mcpTokenRejection.safeParse(error.data);
+  return parsed.success ? parsed.data.problem : null;
 }

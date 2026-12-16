@@ -10,6 +10,10 @@ import { env, internalMutation } from "./_generated/server";
 const EMPTIED_BY_RESET = {
   bookings: true,
   courses: true,
+  // The API calls name courses the reset deletes.
+  mcpAuditLog: true,
+  // People's own API keys, like their accounts: they made them, no seed does.
+  mcpTokens: false,
   // The receipt number series starts over with the demo bookings' receipts.
   receiptCounters: true,
   // The demo seller details; the bookings seed saves them again.

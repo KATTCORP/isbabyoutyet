@@ -6,6 +6,7 @@ import { z } from "zod";
 import { m } from "@/paraglide/messages";
 
 const problemMessages = {
+  PAST_COURSE_NOT_CLOSED: m.admin_problem_past_course_not_closed,
   PRICE_DUPLICATE: m.admin_problem_price_duplicate,
   PRICE_INVALID: m.admin_problem_price_invalid,
   PRICES_EMPTY: m.admin_problem_prices_empty,

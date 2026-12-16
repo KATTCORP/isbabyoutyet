@@ -11,7 +11,7 @@ function bookingId(id: string): AdminBooking["id"] {
   return id as AdminBooking["id"];
 }
 
-function courseId(id: string): BookingSummary["course"]["id"] {
+export function courseId(id: string): BookingSummary["course"]["id"] {
   // SAFETY: a Convex id is a string with a type-level brand; these never leave the tests.
   return id as BookingSummary["course"]["id"];
 }

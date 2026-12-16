@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { redactBookingTokens } from "@/lib/redact-booking-token";
+import { redactBookingTokens, redactSecrets } from "@/lib/redact-booking-token";
 
 /** The parts of a Sentry event that carry URLs. */
 type SentEvent = {
@@ -33,4 +33,18 @@ test("other addresses are left alone", () => {
   const text = "/book/mammatraning-var-2027 /admin/bookings?status=booked";
 
   expect(redactBookingTokens(text)).toBe(text);
+});
+
+test("an API key is cut out of an event, alongside a booking's token", () => {
+  const apiKey = "sbs_mcp_q7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv";
+  const sent = redactSecrets(
+    JSON.stringify({ headers: { a: apiKey }, message: `Bearer ${apiKey} at /booking/${TOKEN}` }),
+  );
+
+  expect(sent).not.toContain(apiKey.slice(8));
+  expect(sent).not.toContain(TOKEN);
+  expect(JSON.parse(sent)).toEqual({
+    headers: { a: "sbs_mcp_[token]" },
+    message: "Bearer sbs_mcp_[token] at /booking/[token]",
+  });
 });

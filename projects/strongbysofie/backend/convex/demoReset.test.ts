@@ -6,7 +6,7 @@ import { api, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents } from "./test.setup";
+import { modules, registerComponents, signedInUser } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -47,6 +47,21 @@ test("a reset keeps accounts: the demo admin still signs in and is still an admi
   });
   const admin = t.withIdentity({ subject: signedIn.user.id });
   expect(await admin.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
+});
+
+test("a reset keeps people's API keys and empties the API calls, which name deleted courses", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const made = await admin.mutation(api.mcpTokens.create, { lifetimeDays: 90, name: "Claude" });
+  await t.mutation(api.mcp.callTool, {
+    call: { tool: "list_courses", when: "all" },
+    token: made.token,
+  });
+
+  await t.mutation(internal.demoReset.resetDemoData, {});
+
+  expect(await t.run(async (ctx) => await ctx.db.query("mcpAuditLog").collect())).toEqual([]);
+  expect(await t.mutation(api.mcp.authenticate, { token: made.token })).toEqual({ status: "ok" });
 });
 
 test("a reset refuses on production and deletes nothing", async () => {

@@ -96,6 +96,15 @@ function AdminNav() {
             {m.admin_nav_settings()}
           </Link>
         </li>
+        <li>
+          <Link
+            activeProps={{ className: NAV_LINK_ACTIVE }}
+            className={NAV_LINK}
+            to="/admin/api-keys"
+          >
+            {m.admin_nav_api_keys()}
+          </Link>
+        </li>
       </ul>
     </nav>
   );
@@ -104,7 +113,7 @@ function AdminNav() {
 /**
  * The frame of every admin page: wordmark, a link back to the site, the
  * signed-in email, language and sign-out, and under them the sections
- * (overview, courses, bookings, customers, emails, settings).
+ * (overview, courses, bookings, customers, emails, settings, API keys).
  */
 export function AdminShell(props: { children: ReactNode; email: string; signOut: SignOutControl }) {
   return (
