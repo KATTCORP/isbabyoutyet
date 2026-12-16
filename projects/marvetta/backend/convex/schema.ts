@@ -21,7 +21,7 @@ import {
   paymentMethodValidator,
   sessionStatusValidator,
   testimonialValidator,
-  themeValidator,
+  storedThemeValidator,
   waitlistStatusValidator,
   weeklyRuleValidator,
 } from "./validators";
@@ -106,10 +106,9 @@ export default defineSchema({
     /** `c-` + 6 characters, made with the studio and never reused. */
     placeholderId: v.string(),
     tagline: localizedTextValidator,
-    theme: themeValidator,
+    theme: storedThemeValidator,
     timeZone: v.string(),
-  })
-    .index("by_placeholderId", ["placeholderId"]),
+  }).index("by_placeholderId", ["placeholderId"]),
 
   // Which seed a demo studio (`studios.isDemo`) is made from, and when the
   // nightly reset (`demoReset.ts`) last seeded it: everything created after

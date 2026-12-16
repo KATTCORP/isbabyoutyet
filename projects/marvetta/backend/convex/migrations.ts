@@ -11,6 +11,7 @@ import { components, internal } from "./_generated/api";
 import type { DataModel, Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
+import { currentTheme } from "../src/studioOptions";
 
 export const migrations = new Migrations<DataModel>(components.migrations);
 
@@ -37,9 +38,32 @@ export const foldStudioIsShowcase = migrations.define({
   table: "studios",
 });
 
-export const runTableMigrations = migrations.runner([internal.migrations.foldStudioIsShowcase]);
+/**
+ * Moves a studio still on a theme from before the bold themes (#535) onto
+ * the one that replaced it. Idempotent: a current key is left alone.
+ */
+export async function renameLegacyStudioThemeDoc(ctx: MutationCtx, studio: Doc<"studios">) {
+  const theme = currentTheme(studio.theme);
+  if (theme === studio.theme) {
+    return;
+  }
+  await ctx.db.patch("studios", studio._id, { theme });
+}
 
-const TABLE_MIGRATION_NAMES = ["migrations:foldStudioIsShowcase"] as const;
+export const renameLegacyStudioThemes = migrations.define({
+  migrateOne: renameLegacyStudioThemeDoc,
+  table: "studios",
+});
+
+export const runTableMigrations = migrations.runner([
+  internal.migrations.foldStudioIsShowcase,
+  internal.migrations.renameLegacyStudioThemes,
+]);
+
+const TABLE_MIGRATION_NAMES = [
+  "migrations:foldStudioIsShowcase",
+  "migrations:renameLegacyStudioThemes",
+] as const;
 
 const deploymentStatusValidator = v.object({ failed: v.array(v.string()), isDone: v.boolean() });
 
