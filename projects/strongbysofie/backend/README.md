@@ -583,8 +583,11 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
   `RESEND_API_KEY` and `PERSONAL_DATA_KEY` from the Vercel project, plus
-  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then runs
-  the three [demo data](#demo-data) seeds.
+  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then empties
+  the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
+  accounts, and never on production) and runs the three
+  [demo data](#demo-data) seeds again, so each push shows the seed its own
+  code has, not what an earlier push or a visitor left behind.
 - Every variable in [`vercelEnv.ts`](scripts/vercelEnv.ts) is required: a
   missing one fails `deploy:vercel` before anything is pushed. The one
   exception is `PERSONAL_DATA_KEY` on previews, which falls back to the

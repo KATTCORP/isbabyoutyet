@@ -19,6 +19,21 @@ From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
 on ports 3230/3231.
 
+## Live preview
+
+**https://strongbysofie-git-preview-strongbysofie-alex-katts-projects.vercel.app**
+always runs what is on `main`, with the seeded courses and the demo login
+below: the place to try things without touching the real site. The
+[`strongbysofie-live-preview`](../../.github/workflows/strongbysofie-live-preview.yml)
+workflow resets the `preview/strongbysofie` branch to `main` plus one commit
+(which writes `main`'s SHA to `web/.live-preview`, so Vercel sees a change) on
+every push to `main` that touches `projects/strongbysofie/`, and Vercel
+deploys it. Each deploy empties the demo data and seeds it again, so whatever
+was booked or edited there is gone after the next push; accounts are kept. A
+draft PR from that branch holds the link; never merge it. Run the workflow
+by hand (`gh workflow run strongbysofie-live-preview`) to redeploy without a
+Strong by Sofie change, for example after a shared package changed.
+
 ## Demo login
 
 Local and preview backends seed one admin, `test@example.com` / `password`

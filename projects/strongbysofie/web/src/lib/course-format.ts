@@ -37,11 +37,6 @@ export function weekdayPlural(weekday: Weekday) {
   return weekdayPlurals[weekday]();
 }
 
-/** "Kl. 10.00–11.00" style, from `HH:MM` strings. */
-export function sessionTime(session: CourseSession) {
-  return m.course_time({ end: session.endTime, start: session.startTime });
-}
-
 /** "19 januari 2027" / "19 January 2027". */
 export function courseStartDate(course: Pick<PublicCourse, "startDate">, locale: Locale) {
   return new Intl.DateTimeFormat(intlLocale[locale], {

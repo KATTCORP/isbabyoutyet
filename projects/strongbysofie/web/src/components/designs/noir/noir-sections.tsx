@@ -1,5 +1,4 @@
 import type { CourseVenue } from "@strongbysofie/backend/src/courses";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { MapsLink, NoirIcon, NoirLogo, NoirPhoto } from "@/components/designs/noir/noir-ui";
@@ -209,12 +208,7 @@ const words = [
  * "Mer än bara träning": Sofie in her own words on paper, her portrait in
  * the middle, and the handwritten line on blush with the five words under it.
  */
-type AboutProps = {
-  /** Says under the text that it is a draft, while Sofie hasn't approved it. */
-  readonly isDraft: boolean;
-};
-
-export function NoirAbout(props: AboutProps) {
+export function NoirAbout() {
   return (
     <section className="noir-light noir-light--paper" id="about">
       <div className="grid lg:grid-cols-[1.25fr_1fr_0.75fr]">
@@ -223,9 +217,6 @@ export function NoirAbout(props: AboutProps) {
           <h2 className="noir-head noir-h2 mt-3">{m.design_noir_about_title()}</h2>
           <p className="mt-6 font-medium">{m.about_title()}</p>
           <p className="mt-2 max-w-[34rem]">{m.about_body()}</p>
-          {props.isDraft ? (
-            <p className="noir-ash mt-3 text-[0.9375rem]">{m.about_placeholder_note()}</p>
-          ) : null}
         </div>
         <NoirPhoto
           className="aspect-[4/3] lg:aspect-auto lg:min-h-[30rem]"
@@ -404,12 +395,7 @@ export function NoirNext(props: NextProps) {
   );
 }
 
-type FooterProps = {
-  /** The design proposals link back to their gallery; the home page doesn't mention them. */
-  readonly hasDesignsLink: boolean;
-};
-
-export function NoirFooter(props: FooterProps) {
+export function NoirFooter() {
   return (
     <footer className="border-t border-(--noir-line)">
       <div
@@ -419,13 +405,6 @@ export function NoirFooter(props: FooterProps) {
         <div className="noir-ash space-y-1 text-[0.9375rem] md:text-right">
           <p>{m.footer_made_with()}</p>
           <p>{m.photos_note()}</p>
-          {props.hasDesignsLink ? (
-            <p>
-              <Link className="noir-link inline-flex min-h-11 items-center" to="/designs">
-                {m.design_noir_back()}
-              </Link>
-            </p>
-          ) : null}
         </div>
       </div>
     </footer>

@@ -35,10 +35,11 @@ const previewEnv = {
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set`, the course seed (answering that
- * `inserted` courses went in), the bookings seed (answering that `bookings`
- * went in, with the demo seller when any did) and the demo admin seed
- * (answering whether it `created` the account), and dies on anything else.
+ * A Convex CLI that accepts `env set`, the demo data reset, the course seed
+ * (answering that `inserted` courses went in), the bookings seed (answering
+ * that `bookings` went in, with the demo seller when any did) and the demo
+ * admin seed (answering whether it `created` the account), and dies on
+ * anything else.
  */
 function fakeConvex(
   seeds: { bookings: number; created: boolean; inserted: number } = {
@@ -51,6 +52,9 @@ function fakeConvex(
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set") {
       return Effect.succeed("");
+    }
+    if (command === "run demoReset:resetDemoData") {
+      return Effect.succeed(JSON.stringify({ deleted: 4 }));
     }
     if (command === "run seed:seedPlaceholderCourses") {
       return Effect.succeed(JSON.stringify({ inserted: seeds.inserted }));
@@ -103,7 +107,7 @@ describe("configureVercel", () => {
   );
 
   it.effect(
-    "preview: sets the env, then seeds courses, bookings with a seller, and the demo admin",
+    "preview: sets the env, empties the demo data, then seeds courses, bookings with a seller, and the demo admin",
     () =>
       Effect.gen(function* () {
         const convex = fakeConvex();
@@ -112,6 +116,7 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoAdmin", "{}", "--preview-name", "feat/demo"],
@@ -123,6 +128,7 @@ describe("configureVercel", () => {
           VERCEL_ENV: "preview",
         });
         const logLines = yield* TestConsole.logLines;
+        expect(logLines).toContain("Reset the demo data (4 rows removed)");
         expect(logLines).toContain("Seeded 4 placeholder courses");
         expect(logLines).toContain("Seeded 21 demo bookings");
         expect(logLines).toContain("Saved the demo seller details");

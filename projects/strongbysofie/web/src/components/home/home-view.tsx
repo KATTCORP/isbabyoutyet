@@ -65,7 +65,7 @@ function HomeWithCourses(props: HomeViewProps) {
         <NoirValues />
         <NoirCourses book="form" courses={props.courses} locale={props.locale} />
         <NoirTraining babies={m.home_babies_body()} venue={MALMO_MUAY_THAI} />
-        <NoirAbout isDraft={false} />
+        <NoirAbout />
         <NoirFaq />
         <NoirNext
           bookHref={COURSES_HREF}
@@ -73,7 +73,7 @@ function HomeWithCourses(props: HomeViewProps) {
           venue={MALMO_MUAY_THAI}
         />
       </main>
-      <NoirFooter hasDesignsLink={false} />
+      <NoirFooter />
     </div>
   );
 }
@@ -99,11 +99,11 @@ function HomeWithoutCourses() {
         <NoirWays classLink={{ cta: m.home_way_cta(), href: TRAINING_HREF }} />
         <NoirValues />
         <NoirTraining babies={m.home_babies_body()} venue={MALMO_MUAY_THAI} />
-        <NoirAbout isDraft={false} />
+        <NoirAbout />
         <NoirFaq />
         <NoirNext bookHref={MAILTO} bookStep={m.home_step_book_body()} venue={MALMO_MUAY_THAI} />
       </main>
-      <NoirFooter hasDesignsLink={false} />
+      <NoirFooter />
     </div>
   );
 }

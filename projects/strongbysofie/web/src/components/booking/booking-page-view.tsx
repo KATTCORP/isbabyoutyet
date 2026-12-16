@@ -35,7 +35,7 @@ function BookingShell(props: { children: ReactNode }) {
           {props.children}
         </div>
       </main>
-      <NoirFooter hasDesignsLink={false} />
+      <NoirFooter />
     </div>
   );
 }

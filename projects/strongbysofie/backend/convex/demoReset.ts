@@ -1,0 +1,59 @@
+import { v } from "convex/values";
+import type { TableNames } from "./_generated/dataModel";
+import { env, internalMutation } from "./_generated/server";
+
+/**
+ * Which tables a reset empties. Accounts stay: the demo admin, and anyone who
+ * signed up on a preview to try something. Every table has to be listed, so a
+ * new one can't be added without deciding.
+ */
+const EMPTIED_BY_RESET = {
+  bookings: true,
+  courses: true,
+  // The receipt number series starts over with the demo bookings' receipts.
+  receiptCounters: true,
+  // The demo seller details; the bookings seed saves them again.
+  settings: true,
+  userProfiles: false,
+} as const satisfies Record<TableNames, boolean>;
+
+function tablesToEmpty() {
+  const tables: Array<TableNames> = [];
+  for (const [table, isEmptied] of Object.entries(EMPTIED_BY_RESET)) {
+    if (isEmptied && isTableName(table)) {
+      tables.push(table);
+    }
+  }
+  return tables;
+}
+
+function isTableName(name: string): name is TableNames {
+  return name in EMPTIED_BY_RESET;
+}
+
+/**
+ * Empties the demo data so the seeds that run next start from nothing: a
+ * preview always shows the seed its own code has, not what an earlier push
+ * or a visitor left behind. `configureVercel.ts` runs it on every preview
+ * deploy, before the seeds. It refuses on production, where the rows are
+ * real.
+ */
+export const resetDemoData = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if (env.VERCEL_ENV === "production") {
+      throw new Error("Refusing to reset data on production");
+    }
+    let deleted = 0;
+    for (const table of tablesToEmpty()) {
+      // Demo-sized tables: a few courses and a few dozen bookings.
+      const rows = await ctx.db.query(table).collect();
+      for (const row of rows) {
+        await ctx.db.delete(table, row._id);
+      }
+      deleted += rows.length;
+    }
+    return { deleted };
+  },
+  returns: v.object({ deleted: v.number() }),
+});

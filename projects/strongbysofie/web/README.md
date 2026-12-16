@@ -37,9 +37,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   shared tokens in [`src/styles/app.css`](src/styles/app.css), so sign-in,
   admin and "page not found" match the home page; the fonts (Jost, Barlow
   Condensed, Mr Dafoe) are self-hosted `@fontsource` packages.
-- The design proposals Sofie chose from stay under `/designs` for
-  reference (`src/lib/designs.ts`); nothing public links to them and they
-  ask search engines to leave them out (`noindex`). Copy is in
+- Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.
 - **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
@@ -168,7 +166,7 @@ admin's edit shows without a reload.
 import { load, swr } from "@raf-query/react";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 
-export const Route = createFileRoute("/designs/zine")({
+export const Route = createFileRoute("/")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       courses: swr(publicCoursesQuery, {}),
@@ -181,12 +179,9 @@ export const Route = createFileRoute("/designs/zine")({
 function Page() {
   const locale = Route.useRouteContext({ select: (context) => context.locale });
   const courses = usePublicCourses(Route.useLoaderData().courses);
-  return <ZineView courses={courses} locale={locale} />;
+  return <HomeView courses={courses} locale={locale} />;
 }
 ```
-
-`loadPublicCourses()` still returns the placeholders synchronously for routes
-that haven't switched yet.
 
 ### Maps and calendar links
 
@@ -207,7 +202,6 @@ that haven't switched yet.
   Google "add event" link.
 - [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is a native
   `<details>` with the `.ics` link and one Google link per session day. It
-  is unstyled; each design styles it through `className`.
-  [`maps-and-calendar.test.tsx`](src/components/designs/maps-and-calendar.test.tsx)
-  checks every design links each address to Maps and each course to its
-  `.ics`.
+  is unstyled; the page styles it through `className`.
+  [`home-view.test.tsx`](src/components/home/home-view.test.tsx) checks
+  that each address links to Maps and each course to its `.ics`.

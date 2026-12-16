@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
-import { Route as DesignsRouteRouteImport } from './routes/designs/route'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -24,17 +23,6 @@ import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-passw
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
 import { Route as BookSlugRouteImport } from './routes/book/$slug'
 import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/calendar/{$slug}[.]ics'
-import { Route as DesignsIndexRouteImport } from './routes/designs/index'
-import { Route as DesignsBloomRouteImport } from './routes/designs/bloom'
-import { Route as DesignsEditorialRouteImport } from './routes/designs/editorial'
-import { Route as DesignsHejRouteImport } from './routes/designs/hej'
-import { Route as DesignsKineticRouteImport } from './routes/designs/kinetic'
-import { Route as DesignsNestRouteImport } from './routes/designs/nest'
-import { Route as DesignsNoirRouteImport } from './routes/designs/noir'
-import { Route as DesignsPosterRouteImport } from './routes/designs/poster'
-import { Route as DesignsStephRouteImport } from './routes/designs/steph'
-import { Route as DesignsWrapsRouteImport } from './routes/designs/wraps'
-import { Route as DesignsZineRouteImport } from './routes/designs/zine'
 import { Route as AdminCoursesIndexRouteImport } from './routes/admin/courses/index'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
@@ -49,11 +37,6 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRouteRoute = AdminRouteRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DesignsRouteRoute = DesignsRouteRouteImport.update({
-  id: '/designs',
-  path: '/designs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -117,61 +100,6 @@ const CalendarChar123slugChar125DoticsRoute =
     path: '/calendar/{$slug}.ics',
     getParentRoute: () => rootRouteImport,
   } as any)
-const DesignsIndexRoute = DesignsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsBloomRoute = DesignsBloomRouteImport.update({
-  id: '/bloom',
-  path: '/bloom',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsEditorialRoute = DesignsEditorialRouteImport.update({
-  id: '/editorial',
-  path: '/editorial',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsHejRoute = DesignsHejRouteImport.update({
-  id: '/hej',
-  path: '/hej',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsKineticRoute = DesignsKineticRouteImport.update({
-  id: '/kinetic',
-  path: '/kinetic',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsNestRoute = DesignsNestRouteImport.update({
-  id: '/nest',
-  path: '/nest',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsNoirRoute = DesignsNoirRouteImport.update({
-  id: '/noir',
-  path: '/noir',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsPosterRoute = DesignsPosterRouteImport.update({
-  id: '/poster',
-  path: '/poster',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsStephRoute = DesignsStephRouteImport.update({
-  id: '/steph',
-  path: '/steph',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsWrapsRoute = DesignsWrapsRouteImport.update({
-  id: '/wraps',
-  path: '/wraps',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
-const DesignsZineRoute = DesignsZineRouteImport.update({
-  id: '/zine',
-  path: '/zine',
-  getParentRoute: () => DesignsRouteRoute,
-} as any)
 const AdminCoursesIndexRoute = AdminCoursesIndexRouteImport.update({
   id: '/courses/',
   path: '/courses/',
@@ -202,7 +130,6 @@ const AdminCoursesCourseIdBookingsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
-  '/designs': typeof DesignsRouteRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/bookings': typeof AdminBookingsRoute
@@ -214,18 +141,7 @@ export interface FileRoutesByFullPath {
   '/auth/signup': typeof AuthSignupRoute
   '/book/$slug': typeof BookSlugRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
-  '/designs/bloom': typeof DesignsBloomRoute
-  '/designs/editorial': typeof DesignsEditorialRoute
-  '/designs/hej': typeof DesignsHejRoute
-  '/designs/kinetic': typeof DesignsKineticRoute
-  '/designs/nest': typeof DesignsNestRoute
-  '/designs/noir': typeof DesignsNoirRoute
-  '/designs/poster': typeof DesignsPosterRoute
-  '/designs/steph': typeof DesignsStephRoute
-  '/designs/wraps': typeof DesignsWrapsRoute
-  '/designs/zine': typeof DesignsZineRoute
   '/admin/': typeof AdminIndexRoute
-  '/designs/': typeof DesignsIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -245,18 +161,7 @@ export interface FileRoutesByTo {
   '/auth/signup': typeof AuthSignupRoute
   '/book/$slug': typeof BookSlugRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
-  '/designs/bloom': typeof DesignsBloomRoute
-  '/designs/editorial': typeof DesignsEditorialRoute
-  '/designs/hej': typeof DesignsHejRoute
-  '/designs/kinetic': typeof DesignsKineticRoute
-  '/designs/nest': typeof DesignsNestRoute
-  '/designs/noir': typeof DesignsNoirRoute
-  '/designs/poster': typeof DesignsPosterRoute
-  '/designs/steph': typeof DesignsStephRoute
-  '/designs/wraps': typeof DesignsWrapsRoute
-  '/designs/zine': typeof DesignsZineRoute
   '/admin': typeof AdminIndexRoute
-  '/designs': typeof DesignsIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -267,7 +172,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
-  '/designs': typeof DesignsRouteRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/bookings': typeof AdminBookingsRoute
@@ -279,18 +183,7 @@ export interface FileRoutesById {
   '/auth/signup': typeof AuthSignupRoute
   '/book/$slug': typeof BookSlugRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
-  '/designs/bloom': typeof DesignsBloomRoute
-  '/designs/editorial': typeof DesignsEditorialRoute
-  '/designs/hej': typeof DesignsHejRoute
-  '/designs/kinetic': typeof DesignsKineticRoute
-  '/designs/nest': typeof DesignsNestRoute
-  '/designs/noir': typeof DesignsNoirRoute
-  '/designs/poster': typeof DesignsPosterRoute
-  '/designs/steph': typeof DesignsStephRoute
-  '/designs/wraps': typeof DesignsWrapsRoute
-  '/designs/zine': typeof DesignsZineRoute
   '/admin/': typeof AdminIndexRoute
-  '/designs/': typeof DesignsIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -302,7 +195,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
-    | '/designs'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/admin/bookings'
@@ -314,18 +206,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/book/$slug'
     | '/calendar/{$slug}.ics'
-    | '/designs/bloom'
-    | '/designs/editorial'
-    | '/designs/hej'
-    | '/designs/kinetic'
-    | '/designs/nest'
-    | '/designs/noir'
-    | '/designs/poster'
-    | '/designs/steph'
-    | '/designs/wraps'
-    | '/designs/zine'
     | '/admin/'
-    | '/designs/'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/api/auth/$'
@@ -345,18 +226,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/book/$slug'
     | '/calendar/{$slug}.ics'
-    | '/designs/bloom'
-    | '/designs/editorial'
-    | '/designs/hej'
-    | '/designs/kinetic'
-    | '/designs/nest'
-    | '/designs/noir'
-    | '/designs/poster'
-    | '/designs/steph'
-    | '/designs/wraps'
-    | '/designs/zine'
     | '/admin'
-    | '/designs'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/api/auth/$'
@@ -366,7 +236,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
-    | '/designs'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/admin/bookings'
@@ -378,18 +247,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/book/$slug'
     | '/calendar/{$slug}.ics'
-    | '/designs/bloom'
-    | '/designs/editorial'
-    | '/designs/hej'
-    | '/designs/kinetic'
-    | '/designs/nest'
-    | '/designs/noir'
-    | '/designs/poster'
-    | '/designs/steph'
-    | '/designs/wraps'
-    | '/designs/zine'
     | '/admin/'
-    | '/designs/'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/api/auth/$'
@@ -400,7 +258,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
-  DesignsRouteRoute: typeof DesignsRouteRouteWithChildren
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
@@ -426,13 +283,6 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/designs': {
-      id: '/designs'
-      path: '/designs'
-      fullPath: '/designs'
-      preLoaderRoute: typeof DesignsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -519,83 +369,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendarChar123slugChar125DoticsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/designs/': {
-      id: '/designs/'
-      path: '/'
-      fullPath: '/designs/'
-      preLoaderRoute: typeof DesignsIndexRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/bloom': {
-      id: '/designs/bloom'
-      path: '/bloom'
-      fullPath: '/designs/bloom'
-      preLoaderRoute: typeof DesignsBloomRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/editorial': {
-      id: '/designs/editorial'
-      path: '/editorial'
-      fullPath: '/designs/editorial'
-      preLoaderRoute: typeof DesignsEditorialRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/hej': {
-      id: '/designs/hej'
-      path: '/hej'
-      fullPath: '/designs/hej'
-      preLoaderRoute: typeof DesignsHejRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/kinetic': {
-      id: '/designs/kinetic'
-      path: '/kinetic'
-      fullPath: '/designs/kinetic'
-      preLoaderRoute: typeof DesignsKineticRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/nest': {
-      id: '/designs/nest'
-      path: '/nest'
-      fullPath: '/designs/nest'
-      preLoaderRoute: typeof DesignsNestRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/noir': {
-      id: '/designs/noir'
-      path: '/noir'
-      fullPath: '/designs/noir'
-      preLoaderRoute: typeof DesignsNoirRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/poster': {
-      id: '/designs/poster'
-      path: '/poster'
-      fullPath: '/designs/poster'
-      preLoaderRoute: typeof DesignsPosterRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/steph': {
-      id: '/designs/steph'
-      path: '/steph'
-      fullPath: '/designs/steph'
-      preLoaderRoute: typeof DesignsStephRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/wraps': {
-      id: '/designs/wraps'
-      path: '/wraps'
-      fullPath: '/designs/wraps'
-      preLoaderRoute: typeof DesignsWrapsRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
-    '/designs/zine': {
-      id: '/designs/zine'
-      path: '/zine'
-      fullPath: '/designs/zine'
-      preLoaderRoute: typeof DesignsZineRouteImport
-      parentRoute: typeof DesignsRouteRoute
-    }
     '/admin/courses/': {
       id: '/admin/courses/'
       path: '/courses'
@@ -660,42 +433,9 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
   AdminRouteRouteChildren,
 )
 
-interface DesignsRouteRouteChildren {
-  DesignsBloomRoute: typeof DesignsBloomRoute
-  DesignsEditorialRoute: typeof DesignsEditorialRoute
-  DesignsHejRoute: typeof DesignsHejRoute
-  DesignsKineticRoute: typeof DesignsKineticRoute
-  DesignsNestRoute: typeof DesignsNestRoute
-  DesignsNoirRoute: typeof DesignsNoirRoute
-  DesignsPosterRoute: typeof DesignsPosterRoute
-  DesignsStephRoute: typeof DesignsStephRoute
-  DesignsWrapsRoute: typeof DesignsWrapsRoute
-  DesignsZineRoute: typeof DesignsZineRoute
-  DesignsIndexRoute: typeof DesignsIndexRoute
-}
-
-const DesignsRouteRouteChildren: DesignsRouteRouteChildren = {
-  DesignsBloomRoute: DesignsBloomRoute,
-  DesignsEditorialRoute: DesignsEditorialRoute,
-  DesignsHejRoute: DesignsHejRoute,
-  DesignsKineticRoute: DesignsKineticRoute,
-  DesignsNestRoute: DesignsNestRoute,
-  DesignsNoirRoute: DesignsNoirRoute,
-  DesignsPosterRoute: DesignsPosterRoute,
-  DesignsStephRoute: DesignsStephRoute,
-  DesignsWrapsRoute: DesignsWrapsRoute,
-  DesignsZineRoute: DesignsZineRoute,
-  DesignsIndexRoute: DesignsIndexRoute,
-}
-
-const DesignsRouteRouteWithChildren = DesignsRouteRoute._addFileChildren(
-  DesignsRouteRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRouteRoute: AdminRouteRouteWithChildren,
-  DesignsRouteRoute: DesignsRouteRouteWithChildren,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
