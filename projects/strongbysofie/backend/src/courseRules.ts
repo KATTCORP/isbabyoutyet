@@ -2,6 +2,7 @@
  * What makes a course valid, shared by the Convex mutations (which enforce
  * it) and the admin form (which checks it before saving).
  */
+import { firstSessionDate } from "./courses";
 import type {
   CourseKind,
   CourseSession,
@@ -80,6 +81,7 @@ export function isIsoDate(value: string) {
 
 /** Why a course can't be saved. The admin form shows each as a message. */
 export const COURSE_PROBLEMS = [
+  "PAST_COURSE_NOT_CLOSED",
   "PRICE_DUPLICATE",
   "PRICE_INVALID",
   "PRICES_EMPTY",
@@ -160,4 +162,54 @@ export function courseProblems(course: CourseFields): ReadonlyArray<CourseProble
     problems.add("PRICE_DUPLICATE");
   }
   return [...problems];
+}
+
+/** What says when a course meets: its start, its length and its days. */
+export type CourseDates = Pick<CourseFields, "sessions" | "startDate" | "weeks">;
+
+/**
+ * The date (`YYYY-MM-DD`) of a course's last class: the latest of its
+ * session days in its last week. `null` while the start date isn't a date,
+ * the length isn't a whole number of weeks or it has no session day.
+ */
+export function lastSessionDate(course: CourseDates) {
+  if (!isIsoDate(course.startDate) || !isPositiveInteger(course.weeks)) {
+    return null;
+  }
+  const firsts = course.sessions.map((session) =>
+    firstSessionDate({ startDate: course.startDate, weekday: session.weekday }),
+  );
+  const latestFirst = firsts.toSorted().at(-1);
+  if (latestFirst === undefined) {
+    return null;
+  }
+  const last = new Date(`${latestFirst}T00:00:00Z`);
+  last.setUTCDate(last.getUTCDate() + (course.weeks - 1) * 7);
+  return last.toISOString().slice(0, 10);
+}
+
+/** A course and the day it is in Stockholm (`stockholmDate`), to tell whether it is over. */
+export type PastCourseInput = {
+  readonly course: CourseDates & Pick<CourseFields, "status">;
+  /** `YYYY-MM-DD`. */
+  readonly today: string;
+};
+
+/** Whether the course's last class was before `today`: a round that is over. */
+export function hasEnded(input: Pick<PastCourseInput, "today"> & { course: CourseDates }) {
+  const last = lastSessionDate(input.course);
+  return last !== null && last < input.today;
+}
+
+/**
+ * A course that is already over may only be saved as `closed`: a record of
+ * a past round (to keep, and to copy into the next one). Open, full or
+ * draft, it would be a past course someone could try to book or publish.
+ * A round that has started but not ended may stay open. Checked when a
+ * course is created, and when an edit changes its status or dates
+ * (`courses.ts`), never by `courseProblems`, so seeds and old rows are
+ * untouched.
+ */
+export function pastCourseProblems(input: PastCourseInput): ReadonlyArray<CourseProblem> {
+  return input.course.status !== "closed" && hasEnded(input) ? ["PAST_COURSE_NOT_CLOSED"] : [];
 }

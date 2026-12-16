@@ -1,8 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { PublicCourseStatus } from "../src/courses";
-import { courseProblems, courseSlug } from "../src/courseRules";
+import { courseProblems, courseSlug, pastCourseProblems } from "../src/courseRules";
 import type { CourseFields, CourseProblem, CourseStatus } from "../src/courseRules";
+import { stockholmDate } from "../src/timeZone";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -11,6 +12,7 @@ import { sessionsWithSpotsLeft, spotsPerSession, spotsTakenBySession } from "./c
 import {
   courseFieldsValidator,
   courseKindValidator,
+  coursePatchValidator,
   coursePriceValidator,
   courseSessionValidator,
   courseStatusValidator,
@@ -167,18 +169,34 @@ async function slugTaken(
   return matches.some((course) => course.deletedAt === null && course._id !== opts.except);
 }
 
-/** Throws a {@link CourseRejection} unless `fields` can be saved. */
-async function assertSavable(
-  ctx: Pick<MutationCtx, "db">,
+/**
+ * Every reason `fields` can't be saved: the rules in `courseRules.ts` and
+ * a slug no other live course (but `except`) uses. Empty when it can.
+ */
+async function saveProblems(
+  ctx: Pick<QueryCtx, "db">,
   opts: { except: Id<"courses"> | null; fields: CourseFields },
 ) {
   const problems = [...courseProblems(opts.fields)];
   if (await slugTaken(ctx, { except: opts.except, slug: opts.fields.slug })) {
     problems.push("SLUG_TAKEN");
   }
+  return problems;
+}
+
+function rejectCourse(problems: Array<CourseProblem>) {
+  const rejection: CourseRejection = { code: "COURSE_REJECTED", problems };
+  throw new ConvexError(rejection);
+}
+
+/** Throws a {@link CourseRejection} unless `fields` can be saved. */
+async function assertSavable(
+  ctx: Pick<MutationCtx, "db">,
+  opts: { except: Id<"courses"> | null; fields: CourseFields },
+) {
+  const problems = await saveProblems(ctx, opts);
   if (problems.length > 0) {
-    const rejection: CourseRejection = { code: "COURSE_REJECTED", problems };
-    throw new ConvexError(rejection);
+    rejectCourse(problems);
   }
 }
 
@@ -186,6 +204,35 @@ async function assertSavable(
 export async function insertCourse(ctx: MutationCtx, fields: Infer<typeof courseFieldsValidator>) {
   await assertSavable(ctx, { except: null, fields });
   return await ctx.db.insert("courses", { ...fields, deletedAt: null, updatedAt: Date.now() });
+}
+
+/** The day it is in Stockholm, which decides whether a course is over. */
+function today() {
+  return stockholmDate(Date.now());
+}
+
+/** What `courses.create` takes: every field, and `slug: null` to have one made. */
+export const newCourseValidator = courseFieldsValidator
+  .omit("slug")
+  .extend({ slug: v.union(v.string(), v.null()) });
+
+export type NewCourse = Infer<typeof newCourseValidator>;
+
+/**
+ * Every reason `course` can't be created: the course rules, a course that
+ * is already over but isn't `closed` (`pastCourseProblems`), and for a
+ * given slug that it is free. A slug that is made (`slug: null`) is always
+ * valid and free. Empty when it can be created.
+ */
+export async function newCourseProblems(ctx: Pick<QueryCtx, "db">, course: NewCourse) {
+  const past = pastCourseProblems({ course, today: today() });
+  if (course.slug === null) {
+    return [...past, ...courseProblems({ ...course, slug: courseSlug(course) })];
+  }
+  return [
+    ...past,
+    ...(await saveProblems(ctx, { except: null, fields: { ...course, slug: course.slug } })),
+  ];
 }
 
 /** The most numbered addresses tried for one title before giving up (`…-2` to `…-50`). */
@@ -209,18 +256,30 @@ async function freeSlug(ctx: Pick<QueryCtx, "db">, base: string) {
 }
 
 /**
+ * Adds a course once {@link newCourseProblems} finds nothing, making its
+ * slug when it has none: what `courses.create` and the MCP server's
+ * `create_course` do. Throws a {@link CourseRejection} otherwise.
+ */
+export async function createCourse(ctx: MutationCtx, course: NewCourse) {
+  const problems = await newCourseProblems(ctx, course);
+  if (problems.length > 0) {
+    rejectCourse(problems);
+  }
+  const slug = course.slug ?? (await freeSlug(ctx, courseSlug(course)));
+  return await insertCourse(ctx, { ...course, slug });
+}
+
+/**
  * Admins: add a course. `slug: null` makes its address from the Swedish
  * title and the year it starts (`courseSlug`), numbered if a live course
  * already has that one; a string is used as it is, if it is valid and free.
+ * A course that is already over must be `closed` (`PAST_COURSE_NOT_CLOSED`).
  */
 export const create = mutation({
-  args: {
-    course: courseFieldsValidator.omit("slug").extend({ slug: v.union(v.string(), v.null()) }),
-  },
+  args: { course: newCourseValidator },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    const slug = args.course.slug ?? (await freeSlug(ctx, courseSlug(args.course)));
-    return await insertCourse(ctx, { ...args.course, slug });
+    return await createCourse(ctx, args.course);
   },
   returns: v.id("courses"),
 });
@@ -231,6 +290,73 @@ async function requireLiveCourse(ctx: Pick<MutationCtx, "db">, id: Id<"courses">
     throw new ConvexError({ code: "COURSE_NOT_FOUND" });
   }
   return course;
+}
+
+/** Some of a course's fields; an omitted key stays as it is. */
+export type CoursePatch = Infer<typeof coursePatchValidator>;
+
+/** The patch's keys that say when a course meets or whether it is over. */
+const TIMING_KEYS = ["sessions", "startDate", "status", "weeks"] as const;
+
+/** The course `patch` makes of `course`. */
+function patchedFields(opts: { course: Doc<"courses">; patch: CoursePatch }): CourseFields {
+  const current = opts.course;
+  const patch = opts.patch;
+  return {
+    kind: patch.kind ?? current.kind,
+    prices: patch.prices ?? current.prices,
+    sessions: patch.sessions ?? current.sessions,
+    slug: patch.slug ?? current.slug,
+    // `null` in the patch removes the limit; only a missing key keeps it.
+    spotsPerSession:
+      patch.spotsPerSession === undefined ? spotsPerSession(current) : patch.spotsPerSession,
+    startDate: patch.startDate ?? current.startDate,
+    status: patch.status ?? current.status,
+    summary: patch.summary ?? current.summary,
+    title: patch.title ?? current.title,
+    venue: patch.venue ?? current.venue,
+    weeks: patch.weeks ?? current.weeks,
+  };
+}
+
+/**
+ * Every reason `patch` can't be saved onto `course`: the course rules and
+ * slug on the result, and, when the patch changes the status or the
+ * dates, a result that is over but isn't `closed`. Editing only the texts
+ * of a course that is over is fine.
+ */
+export async function coursePatchProblems(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { course: Doc<"courses">; patch: CoursePatch },
+) {
+  const next = patchedFields(opts);
+  const timing = TIMING_KEYS.some((key) => opts.patch[key] !== undefined);
+  return [
+    ...(timing ? pastCourseProblems({ course: next, today: today() }) : []),
+    ...(await saveProblems(ctx, { except: opts.course._id, fields: next })),
+  ];
+}
+
+/**
+ * Saves `patch` onto `course` once {@link coursePatchProblems} finds
+ * nothing: what `courses.update` and the MCP server's `update_course` do.
+ * Throws a {@link CourseRejection} otherwise.
+ */
+export async function patchCourse(
+  ctx: MutationCtx,
+  opts: { course: Doc<"courses">; patch: CoursePatch },
+) {
+  const problems = await coursePatchProblems(ctx, opts);
+  if (problems.length > 0) {
+    rejectCourse(problems);
+  }
+  await ctx.db.patch("courses", opts.course._id, { ...opts.patch, updatedAt: Date.now() });
+}
+
+/** Removes a course from every list; the row stays (bookings point at it). */
+export async function removeCourse(ctx: MutationCtx, id: Id<"courses">) {
+  const now = Date.now();
+  await ctx.db.patch("courses", id, { deletedAt: now, updatedAt: now });
 }
 
 /** Admins: change some of a course's fields; an omitted key stays as it is. */
@@ -253,26 +379,8 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    const current = await requireLiveCourse(ctx, args.id);
-    const next: CourseFields = {
-      kind: args.patch.kind ?? current.kind,
-      prices: args.patch.prices ?? current.prices,
-      sessions: args.patch.sessions ?? current.sessions,
-      slug: args.patch.slug ?? current.slug,
-      // `null` in the patch removes the limit; only a missing key keeps it.
-      spotsPerSession:
-        args.patch.spotsPerSession === undefined
-          ? spotsPerSession(current)
-          : args.patch.spotsPerSession,
-      startDate: args.patch.startDate ?? current.startDate,
-      status: args.patch.status ?? current.status,
-      summary: args.patch.summary ?? current.summary,
-      title: args.patch.title ?? current.title,
-      venue: args.patch.venue ?? current.venue,
-      weeks: args.patch.weeks ?? current.weeks,
-    };
-    await assertSavable(ctx, { except: args.id, fields: next });
-    await ctx.db.patch("courses", args.id, { ...args.patch, updatedAt: Date.now() });
+    const course = await requireLiveCourse(ctx, args.id);
+    await patchCourse(ctx, { course, patch: args.patch });
     return null;
   },
   returns: v.null(),
@@ -284,8 +392,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     await requireLiveCourse(ctx, args.id);
-    const now = Date.now();
-    await ctx.db.patch("courses", args.id, { deletedAt: now, updatedAt: now });
+    await removeCourse(ctx, args.id);
     return null;
   },
   returns: v.null(),

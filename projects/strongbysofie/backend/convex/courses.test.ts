@@ -333,3 +333,38 @@ test("the seed leaves a table alone once Sofie has entered courses, even deleted
   expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({ inserted: 0 });
   expect(await t.query(api.courses.listPublic, {})).toEqual([]);
 });
+
+test("a course that is already over can be added as closed, a record of a past round, but not as open", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const past = fields({ slug: "tjejtraning-host-2020", startDate: "2020-09-02" });
+
+  expect(
+    await rejectionOf(admin.mutation(api.courses.create, { course: { ...past, status: "open" } })),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["PAST_COURSE_NOT_CLOSED"] });
+  const id = await admin.mutation(api.courses.create, {
+    course: { ...past, slug: null, status: "closed" },
+  });
+
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({
+    slug: "tjejtraning-2020",
+    status: "closed",
+  });
+  // Its texts can still be edited; its status can't go back to open.
+  await admin.mutation(api.courses.update, { id, patch: { title: { en: "Old", sv: "Gammal" } } });
+  expect(
+    await rejectionOf(admin.mutation(api.courses.update, { id, patch: { status: "open" } })),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["PAST_COURSE_NOT_CLOSED"] });
+});
+
+test("moving an open course's dates into the past is refused", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+
+  expect(
+    await rejectionOf(
+      admin.mutation(api.courses.update, { id, patch: { startDate: "2020-09-02" } }),
+    ),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["PAST_COURSE_NOT_CLOSED"] });
+});

@@ -5,7 +5,7 @@
  * `paid`, and gives them back when it is cancelled.
  */
 import type { CourseSession, PublicCourseSession } from "../src/courses";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 
 /** More bookings than one course will ever have; reads of a course's bookings stop here. */
@@ -19,25 +19,37 @@ export function spotsPerSession(course: Pick<Doc<"courses">, "spotsPerSession">)
   return course.spotsPerSession ?? null;
 }
 
+/** A course's bookings that hold places: `booked` and `paid`. */
+export async function spotHoldingBookings(ctx: Pick<QueryCtx, "db">, courseId: Id<"courses">) {
+  const held: Array<Doc<"bookings">> = [];
+  for (const status of SPOT_HOLDING_STATUSES) {
+    const bookings = await ctx.db
+      .query("bookings")
+      .withIndex("by_courseId_and_status", (q) => q.eq("courseId", courseId).eq("status", status))
+      .take(MAX_COURSE_BOOKINGS);
+    held.push(...bookings);
+  }
+  return held;
+}
+
+/** How many of `bookings` hold a place on each session day, by session id. */
+export function takenBySession(bookings: ReadonlyArray<Pick<Doc<"bookings">, "sessionIds">>) {
+  const taken = new Map<string, number>();
+  for (const sessionId of bookings.flatMap((booking) => booking.sessionIds)) {
+    taken.set(sessionId, (taken.get(sessionId) ?? 0) + 1);
+  }
+  return taken;
+}
+
 /**
  * How many places are taken on each session day of `course`, by session id.
  * Empty, without reading any booking, for a course with no limit.
  */
 export async function spotsTakenBySession(ctx: Pick<QueryCtx, "db">, course: Doc<"courses">) {
-  const taken = new Map<string, number>();
   if (spotsPerSession(course) === null) {
-    return taken;
+    return new Map<string, number>();
   }
-  for (const status of SPOT_HOLDING_STATUSES) {
-    const bookings = await ctx.db
-      .query("bookings")
-      .withIndex("by_courseId_and_status", (q) => q.eq("courseId", course._id).eq("status", status))
-      .take(MAX_COURSE_BOOKINGS);
-    for (const sessionId of bookings.flatMap((booking) => booking.sessionIds)) {
-      taken.set(sessionId, (taken.get(sessionId) ?? 0) + 1);
-    }
-  }
-  return taken;
+  return takenBySession(await spotHoldingBookings(ctx, course._id));
 }
 
 /** A course's sessions and limit, and the places taken on each (`spotsTakenBySession`). */
