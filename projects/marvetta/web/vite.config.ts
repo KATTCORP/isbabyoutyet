@@ -111,7 +111,12 @@ const config = defineConfig({
     patchLeakedReactRequire(),
     tailwindcss(),
     // Server entry is the default `src/server.ts` (paraglideMiddleware + Accept-Language).
-    tanstackStart(),
+    tanstackStart({
+      router: {
+        // Tests sit beside the routes they cover.
+        routeFileIgnorePattern: String.raw`\.test\.tsx?$`,
+      },
+    }),
     viteReact(),
     // Lowers client syntax to the browser floor and serves core-js to older browsers.
     legacyPolyfills(),

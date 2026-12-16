@@ -25,4 +25,10 @@ describe("mapAcceptLanguage", () => {
     expect(mapAcceptLanguage("fr")).toBeNull();
     expect(mapAcceptLanguage(null)).toBeNull();
   });
+
+  it("ignores malformed q-values and other parameters, and empty tags", () => {
+    expect(mapAcceptLanguage("sv;q=high,en;q=0.5")).toBe("sv");
+    expect(mapAcceptLanguage("en;level=1;q,sv;q=0.1")).toBe("en-GB");
+    expect(mapAcceptLanguage(";q=1, ,sv")).toBe("sv");
+  });
 });

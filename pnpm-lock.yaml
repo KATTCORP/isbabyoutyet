@@ -24,9 +24,30 @@ catalogs:
     '@effect/vitest':
       specifier: ^4.0.1
       version: 4.0.1
+    '@fontsource-variable/archivo':
+      specifier: ^5.3.1
+      version: 5.3.1
+    '@fontsource-variable/fraunces':
+      specifier: ^5.3.2
+      version: 5.3.2
+    '@fontsource-variable/instrument-sans':
+      specifier: ^5.3.1
+      version: 5.3.1
+    '@fontsource-variable/jetbrains-mono':
+      specifier: ^5.3.1
+      version: 5.3.1
+    '@fontsource-variable/manrope':
+      specifier: ^5.3.2
+      version: 5.3.2
     '@fontsource-variable/nunito':
       specifier: ^5.3.0
       version: 5.3.0
+    '@fontsource-variable/space-grotesk':
+      specifier: ^5.3.1
+      version: 5.3.1
+    '@fontsource/anton':
+      specifier: ^5.3.1
+      version: 5.3.1
     '@hookform/resolvers':
       specifier: ^5.9.1
       version: 5.9.1
@@ -982,14 +1003,168 @@ importers:
         specifier: 'catalog:'
         version: 6.2.3
 
+  projects/marvetta/backend:
+    dependencies:
+      '@convex-dev/better-auth':
+        specifier: 'catalog:'
+        version: 0.12.5(@standard-schema/spec@1.1.0)(better-auth@1.6.30(@opentelemetry/api@1.10.0)(@tanstack/react-start@1.168.60(crossws@0.4.17(srvx@1.0.10))(esbuild@0.28.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rolldown@1.2.12)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(next@16.3.8(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(solid-js@1.9.15)(vitest@5.0.3))(convex@1.46.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+      '@convex-dev/migrations':
+        specifier: 'catalog:'
+        version: 0.3.6(convex-helpers@0.1.126(@standard-schema/spec@1.1.0)(convex@1.46.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)(zod@4.6.5))(convex@1.46.0(react@19.3.0))
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.0.1(effect@4.0.1)(redis@6.3.0(@opentelemetry/api@1.10.0))
+      '@workspace/convex-cli':
+        specifier: workspace:*
+        version: link:../../../packages/convex-cli
+      '@workspace/runtime':
+        specifier: workspace:*
+        version: link:../../../packages/runtime
+      better-auth:
+        specifier: 'catalog:'
+        version: 1.6.30(@opentelemetry/api@1.10.0)(@tanstack/react-start@1.168.60(crossws@0.4.17(srvx@1.0.10))(esbuild@0.28.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rolldown@1.2.12)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(next@16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(solid-js@1.9.15)(vitest@5.0.3)
+      convex:
+        specifier: 'catalog:'
+        version: 1.46.0(react@19.3.0)
+      convex-helpers:
+        specifier: 'catalog:'
+        version: 0.1.126(@standard-schema/spec@1.1.0)(convex@1.46.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)(zod@4.6.5)
+      effect:
+        specifier: 'catalog:'
+        version: 4.0.1
+    devDependencies:
+      '@edge-runtime/vm':
+        specifier: 'catalog:'
+        version: 5.0.0
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.0.1(effect@4.0.1)(vitest@5.0.3)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
+      '@workspace/tsconfig':
+        specifier: workspace:*
+        version: link:../../../tooling/typescript
+      convex-test:
+        specifier: 'catalog:'
+        version: 0.0.60(convex@1.46.0(react@19.3.0))
+      dotenv:
+        specifier: 'catalog:'
+        version: 16.6.1
+      npm-run-all:
+        specifier: 'catalog:'
+        version: 4.1.5
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.72.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.87.0(oxlint-tsgolint@7.0.2003)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2003
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.3(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(@vitest/browser-playwright@5.0.3)(@vitest/coverage-v8@5.0.3)(@vitest/ui@5.0.3)(jsdom@30.1.2(@noble/hashes@2.3.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+
   projects/marvetta/web:
     dependencies:
+      '@convex-dev/better-auth':
+        specifier: 'catalog:'
+        version: 0.12.5(@standard-schema/spec@1.1.0)(better-auth@1.6.30(@opentelemetry/api@1.10.0)(@tanstack/react-start@1.168.60(crossws@0.4.17(srvx@1.0.10))(esbuild@0.28.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rolldown@1.2.12)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(next@16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(solid-js@1.9.15)(vitest@5.0.3))(convex@1.46.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+      '@fontsource-variable/archivo':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/big-shoulders-display':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/big-shoulders-stencil-display':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/caveat':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/fraunces':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@fontsource-variable/instrument-sans':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/manrope':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@fontsource-variable/nunito':
+        specifier: 'catalog:'
+        version: 5.3.0
       '@fontsource-variable/source-sans-3':
         specifier: ^5.2.9
         version: 5.3.0
       '@fontsource-variable/source-serif-4':
         specifier: ^5.2.9
         version: 5.3.0
+      '@fontsource-variable/space-grotesk':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource/alfa-slab-one':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/anton':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource/barlow':
+        specifier: ^5.3.0
+        version: 5.3.1
+      '@fontsource/barlow-condensed':
+        specifier: ^5.3.0
+        version: 5.3.1
+      '@fontsource/cabin-sketch':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/limelight':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/permanent-marker':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/space-mono':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/young-serif':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@hookform/resolvers':
+        specifier: 'catalog:'
+        version: 5.9.1(@sinclair/typebox@0.31.30)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(effect@4.0.1)(react-hook-form@7.89.0(@types/react@19.3.0)(react@19.3.0))(valibot@1.5.0(typescript@7.0.2))(zod@4.6.5)
+      '@marvetta/backend':
+        specifier: workspace:*
+        version: link:../backend
+      '@raf-query/react':
+        specifier: 'catalog:'
+        version: 0.16.0(@tanstack/react-router@1.170.41(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+      '@sentry/tanstackstart-react':
+        specifier: 'catalog:'
+        version: 11.11.0(react@19.3.0)
+      '@tanstack/history':
+        specifier: 'catalog:'
+        version: 1.162.4
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.170.41(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -999,12 +1174,30 @@ importers:
       '@workspace/browser-support':
         specifier: workspace:*
         version: link:../../../packages/browser-support
+      '@workspace/convex-query':
+        specifier: workspace:*
+        version: link:../../../packages/convex-query
+      '@workspace/form-guard':
+        specifier: workspace:*
+        version: link:../../../packages/form-guard
       '@workspace/sentry':
         specifier: workspace:*
         version: link:../../../packages/sentry
       '@workspace/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
+      better-auth:
+        specifier: 'catalog:'
+        version: 1.6.30(@opentelemetry/api@1.10.0)(@tanstack/react-start@1.168.60(crossws@0.4.17(srvx@1.0.10))(esbuild@0.28.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rolldown@1.2.12)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(next@16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(solid-js@1.9.15)(vitest@5.0.3)
+      cn:
+        specifier: 'catalog:'
+        version: 0.4.0
+      convex:
+        specifier: 'catalog:'
+        version: 1.46.0(react@19.3.0)
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.52.0(@types/react@19.3.0)(react@19.3.0)
       next-themes:
         specifier: 'catalog:'
         version: 0.4.6(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1014,6 +1207,15 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.0(react@19.3.0)
+      react-hook-form:
+        specifier: 'catalog:'
+        version: 7.89.0(@types/react@19.3.0)(react@19.3.0)
+      sonner:
+        specifier: 'catalog:'
+        version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
     devDependencies:
       '@inlang/paraglide-js':
         specifier: ^2.24.1
@@ -1045,6 +1247,9 @@ importers:
       nitro:
         specifier: latest
         version: 3.0.260903-beta
+      npm-run-all:
+        specifier: 'catalog:'
+        version: 4.1.5
       oxfmt:
         specifier: 'catalog:'
         version: 0.72.0
@@ -2239,6 +2444,33 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+
+  '@fontsource-variable/big-shoulders-display@5.3.0':
+    resolution: {integrity: sha512-7k1REXMZFEa7gSWOURbmCJW5Gv9D0EbEFQgosZidM8Ob/qpPlK96vqyIzCTnNZ/C0XFZWxeKU53D3QdeHctYCA==}
+
+  '@fontsource-variable/big-shoulders-stencil-display@5.3.0':
+    resolution: {integrity: sha512-4GyjNB1u+hg6j+NuOwm3FsBgLuOGIbaT7P3HkMX+gcu5CP1DW4XEhwkX2dDI1dqepYKzrQjxjJXODSwfkqpZ4w==}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.0':
+    resolution: {integrity: sha512-TLi9Q4hJjS2UvoTMRSS2nHu6c4R56lAw60NR9QYtVRCHn0XtsFpiEhNffZ8Glsoxu6wEEwLKBP8lb94J52PNBA==}
+
+  '@fontsource-variable/caveat@5.3.0':
+    resolution: {integrity: sha512-Q3mjghoYIlXgwqBPJKZ4q6f3zu921Gq7UU76r9Z+NAmhapHfX130GIFpOCYf8vt2SIcgCi9RHDT7anfJKg/kiA==}
+
+  '@fontsource-variable/fraunces@5.3.2':
+    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
+
+  '@fontsource-variable/instrument-sans@5.3.1':
+    resolution: {integrity: sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource-variable/manrope@5.3.2':
+    resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
+
   '@fontsource-variable/nunito@5.3.0':
     resolution: {integrity: sha512-tw0ch7evIDSwoeUy+0XzocYHfbRWLeCRPJy22KgbrLjDLAbNw/fErBiil10Ssrs3Sjr55zaZrr36a975j8cBkQ==}
 
@@ -2248,11 +2480,35 @@ packages:
   '@fontsource-variable/source-serif-4@5.3.0':
     resolution: {integrity: sha512-9vch9WqxjaaA+1o9Ur8pOgIGbCYLjRReOUel23A6lOpD1syptgjtkORevvNmldJ5kGXQL29onQUqI5Ltz0s3bQ==}
 
+  '@fontsource-variable/space-grotesk@5.3.1':
+    resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
+
+  '@fontsource/alfa-slab-one@5.3.0':
+    resolution: {integrity: sha512-J/ANFZ7S9CbZClr/QhMjmBtpFmmKipVkEXHj20aurR5uqJPCBChVPJn1/kx6vtrwnfnDY0kQaYSTYasSt4GruA==}
+
+  '@fontsource/anton@5.3.1':
+    resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
+
   '@fontsource/barlow-condensed@5.3.1':
     resolution: {integrity: sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg==}
 
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+
+  '@fontsource/cabin-sketch@5.3.0':
+    resolution: {integrity: sha512-POMjqxckXc72gBb/DqhJGvEDnLZ/Q2u7Z6evDjDekmITfzeps/oJxuSorzbb4KYGB/NDyZo83/dNW9UGC8Dvnw==}
+
+  '@fontsource/limelight@5.3.0':
+    resolution: {integrity: sha512-jiuuCdbk9/u0TA/bIZfp35cvJrfz1CJFSEFh4lk5Ma8Nh42897GbF0ny85emdYiJ6WJQjnD/BK/X0D5Oe6bxbg==}
+
+  '@fontsource/permanent-marker@5.3.0':
+    resolution: {integrity: sha512-ZO/NtYW4SCc/iY8N3dmjWyDITcXJ/vhWZFgnwRcvzwCKKnScMrM/a2/6VHlsjCVuIgmPzNrCFbedEYhv+/jJBg==}
+
+  '@fontsource/space-mono@5.3.0':
+    resolution: {integrity: sha512-FrpBMOVWn3PRdRHlrZWC55X3kZG/2BTH7SM5ZyS/bky3iKya2BturI5lk+t0RoDQL2JyHzURsVq/EisCsxpI5A==}
+
+  '@fontsource/young-serif@5.3.0':
+    resolution: {integrity: sha512-/ay2kPm7QzGKW/9tL7UVh+B5meX3J6gh2PLnHV2ohlIbQSMRGTuyzNNVWpzsHc3P3bcpMm1IPfuO7GRtFrXWvQ==}
 
   '@hookform/resolvers@5.9.1':
     resolution: {integrity: sha512-7b7vsbraJxKgjVSA1Nur9tLwj539WGJUBLA7QNvXnFoT2pM5Z7G+6rlukk4B2/QrTZy6huRtH6wKeESPKuIr6w==}
@@ -8651,15 +8907,49 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@fontsource-variable/archivo@5.3.1': {}
+
+  '@fontsource-variable/big-shoulders-display@5.3.0': {}
+
+  '@fontsource-variable/big-shoulders-stencil-display@5.3.0': {}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.0': {}
+
+  '@fontsource-variable/caveat@5.3.0': {}
+
+  '@fontsource-variable/fraunces@5.3.2': {}
+
+  '@fontsource-variable/instrument-sans@5.3.1': {}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource-variable/manrope@5.3.2': {}
+
   '@fontsource-variable/nunito@5.3.0': {}
 
   '@fontsource-variable/source-sans-3@5.3.0': {}
 
   '@fontsource-variable/source-serif-4@5.3.0': {}
 
+  '@fontsource-variable/space-grotesk@5.3.1': {}
+
+  '@fontsource/alfa-slab-one@5.3.0': {}
+
+  '@fontsource/anton@5.3.1': {}
+
   '@fontsource/barlow-condensed@5.3.1': {}
 
   '@fontsource/barlow@5.3.1': {}
+
+  '@fontsource/cabin-sketch@5.3.0': {}
+
+  '@fontsource/limelight@5.3.0': {}
+
+  '@fontsource/permanent-marker@5.3.0': {}
+
+  '@fontsource/space-mono@5.3.0': {}
+
+  '@fontsource/young-serif@5.3.0': {}
 
   '@hookform/resolvers@5.9.1(@sinclair/typebox@0.31.30)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(effect@4.0.1)(react-hook-form@7.89.0(@types/react@19.3.0)(react@19.3.0))(valibot@1.5.0(typescript@7.0.2))(zod@4.6.5)':
     dependencies:

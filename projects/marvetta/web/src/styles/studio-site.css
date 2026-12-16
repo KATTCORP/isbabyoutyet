@@ -1,0 +1,1718 @@
+/*
+ * Studio page themes (`studios.theme`): the coach's own site at
+ * `marvetta.com/{slug}`, and the miniatures of it in the manage app.
+ *
+ * A theme is data (`src/lib/studio-theme.ts`): its tokens become the
+ * `--site-*` custom properties as an inline style, and its keys land as
+ * attributes on the themed element (`studioThemeAttributes`; the studio pages
+ * spread them on `<body>`, so dialogs in portals are themed too):
+ *
+ * - `data-scheme`  light or dark, for form controls and scrollbars
+ * - `data-pattern` the ground's texture (dust, grain, halftone, …)
+ * - `data-motif`   the hand-made part: the hero's art, and the touches on
+ *                  cards, tickets, section heads and the booking step
+ *
+ * Components read only the variables and a few `site-*` hooks
+ * (`site-card`, `site-session`, `site-stub`, `site-offering`,
+ * `site-step-top`, `site-ticket`, `site-note`, …). This file never reads a
+ * theme key: everything below is keyed on a motif or a pattern, so a remixed
+ * token object (any motif with any palette) still renders. Every animation
+ * sits behind `prefers-reduced-motion: no-preference`; without it the page
+ * is complete and still.
+ */
+@import "@fontsource/alfa-slab-one/400";
+@import "@fontsource/anton/400";
+@import "@fontsource-variable/archivo/wdth";
+@import "@fontsource/barlow/400";
+@import "@fontsource/barlow/600";
+@import "@fontsource/barlow/700";
+@import "@fontsource/barlow-condensed/600";
+@import "@fontsource/barlow-condensed/700";
+@import "@fontsource-variable/big-shoulders-display/wght";
+@import "@fontsource-variable/big-shoulders-stencil-display/wght";
+@import "@fontsource-variable/bricolage-grotesque/wght";
+@import "@fontsource/cabin-sketch/400";
+@import "@fontsource/cabin-sketch/700";
+@import "@fontsource-variable/caveat/wght";
+@import "@fontsource-variable/fraunces/full";
+@import "@fontsource-variable/instrument-sans/wght";
+@import "@fontsource/limelight/400";
+@import "@fontsource-variable/manrope/wght";
+@import "@fontsource-variable/nunito/wght";
+@import "@fontsource/permanent-marker/400";
+@import "@fontsource-variable/space-grotesk/wght";
+@import "@fontsource/space-mono/400";
+@import "@fontsource/space-mono/700";
+@import "@fontsource/young-serif/400";
+
+/* ---------------------------------------------------------------- tokens */
+
+/*
+ * In the base layer, so the marketing site's phone frames (components
+ * layer) can still pin the type sizes.
+ */
+@layer base {
+  [data-studio-theme] {
+    color-scheme: light;
+    --site-hero-size: var(--site-scale-hero);
+    --site-heading-size: var(--site-scale-heading);
+    --site-label-size: 0.72rem;
+    --site-label-weight: 700;
+    /* Form fields keep an edge even in a theme whose cards have none. */
+    --site-field-border: max(var(--site-border), 1.5px);
+    --site-section-gap: clamp(4rem, 9vw, 7rem);
+
+    --background: var(--site-bg);
+    --foreground: var(--site-ink);
+    --card: var(--site-surface);
+    --card-foreground: var(--site-ink);
+    --popover: var(--site-surface);
+    --popover-foreground: var(--site-ink);
+    --primary: var(--site-accent);
+    --primary-foreground: var(--site-on-accent);
+    --secondary: var(--site-sunken);
+    --secondary-foreground: var(--site-ink);
+    --muted: var(--site-sunken);
+    --muted-foreground: var(--site-muted);
+    --accent: var(--site-accent-soft);
+    --accent-foreground: var(--site-ink);
+    --border: var(--site-line);
+    --input: color-mix(in oklab, var(--site-ink) 40%, var(--site-bg));
+    --ring: var(--site-accent);
+    --radius: var(--site-radius-sm);
+    /* <body> and portalled dialogs set their type from this. */
+    --font-sans: var(--site-font-body);
+  }
+  [data-studio-theme][data-scheme="dark"] {
+    color-scheme: dark;
+  }
+}
+
+/* Dialogs on a studio page (booking, cancelling) take the theme's card edge.
+ * Out of any layer, so it wins over the dialog's own ring utility. */
+[data-studio-theme] [data-slot="dialog-content"] {
+  border: var(--site-border) solid var(--site-card-border);
+  box-shadow: var(--site-shadow);
+  background: var(--site-surface);
+  color: var(--site-ink);
+}
+
+/* Over a booking step whose top is the hero's dark band, the close button
+ * takes the hero's ink. */
+[data-motif="fightbill"]
+  [data-slot="dialog-content"]:has(.site-step-top)
+  > [data-slot="dialog-close"],
+[data-motif="lanes"] [data-slot="dialog-content"]:has(.site-step-top) > [data-slot="dialog-close"] {
+  z-index: 2;
+  color: var(--site-hero-ink);
+}
+
+/* A studio page's body drops the app's marketing glow for the theme's ground. */
+body[data-studio-theme] {
+  background-color: var(--site-bg);
+}
+
+@theme inline {
+  --color-site-bg: var(--site-bg);
+  --color-site-surface: var(--site-surface);
+  --color-site-sunken: var(--site-sunken);
+  --color-site-ink: var(--site-ink);
+  --color-site-muted: var(--site-muted);
+  --color-site-line: var(--site-line);
+  --color-site-accent: var(--site-accent);
+  --color-site-accent-soft: var(--site-accent-soft);
+  --color-site-accent-ink: var(--site-accent-ink);
+  --color-site-on-accent: var(--site-on-accent);
+  --color-site-hero: var(--site-hero-bg);
+  --color-site-hero-ink: var(--site-hero-ink);
+  --color-site-hero-muted: var(--site-hero-muted);
+  --color-site-header: var(--site-header-bg);
+  --color-site-header-ink: var(--site-header-ink);
+}
+
+/*
+ * Everything below is in the components layer, so Tailwind utilities on the
+ * same element (`hidden`, `px-4`, `bg-site-hero`) still win, as they do over
+ * shadcn's own classes.
+ */
+@layer components {
+  [data-studio-theme] {
+    font-family: var(--site-font-body);
+    background-color: var(--site-bg);
+    color: var(--site-ink);
+  }
+
+  /* ------------------------------------------------------------ patterns */
+
+  /* Chalk dust: eraser swipes and a fine powder over the board. */
+  [data-studio-theme][data-pattern="dust"] {
+    background-image:
+      radial-gradient(60% 40% at 18% 12%, oklch(1 0 0 / 0.05), transparent 70%),
+      radial-gradient(40% 30% at 82% 46%, oklch(1 0 0 / 0.04), transparent 70%),
+      radial-gradient(50% 25% at 30% 88%, oklch(1 0 0 / 0.035), transparent 70%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='d'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -1.05'/></filter><rect width='100%' height='100%' filter='url(%23d)'/></svg>");
+    background-size:
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      220px 220px;
+  }
+  /* Paper grain: sparse ink speckles. */
+  [data-studio-theme][data-pattern="grain"] {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .2 0 0 0 0 .18 0 0 0 0 .3 2.2 0 0 0 -1.35'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    background-size: 240px 240px;
+  }
+  /* Poster halftone: ink dots, faint, on aged paper. */
+  [data-studio-theme][data-pattern="halftone"] {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--site-ink) 9%, transparent) 1.1px,
+      transparent 1.5px
+    );
+    background-size: 7px 7px;
+  }
+  /* Pool tiles: square tiles and their grout. */
+  [data-studio-theme][data-pattern="tiles"] {
+    background-image:
+      linear-gradient(var(--site-line) 2px, transparent 2px),
+      linear-gradient(90deg, var(--site-line) 2px, transparent 2px);
+    background-size: 46px 46px;
+    background-position: -1px -1px;
+  }
+  /* Mirror-ball sparkle on velvet. */
+  [data-studio-theme][data-pattern="sparkle"] {
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, oklch(1 0 0 / 0.5), transparent),
+      radial-gradient(1px 1px at 34% 62%, oklch(1 0 0 / 0.4), transparent),
+      radial-gradient(1.5px 1.5px at 58% 28%, oklch(1 0 0 / 0.35), transparent),
+      radial-gradient(1px 1px at 76% 74%, oklch(1 0 0 / 0.45), transparent),
+      radial-gradient(1.5px 1.5px at 90% 10%, oklch(1 0 0 / 0.4), transparent);
+    background-size: 340px 340px;
+  }
+  /* A yoga mat's woven grip. */
+  [data-studio-theme][data-pattern="weave"] {
+    background-image:
+      repeating-linear-gradient(
+        45deg,
+        color-mix(in oklab, var(--site-ink) 3%, transparent) 0 2px,
+        transparent 2px 9px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        color-mix(in oklab, var(--site-ink) 3%, transparent) 0 2px,
+        transparent 2px 9px
+      );
+  }
+
+  /* ------------------------------------------------------- type & parts */
+
+  .site-display {
+    font-family: var(--site-font-display);
+    font-weight: var(--site-display-weight);
+    font-style: var(--site-display-style);
+    text-transform: var(--site-display-case);
+    letter-spacing: var(--site-display-tracking);
+    line-height: var(--site-display-leading);
+    font-variation-settings: var(--site-display-variation);
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  .site-hero-title {
+    font-size: var(--site-hero-size);
+  }
+  .site-heading {
+    font-size: var(--site-heading-size);
+  }
+  .site-label {
+    font-family: var(--site-label-font);
+    font-weight: var(--site-label-weight);
+    letter-spacing: var(--site-label-tracking);
+    text-transform: var(--site-label-case);
+    font-size: var(--site-label-size);
+    line-height: 1.2;
+  }
+  /* A handwritten (or hand-set) aside: the motif's own voice. */
+  .site-note {
+    font-family: var(--site-font-note);
+    font-size: 1.35rem;
+    line-height: 1.1;
+  }
+  .site-numerals {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .site-card {
+    position: relative;
+    background: var(--site-surface);
+    border: var(--site-border) solid var(--site-card-border);
+    border-radius: var(--site-radius);
+    box-shadow: var(--site-shadow);
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      border-color 0.25s;
+  }
+  a.site-card:hover,
+  .site-card[data-interactive]:hover {
+    transform: translateY(var(--site-lift));
+    box-shadow: var(--site-shadow-hover);
+  }
+  /* A session card's foot, where the button is: a ticket's stub, a fold. */
+  .site-stub {
+    position: relative;
+    margin-top: auto;
+  }
+
+  .site-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 1.35rem;
+    border-radius: var(--site-button-radius);
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    font-weight: 750;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    transition:
+      transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.2s,
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .site-button:hover {
+    transform: translateY(-1px);
+  }
+  .site-button:focus-visible,
+  .site-ghost:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: 3px;
+  }
+  .site-button[aria-disabled="true"],
+  .site-button:disabled:not([aria-busy="true"]) {
+    background: var(--site-sunken);
+    color: var(--site-muted);
+    box-shadow: none;
+    transform: none;
+    cursor: not-allowed;
+  }
+  .site-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.2rem;
+    border-radius: var(--site-button-radius);
+    border: max(var(--site-border), 1px) solid color-mix(in oklab, currentColor 35%, transparent);
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    transition:
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .site-ghost:hover {
+    border-color: currentColor;
+  }
+  /* The theme's button in red, for "Yes, cancel". */
+  .site-button.site-button-danger {
+    background: oklch(0.5 0.19 27);
+    color: oklch(0.99 0 0);
+  }
+  .site-button.site-button-danger:hover {
+    background: oklch(0.45 0.19 27);
+  }
+  .site-button[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.85;
+  }
+
+  .site-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--site-button-radius);
+    background: var(--site-accent-soft);
+    color: var(--site-accent-ink);
+    font-size: 0.78rem;
+    font-weight: 750;
+    line-height: 1.2;
+  }
+  .site-chip[data-tone="quiet"] {
+    background: var(--site-sunken);
+    color: var(--site-muted);
+  }
+  .site-chip[data-tone="alert"] {
+    background: var(--site-ink);
+    color: var(--site-bg);
+  }
+
+  .site-sections {
+    counter-reset: site-section site-lane;
+  }
+  .site-section-head .site-heading {
+    position: relative;
+    width: fit-content;
+  }
+
+  .site-quote {
+    font-family: var(--site-font-display);
+    font-weight: var(--site-display-weight);
+    font-variation-settings: var(--site-display-variation);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+
+  .site-faq summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .site-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-faq[open] .site-faq-icon {
+    transform: rotate(45deg);
+  }
+  .site-faq-icon {
+    transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  /* The booking link's ticket: a stub torn off along a perforation. */
+  .site-ticket {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+  .site-ticket-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    border-top: 2px dashed color-mix(in oklab, var(--site-ink) 35%, transparent);
+  }
+  @media (min-width: 40rem) {
+    .site-ticket {
+      grid-template-columns: minmax(0, 1fr) 11rem;
+    }
+    .site-ticket-stub {
+      border-top: 0;
+      border-left: 2px dashed color-mix(in oklab, var(--site-ink) 35%, transparent);
+    }
+  }
+  /* "Booked!": a rubber stamp. */
+  .site-stamp {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 0.35rem 0.8rem;
+    border: 3px solid currentColor;
+    border-radius: var(--site-radius-sm);
+    color: var(--site-accent-ink);
+    font-family: var(--site-label-font);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transform: rotate(-4deg);
+  }
+
+  /* The booking step's top. */
+  .site-step-top {
+    position: relative;
+    overflow: hidden;
+    background: var(--site-accent-soft);
+  }
+
+  /* The miniature of a theme in the manage app: its hero art in small. */
+  .site-mini-art {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* ======================================================== motif: sunrise
+   * A sunrise on a yoga mat: a striped half-sun rising over a horizon of mat
+   * stripes, die-cut stickers slapped on, notes in a round hand.
+   */
+
+  [data-motif="sunrise"] .site-sun {
+    position: absolute;
+    left: 50%;
+    bottom: -48%;
+    width: min(46rem, 130%);
+    aspect-ratio: 1;
+    translate: -50% 0;
+    border-radius: 50%;
+    background:
+      repeating-radial-gradient(
+        circle at 50% 50%,
+        transparent 0 9%,
+        color-mix(in oklab, var(--site-hero-bg) 55%, transparent) 9% 10.5%
+      ),
+      radial-gradient(
+        circle at 50% 50%,
+        color-mix(in oklab, var(--site-accent) 75%, oklch(0.86 0.15 80)) 0 34%,
+        color-mix(in oklab, var(--site-accent) 45%, oklch(0.9 0.12 70)) 34% 52%,
+        color-mix(in oklab, var(--site-accent) 22%, oklch(0.93 0.08 65)) 52% 70%,
+        transparent 70%
+      );
+  }
+  [data-motif="sunrise"] .site-mat {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2.25rem;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--site-accent) 0 1.4rem,
+      color-mix(in oklab, var(--site-accent) 55%, var(--site-surface)) 1.4rem 2rem,
+      var(--site-surface) 2rem 2.4rem
+    );
+    border-top: 4px solid var(--site-surface);
+  }
+  [data-motif="sunrise"] .site-sticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 999px;
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    font-weight: 850;
+    font-size: 0.85rem;
+    box-shadow:
+      0 0 0 4px var(--site-surface),
+      0 10px 18px -8px oklch(0.3 0.05 40 / 0.45);
+    transform: rotate(-5deg);
+  }
+  [data-motif="sunrise"] .site-note {
+    color: var(--site-accent-ink);
+    font-size: 1.7rem;
+    font-weight: 600;
+    transform: rotate(-4deg);
+  }
+  /* Full: a sticker slapped on the card. */
+  [data-motif="sunrise"] .site-chip[data-tone="alert"] {
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    box-shadow:
+      0 0 0 3px var(--site-surface),
+      0 6px 12px -6px oklch(0.3 0.05 40 / 0.5);
+    transform: rotate(5deg);
+  }
+  [data-motif="sunrise"] .site-card {
+    box-shadow:
+      var(--site-shadow),
+      0 0 0 1px color-mix(in oklab, var(--site-ink) 6%, transparent);
+  }
+  [data-motif="sunrise"] .site-offering {
+    overflow: hidden;
+    padding-top: 2.1rem;
+  }
+  [data-motif="sunrise"] .site-offering::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0.65rem;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--site-accent) 0 1.4rem,
+      color-mix(in oklab, var(--site-accent) 40%, var(--site-surface)) 1.4rem 2.1rem
+    );
+  }
+  [data-motif="sunrise"] .site-stub {
+    padding-top: 1rem;
+    border-top: 2px dotted color-mix(in oklab, var(--site-accent) 45%, transparent);
+  }
+  [data-motif="sunrise"] .site-section-head .site-heading::before {
+    content: "";
+    display: block;
+    width: 2.6rem;
+    height: 1.3rem;
+    margin-bottom: 0.6rem;
+    border-radius: 2.6rem 2.6rem 0 0;
+    background:
+      repeating-linear-gradient(180deg, transparent 0 0.3rem, var(--site-bg) 0.3rem 0.42rem),
+      var(--site-accent);
+  }
+  [data-motif="sunrise"] .site-step-top::after,
+  [data-motif="sunrise"] .site-ticket::after {
+    content: "";
+    position: absolute;
+    bottom: -3.75rem;
+    right: -1.5rem;
+    width: 7.5rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      repeating-radial-gradient(circle, transparent 0 12%, var(--site-accent-soft) 12% 16%),
+      var(--site-accent);
+    opacity: 0.55;
+  }
+  [data-motif="sunrise"] .site-footer {
+    border-top: 0;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--site-accent) 0 1.4rem,
+        color-mix(in oklab, var(--site-accent) 40%, var(--site-bg)) 1.4rem 2.1rem
+      )
+      top / 100% 0.5rem no-repeat;
+    padding-top: 0.5rem;
+  }
+  [data-motif="sunrise"] .site-mini-art {
+    overflow: hidden;
+  }
+  [data-motif="sunrise"] .site-mini-art .site-sun {
+    width: 140%;
+    bottom: -95%;
+  }
+  [data-motif="sunrise"] .site-mini-art .site-mat {
+    height: 0.4rem;
+    border-top-width: 1px;
+    background-size: 50% 100%;
+  }
+
+  /* ========================================================== motif: chalk
+   * A gym's chalkboard: slate in a wooden frame, everything chalked by hand,
+   * boxes drawn freehand, magnets holding the cards up.
+   */
+
+  [data-motif="chalk"] .site-display {
+    text-shadow: 0 0 1px color-mix(in oklab, currentColor 60%, transparent);
+  }
+  [data-motif="chalk"] .site-card,
+  [data-motif="chalk"] .site-chalk-box {
+    background: color-mix(in oklab, var(--site-surface) 70%, transparent);
+    border: 2px solid color-mix(in oklab, var(--site-ink) 55%, transparent);
+    border-radius: 255px 18px 225px 16px / 16px 225px 18px 255px;
+  }
+  [data-motif="chalk"] a.site-card:hover {
+    transform: rotate(-0.6deg) translateY(-2px);
+    border-color: var(--site-ink);
+  }
+  [data-motif="chalk"] .site-button {
+    border: 2px solid color-mix(in oklab, var(--site-on-accent) 30%, transparent);
+    border-radius: 14px 4px 16px 5px / 5px 16px 4px 14px;
+    letter-spacing: 0.02em;
+  }
+  [data-motif="chalk"] .site-ghost {
+    border-style: dashed;
+    border-radius: 14px 4px 16px 5px / 5px 16px 4px 14px;
+  }
+  [data-motif="chalk"] .site-chip {
+    background: transparent;
+    border: 2px solid currentColor;
+    border-radius: 12px 3px 14px 4px / 4px 14px 3px 12px;
+  }
+  [data-motif="chalk"] .site-chip[data-tone="alert"] {
+    color: var(--site-accent-ink);
+    transform: rotate(-3deg);
+  }
+  /* A magnet holding the card to the board. */
+  [data-motif="chalk"] .site-session::before {
+    content: "";
+    position: absolute;
+    top: -0.65rem;
+    left: 50%;
+    width: 1.3rem;
+    height: 1.3rem;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 35% 30%,
+      color-mix(in oklab, var(--site-accent) 40%, white),
+      var(--site-accent) 55%,
+      color-mix(in oklab, var(--site-accent) 70%, black)
+    );
+    box-shadow: 0 3px 4px oklch(0 0 0 / 0.45);
+  }
+  [data-motif="chalk"] .site-stub {
+    padding-top: 1rem;
+    border-top: 2px dashed color-mix(in oklab, var(--site-ink) 35%, transparent);
+  }
+  [data-motif="chalk"] .site-chalk-line {
+    color: var(--site-accent-ink);
+  }
+  [data-motif="chalk"] .site-section-head .site-heading::after {
+    content: "";
+    position: absolute;
+    left: -0.2em;
+    right: -0.3em;
+    bottom: -0.35em;
+    height: 0.32em;
+    background: var(--site-accent-ink);
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 24' preserveAspectRatio='none'><path d='M3 15 C 70 7, 150 6, 297 10 M 20 20 C 100 14, 190 13, 284 17' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round'/></svg>")
+      center / 100% 100% no-repeat;
+    opacity: 0.9;
+  }
+  [data-motif="chalk"] .site-header {
+    background:
+      repeating-linear-gradient(
+        90deg,
+        oklch(0 0 0 / 0.08) 0 3px,
+        transparent 3px 11px,
+        oklch(1 0 0 / 0.05) 11px 13px,
+        transparent 13px 29px
+      ),
+      var(--site-header-bg);
+    box-shadow:
+      inset 0 -4px 0 oklch(0 0 0 / 0.25),
+      0 4px 10px oklch(0 0 0 / 0.3);
+  }
+  /* The chalk ledge, with a stick of chalk on it. */
+  [data-motif="chalk"] .site-footer {
+    position: relative;
+    border-top: 0;
+    background: linear-gradient(var(--site-header-bg), var(--site-header-bg)) top / 100% 0.85rem
+      no-repeat;
+    padding-top: 0.85rem;
+  }
+  [data-motif="chalk"] .site-footer::before {
+    content: "";
+    position: absolute;
+    top: -0.45rem;
+    right: 12%;
+    width: 3.2rem;
+    height: 0.55rem;
+    border-radius: 0.3rem;
+    background: var(--site-accent-ink);
+    transform: rotate(-4deg);
+    box-shadow: 0 2px 2px oklch(0 0 0 / 0.4);
+  }
+  [data-motif="chalk"] .site-step-top {
+    background: var(--site-sunken);
+  }
+  [data-motif="chalk"] .site-step-top::after {
+    content: "";
+    position: absolute;
+    inset: auto 1.5rem 0.6rem;
+    height: 0.5rem;
+    background: var(--site-accent-ink);
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 24' preserveAspectRatio='none'><path d='M3 12 C 80 6, 170 16, 297 9' fill='none' stroke='black' stroke-width='5' stroke-linecap='round'/></svg>")
+      center / 100% 100% no-repeat;
+    opacity: 0.6;
+  }
+  [data-motif="chalk"] .site-mini-art .site-chalk-line {
+    position: absolute;
+    left: 0.75rem;
+    width: 55%;
+    bottom: 0.35rem;
+    height: 0.45rem;
+  }
+
+  /* ====================================================== motif: fightbill
+   * A stadium fight bill: wood type on aged paper, a two-ink misprint, rays
+   * behind the main event, a starburst, tickets torn along the dashes.
+   */
+
+  [data-motif="fightbill"] .site-hero-title {
+    text-shadow: 0.045em 0.045em 0 var(--site-accent);
+  }
+  [data-motif="fightbill"] .site-label {
+    font-size: 0.7rem;
+  }
+  [data-motif="fightbill"] .site-button {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 850;
+    font-stretch: 110%;
+    border: 2px solid var(--site-ink);
+    box-shadow: 3px 3px 0 var(--site-ink);
+  }
+  [data-motif="fightbill"] .site-button:hover {
+    box-shadow: 5px 5px 0 var(--site-ink);
+    transform: translate(-2px, -2px);
+  }
+  [data-motif="fightbill"] .site-ghost {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 850;
+    border-color: currentColor;
+  }
+  [data-motif="fightbill"] .site-chip {
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-stretch: 112%;
+  }
+  [data-motif="fightbill"] .site-chip[data-tone="quiet"] {
+    background: var(--site-sunken);
+    color: var(--site-ink);
+  }
+  /* Sold out: a rubber stamp across the ticket. */
+  [data-motif="fightbill"] .site-chip[data-tone="alert"] {
+    background: transparent;
+    color: var(--site-ink);
+    border: 3px double currentColor;
+    font-family: var(--site-label-font);
+    transform: rotate(-7deg);
+  }
+  [data-motif="fightbill"] .site-stub,
+  [data-motif="marquee"] .site-stub {
+    margin-inline: -1.5rem;
+    padding: 1.1rem 1.5rem 0;
+    border-top: 3px dashed color-mix(in oklab, var(--site-ink) 55%, transparent);
+  }
+  /* The punched notches either side of the perforation. */
+  [data-motif="fightbill"] .site-stub::before,
+  [data-motif="fightbill"] .site-stub::after,
+  [data-motif="marquee"] .site-stub::before,
+  [data-motif="marquee"] .site-stub::after {
+    content: "";
+    position: absolute;
+    top: -0.95rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--site-bg);
+  }
+  [data-motif="fightbill"] .site-stub::before,
+  [data-motif="marquee"] .site-stub::before {
+    left: -0.95rem;
+  }
+  [data-motif="fightbill"] .site-stub::after,
+  [data-motif="marquee"] .site-stub::after {
+    right: -0.95rem;
+  }
+  [data-motif="fightbill"] .site-offering::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0.5rem;
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--site-accent) 0 8px,
+      var(--site-ink) 8px 16px
+    );
+  }
+  [data-motif="fightbill"] .site-section-head .site-heading::after {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 0.5rem;
+    margin-top: 0.9rem;
+    background: var(--site-accent);
+    transform: skewX(-18deg);
+  }
+  [data-motif="fightbill"] .site-quote {
+    font-family: var(--site-font-body);
+    font-weight: 650;
+    font-stretch: 92%;
+  }
+  [data-motif="fightbill"] .site-footer {
+    border-top: 0;
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--site-accent) 0 12px,
+        var(--site-ink) 12px 24px
+      )
+      top / 100% 0.6rem no-repeat;
+    padding-top: 0.6rem;
+  }
+  [data-motif="fightbill"] .site-step-top {
+    --site-ink: var(--site-hero-ink);
+    --site-accent-ink: var(--site-hero-muted);
+    background: var(--site-hero-bg);
+    color: var(--site-hero-ink);
+    border-bottom: 3px solid var(--site-accent);
+  }
+  [data-motif="fightbill"] .site-step-top::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -2rem;
+    width: 7rem;
+    height: 100%;
+    background: repeating-linear-gradient(-45deg, var(--site-accent) 0 10px, transparent 10px 20px);
+    transform: skewX(-12deg);
+    mask-image: linear-gradient(to left, black, transparent);
+    opacity: 0.8;
+  }
+  .site-starburst {
+    clip-path: polygon(
+      50% 0%,
+      58% 9.8%,
+      69.1% 3.8%,
+      72.8% 15.9%,
+      85.4% 14.6%,
+      84.1% 27.2%,
+      96.2% 30.9%,
+      90.2% 42%,
+      100% 50%,
+      90.2% 58%,
+      96.2% 69.1%,
+      84.1% 72.8%,
+      85.4% 85.4%,
+      72.8% 84.1%,
+      69.1% 96.2%,
+      58% 90.2%,
+      50% 100%,
+      42% 90.2%,
+      30.9% 96.2%,
+      27.2% 84.1%,
+      14.6% 85.4%,
+      15.9% 72.8%,
+      3.8% 69.1%,
+      9.8% 58%,
+      0% 50%,
+      9.8% 42%,
+      3.8% 30.9%,
+      15.9% 27.2%,
+      14.6% 14.6%,
+      27.2% 15.9%,
+      30.9% 3.8%,
+      42% 9.8%
+    );
+  }
+  [data-motif="fightbill"] .site-rays {
+    position: absolute;
+    left: 70%;
+    top: 45%;
+    width: 220vmax;
+    height: 220vmax;
+    translate: -50% -50%;
+    background: repeating-conic-gradient(
+      from 0deg,
+      color-mix(in oklab, var(--site-accent) 30%, transparent) 0deg 5deg,
+      transparent 5deg 12deg
+    );
+    mask-image: radial-gradient(circle, black 0%, transparent 30%);
+  }
+  [data-motif="fightbill"] .site-halftone {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--site-accent) 70%, transparent) 1.4px,
+      transparent 1.8px
+    );
+    background-size: 9px 9px;
+    mask-image: radial-gradient(ellipse at 0% 100%, black 0%, transparent 55%);
+    opacity: 0.6;
+  }
+  .site-marquee {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .site-marquee-track {
+    display: inline-flex;
+  }
+  .site-stripes {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--site-accent) 0 14px,
+      transparent 14px 28px
+    );
+  }
+  [data-motif="fightbill"] .site-mini-art .site-starburst {
+    position: absolute;
+    right: 0.6rem;
+    top: 0.6rem;
+    width: 2.6rem;
+    aspect-ratio: 1;
+    background: var(--site-accent);
+  }
+
+  /* ========================================================== motif: riso
+   * A risograph zine: two plates (the ink and the accent) printed slightly
+   * out of register, masking tape holding things down, halftone dots, a
+   * marker scrawl in the margin.
+   */
+
+  .site-overprint {
+    position: relative;
+    display: inline-block;
+    isolation: isolate;
+  }
+  .site-overprint-plate {
+    position: absolute;
+    inset: 0;
+    color: var(--site-accent);
+    transform: translate(0.05em, 0.04em);
+    pointer-events: none;
+    user-select: none;
+  }
+  .site-overprint-key {
+    position: relative;
+    mix-blend-mode: multiply;
+  }
+  [data-motif="riso"] .site-label {
+    font-size: 0.74rem;
+  }
+  [data-motif="riso"] .site-note {
+    color: var(--site-accent-ink);
+    font-size: 1.45rem;
+    transform: rotate(-5deg);
+  }
+  [data-motif="riso"] .site-button {
+    border: 2px solid var(--site-ink);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 800;
+  }
+  [data-motif="riso"] .site-ghost {
+    border-color: currentColor;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  [data-motif="riso"] .site-chip {
+    border-radius: 0;
+    font-family: var(--site-label-font);
+    font-weight: 700;
+  }
+  [data-motif="riso"] .site-chip[data-tone="alert"] {
+    background: var(--site-accent-soft);
+    color: var(--site-ink);
+    outline: 2px solid var(--site-ink);
+    transform: rotate(-3deg);
+  }
+  /* Masking tape across the top of a card. */
+  [data-motif="riso"] .site-card::before,
+  [data-motif="riso"] .site-tape {
+    content: "";
+    position: absolute;
+    top: -0.75rem;
+    left: 50%;
+    z-index: 2;
+    width: 5.5rem;
+    height: 1.4rem;
+    translate: -50% 0;
+    rotate: -3deg;
+    background: oklch(0.93 0.07 95 / 0.78);
+    clip-path: polygon(
+      0 10%,
+      5% 0,
+      10% 8%,
+      90% 0,
+      96% 10%,
+      100% 2%,
+      98% 50%,
+      100% 96%,
+      94% 88%,
+      89% 100%,
+      8% 92%,
+      3% 100%,
+      0 88%,
+      2% 50%
+    );
+    pointer-events: none;
+  }
+  [data-motif="riso"] li:nth-child(even) > .site-card::before {
+    rotate: 4deg;
+    left: 30%;
+  }
+  [data-motif="riso"] .site-stub {
+    padding-top: 1rem;
+    border-top: 2px dashed var(--site-ink);
+  }
+  [data-motif="riso"] .site-stub::before {
+    content: "✂";
+    position: absolute;
+    top: -0.85rem;
+    left: 0.4rem;
+    padding-inline: 0.2rem;
+    background: var(--site-surface);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  /* A highlighter swipe under section headings. */
+  [data-motif="riso"] .site-section-head .site-heading {
+    background: linear-gradient(
+        100deg,
+        transparent 0.1em,
+        var(--site-accent-soft) 0.2em,
+        var(--site-accent-soft) calc(100% - 0.2em),
+        transparent calc(100% - 0.1em)
+      )
+      0 85% / 100% 55% no-repeat;
+    padding-inline: 0.1em;
+  }
+  [data-motif="riso"] .site-header {
+    border-bottom: 2px solid var(--site-ink);
+  }
+  /* A torn edge along the top of the footer. */
+  [data-motif="riso"] .site-footer {
+    border-top: 0;
+    background: var(--site-sunken);
+    clip-path: polygon(
+      0 0.6rem,
+      6% 0.1rem,
+      13% 0.5rem,
+      21% 0,
+      29% 0.45rem,
+      38% 0.1rem,
+      46% 0.6rem,
+      55% 0.15rem,
+      63% 0.5rem,
+      72% 0,
+      80% 0.55rem,
+      89% 0.1rem,
+      100% 0.45rem,
+      100% 100%,
+      0 100%
+    );
+    padding-top: 0.6rem;
+  }
+  [data-motif="riso"] .site-step-top {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--site-accent) 55%, transparent) 1.2px,
+      transparent 1.6px
+    );
+    background-size: 7px 7px;
+    background-color: var(--site-accent-soft);
+    border-bottom: 2px solid var(--site-ink);
+  }
+  [data-motif="riso"] .site-halftone-blob {
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(circle, var(--site-accent) 2.2px, transparent 2.8px);
+    background-size: 10px 10px;
+    mask-image: radial-gradient(circle, black 30%, transparent 70%);
+  }
+  [data-motif="riso"] .site-torn {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 0.9rem),
+      92% 100%,
+      84% calc(100% - 0.6rem),
+      75% calc(100% - 0.1rem),
+      66% calc(100% - 0.8rem),
+      57% calc(100% - 0.2rem),
+      47% calc(100% - 0.7rem),
+      38% 100%,
+      29% calc(100% - 0.5rem),
+      19% calc(100% - 0.1rem),
+      10% calc(100% - 0.8rem),
+      0 calc(100% - 0.3rem)
+    );
+  }
+  [data-motif="riso"] .site-mini-art .site-halftone-blob {
+    width: 5rem;
+    height: 5rem;
+    right: -1rem;
+    top: -1rem;
+  }
+
+  /* ========================================================= motif: lanes
+   * A pool: tiles and grout, water that shimmers, lane ropes of floats,
+   * lane numbers stencilled on the deck and the black T on the floor.
+   */
+
+  [data-motif="lanes"] .site-water {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        40% 30% at 20% 30%,
+        color-mix(in oklab, white 22%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        35% 25% at 70% 60%,
+        color-mix(in oklab, white 16%, transparent),
+        transparent 70%
+      ),
+      var(--site-hero-bg);
+  }
+  /* Caustics: the light net on a pool floor. */
+  [data-motif="lanes"] .site-caustics {
+    position: absolute;
+    inset: -20%;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='900'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 0'/><feComponentTransfer><feFuncA type='table' tableValues='0 0 0 .95 0 0 0 .8 0 0 .7 0'/></feComponentTransfer></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+    background-size: cover;
+    opacity: 0.3;
+  }
+  [data-motif="lanes"] .site-rope,
+  [data-motif="lanes"] .site-section-head .site-heading::after {
+    height: 0.75rem;
+    background:
+      radial-gradient(circle at 50% 35%, oklch(1 0 0 / 0.55) 0 18%, transparent 30%) 0 0 / 1.25rem
+        100%,
+      repeating-linear-gradient(
+        90deg,
+        var(--site-accent) 0 1.15rem,
+        transparent 1.15rem 1.25rem,
+        oklch(0.98 0.01 90) 1.25rem 2.4rem,
+        transparent 2.4rem 2.5rem
+      );
+    border-radius: 0.4rem;
+    mask: radial-gradient(ellipse 0.6rem 0.4rem at 50% 50%, black 96%, transparent) 0 0 / 1.25rem
+      100%;
+  }
+  [data-motif="lanes"] .site-section-head .site-heading::after {
+    content: "";
+    display: block;
+    width: min(16rem, 100%);
+    margin-top: 1rem;
+  }
+  [data-motif="lanes"] .site-lane-line {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 3.5rem;
+    width: 1.1rem;
+    background: oklch(0.2 0.04 250 / 0.55);
+  }
+  [data-motif="lanes"] .site-lane-line::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 5rem;
+    height: 1.1rem;
+    translate: -50% 0;
+    background: inherit;
+  }
+  /* The deck: a row of edge tiles with the depth stencilled on. */
+  [data-motif="lanes"] .site-deck {
+    position: relative;
+    height: 2.5rem;
+    background:
+      linear-gradient(90deg, var(--site-line) 2px, transparent 2px) 0 0 / 46px 100%,
+      var(--site-surface);
+    border-top: 6px solid var(--site-ink);
+  }
+  [data-motif="lanes"] .site-deck::after {
+    content: "1.2 M";
+    position: absolute;
+    right: 8%;
+    top: 50%;
+    translate: 0 -50%;
+    font-family: var(--site-label-font);
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
+    color: var(--site-ink);
+  }
+  [data-motif="lanes"] .site-deck::before {
+    content: "1.2 M";
+    position: absolute;
+    left: 8%;
+    top: 50%;
+    translate: 0 -50%;
+    font-family: var(--site-label-font);
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
+    color: var(--site-ink);
+  }
+  /* Lane numbers, stencilled large on each offering. */
+  [data-motif="lanes"] .site-offering {
+    counter-increment: site-lane;
+    overflow: hidden;
+    border-left-width: 0.6rem;
+    border-left-color: var(--site-accent);
+  }
+  [data-motif="lanes"] .site-offering::after {
+    content: counter(site-lane);
+    position: absolute;
+    top: 0.4rem;
+    right: 0.9rem;
+    font-family: var(--site-label-font);
+    font-size: 3.6rem;
+    font-weight: 850;
+    line-height: 1;
+    color: color-mix(in oklab, var(--site-accent) 30%, transparent);
+    pointer-events: none;
+  }
+  [data-motif="lanes"] .site-stub {
+    padding-top: 1rem;
+  }
+  [data-motif="lanes"] .site-stub::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0.4rem;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--site-accent) 0 0.8rem,
+      var(--site-sunken) 0.8rem 1.6rem
+    );
+    border-radius: 0.2rem;
+  }
+  [data-motif="lanes"] .site-button {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 800;
+  }
+  [data-motif="lanes"] .site-chip {
+    font-family: var(--site-label-font);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+  }
+  [data-motif="lanes"] .site-footer {
+    border-top: 6px solid var(--site-ink);
+    background: var(--site-surface);
+  }
+  [data-motif="lanes"] .site-step-top {
+    --site-ink: var(--site-hero-ink);
+    --site-accent-ink: var(--site-hero-muted);
+    background: var(--site-hero-bg);
+    color: var(--site-hero-ink);
+    padding-bottom: 2rem;
+  }
+  [data-motif="lanes"] .site-step-top::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0.55rem;
+    height: 0.6rem;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--site-accent) 0 0.7rem,
+      oklch(0.98 0.01 90) 0.7rem 1.4rem
+    );
+    mask: radial-gradient(ellipse 0.35rem 0.3rem at 50% 50%, black 96%, transparent) 0 0 / 0.7rem
+      100%;
+  }
+  [data-motif="lanes"] .site-mini-art .site-rope {
+    position: absolute;
+    inset-inline: 0;
+    height: 0.45rem;
+    background-size: auto;
+    mask-size: 0.75rem 100%;
+  }
+
+  /* ======================================================= motif: linocut
+   * A print shop's botanical run: sprigs cut in lino and stamped in the
+   * accent, a round seal, kraft price tags on string, seed-packet cards.
+   */
+
+  [data-motif="linocut"] .site-stamp-ink {
+    color: var(--site-accent);
+    mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>");
+    mask-size: 160px 160px;
+  }
+  [data-motif="linocut"] .site-note {
+    color: var(--site-accent-ink);
+    font-size: 1.6rem;
+    font-weight: 600;
+  }
+  [data-motif="linocut"] .site-card {
+    box-shadow:
+      inset 0 0 0 5px var(--site-surface),
+      inset 0 0 0 6px var(--site-line);
+  }
+  /* Seed packet: a kraft flap with a pinked edge. */
+  [data-motif="linocut"] .site-offering {
+    overflow: hidden;
+    padding-top: 2.4rem;
+  }
+  [data-motif="linocut"] .site-offering::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1.2rem;
+    background: var(--site-sunken);
+    mask:
+      linear-gradient(black 0 0) top / 100% calc(100% - 6px) no-repeat,
+      conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg)
+        bottom / 12px 6px repeat-x;
+  }
+  [data-motif="linocut"] .site-stub {
+    padding-top: 1rem;
+    border-top: 1px dashed var(--site-muted);
+  }
+  [data-motif="linocut"] .site-chip {
+    border-radius: 0.2rem;
+    font-family: var(--site-label-font);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.68rem;
+  }
+  [data-motif="linocut"] .site-chip[data-tone="alert"] {
+    background: transparent;
+    color: var(--site-accent-ink);
+    border: 2px solid currentColor;
+    transform: rotate(-4deg);
+  }
+  [data-motif="linocut"] .site-section-head .site-heading::before {
+    content: "";
+    display: block;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-bottom: 0.4rem;
+    background: var(--site-accent);
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M24 46 C 24 30, 24 18, 24 4' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/><path d='M24 14 C 14 12, 10 6, 11 2 C 18 2, 23 7, 24 14 Z M24 14 C 34 12, 38 6, 37 2 C 30 2, 25 7, 24 14 Z M24 26 C 12 25, 6 18, 7 13 C 15 13, 22 18, 24 26 Z M24 26 C 36 25, 42 18, 41 13 C 33 13, 26 18, 24 26 Z M24 38 C 14 38, 9 32, 10 28 C 17 28, 22 32, 24 38 Z M24 38 C 34 38, 39 32, 38 28 C 31 28, 26 32, 24 38 Z'/></svg>")
+      center / contain no-repeat;
+  }
+  [data-motif="linocut"] .site-footer {
+    border-top: 0;
+    box-shadow:
+      inset 0 1px 0 var(--site-line),
+      inset 0 5px 0 var(--site-bg),
+      inset 0 6px 0 var(--site-line);
+    padding-top: 6px;
+  }
+  /* A kraft price tag on its string. */
+  [data-motif="linocut"] .site-tag {
+    position: relative;
+    background: var(--site-sunken);
+    border-radius: 0.3rem;
+    clip-path: polygon(1.6rem 0, 100% 0, 100% 100%, 1.6rem 100%, 0 50%);
+    padding-left: 2.6rem;
+  }
+  [data-motif="linocut"] .site-tag::before {
+    content: "";
+    position: absolute;
+    left: 1.25rem;
+    top: 50%;
+    width: 0.7rem;
+    height: 0.7rem;
+    translate: 0 -50%;
+    border-radius: 50%;
+    background: var(--site-bg);
+    box-shadow: inset 0 0 0 2px var(--site-muted);
+  }
+  [data-motif="linocut"] .site-step-top::after {
+    content: "";
+    position: absolute;
+    right: 1rem;
+    top: 0.75rem;
+    width: 4.5rem;
+    height: 4.5rem;
+    background: var(--site-accent);
+    opacity: 0.35;
+    rotate: 18deg;
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M24 14 C 14 12, 10 6, 11 2 C 18 2, 23 7, 24 14 Z M24 14 C 34 12, 38 6, 37 2 C 30 2, 25 7, 24 14 Z M24 26 C 12 25, 6 18, 7 13 C 15 13, 22 18, 24 26 Z M24 26 C 36 25, 42 18, 41 13 C 33 13, 26 18, 24 26 Z M24 38 C 14 38, 9 32, 10 28 C 17 28, 22 32, 24 38 Z M24 38 C 34 38, 39 32, 38 28 C 31 28, 26 32, 24 38 Z M23 46 L 23 4 L 25 4 L 25 46 Z'/></svg>")
+      center / contain no-repeat;
+  }
+  [data-motif="linocut"] .site-mini-art svg {
+    position: absolute;
+    right: 0.4rem;
+    top: 0.3rem;
+    width: 22%;
+    height: 60%;
+  }
+
+  /* ======================================================= motif: marquee
+   * A dance hall at showtime: velvet curtains, a sign framed in chasing
+   * bulbs, spotlights sweeping the stage, tickets with an "admit one" stub.
+   */
+
+  [data-motif="marquee"] .site-curtain {
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(
+        90deg,
+        oklch(0 0 0 / 0.32) 0,
+        oklch(0 0 0 / 0) 1.6rem,
+        oklch(1 0 0 / 0.06) 2.4rem,
+        oklch(0 0 0 / 0) 3.2rem,
+        oklch(0 0 0 / 0.32) 4.4rem
+      ),
+      var(--site-hero-bg);
+  }
+  [data-motif="marquee"] .site-spot {
+    position: absolute;
+    top: -10%;
+    width: 60%;
+    height: 130%;
+    background: conic-gradient(
+      from 168deg at 50% 0%,
+      transparent 0deg,
+      color-mix(in oklab, var(--site-accent) 35%, oklch(1 0 0 / 0.3)) 12deg,
+      transparent 24deg
+    );
+    filter: blur(6px);
+    mix-blend-mode: screen;
+    opacity: 0.7;
+    transform-origin: 50% 0;
+  }
+  /* Bulbs around the sign. */
+  [data-motif="marquee"] .site-bulbs {
+    position: relative;
+    padding: 1.75rem;
+    border-radius: var(--site-radius);
+    background: color-mix(in oklab, var(--site-bg) 70%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--site-accent) 70%, black);
+  }
+  [data-motif="marquee"] .site-bulbs::before {
+    content: "";
+    position: absolute;
+    inset: 0.45rem;
+    border-radius: calc(var(--site-radius) - 0.3rem);
+    --bulb: radial-gradient(
+      circle,
+      oklch(0.97 0.06 90) 0 2.5px,
+      color-mix(in oklab, var(--site-accent) 70%, oklch(0.9 0.12 85)) 3px,
+      transparent 5.5px
+    );
+    background:
+      var(--bulb) 0 0 / 1.25rem 0.9rem repeat-x,
+      var(--bulb) 0 100% / 1.25rem 0.9rem repeat-x,
+      var(--bulb) 0 0 / 0.9rem 1.25rem repeat-y,
+      var(--bulb) 100% 0 / 0.9rem 1.25rem repeat-y;
+    pointer-events: none;
+  }
+  [data-motif="marquee"] .site-hero-title {
+    text-shadow:
+      0 0 0.35em color-mix(in oklab, var(--site-accent) 70%, transparent),
+      0 0 0.08em oklch(1 0 0 / 0.6);
+  }
+  [data-motif="marquee"] .site-label {
+    font-weight: 600;
+  }
+  [data-motif="marquee"] .site-button {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--site-accent) 60%, white 10%),
+      0 10px 30px -8px color-mix(in oklab, var(--site-accent) 70%, transparent);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+  }
+  /* A ticket: punched corners, an admit-one stub. */
+  [data-motif="marquee"] .site-session,
+  [data-motif="marquee"] .site-ticket {
+    mask:
+      radial-gradient(circle at 0 0, transparent 0.7rem, black 0.75rem) top left / 51% 51% no-repeat,
+      radial-gradient(circle at 100% 0, transparent 0.7rem, black 0.75rem) top right / 51% 51%
+        no-repeat,
+      radial-gradient(circle at 0 100%, transparent 0.7rem, black 0.75rem) bottom left / 51% 51%
+        no-repeat,
+      radial-gradient(circle at 100% 100%, transparent 0.7rem, black 0.75rem) bottom right / 51% 51%
+        no-repeat;
+  }
+  [data-motif="marquee"] .site-chip[data-tone="alert"] {
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    box-shadow: 0 0 18px color-mix(in oklab, var(--site-accent) 70%, transparent);
+  }
+  [data-motif="marquee"] .site-offering::before {
+    content: "";
+    position: absolute;
+    inset: 0.5rem 1.25rem auto;
+    height: 0.7rem;
+    background: radial-gradient(
+        circle,
+        oklch(0.97 0.06 90) 0 2px,
+        color-mix(in oklab, var(--site-accent) 70%, oklch(0.9 0.12 85)) 2.5px,
+        transparent 4.5px
+      )
+      0 0 / 1.1rem 100% repeat-x;
+  }
+  [data-motif="marquee"] .site-offering {
+    padding-top: 2rem;
+  }
+  [data-motif="marquee"] .site-section-head .site-heading::before,
+  [data-motif="marquee"] .site-section-head .site-heading::after {
+    content: "✦";
+    margin-inline: 0.35em;
+    color: var(--site-accent-ink);
+    font-size: 0.45em;
+    vertical-align: middle;
+  }
+  [data-motif="marquee"] .site-header {
+    box-shadow: inset 0 -1px 0 var(--site-line);
+  }
+  [data-motif="marquee"] .site-step-top {
+    background:
+      radial-gradient(
+          circle,
+          oklch(0.97 0.06 90) 0 2px,
+          color-mix(in oklab, var(--site-accent) 70%, oklch(0.9 0.12 85)) 2.5px,
+          transparent 4.5px
+        )
+        0.4rem 0.35rem / 1.1rem 0.7rem repeat-x,
+      var(--site-accent-soft);
+    padding-top: 2.25rem;
+  }
+  [data-motif="marquee"] .site-mini-art .site-bulbs {
+    position: absolute;
+    inset: 0.4rem;
+    padding: 0;
+    background: none;
+  }
+  [data-motif="marquee"] .site-mini-art .site-bulbs::before {
+    inset: 0;
+    background-size:
+      0.8rem 0.6rem,
+      0.8rem 0.6rem,
+      0.6rem 0.8rem,
+      0.6rem 0.8rem;
+  }
+
+  /* ========================================================== motion */
+
+  @keyframes site-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes site-sun-rise {
+    from {
+      transform: translateY(28%);
+      opacity: 0.4;
+    }
+  }
+  @keyframes site-slap {
+    from {
+      transform: scale(1.35) rotate(-14deg);
+      opacity: 0;
+    }
+    70% {
+      transform: scale(0.96) rotate(-4deg);
+      opacity: 1;
+    }
+  }
+  @keyframes site-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes site-spin {
+    to {
+      rotate: 1turn;
+    }
+  }
+  @keyframes site-wobble {
+    0%,
+    100% {
+      rotate: -8deg;
+      scale: 1;
+    }
+    50% {
+      rotate: 4deg;
+      scale: 1.06;
+    }
+  }
+  @keyframes site-marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes site-register {
+    from {
+      transform: translate(0.22em, -0.12em);
+    }
+  }
+  @keyframes site-shimmer {
+    to {
+      transform: translate(-4%, 3%) scale(1.04);
+    }
+  }
+  @keyframes site-bob {
+    50% {
+      transform: translateY(3px);
+    }
+  }
+  @keyframes site-sway {
+    50% {
+      rotate: 3deg;
+    }
+  }
+  @keyframes site-press {
+    from {
+      transform: scale(1.5) rotate(-12deg);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(0.94) rotate(-4deg);
+      opacity: 1;
+    }
+  }
+  @keyframes site-chase {
+    50% {
+      filter: brightness(0.55) saturate(0.6);
+    }
+  }
+  @keyframes site-sweep {
+    from {
+      rotate: -16deg;
+    }
+    to {
+      rotate: 16deg;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-rise {
+      animation: site-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .site-rise-2 {
+      animation-delay: 0.08s;
+    }
+    .site-rise-3 {
+      animation-delay: 0.16s;
+    }
+    .site-marquee-track {
+      animation: site-marquee 38s linear infinite;
+    }
+    /* Sunrise: the sun comes up, the stickers slap on. */
+    [data-motif="sunrise"] .site-sun {
+      animation: site-sun-rise 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    [data-motif="sunrise"] .site-sticker {
+      animation: site-slap 0.6s 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+    }
+    [data-motif="sunrise"] .site-sticker:hover {
+      transform: rotate(-2deg) scale(1.04);
+    }
+    /* Chalk: the underline is chalked in. */
+    [data-motif="chalk"] .site-chalk-line path {
+      stroke-dasharray: 1;
+      animation: site-draw 1.1s 0.35s ease-out both;
+    }
+    /* Fight bill: the rays turn, the starburst wobbles. */
+    [data-motif="fightbill"] .site-rays {
+      animation: site-spin 140s linear infinite;
+    }
+    [data-motif="fightbill"] .site-starburst {
+      animation: site-wobble 3.2s ease-in-out infinite;
+    }
+    /* Riso: the accent plate slides into (almost) register. */
+    [data-motif="riso"] .site-overprint-plate {
+      animation: site-register 1.2s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    /* Lanes: the light dances on the floor, the ropes bob. */
+    [data-motif="lanes"] .site-caustics {
+      animation: site-shimmer 9s ease-in-out infinite alternate;
+    }
+    [data-motif="lanes"] .site-rope {
+      animation: site-bob 3.4s ease-in-out infinite;
+    }
+    [data-motif="lanes"] .site-rope:nth-of-type(even) {
+      animation-delay: -1.7s;
+    }
+    /* Linocut: the stamp comes down, the sprigs sway. */
+    [data-motif="linocut"] .site-seal {
+      animation: site-press 0.7s 0.4s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+    }
+    [data-motif="linocut"] .site-sprig {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: site-sway 7s ease-in-out infinite;
+    }
+    /* Marquee: the bulbs chase, the spotlights sweep. */
+    [data-motif="marquee"] .site-bulbs::before {
+      animation: site-chase 1.2s steps(2) infinite;
+    }
+    [data-motif="marquee"] .site-spot {
+      animation: site-sweep 9s ease-in-out infinite alternate;
+    }
+    [data-motif="marquee"] .site-spot:nth-of-type(even) {
+      animation-duration: 11s;
+      animation-direction: alternate-reverse;
+    }
+    /* A fresh booking's stamp thuds down. */
+    .site-stamp[data-fresh] {
+      animation: site-press 0.6s 0.3s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-card,
+    .site-button {
+      transition: none;
+    }
+  }
+}

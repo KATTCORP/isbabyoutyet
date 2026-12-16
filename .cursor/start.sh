@@ -52,6 +52,9 @@ status=0
 start_session convex projects/isbabyoutyet/backend "pnpm dev"
 wait_for convex http://127.0.0.1:3210/version || status=1
 
+start_session marvetta-convex projects/marvetta/backend "pnpm dev"
+wait_for marvetta-convex http://127.0.0.1:3220/version || status=1
+
 start_session web projects/isbabyoutyet/web "pnpm dev"
 start_session sous projects/sous-vide-guide/web "pnpm dev"
 start_session marvetta projects/marvetta/web "pnpm dev"
