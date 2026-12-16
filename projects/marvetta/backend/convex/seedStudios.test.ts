@@ -62,36 +62,71 @@ async function createCoachUsers(t: TestBackend) {
  * loads (a big seed shouldn't count against one test's time limit). The
  * tests that share it only read.
  */
-type Showcase = { first: { created: number; total: number }; t: TestBackend };
+type SeedRun = { created: number; total: number };
+
+type Showcase = {
+  afterFirst: TableCounts;
+  afterSecond: TableCounts;
+  first: SeedRun;
+  /** The seed run again, as every deploy does: it resets them. */
+  second: SeedRun;
+  t: TestBackend;
+};
 
 async function seedShowcaseAt(iso: string): Promise<Showcase> {
   using _clock = frozenClock(iso);
   const t = setupBackend();
   await createCoachUsers(t);
   const first = await t.action(internal.seed.seedShowcase, {});
-  return { first, t };
+  const afterFirst = await tableCounts(t);
+  const second = await t.action(internal.seed.seedShowcase, {});
+  return { afterFirst, afterSecond: await tableCounts(t), first, second, t };
 }
 
 const showcase = await seedShowcaseAt(NOW);
 
+type DemoSeedRuns = {
+  afterFirst: TableCounts;
+  afterSecond: TableCounts;
+  /** The public demo before any seed ran. */
+  before: unknown;
+  first: unknown;
+  second: unknown;
+  t: TestBackend;
+};
+
+/**
+ * The demo studio seeded twice on a fresh backend at `NOW`, while the file
+ * loads, like the showcase above; the test below checks what each run did
+ * and then books it.
+ */
+async function seedDemoTwiceAt(iso: string): Promise<DemoSeedRuns> {
+  using _clock = frozenClock(iso);
+  const t = setupBackend();
+  const before = await t.query(api.publicStudio.demo, {});
+  const first = await t.action(internal.seed.seedDemoStudio, {});
+  const afterFirst = await tableCounts(t);
+  const second = await t.action(internal.seed.seedDemoStudio, {});
+  return { afterFirst, afterSecond: await tableCounts(t), before, first, second, t };
+}
+
+const demoSeed = await seedDemoTwiceAt(NOW);
+
 describe("the demo studio", () => {
   test("is seeded once with made-up clients and history, and can be booked", async () => {
     using clock = frozenClock(NOW);
-    const t = setupBackend();
+    const { t } = demoSeed;
 
-    expect(await t.query(api.publicStudio.demo, {})).toBeNull();
-    expect(await t.action(internal.seed.seedDemoStudio, {})).toStrictEqual({
+    expect(demoSeed.before).toBeNull();
+    expect(demoSeed.first).toStrictEqual({
       created: true,
       handle: DEMO_STUDIO_HANDLE,
       reset: "reset",
     });
-    const counts = await tableCounts(t);
+    const counts = demoSeed.afterFirst;
     // A second deploy resets it to the same seed.
-    expect(await t.action(internal.seed.seedDemoStudio, {})).toMatchObject({
-      created: false,
-      reset: "reset",
-    });
-    expect(await tableCounts(t)).toStrictEqual(counts);
+    expect(demoSeed.second).toMatchObject({ created: false, reset: "reset" });
+    expect(demoSeed.afterSecond).toStrictEqual(counts);
     expect(counts).toMatchObject({ customers: 22, studios: 1, waitlistEntries: 2 });
     expect(counts.bookings).toBeGreaterThan(100);
 
@@ -163,17 +198,9 @@ describe("the showcase studios", () => {
   });
 
   test("are made once: a second run resets them to the same seed", async () => {
-    const { first, t } = showcase;
-    expect(first).toStrictEqual({ created: 2, total: 2 });
-    const counts = await tableCounts(t);
-    {
-      using _clock = frozenClock(NOW);
-      expect(await t.action(internal.seed.seedShowcase, {})).toStrictEqual({
-        created: 0,
-        total: 2,
-      });
-    }
-    expect(await tableCounts(t)).toStrictEqual(counts);
+    expect(showcase.first).toStrictEqual({ created: 2, total: 2 });
+    expect(showcase.second).toStrictEqual({ created: 0, total: 2 });
+    expect(showcase.afterSecond).toStrictEqual(showcase.afterFirst);
   });
 
   test("Elin's Kraft Muay Thai: at its handle, with every kind of offering and booking", async () => {

@@ -41,7 +41,7 @@ import {
   zonedToUtc,
 } from "../src/zonedTime";
 import type { WeeklyRule } from "../src/zonedTime";
-import { insertOrder, refreshCustomerTotals, takesSeat } from "./bookingCore";
+import { insertOrder, refreshStudioCustomerTotals, takesSeat } from "./bookingCore";
 import {
   addToWaitlist,
   bookSeats,
@@ -808,7 +808,8 @@ export async function seedScenarios(
       waiting: scenarios.soldOutCourseWaitlist.waiting,
     });
   }
-  for (const client of context.clients) {
-    await refreshCustomerTotals(db, client.doc);
-  }
+  await refreshStudioCustomerTotals(db, {
+    customerIds: context.clients.map((client) => client.doc._id),
+    studio: context.studio,
+  });
 }
