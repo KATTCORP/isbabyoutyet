@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import { supportedLocaleValidator } from "./i18n";
 import { ACCENT_KEYS, CURRENCIES, OFFERING_LEVELS, THEME_KEYS } from "../src/studioOptions";
+import { DEMO_SEED_KEYS } from "../src/seedStudios/keys";
 
 /**
  * A union of string literals from a closed list. Generic over the element
@@ -20,6 +21,8 @@ export type LocalizedText = Infer<typeof localizedTextValidator>;
 
 export const themeValidator = literals(THEME_KEYS);
 export const accentValidator = literals(ACCENT_KEYS);
+/** Which seed a demo studio is made from (`demoSeeds.seed`). */
+export const demoSeedKeyValidator = literals(DEMO_SEED_KEYS);
 export const currencyValidator = literals(CURRENCIES);
 export const levelValidator = literals(OFFERING_LEVELS);
 

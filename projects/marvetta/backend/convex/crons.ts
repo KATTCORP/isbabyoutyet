@@ -10,4 +10,9 @@ crons.interval("expand weekly classes", { hours: 6 }, internal.sessionGeneration
   cursor: null,
 });
 
+// The demo studios go back to their seed at about 04:00 Stockholm time,
+// skipping any a visitor used in the last hour. Crons run in UTC, so this
+// runs hourly and `nightly` acts only in that local hour, summer and winter.
+crons.hourly("reset demo studios", { minuteUTC: 5 }, internal.demoReset.nightly, {});
+
 export default crons;

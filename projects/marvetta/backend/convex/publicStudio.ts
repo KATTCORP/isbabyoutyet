@@ -107,7 +107,7 @@ export const page = query({
   ),
 });
 
-/** The marketing site's demo studio page (booking switched off), or null before it is seeded. */
+/** The marketing site's demo studio page, or null before it is seeded. */
 export const demo = query({
   args: {},
   handler: async (ctx) => {

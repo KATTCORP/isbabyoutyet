@@ -18,6 +18,8 @@ export function takesSeat(status: BookingStatus): boolean {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_NAME_LENGTH = 120;
+/** The longest address SMTP allows. */
+const MAX_EMAIL_LENGTH = 254;
 
 /** Trims and checks the booking form; the email is lowercased. */
 export function normalizeBookingCustomer(customer: BookingCustomer): BookingCustomer {
@@ -26,7 +28,7 @@ export function normalizeBookingCustomer(customer: BookingCustomer): BookingCust
   if (!name || name.length > MAX_NAME_LENGTH) {
     throw studioError("INVALID_INPUT", "Enter your name.");
   }
-  if (!EMAIL_PATTERN.test(email)) {
+  if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
     throw studioError("INVALID_INPUT", "Enter a valid email address.");
   }
   return { ...customer, email, name };

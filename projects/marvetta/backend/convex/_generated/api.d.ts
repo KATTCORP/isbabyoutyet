@@ -19,11 +19,14 @@ import type * as clients from "../clients.js";
 import type * as coachInvite from "../coachInvite.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
+import type * as demoGuards from "../demoGuards.js";
+import type * as demoReset from "../demoReset.js";
 import type * as demoStudio from "../demoStudio.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
 import type * as i18n from "../i18n.js";
 import type * as liveStudios from "../liveStudios.js";
+import type * as migrations from "../migrations.js";
 import type * as offerings from "../offerings.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
@@ -58,11 +61,14 @@ declare const fullApi: ApiFromModules<{
   coachInvite: typeof coachInvite;
   crons: typeof crons;
   dashboard: typeof dashboard;
+  demoGuards: typeof demoGuards;
+  demoReset: typeof demoReset;
   demoStudio: typeof demoStudio;
   emailSender: typeof emailSender;
   http: typeof http;
   i18n: typeof i18n;
   liveStudios: typeof liveStudios;
+  migrations: typeof migrations;
   offerings: typeof offerings;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
@@ -108,4 +114,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
 };

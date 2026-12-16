@@ -25,12 +25,7 @@ import {
   weeklyRuleValidator,
 } from "./validators";
 
-/** `demo`: the marketing demo, where booking is switched off. */
-export const publicBookingStateValidator = v.union(
-  v.literal("open"),
-  v.literal("paused"),
-  v.literal("demo"),
-);
+export const publicBookingStateValidator = v.union(v.literal("open"), v.literal("paused"));
 
 export const publicStudioValidator = v.object({
   _id: v.id("studios"),
@@ -41,18 +36,19 @@ export const publicStudioValidator = v.object({
   contact: contactValidator,
   currency: currencyValidator,
   defaultLocale: supportedLocaleValidator,
+  /**
+   * A demo studio (`studios.isDemo`): bookable, but wiped every night and
+   * without emails, which its pages say; and they take `?theme=` and
+   * `?accent=` and show a theme switcher, to try every look. Never true for
+   * a coach's own studio.
+   */
+  demo: v.boolean(),
   handle: v.union(v.string(), v.null()),
   /** The page's languages; the page shows a language switch only with both. */
   languages: v.array(supportedLocaleValidator),
   location: v.union(locationValidator, v.null()),
   name: v.string(),
   placeholderId: v.string(),
-  /**
-   * A seeded demo or showcase studio: its page takes `?theme=` and
-   * `?accent=` and shows a theme switcher, to try every look. Never true for
-   * a coach's own studio.
-   */
-  showcase: v.boolean(),
   /** The address the page lives at: the handle, or the placeholder id. */
   slug: v.string(),
   tagline: localizedTextValidator,
@@ -66,17 +62,17 @@ export function toPublicStudio(studio: Doc<"studios">): PublicStudio {
     _id: studio._id,
     about: studio.about,
     accent: studio.accent,
-    booking: studio.isDemo ? "demo" : studio.bookingState,
+    booking: studio.bookingState,
     cancellationWindowHours: studio.cancellationWindowHours,
     contact: studio.contact,
     currency: studio.currency,
     defaultLocale: studio.defaultLocale,
+    demo: studio.isDemo,
     handle: studio.handle,
     languages: studio.languages,
     location: studio.location,
     name: studio.name,
     placeholderId: studio.placeholderId,
-    showcase: studio.isShowcase === true,
     slug: studioSlug(studio),
     tagline: studio.tagline,
     theme: studio.theme,

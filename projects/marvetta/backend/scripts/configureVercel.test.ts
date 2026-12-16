@@ -29,21 +29,35 @@ const previewEnv = {
   STRIPE_SECRET_KEY: "sk_test_unused",
 } satisfies Record<string, string>;
 
+type MigrationStatus = { failed: Array<string>; isDone: boolean };
+
 /**
- * A Convex CLI that accepts `env set` and the seeds (answering that
- * everything was created), and dies on anything else.
+ * A Convex CLI that accepts `env set`, the migrations (answering with each
+ * status in turn) and the seeds (answering that everything was created),
+ * and dies on anything else.
  */
-function fakeConvex() {
+function fakeConvex(statuses: ReadonlyArray<MigrationStatus> = [{ failed: [], isDone: true }]) {
+  let polls = 0;
   return fakeConvexCli((call) => {
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set") {
       return Effect.succeed("");
     }
+    if (command === "run migrations:runAll") {
+      return Effect.succeed("null");
+    }
+    if (command === "run migrations:deploymentStatus") {
+      const status = statuses[Math.min(polls, statuses.length - 1)];
+      polls += 1;
+      return Effect.succeed(JSON.stringify(status));
+    }
     if (command === "run seed:seedDemoCoaches" || command === "run seed:seedShowcase") {
       return Effect.succeed(JSON.stringify({ created: 2, total: 2 }));
     }
     if (command === "run seed:seedDemoStudio") {
-      return Effect.succeed(JSON.stringify({ created: true, handle: "norrsken-studio" }));
+      return Effect.succeed(
+        JSON.stringify({ created: true, handle: "norrsken-studio", reset: "reset" }),
+      );
     }
     return Effect.die(`unexpected convex ${call.args.join(" ")}`);
   });
@@ -74,6 +88,8 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force"],
+          ["run", "migrations:runAll", "{}"],
+          ["run", "migrations:deploymentStatus", "{}"],
           ["run", "seed:seedDemoStudio", "{}"],
         ]);
         const stdin = convex.calls[0]?.stdin ?? "";
@@ -98,6 +114,8 @@ describe("configureVercel", () => {
 
       expect(convex.calls.map((call) => call.args)).toStrictEqual([
         ["env", "set", "--force", "--preview-name", "feat/demo"],
+        ["run", "migrations:runAll", "{}", "--preview-name", "feat/demo"],
+        ["run", "migrations:deploymentStatus", "{}", "--preview-name", "feat/demo"],
         ["run", "seed:seedDemoStudio", "{}", "--preview-name", "feat/demo"],
         ["run", "seed:seedDemoCoaches", "{}", "--preview-name", "feat/demo"],
         ["run", "seed:seedShowcase", "{}", "--preview-name", "feat/demo"],
@@ -108,6 +126,19 @@ describe("configureVercel", () => {
         VERCEL_ENV: "preview",
       });
       expect(Object.keys(env)).not.toContain("STRIPE_SECRET_KEY");
+    }),
+  );
+
+  it.effect("fails, before seeding, when a migration failed", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex([
+        { failed: ["migrations:foldStudioIsShowcase: boom"], isDone: false },
+      ]);
+
+      const result = yield* Effect.result(configureWith({ convex, env: productionEnv }));
+
+      expect(Result.isFailure(result)).toBe(true);
+      expect(convex.calls.map((call) => call.args[1])).not.toContain("seed:seedDemoStudio");
     }),
   );
 

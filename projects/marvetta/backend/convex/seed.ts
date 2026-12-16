@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Infer } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import { env, internalAction, internalMutation } from "./_generated/server";
@@ -8,8 +9,9 @@ import { INVITE_CODE_FIELD } from "../src/coachInvite";
 import { createAuth } from "./auth";
 import { tokenIdentifierForAuthUserId } from "./authIdentity";
 import { getProfileByTokenIdentifier } from "./profile";
+import { registerDemoSeed, runReset } from "./demoReset";
 import { ensureDemoStudio } from "./demoStudio";
-import { createSeedStudio, seedOfferingBookings, seedScenarios } from "./seedStudio";
+import { createSeedStudio } from "./seedStudio";
 
 type DemoCoach = (typeof DEMO_COACHES)[number];
 
@@ -126,15 +128,42 @@ export const seedDemoCoaches = internalAction({
   returns: v.object({ created: v.number(), total: v.number() }),
 });
 
-/**
- * The marketing site's public demo studio (`src/seedStudios/demoStudio.ts`):
- * created once, its copy refreshed on every run. Unlike the test coaches it
- * runs in every environment, production included (`configureVercel.ts`).
- */
-export const seedDemoStudio = internalMutation({
+/** Demo studio step 1: find or make the studio and register its seed. */
+const demoShellValidator = v.object({
+  created: v.boolean(),
+  handle: v.string(),
+  studioId: v.id("studios"),
+});
+
+export const ensureDemoStudioShell = internalMutation({
   args: {},
   handler: async (ctx) => await ensureDemoStudio(ctx.db, Date.now()),
-  returns: v.object({ created: v.boolean(), handle: v.string() }),
+  returns: demoShellValidator,
+});
+
+const seedDemoStudioResultValidator = v.object({
+  created: v.boolean(),
+  handle: v.string(),
+  reset: v.union(v.literal("reset"), v.literal("skipped")),
+});
+
+/**
+ * The marketing site's public demo studio (`src/seedStudios/demoStudio.ts`).
+ * Unlike the test coaches it runs in every environment, production included
+ * (`configureVercel.ts`). It makes the studio once, then resets it to its
+ * seed (`demoReset.ts`), unless a visitor used it in the last hour.
+ */
+export const seedDemoStudio = internalAction({
+  args: {},
+  handler: async (ctx): Promise<Infer<typeof seedDemoStudioResultValidator>> => {
+    const shell: Infer<typeof demoShellValidator> = await ctx.runMutation(
+      internal.seed.ensureDemoStudioShell,
+      {},
+    );
+    const reset = await runReset(ctx, { force: shell.created, studioId: shell.studioId });
+    return { created: shell.created, handle: shell.handle, reset: reset.kind };
+  },
+  returns: seedDemoStudioResultValidator,
 });
 
 const showcaseKeyValidator = v.union(
@@ -144,8 +173,9 @@ const showcaseKeyValidator = v.union(
 
 /**
  * Showcase step 1: the studio, owned by its test coach, unless the coach
- * already has it (looked up by owner and name); then only its theme and
- * accent are brought up to date.
+ * already has it (looked up by owner and name), and its seed registered. A
+ * test coach's studio is a seed's by definition (test coaches never exist
+ * on production), so one made before the flag is marked a demo studio here.
  */
 export const seedShowcaseStudio = internalMutation({
   args: { key: showcaseKeyValidator, now: v.number() },
@@ -166,67 +196,30 @@ export const seedShowcaseStudio = internalMutation({
     for (const membership of memberships) {
       const studio = await ctx.db.get("studios", membership.studioId);
       if (studio?.name === showcase.content.name) {
-        // The look is the seed's to keep: a re-seed brings a renamed or
-        // restyled theme along, as the demo studio's refresh does.
-        await ctx.db.patch("studios", studio._id, {
-          accent: showcase.content.accent,
-          isShowcase: true,
-          theme: showcase.content.theme,
-        });
+        if (!studio.isDemo) {
+          await ctx.db.patch("studios", studio._id, { isDemo: true });
+        }
+        await registerDemoSeed(ctx.db, { seed: args.key, studioId: studio._id });
         return { created: false, studioId: studio._id };
       }
     }
     const studio = await createSeedStudio(ctx.db, {
       content: showcase.content,
-      isDemo: false,
       now: args.now,
       ownerUserId,
     });
+    await registerDemoSeed(ctx.db, { seed: args.key, studioId: studio._id });
     return { created: true, studioId: studio._id };
   },
   returns: v.object({ created: v.boolean(), studioId: v.id("studios") }),
 });
 
-/** Showcase step 2: one offering's bookings (skipped if it has some). */
-export const seedShowcaseBookings = internalMutation({
-  args: {
-    key: showcaseKeyValidator,
-    now: v.number(),
-    offeringKey: v.string(),
-    studioId: v.id("studios"),
-  },
-  handler: async (ctx, args) => {
-    const studio = (await ctx.db.get("studios", args.studioId))!;
-    return await seedOfferingBookings(ctx.db, {
-      content: SHOWCASE_STUDIOS[args.key].content,
-      now: args.now,
-      offeringKey: args.offeringKey,
-      studio,
-    });
-  },
-  returns: v.boolean(),
-});
-
-/** Showcase step 3: sick day, refunds, queues, and every client's totals. */
-export const seedShowcaseScenarios = internalMutation({
-  args: { key: showcaseKeyValidator, now: v.number(), studioId: v.id("studios") },
-  handler: async (ctx, args) => {
-    const studio = (await ctx.db.get("studios", args.studioId))!;
-    return await seedScenarios(ctx.db, {
-      content: SHOWCASE_STUDIOS[args.key].content,
-      now: args.now,
-      studio,
-    });
-  },
-  returns: v.boolean(),
-});
-
 /**
  * The test coaches' studios (`src/seedStudios/`): Elin's busy Kraft Muay
  * Thai and Hannah's new London studio; Åsa has none. Run after
- * `seedDemoCoaches`, on local backends and previews only. Each step is its
- * own transaction and skips work already done, so re-running never
- * duplicates and finishes a seed that was interrupted.
+ * `seedDemoCoaches`, on local backends and previews only. Each studio is
+ * made once and then reset to its seed (`demoReset.ts`), unless a visitor
+ * used it in the last hour.
  */
 export const seedShowcase = internalAction({
   args: {},
@@ -238,19 +231,7 @@ export const seedShowcase = internalAction({
       if (step.created) {
         created += 1;
       }
-      for (const offering of SHOWCASE_STUDIOS[key].content.offerings) {
-        await ctx.runMutation(internal.seed.seedShowcaseBookings, {
-          key,
-          now,
-          offeringKey: offering.key,
-          studioId: step.studioId,
-        });
-      }
-      await ctx.runMutation(internal.seed.seedShowcaseScenarios, {
-        key,
-        now,
-        studioId: step.studioId,
-      });
+      await runReset(ctx, { force: step.created, studioId: step.studioId });
     }
     return { created, total: SHOWCASE_STUDIO_KEYS.length };
   },

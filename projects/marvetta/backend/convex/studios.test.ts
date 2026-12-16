@@ -38,7 +38,7 @@ describe("creating a studio", () => {
     expect(page).toMatchObject({
       kind: "studio",
       offerings: [],
-      studio: { booking: "open", showcase: false },
+      studio: { booking: "open", demo: false },
     });
   });
 
