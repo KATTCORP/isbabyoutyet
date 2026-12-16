@@ -32,7 +32,7 @@ import { m } from "@/paraglide/messages";
  * claimed placeholder id (or the handle in other letter case) moves for
  * good to the studio's address, keeping the rest of the path. Pages render
  * in the language the visitor picked, else the studio's own; `<body>`
- * takes the studio's theme and accent (see `__root.tsx`). A showcase studio
+ * takes the studio's theme and accent (see `__root.tsx`). A demo studio
  * takes `?theme=` and `?accent=` to try another look (`theme-preview.ts`),
  * kept on every link and navigation inside the site.
  */

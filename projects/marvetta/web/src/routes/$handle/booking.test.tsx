@@ -194,11 +194,11 @@ test("a refusal is explained in place, with the way on", async () => {
   });
 });
 
-test("the demo studio lets visitors try the form and then says nothing was booked", async () => {
+test("a demo studio says bookings are wiped at night, and when an email has booked enough", async () => {
   using _clock = fixedClockResource();
   await using session = visitorSession(publicWorld({ studio: studioDoc({ isDemo: true }) }));
   session.onMutation(api.booking.bookSession, () => {
-    throw new ConvexError({ code: "DEMO_STUDIO", message: "Demo." });
+    throw new ConvexError({ code: "DEMO_LIMIT_REACHED", message: "Limit." });
   });
   await using _app = await renderApp({
     initialEntry: bookUrl(OFFERINGS.beginners._id, SESSIONS.beginnersToday._id),
@@ -208,7 +208,28 @@ test("the demo studio lets visitors try the form and then says nothing was booke
   const dialog = await fillDetails();
   expect(within(dialog).getByText(m.site_book_demo_notice({}, sv))).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: /^Boka · 200/ }));
-  expect(await screen.findByText(m.site_problem_demo_title({}, sv))).toBeTruthy();
+  expect(await screen.findByText(m.site_problem_demo_limit_title({}, sv))).toBeTruthy();
+});
+
+test("a demo studio's waiting-list place says it's wiped at night too", async () => {
+  using _clock = fixedClockResource();
+  await using session = visitorSession(publicWorld({ studio: studioDoc({ isDemo: true }) }));
+  session.onMutation(api.booking.joinWaitlist, () => ({
+    entryId: fakeId<"waitlistEntries">("entry-demo"),
+    place: 1,
+  }));
+  await using _app = await renderApp({
+    initialEntry: bookUrl(OFFERINGS.women._id, SESSIONS.womenThursday._id),
+    session,
+  });
+
+  const dialog = await fillDetails();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: m.site_book_submit_waitlist({}, sv) }),
+  );
+
+  expect(await screen.findByText(m.site_waitlisted_place({ place: 1 }, sv))).toBeTruthy();
+  expect(screen.getAllByText(m.site_book_demo_notice({}, sv)).length).toBeGreaterThan(0);
 });
 
 test("paused booking, and a session that isn't the offering's, ask nothing", async () => {

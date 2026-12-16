@@ -266,9 +266,11 @@ the schedule and books. Components are in
   [`useViewerTimeZone`](src/lib/use-viewer-time-zone.ts) (null on the server
   and during hydration).
 - **Booking states.** A paused studio shows a banner and its buttons say
-  "Booking paused"; the step says so instead of asking anything. The demo
-  studio lets visitors fill in the form and then explains nothing was booked
-  (`DEMO_STUDIO`). Refusals (`SESSION_FULL`, `ALREADY_BOOKED`,
+  "Booking paused"; the step says so instead of asking anything. A demo
+  studio (`studio.demo`) books for real, and says so in plain words: its
+  banner, the booking step, the waiting-list confirmation and the booking
+  link each say that bookings are wiped every night and no email is sent.
+  One email gets a few bookings there a day (`DEMO_LIMIT_REACHED`). Refusals (`SESSION_FULL`, `ALREADY_BOOKED`,
   `ALREADY_ON_WAITLIST`, `COURSE_STARTED`, `CANCELLATION_WINDOW_PASSED`, …)
   go in the URL and the dialog explains them, with the next step when there
   is one. Payment is at the studio until Stripe arrives.
@@ -346,8 +348,8 @@ theme shows live in the studio's accent), so they can't drift from the real
 pages. Every animation sits behind `prefers-reduced-motion: no-preference`;
 without it the page is complete and still.
 
-**Trying a theme on a demo.** A seeded demo or showcase studio
-(`publicStudio.showcase`: the Norrsken demo everywhere, Kraft and Hannah on
+**Trying a theme on a demo.** A demo studio
+(`PublicStudio.demo`: the Norrsken demo everywhere, Kraft and Hannah on
 previews and locally) takes `?theme=` and `?accent=`
 ([`theme-preview.ts`](src/lib/theme-preview.ts)): the `/$handle` loader
 renders that view in the asked-for look, server-side, so there's no flash,

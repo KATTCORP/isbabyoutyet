@@ -28,8 +28,6 @@ const paused: Booking = { booking: "paused" };
 test("what a session's button does", () => {
   const session = publicSessionFixture({});
   expect(sessionAction({ session, studio: open })).toBe("book");
-  const demo: Booking = { booking: "demo" };
-  expect(sessionAction({ session, studio: demo })).toBe("book");
   expect(sessionAction({ session, studio: paused })).toBe("paused");
   expect(
     sessionAction({ session: { ...session, availability: "cancelled" }, studio: paused }),

@@ -43,7 +43,7 @@ const PILL_CLASS =
   "inline-flex min-h-11 items-center gap-2 rounded-full border border-mk-line bg-mk-paper-raised py-1.5 pr-2 pl-3.5 text-sm font-semibold text-mk-ink shadow-mk-soft transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-plum";
 
 /**
- * "Try a theme", floating in a corner of a seeded demo or showcase studio's
+ * "Try a theme", floating in a corner of a demo studio's
  * pages: a pill that opens a panel of the seven themes and the accent
  * swatches. Each pick is a link that sets `?theme=` / `?accent=` on the
  * page being viewed, so a look can be shared and back and forward step

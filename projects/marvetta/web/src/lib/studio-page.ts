@@ -21,7 +21,7 @@ export type StudioSite = {
   locale: Locale;
   /**
    * The studio, its content and published offerings, live; the studio in
-   * the look the page renders in (a showcase studio's `?theme=` try-out).
+   * the look the page renders in (a demo studio's `?theme=` try-out).
    */
   page: StudioPage;
 };

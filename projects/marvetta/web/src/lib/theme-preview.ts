@@ -1,5 +1,5 @@
 /**
- * Trying a theme on a seeded demo or showcase studio (`publicStudio.showcase`):
+ * Trying a theme on a demo studio (`PublicStudio.demo`):
  * `?theme=` and `?accent=` repaint that view of the page and save nothing.
  * The keys are checked against the closed lists, so a hand-edited link
  * falls back to the studio's own look, and a coach's own studio ignores
@@ -37,14 +37,14 @@ export function lookOverride(search: ThemePreviewSearch): LookOverride {
 
 /**
  * The look a studio page renders in: the studio's own, with the override's
- * keys on top for a showcase studio. A real studio always wears its own.
+ * keys on top for a demo studio. A real studio always wears its own.
  */
 export function studioLook(opts: {
   override: LookOverride;
-  studio: Pick<PublicStudio, "accent" | "showcase" | "theme">;
+  studio: Pick<PublicStudio, "accent" | "demo" | "theme">;
 }): StudioLook {
   const own: StudioLook = { accent: opts.studio.accent, theme: opts.studio.theme };
-  if (!opts.studio.showcase) {
+  if (!opts.studio.demo) {
     return own;
   }
   return {

@@ -26,7 +26,7 @@ import { themeTokens } from "@/lib/studio-theme";
  */
 export type BookAction = "book" | "waitlist" | "paused" | "closed" | "cancelled";
 
-/** A demo studio still opens the booking step: the step itself says it's a demo. */
+/** Whether the studio has switched booking off. */
 function bookingOff(studio: Pick<PublicStudio, "booking">): boolean {
   return studio.booking === "paused";
 }

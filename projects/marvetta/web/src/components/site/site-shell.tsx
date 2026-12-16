@@ -24,7 +24,7 @@ const LANGUAGES = [
  * the schedule, a language switch (for a studio written in both languages), the booking state, a footer with how to
  * reach the studio, and on phones a "Book" bar that stays at the bottom.
  * Colours, type and shapes come from the theme on `<body>`. A seeded demo
- * or showcase studio adds the floating "Try a theme" switcher.
+ * studio (`studio.demo`) adds the floating "Try a theme" switcher.
  *
  * @internal
  */
@@ -133,7 +133,7 @@ export function StudioSiteView(props: {
         </div>
       ) : null}
 
-      {studio.showcase ? (
+      {studio.demo ? (
         <ThemeSwitcherView
           locale={locale}
           look={props.look}
@@ -149,10 +149,11 @@ export function StudioSiteView(props: {
 /** "Booking is paused" or "This is a demo studio", under the header. */
 function BookingStateBanner(props: { locale: Locale; studio: PublicStudio }) {
   const locale = props.locale;
-  if (props.studio.booking === "open") {
+  if (props.studio.booking === "open" && !props.studio.demo) {
     return null;
   }
-  const demo = props.studio.booking === "demo";
+  // Paused wins: a demo studio is paused only while its nightly reset runs.
+  const demo = props.studio.booking === "open";
   const Icon = demo ? InfoIcon : PauseCircleIcon;
   return (
     <div className="border-y border-site-line bg-site-accent-soft" role="status">

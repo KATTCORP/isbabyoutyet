@@ -160,6 +160,16 @@ test("the booking link says how it was paid and where cancelling stands", async 
   expect(view.onCopyLink).toHaveBeenCalledOnce();
 });
 
+test("a demo studio's booking link says it's wiped tonight and that no email was sent", async () => {
+  const base = bookingView({});
+  {
+    using _view = await renderBooking(base);
+    expect(screen.queryByText(m.site_booking_demo_note({}, en))).toBeNull();
+  }
+  using _view = await renderBooking({ ...base, studio: { ...base.studio, demo: true } });
+  expect(screen.getByRole("note").textContent).toBe(m.site_booking_demo_note({}, en));
+});
+
 test("a course's booking link lists every date and adds them all at once", async () => {
   const base = bookingView({});
   const first = base.sessions[0]!;

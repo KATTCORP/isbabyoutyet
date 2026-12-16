@@ -14,9 +14,9 @@ import { fixedClockResource, OFFERINGS, SESSIONS, studioDoc } from "@/test/studi
 
 const sv = { locale: "sv" } as const satisfies { locale: Locale };
 
-/** Kraft as the seed makes it on previews: a showcase studio. */
+/** Kraft as the seed makes it on previews: a demo studio. */
 function showcaseWorld(): PublicWorld {
-  return publicWorld({ studio: studioDoc({ isShowcase: true }) });
+  return publicWorld({ studio: studioDoc({ isDemo: true }) });
 }
 
 function visitorSession(world: PublicWorld) {
@@ -36,7 +36,7 @@ function switcherPills() {
   return screen.queryAllByRole("button", { name: m.site_try_theme_open_label({}, sv) });
 }
 
-test("a showcase studio renders in the look its link asks for, from the first paint", async () => {
+test("a demo studio renders in the look its link asks for, from the first paint", async () => {
   using _clock = fixedClockResource();
   await using session = visitorSession(showcaseWorld());
   await using _app = await renderApp({
