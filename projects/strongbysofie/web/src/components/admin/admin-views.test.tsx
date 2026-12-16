@@ -48,7 +48,7 @@ const BEA_PAID = bookingSummary({
   participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
   paymentMethod: "swish",
   receiptNumber: "SBS-2027-0001",
-  reference: "SBSBEAB2222",
+  reference: "AB2222",
   status: "paid",
 });
 const CIA_GONE = bookingSummary({
@@ -215,7 +215,7 @@ test("the overview shows what needs Sofie, what is open with the places left, an
   const card = document.querySelector<HTMLElement>(`[data-open-course="${spring.slug}"]`);
   expect(card?.textContent).toContain(m.course_spots_left({ left: 1, total: 8 }));
   expect(rows()).toHaveLength(5);
-  expect(rows()[0]).toBe("SBSBEAB2222");
+  expect(rows()[0]).toBe("AB2222");
   expect(hrefOf(m.admin_overview_all_bookings({ count: 8 }))).toBe("/admin/bookings");
 });
 
@@ -289,19 +289,19 @@ test("every booking is listed with its course, days, amount and reference, linki
     filter: NO_FILTER,
   });
 
-  expect(rows()).toEqual(["SBSBEAB2222", "SBSANNA2222", "SBSCIAC2222"]);
-  const anna = document.querySelector<HTMLElement>('[data-booking-row="SBSANNA2222"]');
+  expect(rows()).toEqual(["AB2222", "NA2222", "SBSCIAC2222"]);
+  const anna = document.querySelector<HTMLElement>('[data-booking-row="NA2222"]');
   for (const expected of [
     "Anna Andersson",
     "Mammaträning vår",
     "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
-    "SBSANNA2222",
+    "NA2222",
     m.admin_booking_status_booked(),
   ]) {
     expect(anna?.textContent).toContain(expected);
   }
   expect(anna?.querySelector("a")?.getAttribute("href")).toBe(
-    "/admin/courses/course-mamma/bookings#SBSANNA2222",
+    "/admin/courses/course-mamma/bookings#NA2222",
   );
   // A deleted course has no page to lead to.
   const cia = document.querySelector('[data-booking-row="SBSCIAC2222"]');
@@ -320,11 +320,11 @@ test("the list filters by course and by status, and the download is what the fil
   });
   using _view = view;
 
-  expect(rows()).toEqual(["SBSBEAB2222"]);
+  expect(rows()).toEqual(["AB2222"]);
   expect(screen.getByText(m.admin_bookings_shown({ shown: 1, total: 3 }))).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
   expect(view.onDownload.mock.calls[0]?.[0].map((booking) => booking.reference)).toEqual([
-    "SBSBEAB2222",
+    "AB2222",
   ]);
 
   fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_status()), {
@@ -398,7 +398,7 @@ test("customers are one row per person, with their bookings inside, and no perso
     course: TJEJ_COURSE,
     createdAt: Date.parse("2027-01-15T08:00:00.000Z"),
     id: bookingId("booking-anna-2"),
-    reference: "SBSANNA3333",
+    reference: "NA3333",
   });
   using _view = await renderWithRouter(
     <CustomersView customers={customersFromBookings([again, BEA_PAID, ANNA])} locale="sv" />,
@@ -422,7 +422,7 @@ test("customers are one row per person, with their bookings inside, and no perso
     Array.from(anna.querySelectorAll("[data-booking-row]"), (row) =>
       row.getAttribute("data-booking-row"),
     ),
-  ).toEqual(["SBSANNA3333", "SBSANNA2222"]);
+  ).toEqual(["NA3333", "NA2222"]);
   expect(document.body.textContent).not.toContain("9802");
 });
 

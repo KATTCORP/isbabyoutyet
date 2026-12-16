@@ -18,7 +18,7 @@ function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
     personalNumber: "189001019802",
     postalCode: "211 34",
     receiptNumber: null,
-    reference: "SBSANNA2222",
+    reference: "NA2222",
     status: "booked",
     street: "Exempelgatan 1",
     ...overrides,
@@ -31,7 +31,7 @@ function lines(csv: string) {
 }
 
 test("the file starts with a byte order mark and a header, and has one line per booking", () => {
-  const csv = bookingsCsv([row({}), row({ name: "Bea Berg", reference: "SBSBEAB2222" })]);
+  const csv = bookingsCsv([row({}), row({ name: "Bea Berg", reference: "AB2222" })]);
 
   expect(csv.charCodeAt(0)).toBe(0xfe_ff);
   expect(csv.endsWith("\r\n")).toBe(true);
@@ -76,7 +76,7 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
       "anna@example.com",
       "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
       "1650",
-      "SBSANNA2222",
+      "NA2222",
       "Betald",
       "2027-01-12",
       "SBS-2027-0001",
