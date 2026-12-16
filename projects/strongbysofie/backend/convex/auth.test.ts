@@ -1,7 +1,7 @@
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { createAuth, resolveAuthBaseUrl, sendAuthResetPassword } from "./auth";
-import { api, components } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import { modules, registerComponents, signUpTestUser, signedInUser } from "./test.setup";
@@ -196,6 +196,10 @@ test("completing a password reset revokes the account's MCP API keys, and only i
   const sofie = t.withIdentity({ subject: userId });
   const forever = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: null, name: "Okänd" });
   const monthly = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: 30, name: "Claude" });
+  const retired = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: 90, name: "Gammal" });
+  await sofie.mutation(api.mcpTokens.revoke, { id: retired.id });
+  const retiredAt = (await t.run(async (ctx) => await ctx.db.get("mcpTokens", retired.id)))
+    ?.revokedAt;
   const other = await signedInUser(t, { email: "alex@example.com", isAdmin: true });
   const othersKey = await other.mutation(api.mcpTokens.create, { lifetimeDays: 90, name: "Alex" });
 
@@ -207,8 +211,19 @@ test("completing a password reset revokes the account's MCP API keys, and only i
     });
   }
   const listed = await sofie.query(api.mcpTokens.list, {});
-  expect(listed?.map((token) => token.revokedAt)).toEqual([expect.any(Number), expect.any(Number)]);
+  expect(listed?.map((token) => token.revokedAt)).toEqual([
+    retiredAt,
+    expect.any(Number),
+    expect.any(Number),
+  ]);
   expect(await t.mutation(api.mcp.authenticate, { token: othersKey.token })).toEqual({
     status: "ok",
   });
+});
+
+test("a password reset of an account without a profile revokes nothing", async () => {
+  const t = await setup();
+  expect(
+    await t.mutation(internal.mcpTokens.revokeAllForAuthUser, { userId: "no-such-user" }),
+  ).toBe(0);
 });
