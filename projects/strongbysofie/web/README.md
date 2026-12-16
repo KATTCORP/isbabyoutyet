@@ -20,6 +20,12 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   With none (production's state until Sofie opens a course) it is the page
   that says what the training is and that booking is an email or an
   Instagram message to her.
+  The first screen is Sofie's mammaträning clip, full width and darkened,
+  with the big logo, the line and the way to book over it; the header laid
+  over its top has no logo of its own, so there is one logo up there.
+  "Så tränar vi" shows mammaträning and tjejpasset side by side (stacked on
+  a phone), each in Sofie's words, linking to its first bookable course
+  when there is one.
 - The booking form, `/book/$slug` ([`src/routes/book/$slug.tsx`](src/routes/book/$slug.tsx),
   [`BookingPageView`](src/components/booking/booking-page-view.tsx)). See
   [Booking](#booking).
