@@ -1,0 +1,396 @@
+import { Link } from "@tanstack/react-router";
+import type {
+  CourseBooking,
+  PublicOffering,
+  PublicSession,
+  PublicStudio,
+} from "@marvetta/backend/convex/publicDto";
+import type { StudioErrorCode } from "@marvetta/backend/src/errors";
+import { Checkbox } from "@workspace/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@workspace/ui/components/dialog";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@workspace/ui/components/form";
+import { Input } from "@workspace/ui/components/input";
+import { CheckCircle2Icon, CircleAlertIcon, Clock3Icon, SparklesIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { z } from "zod";
+
+import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { studioMoney } from "@/components/site/site-text";
+import { formatLocalDateIn, formatTimeIn, localizedIn } from "@/lib/format";
+import type { OverlayControl } from "@/lib/overlay-nav";
+import { courseAction, sessionAction } from "@/lib/studio-site";
+import type { BookAction } from "@/lib/studio-site";
+import { m } from "@/paraglide/messages";
+import type { Locale } from "@/paraglide/runtime";
+
+/** Backend refusals the booking step explains in place (`?problem=`). */
+export const BOOKING_PROBLEMS = [
+  "ALREADY_BOOKED",
+  "ALREADY_ON_WAITLIST",
+  "BOOKING_PAUSED",
+  "COURSE_STARTED",
+  "DEMO_STUDIO",
+  "NOT_BOOKABLE",
+  "NOT_FOUND",
+  "SESSION_FULL",
+  "SPOTS_LEFT",
+] as const satisfies ReadonlyArray<StudioErrorCode>;
+export type BookingProblem = (typeof BOOKING_PROBLEMS)[number];
+
+/** What is being booked: one session, or a whole course. */
+export type BookingTarget =
+  | { kind: "session"; session: PublicSession }
+  | { course: CourseBooking; kind: "course"; sessions: ReadonlyArray<PublicSession> };
+
+/** The booking form's answers; the page's language goes with them. */
+export type BookingDetails = { email: string; marketingConsent: boolean; name: string };
+
+function detailsSchema(locale: Locale) {
+  return z.object({
+    email: z.email({ error: m.site_book_validation_email({}, { locale }) }),
+    marketingConsent: z.boolean(),
+    name: z
+      .string()
+      .trim()
+      .min(1, { error: m.site_book_validation_name({}, { locale }) })
+      .max(100),
+  });
+}
+
+/**
+ * The booking step, over the offering's page: what you're booking, then
+ * name, email and an unticked marketing box, and one button. A full
+ * session or course turns it into the waiting list. After a refusal it
+ * explains what happened (`problem`), and after queueing it shows your
+ * place (`place`). A paused studio says so instead of asking anything.
+ *
+ * @internal
+ */
+export function BookingDialogView(props: {
+  locale: Locale;
+  offering: PublicOffering;
+  /** Only ever called with a target: the form shows only for one that can be booked or queued. */
+  onSubmit: (submitted: { details: BookingDetails; target: BookingTarget }) => Promise<void>;
+  overlay: OverlayControl;
+  place: number | null;
+  problem: BookingProblem | null;
+  studio: PublicStudio;
+  /** Null: the session isn't this offering's, or is gone. */
+  target: BookingTarget | null;
+}) {
+  const locale = props.locale;
+  const studio = props.studio;
+  const action: BookAction =
+    props.target === null
+      ? "closed"
+      : props.target.kind === "course"
+        ? courseAction({ course: props.target.course, studio })
+        : sessionAction({ session: props.target.session, studio });
+  const waitlist = action === "waitlist";
+  const eyebrow =
+    props.place !== null || waitlist
+      ? m.site_book_eyebrow_waitlist({}, { locale })
+      : props.target?.kind === "course"
+        ? m.site_book_eyebrow_course({}, { locale })
+        : m.site_book_eyebrow_session({}, { locale });
+
+  return (
+    <Dialog {...props.overlay.rootProps}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[var(--site-radius)] p-0 sm:max-w-md">
+        <div className="flex flex-col gap-3 bg-site-accent-soft px-6 pt-7 pb-6">
+          <span className="site-label text-site-accent-ink">{eyebrow}</span>
+          <DialogTitle className="site-display text-3xl leading-tight">
+            {localizedIn(props.offering.title, locale)}
+          </DialogTitle>
+          <DialogDescription className="flex flex-col gap-1 text-sm text-site-ink" render={<div />}>
+            {props.target ? (
+              <TargetSummary
+                locale={locale}
+                offering={props.offering}
+                studio={studio}
+                target={props.target}
+              />
+            ) : null}
+          </DialogDescription>
+        </div>
+        <div className="px-6 pt-5 pb-6">
+          <Body {...props} action={action} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type DialogProps = Parameters<typeof BookingDialogView>[0];
+
+function Body(props: DialogProps & { action: BookAction }) {
+  const locale = props.locale;
+  const studio = props.studio;
+  if (props.place !== null) {
+    return (
+      <Outcome
+        icon={<CheckCircle2Icon aria-hidden="true" className="size-6 text-site-accent-ink" />}
+        locale={locale}
+        overlay={props.overlay}
+        title={m.site_waitlisted_title({}, { locale })}
+      >
+        <p>{m.site_waitlisted_place({ place: props.place }, { locale })}</p>
+        <p>{m.site_waitlisted_body({ studio: studio.name }, { locale })}</p>
+      </Outcome>
+    );
+  }
+  if (props.problem) {
+    return <ProblemPanel {...props} problem={props.problem} />;
+  }
+  if (props.action === "paused") {
+    return (
+      <Outcome
+        icon={<Clock3Icon aria-hidden="true" className="size-6 text-site-accent-ink" />}
+        locale={locale}
+        overlay={props.overlay}
+        title={m.site_problem_paused_title({}, { locale })}
+      >
+        <p>{m.site_book_paused_body({ studio: studio.name }, { locale })}</p>
+      </Outcome>
+    );
+  }
+  if (props.target === null || (props.action !== "book" && props.action !== "waitlist")) {
+    return (
+      <Outcome
+        icon={<CircleAlertIcon aria-hidden="true" className="size-6 text-site-accent-ink" />}
+        locale={locale}
+        overlay={props.overlay}
+        title={m.site_problem_gone_title({}, { locale })}
+      >
+        <p>{m.site_problem_gone_body({}, { locale })}</p>
+      </Outcome>
+    );
+  }
+  return <DetailsForm {...props} target={props.target} waitlist={props.action === "waitlist"} />;
+}
+
+function DetailsForm(props: DialogProps & { target: BookingTarget; waitlist: boolean }) {
+  const locale = props.locale;
+  const studio = props.studio;
+  const form = useZodForm({
+    defaultValues: { email: "", marketingConsent: false, name: "" },
+    schema: detailsSchema(locale),
+  });
+  const price = studioMoney({ locale, ore: props.offering.priceOre, studio });
+  return (
+    <Form
+      form={form}
+      handleSubmit={async (details) => {
+        await props.onSubmit({ details, target: props.target });
+      }}
+    >
+      <div className="flex flex-col gap-4">
+        {studio.booking === "demo" ? (
+          <p className="flex items-start gap-2 rounded-[var(--site-radius-sm)] bg-site-sunken px-3 py-2.5 text-sm">
+            <SparklesIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-site-accent-ink"
+            />
+            {m.site_book_demo_notice({}, { locale })}
+          </p>
+        ) : null}
+        <FormField
+          control={form.control}
+          name="name"
+          render={(field) => (
+            <FormItem>
+              <FormLabel>{m.site_book_name({}, { locale })}</FormLabel>
+              <FormControl>
+                <Input autoComplete="name" className="h-11 text-base" {...field.field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="email"
+          render={(field) => (
+            <FormItem>
+              <FormLabel>{m.site_book_email({}, { locale })}</FormLabel>
+              <FormControl>
+                <Input
+                  autoComplete="email"
+                  className="h-11 text-base"
+                  inputMode="email"
+                  type="email"
+                  {...field.field}
+                />
+              </FormControl>
+              <FormDescription>{m.site_book_email_hint({}, { locale })}</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="marketingConsent"
+          render={(field) => (
+            <FormItem className="flex flex-row items-start gap-3">
+              <FormControl>
+                <Checkbox
+                  checked={field.field.value}
+                  className="mt-0.5"
+                  onCheckedChange={(checked) => {
+                    field.field.onChange(checked);
+                  }}
+                />
+              </FormControl>
+              <FormLabel className="text-sm leading-snug font-normal">
+                {m.site_book_consent({ studio: studio.name }, { locale })}
+              </FormLabel>
+            </FormItem>
+          )}
+        />
+        <SubmitButton className="mt-2 h-12 w-full rounded-[var(--site-button-radius)] text-base font-bold">
+          {props.waitlist
+            ? m.site_book_submit_waitlist({}, { locale })
+            : m.site_book_submit({ price }, { locale })}
+        </SubmitButton>
+        <p className="text-center text-xs leading-relaxed text-site-muted">
+          {props.waitlist
+            ? m.site_book_waitlist_note({ studio: studio.name }, { locale })
+            : m.site_book_pay_note({ hours: studio.cancellationWindowHours }, { locale })}
+        </p>
+      </div>
+    </Form>
+  );
+}
+
+/** When and what: "Thursday 17 December · 18:00 · 200 kr", or a course's dates. */
+function TargetSummary(props: {
+  locale: Locale;
+  offering: PublicOffering;
+  studio: PublicStudio;
+  target: BookingTarget;
+}) {
+  const locale = props.locale;
+  const price = studioMoney({ locale, ore: props.offering.priceOre, studio: props.studio });
+  if (props.target.kind === "session") {
+    const session = props.target.session;
+    return (
+      <span className="site-numerals font-semibold">
+        {formatLocalDateIn({ date: session.localDate, locale, style: "long" })}
+        {" · "}
+        {formatTimeIn({ at: session.startsAt, locale, timeZone: session.timeZone })}
+        {" · "}
+        {price}
+      </span>
+    );
+  }
+  const scheduled = props.target.sessions.filter((session) => session.availability !== "cancelled");
+  const first = scheduled[0];
+  const last = scheduled.at(-1);
+  return (
+    <>
+      {first && last ? (
+        <span className="site-numerals font-semibold">
+          {m.site_book_course_sessions(
+            {
+              count: scheduled.length,
+              first: formatLocalDateIn({ date: first.localDate, locale, style: "short" }),
+              last: formatLocalDateIn({ date: last.localDate, locale, style: "short" }),
+            },
+            { locale },
+          )}
+          {" · "}
+          {price}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** A finished or refused step: an icon, what happened, and a way on. */
+function Outcome(props: {
+  children: ReactNode;
+  icon: ReactNode;
+  locale: Locale;
+  overlay: OverlayControl;
+  title: string;
+}) {
+  return (
+    <div className="flex flex-col gap-4" role="status">
+      <div className="flex items-center gap-3">
+        {props.icon}
+        <h3 className="site-display text-xl">{props.title}</h3>
+      </div>
+      <div className="flex flex-col gap-2 text-[0.95rem] leading-relaxed text-site-muted">
+        {props.children}
+      </div>
+      <button className="site-button mt-2 w-full" onClick={props.overlay.close} type="button">
+        {m.site_done({}, { locale: props.locale })}
+      </button>
+    </div>
+  );
+}
+
+/** A refusal from the backend, in words, with the obvious next step when there is one. */
+function ProblemPanel(props: DialogProps & { problem: BookingProblem }) {
+  const locale = props.locale;
+  const studio = props.studio.name;
+  const copy = {
+    ALREADY_BOOKED: [m.site_problem_booked_title, m.site_problem_booked_body],
+    ALREADY_ON_WAITLIST: [m.site_problem_queued_title, m.site_waitlisted_body],
+    BOOKING_PAUSED: [m.site_problem_paused_title, m.site_book_paused_body],
+    COURSE_STARTED: [m.site_problem_started_title, m.site_problem_started_body],
+    DEMO_STUDIO: [m.site_problem_demo_title, m.site_problem_demo_body],
+    NOT_BOOKABLE: [m.site_problem_gone_title, m.site_problem_gone_body],
+    NOT_FOUND: [m.site_problem_gone_title, m.site_problem_gone_body],
+    SESSION_FULL: [m.site_problem_full_title, m.site_problem_full_body],
+    SPOTS_LEFT: [m.site_problem_spots_title, m.site_problem_spots_body],
+  } satisfies Record<
+    BookingProblem,
+    readonly [
+      (inputs: Record<string, never>, options: { locale: Locale }) => string,
+      (inputs: { studio: string }, options: { locale: Locale }) => string,
+    ]
+  >;
+  const [title, body] = copy[props.problem];
+  const retry = props.problem === "SESSION_FULL" || props.problem === "SPOTS_LEFT";
+  return (
+    <div className="flex flex-col gap-4" role="alert">
+      <div className="flex items-center gap-3">
+        <CircleAlertIcon aria-hidden="true" className="size-6 text-site-accent-ink" />
+        <h3 className="site-display text-xl">{title({}, { locale })}</h3>
+      </div>
+      <p className="text-[0.95rem] leading-relaxed text-site-muted">
+        {body({ studio }, { locale })}
+      </p>
+      {retry ? (
+        <Link
+          className="site-button mt-2 w-full"
+          replace
+          resetScroll={false}
+          search={(previous) => ({ ...previous, problem: undefined })}
+          to="."
+        >
+          {props.problem === "SESSION_FULL"
+            ? m.site_join_waitlist({}, { locale })
+            : m.site_book({}, { locale })}
+        </Link>
+      ) : (
+        <button className="site-button mt-2 w-full" onClick={props.overlay.close} type="button">
+          {m.site_close({}, { locale })}
+        </button>
+      )}
+    </div>
+  );
+}

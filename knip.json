@@ -70,6 +70,7 @@
         "src/test/stubBetterAuthHost.ts!",
         "src/test/stubQueryClient.ts!",
         "src/test/studioFixtures.ts!",
+        "src/test/publicFixtures.ts!",
         "vite.config.ts!"
       ]
     },

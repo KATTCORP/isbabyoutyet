@@ -6,8 +6,6 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { Doc } from "@marvetta/backend/convex/_generated/dataModel";
-import { ACCENT_KEYS, THEME_KEYS } from "@marvetta/backend/src/studioOptions";
-import type { AccentKey, ThemeKey } from "@marvetta/backend/src/studioOptions";
 import {
   FormControl,
   FormField,
@@ -42,16 +40,6 @@ export function settingsInput(studio: Doc<"studios">): SettingsInput {
     theme: studio.theme,
     timeZone: studio.timeZone,
   };
-}
-
-/** The studio's accent as a key (the API types it as a string); clay if unknown. */
-export function accentKey(value: string): AccentKey {
-  return ACCENT_KEYS.find((key) => key === value) ?? "clay";
-}
-
-/** The studio's theme as a key; classic if unknown. */
-export function themeKey(value: string): ThemeKey {
-  return THEME_KEYS.find((key) => key === value) ?? "classic";
 }
 
 /** A settings block: what it is on the left, its fields in a card on the right. */

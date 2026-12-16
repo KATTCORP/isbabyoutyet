@@ -42,7 +42,8 @@ export type SentMutation = { args: DefaultFunctionArgs; name: string };
  * client the auth flows drive. `profile.get` answers `profile` while the
  * client holds a token and `null` otherwise; every other query answers what
  * the test registered with `answer`, and throws `NOT_AUTHENTICATED` while
- * signed out, as the studio functions do. Mutations run the handler given to
+ * signed out, as the studio functions do (`answerPublic` registers one that
+ * answers anyone, like the public studio pages). Mutations run the handler given to
  * `onMutation` (or resolve `null`), are recorded in `mutations`, and then
  * re-run the live queries, as the server would.
  *
@@ -52,6 +53,8 @@ export type SentMutation = { args: DefaultFunctionArgs; name: string };
 export function fakeConvexSessionResource(opts: { profile: Profile; signedIn: boolean }) {
   const session: FakeSessionState = { signedIn: opts.signedIn };
   const answers = new Map<string, Answer>();
+  /** Queries that answer signed out too, like the public studio pages'. */
+  const publicNames = new Set<string>();
   const mutationHandlers = new Map<string, Answer>();
   const mutations: Array<SentMutation> = [];
 
@@ -60,7 +63,7 @@ export function fakeConvexSessionResource(opts: { profile: Profile; signedIn: bo
     if (name === getFunctionName(api.profile.get)) {
       return session.signedIn ? opts.profile : null;
     }
-    if (!session.signedIn) {
+    if (!session.signedIn && !publicNames.has(name)) {
       throw new ConvexError({ code: "NOT_AUTHENTICATED", message: "Sign in first." });
     }
     const run = answers.get(name);
@@ -106,6 +109,12 @@ export function fakeConvexSessionResource(opts: { profile: Profile; signedIn: bo
     answers.set(getFunctionName(query), run as Answer);
   }
 
+  /** Like {@link answer}, for a public query: it answers signed out too. */
+  function answerPublic<Query extends FunctionReference<"query">>(query: Query, run: Run<Query>) {
+    answer(query, run);
+    publicNames.add(getFunctionName(query));
+  }
+
   /** Runs `run(args)` for `mutation` from now on; its result is the mutation's. */
   function onMutation<Mutation extends FunctionReference<"mutation">>(
     mutation: Mutation,
@@ -117,6 +126,7 @@ export function fakeConvexSessionResource(opts: { profile: Profile; signedIn: bo
 
   return Object.assign(stub, {
     answer,
+    answerPublic,
     clearAuth,
     convexClient,
     /** The client `ConvexProvider` hands `useMutation` in `renderApp`. */

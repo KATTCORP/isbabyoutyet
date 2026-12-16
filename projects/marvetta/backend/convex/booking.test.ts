@@ -103,23 +103,24 @@ describe("public pages", () => {
 
     const schedule = await t.query(api.publicStudio.schedule, {
       now: clock.now,
-      studioId: studio.studioId,
+      slug: "kraft",
       weeks: 1,
     });
     expect(schedule?.days.map((day) => day.localDate)).toStrictEqual(["2027-03-16", "2027-03-17"]);
     expect(schedule?.days[0]?.sessions).toMatchObject([
       { availability: "open", kind: "class", spotsLeft: 2, waitlistOpen: false },
     ]);
-    const gone = await coachWithStudio(t, { name: "Gone", subject: "gone" });
-    await t.run(async (ctx) => {
-      await ctx.db.delete("studios", gone.studioId);
-    });
     expect(
-      await t.query(api.publicStudio.schedule, {
-        now: clock.now,
-        studioId: gone.studioId,
-        weeks: 1,
-      }),
+      await t.query(api.publicStudio.schedule, { now: clock.now, slug: "nobody-here", weeks: 1 }),
+    ).toBeNull();
+    expect(
+      await t.query(api.publicStudio.offering, { now: clock.now, offeringId: "not-an-id" }),
+    ).toBeNull();
+    expect(
+      await t.query(api.publicStudio.offering, { now: clock.now, offeringId: studio.studioId }),
+    ).toBeNull();
+    expect(
+      await t.query(api.publicStudio.session, { now: clock.now, sessionId: "not-an-id" }),
     ).toBeNull();
   });
 

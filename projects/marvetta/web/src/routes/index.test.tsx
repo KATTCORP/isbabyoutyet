@@ -2,6 +2,8 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
+import { api } from "@marvetta/backend/convex/_generated/api";
+
 import { ENHANCED_SUBMIT_HEADER } from "@/lib/waitlist-form";
 import { m } from "@/paraglide/messages";
 import { cookieName } from "@/paraglide/runtime";
@@ -114,11 +116,18 @@ test("switching to Swedish re-renders the page in place and remembers the choice
   expect(app.router.state.location.pathname).toBe("/");
 });
 
-test("every other page, the not-found page included, is noindex", async () => {
+test("an unknown address shows the not-found page with a way home, noindex", async () => {
   await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  // A single segment is a studio address: none lives here.
+  session.answerPublic(api.publicStudio.page, () => null);
+  // A single segment is a studio address: none lives here.
+  session.answerPublic(api.publicStudio.page, () => null);
   await using _app = await renderApp({ initialEntry: "/no-such-page", session });
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.not_found_title());
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.site_not_found_title());
+  expect(screen.getByRole("link", { name: m.site_not_found_home() }).getAttribute("href")).toBe(
+    "/",
+  );
   await vi.waitFor(() => {
     expect(robotsMeta()).toBe("noindex");
   });

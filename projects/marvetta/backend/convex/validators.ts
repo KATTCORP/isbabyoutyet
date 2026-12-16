@@ -3,7 +3,12 @@ import type { Infer } from "convex/values";
 import { supportedLocaleValidator } from "./i18n";
 import { ACCENT_KEYS, CURRENCIES, OFFERING_LEVELS, THEME_KEYS } from "../src/studioOptions";
 
-function literals<const T extends ReadonlyArray<string>>(values: T) {
+/**
+ * A union of string literals from a closed list. Generic over the element
+ * (not the array), so each `v.literal` keeps its literal type and the
+ * union's type is `"classic" | "editorial" | …`, not `string`.
+ */
+function literals<const Literal extends string>(values: ReadonlyArray<Literal>) {
   const [first, second, ...rest] = values.map((value) => v.literal(value));
   // Every list here has at least two entries.
   return v.union(first!, second!, ...rest);

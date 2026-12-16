@@ -23,6 +23,7 @@ import type * as demoStudio from "../demoStudio.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
 import type * as i18n from "../i18n.js";
+import type * as liveStudios from "../liveStudios.js";
 import type * as offerings from "../offerings.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   emailSender: typeof emailSender;
   http: typeof http;
   i18n: typeof i18n;
+  liveStudios: typeof liveStudios;
   offerings: typeof offerings;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;

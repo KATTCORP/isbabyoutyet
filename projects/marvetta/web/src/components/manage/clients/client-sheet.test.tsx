@@ -58,7 +58,10 @@ function historyRow(opts: {
   };
 }
 
-function order(overrides: Partial<Doc<"orders">>): Doc<"orders"> {
+type ClientOrder = ClientDetail["orders"][number];
+type ClientQueuePlace = ClientDetail["waitlist"][number];
+
+function order(overrides: Partial<ClientOrder>): ClientOrder {
   return {
     _creationTime: Date.UTC(2026, 11, 1),
     _id: fakeId<"orders">("order-1"),
@@ -68,6 +71,7 @@ function order(overrides: Partial<Doc<"orders">>): Doc<"orders"> {
     currency: "SEK",
     customerId: CUSTOMERS.maja._id,
     offeringId: OFFERINGS.beginners._id,
+    offeringTitle: OFFERINGS.beginners.title,
     paidAt: Date.UTC(2026, 11, 1),
     paymentMethod: "card",
     platformFeeOre: 0,
@@ -79,13 +83,14 @@ function order(overrides: Partial<Doc<"orders">>): Doc<"orders"> {
   };
 }
 
-function waitlistEntry(overrides: Partial<Doc<"waitlistEntries">>): Doc<"waitlistEntries"> {
+function waitlistEntry(overrides: Partial<ClientQueuePlace>): ClientQueuePlace {
   return {
     _creationTime: Date.UTC(2026, 11, 12),
     _id: fakeId<"waitlistEntries">("entry-1"),
     createdAt: Date.UTC(2026, 11, 12),
     customerId: CUSTOMERS.maja._id,
     offeringId: OFFERINGS.women._id,
+    offeringTitle: OFFERINGS.women.title,
     position: 2,
     sessionId: SESSIONS.womenThursday._id,
     status: "waiting",
@@ -116,7 +121,8 @@ function majaDetail(): ClientDetail {
       }),
       order({
         _id: fakeId<"orders">("order-3"),
-        offeringId: fakeId<"offerings">("offering-gone"),
+        offeringId: OFFERINGS.pt._id,
+        offeringTitle: OFFERINGS.pt.title,
         paidAt: null,
         paymentMethod: "on_site",
         status: "pending",
@@ -127,6 +133,7 @@ function majaDetail(): ClientDetail {
       waitlistEntry({
         _id: fakeId<"waitlistEntries">("entry-2"),
         offeringId: OFFERINGS.intro._id,
+        offeringTitle: OFFERINGS.intro.title,
         sessionId: null,
         status: "promoted",
       }),
@@ -203,7 +210,7 @@ test("orders show how they were paid and what was refunded; queues their place",
   expect(orders.getByText(m.client_order_refunded({ amount: "SEK 50" }))).toBeTruthy();
   expect(orders.getByText(new RegExp(m.client_order_partly_refunded()))).toBeTruthy();
   expect(orders.getByText(new RegExp(m.client_method_on_site()))).toBeTruthy();
-  expect(orders.getByText(m.client_unknown_offering())).toBeTruthy();
+  expect(orders.getByText(OFFERINGS.pt.title.en)).toBeTruthy();
 
   const queues = within(section(m.client_queue_title()));
   expect(queues.getByText(m.client_queue_place({ position: 2 }))).toBeTruthy();

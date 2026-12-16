@@ -1,0 +1,749 @@
+/*
+ * Studio page themes (`studios.theme`): the coach's own site at
+ * `marvetta.com/{slug}`, and the miniature of it in the manage app's
+ * Look settings. Set `data-studio-theme="{key}"` and `data-accent="{key}"`
+ * on an ancestor (the studio pages put both on `<body>`, so dialogs in
+ * portals are themed too).
+ *
+ * Every theme fills the same variables, and every component reads only
+ * these: colours (`--site-*`), type (`--site-font-*`, `--site-display-*`,
+ * `--site-label-*`), shape (`--site-radius*`, `--site-border`,
+ * `--site-shadow`) and the hero (`--site-hero-*`). shadcn's own variables
+ * follow them, so inputs and dialogs match. What differs beyond tokens
+ * (the hero's composition, numbered sections, the marquee) is keyed on
+ * `data-studio-theme` below.
+ */
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/instrument-sans/wght.css";
+@import "@fontsource/anton/400.css";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/fraunces/full.css";
+@import "@fontsource-variable/fraunces/full-italic.css";
+@import "@fontsource-variable/nunito/wght.css";
+@import "@fontsource-variable/space-grotesk/wght.css";
+@import "@fontsource-variable/manrope/wght.css";
+
+/* ---------------------------------------------------------------- tokens */
+
+/* Classic: the default. Warm white, a confident geometric sans, soft cards. */
+[data-studio-theme] {
+  color-scheme: light;
+  --site-bg: oklch(0.985 0.005 75);
+  --site-surface: oklch(1 0 0);
+  --site-sunken: oklch(0.962 0.008 75);
+  --site-ink: oklch(0.21 0.015 60);
+  --site-muted: oklch(0.5 0.015 60);
+  --site-line: oklch(0.9 0.008 75);
+  --site-accent: var(--studio-accent);
+  --site-on-accent: var(--studio-accent-contrast);
+  --site-accent-ink: var(--studio-accent-ink);
+  --site-accent-soft: color-mix(in oklab, var(--site-accent) 13%, var(--site-bg));
+  --site-hero-bg: var(--site-accent-soft);
+  --site-hero-ink: var(--site-ink);
+  --site-hero-muted: var(--site-muted);
+  --site-header-bg: transparent;
+  --site-header-ink: var(--site-ink);
+  --site-font-display:
+    "Plus Jakarta Sans Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --site-font-body: "Plus Jakarta Sans Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --site-display-weight: 760;
+  --site-display-case: none;
+  --site-display-style: normal;
+  --site-display-tracking: -0.035em;
+  --site-display-leading: 1;
+  --site-display-variation: normal;
+  --site-display-stretch: normal;
+  --site-hero-size: clamp(2.75rem, 7.5vw, 5.75rem);
+  --site-heading-size: clamp(1.7rem, 3.4vw, 2.5rem);
+  --site-label-font: var(--site-font-body);
+  --site-label-weight: 700;
+  --site-label-tracking: 0.12em;
+  --site-label-case: uppercase;
+  --site-label-size: 0.7rem;
+  --site-radius: 1.25rem;
+  --site-radius-sm: 0.75rem;
+  --site-button-radius: 999px;
+  --site-border: 1px;
+  --site-card-border: var(--site-line);
+  --site-shadow: 0 1px 2px oklch(0.2 0.02 60 / 0.04), 0 14px 34px -16px oklch(0.3 0.04 60 / 0.22);
+  --site-shadow-hover:
+    0 1px 2px oklch(0.2 0.02 60 / 0.05), 0 22px 44px -18px oklch(0.3 0.04 60 / 0.3);
+  --site-lift: -3px;
+  --site-section-gap: clamp(4rem, 9vw, 7rem);
+
+  --background: var(--site-bg);
+  --foreground: var(--site-ink);
+  --card: var(--site-surface);
+  --card-foreground: var(--site-ink);
+  --popover: var(--site-surface);
+  --popover-foreground: var(--site-ink);
+  --primary: var(--site-accent);
+  --primary-foreground: var(--site-on-accent);
+  --secondary: var(--site-sunken);
+  --secondary-foreground: var(--site-ink);
+  --muted: var(--site-sunken);
+  --muted-foreground: var(--site-muted);
+  --accent: var(--site-accent-soft);
+  --accent-foreground: var(--site-ink);
+  --border: var(--site-line);
+  --input: color-mix(in oklab, var(--site-ink) 18%, var(--site-bg));
+  --ring: var(--site-accent);
+  --radius: var(--site-radius-sm);
+  /* <body> and portalled dialogs set their type from this. */
+  --font-sans: var(--site-font-body);
+}
+
+/* Bold: a fight poster. Ink and paper, a condensed display face set huge
+ * in capitals, square corners, 2px ink rules and offset shadows. */
+[data-studio-theme="bold"] {
+  --site-bg: oklch(0.965 0.01 85);
+  --site-surface: oklch(0.993 0.004 85);
+  --site-sunken: oklch(0.93 0.012 85);
+  --site-ink: oklch(0.16 0.008 60);
+  --site-muted: oklch(0.4 0.01 60);
+  --site-line: oklch(0.16 0.008 60);
+  --site-accent-soft: color-mix(in oklab, var(--site-accent) 22%, var(--site-bg));
+  --site-hero-bg: oklch(0.15 0.008 60);
+  --site-hero-ink: oklch(0.97 0.01 85);
+  --site-hero-muted: oklch(0.78 0.01 85);
+  --site-header-bg: var(--site-hero-bg);
+  --site-header-ink: var(--site-hero-ink);
+  --site-font-display: "Anton", "Impact", "Haettenschweiler", sans-serif;
+  --site-font-body: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --site-display-weight: 400;
+  --site-display-case: uppercase;
+  --site-display-tracking: 0.004em;
+  --site-display-leading: 0.92;
+  --site-hero-size: clamp(4rem, 15vw, 11.5rem);
+  --site-heading-size: clamp(2.4rem, 6vw, 4.25rem);
+  --site-label-font: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --site-label-weight: 800;
+  --site-label-tracking: 0.08em;
+  --site-label-size: 0.72rem;
+  --site-radius: 0.25rem;
+  --site-radius-sm: 0.125rem;
+  --site-button-radius: 0.25rem;
+  --site-border: 2px;
+  --site-card-border: var(--site-ink);
+  --site-shadow: 5px 5px 0 var(--site-ink);
+  --site-shadow-hover: 8px 8px 0 var(--site-accent);
+  --site-lift: -3px;
+  --input: var(--site-ink);
+}
+
+/* Editorial: a printed magazine. Paper, a high-contrast serif in roman and
+ * italic, hairline rules, numbered sections and no corners at all. */
+[data-studio-theme="editorial"] {
+  --site-bg: oklch(0.968 0.014 85);
+  --site-surface: oklch(0.985 0.01 85);
+  --site-sunken: oklch(0.94 0.016 85);
+  --site-ink: oklch(0.19 0.01 60);
+  --site-muted: oklch(0.46 0.015 60);
+  --site-line: oklch(0.19 0.01 60 / 0.2);
+  --site-accent-soft: color-mix(in oklab, var(--site-accent) 16%, var(--site-bg));
+  --site-hero-bg: var(--site-bg);
+  --site-font-display: "Instrument Serif", "Iowan Old Style", "Times New Roman", serif;
+  --site-font-body: "Instrument Sans Variable", "Helvetica Neue", Arial, sans-serif;
+  --site-display-weight: 400;
+  --site-display-tracking: -0.015em;
+  --site-display-leading: 0.92;
+  --site-hero-size: clamp(3.75rem, 12vw, 10rem);
+  --site-heading-size: clamp(2.4rem, 5.5vw, 4rem);
+  --site-label-weight: 600;
+  --site-label-tracking: 0.16em;
+  --site-label-size: 0.68rem;
+  --site-radius: 0;
+  --site-radius-sm: 0;
+  --site-button-radius: 0;
+  --site-card-border: var(--site-line);
+  --site-shadow: none;
+  --site-shadow-hover: none;
+  --site-lift: 0px;
+}
+
+/* Soft: calm and rounded. Cream and blush washes, a soft optical serif,
+ * pills and big radii, slow drifting shapes. */
+[data-studio-theme="soft"] {
+  --site-bg: color-mix(in oklab, var(--site-accent) 5%, oklch(0.978 0.012 60));
+  --site-surface: oklch(0.996 0.004 60);
+  --site-sunken: color-mix(in oklab, var(--site-accent) 9%, oklch(0.96 0.014 60));
+  --site-ink: oklch(0.3 0.035 15);
+  --site-muted: oklch(0.52 0.03 15);
+  --site-line: color-mix(in oklab, var(--site-accent) 16%, oklch(0.92 0.012 60));
+  --site-accent-soft: color-mix(in oklab, var(--site-accent) 18%, var(--site-bg));
+  --site-hero-bg: var(--site-accent-soft);
+  --site-font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --site-font-body: "Nunito Variable", "Avenir Next", system-ui, sans-serif;
+  --site-display-weight: 480;
+  --site-display-tracking: -0.025em;
+  --site-display-leading: 1.02;
+  --site-display-variation: "SOFT" 100, "opsz" 120, "WONK" 0;
+  --site-hero-size: clamp(2.9rem, 8vw, 6rem);
+  --site-heading-size: clamp(1.9rem, 4vw, 2.9rem);
+  --site-label-weight: 800;
+  --site-label-tracking: 0.1em;
+  --site-radius: 2rem;
+  --site-radius-sm: 1.25rem;
+  --site-button-radius: 999px;
+  --site-card-border: transparent;
+  --site-shadow: 0 24px 50px -28px color-mix(in oklab, var(--site-accent) 55%, transparent);
+  --site-shadow-hover: 0 30px 60px -26px color-mix(in oklab, var(--site-accent) 70%, transparent);
+  --site-lift: -4px;
+}
+
+/* Midnight: an evening studio. Deep blue-black, glowing accent light, a
+ * technical grotesk, glassy cards on a faint grid. */
+[data-studio-theme="midnight"] {
+  color-scheme: dark;
+  --site-bg: oklch(0.155 0.022 275);
+  --site-surface: oklch(0.205 0.026 275);
+  --site-sunken: oklch(0.185 0.024 275);
+  --site-ink: oklch(0.955 0.01 275);
+  --site-muted: oklch(0.72 0.02 275);
+  --site-line: oklch(1 0 0 / 0.11);
+  --site-accent-ink: color-mix(in oklab, var(--studio-accent) 62%, white);
+  --site-accent-soft: color-mix(in oklab, var(--site-accent) 22%, var(--site-bg));
+  --site-hero-bg: var(--site-bg);
+  --site-hero-ink: var(--site-ink);
+  --site-hero-muted: var(--site-muted);
+  --site-font-display: "Space Grotesk Variable", "SF Mono", ui-monospace, sans-serif;
+  --site-font-body: "Instrument Sans Variable", "Helvetica Neue", Arial, sans-serif;
+  --site-display-weight: 620;
+  --site-display-tracking: -0.045em;
+  --site-display-leading: 0.95;
+  --site-hero-size: clamp(3rem, 9vw, 7rem);
+  --site-heading-size: clamp(1.9rem, 4vw, 3rem);
+  --site-label-font: "Space Grotesk Variable", ui-monospace, sans-serif;
+  --site-label-weight: 600;
+  --site-label-tracking: 0.18em;
+  --site-radius: 1rem;
+  --site-radius-sm: 0.7rem;
+  --site-button-radius: 0.75rem;
+  --site-card-border: var(--site-line);
+  --site-shadow: 0 30px 60px -30px oklch(0 0 0 / 0.7);
+  --site-shadow-hover:
+    0 0 0 1px color-mix(in oklab, var(--site-accent) 55%, transparent),
+    0 26px 70px -24px color-mix(in oklab, var(--site-accent) 60%, transparent);
+  --site-lift: -3px;
+  --input: oklch(1 0 0 / 0.16);
+}
+
+/* Nordic: light and quiet. Cool white, a light wide sans set large,
+ * hairlines instead of shadows, and a northern-lights panel. */
+[data-studio-theme="nordic"] {
+  --site-bg: oklch(0.99 0.003 240);
+  --site-surface: oklch(1 0 0);
+  --site-sunken: oklch(0.966 0.006 240);
+  --site-ink: oklch(0.25 0.02 250);
+  --site-muted: oklch(0.52 0.015 250);
+  --site-line: oklch(0.9 0.008 250);
+  --site-accent-soft: color-mix(in oklab, var(--site-accent) 9%, var(--site-bg));
+  --site-hero-bg: var(--site-bg);
+  --site-font-display: "Manrope Variable", "Avenir Next", system-ui, sans-serif;
+  --site-font-body: "Manrope Variable", "Avenir Next", system-ui, sans-serif;
+  --site-display-weight: 300;
+  --site-display-tracking: -0.045em;
+  --site-display-leading: 0.98;
+  --site-hero-size: clamp(3rem, 8.5vw, 6.75rem);
+  --site-heading-size: clamp(1.8rem, 3.6vw, 2.75rem);
+  --site-label-weight: 650;
+  --site-label-tracking: 0.24em;
+  --site-label-size: 0.66rem;
+  --site-radius: 0.6rem;
+  --site-radius-sm: 0.4rem;
+  --site-button-radius: 0.4rem;
+  --site-card-border: var(--site-line);
+  --site-shadow: none;
+  --site-shadow-hover: 0 18px 40px -26px oklch(0.3 0.04 250 / 0.35);
+  --site-lift: -2px;
+}
+
+/* An ink accent must stay dark on light themes and turn light on midnight,
+ * whatever the app's colour mode does to it elsewhere. */
+[data-studio-theme][data-accent="ink"],
+[data-studio-theme] [data-accent="ink"] {
+  --studio-accent: oklch(0.3 0.03 265);
+  --studio-accent-contrast: oklch(0.98 0.005 265);
+  --studio-accent-ink: oklch(0.3 0.03 265);
+}
+[data-studio-theme="midnight"][data-accent="ink"] {
+  --studio-accent: oklch(0.86 0.02 265);
+  --studio-accent-contrast: oklch(0.2 0.02 265);
+}
+.dark [data-studio-theme] [data-accent],
+.dark [data-studio-theme][data-accent],
+[data-studio-theme][data-accent] {
+  --studio-accent-soft: color-mix(in oklab, var(--studio-accent) 14%, var(--site-bg));
+}
+
+/* A studio page's body drops the app's marketing glow for the theme's ground. */
+body[data-studio-theme] {
+  background: var(--site-bg);
+}
+
+@theme inline {
+  --color-site-bg: var(--site-bg);
+  --color-site-surface: var(--site-surface);
+  --color-site-sunken: var(--site-sunken);
+  --color-site-ink: var(--site-ink);
+  --color-site-muted: var(--site-muted);
+  --color-site-line: var(--site-line);
+  --color-site-accent: var(--site-accent);
+  --color-site-accent-soft: var(--site-accent-soft);
+  --color-site-accent-ink: var(--site-accent-ink);
+  --color-site-on-accent: var(--site-on-accent);
+  --color-site-hero: var(--site-hero-bg);
+  --color-site-hero-ink: var(--site-hero-ink);
+  --color-site-hero-muted: var(--site-hero-muted);
+  --color-site-header: var(--site-header-bg);
+  --color-site-header-ink: var(--site-header-ink);
+}
+
+/*
+ * Everything below is in the components layer, so Tailwind utilities on the
+ * same element (`hidden`, `px-4`, `bg-site-hero`) still win, as they do over
+ * shadcn's own classes.
+ */
+@layer components {
+  [data-studio-theme] {
+    font-family: var(--site-font-body);
+    background: var(--site-bg);
+    color: var(--site-ink);
+  }
+
+  /* ---------------------------------------------------------- type & parts */
+
+  .site-display {
+    font-family: var(--site-font-display);
+    font-weight: var(--site-display-weight);
+    font-style: var(--site-display-style);
+    text-transform: var(--site-display-case);
+    letter-spacing: var(--site-display-tracking);
+    line-height: var(--site-display-leading);
+    font-variation-settings: var(--site-display-variation);
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  .site-display.italic {
+    font-style: italic;
+  }
+  .site-hero-title {
+    font-size: var(--site-hero-size);
+  }
+  .site-heading {
+    font-size: var(--site-heading-size);
+  }
+  .site-label {
+    font-family: var(--site-label-font);
+    font-weight: var(--site-label-weight);
+    letter-spacing: var(--site-label-tracking);
+    text-transform: var(--site-label-case);
+    font-size: var(--site-label-size);
+    line-height: 1.2;
+  }
+  [data-studio-theme="bold"] .site-label {
+    font-stretch: 115%;
+  }
+  .site-numerals {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .site-card {
+    background: var(--site-surface);
+    border: var(--site-border) solid var(--site-card-border);
+    border-radius: var(--site-radius);
+    box-shadow: var(--site-shadow);
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      border-color 0.25s;
+  }
+  a.site-card:hover,
+  .site-card[data-interactive]:hover {
+    transform: translateY(var(--site-lift));
+    box-shadow: var(--site-shadow-hover);
+  }
+  [data-studio-theme="editorial"] .site-card {
+    background: transparent;
+    border-width: 1px 0 0;
+    padding-inline: 0;
+  }
+  [data-studio-theme="editorial"] a.site-card:hover {
+    border-color: var(--site-ink);
+  }
+  [data-studio-theme="midnight"] .site-card {
+    background: color-mix(in oklab, var(--site-surface) 78%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .site-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 1.35rem;
+    border-radius: var(--site-button-radius);
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    transition:
+      transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.2s,
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .site-button:hover {
+    transform: translateY(-1px);
+  }
+  .site-button:focus-visible,
+  .site-ghost:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: 3px;
+  }
+  .site-button[aria-disabled="true"],
+  .site-button:disabled {
+    background: var(--site-sunken);
+    color: var(--site-muted);
+    transform: none;
+    cursor: not-allowed;
+  }
+  .site-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.2rem;
+    border-radius: var(--site-button-radius);
+    border: var(--site-border) solid color-mix(in oklab, currentColor 30%, transparent);
+    font-weight: 650;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    transition:
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .site-ghost:hover {
+    border-color: currentColor;
+  }
+  [data-studio-theme="bold"] .site-button {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 850;
+    font-stretch: 110%;
+    box-shadow: 3px 3px 0 var(--site-ink);
+  }
+  [data-studio-theme="bold"] .site-button:hover {
+    box-shadow: 5px 5px 0 var(--site-ink);
+    transform: translate(-2px, -2px);
+  }
+  [data-studio-theme="bold"] .site-ghost {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 800;
+    border-color: currentColor;
+  }
+  [data-studio-theme="editorial"] .site-button {
+    background: var(--site-ink);
+    color: var(--site-bg);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  [data-studio-theme="editorial"] .site-button:hover {
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+  }
+  [data-studio-theme="midnight"] .site-button {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--site-accent) 60%, white 10%),
+      0 10px 30px -8px color-mix(in oklab, var(--site-accent) 70%, transparent);
+  }
+  [data-studio-theme="nordic"] .site-button {
+    font-weight: 650;
+    letter-spacing: 0.01em;
+  }
+
+  .site-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--site-button-radius);
+    background: var(--site-accent-soft);
+    color: var(--site-accent-ink);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  [data-studio-theme="bold"] .site-chip {
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-stretch: 112%;
+  }
+  [data-studio-theme="editorial"] .site-chip {
+    background: transparent;
+    padding: 0;
+    font-style: italic;
+    font-weight: 500;
+    font-family: var(--site-font-display);
+    font-size: 1rem;
+  }
+  .site-chip[data-tone="quiet"] {
+    background: var(--site-sunken);
+    color: var(--site-muted);
+  }
+  .site-chip[data-tone="alert"] {
+    background: var(--site-ink);
+    color: var(--site-bg);
+  }
+  [data-studio-theme="editorial"] .site-chip[data-tone] {
+    background: transparent;
+  }
+
+  /* Section headings: editorial numbers them like a magazine. */
+  .site-sections {
+    counter-reset: site-section;
+  }
+  .site-section-number {
+    display: none;
+  }
+  [data-studio-theme="editorial"] .site-section-number {
+    display: block;
+    counter-increment: site-section;
+    font-family: var(--site-font-display);
+    font-style: italic;
+    font-size: 1.15rem;
+    color: var(--site-accent-ink);
+  }
+  [data-studio-theme="editorial"] .site-section-number::before {
+    content: "№ " counter(site-section, decimal-leading-zero);
+  }
+  [data-studio-theme="editorial"] .site-section-head {
+    border-top: 1px solid var(--site-ink);
+    padding-top: 1rem;
+  }
+  [data-studio-theme="bold"] .site-section-head .site-heading::after {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 0.5rem;
+    margin-top: 0.9rem;
+    background: var(--site-accent);
+    transform: skewX(-18deg);
+  }
+
+  /* Testimonials: the display face, except where it is too loud to read. */
+  .site-quote {
+    font-family: var(--site-font-display);
+    font-weight: var(--site-display-weight);
+    font-variation-settings: var(--site-display-variation);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+  [data-studio-theme="bold"] .site-quote {
+    font-family: var(--site-font-body);
+    font-weight: 650;
+    font-stretch: 92%;
+    letter-spacing: -0.01em;
+  }
+  [data-studio-theme="editorial"] .site-quote {
+    font-style: italic;
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+
+  /* FAQ: <details>, styled per theme by tokens. */
+  .site-faq summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .site-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-faq[open] .site-faq-icon {
+    transform: rotate(45deg);
+  }
+  .site-faq-icon {
+    transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  /* --------------------------------------------------------------- heroes */
+
+  /* Bold: the accent marquee under the poster. */
+  .site-marquee {
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
+  }
+  .site-marquee-track {
+    display: inline-flex;
+    animation: site-marquee 38s linear infinite;
+  }
+  @keyframes site-marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  .site-stripes {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--site-accent) 0 14px,
+      transparent 14px 28px
+    );
+  }
+
+  /* Soft: drifting blobs behind the hero. */
+  .site-blob {
+    position: absolute;
+    border-radius: 46% 54% 58% 42% / 44% 46% 54% 56%;
+    filter: blur(2px);
+    animation: site-drift 18s ease-in-out infinite alternate;
+  }
+  @keyframes site-drift {
+    0% {
+      transform: translate(0, 0) rotate(0deg) scale(1);
+      border-radius: 46% 54% 58% 42% / 44% 46% 54% 56%;
+    }
+    100% {
+      transform: translate(3%, -4%) rotate(14deg) scale(1.06);
+      border-radius: 58% 42% 44% 56% / 52% 58% 42% 48%;
+    }
+  }
+
+  /* Nordic: the northern lights. Curtains of green and the accent over a
+   * night sky, drifting slowly. */
+  .site-aurora {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(140% 60% at 50% 120%, oklch(0.32 0.06 250) 0%, transparent 70%),
+      linear-gradient(
+        180deg,
+        oklch(0.16 0.04 265) 0%,
+        oklch(0.22 0.06 255) 70%,
+        oklch(0.3 0.07 240) 100%
+      );
+  }
+  .site-aurora::before,
+  .site-aurora::after {
+    content: "";
+    position: absolute;
+    inset: -20% -30%;
+    z-index: -1;
+    filter: blur(28px);
+    mix-blend-mode: screen;
+    animation: site-aurora 14s ease-in-out infinite alternate;
+  }
+  .site-aurora::before {
+    background:
+      radial-gradient(40% 70% at 30% 40%, oklch(0.82 0.19 155 / 0.85), transparent 70%),
+      radial-gradient(
+        30% 55% at 62% 30%,
+        color-mix(in oklab, var(--site-accent) 80%, oklch(0.8 0.15 200)),
+        transparent 70%
+      );
+    transform: skewX(-18deg);
+  }
+  .site-aurora::after {
+    background:
+      radial-gradient(28% 60% at 75% 45%, oklch(0.7 0.16 300 / 0.6), transparent 70%),
+      radial-gradient(35% 45% at 45% 60%, oklch(0.86 0.15 170 / 0.55), transparent 70%);
+    transform: skewX(12deg);
+    animation-duration: 19s;
+    animation-direction: alternate-reverse;
+  }
+  .site-aurora-stars {
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, white, transparent),
+      radial-gradient(1px 1px at 34% 8%, white, transparent),
+      radial-gradient(1.5px 1.5px at 58% 22%, white, transparent),
+      radial-gradient(1px 1px at 72% 12%, white, transparent),
+      radial-gradient(1px 1px at 88% 30%, white, transparent),
+      radial-gradient(1px 1px at 22% 34%, white, transparent),
+      radial-gradient(1.5px 1.5px at 92% 6%, white, transparent);
+    opacity: 0.7;
+  }
+  @keyframes site-aurora {
+    from {
+      transform: translateX(-6%) skewX(-18deg) scaleY(1);
+    }
+    to {
+      transform: translateX(6%) skewX(-8deg) scaleY(1.15);
+    }
+  }
+
+  /* Midnight: a glowing orb over a faint grid. */
+  .site-grid-bg {
+    background-image:
+      linear-gradient(oklch(1 0 0 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 0.045) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+  }
+  .site-orb {
+    background: radial-gradient(
+      circle at 35% 35%,
+      color-mix(in oklab, var(--site-accent) 90%, white 10%),
+      color-mix(in oklab, var(--site-accent) 55%, transparent) 40%,
+      transparent 70%
+    );
+    filter: blur(18px);
+    animation: site-pulse 7s ease-in-out infinite alternate;
+  }
+  @keyframes site-pulse {
+    to {
+      transform: scale(1.08) translate(-2%, 2%);
+      opacity: 0.85;
+    }
+  }
+
+  /* Editorial: a drop cap on the opening paragraph. */
+  [data-studio-theme="editorial"] .site-dropcap::first-letter {
+    float: left;
+    font-family: var(--site-font-display);
+    font-size: 4.6em;
+    line-height: 0.82;
+    padding: 0.06em 0.12em 0 0;
+    color: var(--site-accent-ink);
+  }
+
+  @keyframes site-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  .site-rise {
+    animation: site-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .site-rise-2 {
+    animation-delay: 0.08s;
+  }
+  .site-rise-3 {
+    animation-delay: 0.16s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-marquee-track,
+    .site-blob,
+    .site-aurora::before,
+    .site-aurora::after,
+    .site-orb,
+    .site-rise {
+      animation: none;
+    }
+    .site-card,
+    .site-button {
+      transition: none;
+    }
+  }
+}

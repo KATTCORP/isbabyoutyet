@@ -399,6 +399,13 @@ describe("waiting list promotion", () => {
     });
     expect(roster.session).toMatchObject({ bookedCount: 2, waitlistCount: 0 });
     expect(roster.waitlist[0]?.entry.status).toBe("promoted");
+    const promotedClient = await studio.coach.query(api.clients.get, {
+      customerId: roster.waitlist[0]!.customer._id,
+      studioId: studio.studioId,
+    });
+    expect(promotedClient.waitlist).toMatchObject([
+      { offeringTitle: promotedClient.orders[0]!.offeringTitle, status: "promoted" },
+    ]);
     expect(
       await errorCode(
         studio.coach.mutation(api.roster.promoteFromWaitlist, {
@@ -514,6 +521,7 @@ describe("schedule and clients", () => {
       { booking: { orderId: booked.order._id }, offering: { kind: "class" } },
     ]);
     expect(client.orders).toHaveLength(1);
+    expect(client.orders[0]?.offeringTitle).toStrictEqual(client.history[0]?.offering.title);
     expect(client.waitlist).toStrictEqual([]);
     const roster = await studio.coach.query(api.schedule.session, {
       sessionId: studio.sessions[0]!._id,

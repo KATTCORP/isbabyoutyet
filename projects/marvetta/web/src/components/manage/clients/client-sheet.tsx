@@ -97,16 +97,11 @@ export type ClientSheetProps = {
  */
 export function ClientSheetView(props: ClientSheetProps) {
   const customer = props.detail.customer;
-  const titles = new Map(
-    props.detail.history.map((row) => [row.offering._id, localized(row.offering.title)]),
-  );
   // History comes newest first: upcoming sessions read best soonest first.
   const upcoming = props.detail.history
     .filter((row) => row.session.startsAt >= props.now)
     .toReversed();
   const past = props.detail.history.filter((row) => row.session.startsAt < props.now);
-  const titleOf = (offeringId: Id<"offerings">) =>
-    titles.get(offeringId) ?? m.client_unknown_offering();
 
   return (
     <Sheet {...props.overlay.rootProps}>
@@ -202,7 +197,7 @@ export function ClientSheetView(props: ClientSheetProps) {
                 {props.detail.orders.map((order) => (
                   <li className="flex items-center gap-3 px-3.5 py-2.5 text-sm" key={order._id}>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{titleOf(order.offeringId)}</span>
+                      <span className="truncate font-medium">{localized(order.offeringTitle)}</span>
                       <span className="text-xs text-muted-foreground">
                         {formatDay({
                           at: order.createdAt,
@@ -245,7 +240,7 @@ export function ClientSheetView(props: ClientSheetProps) {
                     key={entry._id}
                   >
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium">{titleOf(entry.offeringId)}</span>
+                      <span className="truncate font-medium">{localized(entry.offeringTitle)}</span>
                       <span className="text-xs text-muted-foreground">
                         {entry.sessionId === null
                           ? m.client_queue_course()

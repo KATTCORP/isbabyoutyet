@@ -3,6 +3,9 @@
 @import "@fontsource-variable/archivo/wdth-italic.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
 @import "./coming-soon.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "@fontsource-variable/source-sans-3/wght.css";
+@import "./studio-site.css";
 
 /*
  * Archivo for everything, set condensed, black and italic for display;
@@ -206,61 +209,6 @@ body {
   --color-studio-soft: var(--studio-accent-soft);
   --color-studio-ink: var(--studio-accent-ink);
   --color-studio-contrast: var(--studio-accent-contrast);
-}
-
-/*
- * Studio page styles (`studios.theme`) for previews of the public page:
- * set `data-studio-theme="{key}"` on the preview's root. The public site
- * (slice 4) owns the full look; these are its headline traits.
- */
-[data-studio-theme] {
-  --preview-font: var(--font-sans);
-  --preview-heading: var(--font-sans);
-  --preview-radius: 0.75rem;
-  --preview-surface: oklch(0.99 0.004 80);
-  --preview-ink: oklch(0.22 0.02 300);
-  --preview-muted: oklch(0.5 0.02 300);
-  --preview-heading-weight: 650;
-  --preview-heading-case: none;
-  font-family: var(--preview-font);
-  background: var(--preview-surface);
-  color: var(--preview-ink);
-}
-[data-studio-theme="editorial"] {
-  --preview-heading: var(--font-serif);
-  --preview-radius: 0.125rem;
-  --preview-surface: oklch(0.975 0.012 85);
-  --preview-heading-weight: 500;
-}
-[data-studio-theme="bold"] {
-  --preview-radius: 0.375rem;
-  --preview-surface: oklch(0.97 0.005 80);
-  --preview-heading-weight: 850;
-  --preview-heading-case: uppercase;
-}
-[data-studio-theme="soft"] {
-  --preview-heading: var(--font-serif);
-  --preview-radius: 1.5rem;
-  --preview-surface: color-mix(in oklab, var(--studio-accent-soft) 60%, white);
-  --preview-heading-weight: 600;
-}
-[data-studio-theme="midnight"] {
-  --preview-radius: 0.875rem;
-  --preview-surface: oklch(0.2 0.02 270);
-  --preview-ink: oklch(0.96 0.01 270);
-  --preview-muted: oklch(0.72 0.02 270);
-}
-[data-studio-theme="nordic"] {
-  --preview-radius: 0.5rem;
-  --preview-surface: oklch(0.985 0.004 230);
-  --preview-ink: oklch(0.28 0.02 240);
-  --preview-heading-weight: 500;
-}
-.preview-heading {
-  font-family: var(--preview-heading);
-  font-weight: var(--preview-heading-weight);
-  text-transform: var(--preview-heading-case);
-  letter-spacing: -0.01em;
 }
 
 /* The manage app sits on a calm surface instead of the marketing glow. */

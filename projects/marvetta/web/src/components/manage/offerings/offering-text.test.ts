@@ -6,7 +6,6 @@ import {
   inputToOre,
   isOfferingKind,
   missingLanguage,
-  offeringLevel,
   oreToInput,
   priceLabel,
   weeklyRuleLabel,
@@ -27,8 +26,6 @@ test("prices go between öre and what the coach types", () => {
 test("kinds, levels, rules and missing languages read from API values", () => {
   expect(isOfferingKind("course")).toBe(true);
   expect(isOfferingKind("retreat")).toBe(false);
-  expect(offeringLevel("advanced")).toBe("advanced");
-  expect(offeringLevel("expert")).toBe("allLevels");
   expect(weeklyRuleLabel(OFFERINGS.women)).toBe("Every Thursday at 18:00");
   expect(weeklyRuleLabel(OFFERINGS.intro)).toBeNull();
   expect(missingLanguage({ en: "Both", sv: "Båda" })).toBeNull();

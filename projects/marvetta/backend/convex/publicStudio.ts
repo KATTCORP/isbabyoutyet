@@ -125,14 +125,17 @@ const MAX_SCHEDULE_WEEKS = 6;
 /**
  * Published sessions from `now` through the next `weeks` weeks (1–6),
  * grouped by the studio's local date, with spots left and queue state.
+ * Takes the page's slug, like `page`, so a page loads both at once; null
+ * for a slug that doesn't serve a page (unknown, or one that redirects).
  */
 export const schedule = query({
-  args: { now: v.number(), studioId: v.id("studios"), weeks: v.number() },
+  args: { now: v.number(), slug: v.string(), weeks: v.number() },
   handler: async (ctx, args) => {
-    const studio = await ctx.db.get("studios", args.studioId);
-    if (!studio) {
+    const resolved = await resolveStudioSlug(ctx.db, args.slug);
+    if (resolved?.kind !== "studio") {
       return null;
     }
+    const studio = resolved.studio;
     const weeks = Math.min(Math.max(Math.trunc(args.weeks), 1), MAX_SCHEDULE_WEEKS);
     const sessions = await ctx.db
       .query("sessions")
@@ -219,12 +222,14 @@ const UPCOMING_SESSION_LIMIT = 40;
 /**
  * An offering's page: its details and sessions (every date of a course,
  * the next weeks of a class, open PT slots), and for a course whether a
- * new client can still book it.
+ * new client can still book it. Takes the id as the URL has it: anything
+ * that isn't an offering's id is null, like a draft.
  */
 export const offering = query({
-  args: { now: v.number(), offeringId: v.id("offerings") },
+  args: { now: v.number(), offeringId: v.string() },
   handler: async (ctx, args) => {
-    const found = await publishedOffering(ctx.db, args.offeringId);
+    const offeringId = ctx.db.normalizeId("offerings", args.offeringId);
+    const found = offeringId ? await publishedOffering(ctx.db, offeringId) : null;
     if (!found) {
       return null;
     }
@@ -259,11 +264,12 @@ export const offering = query({
   ),
 });
 
-/** One session of a published offering, with its offering and studio. */
+/** One session of a published offering, with its offering and studio; null for anything else. */
 export const session = query({
-  args: { now: v.number(), sessionId: v.id("sessions") },
+  args: { now: v.number(), sessionId: v.string() },
   handler: async (ctx, args) => {
-    const found = await ctx.db.get("sessions", args.sessionId);
+    const sessionId = ctx.db.normalizeId("sessions", args.sessionId);
+    const found = sessionId ? await ctx.db.get("sessions", sessionId) : null;
     if (!found) {
       return null;
     }

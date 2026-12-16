@@ -8,6 +8,7 @@ import { ConvexProvider } from "convex/react";
 
 import "@/lib/paraglide-setup";
 import { SessionConvexReactClient, setClientAnonymous, setClientToken } from "@/lib/auth-client";
+import { requestLocaleChoice } from "@/lib/locale-choice";
 import { registerAcceptLanguageStrategy } from "@/lib/locale-strategy";
 import { makeQueryClient } from "@/lib/query-client";
 import { getAuth, requestConvex, requestHasSessionCookie } from "@/lib/request-convex";
@@ -62,6 +63,7 @@ export function getRouter() {
   const context: RouterContext = {
     convexClient,
     locale: baseLocale,
+    localeChoice: requestLocaleChoice,
     queryClient,
   };
 

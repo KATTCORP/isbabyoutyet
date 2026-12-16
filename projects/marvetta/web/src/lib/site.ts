@@ -20,3 +20,12 @@ export function studioPagePath(slug: string) {
 export function studioPageAddress(slug: string) {
   return `${siteHost}/${slug}`;
 }
+
+/**
+ * This deployment's origin (`http://localhost:3003`, a preview, or
+ * marvetta.com), for links people keep, like a booking link.
+ */
+export function appOrigin(): string {
+  const origin: string | undefined = import.meta.env.VITE_SITE_URL;
+  return origin || siteUrl;
+}

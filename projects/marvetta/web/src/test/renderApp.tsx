@@ -5,6 +5,7 @@ import { ConvexProvider } from "convex/react";
 import { expect, vi } from "vitest";
 import { makeAsyncResource, makeResource } from "@marvetta/backend/convex/test.resource";
 
+import { localeChoiceFromCookie } from "@/lib/locale-choice";
 import { baseLocale, cookieName } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
 import { routeTree } from "@/routeTree.gen";
@@ -76,6 +77,7 @@ export async function renderApp(opts: { initialEntry: string; session: FakeConve
   const context: RouterContext = {
     convexClient: opts.session.convexClient,
     locale: baseLocale,
+    localeChoice: () => localeChoiceFromCookie(document.cookie),
     queryClient: opts.session.queryClient,
   };
   const router = createRouter({
