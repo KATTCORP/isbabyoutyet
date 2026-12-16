@@ -8,6 +8,7 @@ import { z } from "zod";
 import { OfferingsView } from "@/components/manage/offerings/offerings-view";
 import type { OfferingsShow } from "@/components/manage/offerings/offerings-view";
 import { minuteNow } from "@/lib/now";
+import { contentSides } from "@/lib/studio-languages";
 import { m } from "@/paraglide/messages";
 
 /** `?show=archived` lists the archive; anything else the current catalogue. */
@@ -51,6 +52,7 @@ function OfferingsPage() {
         now={data.now}
         rows={use(listThenable)}
         show={search.show}
+        sides={contentSides(studio)}
         studioId={studio._id}
         timeZone={studio.timeZone}
       />

@@ -87,6 +87,31 @@ test("a new class is saved as a draft and its editor opens", async () => {
   fill(sheet, { label: m.offering_title_label(), value: " Sparring night " });
   fill(sheet, { label: m.offering_price_session_label(), value: "189,50" });
   fill(sheet, { label: m.offering_capacity_label(), value: "20" });
+  // Tags become chips on Enter; Backspace in the empty field takes the last one off.
+  const tagInput = sheet.getByLabelText(m.offering_tags_label());
+  fireEvent.change(tagInput, { target: { value: "kids" } });
+  fireEvent.keyDown(tagInput, { key: "Enter" });
+  fireEvent.change(tagInput, { target: { value: "" } });
+  fireEvent.keyDown(tagInput, { key: "Backspace" });
+  fireEvent.change(tagInput, { target: { value: "beginners" } });
+  fireEvent.keyDown(tagInput, { key: "," });
+  expect(sheet.getByText("beginners")).toBeTruthy();
+  fireEvent.click(sheet.getByRole("button", { name: m.offering_tag_remove({ tag: "beginners" }) }));
+  expect(sheet.queryByText("beginners")).toBeNull();
+  // A pasted list fills up to ten; then the field says that's the most.
+  fireEvent.change(tagInput, { target: { value: "a,b,c,d,e,f,g,h,i,j,k" } });
+  fireEvent.keyDown(tagInput, { key: "Enter" });
+  expect(tagInput.hasAttribute("disabled")).toBe(true);
+  expect(tagInput.getAttribute("placeholder")).toBe(m.offering_tags_full({ max: 10 }));
+  for (const tag of ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]) {
+    fireEvent.click(sheet.getByRole("button", { name: m.offering_tag_remove({ tag }) }));
+  }
+  // Backspace only takes a chip off when nothing is typed.
+  fireEvent.change(tagInput, { target: { value: "x" } });
+  fireEvent.keyDown(tagInput, { key: "Backspace" });
+  fireEvent.keyDown(tagInput, { key: "Tab" });
+  fireEvent.change(tagInput, { target: { value: "" } });
+  // What's still typed when saving is added too, split on commas.
   fill(sheet, { label: m.offering_tags_label(), value: "sparring, , evening" });
   fireEvent.change(sheet.getByLabelText(m.offering_weekday_label()), { target: { value: "5" } });
   fill(sheet, { label: m.offering_start_label(), value: "19:15" });
@@ -241,7 +266,10 @@ test("a free PT slot is removed, and a refusal shows why", async () => {
 test("a link to an offering that isn't there lands on the list", async () => {
   using _clock = fixedClockResource();
   await using session = studioSession();
-  await using app = await renderApp({ initialEntry: `${OFFERINGS_PATH}/offering-gone`, session });
+  await using app = await renderApp({
+    initialEntry: `${OFFERINGS_PATH}/${offeringId("gone")}`,
+    session,
+  });
 
   await vi.waitFor(() => {
     expect(app.router.state.location.pathname).toBe(OFFERINGS_PATH);
@@ -343,4 +371,34 @@ test("a free PT slot is removed", async () => {
   fireEvent.click(sheet.getByRole("button", { name: /^Remove Thu/ }));
 
   expect(await screen.findByText(m.offering_session_removed())).toBeTruthy();
+});
+
+test("a studio writing in one language edits one set of fields, no language tabs", async () => {
+  using _clock = fixedClockResource();
+  const settings = settingsFixture();
+  await using session = studioSession(
+    studioWorld({
+      settings: {
+        ...settings,
+        studio: { ...settings.studio, defaultLocale: "en-GB", languages: ["en-GB"] },
+      },
+    }),
+  );
+  session.onMutation(api.offerings.create, () => OFFERINGS.draft._id);
+  await using _app = await renderApp({ initialEntry: `${OFFERINGS_PATH}/new/pt`, session });
+
+  const sheet = await openSheet();
+  expect(sheet.queryByRole("tablist")).toBeNull();
+  expect(sheet.getAllByLabelText(m.offering_title_label())).toHaveLength(1);
+  fill(sheet, { label: m.offering_title_label(), value: "PT 45 min" });
+  fill(sheet, { label: m.offering_price_session_label(), value: "650" });
+  fireEvent.click(sheet.getByRole("button", { name: m.offering_create_draft() }));
+
+  await vi.waitFor(() => {
+    expect(sentMutations(session, api.offerings.create)).toEqual([
+      expect.objectContaining({
+        offering: expect.objectContaining({ title: { en: "PT 45 min", sv: "" } }),
+      }),
+    ]);
+  });
 });

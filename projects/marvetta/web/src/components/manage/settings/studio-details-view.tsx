@@ -9,8 +9,13 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select";
 import { Switch } from "@workspace/ui/components/switch";
+import { Checkbox } from "@workspace/ui/components/checkbox";
+import { CURRENCIES } from "@marvetta/backend/src/studioOptions";
+import { SUPPORTED_LOCALES } from "@marvetta/backend/src/i18n";
+import type { SupportedLocale } from "@marvetta/backend/src/i18n";
+import { TriangleAlertIcon } from "lucide-react";
 import { useWatch } from "react-hook-form";
-import type { FieldPath } from "react-hook-form";
+import type { Control, FieldPath } from "react-hook-form";
 import { z } from "zod";
 
 import { Form, FormGuardProvider, useFormGuard, useZodForm } from "@/components/Form";
@@ -21,6 +26,8 @@ import {
   settingsInput,
 } from "@/components/manage/settings/settings-ui";
 import type { SettingsInput, StudioSettings } from "@/components/manage/settings/settings-ui";
+import { currencyLabel } from "@/lib/format";
+import { contentSides } from "@/lib/studio-languages";
 import { m } from "@/paraglide/messages";
 
 /** Zones offered in the picker; the studio's own is added when it isn't one. */
@@ -75,8 +82,10 @@ function detailsSchema() {
         instagram: textMax(60),
         phone: textMax(40),
       }),
-      defaultLocale: z.enum(["en-GB", "sv"]),
+      currency: z.enum(CURRENCIES),
+      defaultLocale: z.enum(SUPPORTED_LOCALES),
       hasLocation: z.boolean(),
+      languages: z.array(z.enum(SUPPORTED_LOCALES)).min(1, m.settings_languages_required()),
       location: z.object({
         city: textMax(80),
         directions: bilingual(600),
@@ -126,8 +135,10 @@ function detailsDefaults(settings: StudioSettings): DetailsValues {
       instagram: studio.contact.instagram ?? "",
       phone: studio.contact.phone ?? "",
     },
+    currency: studio.currency,
     defaultLocale: studio.defaultLocale,
     hasLocation: location !== null,
+    languages: [...studio.languages],
     location: location ?? {
       city: "",
       directions: { en: "", sv: "" },
@@ -159,7 +170,10 @@ function toSettings(opts: { settings: StudioSettings; values: DetailsOutput }): 
       instagram: values.contact.instagram.replace(/^@/, "") || null,
       phone: values.contact.phone || null,
     },
+    currency: values.currency,
     defaultLocale: values.defaultLocale,
+    // In a fixed order, so saving the same choice twice changes nothing.
+    languages: SUPPORTED_LOCALES.filter((locale) => values.languages.includes(locale)),
     location: values.hasLocation ? values.location : null,
     name: values.name,
     tagline: values.tagline,
@@ -183,6 +197,13 @@ export function StudioDetailsView(props: {
     schema: detailsSchema(),
   });
   const hasLocation = useWatch({ control: form.control, name: "hasLocation" });
+  const languages = useWatch({ control: form.control, name: "languages" });
+  const defaultLocale = useWatch({ control: form.control, name: "defaultLocale" });
+  // The fields below follow the languages picked here, before saving.
+  const sides = contentSides({
+    defaultLocale,
+    languages: languages.length > 0 ? languages : [defaultLocale],
+  });
   const currentZone = props.settings.studio.timeZone;
   const zones = TIME_ZONES.includes(currentZone) ? TIME_ZONES : [currentZone, ...TIME_ZONES];
 
@@ -212,23 +233,8 @@ export function StudioDetailsView(props: {
               </FormItem>
             )}
           />
+          <LanguagesField control={form.control} languages={languages} />
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="defaultLocale"
-              render={(field) => (
-                <FormItem>
-                  <FormLabel>{m.settings_locale_label()}</FormLabel>
-                  <FormControl>
-                    <NativeSelect className="w-full" {...field.field}>
-                      <NativeSelectOption value="sv">{m.locale_sv()}</NativeSelectOption>
-                      <NativeSelectOption value="en-GB">{m.locale_en_gb()}</NativeSelectOption>
-                    </NativeSelect>
-                  </FormControl>
-                  <FormDescription>{m.settings_locale_description()}</FormDescription>
-                </FormItem>
-              )}
-            />
             <FormField
               control={form.control}
               name="timeZone"
@@ -248,6 +254,7 @@ export function StudioDetailsView(props: {
                 </FormItem>
               )}
             />
+            <CurrencyField control={form.control} saved={props.settings.studio.currency} />
           </div>
         </SettingsSection>
 
@@ -255,18 +262,22 @@ export function StudioDetailsView(props: {
           description={m.settings_story_description()}
           title={m.settings_story_title()}
         >
-          <p className="-mt-1 text-xs text-muted-foreground">{m.settings_bilingual_hint()}</p>
+          {sides.length > 1 ? (
+            <p className="-mt-1 text-xs text-muted-foreground">{m.settings_bilingual_hint()}</p>
+          ) : null}
           <BilingualField
             control={form.control}
             label={m.settings_tagline_label()}
             multiline={false}
             names={FIELDS.tagline}
+            sides={sides}
           />
           <BilingualField
             control={form.control}
             label={m.settings_about_label()}
             multiline
             names={FIELDS.about}
+            sides={sides}
           />
         </SettingsSection>
 
@@ -352,6 +363,7 @@ export function StudioDetailsView(props: {
                 label={m.settings_directions_label()}
                 multiline
                 names={FIELDS.directions}
+                sides={sides}
               />
             </>
           ) : (
@@ -416,5 +428,106 @@ export function StudioDetailsView(props: {
         <SaveBar label={m.settings_save()} />
       </Form>
     </FormGuardProvider>
+  );
+}
+
+/**
+ * Which languages the page is written in (one or both) and, with both, the
+ * one it opens in. Turning a language off hides its text; it stays saved.
+ */
+function LanguagesField(props: {
+  control: Control<DetailsValues, unknown, DetailsOutput>;
+  languages: ReadonlyArray<SupportedLocale>;
+}) {
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <FormField
+        control={props.control}
+        name="languages"
+        render={(field) => (
+          <FormItem>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">{m.settings_languages_label()}</legend>
+              {SUPPORTED_LOCALES.map((locale) => (
+                <label className="flex items-center gap-2.5 text-sm" key={locale}>
+                  <Checkbox
+                    checked={field.field.value.includes(locale)}
+                    onCheckedChange={(checked) => {
+                      const next = checked
+                        ? [...field.field.value, locale]
+                        : field.field.value.filter((other) => other !== locale);
+                      field.field.onChange(next);
+                    }}
+                  />
+                  {locale === "sv" ? m.locale_sv() : m.locale_en_gb()}
+                </label>
+              ))}
+            </fieldset>
+            <FormDescription>{m.settings_languages_description()}</FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      {props.languages.length > 1 ? (
+        <FormField
+          control={props.control}
+          name="defaultLocale"
+          render={(field) => (
+            <FormItem>
+              <FormLabel>{m.settings_locale_label()}</FormLabel>
+              <FormControl>
+                <NativeSelect className="w-full" {...field.field}>
+                  <NativeSelectOption value="sv">{m.locale_sv()}</NativeSelectOption>
+                  <NativeSelectOption value="en-GB">{m.locale_en_gb()}</NativeSelectOption>
+                </NativeSelect>
+              </FormControl>
+              <FormDescription>{m.settings_locale_description()}</FormDescription>
+            </FormItem>
+          )}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The currency prices are in. Changing it converts nothing, and says so
+ * before it's saved.
+ */
+function CurrencyField(props: {
+  control: Control<DetailsValues, unknown, DetailsOutput>;
+  saved: string;
+}) {
+  const currency = useWatch({ control: props.control, name: "currency" });
+  return (
+    <FormField
+      control={props.control}
+      name="currency"
+      render={(field) => (
+        <FormItem>
+          <FormLabel>{m.settings_currency_label()}</FormLabel>
+          <FormControl>
+            <NativeSelect className="w-full" {...field.field}>
+              {CURRENCIES.map((option) => (
+                <NativeSelectOption key={option} value={option}>
+                  {currencyLabel(option)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </FormControl>
+          {currency === props.saved ? (
+            <FormDescription>{m.settings_currency_description()}</FormDescription>
+          ) : (
+            <p
+              className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
+              role="status"
+            >
+              <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {m.settings_currency_warning({ from: props.saved, to: currency })}
+            </p>
+          )}
+        </FormItem>
+      )}
+    />
   );
 }

@@ -1,6 +1,6 @@
 /**
  * Building blocks shared by the settings pages: a titled section beside its
- * card, a field written in both languages, the save bar, and the settings
+ * card, a field in the studio's languages, the save bar, and the settings
  * object `studios.updateSettings` takes as a whole.
  */
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
@@ -21,6 +21,7 @@ import type { Control, FieldPathByValue, FieldValues } from "react-hook-form";
 import { useFormState } from "react-hook-form";
 
 import { SubmitButton } from "@/components/Form";
+import type { Side } from "@/lib/studio-languages";
 import { m } from "@/paraglide/messages";
 
 export type StudioSettings = FunctionReturnType<typeof api.studios.settings>;
@@ -33,7 +34,9 @@ export function settingsInput(studio: Doc<"studios">): SettingsInput {
     accent: studio.accent,
     cancellationWindowHours: studio.cancellationWindowHours,
     contact: studio.contact,
+    currency: studio.currency,
     defaultLocale: studio.defaultLocale,
+    languages: studio.languages,
     location: studio.location,
     name: studio.name,
     tagline: studio.tagline,
@@ -111,65 +114,80 @@ export function SaveBar(props: { label: string }) {
   );
 }
 
-const languages = [
-  { key: "en", label: m.settings_language_en, other: m.settings_language_sv, tag: "EN" },
-  { key: "sv", label: m.settings_language_sv, other: m.settings_language_en, tag: "SV" },
-] as const;
+const languages = {
+  en: { label: m.settings_language_en, other: m.settings_language_sv, tag: "EN" },
+  sv: { label: m.settings_language_sv, other: m.settings_language_en, tag: "SV" },
+} as const satisfies Record<Side, { label: () => string; other: () => string; tag: string }>;
 
 /**
- * Coach-written text in both languages side by side (stacked on a phone),
- * each side tagged with its language. An empty side says it falls back to
- * the other one, which is what the page does.
+ * Coach-written text in the studio's languages. With both, the sides sit
+ * next to each other (stacked on a phone), each tagged with its language,
+ * and an empty side says it falls back to the other, which is what the page
+ * does. With one language it's a plain field; the other side's text stays
+ * stored, untouched.
  */
 export function BilingualField<Values extends FieldValues>(props: {
   control: Control<Values>;
   label: string;
   multiline: boolean;
   names: { en: FieldPathByValue<Values, string>; sv: FieldPathByValue<Values, string> };
+  /** The studio's languages, main one first. */
+  sides: ReadonlyArray<Side>;
 }) {
+  const single = props.sides.length === 1;
+  const fields = props.sides.map((side) => {
+    const language = languages[side];
+    const fallback = single ? undefined : m.settings_falls_back({ language: language.other() });
+    return (
+      <FormField
+        control={props.control}
+        key={side}
+        name={props.names[side]}
+        render={(field) => (
+          <FormItem className="relative">
+            <FormLabel className={single ? undefined : "sr-only"}>
+              {single
+                ? props.label
+                : m.settings_in_language({ field: props.label, language: language.label() })}
+            </FormLabel>
+            {single ? null : (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2 right-2 z-10 rounded bg-muted px-1.5 py-0.5 text-[0.62rem] font-semibold tracking-wider text-muted-foreground"
+              >
+                {language.tag}
+              </span>
+            )}
+            <FormControl>
+              {props.multiline ? (
+                <Textarea
+                  className={cn("min-h-28", single ? null : "pr-10")}
+                  lang={side}
+                  placeholder={fallback}
+                  {...field.field}
+                />
+              ) : (
+                <Input
+                  className={single ? undefined : "pr-10"}
+                  lang={side}
+                  placeholder={fallback}
+                  {...field.field}
+                />
+              )}
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    );
+  });
+  if (single) {
+    return fields;
+  }
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{props.label}</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {languages.map((language) => (
-          <FormField
-            control={props.control}
-            key={language.key}
-            name={props.names[language.key]}
-            render={(field) => (
-              <FormItem className="relative">
-                <FormLabel className="sr-only">
-                  {m.settings_in_language({ field: props.label, language: language.label() })}
-                </FormLabel>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-2 right-2 z-10 rounded bg-muted px-1.5 py-0.5 text-[0.62rem] font-semibold tracking-wider text-muted-foreground"
-                >
-                  {language.tag}
-                </span>
-                <FormControl>
-                  {props.multiline ? (
-                    <Textarea
-                      className="min-h-28 pr-10"
-                      lang={language.key}
-                      placeholder={m.settings_falls_back({ language: language.other() })}
-                      {...field.field}
-                    />
-                  ) : (
-                    <Input
-                      className="pr-10"
-                      lang={language.key}
-                      placeholder={m.settings_falls_back({ language: language.other() })}
-                      {...field.field}
-                    />
-                  )}
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ))}
-      </div>
+      <div className="grid gap-3 sm:grid-cols-2">{fields}</div>
     </fieldset>
   );
 }

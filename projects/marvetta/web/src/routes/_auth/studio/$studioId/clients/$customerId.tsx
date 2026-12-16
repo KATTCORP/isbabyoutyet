@@ -1,5 +1,5 @@
 import { load, swr, useQuery } from "@raf-query/react";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, Outlet } from "@tanstack/react-router";
 import { convexQuery } from "@workspace/convex-query";
 import { api } from "@marvetta/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
@@ -70,6 +70,8 @@ function ClientPage() {
       overlay={overlay}
       studioId={params.studioId}
       timeZone={studio.timeZone}
-    />
+    >
+      <Outlet />
+    </ClientSheetView>
   );
 }

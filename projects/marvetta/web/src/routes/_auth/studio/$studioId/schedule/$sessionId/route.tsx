@@ -73,7 +73,6 @@ function SessionPage() {
   return (
     <SessionSheetView
       accent={settings.studio.accent}
-      currency={settings.studio.currency}
       detail={use(detailThenable)}
       location={settings.studio.location}
       now={data.now}

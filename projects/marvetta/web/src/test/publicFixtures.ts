@@ -249,6 +249,7 @@ export function hannahWorld(): PublicWorld {
     currency: "GBP",
     defaultLocale: "en-GB",
     handle: null,
+    languages: ["en-GB"],
     location: null,
     name: "Hannah Price Pilates",
     placeholderId: "c-h4nn4p",

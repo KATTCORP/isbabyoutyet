@@ -13,11 +13,19 @@ import { Input } from "@workspace/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select";
 import { cn } from "cn";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
+import type { FunctionArgs } from "convex/server";
+import type { api } from "@marvetta/backend/convex/_generated/api";
+import { SUPPORTED_LOCALES } from "@marvetta/backend/src/i18n";
+import type { SupportedLocale } from "@marvetta/backend/src/i18n";
+import { CURRENCIES } from "@marvetta/backend/src/studioOptions";
+import type { Currency } from "@marvetta/backend/src/studioOptions";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import { useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { StudioPreviewCard } from "@/components/manage/studio-preview";
+import { currencyLabel } from "@/lib/format";
 import { siteHost, studioPageAddress } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 
@@ -40,29 +48,64 @@ function zoneCity(timeZone: string): string {
   return (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
 }
 
+/** The currency a studio on each clock most likely charges in. */
+const ZONE_CURRENCIES = new Map<string, Currency>([
+  ["Europe/Copenhagen", "DKK"],
+  ["Europe/London", "GBP"],
+  ["Europe/Oslo", "NOK"],
+  ["Europe/Stockholm", "SEK"],
+  ["Europe/Warsaw", "PLN"],
+  ["Europe/Zurich", "CHF"],
+]);
+
 /**
- * Pounds for the British Isles, kronor everywhere else (the two we take).
+ * The currency to suggest for a time zone: the country's own, the euro
+ * elsewhere in Europe, US dollars in America, kronor otherwise.
  *
  * @internal exported for tests
  */
-export function currencyForZone(timeZone: string): "GBP" | "SEK" {
-  return timeZone === "Europe/London" || timeZone === "Europe/Dublin" ? "GBP" : "SEK";
+export function currencyForZone(timeZone: string): Currency {
+  const own = ZONE_CURRENCIES.get(timeZone);
+  if (own) {
+    return own;
+  }
+  if (timeZone.startsWith("Europe/")) {
+    return "EUR";
+  }
+  return timeZone.startsWith("America/") ? "USD" : "SEK";
 }
 
 function newStudioSchema() {
-  return z.object({
-    currency: z.enum(["SEK", "GBP"]),
-    defaultLocale: z.enum(["sv", "en-GB"]),
-    name: z
-      .string()
-      .trim()
-      .min(1, m.validation_studio_name_required())
-      .max(80, m.validation_studio_name_long()),
-    timeZone: z.string().min(1),
-  });
+  return z
+    .object({
+      /** Write the page in the other language too. */
+      bothLanguages: z.boolean(),
+      currency: z.enum(CURRENCIES),
+      defaultLocale: z.enum(SUPPORTED_LOCALES),
+      name: z
+        .string()
+        .trim()
+        .min(1, m.validation_studio_name_required())
+        .max(80, m.validation_studio_name_long()),
+      timeZone: z.string().min(1),
+    })
+    .transform((values): NewStudio => ({
+      currency: values.currency,
+      defaultLocale: values.defaultLocale,
+      languages: values.bothLanguages
+        ? [values.defaultLocale, otherLocale(values.defaultLocale)]
+        : [values.defaultLocale],
+      name: values.name,
+      timeZone: values.timeZone,
+    }));
 }
 
-export type NewStudio = z.output<ReturnType<typeof newStudioSchema>>;
+function otherLocale(locale: SupportedLocale): SupportedLocale {
+  return locale === "sv" ? "en-GB" : "sv";
+}
+
+/** What `studios.create` takes. */
+export type NewStudio = FunctionArgs<typeof api.studios.create>;
 
 /**
  * Onboarding for a coach without a studio: its name, the language they
@@ -81,6 +124,7 @@ export function OnboardingView(props: {
 }) {
   const form = useZodForm({
     defaultValues: {
+      bothLanguages: false,
       currency: currencyForZone(props.timeZone),
       defaultLocale: props.locale,
       name: "",
@@ -89,6 +133,7 @@ export function OnboardingView(props: {
     schema: newStudioSchema(),
   });
   const name = useWatch({ control: form.control, name: "name" });
+  const mainLanguage = useWatch({ control: form.control, name: "defaultLocale" });
   const suggested = slugifyHandle(name);
   const zones = COMMON_TIME_ZONES.includes(props.timeZone)
     ? COMMON_TIME_ZONES
@@ -207,6 +252,32 @@ export function OnboardingView(props: {
                 )}
               />
 
+              <FormField
+                control={form.control}
+                name="bothLanguages"
+                render={(field) => (
+                  <FormItem className="-mt-2 flex flex-row items-start gap-3">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.field.value}
+                        className="mt-0.5"
+                        onCheckedChange={(checked) => {
+                          field.field.onChange(checked);
+                        }}
+                      />
+                    </FormControl>
+                    <div className="flex flex-col gap-0.5">
+                      <FormLabel className="font-normal">
+                        {mainLanguage === "sv"
+                          ? m.onboarding_also_english()
+                          : m.onboarding_also_swedish()}
+                      </FormLabel>
+                      <FormDescription>{m.onboarding_also_hint()}</FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+
               <div className="grid gap-6 sm:grid-cols-2">
                 <FormField
                   control={form.control}
@@ -234,8 +305,11 @@ export function OnboardingView(props: {
                       <FormLabel>{m.onboarding_currency_label()}</FormLabel>
                       <FormControl>
                         <NativeSelect className="w-full [&_select]:h-10" {...field.field}>
-                          <NativeSelectOption value="SEK">{m.currency_sek()}</NativeSelectOption>
-                          <NativeSelectOption value="GBP">{m.currency_gbp()}</NativeSelectOption>
+                          {CURRENCIES.map((currency) => (
+                            <NativeSelectOption key={currency} value={currency}>
+                              {currencyLabel(currency)}
+                            </NativeSelectOption>
+                          ))}
                         </NativeSelect>
                       </FormControl>
                     </FormItem>

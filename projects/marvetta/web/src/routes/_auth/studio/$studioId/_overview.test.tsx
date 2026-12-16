@@ -7,6 +7,7 @@ import { m } from "@/paraglide/messages";
 import { fakeConvexSessionResource, SOPHIE, sentMutations } from "@/test/fakeConvexSession";
 import { renderApp } from "@/test/renderApp";
 import {
+  OTHER_STUDIO_ID,
   answerStudio,
   fixedClockResource,
   settingsFixture,
@@ -60,7 +61,7 @@ test("a paused studio can open booking again from the overview", async () => {
 
 test("someone else's studio is a 404", async () => {
   await using session = studioSession();
-  await using _app = await renderApp({ initialEntry: "/studio/not-mine", session });
+  await using _app = await renderApp({ initialEntry: `/studio/${OTHER_STUDIO_ID}`, session });
 
   expect(screen.getByRole("heading", { level: 1, name: m.not_found_title() })).toBeTruthy();
 });

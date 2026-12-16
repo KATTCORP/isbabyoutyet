@@ -9,6 +9,7 @@ import { m } from "@/paraglide/messages";
 import { fakeConvexSessionResource, SOPHIE } from "@/test/fakeConvexSession";
 import { renderApp } from "@/test/renderApp";
 import {
+  OTHER_STUDIO_ID,
   answerStudio,
   fixedClockResource,
   groupRows,
@@ -139,7 +140,10 @@ test("a week with nothing on says so", async () => {
 
 test("another studio's schedule is a 404", async () => {
   await using session = scheduleSession();
-  await using _app = await renderApp({ initialEntry: "/studio/not-mine/schedule", session });
+  await using _app = await renderApp({
+    initialEntry: `/studio/${OTHER_STUDIO_ID}/schedule`,
+    session,
+  });
 
   expect(screen.getByRole("heading", { level: 1, name: m.not_found_title() })).toBeTruthy();
 });

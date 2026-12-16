@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { RefundChoice } from "../src/bookingRules";
@@ -201,6 +201,22 @@ describe("refunds", () => {
     ).toBe("NOT_BOOKABLE");
     // Four of eight sessions later, the client moves away.
     setClock("2027-04-08T09:00:00.000Z");
+    // The dialog reads what is left: four sessions of 20 000 öre each.
+    const left = await studio.coach.query(api.roster.orderToCancel, {
+      now: Date.now(),
+      orderId: booked.order._id,
+      studioId: studio.studioId,
+    });
+    expect(left.customer.name).toBe(bookingCustomer({}).name);
+    expect(left.offering).toMatchObject({ _id: studio.courseId, kind: "course" });
+    expect(left.order).toMatchObject({ refundedOre: 0, status: "paid", totalOre: 160_000 });
+    expect(left.seatCount).toBe(8);
+    expect(left.remaining.map((seat) => [seat.localDate, seat.priceOre])).toStrictEqual([
+      ["2027-04-14", 20_000],
+      ["2027-04-21", 20_000],
+      ["2027-04-28", 20_000],
+      ["2027-05-05", 20_000],
+    ]);
 
     expect(
       await studio.coach.mutation(api.roster.cancelOrder, {
@@ -580,7 +596,77 @@ describe("dashboard", () => {
       now: Date.parse("2027-04-02T10:00:00.000Z"),
       studioId: studio.studioId,
     });
-    expect(april.revenue).toStrictEqual({ lastMonthOre: 60_000, thisMonthOre: 0 });
+    expect(april.revenue).toStrictEqual({
+      lastMonthOre: 60_000,
+      otherCurrencies: [],
+      thisMonthOre: 0,
+    });
+  });
+
+  test("after a currency change, revenue and lifetime values never add currencies together", async () => {
+    using _clock = frozenClock(MONDAY);
+    const t = setupBackend();
+    const studio = await studioWithClassAndCourse(t);
+    const sek = await paidBooking(t, { coach: studio, email: "a@example.com", index: 0 });
+    const settings = await studio.coach.query(api.studios.settings, { studioId: studio.studioId });
+    const s = settings.studio;
+    await studio.coach.mutation(api.studios.updateSettings, {
+      settings: {
+        about: s.about,
+        accent: s.accent,
+        cancellationWindowHours: s.cancellationWindowHours,
+        contact: s.contact,
+        currency: "EUR",
+        defaultLocale: s.defaultLocale,
+        languages: s.languages,
+        location: s.location,
+        name: s.name,
+        tagline: s.tagline,
+        theme: s.theme,
+        timeZone: s.timeZone,
+      },
+      studioId: studio.studioId,
+    });
+    const eur = await paidBooking(t, { coach: studio, email: "b@example.com", index: 1 });
+    // The new order is in euros; the old one keeps its kronor.
+    const view = await t.query(api.booking.byToken, { now: Date.now(), token: eur.token });
+    expect(view?.order.currency).toBe("EUR");
+    expect(
+      (await t.query(api.booking.byToken, { now: Date.now(), token: sek.token }))?.order.currency,
+    ).toBe("SEK");
+
+    const stats = await studio.coach.query(api.dashboard.stats, {
+      now: Date.now(),
+      studioId: studio.studioId,
+    });
+    expect(stats.currency).toBe("EUR");
+    expect(stats.revenue).toStrictEqual({
+      lastMonthOre: 0,
+      otherCurrencies: [{ currency: "SEK", lastMonthOre: 0, thisMonthOre: 20_000 }],
+      thisMonthOre: 20_000,
+    });
+    // A month on, both are last month's, still apart.
+    const april = await studio.coach.query(api.dashboard.stats, {
+      now: Date.parse("2027-04-15T10:00:00.000Z"),
+      studioId: studio.studioId,
+    });
+    expect(april.revenue).toStrictEqual({
+      lastMonthOre: 20_000,
+      otherCurrencies: [{ currency: "SEK", lastMonthOre: 20_000, thisMonthOre: 0 }],
+      thisMonthOre: 0,
+    });
+    // The client who paid in kronor has no lifetime value in euros once recounted.
+    await vi.waitFor(async () => {
+      const clients = await studio.coach.query(api.clients.list, {
+        order: "name",
+        paginationOpts: { cursor: null, numItems: 10 },
+        studioId: studio.studioId,
+      });
+      expect(clients.page.map((client) => [client.email, client.lifetimeValueOre])).toStrictEqual([
+        ["a@example.com", 0],
+        ["b@example.com", 20_000],
+      ]);
+    });
   });
 });
 
@@ -637,6 +723,7 @@ describe("the schedule cron", () => {
             feeBasisPoints: 0,
             handle: null,
             isDemo: false,
+            languages: ["sv"],
             live: false,
             location: null,
             name: `Studio ${index}`,

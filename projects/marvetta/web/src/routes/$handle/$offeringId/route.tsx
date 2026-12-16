@@ -1,3 +1,4 @@
+import { studioLocale } from "@marvetta/backend/src/i18n";
 import { load, swr, useQuery } from "@raf-query/react";
 import { createFileRoute, notFound, Outlet } from "@tanstack/react-router";
 import { convexQuery } from "@workspace/convex-query";
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/$handle/$offeringId")({
     if (data.offering?.studio._id !== page.studio._id) {
       throw notFound();
     }
-    const locale = opts.context.localeChoice() ?? page.studio.defaultLocale;
+    const locale = studioLocale({ studio: page.studio, wanted: opts.context.localeChoice() });
     const studio = page.studio;
     const offering = data.offering.offering;
     return {

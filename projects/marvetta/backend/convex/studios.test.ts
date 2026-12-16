@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { FunctionArgs } from "convex/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { StudioPageContent } from "./validators";
 import { PLACEHOLDER_ALPHABET } from "../src/handles";
 import { uniquePlaceholderId } from "./studioHandles";
@@ -11,7 +11,9 @@ const settingsForm: FunctionArgs<typeof api.studios.updateSettings>["settings"] 
   accent: "ocean",
   cancellationWindowHours: 12,
   contact: { email: "hej@example.com", instagram: "@kraft", phone: null },
+  currency: "SEK",
   defaultLocale: "en-GB",
+  languages: ["en-GB", "sv"],
   location: null,
   name: "  Kraft Gym  ",
   tagline: { en: "Tag", sv: "Tagg" },
@@ -40,6 +42,7 @@ describe("creating a studio", () => {
     const args: FunctionArgs<typeof api.studios.create> = {
       currency: "SEK",
       defaultLocale: "sv",
+      languages: ["sv"],
       name: "Studio",
       timeZone: "Europe/Stockholm",
     };
@@ -52,6 +55,26 @@ describe("creating a studio", () => {
       await errorCode(coach.mutation(api.studios.create, { ...args, timeZone: "Mars/Olympus" })),
     ).toBe("INVALID_INPUT");
     expect(await coach.query(api.studios.mine, {})).toStrictEqual([]);
+  });
+
+  test("its languages are one or both, with the main language among them", async () => {
+    const t = setupBackend();
+    const coach = t.withIdentity({ subject: "coach" });
+    const args: FunctionArgs<typeof api.studios.create> = {
+      currency: "NOK",
+      defaultLocale: "en-GB",
+      languages: ["en-GB"],
+      name: "Fjord Yoga",
+      timeZone: "Europe/Oslo",
+    };
+    for (const languages of [[], ["sv"], ["en-GB", "en-GB"]] as const) {
+      expect(
+        await errorCode(coach.mutation(api.studios.create, { ...args, languages: [...languages] })),
+      ).toBe("INVALID_INPUT");
+    }
+    const created = await coach.mutation(api.studios.create, args);
+    const page = await t.query(api.publicStudio.page, { slug: created.placeholderId });
+    expect(page).toMatchObject({ studio: { currency: "NOK", languages: ["en-GB"] } });
   });
 
   test("a name without letters suggests no handle", async () => {
@@ -374,6 +397,23 @@ describe("handles", () => {
     expect(second.suggestedHandle).toBe("yoga-house-2");
   });
 
+  test("no suggestion once twenty variants of the name are taken", async () => {
+    const t = setupBackend();
+    const first = await coachWithStudio(t, { name: "Kraft", subject: "elin" });
+    await t.run(async (ctx) => {
+      for (let attempt = 1; attempt <= 20; attempt++) {
+        await ctx.db.insert("studioHandles", {
+          createdAt: attempt,
+          handle: attempt === 1 ? "yoga-house" : `yoga-house-${attempt}`,
+          isCurrent: false,
+          studioId: first.studioId,
+        });
+      }
+    });
+    const second = await coachWithStudio(t, { name: "Yoga House", subject: "hannah" });
+    expect(second.suggestedHandle).toBeNull();
+  });
+
   test("unknown slugs and dangling handles resolve to nothing", async () => {
     const t = setupBackend();
     expect(await t.query(api.publicStudio.page, { slug: "nobody-here" })).toBeNull();
@@ -402,5 +442,39 @@ describe("handles", () => {
       async (ctx) => await uniquePlaceholderId(ctx.db, () => draws.shift()!),
     );
     expect(fresh).toBe("c-222222");
+  });
+});
+
+describe("recounting totals after a currency change", () => {
+  test("goes through a big client list a page at a time", async () => {
+    const t = setupBackend();
+    const elin = await coachWithStudio(t, { name: "Kraft", subject: "elin" });
+    await t.run(async (ctx) => {
+      for (let index = 0; index < 51; index++) {
+        await ctx.db.insert("customers", {
+          bookingCount: 0,
+          createdAt: index,
+          email: `client${index}@example.com`,
+          lastVisitAt: null,
+          lifetimeValueOre: 999,
+          locale: "sv",
+          marketingConsentAt: null,
+          name: `Client ${index}`,
+          notes: "",
+          studioId: elin.studioId,
+          userId: null,
+        });
+      }
+    });
+
+    await t.mutation(internal.studios.refreshTotalsPage, { cursor: null, studioId: elin.studioId });
+
+    // The first page is recounted at once; the rest follows in the next run.
+    await vi.waitFor(async () => {
+      const values = await t.run(async (ctx) =>
+        (await ctx.db.query("customers").collect()).map((customer) => customer.lifetimeValueOre),
+      );
+      expect(values.every((value) => value === 0)).toBe(true);
+    });
   });
 });

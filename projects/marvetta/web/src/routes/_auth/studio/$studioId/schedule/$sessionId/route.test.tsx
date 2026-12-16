@@ -4,14 +4,17 @@ import { api } from "@marvetta/backend/convex/_generated/api";
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 
+import type { OrderDetail } from "@/components/manage/schedule/cancel-dialogs";
 import { m } from "@/paraglide/messages";
 import { fakeConvexSessionResource, SOPHIE, sentMutations } from "@/test/fakeConvexSession";
 import { renderApp } from "@/test/renderApp";
 import {
   answerStudio,
   bookingId,
+  CUSTOMERS,
   fakeId,
   fixedClockResource,
+  sessionDetailFixture,
   SESSIONS,
   STUDIO_ID,
   studioWorld,
@@ -19,8 +22,10 @@ import {
 
 const WOMEN = SESSIONS.womenThursday._id;
 const PANEL = `/studio/${STUDIO_ID}/schedule/${WOMEN}?view=week&week=2026-12-14`;
-const MAJA = bookingId(`${WOMEN}-customer-maja`);
-const SAM = bookingId(`${WOMEN}-customer-sam`);
+/** Ten minutes into Thursday's women's class: attendance is open. */
+const STARTED = SESSIONS.womenThursday.startsAt + 10 * 60_000;
+const MAJA = bookingId(`${WOMEN}-${CUSTOMERS.maja._id}`);
+const SAM = bookingId(`${WOMEN}-${CUSTOMERS.sam._id}`);
 
 function sessionSession() {
   const session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: true });
@@ -56,7 +61,7 @@ test("the session panel opens over the week with its roster, payments and queue"
 });
 
 test("attendance toggles and marking paid go to the backend", async () => {
-  using _clock = fixedClockResource();
+  using _clock = fixedClockResource(STARTED);
   await using session = sessionSession();
   await using _app = await renderApp({ initialEntry: PANEL, session });
   const sheet = await panel();
@@ -77,7 +82,7 @@ test("attendance toggles and marking paid go to the backend", async () => {
 });
 
 test("a failed attendance change says why", async () => {
-  using _clock = fixedClockResource();
+  using _clock = fixedClockResource(STARTED);
   await using session = sessionSession();
   session.onMutation(api.roster.setAttendance, () => {
     throw new ConvexError({ code: "NOT_BOOKABLE", message: "cancelled" });
@@ -206,7 +211,7 @@ test("a session that doesn't exist (any more) says so in the panel, and closes t
   using _clock = fixedClockResource();
   await using session = sessionSession();
   await using app = await renderApp({
-    initialEntry: `/studio/${STUDIO_ID}/schedule/session-gone?view=list`,
+    initialEntry: `/studio/${STUDIO_ID}/schedule/${fakeId("session-gone")}?view=list`,
     session,
   });
 
@@ -279,4 +284,107 @@ test("a malformed booking id opens no dialog over the panel", async () => {
 
   expect(await panel()).toBeTruthy();
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
+});
+
+test("before a session starts the roster shows bookings, not attendance", async () => {
+  using _clock = fixedClockResource();
+  await using session = sessionSession();
+  await using _app = await renderApp({ initialEntry: PANEL, session });
+
+  const sheet = await panel();
+  expect(
+    within(sheet).queryByRole("group", { name: m.roster_attendance_label({ name: "Maja Lind" }) }),
+  ).toBeNull();
+  expect(within(sheet).getAllByText(/^Booked /).length).toBeGreaterThan(0);
+});
+
+test("a course client's remaining sessions are cancelled from the roster with a refund", async () => {
+  using _clock = fixedClockResource();
+  await using session = sessionSession();
+  const intro = sessionDetailFixture(SESSIONS.introWednesday);
+  const maja = intro.roster[0]!;
+  session.answer(api.roster.orderToCancel, (args): OrderDetail => {
+    expect(args.orderId).toBe(maja.order._id);
+    return {
+      customer: { _id: maja.customer._id, name: maja.customer.name },
+      offering: { _id: intro.offering._id, kind: "course" as const, title: intro.offering.title },
+      order: {
+        _id: maja.order._id,
+        currency: "SEK",
+        paidAt: maja.order.paidAt,
+        paymentMethod: maja.order.paymentMethod,
+        refundedOre: 0,
+        status: "paid" as const,
+        totalOre: 120_000,
+      },
+      remaining: [
+        {
+          bookingId: maja.booking._id,
+          localDate: SESSIONS.introWednesday.localDate,
+          priceOre: 20_000,
+          sessionId: SESSIONS.introWednesday._id,
+          startsAt: SESSIONS.introWednesday.startsAt,
+          timeZone: "Europe/Stockholm",
+        },
+      ],
+      seatCount: 6,
+    };
+  });
+  session.onMutation(api.roster.cancelOrder, () => ({ cancelledBookings: 1, refundedOre: 20_000 }));
+  const path = `/studio/${STUDIO_ID}/schedule/${SESSIONS.introWednesday._id}`;
+  await using app = await renderApp({ initialEntry: `${path}?view=week`, session });
+
+  const sheet = await screen.findByRole("dialog", { name: "Intro course, 6 weeks" });
+  fireEvent.click(
+    within(sheet).getByRole("button", { name: m.roster_more({ name: "Maja Lind" }) }),
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: m.roster_cancel_order() }));
+  const dialog = await screen.findByRole("dialog", {
+    name: m.order_cancel_title({ name: "Maja Lind" }),
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: m.order_cancel_confirm() }));
+
+  await vi.waitFor(() => {
+    expect(sentMutations(session, api.roster.cancelOrder)).toEqual([
+      {
+        orderId: maja.order._id,
+        refund: { amountOre: 20_000, kind: "partial" },
+        studioId: STUDIO_ID,
+      },
+    ]);
+  });
+  expect(
+    await screen.findByText(m.order_cancelled_refund({ amount: "SEK 200", count: 1 })),
+  ).toBeTruthy();
+  await vi.waitFor(() => {
+    expect(app.router.state.location.pathname).toBe(path);
+  });
+});
+
+test("an order link that leads nowhere leaves the session panel as it is", async () => {
+  using _clock = fixedClockResource();
+  await using session = sessionSession();
+  session.answer(api.roster.orderToCancel, () => {
+    throw new ConvexError({ code: "NOT_FOUND", message: "No such orders row." });
+  });
+  await using _app = await renderApp({
+    initialEntry: `/studio/${STUDIO_ID}/schedule/${WOMEN}/orders/${fakeId("gone-order")}/cancel?view=week`,
+    session,
+  });
+  expect(await panel()).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name: /Maja Lind/ })).toBeNull();
+});
+
+test("a malformed order id never reaches the backend", async () => {
+  using _clock = fixedClockResource();
+  await using session = sessionSession();
+  await using _app = await renderApp({
+    initialEntry: `/studio/${STUDIO_ID}/schedule/${WOMEN}/orders/not-an-order/cancel?view=week`,
+    session,
+  });
+
+  expect(await panel()).toBeTruthy();
+  expect(session.backend.subscriptions().some((row) => row.name === "roster:orderToCancel")).toBe(
+    false,
+  );
 });

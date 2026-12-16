@@ -9,7 +9,8 @@ import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 /** Which part of the site a page is, for the header's current link. */
-export type SitePage = "home" | "schedule" | "other";
+/** Which page is showing: the schedule and a booking link need no "Book" bar. */
+export type SitePage = "booking" | "home" | "schedule" | "other";
 
 const LANGUAGES = [
   { label: m.site_language_en, locale: "en-GB", short: m.site_language_en_short },
@@ -18,7 +19,7 @@ const LANGUAGES = [
 
 /**
  * The studio's own site around every public page: its name as a wordmark,
- * the schedule, a language switch, the booking state, a footer with how to
+ * the schedule, a language switch (for a studio written in both languages), the booking state, a footer with how to
  * reach the studio, and on phones a "Book" bar that stays at the bottom.
  * Colours, type and shapes come from the theme on `<body>`.
  *
@@ -65,28 +66,30 @@ export function StudioSiteView(props: {
             >
               {m.site_nav_schedule({}, { locale })}
             </Link>
-            <div
-              aria-label={m.site_language_label({}, { locale })}
-              className="flex items-center rounded-full border border-current/20 p-0.5 text-xs"
-              role="group"
-            >
-              {LANGUAGES.map((language) => (
-                <button
-                  aria-label={language.label({}, { locale })}
-                  aria-pressed={language.locale === locale}
-                  className="rounded-full px-2.5 py-1 font-bold tracking-wide opacity-60 transition aria-pressed:bg-current/10 aria-pressed:opacity-100"
-                  key={language.locale}
-                  onClick={() => {
-                    if (language.locale !== locale) {
-                      props.onLocaleChange(language.locale);
-                    }
-                  }}
-                  type="button"
-                >
-                  {language.short({}, { locale })}
-                </button>
-              ))}
-            </div>
+            {studio.languages.length > 1 ? (
+              <div
+                aria-label={m.site_language_label({}, { locale })}
+                className="flex items-center rounded-full border border-current/20 p-0.5 text-xs"
+                role="group"
+              >
+                {LANGUAGES.map((language) => (
+                  <button
+                    aria-label={language.label({}, { locale })}
+                    aria-pressed={language.locale === locale}
+                    className="rounded-full px-2.5 py-1 font-bold tracking-wide opacity-60 transition aria-pressed:bg-current/10 aria-pressed:opacity-100"
+                    key={language.locale}
+                    onClick={() => {
+                      if (language.locale !== locale) {
+                        props.onLocaleChange(language.locale);
+                      }
+                    }}
+                    type="button"
+                  >
+                    {language.short({}, { locale })}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <Link
               className="site-button hidden min-h-10 px-4 py-2 text-sm md:inline-flex"
               params={{ handle }}
@@ -122,7 +125,7 @@ export function StudioSiteView(props: {
         </div>
       </footer>
 
-      {props.page === "schedule" ? null : (
+      {props.page === "schedule" || props.page === "booking" ? null : (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-site-line bg-site-bg/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
           <Link className={cn("site-button w-full")} params={{ handle }} to="/$handle/schedule">
             <CalendarDaysIcon aria-hidden="true" className="size-4" />

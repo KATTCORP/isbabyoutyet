@@ -92,7 +92,12 @@ describe("the demo studio", () => {
     const demo = await t.query(api.publicStudio.demo, {});
     expect(demo).toMatchObject({
       kind: "studio",
-      studio: { booking: "demo", slug: DEMO_STUDIO_HANDLE },
+      studio: {
+        booking: "demo",
+        currency: "SEK",
+        languages: ["sv", "en-GB"],
+        slug: DEMO_STUDIO_HANDLE,
+      },
     });
     expect(demo?.offerings.map((offering) => offering.kind).toSorted()).toStrictEqual([
       "class",
@@ -187,7 +192,13 @@ describe("the showcase studios", () => {
     const studioId = kraft!.studio._id;
     expect(kraft).toMatchObject({
       slug: "kraftmuaythai",
-      studio: { defaultLocale: "sv", feeBasisPoints: 0 },
+      // Bilingual, Swedish first, in kronor.
+      studio: {
+        currency: "SEK",
+        defaultLocale: "sv",
+        feeBasisPoints: 0,
+        languages: ["sv", "en-GB"],
+      },
     });
     expect(await t.query(api.publicStudio.page, { slug: "elin-muaythai" })).toStrictEqual({
       handle: "kraftmuaythai",
@@ -335,6 +346,8 @@ describe("the showcase studios", () => {
     expect(pilates?.studio).toMatchObject({
       currency: "GBP",
       handle: null,
+      // English only: no Swedish side to write, no language switch on the page.
+      languages: ["en-GB"],
       timeZone: "Europe/London",
     });
     expect(pilates?.slug).toMatch(/^c-/);
@@ -365,6 +378,7 @@ describe("the showcase studios", () => {
     await hannah.mutation(api.studios.create, {
       currency: "GBP",
       defaultLocale: "en-GB",
+      languages: ["en-GB"],
       name: "Hannah's side project",
       timeZone: "Europe/London",
     });

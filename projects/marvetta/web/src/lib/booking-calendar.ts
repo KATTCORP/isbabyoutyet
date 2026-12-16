@@ -1,3 +1,4 @@
+import { studioLocale } from "@marvetta/backend/src/i18n";
 /**
  * "Add to calendar" for a booking: the `.ics` file (every booked session
  * of an order, so a course is one file) and Google Calendar links, built
@@ -58,7 +59,11 @@ export function bookingEvents(view: BookingView, locale: Locale): Array<IcsEvent
 /** The booking's `.ics` file, in the client's language. */
 function bookingIcs(view: BookingView, now: number): string {
   return buildIcs({
-    events: bookingEvents(view, view.customer.locale),
+    // The client's language when the studio writes in it, else the studio's.
+    events: bookingEvents(
+      view,
+      studioLocale({ studio: view.studio, wanted: view.customer.locale }),
+    ),
     name: view.studio.name,
     now,
   });

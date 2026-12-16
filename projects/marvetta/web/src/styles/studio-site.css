@@ -278,6 +278,14 @@
   --studio-accent-soft: color-mix(in oklab, var(--studio-accent) 14%, var(--site-bg));
 }
 
+/* Dialogs on a studio page (booking, cancelling) take the theme's card edge:
+ * the bold theme's ink border and offset shadow, editorial's hairline. Out of
+ * any layer, so it wins over the dialog's own ring utility. */
+[data-studio-theme] [data-slot="dialog-content"] {
+  border: var(--site-border) solid var(--site-card-border);
+  box-shadow: var(--site-shadow);
+}
+
 /* A studio page's body drops the app's marketing glow for the theme's ground. */
 body[data-studio-theme] {
   background: var(--site-bg);
@@ -407,7 +415,7 @@ body[data-studio-theme] {
     outline-offset: 3px;
   }
   .site-button[aria-disabled="true"],
-  .site-button:disabled {
+  .site-button:disabled:not([aria-busy="true"]) {
     background: var(--site-sunken);
     color: var(--site-muted);
     transform: none;
@@ -468,6 +476,20 @@ body[data-studio-theme] {
   [data-studio-theme="nordic"] .site-button {
     font-weight: 650;
     letter-spacing: 0.01em;
+  }
+  /* The theme's button in red, for "Yes, cancel". After the themes so it
+   * wins over editorial's ink fill. */
+  .site-button.site-button-danger {
+    background: oklch(0.53 0.19 27);
+    color: oklch(0.99 0 0);
+  }
+  .site-button.site-button-danger:hover {
+    background: oklch(0.48 0.19 27);
+    color: oklch(0.99 0 0);
+  }
+  .site-button[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.85;
   }
 
   .site-chip {

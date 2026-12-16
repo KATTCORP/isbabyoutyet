@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 
 import {
+  currencyLabel,
   formatCount,
   formatDay,
   formatLocalDate,
@@ -78,4 +79,9 @@ test("initials take the first letters of the first two words", () => {
   expect(initials("Kraft Muay Thai")).toBe("KM");
   expect(initials("  åsa  ")).toBe("Å");
   expect(initials("")).toBe("");
+});
+
+test("a currency by name and code, in the UI's language", () => {
+  expect(currencyLabel("NOK")).toBe("Norwegian Krone (NOK)");
+  expect(currencyLabel("EUR")).toBe("Euro (EUR)");
 });

@@ -146,6 +146,7 @@ export async function coachWithStudio(
   const created = await coach.mutation(api.studios.create, {
     currency: "SEK",
     defaultLocale: "sv",
+    languages: ["sv", "en-GB"],
     name: opts.name,
     timeZone: "Europe/Stockholm",
   });

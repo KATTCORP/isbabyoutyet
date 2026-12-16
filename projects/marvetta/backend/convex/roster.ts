@@ -8,15 +8,27 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { DatabaseWriter } from "./_generated/server";
 import { spotsLeft } from "../src/bookingRules";
-import { refreshCustomerTotals, scheduledCourseSessions, takesSeat } from "./bookingCore";
+import {
+  orderBookings,
+  refreshCustomerTotals,
+  scheduledCourseSessions,
+  takesSeat,
+} from "./bookingCore";
 import {
   bookSeats,
   cancelBookingWithRefund,
   cancelOrderWithRefund,
   cancelWholeSession,
 } from "./bookingFlows";
-import { getOwn, studioError, studioMutation } from "./studioAccess";
-import { refundChoiceValidator } from "./validators";
+import { getOwn, studioError, studioMutation, studioQuery } from "./studioAccess";
+import {
+  currencyValidator,
+  localizedTextValidator,
+  offeringKindValidator,
+  orderStatusValidator,
+  paymentMethodValidator,
+  refundChoiceValidator,
+} from "./validators";
 
 /** Marks a booking attended or no-show (or back to confirmed, to undo). */
 export const setAttendance = studioMutation({
@@ -78,6 +90,81 @@ export const cancelOrder = studioMutation({
     return result;
   },
   returns: v.object({ cancelledBookings: v.number(), refundedOre: v.number() }),
+});
+
+/**
+ * One order as "cancel the rest" shows it: whose it is, what for, its
+ * money, and the seats that haven't started yet (soonest first, each with
+ * its share), so the coach can refund just the unused sessions.
+ */
+export const orderToCancel = studioQuery({
+  args: { now: v.number(), orderId: v.id("orders") },
+  handler: async (ctx, args) => {
+    const found = await getOwn(ctx.db, { id: args.orderId, table: "orders" });
+    const [customer, offering, bookings] = await Promise.all([
+      ctx.db.get("customers", found.customerId),
+      ctx.db.get("offerings", found.offeringId),
+      orderBookings(ctx.db, found),
+    ]);
+    const seats = bookings.filter((booking) => takesSeat(booking.status));
+    const remaining = seats
+      .filter((booking) => booking.startsAt > args.now)
+      .toSorted((a, b) => a.startsAt - b.startsAt);
+    const sessions = await Promise.all(
+      remaining.map(async (booking) => (await ctx.db.get("sessions", booking.sessionId))!),
+    );
+    return {
+      customer: { _id: customer!._id, name: customer!.name },
+      offering: { _id: offering!._id, kind: offering!.kind, title: offering!.title },
+      order: {
+        _id: found._id,
+        currency: found.currency,
+        paidAt: found.paidAt,
+        paymentMethod: found.paymentMethod,
+        refundedOre: found.refundedOre,
+        status: found.status,
+        totalOre: found.totalOre,
+      },
+      remaining: remaining.map((booking, index) => ({
+        bookingId: booking._id,
+        localDate: sessions[index]!.localDate,
+        priceOre: booking.priceOre,
+        sessionId: booking.sessionId,
+        startsAt: booking.startsAt,
+        timeZone: sessions[index]!.timeZone,
+      })),
+      /** Seats still held, started or not (attended and no-shows count). */
+      seatCount: seats.length,
+    };
+  },
+  returns: v.object({
+    customer: v.object({ _id: v.id("customers"), name: v.string() }),
+    offering: v.object({
+      _id: v.id("offerings"),
+      kind: offeringKindValidator,
+      title: localizedTextValidator,
+    }),
+    order: v.object({
+      _id: v.id("orders"),
+      currency: currencyValidator,
+      paidAt: v.union(v.number(), v.null()),
+      paymentMethod: paymentMethodValidator,
+      refundedOre: v.number(),
+      status: orderStatusValidator,
+      totalOre: v.number(),
+    }),
+    remaining: v.array(
+      v.object({
+        bookingId: v.id("bookings"),
+        localDate: v.string(),
+        priceOre: v.number(),
+        sessionId: v.id("sessions"),
+        startsAt: v.number(),
+        timeZone: v.string(),
+      }),
+    ),
+    seatCount: v.number(),
+  }),
 });
 
 const MAX_REASON_LENGTH = 500;

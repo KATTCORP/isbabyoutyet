@@ -10,6 +10,7 @@ import type {
   PublicStudio,
 } from "@marvetta/backend/convex/publicDto";
 import type { OfferingKind } from "@marvetta/backend/convex/validators";
+import { cancellableUntil } from "@marvetta/backend/src/bookingRules";
 import { addDays, startOfWeek, toLocalDate } from "@marvetta/backend/src/zonedTime";
 
 /**
@@ -148,4 +149,28 @@ export function isoWeek(localDate: string): number {
   const firstThursday = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 4));
   firstThursday.setUTCDate(firstThursday.getUTCDate() + 3 - ((firstThursday.getUTCDay() + 6) % 7));
   return 1 + Math.round((thursday.getTime() - firstThursday.getTime()) / (7 * 86_400_000));
+}
+
+/**
+ * The colour mode a studio theme paints in. Studio pages force it, so the
+ * visitor's OS dark mode never greys out a light theme's inputs, and the
+ * midnight theme's controls (scrollbars, checkboxes) render dark.
+ */
+export function studioColorScheme(theme: string): "dark" | "light" {
+  return theme === "midnight" ? "dark" : "light";
+}
+
+/**
+ * Whether booking now lands inside the cancellation window of the first
+ * session, so the client couldn't cancel it from the booking link: the
+ * booking step says so before they book.
+ */
+export function isLateBooking(opts: {
+  firstStartsAt: number;
+  now: number;
+  windowHours: number;
+}): boolean {
+  return (
+    opts.now > cancellableUntil({ startsAt: opts.firstStartsAt, windowHours: opts.windowHours })
+  );
 }

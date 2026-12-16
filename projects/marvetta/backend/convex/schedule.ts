@@ -11,6 +11,7 @@ import { DAY_MS } from "../src/zonedTime";
 import schema from "./schema";
 import { getOwn, studioError, studioQuery } from "./studioAccess";
 import {
+  currencyValidator,
   localizedTextValidator,
   offeringKindValidator,
   orderStatusValidator,
@@ -119,6 +120,8 @@ const rosterEntryValidator = v.object({
   }),
   order: v.object({
     _id: v.id("orders"),
+    /** What it was paid in: the studio's currency when it was booked. */
+    currency: currencyValidator,
     paidAt: v.union(v.number(), v.null()),
     paymentMethod: paymentMethodValidator,
     refundedOre: v.number(),
@@ -163,6 +166,7 @@ export const session = studioQuery({
         },
         order: {
           _id: order!._id,
+          currency: order!.currency,
           paidAt: order!.paidAt,
           paymentMethod: order!.paymentMethod,
           refundedOre: order!.refundedOre,

@@ -22,6 +22,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "cn";
 import {
   BanIcon,
+  CalendarXIcon,
   CheckIcon,
   MapPinIcon,
   MoreHorizontalIcon,
@@ -71,7 +72,6 @@ export type SessionSheetProps = {
   accent: string;
   /** The nested dialogs' outlet, rendered inside the panel so they stack on it. */
   children: ReactNode;
-  currency: string;
   detail: SessionDetail;
   /** The studio's own address, for sessions without a location of their own. */
   location: StudioLocation | null;
@@ -102,6 +102,9 @@ export function SessionSheetView(props: SessionSheetProps) {
     .toSorted((a, b) => a.entry.position - b.entry.position);
   const free = spotsLeft(session);
   const location = session.location ?? props.location;
+  // Attendance is for a session under way or over; before it, the roster
+  // shows when each person booked instead.
+  const started = session.startsAt <= props.now;
   // Open on the heading, not the first toggle, so nothing looks pressed.
   const header = useRef<HTMLDivElement>(null);
 
@@ -109,6 +112,7 @@ export function SessionSheetView(props: SessionSheetProps) {
     <Sheet {...props.overlay.rootProps}>
       <SheetContent
         className="w-full! gap-0 overflow-y-auto p-0 sm:max-w-xl!"
+        closeLabel={m.close()}
         data-accent={props.accent}
         initialFocus={header}
         side="right"
@@ -185,12 +189,15 @@ export function SessionSheetView(props: SessionSheetProps) {
               {active.map((entry) => (
                 <RosterRow
                   cancelled={cancelled}
+                  course={offering.kind === "course"}
                   entry={entry}
                   key={entry.booking._id}
+                  now={props.now}
                   onMarkPaid={props.onMarkPaid}
                   onSetAttendance={props.onSetAttendance}
                   search={props.search}
                   sessionId={session._id}
+                  started={started}
                   studioId={props.studioId}
                 />
               ))}
@@ -220,7 +227,7 @@ export function SessionSheetView(props: SessionSheetProps) {
                         <span>
                           {m.roster_refunded_amount({
                             amount: formatMoney({
-                              currency: props.currency,
+                              currency: entry.order.currency,
                               ore: entry.order.refundedOre,
                             }),
                           })}
@@ -331,11 +338,16 @@ function PaymentBadge(props: { order: Order }) {
 
 function RosterRow(props: {
   cancelled: boolean;
+  /** A course booking: the menu can also cancel the rest of the course. */
+  course: boolean;
   entry: RosterEntry;
+  now: number;
   onMarkPaid: (orderId: Id<"orders">) => Promise<void>;
   onSetAttendance: (change: AttendanceChange) => void;
   search: ScheduleSearch;
   sessionId: Id<"sessions">;
+  /** Whether the session has started: attendance only from then. */
+  started: boolean;
   studioId: Id<"studios">;
 }) {
   const entry = props.entry;
@@ -391,44 +403,52 @@ function RosterRow(props: {
           </span>
           {props.cancelled ? null : (
             <div className="ml-auto flex items-center gap-1">
-              <div
-                aria-label={m.roster_attendance_label({ name: entry.customer.name })}
-                className="inline-flex rounded-lg border border-border/70 p-0.5"
-                role="group"
-              >
-                <button
-                  aria-pressed={status === "attended"}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                    status === "attended"
-                      ? "bg-studio text-studio-contrast"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => {
-                    toggle("attended");
-                  }}
-                  type="button"
+              {props.started ? (
+                <div
+                  aria-label={m.roster_attendance_label({ name: entry.customer.name })}
+                  className="inline-flex rounded-lg border border-border/70 p-0.5"
+                  role="group"
                 >
-                  <CheckIcon className="size-3.5" />
-                  {m.roster_attended()}
-                </button>
-                <button
-                  aria-pressed={status === "noShow"}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                    status === "noShow"
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => {
-                    toggle("noShow");
-                  }}
-                  type="button"
-                >
-                  <UserXIcon className="size-3.5" />
-                  {m.roster_no_show()}
-                </button>
-              </div>
+                  <button
+                    aria-pressed={status === "attended"}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                      status === "attended"
+                        ? "bg-studio text-studio-contrast"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() => {
+                      toggle("attended");
+                    }}
+                    type="button"
+                  >
+                    <CheckIcon className="size-3.5" />
+                    {m.roster_attended()}
+                  </button>
+                  <button
+                    aria-pressed={status === "noShow"}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                      status === "noShow"
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() => {
+                      toggle("noShow");
+                    }}
+                    type="button"
+                  >
+                    <UserXIcon className="size-3.5" />
+                    {m.roster_no_show()}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground" title={m.roster_attendance_later()}>
+                  {m.roster_booked_at({
+                    when: formatRelative({ at: entry.booking.createdAt, now: props.now }),
+                  })}
+                </span>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label={m.roster_more({ name: entry.customer.name })}
@@ -436,7 +456,7 @@ function RosterRow(props: {
                 >
                   <MoreHorizontalIcon />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuContent align="end" className="w-60">
                   <DropdownMenuItem
                     render={
                       <Link
@@ -456,6 +476,27 @@ function RosterRow(props: {
                     <XCircleIcon />
                     {m.roster_cancel_booking()}
                   </DropdownMenuItem>
+                  {props.course ? (
+                    <DropdownMenuItem
+                      render={
+                        <Link
+                          params={{
+                            orderId: entry.order._id,
+                            sessionId: props.sessionId,
+                            studioId: props.studioId,
+                          }}
+                          resetScroll={false}
+                          search={props.search}
+                          state={{ overlay: true }}
+                          to="/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel"
+                        />
+                      }
+                      variant="destructive"
+                    >
+                      <CalendarXIcon />
+                      {m.roster_cancel_order()}
+                    </DropdownMenuItem>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -510,7 +551,7 @@ function WaitlistRow(props: {
 export function SessionGoneView(props: { overlay: OverlayControl }) {
   return (
     <Sheet {...props.overlay.rootProps}>
-      <SheetContent className="w-full! sm:max-w-md!" side="right">
+      <SheetContent className="w-full! sm:max-w-md!" closeLabel={m.close()} side="right">
         <SheetHeader className="gap-2 px-6 pt-8">
           <SheetTitle className="font-display text-2xl font-semibold">
             {m.roster_gone_title()}

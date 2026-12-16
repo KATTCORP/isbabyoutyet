@@ -18,7 +18,8 @@ import {
   locationValidator,
   offeringKindValidator,
 } from "./validators";
-import type { OfferingKind } from "./validators";
+import type { LocalizedText, OfferingKind } from "./validators";
+import type { SupportedLocale } from "../src/i18n";
 
 const offeringDocValidator = schema.doc("offerings");
 const sessionDocValidator = schema.doc("sessions");
@@ -45,12 +46,29 @@ function isIntegerIn(value: number, range: { max: number; min: number }): boolea
   return Number.isInteger(value) && value >= range.min && value <= range.max;
 }
 
+/**
+ * Whether `text` is written in one of the studio's languages. Text in a
+ * language the studio has turned off doesn't count: the page never shows it.
+ */
+export function writtenIn(opts: {
+  languages: ReadonlyArray<SupportedLocale>;
+  text: LocalizedText;
+}): boolean {
+  return opts.languages.some((language) =>
+    (language === "sv" ? opts.text.sv : opts.text.en).trim(),
+  );
+}
+
 /** Checks the editor's input for a kind of offering; throws `INVALID_INPUT`. */
-export function checkOfferingInput(opts: { input: OfferingInput; kind: OfferingKind }): void {
+export function checkOfferingInput(opts: {
+  input: OfferingInput;
+  kind: OfferingKind;
+  languages: ReadonlyArray<SupportedLocale>;
+}): void {
   const input = opts.input;
   const problems: Array<string> = [];
-  if (!input.title.en.trim() && !input.title.sv.trim()) {
-    problems.push("a title in at least one language");
+  if (!writtenIn({ languages: opts.languages, text: input.title })) {
+    problems.push("a title in one of the studio's languages");
   }
   if (!isIntegerIn(input.priceOre, { max: MAX_PRICE_ORE, min: 0 })) {
     problems.push("a price in whole öre");
@@ -149,7 +167,7 @@ export const get = studioQuery({
 export const create = studioMutation({
   args: { kind: offeringKindValidator, offering: offeringInputValidator },
   handler: async (ctx, args) => {
-    checkOfferingInput({ input: args.offering, kind: args.kind });
+    checkOfferingInput({ input: args.offering, kind: args.kind, languages: ctx.studio.languages });
     const weekly = args.offering.weekly;
     return await ctx.db.insert("offerings", {
       ...args.offering,
@@ -174,7 +192,11 @@ export const update = studioMutation({
   args: { offering: offeringInputValidator, offeringId: v.id("offerings") },
   handler: async (ctx, args) => {
     const existing = await getOwn(ctx.db, { id: args.offeringId, table: "offerings" });
-    checkOfferingInput({ input: args.offering, kind: existing.kind });
+    checkOfferingInput({
+      input: args.offering,
+      kind: existing.kind,
+      languages: ctx.studio.languages,
+    });
     const now = Date.now();
     const input = args.offering;
     const weekly = input.weekly && { ...input.weekly, timeZone: ctx.studio.timeZone };
@@ -218,6 +240,13 @@ export const publish = studioMutation({
   args: { offeringId: v.id("offerings") },
   handler: async (ctx, args) => {
     const offering = await getOwn(ctx.db, { id: args.offeringId, table: "offerings" });
+    if (!writtenIn({ languages: ctx.studio.languages, text: offering.title })) {
+      // E.g. written only in a language the studio has since turned off.
+      throw studioError(
+        "INVALID_INPUT",
+        "Give the offering a title in one of the studio's languages.",
+      );
+    }
     if (offering.kind === "course") {
       const first = await ctx.db
         .query("sessions")

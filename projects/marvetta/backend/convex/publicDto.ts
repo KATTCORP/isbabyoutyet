@@ -42,6 +42,8 @@ export const publicStudioValidator = v.object({
   currency: currencyValidator,
   defaultLocale: supportedLocaleValidator,
   handle: v.union(v.string(), v.null()),
+  /** The page's languages; the page shows a language switch only with both. */
+  languages: v.array(supportedLocaleValidator),
   location: v.union(locationValidator, v.null()),
   name: v.string(),
   placeholderId: v.string(),
@@ -64,6 +66,7 @@ export function toPublicStudio(studio: Doc<"studios">): PublicStudio {
     currency: studio.currency,
     defaultLocale: studio.defaultLocale,
     handle: studio.handle,
+    languages: studio.languages,
     location: studio.location,
     name: studio.name,
     placeholderId: studio.placeholderId,

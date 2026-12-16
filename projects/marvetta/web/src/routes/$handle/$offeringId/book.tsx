@@ -40,31 +40,36 @@ export const Route = createFileRoute("/$handle/$offeringId/book")({
   loaderDeps: (opts) => ({ session: opts.search.session ?? null }),
   loader: async (opts) => {
     const sessionId = opts.deps.session;
+    const now = minuteNow();
     if (sessionId === null) {
-      return { session: null };
+      return { now, session: null };
     }
     const [handles] = await load(opts.context.queryClient, {
-      session: swr(convexQuery(api.publicStudio.session), { now: minuteNow(), sessionId }),
+      session: swr(convexQuery(api.publicStudio.session), { now, sessionId }),
     });
-    return { session: handles.session };
+    return { now, session: handles.session };
   },
   component: BookPage,
 });
 
 function BookPage() {
   const data = Route.useLoaderData();
-  return data.session ? <PickedSession handle={data.session} /> : <BookStep picked={null} />;
+  return data.session ? (
+    <PickedSession handle={data.session} now={data.now} />
+  ) : (
+    <BookStep now={data.now} picked={null} />
+  );
 }
 
 type SessionHandle = NonNullable<ReturnType<typeof Route.useLoaderData>["session"]>;
 
 /** Reads the picked session (live, so a seat taken meanwhile shows) before the step. */
-function PickedSession(props: { handle: SessionHandle }) {
+function PickedSession(props: { handle: SessionHandle; now: number }) {
   const [sessionThenable] = useQuery(convexQuery(api.publicStudio.session), props.handle);
-  return <BookStep picked={use(sessionThenable)?.session ?? null} />;
+  return <BookStep now={props.now} picked={use(sessionThenable)?.session ?? null} />;
 }
 
-function BookStep(props: { picked: PublicSession | null }) {
+function BookStep(props: { now: number; picked: PublicSession | null }) {
   const params = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -93,6 +98,7 @@ function BookStep(props: { picked: PublicSession | null }) {
   return (
     <BookingDialogView
       locale={locale}
+      now={props.now}
       offering={offering}
       onSubmit={async (submitted) => {
         const chosen = submitted.target;

@@ -107,6 +107,8 @@ export type SeedStudio = {
   handle: string | null;
   /** How many weeks of past sessions to create for weekly classes. */
   historyWeeks: number;
+  /** The page's languages, `defaultLocale` among them. */
+  languages: ReadonlyArray<SupportedLocale>;
   location: SeedLocation | null;
   name: string;
   offerings: ReadonlyArray<SeedOffering>;

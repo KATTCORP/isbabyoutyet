@@ -62,7 +62,13 @@ test("creating a studio ends on its overview with its address to claim", async (
 
   const dialog = await screen.findByRole("dialog");
   expect(sentMutations(session, api.studios.create)).toEqual([
-    { currency: "SEK", defaultLocale: "en-GB", name: "Yoga Loft", timeZone: "Europe/Stockholm" },
+    {
+      currency: "SEK",
+      defaultLocale: "en-GB",
+      languages: ["en-GB"],
+      name: "Yoga Loft",
+      timeZone: "Europe/Stockholm",
+    },
   ]);
   expect(app.router.state.location.pathname).toBe(`/studio/${NEW_ID}/welcome`);
   expect(app.router.state.location.search).toEqual({ handle: "yoga-loft" });

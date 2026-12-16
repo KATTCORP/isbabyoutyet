@@ -64,6 +64,7 @@ export const HANNAH_PRICE_PILATES: SeedStudio = {
   feeBasisPoints: DEFAULT_FEE_BASIS_POINTS,
   handle: null,
   historyWeeks: 2,
+  languages: ["en-GB"],
   location: {
     city: "London",
     directions: {

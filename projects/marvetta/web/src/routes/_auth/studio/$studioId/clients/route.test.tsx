@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, within } from "@testing-library/react";
 import { api } from "@marvetta/backend/convex/_generated/api";
+import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 
 import { m } from "@/paraglide/messages";
@@ -8,10 +9,15 @@ import { fakeConvexSessionResource, SOPHIE, sentMutations } from "@/test/fakeCon
 import type { FakeConvexSession } from "@/test/fakeConvexSession";
 import { renderApp } from "@/test/renderApp";
 import {
+  customerId,
   answerStudio,
+  bookingId,
   CUSTOMERS,
   customerDoc,
   fixedClockResource,
+  OFFERINGS,
+  orderId as orderIdFor,
+  SESSIONS,
   STUDIO_ID,
   studioWorld,
 } from "@/test/studioFixtures";
@@ -144,7 +150,10 @@ test("a failed save keeps the panel open and says why", async () => {
 
 test("a client of another studio, or no client at all, is a 404", async () => {
   await using session = studioSession();
-  await using _app = await renderApp({ initialEntry: `${CLIENTS}/customer-nobody`, session });
+  await using _app = await renderApp({
+    initialEntry: `${CLIENTS}/${customerId("nobody")}`,
+    session,
+  });
 
   expect(screen.getByRole("heading", { level: 1, name: m.not_found_title() })).toBeTruthy();
 });
@@ -170,4 +179,97 @@ test("a big studio loads its clients a page at a time", async () => {
 
   expect(await screen.findByText(m.clients_showing({ shown: 205, total: 205 }))).toBeTruthy();
   expect(screen.queryByRole("button", { name: m.clients_load_more() })).toBeNull();
+});
+
+test("cancelling what's left of an order over the client panel", async () => {
+  using _clock = fixedClockResource();
+  await using session = studioSession();
+  const orderId = orderIdFor("maja-course");
+  session.answer(api.roster.orderToCancel, () => ({
+    customer: { _id: CUSTOMERS.maja._id, name: "Maja Lind" },
+    offering: { _id: OFFERINGS.intro._id, kind: "course" as const, title: OFFERINGS.intro.title },
+    order: {
+      _id: orderId,
+      currency: "SEK" as const,
+      paidAt: null,
+      paymentMethod: "on_site" as const,
+      refundedOre: 0,
+      status: "pending" as const,
+      totalOre: 120_000,
+    },
+    remaining: [
+      {
+        bookingId: bookingId("maja-course-6"),
+        localDate: SESSIONS.introWednesday.localDate,
+        priceOre: 20_000,
+        sessionId: SESSIONS.introWednesday._id,
+        startsAt: SESSIONS.introWednesday.startsAt,
+        timeZone: "Europe/Stockholm",
+      },
+    ],
+    seatCount: 6,
+  }));
+  session.onMutation(api.roster.cancelOrder, () => ({ cancelledBookings: 1, refundedOre: 0 }));
+  const panel = `${CLIENTS}/${CUSTOMERS.maja._id}`;
+  await using app = await renderApp({
+    initialEntry: `${panel}/orders/${orderId}/cancel`,
+    session,
+  });
+
+  const dialog = await screen.findByRole("dialog", {
+    name: m.order_cancel_title({ name: "Maja Lind" }),
+  });
+  expect(within(dialog).getByText(m.order_cancel_unpaid())).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: m.order_cancel_confirm() }));
+
+  await vi.waitFor(() => {
+    expect(sentMutations(session, api.roster.cancelOrder)).toEqual([
+      { orderId, refund: { kind: "none" }, studioId: STUDIO_ID },
+    ]);
+  });
+  expect(await screen.findByText(m.order_cancelled({ count: 1 }))).toBeTruthy();
+  await vi.waitFor(() => {
+    expect(app.router.state.location.pathname).toBe(panel);
+  });
+});
+
+test("an order that isn't the studio's leaves the client panel as it is", async () => {
+  using _clock = fixedClockResource();
+  await using session = studioSession();
+  session.answer(api.roster.orderToCancel, () => {
+    throw new ConvexError({ code: "NOT_FOUND", message: "No such orders row." });
+  });
+  await using _app = await renderApp({
+    initialEntry: `${CLIENTS}/${CUSTOMERS.maja._id}/orders/${orderIdFor("nobody")}/cancel`,
+    session,
+  });
+
+  expect(await screen.findByRole("dialog", { name: "Maja Lind" })).toBeTruthy();
+  expect(
+    screen.queryByRole("dialog", { name: m.order_cancel_title({ name: "Maja Lind" }) }),
+  ).toBeNull();
+});
+
+test("a word where the studio id goes is a 404 before any studio query", async () => {
+  await using session = studioSession();
+  await using _app = await renderApp({ initialEntry: "/studio/clients", session });
+
+  expect(screen.getByRole("heading", { level: 1, name: m.not_found_title() })).toBeTruthy();
+  expect(
+    session.backend.subscriptions().some((row) => JSON.stringify(row.args).includes("studioId")),
+  ).toBe(false);
+});
+
+test("a malformed order id leaves the client panel as it is, without asking the backend", async () => {
+  using _clock = fixedClockResource();
+  await using session = studioSession();
+  await using _app = await renderApp({
+    initialEntry: `${CLIENTS}/${CUSTOMERS.maja._id}/orders/not-an-order/cancel`,
+    session,
+  });
+
+  expect(await screen.findByRole("dialog", { name: "Maja Lind" })).toBeTruthy();
+  expect(session.backend.subscriptions().some((row) => row.name === "roster:orderToCancel")).toBe(
+    false,
+  );
 });

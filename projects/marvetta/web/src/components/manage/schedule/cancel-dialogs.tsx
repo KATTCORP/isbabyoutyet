@@ -1,3 +1,5 @@
+import type { FunctionReturnType } from "convex/server";
+import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { RefundChoice } from "@marvetta/backend/src/bookingRules";
 import { refundAmount } from "@marvetta/backend/src/bookingRules";
 import { Button } from "@workspace/ui/components/button";
@@ -25,7 +27,7 @@ import { z } from "zod";
 import { Form, FormGuardProvider, SubmitButton, useZodForm } from "@/components/Form";
 import { isActive } from "@/components/manage/schedule/session-sheet";
 import type { RosterEntry, SessionDetail } from "@/components/manage/schedule/session-sheet";
-import { formatMoney, localized } from "@/lib/format";
+import { formatLocalDate, formatMoney, localized } from "@/lib/format";
 import type { OverlayControl } from "@/lib/overlay-nav";
 import { m } from "@/paraglide/messages";
 
@@ -91,7 +93,6 @@ function refundSchema(maxOre: number) {
  * @internal
  */
 export function CancelBookingDialogView(props: {
-  currency: string;
   entry: RosterEntry;
   onSubmit: (refund: RefundChoice) => Promise<void>;
   overlay: OverlayControl;
@@ -104,7 +105,9 @@ export function CancelBookingDialogView(props: {
     schema: refundSchema(maxOre),
   });
   const refund = useWatch({ control: form.control, name: "refund" });
-  const money = (ore: number) => formatMoney({ currency: props.currency, ore });
+  // The order's own currency: the studio may have changed since it was paid.
+  const currency = props.entry.order.currency;
+  const money = (ore: number) => formatMoney({ currency, ore });
   const options: ReadonlyArray<{ hint: string; kind: RefundKind; label: string }> = [
     { hint: money(fullOre), kind: "full", label: m.roster_refund_full() },
     {
@@ -117,7 +120,7 @@ export function CancelBookingDialogView(props: {
 
   return (
     <Dialog {...props.overlay.rootProps}>
-      <DialogContent className="gap-5 p-6 sm:max-w-md">
+      <DialogContent className="gap-5 p-6 sm:max-w-md" closeLabel={m.close()}>
         <DialogHeader>
           <DialogTitle className="font-display text-xl font-semibold">
             {m.roster_cancel_booking_title({ name: props.entry.customer.name })}
@@ -136,28 +139,11 @@ export function CancelBookingDialogView(props: {
                   render={(field) => (
                     <FormItem>
                       <FormLabel>{m.roster_refund_label()}</FormLabel>
-                      <div className="flex flex-col gap-2" role="radiogroup">
-                        {options.map((option) => (
-                          <button
-                            aria-checked={field.field.value === option.kind}
-                            className={cn(
-                              "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
-                              field.field.value === option.kind
-                                ? "border-foreground bg-card shadow-sm"
-                                : "border-border hover:border-foreground/30",
-                            )}
-                            key={option.kind}
-                            onClick={() => {
-                              field.field.onChange(option.kind);
-                            }}
-                            role="radio"
-                            type="button"
-                          >
-                            <span className="text-sm font-semibold">{option.label}</span>
-                            <span className="text-xs text-muted-foreground">{option.hint}</span>
-                          </button>
-                        ))}
-                      </div>
+                      <RefundOptions
+                        onChange={field.field.onChange}
+                        options={options}
+                        value={field.field.value}
+                      />
                     </FormItem>
                   )}
                 />
@@ -168,9 +154,7 @@ export function CancelBookingDialogView(props: {
                   name="amount"
                   render={(field) => (
                     <FormItem>
-                      <FormLabel>
-                        {m.roster_refund_amount_label({ currency: props.currency })}
-                      </FormLabel>
+                      <FormLabel>{m.roster_refund_amount_label({ currency })}</FormLabel>
                       <FormControl>
                         <Input autoFocus inputMode="decimal" {...field.field} />
                       </FormControl>
@@ -218,7 +202,7 @@ export function CancelSessionDialogView(props: {
 
   return (
     <Dialog {...props.overlay.rootProps}>
-      <DialogContent className="gap-5 p-6 sm:max-w-md">
+      <DialogContent className="gap-5 p-6 sm:max-w-md" closeLabel={m.close()}>
         <DialogHeader>
           <DialogTitle className="font-display text-xl font-semibold">
             {m.roster_cancel_session_title({ title: localized(props.detail.offering.title) })}
@@ -271,5 +255,220 @@ export function CancelSessionDialogView(props: {
         </FormGuardProvider>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export type OrderDetail = FunctionReturnType<typeof api.roster.orderToCancel>;
+
+type OrderRefundKind = RefundKind | "unused";
+
+function orderRefundSchema(opts: { maxOre: number; unusedOre: number }) {
+  return z
+    .object({ amount: z.string(), refund: z.enum(["full", "unused", "partial", "none"]) })
+    .superRefine((values, context) => {
+      if (values.refund !== "partial") {
+        return;
+      }
+      const ore = parseMajorUnits(values.amount);
+      if (!Number.isFinite(ore) || ore <= 0 || ore > opts.maxOre) {
+        context.addIssue({
+          code: "custom",
+          message: m.roster_refund_amount_invalid(),
+          path: ["amount"],
+        });
+      }
+    })
+    .transform((values): RefundChoice => {
+      switch (values.refund) {
+        case "partial": {
+          return { amountOre: parseMajorUnits(values.amount), kind: "partial" };
+        }
+        case "unused": {
+          return { amountOre: opts.unusedOre, kind: "partial" };
+        }
+        case "full": {
+          return { kind: "full" };
+        }
+        case "none": {
+          return { kind: "none" };
+        }
+      }
+    });
+}
+
+/**
+ * Cancel what is left of an order (a course client who drops out): every
+ * session that hasn't started goes, and the coach picks the refund: all
+ * that's left, just the unused sessions' share, another amount, or none.
+ *
+ * @internal
+ */
+export function CancelOrderDialogView(props: {
+  detail: OrderDetail;
+  onSubmit: (refund: RefundChoice) => Promise<void>;
+  overlay: OverlayControl;
+}) {
+  const order = props.detail.order;
+  const remaining = props.detail.remaining;
+  const paid = order.status === "paid" || order.status === "partiallyRefunded";
+  const maxOre = paid ? order.totalOre - order.refundedOre : 0;
+  const unusedOre = Math.min(
+    maxOre,
+    remaining.reduce((sum, seat) => sum + seat.priceOre, 0),
+  );
+  // "The unused sessions" only differs from everything when some have been used.
+  const offerUnused = unusedOre > 0 && unusedOre < maxOre;
+  const form = useZodForm({
+    defaultValues: {
+      amount: "",
+      refund: paid && maxOre > 0 ? (offerUnused ? "unused" : "full") : "none",
+    },
+    schema: orderRefundSchema({ maxOre, unusedOre }),
+  });
+  const refund = useWatch({ control: form.control, name: "refund" });
+  const money = (ore: number) => formatMoney({ currency: order.currency, ore });
+  const options: ReadonlyArray<{ hint: string; kind: OrderRefundKind; label: string }> = [
+    ...(offerUnused
+      ? [
+          {
+            hint: money(unusedOre),
+            kind: "unused" as const,
+            label: m.order_refund_unused({ count: remaining.length }),
+          },
+        ]
+      : []),
+    { hint: money(maxOre), kind: "full", label: m.order_refund_all() },
+    {
+      hint: m.roster_refund_partial_hint({ max: money(maxOre) }),
+      kind: "partial",
+      label: m.order_refund_other(),
+    },
+    { hint: m.roster_refund_none_hint(), kind: "none", label: m.roster_refund_none() },
+  ];
+  const name = props.detail.customer.name;
+  const title = localized(props.detail.offering.title);
+
+  return (
+    <Dialog {...props.overlay.rootProps}>
+      <DialogContent className="gap-5 p-6 sm:max-w-md" closeLabel={m.close()}>
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl font-semibold">
+            {m.order_cancel_title({ name })}
+          </DialogTitle>
+          <DialogDescription>
+            {remaining.length === 0
+              ? m.order_cancel_nothing({ title })
+              : m.order_cancel_body({
+                  count: remaining.length,
+                  title,
+                  total: props.detail.seatCount,
+                })}
+          </DialogDescription>
+        </DialogHeader>
+        {remaining.length === 0 ? (
+          <Button
+            className="self-end"
+            onClick={props.overlay.close}
+            type="button"
+            variant="outline"
+          >
+            {m.close()}
+          </Button>
+        ) : (
+          <FormGuardProvider guard={props.overlay.guard}>
+            <Form form={form} handleSubmit={props.onSubmit}>
+              <div className="flex flex-col gap-4">
+                <ul aria-label={m.order_cancel_dates()} className="flex flex-wrap gap-1.5">
+                  {remaining.map((seat) => (
+                    <li
+                      className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium tabular-nums"
+                      key={seat.bookingId}
+                    >
+                      {formatLocalDate({ date: seat.localDate, style: "short" })}
+                    </li>
+                  ))}
+                </ul>
+                {paid && maxOre > 0 ? (
+                  <FormField
+                    control={form.control}
+                    name="refund"
+                    render={(field) => (
+                      <FormItem>
+                        <FormLabel>{m.roster_refund_label()}</FormLabel>
+                        <RefundOptions
+                          onChange={field.field.onChange}
+                          options={options}
+                          value={field.field.value}
+                        />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{m.order_cancel_unpaid()}</p>
+                )}
+                {refund === "partial" ? (
+                  <FormField
+                    control={form.control}
+                    name="amount"
+                    render={(field) => (
+                      <FormItem>
+                        <FormLabel>
+                          {m.roster_refund_amount_label({ currency: order.currency })}
+                        </FormLabel>
+                        <FormControl>
+                          <Input autoFocus inputMode="decimal" {...field.field} />
+                        </FormControl>
+                        <FormDescription>
+                          {m.roster_refund_partial_hint({ max: money(maxOre) })}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : null}
+                <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                  <Button onClick={props.overlay.close} type="button" variant="ghost">
+                    {m.order_keep()}
+                  </Button>
+                  <SubmitButton variant="destructive">{m.order_cancel_confirm()}</SubmitButton>
+                </div>
+              </div>
+            </Form>
+          </FormGuardProvider>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The refund choices as one radio group: a row per choice with what it returns. */
+function RefundOptions<Kind extends string>(props: {
+  onChange: (kind: Kind) => void;
+  options: ReadonlyArray<{ hint: string; kind: Kind; label: string }>;
+  value: Kind;
+}) {
+  return (
+    <div className="flex flex-col gap-2" role="radiogroup">
+      {props.options.map((option) => (
+        <button
+          aria-checked={props.value === option.kind}
+          className={cn(
+            "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
+            props.value === option.kind
+              ? "border-foreground bg-card shadow-sm"
+              : "border-border hover:border-foreground/30",
+          )}
+          key={option.kind}
+          onClick={() => {
+            props.onChange(option.kind);
+          }}
+          role="radio"
+          type="button"
+        >
+          <span className="text-sm font-semibold">{option.label}</span>
+          <span className="text-xs text-muted-foreground">{option.hint}</span>
+        </button>
+      ))}
+    </div>
   );
 }

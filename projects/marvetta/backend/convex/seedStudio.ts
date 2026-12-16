@@ -140,6 +140,7 @@ export async function createSeedStudio(
     feeBasisPoints: content.feeBasisPoints,
     handle: content.handle,
     isDemo: opts.isDemo,
+    languages: [...content.languages],
     live: false,
     location: content.location,
     name: content.name,

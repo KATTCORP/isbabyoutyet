@@ -10,9 +10,11 @@ import {
   clampWeek,
   courseAction,
   groupOfferings,
+  isLateBooking,
   isoWeek,
   scheduleWeekStart,
   sessionAction,
+  studioColorScheme,
   upcomingSessions,
   weekDays,
 } from "@/lib/studio-site";
@@ -127,4 +129,22 @@ test("schedule weeks run Monday to Sunday on the studio's clock", () => {
   expect([isoWeek("2026-12-15"), isoWeek("2027-01-01"), isoWeek("2027-01-04")]).toEqual([
     51, 53, 1,
   ]);
+});
+
+test("a studio page paints in its theme's colour mode, whatever the visitor's OS says", () => {
+  expect(studioColorScheme("midnight")).toBe("dark");
+  for (const theme of ["classic", "bold", "editorial", "soft", "nordic"]) {
+    expect(studioColorScheme(theme)).toBe("light");
+  }
+});
+
+test("booking inside the cancellation window is a late booking", () => {
+  const hour = 3_600_000;
+  const firstStartsAt = FIXTURE_NOW + 30 * hour;
+  expect(isLateBooking({ firstStartsAt, now: FIXTURE_NOW, windowHours: 24 })).toBe(false);
+  expect(isLateBooking({ firstStartsAt, now: FIXTURE_NOW + 6 * hour, windowHours: 24 })).toBe(
+    false,
+  );
+  expect(isLateBooking({ firstStartsAt, now: FIXTURE_NOW + 7 * hour, windowHours: 24 })).toBe(true);
+  expect(isLateBooking({ firstStartsAt, now: FIXTURE_NOW, windowHours: 48 })).toBe(true);
 });

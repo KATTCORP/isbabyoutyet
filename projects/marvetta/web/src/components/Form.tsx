@@ -11,6 +11,7 @@ import {
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { cn } from "cn";
 import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import type { DefaultValues, FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
 import { FormProvider, useForm, useFormState } from "react-hook-form";
@@ -125,6 +126,9 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
     <FormProvider {...rest}>
       <form
         id={id}
+        // A submit before hydration posts natively instead of a GET that
+        // would put the fields (a password) in the address bar and history.
+        method="post"
         noValidate
         onSubmit={(event) => {
           // Errors propagate through RHF's handleSubmit so `isSubmitSuccessful`
@@ -161,5 +165,34 @@ export function SubmitButton(props: Omit<ComponentProps<typeof Button>, "type">)
       {isSubmitting ? <Spinner className="size-4" /> : null}
       {children}
     </Button>
+  );
+}
+
+/**
+ * {@link SubmitButton} for a studio's own pages: a plain button styled by
+ * the studio theme's `site-button` (its radius, case, weight and shadow)
+ * instead of the app's button, so the booking step matches the page.
+ * `danger` is the theme's button in red, for cancelling.
+ */
+export function SiteSubmitButton(props: {
+  children: ReactNode;
+  className: string;
+  tone: "accent" | "danger";
+}) {
+  const { isSubmitting } = useFormState();
+  return (
+    <button
+      aria-busy={isSubmitting}
+      className={cn(
+        "site-button",
+        props.tone === "danger" && "site-button-danger",
+        props.className,
+      )}
+      disabled={isSubmitting}
+      type="submit"
+    >
+      {isSubmitting ? <Spinner className="size-4" /> : null}
+      {props.children}
+    </button>
   );
 }

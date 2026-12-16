@@ -44,7 +44,7 @@ test("the list sums up the clients and opens each one with the search kept", asy
   expect(rowNames()).toEqual(["Maja Lind", "Sam Okafor", "Johan Berg"]);
   const maja = screen.getByRole("link", { name: /Maja Lind/ });
   expect(maja.getAttribute("href")).toBe(
-    `/studio/${STUDIO_ID}/clients/customer-maja?q=&sort=value`,
+    `/studio/${STUDIO_ID}/clients/${CUSTOMERS.maja._id}?q=&sort=value`,
   );
   expect(within(maja).getByRole("img", { name: m.clients_has_notes() })).toBeTruthy();
   expect(within(maja).getByRole("img", { name: m.clients_consent() })).toBeTruthy();

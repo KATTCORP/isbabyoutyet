@@ -1,3 +1,4 @@
+import { studioLocale } from "@marvetta/backend/src/i18n";
 import { load, swr, useQuery } from "@raf-query/react";
 import {
   createFileRoute,
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/$handle")({
       });
     }
     return {
-      locale: opts.context.localeChoice() ?? page.studio.defaultLocale,
+      locale: studioLocale({ studio: page.studio, wanted: opts.context.localeChoice() }),
       look: { accent: page.studio.accent, theme: page.studio.theme },
       page: handles.page,
     };
@@ -63,6 +64,7 @@ function StudioLayout() {
   const router = useRouter();
   const schedule = useMatch({ from: "/$handle/schedule", shouldThrow: false });
   const home = useMatch({ from: "/$handle/", shouldThrow: false });
+  const booking = useMatch({ from: "/$handle/booking/$token", shouldThrow: false });
 
   return (
     <StudioSiteView
@@ -73,7 +75,7 @@ function StudioLayout() {
         // loaders, which read it and re-render every page in it.
         void setLocaleInPlace(next).then(() => router.invalidate());
       }}
-      page={schedule ? "schedule" : home ? "home" : "other"}
+      page={schedule ? "schedule" : home ? "home" : booking ? "booking" : "other"}
       studio={page.studio}
     >
       <Outlet />

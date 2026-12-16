@@ -316,6 +316,57 @@ describe("courses and PT", () => {
     ).toBe("SESSION_HAS_BOOKINGS");
   });
 
+  test("a title is needed in one of the studio's languages, not in a hidden one", async () => {
+    const t = setupBackend();
+    const elin = await coachWithStudio(t, { name: "Kraft", subject: "elin" });
+    const studioId = elin.studioId;
+    const settings = (await elin.coach.query(api.studios.settings, { studioId })).studio;
+    const offeringId = await elin.coach.mutation(api.offerings.create, {
+      kind: "pt",
+      offering: offeringInput({ title: { en: "", sv: "PT 60 min" } }),
+      studioId,
+    });
+    // The studio stops writing Swedish: the Swedish-only title no longer counts.
+    await elin.coach.mutation(api.studios.updateSettings, {
+      settings: {
+        about: settings.about,
+        accent: settings.accent,
+        cancellationWindowHours: settings.cancellationWindowHours,
+        contact: settings.contact,
+        currency: settings.currency,
+        defaultLocale: "en-GB",
+        languages: ["en-GB"],
+        location: settings.location,
+        name: settings.name,
+        tagline: settings.tagline,
+        theme: settings.theme,
+        timeZone: settings.timeZone,
+      },
+      studioId,
+    });
+    expect(
+      await errorCode(elin.coach.mutation(api.offerings.publish, { offeringId, studioId })),
+    ).toBe("INVALID_INPUT");
+    expect(
+      await errorCode(
+        elin.coach.mutation(api.offerings.create, {
+          kind: "pt",
+          offering: offeringInput({ title: { en: " ", sv: "Bara svenska" } }),
+          studioId,
+        }),
+      ),
+    ).toBe("INVALID_INPUT");
+    // An English title is enough; the Swedish text stays stored, hidden.
+    await elin.coach.mutation(api.offerings.update, {
+      offering: offeringInput({ title: { en: "PT 60 min", sv: "PT 60 min" } }),
+      offeringId,
+      studioId,
+    });
+    expect(
+      await elin.coach.mutation(api.offerings.publish, { offeringId, studioId }),
+    ).toStrictEqual({ sessionsCreated: 0 });
+  });
+
   test("the editor's input is checked per kind", async () => {
     const t = setupBackend();
     const elin = await coachWithStudio(t, { name: "Kraft", subject: "elin" });

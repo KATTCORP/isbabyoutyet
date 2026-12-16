@@ -6,7 +6,13 @@ import { expect, test, vi } from "vitest";
 import type { Mock } from "vitest";
 
 import { showAttendance } from "@/lib/roster-optimistic";
-import { bookingId, sessionDetailFixture, SESSIONS, STUDIO_ID } from "@/test/studioFixtures";
+import {
+  bookingId,
+  CUSTOMERS,
+  sessionDetailFixture,
+  SESSIONS,
+  STUDIO_ID,
+} from "@/test/studioFixtures";
 
 type Detail = FunctionReturnType<typeof api.schedule.session>;
 
@@ -34,7 +40,7 @@ test("the attendance shows at once on every cached roster with the booking", () 
   const women = sessionDetailFixture();
   const beginners = sessionDetailFixture(SESSIONS.beginnersToday);
   const { setQuery, store } = storeWith([women, beginners, undefined]);
-  const maja = bookingId(`${SESSIONS.womenThursday._id}-customer-maja`);
+  const maja = bookingId(`${SESSIONS.womenThursday._id}-${CUSTOMERS.maja._id}`);
 
   showAttendance(store, { bookingId: maja, status: "attended", studioId: STUDIO_ID });
 
