@@ -24,7 +24,11 @@ test("the router loads / and carries the page's locale in route context", async 
   await router.load();
 
   expect(router.state.location.pathname).toBe("/");
-  expect(router.state.matches.map((match) => match.routeId)).toEqual(["__root__", "/"]);
+  expect(router.state.matches.map((match) => match.routeId)).toEqual([
+    "__root__",
+    "/_marketing",
+    "/_marketing/",
+  ]);
   expect(router.state.matches[0]?.context).toMatchObject({ locale: getLocale() });
 });
 

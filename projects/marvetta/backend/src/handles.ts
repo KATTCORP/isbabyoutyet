@@ -7,7 +7,8 @@
 /**
  * Words that can never be a handle: they are app routes, or could pass for
  * Marvetta itself. The web app's route tree must keep every top-level route
- * in this list (it has a test for that).
+ * in this list (it has a test for that), files like `robots.txt` included,
+ * even though a handle can't contain a dot.
  */
 export const RESERVED_HANDLES = [
   "about",
@@ -23,6 +24,7 @@ export const RESERVED_HANDLES = [
   "faq",
   "features",
   "help",
+  "invite",
   "login",
   "manage",
   "marvetta",

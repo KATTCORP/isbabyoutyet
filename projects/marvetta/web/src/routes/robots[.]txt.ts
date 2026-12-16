@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { robotsResponse } from "@/lib/crawl";
+import { robotsResponse } from "@/lib/robots";
 
 /** Crawl rules: see `robotsTxt`. */
 export const Route = createFileRoute("/robots.txt")({

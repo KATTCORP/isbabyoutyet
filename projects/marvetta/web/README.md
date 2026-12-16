@@ -12,8 +12,10 @@ points the app at that backend (`VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`,
 
 ## Layout
 
-- `/` ([`src/routes/index.tsx`](src/routes/index.tsx)) renders the
-  presentational `ComingSoonView`
+- `/` ([`src/routes/_marketing/index.tsx`](src/routes/_marketing/index.tsx))
+  is the marketing landing (see [Marketing site](#marketing-site)) for
+  visitors past the launch gate. Gated visitors without early access get
+  the presentational `ComingSoonView` instead
   ([`src/components/coming-soon.tsx`](src/components/coming-soon.tsx)),
   whose footer links to coach sign-in (hidden from gated visitors) and whose
   last section is the waitlist, styled as a start list
@@ -57,10 +59,68 @@ points the app at that backend (`VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`,
   [`src/styles/coming-soon.css`](src/styles/coming-soon.css). Motion stops
   under `prefers-reduced-motion`; the stopwatch then reads 0:30 at once.
 - **Color mode** is `next-themes` (set up in `__root.tsx`) with the shared
-  `ModeToggle`.
-- The favicon is a single SVG (`public/favicon.svg`), the stopwatch mark that
-  [`logo.tsx`](src/components/logo.tsx) draws in the header. There is no web
-  app manifest, service worker or PNG icon set yet.
+  `ModeToggle`; the app's tokens for light and dark are in `src/styles/app.css`,
+  the marketing site's brand tokens in `src/styles/marketing.css`.
+- The favicon is a single SVG (`public/favicon.svg`); `public/og.png` is the
+  1200×630 sharing card. There is no web app manifest, service worker or PNG
+  icon set yet.
+
+## Marketing site
+
+Marvetta's own pages, selling it to coaches, in a pathless layout
+([`src/routes/_marketing/`](src/routes/_marketing/)) with a sticky nav (a
+`<details>` menu on phones), the language switch and a footer with every
+link. Views are in [`src/components/marketing/`](src/components/marketing/);
+every top-level path is in `RESERVED_HANDLES`.
+
+| Route                                      | What                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                        | Landing: hero over the product, who it's for, how it works in three steps, a feature grid (studio page and themes, booking, schedule, waiting lists, clients, calendar, languages), the live demo, a quote from a fictional coach, pricing and FAQ teasers, the closing call to action |
+| `/features`                                | The tour, a section per feature beside the real component, the six-theme gallery, and what's coming                                                                                                                                                                                    |
+| `/pricing?price=&bookings=&founding=`      | No monthly fee, the fee per paid booking (`DEFAULT_FEE_BASIS_POINTS` from the backend), founding coaches, a fee calculator whose inputs live in the URL ([`pricing.ts`](src/lib/pricing.ts)), what's included. **Draft copy** until the owner confirms the numbers                     |
+| `/demo`                                    | Guided tour: the demo studio (Norrsken, live at `/norrsken-studio`), the coach's side, the booking flow; on dev and previews (`hasDemoLogin`) a test-account picker that signs in                                                                                                      |
+| `/faq`                                     | Questions in groups, each a native `<details>`                                                                                                                                                                                                                                         |
+| `/help?q=`, `/help/$slug`                  | Help centre: categories and search over titles and summaries ([`help-search.ts`](src/lib/help-search.ts)); an article with its contents and what to read next                                                                                                                          |
+| `/about`, `/contact`, `/terms`, `/privacy` | The story, ways to reach us, and the legal texts (marked as drafts on the page)                                                                                                                                                                                                        |
+| `/invite?waitlist=`                        | "Request an invite": the start list (waitlist) in the coach lane, beside why it's invite-only; posts to `/invite` and lands in the `waitlist` table                                                                                                                                    |
+| `/robots.txt`, `/sitemap.xml`              | Crawling allowed everywhere (so crawlers see each page's `noindex`); the sitemap lists only `/` while gated, then every marketing page, help article and claimed studio handle ([`robots.ts`](src/lib/robots.ts), [`sitemap.ts`](src/lib/sitemap.ts))                                  |
+
+- **Brand tokens.** Every colour, font, radius and shadow the marketing site
+  uses is a CSS variable at the top of
+  [`marketing.css`](src/styles/marketing.css) (`--mk-*`, light and dark), on
+  `[data-marketing]`, exposed to Tailwind as `bg-mk-paper`, `text-mk-ink`,
+  `font-mk-display`, `rounded-mk-lg`… To try another brand direction, swap
+  those two blocks (and the font imports if the fonts change). It is Lap,
+  the coming-soon page's brand: cream, ink, tartan red and lime; Archivo
+  condensed italic caps (`.mk-display`) and JetBrains Mono eyebrows; tight
+  corners and hard offset shadows. The landing reuses the coming-soon
+  page's pieces: the stopwatch in the hero, the selling steps as track
+  lanes, and the start list (`WaitlistSection`) to close.
+- **Product shots are the product.** [`product-shots.tsx`](src/components/marketing/product-shots.tsx)
+  renders the real components (the themed studio hero and session cards, the
+  booking step, `DashboardView`, `WeekView`, `ClientsView`, the booking link)
+  with the fixture studio in [`src/content/showcase.ts`](src/content/showcase.ts),
+  inside [`device-frame.tsx`](src/components/marketing/device-frame.tsx). A
+  frame is one image to assistive tech (`role="img"` and a label, its inside
+  `aria-hidden` and `inert`). On wide screens a browser frame lays the page
+  out wider and zooms it down (`--mk-zoom`), so the component's own
+  breakpoints still match the viewport; on a phone it shows the phone layout.
+  The booking step is shared with the real dialog through `BookingStepPreview`.
+- **Content modules.** Long-form copy is plain bilingual data in
+  [`src/content/`](src/content/), not catalogue keys: help articles (one
+  module each in [`src/content/help/`](src/content/help/), listed in
+  `index.ts`; headed sections of paragraphs, steps, lists, tips and notes),
+  the FAQ (`faq.ts`), the about page (`about.ts`) and the legal drafts
+  (`legal.ts`). Short UI copy stays in `messages/*.json` (`mk_*`).
+  [`content.test.ts`](src/content/content.test.ts) checks both languages,
+  section ids and links between articles.
+- **SEO.** Each page sets its title, description, Open Graph tags (with
+  `/og.png`, `summary_large_image`) and one canonical URL
+  ([`marketing-seo.ts`](src/lib/marketing-seo.ts)); the root leaves its own
+  canonical out. The language is a cookie, so a page has one URL.
+- **Motion.** Rise-ins on load, gently floating shots, a drifting
+  discipline strip and scroll-linked reveals where the browser supports
+  `animation-timeline`; all stop under `prefers-reduced-motion`.
 
 ## Auth
 
@@ -140,13 +200,14 @@ with data and handlers as props); routes in
   language (`localized()` picks the coach-written side, falling back to the
   other when one is blank). Backend errors are translated by code
   ([`studio-errors.ts`](src/lib/studio-errors.ts)).
-- **Design.** A calm warm surface with Marvetta's plum for app actions, and
+- **Design.** Lap's cream surface with ink app actions (the shadcn tokens in
+  `app.css`), and
   the studio's own accent for personal touches: its mark, the active nav
   item, fill bars, highlights. `data-accent="{key}"` sets
   `--studio-accent` (`bg-studio`, `bg-studio-soft`, `text-studio-ink`), and
   `data-studio-theme="{key}"` styles the page preview; both live in
-  [`app.css`](src/styles/app.css). Source Serif for titles and big numbers
-  (tabular), Source Sans for everything else; generous panels
+  [`app.css`](src/styles/app.css). Archivo throughout, JetBrains Mono for
+  labels and numbers; generous panels
   (`rounded-2xl`), quiet borders, short rise-in and fill animations that
   respect reduced motion.
 
@@ -254,8 +315,11 @@ is its public side (`answerPublicStudio(session, publicWorld())`, plus
 `hannahWorld()`), registered with `session.answerPublic`, which answers
 signed out too. Better Auth's requests are answered by
 `stubAuthServerResource`.
-The backend's own tests cover the invite check against a real (in-memory)
-Convex.
+The marketing pages are tested through the whole app too
+([`_marketing/marketing.test.tsx`](src/routes/_marketing/marketing.test.tsx));
+the long landing page is slow to query by role, so those tests look links up
+by address. The backend's own tests cover the invite check against a real
+(in-memory) Convex.
 
 ## Deploy (Vercel)
 

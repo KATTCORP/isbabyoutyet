@@ -330,6 +330,17 @@ describe("handles", () => {
     });
   });
 
+  test("the sitemap lists each studio's current handle, never old ones or placeholder ids", async () => {
+    const t = setupBackend();
+    const elin = await coachWithStudio(t, { name: "Kraft", subject: "elin" });
+    await coachWithStudio(t, { name: "Pilates", subject: "hannah" });
+    const studioId = elin.studioId;
+    await elin.coach.mutation(api.studios.claimHandle, { handle: "elin-muaythai", studioId });
+    await elin.coach.mutation(api.studios.claimHandle, { handle: "kraftmuaythai", studioId });
+
+    expect(await t.query(api.publicStudio.sitemapHandles, {})).toStrictEqual(["kraftmuaythai"]);
+  });
+
   test("the rules: length, characters, placeholder prefix, reserved words, the demo", async () => {
     const t = setupBackend();
     const elin = await coachWithStudio(t, { name: "Kraft", subject: "elin" });

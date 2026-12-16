@@ -9,9 +9,11 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 
 type RenderedForm = Disposable & { onSubmit: ReturnType<typeof vi.fn<(form: FormData) => void>> };
 
-function renderForm(props: Omit<WaitlistFormProps, "onSubmit">): RenderedForm {
+function renderForm(
+  props: Omit<WaitlistFormProps, "action" | "defaultRole" | "onSubmit">,
+): RenderedForm {
   const onSubmit = vi.fn<(form: FormData) => void>();
-  render(<WaitlistSection {...props} onSubmit={onSubmit} />);
+  render(<WaitlistSection {...props} action="/" defaultRole="coach" onSubmit={onSubmit} />);
   return {
     onSubmit,
     [Symbol.dispose]() {
@@ -103,7 +105,13 @@ describe("WaitlistSection", () => {
     { body: m.waitlist_already_body(), status: "alreadyJoined", title: m.waitlist_already_title() },
   ] as const)("stamps the entry once $status, with a way to add another", async (row) => {
     using _view = await renderWithRouter(
-      <WaitlistSection onSubmit={() => {}} pending={false} status={row.status} />,
+      <WaitlistSection
+        action="/"
+        defaultRole="coach"
+        onSubmit={() => {}}
+        pending={false}
+        status={row.status}
+      />,
     );
 
     const done = screen.getByRole("status");

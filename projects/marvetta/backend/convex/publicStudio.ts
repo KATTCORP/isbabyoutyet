@@ -120,6 +120,25 @@ export const demo = query({
   returns: v.union(studioPageValidator, v.null()),
 });
 
+const MAX_SITEMAP_HANDLES = 2000;
+
+/**
+ * Every studio's current handle, for the marketing site's `sitemap.xml`.
+ * Studios still on a placeholder id are left out (their pages are
+ * `noindex`), and so are old handles (they redirect).
+ */
+export const sitemapHandles = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("studioHandles")
+      .withIndex("by_handle")
+      .take(MAX_SITEMAP_HANDLES);
+    return rows.filter((row) => row.isCurrent).map((row) => row.handle);
+  },
+  returns: v.array(v.string()),
+});
+
 const MAX_SCHEDULE_WEEKS = 6;
 
 /**

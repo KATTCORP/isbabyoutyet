@@ -9,15 +9,25 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
 import { Route as HandleRouteRouteImport } from './routes/$handle/route'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
+import { Route as MarketingRouteRouteImport } from './routes/_marketing/route'
 import { Route as EarlyAccessRouteImport } from './routes/early-access'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as HandleIndexRouteImport } from './routes/$handle/index'
 import { Route as HandleOfferingIdRouteRouteImport } from './routes/$handle/$offeringId/route'
 import { Route as HandleScheduleRouteImport } from './routes/$handle/schedule'
+import { Route as MarketingIndexRouteImport } from './routes/_marketing/index'
+import { Route as MarketingAboutRouteImport } from './routes/_marketing/about'
+import { Route as MarketingContactRouteImport } from './routes/_marketing/contact'
+import { Route as MarketingDemoRouteImport } from './routes/_marketing/demo'
+import { Route as MarketingFaqRouteImport } from './routes/_marketing/faq'
+import { Route as MarketingFeaturesRouteImport } from './routes/_marketing/features'
+import { Route as MarketingInviteRouteImport } from './routes/_marketing/invite'
+import { Route as MarketingPricingRouteImport } from './routes/_marketing/pricing'
+import { Route as MarketingPrivacyRouteImport } from './routes/_marketing/privacy'
+import { Route as MarketingTermsRouteImport } from './routes/_marketing/terms'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
@@ -27,6 +37,8 @@ import { Route as HandleBookingTokenRouteRouteImport } from './routes/$handle/bo
 import { Route as AuthStudioIndexRouteImport } from './routes/_auth/studio/index'
 import { Route as AuthStudioStudioIdRouteRouteImport } from './routes/_auth/studio/$studioId/route'
 import { Route as AuthStudioNewRouteImport } from './routes/_auth/studio/new'
+import { Route as MarketingHelpIndexRouteImport } from './routes/_marketing/help/index'
+import { Route as MarketingHelpSlugRouteImport } from './routes/_marketing/help/$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as HandleBookingTokenCancelRouteImport } from './routes/$handle/booking/$token/cancel'
 import { Route as AuthStudioStudioIdOverviewRouteImport } from './routes/_auth/studio/$studioId/_overview'
@@ -53,11 +65,6 @@ import { Route as AuthStudioStudioIdScheduleSessionIdIndexRouteImport } from './
 import { Route as AuthStudioStudioIdScheduleSessionIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/cancel'
 import { Route as AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/bookings.$bookingId.cancel'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const HandleRouteRoute = HandleRouteRouteImport.update({
   id: '/$handle',
   path: '/$handle',
@@ -65,6 +72,10 @@ const HandleRouteRoute = HandleRouteRouteImport.update({
 } as any)
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketingRouteRoute = MarketingRouteRouteImport.update({
+  id: '/_marketing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EarlyAccessRoute = EarlyAccessRouteImport.update({
@@ -96,6 +107,56 @@ const HandleScheduleRoute = HandleScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
   getParentRoute: () => HandleRouteRoute,
+} as any)
+const MarketingIndexRoute = MarketingIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingAboutRoute = MarketingAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingContactRoute = MarketingContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingDemoRoute = MarketingDemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingFaqRoute = MarketingFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingFeaturesRoute = MarketingFeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingInviteRoute = MarketingInviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingPricingRoute = MarketingPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingPrivacyRoute = MarketingPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingTermsRoute = MarketingTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => MarketingRouteRoute,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/auth/forgot-password',
@@ -141,6 +202,16 @@ const AuthStudioNewRoute = AuthStudioNewRouteImport.update({
   id: '/studio/new',
   path: '/studio/new',
   getParentRoute: () => AuthRouteRoute,
+} as any)
+const MarketingHelpIndexRoute = MarketingHelpIndexRouteImport.update({
+  id: '/help/',
+  path: '/help/',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingHelpSlugRoute = MarketingHelpSlugRouteImport.update({
+  id: '/help/$slug',
+  path: '/help/$slug',
+  getParentRoute: () => MarketingRouteRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -292,13 +363,22 @@ const AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
   '/$handle': typeof HandleRouteRouteWithChildren
+  '/': typeof MarketingIndexRoute
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$handle/$offeringId': typeof HandleOfferingIdRouteRouteWithChildren
   '/$handle/schedule': typeof HandleScheduleRoute
+  '/about': typeof MarketingAboutRoute
+  '/contact': typeof MarketingContactRoute
+  '/demo': typeof MarketingDemoRoute
+  '/faq': typeof MarketingFaqRoute
+  '/features': typeof MarketingFeaturesRoute
+  '/invite': typeof MarketingInviteRoute
+  '/pricing': typeof MarketingPricingRoute
+  '/privacy': typeof MarketingPrivacyRoute
+  '/terms': typeof MarketingTermsRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -308,8 +388,10 @@ export interface FileRoutesByFullPath {
   '/studio/$studioId': typeof AuthStudioStudioIdRouteRouteWithChildren
   '/$handle/$offeringId/book': typeof HandleOfferingIdBookRoute
   '/studio/new': typeof AuthStudioNewRoute
+  '/help/$slug': typeof MarketingHelpSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/studio/': typeof AuthStudioIndexRoute
+  '/help/': typeof MarketingHelpIndexRoute
   '/studio/$studioId/clients': typeof AuthStudioStudioIdClientsRouteRouteWithChildren
   '/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
   '/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
@@ -335,12 +417,21 @@ export interface FileRoutesByFullPath {
   '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof MarketingIndexRoute
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$handle/$offeringId': typeof HandleOfferingIdRouteRouteWithChildren
   '/$handle/schedule': typeof HandleScheduleRoute
+  '/about': typeof MarketingAboutRoute
+  '/contact': typeof MarketingContactRoute
+  '/demo': typeof MarketingDemoRoute
+  '/faq': typeof MarketingFaqRoute
+  '/features': typeof MarketingFeaturesRoute
+  '/invite': typeof MarketingInviteRoute
+  '/pricing': typeof MarketingPricingRoute
+  '/privacy': typeof MarketingPrivacyRoute
+  '/terms': typeof MarketingTermsRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -350,8 +441,10 @@ export interface FileRoutesByTo {
   '/studio/$studioId': typeof AuthStudioStudioIdOverviewIndexRoute
   '/$handle/$offeringId/book': typeof HandleOfferingIdBookRoute
   '/studio/new': typeof AuthStudioNewRoute
+  '/help/$slug': typeof MarketingHelpSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/studio': typeof AuthStudioIndexRoute
+  '/help': typeof MarketingHelpIndexRoute
   '/$handle/booking/$token/cancel': typeof HandleBookingTokenCancelRoute
   '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
@@ -372,25 +465,37 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/$handle': typeof HandleRouteRouteWithChildren
   '/_auth': typeof AuthRouteRouteWithChildren
+  '/_marketing': typeof MarketingRouteRouteWithChildren
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$handle/$offeringId': typeof HandleOfferingIdRouteRouteWithChildren
   '/$handle/schedule': typeof HandleScheduleRoute
+  '/_marketing/about': typeof MarketingAboutRoute
+  '/_marketing/contact': typeof MarketingContactRoute
+  '/_marketing/demo': typeof MarketingDemoRoute
+  '/_marketing/faq': typeof MarketingFaqRoute
+  '/_marketing/features': typeof MarketingFeaturesRoute
+  '/_marketing/invite': typeof MarketingInviteRoute
+  '/_marketing/pricing': typeof MarketingPricingRoute
+  '/_marketing/privacy': typeof MarketingPrivacyRoute
+  '/_marketing/terms': typeof MarketingTermsRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
   '/$handle/': typeof HandleIndexRoute
+  '/_marketing/': typeof MarketingIndexRoute
   '/$handle/booking/$token': typeof HandleBookingTokenRouteRouteWithChildren
   '/_auth/studio/$studioId': typeof AuthStudioStudioIdRouteRouteWithChildren
   '/$handle/$offeringId/book': typeof HandleOfferingIdBookRoute
   '/_auth/studio/new': typeof AuthStudioNewRoute
+  '/_marketing/help/$slug': typeof MarketingHelpSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_auth/studio/': typeof AuthStudioIndexRoute
+  '/_marketing/help/': typeof MarketingHelpIndexRoute
   '/_auth/studio/$studioId/clients': typeof AuthStudioStudioIdClientsRouteRouteWithChildren
   '/_auth/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
   '/_auth/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
@@ -419,13 +524,22 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
     | '/$handle'
+    | '/'
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$handle/$offeringId'
     | '/$handle/schedule'
+    | '/about'
+    | '/contact'
+    | '/demo'
+    | '/faq'
+    | '/features'
+    | '/invite'
+    | '/pricing'
+    | '/privacy'
+    | '/terms'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
@@ -435,8 +549,10 @@ export interface FileRouteTypes {
     | '/studio/$studioId'
     | '/$handle/$offeringId/book'
     | '/studio/new'
+    | '/help/$slug'
     | '/api/auth/$'
     | '/studio/'
+    | '/help/'
     | '/studio/$studioId/clients'
     | '/studio/$studioId/offerings'
     | '/studio/$studioId/schedule'
@@ -468,6 +584,15 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/$handle/$offeringId'
     | '/$handle/schedule'
+    | '/about'
+    | '/contact'
+    | '/demo'
+    | '/faq'
+    | '/features'
+    | '/invite'
+    | '/pricing'
+    | '/privacy'
+    | '/terms'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
@@ -477,8 +602,10 @@ export interface FileRouteTypes {
     | '/studio/$studioId'
     | '/$handle/$offeringId/book'
     | '/studio/new'
+    | '/help/$slug'
     | '/api/auth/$'
     | '/studio'
+    | '/help'
     | '/$handle/booking/$token/cancel'
     | '/api/bookings/$token/calendar'
     | '/studio/$studioId/welcome'
@@ -498,25 +625,37 @@ export interface FileRouteTypes {
     | '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
   id:
     | '__root__'
-    | '/'
     | '/$handle'
     | '/_auth'
+    | '/_marketing'
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$handle/$offeringId'
     | '/$handle/schedule'
+    | '/_marketing/about'
+    | '/_marketing/contact'
+    | '/_marketing/demo'
+    | '/_marketing/faq'
+    | '/_marketing/features'
+    | '/_marketing/invite'
+    | '/_marketing/pricing'
+    | '/_marketing/privacy'
+    | '/_marketing/terms'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
     | '/$handle/'
+    | '/_marketing/'
     | '/$handle/booking/$token'
     | '/_auth/studio/$studioId'
     | '/$handle/$offeringId/book'
     | '/_auth/studio/new'
+    | '/_marketing/help/$slug'
     | '/api/auth/$'
     | '/_auth/studio/'
+    | '/_marketing/help/'
     | '/_auth/studio/$studioId/clients'
     | '/_auth/studio/$studioId/offerings'
     | '/_auth/studio/$studioId/schedule'
@@ -544,9 +683,9 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   HandleRouteRoute: typeof HandleRouteRouteWithChildren
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
+  MarketingRouteRoute: typeof MarketingRouteRouteWithChildren
   EarlyAccessRoute: typeof EarlyAccessRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -560,13 +699,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/$handle': {
       id: '/$handle'
       path: '/$handle'
@@ -579,6 +711,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_marketing': {
+      id: '/_marketing'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof MarketingRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/early-access': {
@@ -622,6 +761,76 @@ declare module '@tanstack/react-router' {
       fullPath: '/$handle/schedule'
       preLoaderRoute: typeof HandleScheduleRouteImport
       parentRoute: typeof HandleRouteRoute
+    }
+    '/_marketing/': {
+      id: '/_marketing/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof MarketingIndexRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/about': {
+      id: '/_marketing/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof MarketingAboutRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/contact': {
+      id: '/_marketing/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof MarketingContactRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/demo': {
+      id: '/_marketing/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof MarketingDemoRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/faq': {
+      id: '/_marketing/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof MarketingFaqRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/features': {
+      id: '/_marketing/features'
+      path: '/features'
+      fullPath: '/features'
+      preLoaderRoute: typeof MarketingFeaturesRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/invite': {
+      id: '/_marketing/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof MarketingInviteRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/pricing': {
+      id: '/_marketing/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof MarketingPricingRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/privacy': {
+      id: '/_marketing/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof MarketingPrivacyRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/terms': {
+      id: '/_marketing/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof MarketingTermsRouteImport
+      parentRoute: typeof MarketingRouteRoute
     }
     '/auth/forgot-password': {
       id: '/auth/forgot-password'
@@ -685,6 +894,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/studio/new'
       preLoaderRoute: typeof AuthStudioNewRouteImport
       parentRoute: typeof AuthRouteRoute
+    }
+    '/_marketing/help/': {
+      id: '/_marketing/help/'
+      path: '/help'
+      fullPath: '/help/'
+      preLoaderRoute: typeof MarketingHelpIndexRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/help/$slug': {
+      id: '/_marketing/help/$slug'
+      path: '/help/$slug'
+      fullPath: '/help/$slug'
+      preLoaderRoute: typeof MarketingHelpSlugRouteImport
+      parentRoute: typeof MarketingRouteRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -1070,10 +1293,44 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
   AuthRouteRouteChildren,
 )
 
+interface MarketingRouteRouteChildren {
+  MarketingAboutRoute: typeof MarketingAboutRoute
+  MarketingContactRoute: typeof MarketingContactRoute
+  MarketingDemoRoute: typeof MarketingDemoRoute
+  MarketingFaqRoute: typeof MarketingFaqRoute
+  MarketingFeaturesRoute: typeof MarketingFeaturesRoute
+  MarketingInviteRoute: typeof MarketingInviteRoute
+  MarketingPricingRoute: typeof MarketingPricingRoute
+  MarketingPrivacyRoute: typeof MarketingPrivacyRoute
+  MarketingTermsRoute: typeof MarketingTermsRoute
+  MarketingIndexRoute: typeof MarketingIndexRoute
+  MarketingHelpSlugRoute: typeof MarketingHelpSlugRoute
+  MarketingHelpIndexRoute: typeof MarketingHelpIndexRoute
+}
+
+const MarketingRouteRouteChildren: MarketingRouteRouteChildren = {
+  MarketingAboutRoute: MarketingAboutRoute,
+  MarketingContactRoute: MarketingContactRoute,
+  MarketingDemoRoute: MarketingDemoRoute,
+  MarketingFaqRoute: MarketingFaqRoute,
+  MarketingFeaturesRoute: MarketingFeaturesRoute,
+  MarketingInviteRoute: MarketingInviteRoute,
+  MarketingPricingRoute: MarketingPricingRoute,
+  MarketingPrivacyRoute: MarketingPrivacyRoute,
+  MarketingTermsRoute: MarketingTermsRoute,
+  MarketingIndexRoute: MarketingIndexRoute,
+  MarketingHelpSlugRoute: MarketingHelpSlugRoute,
+  MarketingHelpIndexRoute: MarketingHelpIndexRoute,
+}
+
+const MarketingRouteRouteWithChildren = MarketingRouteRoute._addFileChildren(
+  MarketingRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   HandleRouteRoute: HandleRouteRouteWithChildren,
   AuthRouteRoute: AuthRouteRouteWithChildren,
+  MarketingRouteRoute: MarketingRouteRouteWithChildren,
   EarlyAccessRoute: EarlyAccessRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

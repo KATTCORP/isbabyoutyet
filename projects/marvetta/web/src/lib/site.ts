@@ -29,3 +29,6 @@ export function appOrigin(): string {
   const origin: string | undefined = import.meta.env.VITE_SITE_URL;
   return origin || siteUrl;
 }
+
+/** The company behind Marvetta, for the footer and legal pages. */
+export const companyName = "KATTCORP AB";
