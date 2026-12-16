@@ -47,7 +47,7 @@ const PROBLEM_HELP = {
 } as const satisfies Record<McpCourseProblem, string>;
 
 /** Where the course is edited, and where it is booked (`null` while it is a draft). */
-export type CourseLinks = { adminUrl: string; bookingUrl: string | null };
+type CourseLinks = { adminUrl: string; bookingUrl: string | null };
 
 function withLinks(opts: { course: McpCourse; siteOrigin: string }): McpCourse & CourseLinks {
   const course = opts.course;
@@ -66,7 +66,11 @@ type LinkedCourse = McpCourse & CourseLinks;
 
 type BatchItem = Extract<McpValue, { results: unknown }>["results"][number];
 
-/** A tool's value as answered: every course with its links. */
+/**
+ * A tool's value as answered: every course with its links.
+ *
+ * @internal Exported for tests.
+ */
 export type LinkedValue =
   | { courses: Array<LinkedCourse> }
   | { course: LinkedCourse }
@@ -79,7 +83,11 @@ export type LinkedValue =
     }
   | Extract<McpValue, { deleted: unknown }>;
 
-/** Why a call didn't go through, as `structuredContent`. */
+/**
+ * Why a call didn't go through, as `structuredContent`.
+ *
+ * @internal Exported for tests.
+ */
 export type ErrorContent = {
   error: McpError | { code: "INVALID_ARGUMENTS"; issues: ReadonlyArray<string> };
 };

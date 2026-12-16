@@ -28,7 +28,11 @@ import {
 } from "@/lib/mcp/tools";
 import type { McpCall } from "@/lib/mcp/tools";
 
-/** Whether a request may go on (`mcp.authenticate`). */
+/**
+ * Whether a request may go on (`mcp.authenticate`).
+ *
+ * @internal Exported for tests.
+ */
 export type McpAccess = FunctionReturnType<typeof api.mcp.authenticate>;
 
 /** The backend calls the server makes, each with the request's token. */
@@ -45,9 +49,13 @@ export type McpServerOptions = {
 };
 
 /** Newest first; the first is answered to a client asking for one we don't speak. */
-export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
+const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 
-/** Far more than 50 courses take. */
+/**
+ * Far more than 50 courses take.
+ *
+ * @internal Exported for tests.
+ */
 export const MAX_MCP_BODY_BYTES = 1024 * 1024;
 
 const SERVER_INFO = {
@@ -131,7 +139,11 @@ function refusal(opts: { access: McpAccess; id: JsonRpcId }) {
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
 
-/** The token from `Authorization: Bearer …`, if it has a token's shape. */
+/**
+ * The token from `Authorization: Bearer …`, if it has a token's shape.
+ *
+ * @internal Exported for tests.
+ */
 export function bearerToken(header: string | null) {
   const token = header === null ? null : (BEARER.exec(header)?.[1] ?? null);
   return token !== null && isMcpToken(token) ? token : null;

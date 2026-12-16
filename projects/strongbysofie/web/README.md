@@ -142,7 +142,7 @@ page is `noindex`.
 
 ### Admin
 
-Six sections, in the header of every admin page:
+Seven sections, in the header of every admin page:
 
 | Route                                                                                             | What                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -191,6 +191,17 @@ Six sections, in the header of every admin page:
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
+
+### MCP server
+
+`/api/mcp` ([`src/routes/api/mcp.ts`](src/routes/api/mcp.ts)) is the admin
+MCP server for AI agents: [`src/lib/mcp/server.ts`](src/lib/mcp/server.ts)
+(transport, `401`/`403`/`405`/`413`/`429`, headers),
+[`tools.ts`](src/lib/mcp/tools.ts) (the tools, their zod schemas and the
+JSON Schemas `tools/list` gives) and [`results.ts`](src/lib/mcp/results.ts)
+(what a call answers, with each problem code explained). Its tests inject
+a fake backend. How it works, its security and how to connect are in
+[the backend README](../backend/README.md#mcp-server-for-ai-agents).
 
 ### Public courses
 

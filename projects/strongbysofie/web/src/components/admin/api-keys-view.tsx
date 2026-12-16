@@ -52,7 +52,11 @@ export type ApiKey = NonNullable<FunctionReturnType<typeof api.mcpTokens.list>>[
 /** One call a key made, as `mcpTokens.recentCalls` answers it. */
 export type ApiCall = NonNullable<FunctionReturnType<typeof api.mcpTokens.recentCalls>>[number];
 
-/** What `mcpTokens.create` answers: the key, this once. */
+/**
+ * What `mcpTokens.create` answers: the key, this once.
+ *
+ * @internal Exported for tests.
+ */
 export type CreatedApiKey = FunctionReturnType<typeof api.mcpTokens.create>;
 
 /** What the page can do with keys. */
@@ -107,7 +111,11 @@ function createKeySchema(): z.ZodType<CreateKeyInput, CreateKeyValues> {
     }));
 }
 
-/** The command that connects Claude Code to this server with `token`. */
+/**
+ * The command that connects Claude Code to this server with `token`.
+ *
+ * @internal Exported for tests.
+ */
 export function claudeCodeCommand(opts: { endpoint: string; token: string }) {
   return `claude mcp add --transport http strongbysofie ${opts.endpoint} --header "Authorization: Bearer ${opts.token}"`;
 }

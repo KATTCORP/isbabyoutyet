@@ -6,6 +6,7 @@
  */
 const BOOKING_TOKEN_IN_PATH = /(\/booking\/)[A-Za-z0-9_-]+/g;
 
+/** @internal Exported for tests. */
 export function redactBookingTokens(text: string) {
   return text.replaceAll(BOOKING_TOKEN_IN_PATH, "$1[token]");
 }
@@ -17,7 +18,7 @@ export function redactBookingTokens(text: string) {
  */
 const MCP_TOKEN = /\bsbs_mcp_[A-Za-z0-9_-]+/g;
 
-export function redactMcpTokens(text: string) {
+function redactMcpTokens(text: string) {
   return text.replaceAll(MCP_TOKEN, "sbs_mcp_[token]");
 }
 
