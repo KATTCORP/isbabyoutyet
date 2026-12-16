@@ -1,0 +1,386 @@
+/*
+  The coming-soon page: a stopwatch over a running track. Condensed italic
+  Archivo caps lean into the run; tartan lanes with white lines carry the
+  selling points; the week is a board of split times. Colours are the
+  track tokens in app.css (`--ink`, `--cream`, `--lime`, `--track`, …).
+*/
+
+@property --stopwatch-secs {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.locale-tab {
+  border-radius: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  font-family: --theme(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.locale-tab[aria-pressed="true"] {
+  background: var(--track);
+  color: var(--cream);
+}
+
+.chip {
+  rotate: -3deg;
+  border-radius: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  background: var(--lime);
+  color: var(--ink);
+}
+
+/* The headline arrives at a sprint, trailing motion lines. */
+.sprint-in {
+  position: relative;
+  animation: sprint-in 0.7s cubic-bezier(0.15, 0.9, 0.2, 1) both;
+}
+
+.sprint-in::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  right: 100%;
+  width: min(40vw, 22rem);
+  height: 76%;
+  margin-right: 1.25rem;
+  background: repeating-linear-gradient(180deg, var(--track) 0 0.35rem, transparent 0.35rem 1.4rem);
+  mask-image: linear-gradient(90deg, transparent, black);
+  animation: sprint-trail 1.2s 0.4s ease-out both;
+}
+
+/* ---------- The stopwatch ---------- */
+
+.stopwatch__body {
+  fill: var(--watch-body);
+}
+
+.stopwatch__face {
+  fill: var(--watch-face);
+}
+
+.stopwatch__sweep {
+  fill: var(--track);
+  transform-origin: 0 0;
+  animation: stopwatch-sweep 2.4s 0.3s cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.stopwatch__ticks line {
+  stroke: var(--watch-tick);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.stopwatch__ticks .stopwatch__tick--long {
+  stroke-width: 5;
+}
+
+.stopwatch__hand {
+  transform: rotate(180deg);
+  animation: stopwatch-hand 2.4s 0.3s cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.stopwatch__hand path {
+  stroke: var(--lime);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1px var(--ink));
+}
+
+.stopwatch__hand circle {
+  fill: var(--ink);
+  stroke: var(--lime);
+  stroke-width: 4;
+}
+
+.stopwatch__readout {
+  position: absolute;
+  top: 66%;
+  left: -3%;
+  display: grid;
+  justify-items: start;
+  rotate: -4deg;
+  border: 3px solid var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.8rem 0.3rem;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.dark .stopwatch__readout {
+  border-color: var(--lime);
+  box-shadow: 5px 5px 0 var(--track);
+}
+
+/* Counts up to 0:30 with the hand; reduced motion shows 0:30 at once. */
+.stopwatch__count {
+  --stopwatch-secs: 30;
+  counter-reset: stopwatch-secs var(--stopwatch-secs);
+  font-family: --theme(--font-mono);
+  font-size: clamp(2.2rem, 7vw, 3rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: stopwatch-count 2.4s 0.3s cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.stopwatch__count::after {
+  content: "0:" counter(stopwatch-secs, decimal-leading-zero);
+}
+
+/* A race bib pinned to the watch: four safety pins. */
+.race-bib {
+  position: absolute;
+  top: 6%;
+  right: -2%;
+  rotate: 8deg;
+  border-radius: 0.4rem;
+  padding: 0.75rem 1rem;
+  background:
+    radial-gradient(circle at 0.55rem 0.55rem, var(--ink) 0.16rem, transparent 0.2rem),
+    radial-gradient(circle at calc(100% - 0.55rem) 0.55rem, var(--ink) 0.16rem, transparent 0.2rem),
+    radial-gradient(circle at 0.55rem calc(100% - 0.55rem), var(--ink) 0.16rem, transparent 0.2rem),
+    radial-gradient(
+      circle at calc(100% - 0.55rem) calc(100% - 0.55rem),
+      var(--ink) 0.16rem,
+      transparent 0.2rem
+    ),
+    var(--cream);
+  color: var(--ink);
+  font-family: --theme(--font-sans);
+  font-stretch: 62%;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  box-shadow: 0 10px 20px -8px rgb(0 0 0 / 0.35);
+  outline: 3px solid var(--track);
+  outline-offset: -8px;
+}
+
+/* ---------- The track ---------- */
+
+.track {
+  position: relative;
+  overflow: hidden;
+  background:
+    /* The rubber's grain. */
+    radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.12) 1px, transparent 1.5px) 0 0 / 5px 5px,
+    var(--track);
+  color: var(--cream);
+}
+
+.track__lane {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 4px solid var(--track__lane);
+}
+
+.track__lane:first-child {
+  border-top: 4px solid var(--track__lane);
+}
+
+.track__number {
+  flex-shrink: 0;
+  width: 2.5ch;
+  font-family: --theme(--font-sans);
+  font-size: clamp(3.5rem, 11vw, 6.5rem);
+  font-stretch: 62%;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--track__lane);
+  -webkit-text-stroke: 0;
+}
+
+/* A runner's motion lines, racing down each lane in turn. */
+.track__streak {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14rem;
+  height: 2.5rem;
+  translate: -100% -50%;
+  background: repeating-linear-gradient(180deg, var(--lime) 0 3px, transparent 3px 9px);
+  mask-image: linear-gradient(90deg, transparent, black 70%, transparent);
+  pointer-events: none;
+  animation: track-streak 5.5s linear infinite;
+}
+
+.track__lane:nth-child(2) .track__streak {
+  animation-delay: 1.8s;
+}
+
+.track__lane:nth-child(3) .track__streak {
+  animation-delay: 3.6s;
+}
+
+/* The chequered finish line at the end of the track. */
+.track__finish {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 2.6rem;
+  padding-inline: 1.25rem;
+  background: conic-gradient(var(--ink) 25%, var(--cream) 0 50%, var(--ink) 0 75%, var(--cream) 0) 0
+    0 / 1.3rem 1.3rem;
+}
+
+.track__finish > span {
+  border-radius: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  background: var(--lime);
+  color: var(--ink);
+  font-family: --theme(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* ---------- The splits board ---------- */
+
+.splits {
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 0.6rem;
+  background: var(--card);
+  box-shadow: 8px 8px 0 var(--track);
+}
+
+.dark .splits {
+  border-color: var(--cream);
+}
+
+.splits__row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  border-top: 2px solid color-mix(in oklab, var(--foreground) 15%, transparent);
+  padding: 0.85rem 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .splits__row {
+    padding-inline: 1.5rem;
+  }
+}
+
+.splits__row:nth-child(odd) {
+  background: color-mix(in oklab, var(--track) 6%, transparent);
+}
+
+.splits__place {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--lime);
+  font-family: --theme(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.dark .splits__place {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.splits__price {
+  flex-shrink: 0;
+  font-family: --theme(--font-mono);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.splits__row--full > :not(.splits__place) {
+  opacity: 0.5;
+}
+
+.splits__row--full .splits__price {
+  text-decoration: line-through 2px var(--track);
+}
+
+.splits__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--ink);
+  color: var(--lime);
+  padding: 0.7rem 1.25rem;
+  font-family: --theme(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dark .splits__foot {
+  background: var(--track);
+  color: var(--cream);
+}
+
+.site-footer {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.dark .site-footer {
+  border-top: 2px solid color-mix(in oklab, var(--cream) 20%, transparent);
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes sprint-in {
+  from {
+    opacity: 0;
+    translate: -3rem 0;
+    skew: -8deg 0;
+  }
+}
+
+@keyframes sprint-trail {
+  from {
+    opacity: 1;
+    translate: 4rem 0;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes stopwatch-sweep {
+  from {
+    clip-path: polygon(0 0, 0 -100%, 0 -100%, 0 -100%, 0 -100%, 0 0);
+  }
+}
+
+@keyframes stopwatch-hand {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes stopwatch-count {
+  from {
+    --stopwatch-secs: 0;
+  }
+}
+
+@keyframes track-streak {
+  0% {
+    translate: -100% -50%;
+  }
+  30%,
+  100% {
+    translate: 100vw -50%;
+  }
+}

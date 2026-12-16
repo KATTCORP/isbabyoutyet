@@ -53,9 +53,9 @@ export const Route = createRootRouteWithContext<{ locale: Locale }>()({
           .filter((other) => other !== locale)
           .map((other) => ({ content: ogLocales[other], property: "og:locale:alternate" })),
         { content: "summary", name: "twitter:card" },
-        // One brand color: the head dedupes meta by `name`, so a light/dark pair
-        // would collapse to the last entry.
-        { content: "#6B2C5A", name: "theme-color" },
+        // One colour, the tartan red: the head dedupes meta by `name`, so a
+        // light/dark pair would collapse to the last entry.
+        { content: "#D8452B", name: "theme-color" },
       ],
       scripts: legacyPolyfillsHeadScripts(),
     };
@@ -86,7 +86,7 @@ function RootComponent() {
 function NotFoundComponent() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 px-6">
-      <h1 className="font-display text-3xl font-semibold">{m.not_found_title()}</h1>
+      <h1 className="font-display text-4xl">{m.not_found_title()}</h1>
       <Link className={buttonVariants({ variant: "outline" })} to="/">
         {m.not_found_back()}
       </Link>

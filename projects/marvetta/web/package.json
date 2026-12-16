@@ -19,8 +19,8 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@fontsource-variable/source-sans-3": "^5.2.9",
-    "@fontsource-variable/source-serif-4": "^5.2.9",
+    "@fontsource-variable/archivo": "catalog:",
+    "@fontsource-variable/jetbrains-mono": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@workspace/browser-support": "workspace:*",
