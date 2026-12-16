@@ -27,6 +27,8 @@ import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/c
 import { Route as AdminCoursesIndexRouteImport } from './routes/admin/courses/index'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
+import { Route as AdminEmailsIndexRouteImport } from './routes/admin/emails/index'
+import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$email'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
 
@@ -121,6 +123,16 @@ const AdminCoursesNewRoute = AdminCoursesNewRouteImport.update({
   path: '/courses/new',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminEmailsIndexRoute = AdminEmailsIndexRouteImport.update({
+  id: '/emails/',
+  path: '/emails/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminEmailsEmailRoute = AdminEmailsEmailRouteImport.update({
+  id: '/emails/$email',
+  path: '/emails/$email',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -151,8 +163,10 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
+  '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
+  '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
 }
 export interface FileRoutesByTo {
@@ -172,8 +186,10 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
+  '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/courses': typeof AdminCoursesIndexRoute
+  '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
 }
 export interface FileRoutesById {
@@ -195,8 +211,10 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
+  '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
+  '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
 }
 export interface FileRouteTypes {
@@ -219,8 +237,10 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
+    | '/admin/emails/$email'
     | '/api/auth/$'
     | '/admin/courses/'
+    | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -240,8 +260,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
+    | '/admin/emails/$email'
     | '/api/auth/$'
     | '/admin/courses'
+    | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
   id:
     | '__root__'
@@ -262,8 +284,10 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
+    | '/admin/emails/$email'
     | '/api/auth/$'
     | '/admin/courses/'
+    | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
   fileRoutesById: FileRoutesById
 }
@@ -410,6 +434,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCoursesNewRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/emails/': {
+      id: '/admin/emails/'
+      path: '/emails'
+      fullPath: '/admin/emails/'
+      preLoaderRoute: typeof AdminEmailsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/emails/$email': {
+      id: '/admin/emails/$email'
+      path: '/emails/$email'
+      fullPath: '/admin/emails/$email'
+      preLoaderRoute: typeof AdminEmailsEmailRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -434,7 +472,9 @@ interface AdminRouteRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminCoursesCourseIdRoute: typeof AdminCoursesCourseIdRoute
   AdminCoursesNewRoute: typeof AdminCoursesNewRoute
+  AdminEmailsEmailRoute: typeof AdminEmailsEmailRoute
   AdminCoursesIndexRoute: typeof AdminCoursesIndexRoute
+  AdminEmailsIndexRoute: typeof AdminEmailsIndexRoute
   AdminCoursesCourseIdBookingsRoute: typeof AdminCoursesCourseIdBookingsRoute
 }
 
@@ -445,7 +485,9 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminCoursesCourseIdRoute: AdminCoursesCourseIdRoute,
   AdminCoursesNewRoute: AdminCoursesNewRoute,
+  AdminEmailsEmailRoute: AdminEmailsEmailRoute,
   AdminCoursesIndexRoute: AdminCoursesIndexRoute,
+  AdminEmailsIndexRoute: AdminEmailsIndexRoute,
   AdminCoursesCourseIdBookingsRoute: AdminCoursesCourseIdBookingsRoute,
 }
 

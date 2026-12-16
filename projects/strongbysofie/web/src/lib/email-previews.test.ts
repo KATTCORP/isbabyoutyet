@@ -1,0 +1,55 @@
+import { expect, test, vi } from "vitest";
+import { toast } from "sonner";
+
+import {
+  emailPreviewId,
+  emailPreviewSearch,
+  sendTestEmail,
+  variantName,
+} from "@/lib/email-previews";
+import { m } from "@/paraglide/messages";
+
+test("only the emails the site sends have a preview", () => {
+  expect(emailPreviewId("receipt")).toBe("receipt");
+  expect(emailPreviewId("nyhetsbrev")).toBeNull();
+});
+
+test("what the address leaves out is the default: the page's language, the first case, as email, desktop", () => {
+  const none: Parameters<typeof emailPreviewSearch>[1]["query"] = {
+    lang: undefined,
+    variant: undefined,
+    view: undefined,
+    width: undefined,
+  };
+  expect(emailPreviewSearch("receipt", { locale: "en", query: none })).toEqual({
+    lang: "en",
+    variant: "course",
+    view: "html",
+    width: "desktop",
+  });
+  expect(
+    emailPreviewSearch("receipt", {
+      locale: "en",
+      query: { lang: "sv", variant: "single-vat", view: "text", width: "phone" },
+    }),
+  ).toEqual({ lang: "sv", variant: "single-vat", view: "text", width: "phone" });
+  // A case the email doesn't have shows its first.
+  expect(
+    emailPreviewSearch("receipt", { locale: "sv", query: { ...none, variant: "course-payment" } })
+      .variant,
+  ).toBe("course");
+  expect(variantName("single-vat")).toBe(m.admin_email_variant_single_vat());
+});
+
+test("a test says where it went, or that it failed", async () => {
+  using sent = vi.spyOn(toast, "success").mockImplementation(() => "");
+  using failed = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+  await sendTestEmail(async () => ({ to: "sofie@example.com" }));
+  expect(sent).toHaveBeenCalledWith(m.admin_emails_sent({ to: "sofie@example.com" }));
+
+  await sendTestEmail(async () => {
+    throw new Error("Not authorized");
+  });
+  expect(failed).toHaveBeenCalledWith(m.admin_emails_send_failed());
+});

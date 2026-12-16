@@ -23,6 +23,7 @@ function booking(overrides: Partial<BookingView>): BookingView {
     },
     paidOn: null,
     participant: { email: "anna@example.com", name: "Anna Andersson" },
+    payment: null,
     receiptNumber: null,
     reference: "SBS7KQ2MXHP",
     sessions: [
@@ -63,6 +64,56 @@ test("a booking's page says what was booked, what it costs and that the invoice 
     expect(text).toContain(expected);
   }
   expect(screen.getByRole("link", { name: m.book_done_home() }).getAttribute("href")).toBe("/");
+});
+
+test("with a bankgiro and Swish to pay to, it says what to pay, where, marked with what and by when", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({
+        payment: {
+          amountSek: 1650,
+          bankgiro: "5050-1055",
+          dueDate: "2027-01-22",
+          reference: "SBS7KQ2MXHP",
+          swish: "123 123 45 67",
+        },
+      })}
+      locale="sv"
+    />,
+  );
+
+  const payment = document.querySelector<HTMLElement>("[data-booking-payment]");
+  const said = m.booking_pay_body({
+    amount: priceLabel(1650, "sv"),
+    date: "22 januari 2027",
+    reference: "SBS7KQ2MXHP",
+    to: "bankgiro 5050-1055 eller Swish 123 123 45 67",
+  });
+  expect(payment?.textContent).toContain(said);
+  expect(page().textContent).toContain(m.booking_status_booked_pay({ date: "22 januari 2027" }));
+  expect(page().textContent).not.toContain(m.book_done_invoice());
+  expect(page().textContent).toContain(m.booking_pay_next({ date: "22 januari 2027" }));
+});
+
+test("with only Swish, it names only Swish", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({
+        payment: {
+          amountSek: 1650,
+          bankgiro: null,
+          dueDate: "2027-01-22",
+          reference: "SBS7KQ2MXHP",
+          swish: "070-174 06 99",
+        },
+      })}
+      locale="sv"
+    />,
+  );
+
+  const text = document.querySelector("[data-booking-payment]")?.textContent ?? "";
+  expect(text).toContain("till Swish 070-174 06 99 senast 22 januari 2027");
+  expect(text).not.toContain(m.booking_pay_bankgiro());
 });
 
 test("once paid, it says when, with the receipt number, and no longer talks about the invoice", async () => {

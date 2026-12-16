@@ -104,7 +104,9 @@ page is `noindex`.
   ([`src/routes/booking/$token.tsx`](src/routes/booking/$token.tsx),
   [`BookingStatusView`](src/components/booking/booking-status-view.tsx)):
   what was booked and where it stands, live from `bookings.byToken`:
-  booked, paid (receipt number and day) or cancelled. The emails link to
+  booked (with how to pay, by when, when Sofie has a bankgiro or Swish
+  number saved; otherwise that the invoice comes by email), paid (receipt
+  number and day) or cancelled. The emails link to
   it. The address is the key to the booking, so the page is `noindex`,
   `Cache-Control: private, no-store`, sends no referrer, and its token is
   cut out of everything sent to Sentry
@@ -126,7 +128,7 @@ page is `noindex`.
 
 ### Admin
 
-Five sections, in the header of every admin page:
+Six sections, in the header of every admin page:
 
 | Route                                                                                             | What                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -135,7 +137,8 @@ Five sections, in the header of every admin page:
 | `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference |
 | `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                              |
 | `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings              |
-| `/admin/settings`                                                                                 | The seller details receipts print                                                                                                        |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                  |
+| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give         |
 
 - **Empty states** say what a section is for and what to do next
   (`EmptyState` in [`admin-ui.tsx`](src/components/admin/admin-ui.tsx)): a
@@ -155,6 +158,18 @@ Five sections, in the header of every admin page:
   written to CSV files, nowhere else. The lists across courses come from
   `bookings.listAll`, which has neither; exporting such a list fetches them
   with `bookings.personalData` when the button is pressed.
+- **Email preview** ([`emails-view.tsx`](src/components/admin/emails-view.tsx),
+  [`email-previews.ts`](src/lib/email-previews.ts)): a list of every email;
+  opening one renders it in its loader with the backend's own made-up cases
+  ([`emailPreviews.ts`](../backend/src/emailPreviews.ts): a course and a
+  single class, with and without payment details, a receipt with VAT)
+  through the very `render*` functions the backend sends with, loaded on
+  demand so React Email stays out of other pages. Case, language, width
+  (600 / 375 px) and "as email" / "as text" are links in the address. The
+  message is shown in an `<iframe sandbox="" srcdoc>`, so nothing in it runs
+  or reaches the page. "Skicka test till mig" calls `emailPreview.sendTest`,
+  which sends that email to the signed-in admin's own address only, through
+  the usual delivery: logged locally, Resend's test inbox on previews.
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting

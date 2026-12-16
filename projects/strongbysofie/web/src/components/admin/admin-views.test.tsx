@@ -77,6 +77,7 @@ test("the admin header leads to every section", async () => {
     "/admin/courses",
     "/admin/bookings",
     "/admin/customers",
+    "/admin/emails",
     "/admin/settings",
   ]);
 });

@@ -15,11 +15,13 @@ import type { CourseFormValues } from "@/lib/course-form";
  */
 
 /**
- * An adult's personnummer for test bookings: born 1 January 1990, with a
- * birth number in the 980–999 range that test numbers use. Its check digit
- * holds, so it books like a real one.
+ * An adult's personnummer for test bookings (a woman born 1 January 1990),
+ * from Skatteverket's published test numbers, so it is never anyone's:
+ * the open data set "Testpersonnummer",
+ * https://skatteverket.entryscape.net/rowstore/dataset/b4de7df7-63c0-4e7e-bb59-1f156a591763
+ * (looked up 2026-12-16). Its check digit holds, so it books like a real one.
  */
-const TEST_PERSONAL_NUMBER = "19900101-9802";
+const TEST_PERSONAL_NUMBER = "19900101-2385";
 
 /** What a test booking types into the booking form, apart from its days. */
 export type TestBooking = {
@@ -89,11 +91,16 @@ export function testCourseFormValues(now: number): CourseFormValues {
   };
 }
 
-/** The demo seller, as the seed saves it: `000000-0000` is nobody's organisation number. */
+/**
+ * The demo seller, as the seed saves it: `000000-0000` is nobody's
+ * organisation number, bankgiro `000-0000` nobody's bankgiro, and the Swish
+ * number a mobile from the range PTS keeps for fiction.
+ */
 export const TEST_SELLER: Seller = {
   addressLines: ["Exempelgatan 1", "211 00 Malmö"],
   approvedForFSkatt: true,
   name: "Sofie Exempelsson (demo)",
   organisationNumber: "000000-0000",
+  payment: { bankgiro: "000-0000", swish: "070-174 06 99", termsDays: 10 },
   vat: { registered: false },
 };

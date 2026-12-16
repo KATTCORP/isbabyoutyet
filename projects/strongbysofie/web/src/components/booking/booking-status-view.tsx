@@ -1,4 +1,5 @@
 import type { BookingView } from "@strongbysofie/backend/src/bookings";
+import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 
 import { BookingShell } from "@/components/booking/booking-shell";
@@ -58,18 +59,77 @@ function statusLine(booking: BookingView, locale: Locale) {
       ? m.admin_booking_status_paid()
       : m.booking_status_paid({ date: dayLabel(booking.paidOn, locale) });
   }
-  return booking.status === "cancelled" ? m.booking_status_cancelled() : m.booking_status_booked();
+  if (booking.status === "cancelled") {
+    return m.booking_status_cancelled();
+  }
+  return booking.payment === null
+    ? m.booking_status_booked()
+    : m.booking_status_booked_pay({ date: dayLabel(booking.payment.dueDate, locale) });
 }
 
-/** What happens between booking and the first class; said only while the booking is waiting for its invoice. */
-function WhatHappensNext(props: { booking: BookingView }) {
+/** "bankgiro 123-4567 eller Swish 123 456 78 90", or just the one there is. */
+function payTo(payment: PaymentInstructions) {
+  const ways = [
+    ...(payment.bankgiro === null ? [] : [m.booking_pay_to_bankgiro({ number: payment.bankgiro })]),
+    ...(payment.swish === null ? [] : [m.booking_pay_to_swish({ number: payment.swish })]),
+  ];
+  return ways.join(` ${m.booking_pay_or()} `);
+}
+
+/**
+ * How to pay, while the booking waits for it and Sofie has a bankgiro or
+ * Swish number saved: the same as the confirmation email says.
+ */
+function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
+  const payment = props.payment;
+  const amount = priceLabel(payment.amountSek, props.locale);
+  const date = dayLabel(payment.dueDate, props.locale);
+  return (
+    <section aria-labelledby="booking-pay" className="mt-10" data-booking-payment="">
+      <h2 className="noir-head text-[1.75rem]" id="booking-pay">
+        {m.booking_pay_title()}
+      </h2>
+      <p className="mt-3">
+        {m.booking_pay_body({ amount, date, reference: payment.reference, to: payTo(payment) })}
+      </p>
+      <dl className="noir-course noir-course__facts noir-book__receipt mt-5">
+        <dt>{m.booking_pay_amount()}</dt>
+        <dd className="font-semibold tabular-nums">{amount}</dd>
+        {payment.bankgiro === null ? null : (
+          <>
+            <dt>{m.booking_pay_bankgiro()}</dt>
+            <dd className="font-semibold tracking-wider">{payment.bankgiro}</dd>
+          </>
+        )}
+        {payment.swish === null ? null : (
+          <>
+            <dt>{m.booking_pay_swish()}</dt>
+            <dd className="font-semibold tracking-wider">{payment.swish}</dd>
+          </>
+        )}
+        <dt>{m.booking_pay_reference()}</dt>
+        <dd className="font-semibold tracking-wider">{payment.reference}</dd>
+        <dt>{m.booking_pay_due()}</dt>
+        <dd className="font-semibold">{date}</dd>
+      </dl>
+      <p className="noir-book__aside mt-4">{m.booking_pay_receipt()}</p>
+    </section>
+  );
+}
+
+/** What happens between booking and the first class; said only while the booking is waiting to be paid. */
+function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
   const booking = props.booking;
   return (
     <>
       <h2 className="noir-head mt-10 text-[1.75rem]">{m.book_done_next()}</h2>
       <ul className="mt-3 grid gap-3">
         <li>{m.book_done_email({ email: booking.participant.email })}</li>
-        <li>{m.book_done_invoice()}</li>
+        <li>
+          {booking.payment === null
+            ? m.book_done_invoice()
+            : m.booking_pay_next({ date: dayLabel(booking.payment.dueDate, props.locale) })}
+        </li>
         <li>{m.book_done_group_chat()}</li>
         {booking.course.kind === "tjejtraning" ? <li>{m.book_no_babies()}</li> : null}
         <li>{m.book_done_questions({ email: CONTACT_EMAIL })}</li>
@@ -133,7 +193,12 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
         </dd>
       </dl>
 
-      {booking.status === "booked" ? <WhatHappensNext booking={booking} /> : null}
+      {booking.status === "booked" && booking.payment !== null ? (
+        <HowToPay locale={props.locale} payment={booking.payment} />
+      ) : null}
+      {booking.status === "booked" ? (
+        <WhatHappensNext booking={booking} locale={props.locale} />
+      ) : null}
       {booking.status === "cancelled" ? null : (
         <p className="noir-book__aside mt-8">{m.booking_keep_link()}</p>
       )}

@@ -1,3 +1,4 @@
+import { DEFAULT_PAYMENT_TERMS_DAYS } from "@strongbysofie/backend/src/payment";
 import { checkSeller } from "@strongbysofie/backend/src/seller";
 import type { Seller, SellerProblem } from "@strongbysofie/backend/src/seller";
 import {
@@ -27,8 +28,14 @@ type SellerFormValues = {
   /** One line per row: street, then postcode and town. */
   address: string;
   approvedForFSkatt: boolean;
+  /** Empty when she doesn't take bankgiro. */
+  bankgiro: string;
   name: string;
   organisationNumber: string;
+  /** Empty when she doesn't take Swish. */
+  swish: string;
+  /** Whole days; as typed. */
+  termsDays: string;
   /** In percent; only asked when registered for VAT. */
   vatRate: string;
   vatRegistered: boolean;
@@ -42,8 +49,11 @@ function sellerFormValues(seller: Seller | null): SellerFormValues {
     return {
       address: "",
       approvedForFSkatt: true,
+      bankgiro: "",
       name: "",
       organisationNumber: "",
+      swish: "",
+      termsDays: String(DEFAULT_PAYMENT_TERMS_DAYS),
       vatRate: "",
       vatRegistered: false,
     };
@@ -51,8 +61,11 @@ function sellerFormValues(seller: Seller | null): SellerFormValues {
   return {
     address: seller.addressLines.join("\n"),
     approvedForFSkatt: seller.approvedForFSkatt,
+    bankgiro: seller.payment.bankgiro ?? "",
     name: seller.name,
     organisationNumber: seller.organisationNumber,
+    swish: seller.payment.swish ?? "",
+    termsDays: String(seller.payment.termsDays),
     vatRate: seller.vat.registered ? String(seller.vat.ratePercent) : "",
     vatRegistered: seller.vat.registered,
   };
@@ -60,11 +73,14 @@ function sellerFormValues(seller: Seller | null): SellerFormValues {
 
 const problemFields = {
   ADDRESS_MISSING: { field: "address", message: m.admin_settings_problem_address },
+  BANKGIRO_INVALID: { field: "bankgiro", message: m.admin_settings_problem_bankgiro },
   NAME_MISSING: { field: "name", message: m.admin_settings_problem_name },
   ORGANISATION_NUMBER_INVALID: {
     field: "organisationNumber",
     message: m.admin_settings_problem_organisation_number,
   },
+  PAYMENT_TERMS_INVALID: { field: "termsDays", message: m.admin_settings_problem_terms },
+  SWISH_INVALID: { field: "swish", message: m.admin_settings_problem_swish },
   VAT_RATE_INVALID: { field: "vatRate", message: m.admin_settings_problem_vat_rate },
 } as const satisfies Record<
   SellerProblem,
@@ -78,6 +94,12 @@ function sellerFrom(values: SellerFormValues): Seller {
     approvedForFSkatt: values.approvedForFSkatt,
     name: values.name,
     organisationNumber: values.organisationNumber,
+    payment: {
+      bankgiro: values.bankgiro,
+      swish: values.swish,
+      // Empty or not a number is `NaN`, which the check refuses.
+      termsDays: values.termsDays.trim() === "" ? Number.NaN : Number(values.termsDays.trim()),
+    },
     vat: values.vatRegistered
       ? { ratePercent: Number(values.vatRate.trim().replace(",", ".")), registered: true }
       : { registered: false },
@@ -165,6 +187,73 @@ function VatRateField(props: { control: SellerFormControl }) {
   );
 }
 
+/** One line of the payment details: a label, the input, a hint and what is wrong with it. */
+function PaymentField(props: {
+  control: SellerFormControl;
+  hint: string;
+  inputMode: "decimal" | "numeric" | "tel";
+  label: string;
+  name: "bankgiro" | "swish" | "termsDays";
+  placeholder: string;
+}) {
+  return (
+    <FormField
+      control={props.control}
+      name={props.name}
+      render={(field) => (
+        <FormItem>
+          <FormLabel>{props.label}</FormLabel>
+          <FormControl>
+            <Input
+              autoComplete="off"
+              className="h-11 max-w-60 text-base md:text-base"
+              inputMode={props.inputMode}
+              placeholder={props.placeholder}
+              {...field.field}
+            />
+          </FormControl>
+          <FormDescription>{props.hint}</FormDescription>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/** Where participants pay, and how soon: what the confirmation email and the booking's page say. */
+function PaymentFields(props: { control: SellerFormControl }) {
+  return (
+    <div className="space-y-5" data-payment-settings="">
+      <h2 className="font-display text-2xl uppercase">{m.admin_settings_payment()}</h2>
+      <p className="text-muted-foreground">{m.admin_settings_payment_intro()}</p>
+      <PaymentField
+        control={props.control}
+        hint={m.admin_settings_bankgiro_hint()}
+        inputMode="numeric"
+        label={m.admin_settings_bankgiro()}
+        name="bankgiro"
+        placeholder={m.admin_settings_bankgiro_placeholder()}
+      />
+      <PaymentField
+        control={props.control}
+        hint={m.admin_settings_swish_hint()}
+        inputMode="tel"
+        label={m.admin_settings_swish()}
+        name="swish"
+        placeholder={m.admin_settings_swish_placeholder()}
+      />
+      <PaymentField
+        control={props.control}
+        hint={m.admin_settings_terms_hint()}
+        inputMode="numeric"
+        label={m.admin_settings_terms()}
+        name="termsDays"
+        placeholder={String(DEFAULT_PAYMENT_TERMS_DAYS)}
+      />
+    </div>
+  );
+}
+
 function SaveProblem(props: { control: SellerFormControl }) {
   const formState = useFormState({ control: props.control });
   const message = formState.errors.root?.message;
@@ -183,7 +272,8 @@ function SaveProblem(props: { control: SellerFormControl }) {
 
 /**
  * The seller details every receipt prints: name, organisation number,
- * address, F-skatt and VAT. Until they are saved no booking can be marked
+ * address, F-skatt and VAT; and where participants pay (bankgiro, Swish)
+ * and how soon, which the confirmation email and the booking's page say. Until they are saved no booking can be marked
  * paid, which the page says first. Checked with the backend's own
  * `checkSeller`; what `settings.saveSeller` still refuses lands on the
  * input it is about.
@@ -326,6 +416,7 @@ export function SettingsView(props: {
             name="vatRegistered"
           />
           <VatRateField control={control} />
+          <PaymentFields control={control} />
           <SaveProblem control={control} />
           <SubmitButton className="h-12 px-8 text-base" size="lg">
             {m.admin_settings_save()}
