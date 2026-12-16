@@ -343,3 +343,8 @@ deploy too, so a fresh preview shows today's data. To reset by hand:
 npx convex run demoReset:resetStudio '{"studioId": "<id>", "force": true}'   # one studio, even if in use
 npx convex run demoReset:resetAll '{"force": false}'                           # every demo studio
 ```
+
+Against a preview, add `--preview-name <branch>` and run it with the
+Vercel project's preview `CONVEX_DEPLOY_KEY`. Without the key, a push that
+touches Marvetta redeploys the preview, and its seed resets every demo
+studio a visitor hasn't used in the last hour.
