@@ -1,12 +1,15 @@
-# Keeps `preview/marvetta` one empty commit ahead of `main`, so Marvetta has
+# Keeps `preview/marvetta` one commit ahead of `main`, so Marvetta has
 # a Vercel preview at a URL that never changes and always runs what is on
 # `main`, ungated and with the seeded test coaches:
 # https://marvetta-git-preview-marvetta-alex-katts-projects.vercel.app
 #
 # A draft PR from that branch ("Marvetta live preview — do not merge") holds
-# the links and logins. The empty commit is what lets that PR exist. Pushes
-# made with GITHUB_TOKEN don't start other workflows, so the PR's CI doesn't
-# re-run on every sync; Vercel's Git integration still deploys each push.
+# the links and logins. The extra commit only writes `main`'s SHA to
+# `projects/marvetta/web/.live-preview`: it lets that PR exist, and it is a
+# change inside the project, so Vercel doesn't skip the deploy as "not
+# affected" (it did with an empty commit). Pushes made with GITHUB_TOKEN
+# don't start other workflows, so the PR's CI doesn't re-run on every sync;
+# Vercel's Git integration still deploys each push.
 # Its Convex preview backend (`--preview-name preview/marvetta`) keeps its
 # data between deploys, and every deploy re-runs the seeds.
 
@@ -38,11 +41,14 @@ jobs:
         with:
           ref: main
 
-      - name: Reset preview/marvetta to main plus one empty commit
+      - name: Reset preview/marvetta to main plus one marker commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          main_sha="$(git rev-parse HEAD)"
           git switch --create preview/marvetta
-          git commit --allow-empty --message "Marvetta live preview of main $(git rev-parse --short HEAD)" \
+          echo "$main_sha" > projects/marvetta/web/.live-preview
+          git add projects/marvetta/web/.live-preview
+          git commit --message "Marvetta live preview of main ${main_sha:0:8}" \
             --message "Kept in sync by .github/workflows/marvetta-live-preview.yml. Do not merge."
           git push --force origin preview/marvetta

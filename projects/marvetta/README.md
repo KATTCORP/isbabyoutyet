@@ -91,10 +91,10 @@ the sitemap lists only `/`.
 always runs what is on `main`, without the launch gate and with the test
 accounts below: the place to look at everything. The
 [`marvetta-live-preview`](../../.github/workflows/marvetta-live-preview.yml)
-workflow resets the `preview/marvetta` branch to `main` plus one empty commit
+workflow resets the `preview/marvetta` branch to `main` plus one commit
+(which writes `main`'s SHA to `web/.live-preview`, so Vercel sees a change)
 on every push to `main` that touches `projects/marvetta/`, and Vercel deploys
-it. A draft PR from that branch
-holds the links; never merge it. Run the workflow by hand
+it. A draft PR from that branch holds the links; never merge it. Run the workflow by hand
 (`gh workflow run marvetta-live-preview`) to redeploy without a Marvetta
 change, for example after a shared package changed.
 
