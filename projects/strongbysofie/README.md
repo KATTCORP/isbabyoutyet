@@ -1,8 +1,10 @@
 # Strong by Sofie
 
-Sofie's muay thai-based mammaträning and tjejträning in Malmö: one page
-that presents her training. For now you book by emailing her or writing to
-her on Instagram; the page only informs. Live at
+Sofie's muay thai-based mammaträning and tjejträning in Malmö. The home page
+presents her training and, once she has opened a course for booking, lists
+the courses with the places left; each course is booked through a form at
+`/book/<slug>`. Nothing is paid online: she invoices by hand and marks
+bookings paid at `/admin`, which sends the receipt. Live at
 [strongbysofie.se](https://strongbysofie.se)
 ([`backend/src/site.ts`](backend/src/site.ts) names that address; the old
 `strongbysofie.katt.dev` redirects to it). A light, single-coach cousin of
@@ -11,7 +13,7 @@ her on Instagram; the page only informs. Live at
 | Path | Package | Role |
 | --- | --- | --- |
 | [`web/`](web/README.md) | `@strongbysofie/web` | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy |
-| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses (the home page doesn't read them yet; the design proposals do), bookings without online payment, receipts; deploy scripts |
+| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses, bookings without online payment, receipts; deploy scripts |
 
 From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
@@ -27,6 +29,11 @@ gets `VITE_HAS_DEMO_LOGIN=false`, so the form starts empty.
 
 `pnpm --filter @strongbysofie/backend seed` re-seeds (idempotent: it also
 makes the account an admin again). `pnpm reset-dev` wipes the local backend.
+Where the demo login exists (local and previews, never production), the
+booking form, the new-course form and the seller settings also have a
+"🧪 Fyll i testdata" button that fills them in with made-up values, without
+sending anything.
+
 The same backends get [demo data](backend/README.md#demo-data): courses with
 a limited number of spots, made-up bookings in every state and seller
 details, so receipts can be issued straight away.
@@ -65,7 +72,10 @@ details, so receipts can be issued straight away.
   [Personal data](backend/README.md#personal-data).
 - **Admin:** an account whose `userProfiles.isAdmin` is set by hand (see
   [the backend README](backend/README.md#admins)). Admins sign in at
-  `/auth/login` and manage courses at `/admin`.
+  `/auth/login` and run everything at `/admin`: courses, bookings, customers
+  and the seller details.
+- **Customer:** everyone who booked with one email address. Not stored:
+  the admin reads customers off the bookings.
 
 ## Photos
 

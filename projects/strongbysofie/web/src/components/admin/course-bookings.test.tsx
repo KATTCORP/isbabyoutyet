@@ -1,0 +1,332 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, within } from "@testing-library/react";
+import { ConvexError } from "convex/values";
+import { expect, test, vi } from "vitest";
+import { toast } from "sonner";
+
+import type { BookingActions } from "@/components/admin/booking-actions";
+import { CourseBookingsView } from "@/components/admin/course-bookings-view";
+import type { BookingsCourse } from "@/components/admin/course-bookings-view";
+import type { AdminBooking } from "@/lib/admin-bookings";
+import type { BookingAdminErrorCode } from "@/lib/admin-errors";
+import type { TextFile } from "@/lib/download-file";
+import { m } from "@/paraglide/messages";
+import { adminBooking, bookingId } from "@/test/adminFixtures";
+import { renderWithRouter } from "@/test/renderWithRouter";
+
+const COURSE: BookingsCourse = {
+  _id: "course-mamma",
+  sessions: [
+    { endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 },
+    { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
+  ],
+  slug: "mammatraning-var-2027",
+  startDate: "2027-01-19",
+  title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+  weeks: 6,
+};
+
+const ANNA = adminBooking({});
+const BEA_PAID = adminBooking({
+  details: {
+    babyAge: null,
+    experience: "new",
+    instagramHandle: null,
+    joinGroupChat: false,
+    note: "",
+  },
+  id: bookingId("booking-bea"),
+  paidOn: "2027-01-14",
+  participant: {
+    ...ANNA.participant,
+    email: "bea@example.com",
+    name: "Bea Berg",
+    personalNumber: null,
+  },
+  paymentMethod: "swish",
+  receiptNumber: "SBS-2027-0001",
+  reference: "SBSBEAB2222",
+  sessionIds: ["thu"],
+  status: "paid",
+});
+const CIA_CANCELLED = adminBooking({
+  id: bookingId("booking-cia"),
+  participant: { ...ANNA.participant, name: "Cia Ceder" },
+  reference: "SBSCIAC2222",
+  status: "cancelled",
+});
+
+type MarkPaid = BookingActions["onMarkPaid"];
+type Cancel = BookingActions["onCancel"];
+
+async function renderBookings(opts: {
+  bookings: ReadonlyArray<AdminBooking>;
+  onCancel: Cancel;
+  onMarkPaid: MarkPaid;
+}) {
+  const onDownload = vi.fn<(file: TextFile) => void>();
+  const view = await renderWithRouter(
+    <CourseBookingsView
+      actions={{ onCancel: opts.onCancel, onMarkPaid: opts.onMarkPaid, today: "2027-01-15" }}
+      bookings={opts.bookings}
+      course={COURSE}
+      locale="sv"
+      onDownload={onDownload}
+    />,
+  );
+  return Object.assign(view, { onDownload });
+}
+
+function paying() {
+  return vi
+    .fn<MarkPaid>()
+    .mockResolvedValue({ alreadyPaid: false, receiptNumber: "SBS-2027-0002" });
+}
+
+function refusing(code: BookingAdminErrorCode) {
+  return new ConvexError({ code });
+}
+
+function cancelling() {
+  return vi.fn<Cancel>().mockResolvedValue(undefined);
+}
+
+function card(reference: string) {
+  const found = document.querySelector<HTMLElement>(`[data-booking="${reference}"]`);
+  if (!found) {
+    throw new Error(`expected the booking ${reference}`);
+  }
+  return within(found);
+}
+
+test("a booking shows everything Sofie needs, and can be linked to by its reference", async () => {
+  using _view = await renderBookings({
+    bookings: [ANNA, BEA_PAID],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+
+  const anna = document.querySelector<HTMLElement>("#SBSANNA2222")?.textContent ?? "";
+  for (const expected of [
+    "Anna Andersson",
+    m.admin_booking_status_booked(),
+    "anna@example.com",
+    "070-174 06 05",
+    "18900101-9802",
+    "Exempelgatan 1",
+    "211 34 Malmö",
+    "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
+    "SBSANNA2222",
+    m.book_experience_some(),
+    "4 månader",
+    "@anna.tranar",
+    m.admin_bookings_group_chat_yes(),
+    "Lite ont i axeln",
+  ]) {
+    expect(anna).toContain(expected);
+  }
+  const bea = document.querySelector<HTMLElement>("#SBSBEAB2222")?.textContent ?? "";
+  for (const expected of [
+    m.admin_booking_status_paid(),
+    "SBS-2027-0001",
+    "14 januari 2027",
+    m.admin_payment_swish(),
+    m.admin_bookings_personal_number_unreadable(),
+    m.admin_bookings_group_chat_no(),
+    "Torsdagar 10:00–11:00",
+  ]) {
+    expect(bea).toContain(expected);
+  }
+  expect(
+    screen.getByText(m.admin_bookings_counts({ booked: 1, cancelled: 0, paid: 1 })),
+  ).toBeTruthy();
+});
+
+test("marking as paid sends the booking, today's date and bankgiro unless changed, and says the receipt number", async () => {
+  const onMarkPaid = paying();
+  using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
+  using _view = await renderBookings({ bookings: [ANNA], onCancel: cancelling(), onMarkPaid });
+
+  const anna = card("SBSANNA2222");
+  expect(anna.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on()).value).toBe("2027-01-15");
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledOnce();
+  });
+  expect(onMarkPaid.mock.calls[0]?.[0]).toStrictEqual({
+    bookingId: ANNA.id,
+    method: "bankgiro",
+    paidOn: "2027-01-15",
+  } satisfies Parameters<MarkPaid>[0]);
+  await vi.waitFor(() => {
+    expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "SBS-2027-0002" }));
+  });
+
+  fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2027-01-13" },
+  });
+  fireEvent.change(anna.getByLabelText(m.admin_booking_method()), { target: { value: "swish" } });
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledTimes(2);
+  });
+  expect(onMarkPaid.mock.calls[1]?.[0]).toMatchObject({ method: "swish", paidOn: "2027-01-13" });
+});
+
+test("a payment can't be dated in the future, and nothing is sent", async () => {
+  const onMarkPaid = paying();
+  using _view = await renderBookings({ bookings: [ANNA], onCancel: cancelling(), onMarkPaid });
+
+  const anna = card("SBSANNA2222");
+  fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2027-01-16" },
+  });
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+
+  expect(await anna.findByText(m.admin_booking_error_paid_on())).toBeTruthy();
+  expect(onMarkPaid).not.toHaveBeenCalled();
+});
+
+test("missing seller details stop the receipt, say so and link to the settings", async () => {
+  using _view = await renderBookings({
+    bookings: [ANNA],
+    onCancel: cancelling(),
+    onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("SELLER_MISSING")),
+  });
+
+  const anna = card("SBSANNA2222");
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+
+  const alert = await anna.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe("SELLER_MISSING");
+  expect(alert.textContent).toContain(m.admin_booking_error_seller_missing());
+  expect(
+    within(alert)
+      .getByRole("link", { name: m.admin_booking_error_seller_link() })
+      .getAttribute("href"),
+  ).toBe("/admin/settings");
+});
+
+test.each([
+  ["BOOKING_CANCELLED", m.admin_booking_error_cancelled],
+  ["BOOKING_NOT_FOUND", m.admin_booking_error_not_found],
+] as const)("marking as paid says why when the answer is %s", async (code, message) => {
+  using _view = await renderBookings({
+    bookings: [ANNA],
+    onCancel: cancelling(),
+    onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing(code)),
+  });
+
+  const anna = card("SBSANNA2222");
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+
+  const alert = await anna.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe(code);
+  expect(alert.textContent).toBe(message());
+});
+
+test("a date the backend refuses lands on the date, and any other failure says to try again", async () => {
+  {
+    using _view = await renderBookings({
+      bookings: [ANNA],
+      onCancel: cancelling(),
+      onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("PAID_ON_INVALID")),
+    });
+    const anna = card("SBSANNA2222");
+    fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+    await vi.waitFor(() => {
+      expect(anna.getByLabelText(m.admin_booking_paid_on()).getAttribute("aria-invalid")).toBe(
+        "true",
+      );
+    });
+    expect(anna.queryByRole("alert")).toBeNull();
+  }
+  using _view = await renderBookings({
+    bookings: [ANNA],
+    onCancel: cancelling(),
+    onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(new Error("socket closed")),
+  });
+  const anna = card("SBSANNA2222");
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect((await anna.findByRole("alert")).textContent).toBe(m.admin_booking_error_unknown());
+});
+
+test("cancelling asks first, then cancels that booking", async () => {
+  const onCancel = cancelling();
+  using _view = await renderBookings({ bookings: [ANNA], onCancel, onMarkPaid: paying() });
+
+  fireEvent.click(card("SBSANNA2222").getByRole("button", { name: m.admin_booking_cancel() }));
+  expect(
+    await screen.findByText(m.admin_booking_cancel_title({ name: "Anna Andersson" })),
+  ).toBeTruthy();
+  expect(onCancel).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_cancel_confirm() }));
+  await vi.waitFor(() => {
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(ANNA.id);
+  });
+});
+
+test("a booking paid in the meantime can't be cancelled, and the question says why", async () => {
+  using _view = await renderBookings({
+    bookings: [ANNA],
+    onCancel: vi.fn<Cancel>().mockRejectedValue(refusing("BOOKING_PAID")),
+    onMarkPaid: paying(),
+  });
+
+  fireEvent.click(card("SBSANNA2222").getByRole("button", { name: m.admin_booking_cancel() }));
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_cancel_confirm() }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe("BOOKING_PAID");
+  expect(alert.textContent).toBe(m.admin_booking_error_paid());
+});
+
+test("a paid booking offers neither action and says why it can't be cancelled; a cancelled one offers none", async () => {
+  using _view = await renderBookings({
+    bookings: [BEA_PAID, CIA_CANCELLED],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+
+  expect(screen.queryByRole("button", { name: m.admin_booking_cancel() })).toBeNull();
+  expect(screen.queryByRole("button", { name: m.admin_booking_mark_paid_submit() })).toBeNull();
+  expect(card("SBSBEAB2222").getByText(m.admin_booking_paid_no_cancel())).toBeTruthy();
+  expect(card("SBSCIAC2222").queryByText(m.admin_booking_paid_no_cancel())).toBeNull();
+});
+
+test("the list downloads as a CSV file named after the course, one row per booking", async () => {
+  const view = await renderBookings({
+    bookings: [ANNA, BEA_PAID],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  using _view = view;
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
+
+  const file = view.onDownload.mock.calls[0]?.[0];
+  expect(file?.filename).toBe("bokningar-mammatraning-var-2027.csv");
+  expect(file?.mimeType).toBe("text/csv;charset=utf-8");
+  const [, anna, bea, end] = (file?.text ?? "").slice(1).split("\r\n");
+  expect(anna).toContain(
+    "Anna Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;070-174 06 05;",
+  );
+  expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;SBSANNA2222");
+  expect(bea).toContain("SBS-2027-0001;2027-01-14;Mammaträning vår");
+  expect(end).toBe("");
+});
+
+test("a course nobody has booked says so, and leads to its booking page", async () => {
+  using _view = await renderBookings({
+    bookings: [],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+
+  expect(document.querySelector("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: m.admin_bookings_download_csv() })).toBeNull();
+  expect(
+    screen.getByRole("link", { name: m.admin_bookings_open_form() }).getAttribute("href"),
+  ).toBe("/book/mammatraning-var-2027");
+});

@@ -1,14 +1,13 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { NoirPrices } from "@/components/designs/noir/noir-course-card";
 import { MapsLink } from "@/components/designs/noir/noir-ui";
 import {
   courseKindLabel,
   courseStartDate,
   isSingleClass,
   localized,
-  priceLabel,
   sessionDayLabel,
-  sessionsPerWeekLabel,
 } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -54,16 +53,7 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
         </dd>
         <dt>{m.course_price_label()}</dt>
         <dd>
-          <ul>
-            {course.prices.map((price) => (
-              <li className="flex items-baseline justify-between gap-4" key={price.sessionsPerWeek}>
-                <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
-                <span className="font-semibold tabular-nums">
-                  {priceLabel(price.amountSek, props.locale)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <NoirPrices course={course} locale={props.locale} />
         </dd>
       </dl>
     </section>

@@ -3,89 +3,365 @@ import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { CourseFormView, courseFormValues } from "@/components/admin/course-form";
-import type { CourseInput } from "@/components/admin/course-form";
+import { CourseFormView } from "@/components/admin/course-form";
+import { blankCourseFormValues, courseFormValues } from "@/lib/course-form";
+import type { CourseFormValues, CourseInput } from "@/lib/course-form";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
+
+type Save = (course: CourseInput) => Promise<void>;
 
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
-function onSaveSpy() {
-  return vi.fn<(course: CourseInput) => Promise<void>>().mockResolvedValue(undefined);
+function valueOf(label: string) {
+  return screen.getByLabelText<HTMLInputElement>(label).value;
 }
 
-const SPRING = PLACEHOLDER_COURSES[0];
-
-test("editing a course saves every field back in the shape Convex takes", async () => {
-  if (!SPRING) {
-    throw new Error("expected a placeholder course");
-  }
-  const onSave = onSaveSpy();
-  using _view = await renderWithRouter(
+async function renderForm(opts: {
+  bookingCount: number;
+  defaultValues: CourseFormValues;
+  onSave: Save;
+  testData: boolean;
+}) {
+  return await renderWithRouter(
     <CourseFormView
-      defaultValues={courseFormValues({ ...SPRING, status: SPRING.status })}
-      onSave={onSave}
+      bookingCount={opts.bookingCount}
+      defaultValues={opts.defaultValues}
+      locale="sv"
+      onSave={opts.onSave}
       submitLabel={m.admin_save_course()}
+      testData={opts.testData}
     />,
   );
+}
 
-  fill(m.admin_course_title_sv(), "Mammaträning våren 2027");
-  fireEvent.change(screen.getByLabelText(m.admin_course_status()), { target: { value: "full" } });
-  fireEvent.click(screen.getByRole("button", { name: m.admin_save_course() }));
+function saving() {
+  return vi.fn<Save>().mockResolvedValue(undefined);
+}
+
+function save() {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(m.admin_save_course()) }));
+}
+
+function preview() {
+  return document.querySelector("[data-course-preview]")?.textContent ?? "";
+}
+
+/** The spring mammaträning: Tuesdays and Thursdays from Tuesday 19 January 2027. */
+const SPRING = PLACEHOLDER_COURSES[0];
+if (!SPRING) {
+  throw new Error("expected a placeholder course");
+}
+
+test("editing a course saves every field in the shape Convex takes, without an address", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues(SPRING),
+    onSave,
+    testData: false,
+  });
+
+  // The address is never asked for: the backend makes it and keeps it.
+  expect(screen.queryByLabelText(/slug/i)).toBeNull();
+  fill(m.admin_course_title(), "Mammaträning våren 2027");
+  fireEvent.click(screen.getByLabelText(new RegExp(`^${m.admin_status_full()}`)));
+  fill(m.admin_course_spots(), "10");
+  save();
 
   await vi.waitFor(() => {
     expect(onSave).toHaveBeenCalledOnce();
   });
-  const { id: _id, ...fields } = SPRING;
+  const { id: _id, slug: _slug, ...fields } = SPRING;
   expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
     ...fields,
-    // The places left on each day are counted by the backend, never saved.
     sessions: SPRING.sessions.map(({ spotsLeft: _spotsLeft, ...session }) => session),
+    spotsPerSession: 10,
     status: "full",
     title: { en: SPRING.title.en, sv: "Mammaträning våren 2027" },
   });
 });
 
-test("a new course starts as a draft and needs its texts, slug and date", async () => {
-  const onSave = onSaveSpy();
-  using _view = await renderWithRouter(
-    <CourseFormView
-      defaultValues={courseFormValues(null)}
-      onSave={onSave}
-      submitLabel={m.admin_create_course()}
-    />,
-  );
+test("a new course needs only Swedish: a name, a description, a date and a price", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave,
+    testData: false,
+  });
 
-  expect(screen.getByLabelText<HTMLSelectElement>(m.admin_course_status()).value).toBe("draft");
-  fireEvent.click(screen.getByRole("button", { name: m.admin_create_course() }));
-
-  expect((await screen.findAllByText(m.admin_validation_required())).length).toBeGreaterThan(0);
-  expect(screen.getByText(m.admin_problem_slug_invalid())).toBeTruthy();
+  save();
+  expect((await screen.findAllByText(m.admin_validation_required())).length).toBe(2);
   expect(screen.getByText(m.admin_problem_start_date_invalid())).toBeTruthy();
+  expect(screen.getByText(m.admin_validation_price_missing())).toBeTruthy();
+  // The first problem gets the focus, and nothing typed is lost.
+  expect(document.activeElement).toBe(screen.getByLabelText(m.admin_course_title()));
   expect(onSave).not.toHaveBeenCalled();
+
+  fill(m.admin_course_title(), "Mammaträning vår");
+  fill(m.admin_course_summary(), "Sex veckor.");
+  fill(m.admin_course_start_date(), "2027-01-19");
+  fill(m.admin_course_price_one_day(), "960");
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+  expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+    prices: [{ amountSek: 960, sessionsPerWeek: 1 }],
+    spotsPerSession: null,
+    status: "draft",
+    summary: { en: "Sex veckor.", sv: "Sex veckor." },
+    title: { en: "Mammaträning vår", sv: "Mammaträning vår" },
+    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    weeks: 6,
+  });
 });
 
-test("session rows can be added and need HH:MM times with the end after the start", async () => {
-  using _view = await renderWithRouter(
-    <CourseFormView
-      defaultValues={courseFormValues(null)}
-      onSave={onSaveSpy()}
-      submitLabel={m.admin_create_course()}
-    />,
+test("picking a start date sets the weekday of a course with one class day", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave,
+    testData: false,
+  });
+
+  expect(valueOf(m.admin_course_weekday())).toBe("2");
+  // Sunday 17 January 2027.
+  fill(m.admin_course_start_date(), "2027-01-17");
+  expect(valueOf(m.admin_course_weekday())).toBe("7");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("a start date that isn't a class day is said plainly, with the fix one press away", async () => {
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave: saving(),
+    testData: false,
+  });
+
+  fill(m.admin_course_start_date(), "2027-01-19");
+  // The class is moved to Thursdays, while the course still starts on a Tuesday.
+  fireEvent.change(screen.getByLabelText(m.admin_course_weekday()), { target: { value: "4" } });
+  expect(screen.getByRole("status").textContent).toContain(
+    m.admin_course_start_day_mismatch({ days: "torsdagar", weekday: "tisdag" }),
   );
 
-  expect(screen.getAllByLabelText(m.admin_course_weekday())).toHaveLength(1);
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: m.admin_course_start_day_move({ date: "21 januari 2027" }),
+    }),
+  );
+  expect(valueOf(m.admin_course_start_date())).toBe("2027-01-21");
+  expect(screen.queryByRole("status")).toBeNull();
+
+  // The other way round: keep the date, hold the class on that day.
+  fill(m.admin_course_start_date(), "2027-01-19");
+  fireEvent.change(screen.getByLabelText(m.admin_course_weekday()), { target: { value: "4" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: m.admin_course_start_day_switch({ days: "tisdagar" }) }),
+  );
+  expect(valueOf(m.admin_course_weekday())).toBe("2");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("with several class days the start must be one of them, and saving says so too", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues(SPRING),
+    onSave,
+    testData: false,
+  });
+
+  // Wednesday 20 January 2027; the course meets on Tuesdays and Thursdays.
+  fill(m.admin_course_start_date(), "2027-01-20");
+  expect(screen.getByRole("status").textContent).toContain("tisdagar och torsdagar");
+  expect(
+    screen.queryByRole("button", { name: m.admin_course_start_day_switch({ days: "onsdagar" }) }),
+  ).toBeNull();
+  save();
+  expect(await screen.findByText(m.admin_validation_start_day())).toBeTruthy();
+  expect(onSave).not.toHaveBeenCalled();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: m.admin_course_start_day_move({ date: "21 januari 2027" }),
+    }),
+  );
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+});
+
+test("the end time follows the start time, and class days ask for a price per number of days a week", async () => {
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave: saving(),
+    testData: false,
+  });
+
+  fill(m.admin_course_start_time(), "18:00");
+  expect(valueOf(m.admin_course_end_time())).toBe("19:00");
+
+  expect(screen.queryByLabelText(m.admin_course_price_days({ count: 2 }))).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: m.admin_course_add_session() }));
   expect(screen.getAllByLabelText(m.admin_course_weekday())).toHaveLength(2);
+  // The new day is one the course doesn't have yet.
+  expect(
+    screen
+      .getAllByLabelText<HTMLSelectElement>(m.admin_course_weekday())
+      .map((select) => select.value),
+  ).toEqual(["2", "1"]);
+  expect(screen.getByLabelText(m.admin_course_price_days({ count: 2 }))).toBeTruthy();
 
-  const [firstEnd] = screen.getAllByLabelText(m.admin_course_end_time());
-  if (!firstEnd) {
-    throw new Error("expected a session row");
+  fireEvent.click(screen.getAllByRole("button", { name: m.admin_course_remove_session() })[1]!);
+  expect(screen.queryByLabelText(m.admin_course_price_days({ count: 2 }))).toBeNull();
+  expect(screen.queryByRole("button", { name: m.admin_course_remove_session() })).toBeNull();
+});
+
+test("a single class asks for a date, a time and one price, and is saved as one week on that day", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("single"),
+    onSave,
+    testData: false,
+  });
+
+  expect(screen.queryByLabelText(m.admin_course_weeks())).toBeNull();
+  expect(screen.queryByLabelText(m.admin_course_weekday())).toBeNull();
+  expect(screen.queryByRole("button", { name: m.admin_course_add_session() })).toBeNull();
+  fill(m.admin_course_title(), "Mellandagspass");
+  fill(m.admin_course_summary(), "En svettig timme.");
+  // Tuesday 29 December 2026.
+  fill(m.admin_course_date(), "2026-12-29");
+  fill(m.admin_course_start_time(), "18:00");
+  fill(m.admin_course_end_time(), "19:15");
+  fill(m.admin_course_price_single(), "150");
+  expect(preview()).toContain("Tisdag 29 december 18:00–19:15");
+  save();
+
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+  expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+    prices: [{ amountSek: 150, sessionsPerWeek: 1 }],
+    sessions: [{ endTime: "19:15", startTime: "18:00", weekday: 2 }],
+    startDate: "2026-12-29",
+    weeks: 1,
+  });
+
+  // Switching to a round brings the weeks and the class days back.
+  fireEvent.click(screen.getByLabelText(new RegExp(`^${m.admin_course_format_round()}`)));
+  expect(screen.getByLabelText(m.admin_course_weeks())).toBeTruthy();
+});
+
+test("the preview shows the course as visitors will see it, as it is typed", async () => {
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave: saving(),
+    testData: false,
+  });
+
+  expect(preview()).toBe(m.admin_course_preview_empty());
+  fill(m.admin_course_title(), "Mammaträning vår");
+  fill(m.admin_course_start_date(), "2027-01-19");
+  fill(m.admin_course_spots(), "8");
+  fill(m.admin_course_price_one_day(), "960");
+  for (const expected of [
+    "Mammaträning vår",
+    "Tisdagar 10:00–11:00",
+    m.course_spots_left({ left: 8, total: 8 }),
+    "19 januari 2027",
+  ]) {
+    expect(preview()).toContain(expected);
   }
-  fireEvent.change(firstEnd, { target: { value: "9:00" } });
-  fireEvent.click(screen.getByRole("button", { name: m.admin_create_course() }));
+  // Nothing in the preview leads anywhere.
+  expect(document.querySelector("[data-course-preview] a")).toBeNull();
+});
 
-  expect(await screen.findByText(m.admin_validation_time())).toBeTruthy();
+test("English is optional and tucked away, open when the course already has some", async () => {
+  {
+    using _view = await renderForm({
+      bookingCount: 0,
+      defaultValues: blankCourseFormValues("round"),
+      onSave: saving(),
+      testData: false,
+    });
+    expect(screen.getByText(m.admin_course_english()).closest("details")?.open).toBe(false);
+  }
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues(SPRING),
+    onSave: saving(),
+    testData: false,
+  });
+  expect(screen.getByText(m.admin_course_english()).closest("details")?.open).toBe(true);
+  expect(valueOf(m.admin_course_title_en())).toBe(SPRING.title.en);
+  expect(valueOf(m.admin_course_note_en_day({ days: "tisdagar" }))).toBe("Mums only");
+});
+
+test("a course with bookings warns before its days or price are changed", async () => {
+  using _view = await renderForm({
+    bookingCount: 3,
+    defaultValues: courseFormValues(SPRING),
+    onSave: saving(),
+    testData: false,
+  });
+
+  expect(screen.getByRole("note").textContent).toBe(m.admin_course_has_bookings({ count: 3 }));
+});
+
+test("what the backend refuses shows above the button, and what was typed stays", async () => {
+  const onSave = vi.fn<Save>().mockRejectedValue(new Error("Adressen används redan."));
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues(SPRING),
+    onSave,
+    testData: false,
+  });
+
+  fill(m.admin_course_title(), "Ett nytt namn");
+  save();
+
+  expect((await screen.findByRole("alert")).textContent).toBe("Adressen används redan.");
+  expect(valueOf(m.admin_course_title())).toBe("Ett nytt namn");
+});
+
+test("the test data button fills in a course that can be saved, without saving it, only where offered", async () => {
+  const onSave = saving();
+  {
+    using _view = await renderForm({
+      bookingCount: 0,
+      defaultValues: blankCourseFormValues("round"),
+      onSave,
+      testData: false,
+    });
+    expect(screen.queryByRole("button", { name: m.test_data_fill() })).toBeNull();
+  }
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave,
+    testData: true,
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.test_data_fill() }));
+  await vi.waitFor(() => {
+    expect(valueOf(m.admin_course_title())).toBe("Testkurs mammaträning");
+  });
+  expect(onSave).not.toHaveBeenCalled();
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+  expect(onSave.mock.calls[0]?.[0].sessions.map((session) => session.weekday)).toEqual([2, 4]);
 });

@@ -11,11 +11,18 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 
 ## Layout
 
-- One public page, `/` ([`src/routes/index.tsx`](src/routes/index.tsx),
+- The home page, `/` ([`src/routes/index.tsx`](src/routes/index.tsx),
   [`HomeView`](src/components/home/home-view.tsx)), in the Noir design. It
-  reads nothing from the backend and doesn't list courses, days or prices
-  yet: it says what the training is and who Sofie is, and booking is an
-  email or an Instagram message to her.
+  loads the public courses. With a course that is `open` or `full` it lists
+  the bookable ones in its first screen (each row a jump to the course's
+  card), shows every open or full course once with the places left on each
+  day, and has **one "Boka" per course**, which leads to the booking form.
+  With none (production's state until Sofie opens a course) it is the page
+  that says what the training is and that booking is an email or an
+  Instagram message to her.
+- The booking form, `/book/$slug` ([`src/routes/book/$slug.tsx`](src/routes/book/$slug.tsx),
+  [`BookingPageView`](src/components/booking/booking-page-view.tsx)). See
+  [Booking](#booking).
 - **Search and sharing** for the home page are in
   [`src/lib/seo.ts`](src/lib/seo.ts): title and description per language,
   a canonical link, Open Graph and Twitter tags with the share image
@@ -32,9 +39,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   Condensed, Mr Dafoe) are self-hosted `@fontsource` packages.
 - The design proposals Sofie chose from stay under `/designs` for
   reference (`src/lib/designs.ts`); nothing public links to them and they
-  ask search engines to leave them out (`noindex`). They list
-  courses from Convex, and `/designs/noir` is the home page's design with
-  those courses. Copy is in
+  ask search engines to leave them out (`noindex`). Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.
 - **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
@@ -65,8 +70,8 @@ password reset.
   [the project README](../README.md#demo-login)).
 - `/admin` ([`src/routes/admin/route.tsx`](src/routes/admin/route.tsx)) is
   guarded in its loader: signed out → `/auth/login?redirect=…`; signed in
-  without `isAdmin` → a friendly "not an admin" page. Admins list, create,
-  edit and delete courses. How someone becomes an admin is in
+  without `isAdmin` → a friendly "not an admin" page. See [Admin](#admin).
+  How someone becomes an admin is in
   [the backend README](../backend/README.md#admins).
 - Admin forms use `useZodForm` / `Form` / `FormGuardProvider` from
   [`src/components/Form.tsx`](src/components/Form.tsx) (react-hook-form +
@@ -76,6 +81,80 @@ password reset.
   route asks for `private` / `no-store` (`/admin`). Public pages are fresh
   for a minute, then refreshed in the background, since courses change
   without a deploy.
+
+### Booking
+
+`/book/$slug` reads `courses.getPublicBySlug` (`src/lib/bookings.ts`), live
+in the browser, so the places left count down while the form is open. A
+draft or unknown slug is not found; a course that is full (or whose every
+day is) or over says so, with how to reach Sofie, instead of the form. The
+page is `noindex`.
+
+- **One set of rules.** The form checks itself with the backend's own
+  `checkBooking`, then calls `bookings.start`. Every `BookingProblem`,
+  whoever found it, is placed by
+  [`src/lib/booking-errors.ts`](src/lib/booking-errors.ts): on its field,
+  or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
+  `BUSY`). `SESSION_FULL` unticks the day and names it; the live course
+  then shows it as full.
+- **Personnummer and phone** are rewritten when the field is left, never
+  while typing, by the backend's own parsers (`normalizePersonalNumber`,
+  `normalizePhone` / `formatPhone`): `ÅÅÅÅMMDD-NNNN` and `070-123 45 67`.
+  Invalid input is left as typed.
+- **The confirmation** shows in the form's place from what `bookings.start`
+  answered, and is held only in memory
+  ([`use-booking-confirmation.ts`](src/lib/use-booking-confirmation.ts), an
+  audited state seam): nothing about a booking is in the URL, the history
+  entry or storage, so a reload is an empty form. Nothing typed is logged,
+  and error messages never repeat it.
+- **One submit at a time:** [`Form`](src/components/Form.tsx) ignores a
+  second submit while one is being sent.
+- **A single class** (a course of one week) is named by its date and priced
+  without "a week" everywhere (`isSingleClass`, `sessionDayLabel` in
+  [`course-format.ts`](src/lib/course-format.ts)); a course with one day
+  shows that day as fixed instead of a tick box.
+- **Test data:** where `hasDemoLogin` is on, a "🧪 Fyll i testdata" button
+  fills the form (and the admin's new-course and seller forms) without
+  sending it. Its values live in [`test-data.ts`](src/lib/test-data.ts),
+  which is only fetched when the button is pressed
+  ([`load-test-data.ts`](src/lib/load-test-data.ts)), so never on
+  production.
+
+### Admin
+
+Five sections, in the header of every admin page:
+
+| Route                                                                                             | What                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`                                                                                          | Overview: what needs Sofie (bookings to mark paid, seller details missing), what is open with the places left, the latest bookings       |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                            |
+| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference |
+| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                              |
+| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings              |
+| `/admin/settings`                                                                                 | The seller details receipts print                                                                                                        |
+
+- **Empty states** say what a section is for and what to do next
+  (`EmptyState` in [`admin-ui.tsx`](src/components/admin/admin-ui.tsx)): a
+  new site starts with every section empty.
+- **The course form** ([`course-form.tsx`](src/components/admin/course-form.tsx),
+  rules in [`src/lib/course-form.ts`](src/lib/course-form.ts)) is written
+  for someone who isn't technical: a round or a single class; Swedish
+  only if she likes (English left empty repeats the Swedish); picking a
+  start date sets the weekday of a course with one class day, and a start
+  that isn't a class day is said plainly with the fix one press away; the
+  end time follows the start time; one price per number of days a week the
+  class days allow; each status says what it does; a warning once the
+  course has bookings; and the course's card as visitors will see it,
+  beside the form. The slug is never typed: `courses.create` gets `slug:
+  null` and the backend makes it, and an edit never sends one.
+- **Personnummer and addresses** are shown on a booking's own card and
+  written to CSV files, nowhere else. The lists across courses come from
+  `bookings.listAll`, which has neither; exporting such a list fetches them
+  with `bookings.personalData` when the button is pressed.
+- **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): semicolons, a
+  byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
+  line break are quoted; a cell that would be read as a formula (starting
+  with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
 
 ### Public courses
 

@@ -9,6 +9,8 @@ import {
 import type { BookingRequest } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingConfirmation, Experience } from "@strongbysofie/backend/src/bookings";
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
+import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
+import { formatPhone, normalizePhone } from "@strongbysofie/backend/src/phone";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import {
   FormControl,
@@ -27,12 +29,14 @@ import { z } from "zod";
 
 import { BookingTerms } from "@/components/booking/booking-terms";
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { TestDataButton } from "@/components/test-data-button";
 import { bookingFieldErrors, bookingRejection } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { StartBookingArgs } from "@/lib/bookings";
 import { localized, priceLabel, sessionDayLabel } from "@/lib/course-format";
 import { isSessionFull, spotsLabel } from "@/lib/course-spots";
+import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -261,15 +265,27 @@ function SessionAside(props: { session: PublicCourseSession; target: BookingTarg
 
 function SessionChoices(props: { control: BookingFormControl; target: BookingTarget }) {
   const course = props.target.course;
+  const [only] = course.sessions;
+  // One day is nothing to choose between: it is what the booking is for.
+  if (course.sessions.length === 1 && only) {
+    return (
+      <div className="noir-choice noir-choice--fixed" data-fixed-day="">
+        <span>
+          <span className="block font-semibold">
+            {sessionDayLabel(course, { locale: props.target.locale, session: only })}
+          </span>
+          <SessionAside session={only} target={props.target} />
+        </span>
+      </div>
+    );
+  }
   return (
     <FormField
       control={props.control}
       name="sessionIds"
       render={(field) => (
         <FormItem>
-          {course.sessions.length > 1 ? (
-            <p className="noir-ash text-base">{m.book_days_hint()}</p>
-          ) : null}
+          <p className="noir-ash text-base">{m.book_days_hint()}</p>
           <div className="grid gap-2.5">
             {course.sessions.map((session) => {
               const full = isSessionFull(session);
@@ -367,12 +383,33 @@ type TextFieldInput = {
   type: "email" | "tel" | "text";
 };
 
+/**
+ * What a field's value becomes when it is left: a valid personnummer or
+ * phone number in the one way it is written, or `null` to leave what was
+ * typed alone (it isn't valid, and the field says so). Both are read by the
+ * backend's own parsers, so the form and the server agree.
+ */
+const tidiers = {
+  /** `ÅÅÅÅMMDD-NNNN`. */
+  personalNumber: (typed: string) => {
+    const digits = normalizePersonalNumber({ input: typed, today: stockholmDate(Date.now()) });
+    return digits === null ? null : `${digits.slice(0, 8)}-${digits.slice(8)}`;
+  },
+  /** `070-123 45 67`, or another country's number with its country code. */
+  phone: (typed: string) => {
+    const phone = normalizePhone(typed);
+    return phone === null ? null : formatPhone(phone);
+  },
+} as const satisfies Record<string, (typed: string) => string | null>;
+
 function TextField(props: {
   control: BookingFormControl;
   hint: string | null;
   input: TextFieldInput;
   label: string;
   name: TextFieldName;
+  /** Rewrites a valid value when the field is left; never while typing. */
+  tidy: keyof typeof tidiers | null;
 }) {
   return (
     <FormField
@@ -382,7 +419,18 @@ function TextField(props: {
         <FormItem className="content-start">
           <FormLabel className="noir-book__label">{props.label}</FormLabel>
           <FormControl>
-            <Input className="noir-book__input" {...props.input} {...field.field} />
+            <Input
+              className="noir-book__input"
+              {...props.input}
+              {...field.field}
+              onBlur={(event) => {
+                const tidied = props.tidy === null ? null : tidiers[props.tidy](event.target.value);
+                if (tidied !== null && tidied !== event.target.value) {
+                  field.field.onChange(tidied);
+                }
+                field.field.onBlur();
+              }}
+            />
           </FormControl>
           {props.hint === null ? null : <FormDescription>{props.hint}</FormDescription>}
           <FormMessage />
@@ -466,6 +514,8 @@ export function BookingFormView(props: {
   locale: Locale;
   onBook: (args: StartBookingArgs) => Promise<BookingConfirmation>;
   onBooked: (confirmation: BookingConfirmation) => void;
+  /** Offer the "fill in test data" button: local dev and previews only (`hasDemoLogin`). */
+  testData: boolean;
 }) {
   const target: BookingTarget = { course: props.course, locale: props.locale };
   const form = useZodForm({
@@ -508,8 +558,33 @@ export function BookingFormView(props: {
       }}
     >
       <div className="grid gap-10">
+        {props.testData ? (
+          <TestDataButton
+            hint={m.test_data_booking_hint()}
+            onFill={() => {
+              // Loaded on the press, so production never fetches the test data.
+              void loadTestData().then((testData) => {
+                const typed = form.getValues();
+                const test = testData.testBooking(testData.testSuffix());
+                const free = props.course.sessions.find((session) => !isSessionFull(session));
+                form.reset(
+                  {
+                    ...typed,
+                    ...test,
+                    acceptedTerms: true,
+                    // A tester who typed their own address gets the emails there.
+                    email: typed.email.trim() === "" ? test.email : typed.email,
+                    experience: "some",
+                    sessionIds: free ? [free.id] : [],
+                  },
+                  { keepDefaultValues: true },
+                );
+              });
+            }}
+          />
+        ) : null}
         <Section
-          legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_legend()}
+          legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
         >
           <SessionChoices control={control} target={target} />
           <BookingTotal control={control} target={target} />
@@ -523,6 +598,7 @@ export function BookingFormView(props: {
             input={{ ...TEXT, autoComplete: "name", maxLength: NAME_MAX_LENGTH }}
             label={m.book_name_label()}
             name="name"
+            tidy={null}
           />
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField
@@ -531,6 +607,7 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "email", inputMode: "email", type: "email" }}
               label={m.book_email_label()}
               name="email"
+              tidy={null}
             />
             <TextField
               control={control}
@@ -538,6 +615,7 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "tel", inputMode: "tel", maxLength: 30, type: "tel" }}
               label={m.book_phone_label()}
               name="phone"
+              tidy="phone"
             />
           </div>
         </Section>
@@ -546,7 +624,7 @@ export function BookingFormView(props: {
           <p className="noir-book__aside">{m.book_privacy_note()}</p>
           <TextField
             control={control}
-            hint={null}
+            hint={m.book_personal_number_hint()}
             input={{
               ...TEXT,
               inputMode: "numeric",
@@ -555,6 +633,7 @@ export function BookingFormView(props: {
             }}
             label={m.book_personal_number_label()}
             name="personalNumber"
+            tidy="personalNumber"
           />
           <TextField
             control={control}
@@ -562,6 +641,7 @@ export function BookingFormView(props: {
             input={{ ...TEXT, autoComplete: "street-address", maxLength: STREET_MAX_LENGTH }}
             label={m.book_street_label()}
             name="street"
+            tidy={null}
           />
           <div className="grid grid-cols-[9rem_1fr] gap-4">
             <TextField
@@ -570,6 +650,7 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "postal-code", inputMode: "numeric", maxLength: 10 }}
               label={m.book_postal_code_label()}
               name="postalCode"
+              tidy={null}
             />
             <TextField
               control={control}
@@ -577,6 +658,7 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "address-level2", maxLength: CITY_MAX_LENGTH }}
               label={m.book_city_label()}
               name="city"
+              tidy={null}
             />
           </div>
         </Section>
@@ -594,6 +676,7 @@ export function BookingFormView(props: {
               }}
               label={m.book_baby_age_label()}
               name="babyAge"
+              tidy={null}
             />
           ) : null}
           <TextField
@@ -602,6 +685,7 @@ export function BookingFormView(props: {
             input={{ ...TEXT, maxLength: 40, placeholder: m.book_instagram_placeholder() }}
             label={m.book_instagram_label()}
             name="instagramHandle"
+            tidy={null}
           />
           <CheckboxField control={control} label={m.book_group_chat_label()} name="joinGroupChat" />
           <FormField

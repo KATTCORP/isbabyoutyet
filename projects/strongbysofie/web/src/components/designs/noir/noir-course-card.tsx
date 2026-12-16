@@ -23,10 +23,12 @@ import type { Locale } from "@/paraglide/runtime";
 const FAQ_HREF = "#faq";
 
 /**
- * Where a course's "Boka" leads: the booking form (the home page), or the
- * card's own place on the page (the design proposal, which books nothing).
+ * Where a course's "Boka" leads: the booking form (the home page), the
+ * card's own place on the page (the design proposal, which books nothing),
+ * or nowhere (the admin's preview of a course being written, which has no
+ * links at all).
  */
-type NoirBookTarget = "anchor" | "form";
+type NoirBookTarget = "anchor" | "form" | "preview";
 
 type NoirCourseProps = {
   readonly book: NoirBookTarget;
@@ -64,6 +66,41 @@ function SessionAside(props: SessionAsideProps) {
   );
 }
 
+type NoirPricesProps = {
+  readonly course: Pick<PublicCourse, "prices" | "weeks">;
+  readonly locale: Locale;
+};
+
+/**
+ * What a course costs: a round's price for each number of days a week, or
+ * just the price of a single class, which isn't "once a week".
+ */
+export function NoirPrices(props: NoirPricesProps) {
+  if (isSingleClass(props.course)) {
+    return (
+      <ul>
+        {props.course.prices.map((price) => (
+          <li className="font-semibold tabular-nums" key={price.sessionsPerWeek}>
+            {priceLabel(price.amountSek, props.locale)}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <ul>
+      {props.course.prices.map((price) => (
+        <li className="flex items-baseline justify-between gap-4" key={price.sessionsPerWeek}>
+          <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
+          <span className="font-semibold tabular-nums">
+            {priceLabel(price.amountSek, props.locale)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type BookButtonProps = {
   readonly book: NoirBookTarget;
   readonly course: PublicCourse;
@@ -73,6 +110,14 @@ type BookButtonProps = {
 /** The one "Boka" of a course. */
 function BookButton(props: BookButtonProps) {
   const label = m.design_noir_book_course({ course: props.title });
+  if (props.book === "preview") {
+    return (
+      <span className="noir-button max-sm:w-full">
+        {m.course_book()}
+        <NoirIcon className="size-4" name="arrow" />
+      </span>
+    );
+  }
   if (props.book === "anchor") {
     return (
       <BookLink ariaLabel={label} className="noir-button max-sm:w-full" course={props.course}>
@@ -105,7 +150,7 @@ function BookButton(props: BookButtonProps) {
  * otherwise, unless it is over, the button asks Sofie about a place instead.
  * A single class is named by its date, not by a weekday and a length.
  */
-function NoirCourse(props: NoirCourseProps) {
+export function NoirCourse(props: NoirCourseProps) {
   const course = props.course;
   const title = localized(course.title, props.locale);
   const bookable = isBookable(course);
@@ -149,21 +194,21 @@ function NoirCourse(props: NoirCourseProps) {
 
         <dt>{m.course_where()}</dt>
         <dd>
-          <MapsLink className="inline-block" venue={course.venue} />
+          {props.book === "preview" ? (
+            <>
+              <span className="block font-medium">{course.venue.name}</span>
+              <span className="block">
+                {m.design_noir_address({ address: course.venue.address, city: course.venue.city })}
+              </span>
+            </>
+          ) : (
+            <MapsLink className="inline-block" venue={course.venue} />
+          )}
         </dd>
 
         <dt>{m.course_price_label()}</dt>
         <dd>
-          <ul>
-            {course.prices.map((price) => (
-              <li className="flex items-baseline justify-between gap-4" key={price.sessionsPerWeek}>
-                <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
-                <span className="font-semibold tabular-nums">
-                  {priceLabel(price.amountSek, props.locale)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <NoirPrices course={course} locale={props.locale} />
         </dd>
       </dl>
 
@@ -178,14 +223,16 @@ function NoirCourse(props: NoirCourseProps) {
             {m.course_join_waitlist()}
           </a>
         )}
-        <div className="flex flex-wrap items-start justify-center gap-x-6 sm:justify-start">
-          <AddToCalendar className="noir-calendar" course={course} locale={props.locale} />
-          {props.book === "form" ? (
-            <a className="noir-course__more" href={FAQ_HREF}>
-              {m.course_faq_link()}
-            </a>
-          ) : null}
-        </div>
+        {props.book === "preview" ? null : (
+          <div className="flex flex-wrap items-start justify-center gap-x-6 sm:justify-start">
+            <AddToCalendar className="noir-calendar" course={course} locale={props.locale} />
+            {props.book === "form" ? (
+              <a className="noir-course__more" href={FAQ_HREF}>
+                {m.course_faq_link()}
+              </a>
+            ) : null}
+          </div>
+        )}
       </div>
     </article>
   );

@@ -208,7 +208,11 @@ describe("home page with courses", () => {
     expect(text).toContain("Tisdag 29 december 18:00–19:15");
     expect(text).not.toContain(m.course_weeks({ weeks: 1 }));
     expect(text).not.toContain("Tisdagar");
+    // The price of a class, not of "once a week".
+    expect(text).toContain("1 299 kr".replace(" ", "\u00A0"));
+    expect(text).not.toContain(m.course_sessions_per_week_1());
     const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
     expect(quick.textContent).toContain("29 dec");
+    expect(quick.textContent).not.toContain(m.course_starts({ date: "" }).trim());
   });
 });

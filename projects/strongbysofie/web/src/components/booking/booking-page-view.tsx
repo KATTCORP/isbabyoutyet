@@ -80,6 +80,8 @@ export function BookingPageView(props: {
   course: PublicCourse | null;
   locale: Locale;
   onBook: (args: StartBookingArgs) => Promise<BookingConfirmation>;
+  /** Offer the form's "fill in test data" button: local dev and previews only. */
+  testData: boolean;
 }) {
   const booked = useBookingConfirmation();
   if (booked.confirmation !== null) {
@@ -110,6 +112,7 @@ export function BookingPageView(props: {
             locale={props.locale}
             onBook={props.onBook}
             onBooked={booked.showConfirmation}
+            testData={props.testData}
           />
         ) : (
           <NotBookable course={course} locale={props.locale} />

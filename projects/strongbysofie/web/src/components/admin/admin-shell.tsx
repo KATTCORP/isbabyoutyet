@@ -29,28 +29,98 @@ function SignOutButton(props: SignOutControl) {
   );
 }
 
+const NAV_LINK =
+  "inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-semibold tracking-wide whitespace-nowrap uppercase text-muted-foreground hover:text-foreground";
+const NAV_LINK_ACTIVE = "border-primary text-foreground";
+
+/**
+ * The admin's sections. The overview is only "here" on its own page; the
+ * others stay marked on the pages under them.
+ */
+function AdminNav() {
+  return (
+    <nav aria-label={m.admin_nav_label()} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <ul className="flex gap-1">
+        <li>
+          <Link
+            activeOptions={{ exact: true }}
+            activeProps={{ className: NAV_LINK_ACTIVE }}
+            className={NAV_LINK}
+            to="/admin"
+          >
+            {m.admin_nav_overview()}
+          </Link>
+        </li>
+        <li>
+          <Link
+            activeProps={{ className: NAV_LINK_ACTIVE }}
+            className={NAV_LINK}
+            to="/admin/courses"
+          >
+            {m.admin_nav_courses()}
+          </Link>
+        </li>
+        <li>
+          <Link
+            activeProps={{ className: NAV_LINK_ACTIVE }}
+            className={NAV_LINK}
+            to="/admin/bookings"
+          >
+            {m.admin_nav_bookings()}
+          </Link>
+        </li>
+        <li>
+          <Link
+            activeProps={{ className: NAV_LINK_ACTIVE }}
+            className={NAV_LINK}
+            to="/admin/customers"
+          >
+            {m.admin_nav_customers()}
+          </Link>
+        </li>
+        <li>
+          <Link
+            activeProps={{ className: NAV_LINK_ACTIVE }}
+            className={NAV_LINK}
+            to="/admin/settings"
+          >
+            {m.admin_nav_settings()}
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 /**
  * The frame of every admin page: wordmark, a link back to the site, the
- * signed-in email, language and sign-out.
+ * signed-in email, language and sign-out, and under them the sections
+ * (overview, courses, bookings, customers, settings).
  */
 export function AdminShell(props: { children: ReactNode; email: string; signOut: SignOutControl }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-4">
-        <div className="flex items-center gap-4">
-          <Link className="flex items-center gap-3" to="/admin">
-            <NoirLogo className="w-24" />
-            <span className="font-display text-2xl uppercase">{m.admin_title()}</span>
-          </Link>
-          <Link className="text-sm text-muted-foreground underline-offset-4 hover:underline" to="/">
-            {m.admin_view_site()}
-          </Link>
+      <header className="border-b border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <div className="flex items-center gap-4">
+            <Link className="flex items-center gap-3" to="/admin">
+              <NoirLogo className="w-24" />
+              <span className="font-display text-2xl uppercase">{m.admin_title()}</span>
+            </Link>
+            <Link
+              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+              to="/"
+            >
+              {m.admin_view_site()}
+            </Link>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-sm text-muted-foreground sm:inline">{props.email}</span>
+            <LocaleSwitcher />
+            <SignOutButton {...props.signOut} />
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden text-sm text-muted-foreground sm:inline">{props.email}</span>
-          <LocaleSwitcher />
-          <SignOutButton {...props.signOut} />
-        </div>
+        <AdminNav />
       </header>
       <main className="flex-1 py-8">{props.children}</main>
     </div>

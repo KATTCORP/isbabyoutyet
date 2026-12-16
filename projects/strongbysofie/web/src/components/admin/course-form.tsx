@@ -1,18 +1,11 @@
-import type { api } from "@strongbysofie/backend/convex/_generated/api";
-import type { CourseKind, Weekday } from "@strongbysofie/backend/src/courses";
-import {
-  COURSE_KINDS,
-  COURSE_STATUSES,
-  SLUG_PATTERN,
-  TIME_PATTERN,
-  WEEKDAYS,
-  isIsoDate,
-} from "@strongbysofie/backend/src/courseRules";
-import type { CourseFields, CourseStatus } from "@strongbysofie/backend/src/courseRules";
+import { COURSE_KINDS, COURSE_STATUSES, WEEKDAYS } from "@strongbysofie/backend/src/courseRules";
+import type { CourseStatus } from "@strongbysofie/backend/src/courseRules";
+import type { Weekday } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -21,16 +14,30 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select";
 import { Textarea } from "@workspace/ui/components/textarea";
-import type { FunctionArgs } from "convex/server";
 import type { ReactNode } from "react";
-import { useFieldArray } from "react-hook-form";
-import type { Control } from "react-hook-form";
+import { useFieldArray, useFormState, useWatch } from "react-hook-form";
+import type { Control, UseFormGetValues, UseFormSetValue } from "react-hook-form";
 import { z } from "zod";
 
+import { CoursePreview } from "@/components/admin/course-preview";
 import { courseStatusAdminLabel } from "@/components/admin/course-status-badge";
 import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
-import { courseKindLabel } from "@/lib/course-format";
+import { TestDataButton } from "@/components/test-data-button";
+import { dayLabel } from "@/lib/admin-bookings";
+import {
+  activeSessions,
+  courseFormIssues,
+  courseInput,
+  endTimeFollowing,
+  newSessionRow,
+  startDayMismatch,
+  weekdayOfDate,
+} from "@/lib/course-form";
+import type { CourseFormValues, CourseFormat, CourseInput } from "@/lib/course-form";
+import { courseKindLabel, weekdayPlural } from "@/lib/course-format";
+import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
+import type { Locale } from "@/paraglide/runtime";
 
 const weekdayNames = {
   1: m.weekday_1,
@@ -42,205 +49,43 @@ const weekdayNames = {
   7: m.weekday_7,
 } as const satisfies Record<Weekday, () => string>;
 
-/** What a saved form hands `courses.create` / `courses.update`. */
-export type CourseInput = FunctionArgs<typeof api.courses.create>["course"];
-
 /** The course form's control: its input values, parsed into a {@link CourseInput}. */
 type CourseFormControl = Control<CourseFormValues, unknown, CourseInput>;
 
-/** One editable session row. Both notes empty means no note. */
-type SessionRow = {
-  endTime: string;
-  id: string;
-  noteEn: string;
-  noteSv: string;
-  startTime: string;
-  weekday: Weekday;
+/** What the parts of the form that change other inputs need. */
+type CourseFormHandle = {
+  control: CourseFormControl;
+  getValues: UseFormGetValues<CourseFormValues>;
+  setValue: UseFormSetValue<CourseFormValues>;
 };
 
-/** One editable price row; numbers stay text until the form parses them. */
-type PriceRow = {
-  amountSek: string;
-  sessionsPerWeek: string;
-};
+/** Big enough to tap, and 16px type so a phone doesn't zoom in on focus. */
+const INPUT = "h-11 text-base md:text-base";
+const SELECT = "w-full [&_select]:h-11 [&_select]:text-base";
 
-/** What the course form edits, as the inputs hold it. */
-export type CourseFormValues = {
-  kind: CourseKind;
-  prices: Array<PriceRow>;
-  sessions: Array<SessionRow>;
-  slug: string;
-  /** Not an input yet: the course's limit per session day is carried through a save unchanged. */
-  spotsPerSession: number | null;
-  startDate: string;
-  status: CourseStatus;
-  summaryEn: string;
-  summarySv: string;
-  titleEn: string;
-  titleSv: string;
-  venueAddress: string;
-  venueCity: string;
-  venueName: string;
-  weeks: string;
-};
-
-/** A new session's id: short, random, never shown. Bookings will point at it. */
-function newSessionId() {
-  return crypto.randomUUID().slice(0, 8);
-}
-
-function newSessionRow(): SessionRow {
-  return {
-    endTime: "11:00",
-    id: newSessionId(),
-    noteEn: "",
-    noteSv: "",
-    startTime: "10:00",
-    weekday: 2,
-  };
-}
-
-/** The form's starting values: `course`'s, or a blank course at Malmö Muay Thai. */
-export function courseFormValues(course: CourseFields | null): CourseFormValues {
-  if (course === null) {
-    return {
-      kind: "mammatraning",
-      prices: [{ amountSek: "", sessionsPerWeek: "1" }],
-      sessions: [newSessionRow()],
-      slug: "",
-      spotsPerSession: null,
-      startDate: "",
-      status: "draft",
-      summaryEn: "",
-      summarySv: "",
-      titleEn: "",
-      titleSv: "",
-      venueAddress: "Barkgatan 9",
-      venueCity: "Malmö",
-      venueName: "Malmö Muay Thai",
-      weeks: "6",
-    };
-  }
-  return {
-    kind: course.kind,
-    prices: course.prices.map((price) => ({
-      amountSek: String(price.amountSek),
-      sessionsPerWeek: String(price.sessionsPerWeek),
-    })),
-    sessions: course.sessions.map((session) => ({
-      endTime: session.endTime,
-      id: session.id,
-      noteEn: session.note?.en ?? "",
-      noteSv: session.note?.sv ?? "",
-      startTime: session.startTime,
-      weekday: session.weekday,
-    })),
-    slug: course.slug,
-    spotsPerSession: course.spotsPerSession,
-    startDate: course.startDate,
-    status: course.status,
-    summaryEn: course.summary.en,
-    summarySv: course.summary.sv,
-    titleEn: course.title.en,
-    titleSv: course.title.sv,
-    venueAddress: course.venue.address,
-    venueCity: course.venue.city,
-    venueName: course.venue.name,
-    weeks: String(course.weeks),
-  };
-}
-
-function requiredText() {
-  return z.string().trim().min(1, m.admin_validation_required());
-}
-
-function wholeNumber(opts: { min: number }) {
-  return z
-    .string()
-    .trim()
-    .regex(/^\d+$/, m.admin_validation_whole_number())
-    .transform(Number)
-    .refine((value) => value >= opts.min, m.admin_validation_whole_number());
-}
-
-function time() {
-  return z.string().regex(TIME_PATTERN, m.admin_validation_time());
-}
-
-function courseFormSchema() {
-  const session = z
-    .object({
-      endTime: time(),
-      id: z.string(),
-      noteEn: z.string().trim(),
-      noteSv: z.string().trim(),
-      startTime: time(),
-      weekday: z.literal(WEEKDAYS),
-    })
-    .refine((row) => row.startTime < row.endTime, {
-      message: m.admin_validation_end_after_start(),
-      path: ["endTime"],
-    })
-    .refine((row) => (row.noteSv === "") === (row.noteEn === ""), {
-      message: m.admin_validation_note_both_languages(),
-      path: ["noteEn"],
-    });
-  const price = z.object({
-    amountSek: wholeNumber({ min: 0 }),
-    sessionsPerWeek: wholeNumber({ min: 1 }),
+/** The form's own rules (`courseFormIssues`), each on its input, then the course they make. */
+function courseFormSchema(): z.ZodType<CourseInput, CourseFormValues> {
+  return z.custom<CourseFormValues>().transform((values, ctx): CourseInput => {
+    const issues = courseFormIssues(values);
+    for (const issue of issues) {
+      ctx.addIssue({ code: "custom", message: issue.message, path: issue.path.split(".") });
+    }
+    return issues.length > 0 ? z.NEVER : courseInput(values);
   });
-  return z
-    .object({
-      kind: z.enum(COURSE_KINDS),
-      prices: z.array(price).min(1, m.admin_problem_prices_empty()),
-      sessions: z.array(session).min(1, m.admin_problem_sessions_empty()),
-      slug: z.string().trim().regex(SLUG_PATTERN, m.admin_problem_slug_invalid()),
-      spotsPerSession: z.number().nullable(),
-      startDate: z.string().refine(isIsoDate, m.admin_problem_start_date_invalid()),
-      status: z.enum(COURSE_STATUSES),
-      summaryEn: requiredText(),
-      summarySv: requiredText(),
-      titleEn: requiredText(),
-      titleSv: requiredText(),
-      venueAddress: requiredText(),
-      venueCity: requiredText(),
-      venueName: requiredText(),
-      weeks: wholeNumber({ min: 1 }),
-    })
-    .transform((values): CourseInput => ({
-      kind: values.kind,
-      prices: values.prices,
-      sessions: values.sessions.map((row) => ({
-        endTime: row.endTime,
-        id: row.id,
-        note: row.noteSv === "" ? null : { en: row.noteEn, sv: row.noteSv },
-        startTime: row.startTime,
-        weekday: row.weekday,
-      })),
-      slug: values.slug,
-      spotsPerSession: values.spotsPerSession,
-      startDate: values.startDate,
-      status: values.status,
-      summary: { en: values.summaryEn, sv: values.summarySv },
-      title: { en: values.titleEn, sv: values.titleSv },
-      venue: { address: values.venueAddress, city: values.venueCity, name: values.venueName },
-      weeks: values.weeks,
-    }));
 }
 
 type TextFieldName =
-  | "slug"
   | "summaryEn"
   | "summarySv"
   | "titleEn"
   | "titleSv"
   | "venueAddress"
   | "venueCity"
-  | "venueName"
-  | "weeks";
+  | "venueName";
 
 function TextField(props: {
   control: CourseFormControl;
+  hint: string | null;
   label: string;
   multiline: boolean;
   name: TextFieldName;
@@ -253,8 +98,38 @@ function TextField(props: {
         <FormItem>
           <FormLabel>{props.label}</FormLabel>
           <FormControl>
-            {props.multiline ? <Textarea rows={3} {...field.field} /> : <Input {...field.field} />}
+            {props.multiline ? (
+              <Textarea className="text-base md:text-base" rows={3} {...field.field} />
+            ) : (
+              <Input className={INPUT} {...field.field} />
+            )}
           </FormControl>
+          {props.hint === null ? null : <FormDescription>{props.hint}</FormDescription>}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/** A whole number typed with the number pad. */
+function NumberField(props: {
+  control: CourseFormControl;
+  hint: string | null;
+  label: string;
+  name: "spotsPerSession" | "weeks" | `prices.${number}`;
+}) {
+  return (
+    <FormField
+      control={props.control}
+      name={props.name}
+      render={(field) => (
+        <FormItem>
+          <FormLabel>{props.label}</FormLabel>
+          <FormControl>
+            <Input className={INPUT} inputMode="numeric" {...field.field} />
+          </FormControl>
+          {props.hint === null ? null : <FormDescription>{props.hint}</FormDescription>}
           <FormMessage />
         </FormItem>
       )}
@@ -271,21 +146,302 @@ function Fieldset(props: { children: ReactNode; legend: string }) {
   );
 }
 
-function SessionRows(props: { control: CourseFormControl }) {
-  const rows = useFieldArray({ control: props.control, keyName: "key", name: "sessions" });
+/** A radio with a line under it saying what picking it does. */
+function Choice(props: {
+  checked: boolean;
+  description: string;
+  label: string;
+  name: string;
+  onChange: () => void;
+  value: string;
+}) {
   return (
-    <Fieldset legend={m.admin_course_sessions()}>
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-checked:border-primary has-checked:bg-card">
+      <input
+        checked={props.checked}
+        className="mt-1 size-5 shrink-0 accent-(--blush)"
+        name={props.name}
+        onChange={props.onChange}
+        type="radio"
+        value={props.value}
+      />
+      <span>
+        <span className="block font-semibold">{props.label}</span>
+        <span className="block text-sm text-muted-foreground">{props.description}</span>
+      </span>
+    </label>
+  );
+}
+
+const formatChoices = [
+  {
+    description: m.admin_course_format_round_hint,
+    label: m.admin_course_format_round,
+    value: "round",
+  },
+  {
+    description: m.admin_course_format_single_hint,
+    label: m.admin_course_format_single,
+    value: "single",
+  },
+] as const satisfies ReadonlyArray<{
+  description: () => string;
+  label: () => string;
+  value: CourseFormat;
+}>;
+
+/** A round of several weeks, or a single class: decides which inputs the form asks for. */
+function FormatChoice(props: { control: CourseFormControl }) {
+  return (
+    <FormField
+      control={props.control}
+      name="format"
+      render={(field) => (
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="sr-only">{m.admin_course_format()}</legend>
+          {formatChoices.map((choice) => (
+            <Choice
+              checked={field.field.value === choice.value}
+              description={choice.description()}
+              key={choice.value}
+              label={choice.label()}
+              name={field.field.name}
+              onChange={() => {
+                field.field.onChange(choice.value);
+              }}
+              value={choice.value}
+            />
+          ))}
+        </fieldset>
+      )}
+    />
+  );
+}
+
+const statusHints = {
+  closed: m.admin_course_status_closed_hint,
+  draft: m.admin_course_status_draft_hint,
+  full: m.admin_course_status_full_hint,
+  open: m.admin_course_status_open_hint,
+} as const satisfies Record<CourseStatus, () => string>;
+
+function StatusChoice(props: { control: CourseFormControl }) {
+  return (
+    <FormField
+      control={props.control}
+      name="status"
+      render={(field) => (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {COURSE_STATUSES.map((status) => (
+            <Choice
+              checked={field.field.value === status}
+              description={statusHints[status]()}
+              key={status}
+              label={courseStatusAdminLabel(status)}
+              name={field.field.name}
+              onChange={() => {
+                field.field.onChange(status);
+              }}
+              value={status}
+            />
+          ))}
+        </div>
+      )}
+    />
+  );
+}
+
+/**
+ * The start date. A course with one class day meets on the day it starts,
+ * so picking a date sets that day's weekday.
+ */
+function StartDateField(props: { form: CourseFormHandle; label: string }) {
+  return (
+    <FormField
+      control={props.form.control}
+      name="startDate"
+      render={(field) => (
+        <FormItem>
+          <FormLabel>{props.label}</FormLabel>
+          <FormControl>
+            <Input
+              className={INPUT}
+              type="date"
+              {...field.field}
+              onChange={(event) => {
+                field.field.onChange(event);
+                const weekday = weekdayOfDate(event.target.value);
+                if (weekday !== null && props.form.getValues("sessions").length === 1) {
+                  props.form.setValue("sessions.0.weekday", weekday, { shouldDirty: true });
+                }
+              }}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/**
+ * Says plainly when a round starts on a weekday it doesn't meet on, and
+ * offers the fix: move the start to the first class day, or (with one class
+ * day) hold the class on the day it starts.
+ */
+function StartDayHint(props: { form: CourseFormHandle; locale: Locale }) {
+  const [format, sessions, startDate] = useWatch({
+    control: props.form.control,
+    name: ["format", "sessions", "startDate"],
+  });
+  const mismatch = startDayMismatch({ format, sessions, startDate });
+  if (mismatch === null) {
+    return null;
+  }
+  const days = new Intl.ListFormat(props.locale, { type: "conjunction" }).format(
+    sessions.map((session) => weekdayPlural(session.weekday)),
+  );
+  return (
+    <div
+      className="space-y-3 rounded-lg border border-primary/60 bg-primary/10 p-4 text-sm"
+      role="status"
+    >
+      <p>
+        {m.admin_course_start_day_mismatch({
+          days,
+          weekday: weekdayNames[mismatch.startWeekday](),
+        })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          onClick={() => {
+            props.form.setValue("startDate", mismatch.nextStartDate, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+          }}
+          type="button"
+          variant="secondary"
+        >
+          {m.admin_course_start_day_move({
+            date: dayLabel(mismatch.nextStartDate, props.locale),
+          })}
+        </Button>
+        {sessions.length === 1 ? (
+          <Button
+            onClick={() => {
+              props.form.setValue("sessions.0.weekday", mismatch.startWeekday, {
+                shouldDirty: true,
+              });
+              props.form.setValue("startDate", startDate, { shouldValidate: true });
+            }}
+            type="button"
+            variant="secondary"
+          >
+            {m.admin_course_start_day_switch({ days: weekdayPlural(mismatch.startWeekday) })}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** A class's start and end. Moving the start moves the end with it, so the class stays as long. */
+function TimeFields(props: { form: CourseFormHandle; index: number }) {
+  const index = props.index;
+  return (
+    <>
+      <FormField
+        control={props.form.control}
+        name={`sessions.${index}.startTime`}
+        render={(field) => (
+          <FormItem>
+            <FormLabel>{m.admin_course_start_time()}</FormLabel>
+            <FormControl>
+              <Input
+                className={INPUT}
+                type="time"
+                {...field.field}
+                onChange={(event) => {
+                  const endTime = endTimeFollowing({
+                    endTime: props.form.getValues(`sessions.${index}.endTime`),
+                    newStartTime: event.target.value,
+                    startTime: field.field.value,
+                  });
+                  field.field.onChange(event);
+                  if (endTime !== null) {
+                    props.form.setValue(`sessions.${index}.endTime`, endTime, {
+                      shouldDirty: true,
+                    });
+                  }
+                }}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={props.form.control}
+        name={`sessions.${index}.endTime`}
+        render={(field) => (
+          <FormItem>
+            <FormLabel>{m.admin_course_end_time()}</FormLabel>
+            <FormControl>
+              <Input className={INPUT} type="time" {...field.field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    </>
+  );
+}
+
+function NoteField(props: { control: CourseFormControl; index: number }) {
+  return (
+    <FormField
+      control={props.control}
+      name={`sessions.${props.index}.noteSv`}
+      render={(field) => (
+        <FormItem className="sm:col-span-2">
+          <FormLabel>{m.admin_course_note()}</FormLabel>
+          <FormControl>
+            <Input
+              className={INPUT}
+              placeholder={m.admin_course_note_placeholder()}
+              {...field.field}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/** A round's class days: which weekday, from when to when, and a note. */
+function SessionRows(props: { form: CourseFormHandle }) {
+  const control = props.form.control;
+  const rows = useFieldArray({ control, keyName: "key", name: "sessions" });
+  return (
+    <div className="space-y-4">
+      <h3 className="font-semibold">{m.admin_course_sessions()}</h3>
       {rows.fields.map((row, index) => (
-        <div className="grid gap-3 border-b border-border pb-4 sm:grid-cols-4" key={row.key}>
+        <div
+          className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2"
+          data-session-row=""
+          key={row.key}
+        >
           <FormField
-            control={props.control}
+            control={control}
             name={`sessions.${index}.weekday`}
             render={(field) => (
-              <FormItem>
+              <FormItem className="sm:col-span-2">
                 <FormLabel>{m.admin_course_weekday()}</FormLabel>
                 <FormControl>
                   <NativeSelect
-                    className="w-full"
+                    className={SELECT}
                     name={field.field.name}
                     onBlur={field.field.onBlur}
                     onChange={(event) => {
@@ -296,7 +452,7 @@ function SessionRows(props: { control: CourseFormControl }) {
                   >
                     {WEEKDAYS.map((weekday) => (
                       <NativeSelectOption key={weekday} value={weekday}>
-                        {weekdayNames[weekday]()}
+                        {weekdayPlural(weekday)}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
@@ -305,36 +461,11 @@ function SessionRows(props: { control: CourseFormControl }) {
               </FormItem>
             )}
           />
-          <FormField
-            control={props.control}
-            name={`sessions.${index}.startTime`}
-            render={(field) => (
-              <FormItem>
-                <FormLabel>{m.admin_course_start_time()}</FormLabel>
-                <FormControl>
-                  <Input inputMode="numeric" {...field.field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={props.control}
-            name={`sessions.${index}.endTime`}
-            render={(field) => (
-              <FormItem>
-                <FormLabel>{m.admin_course_end_time()}</FormLabel>
-                <FormControl>
-                  <Input inputMode="numeric" {...field.field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="flex items-end">
+          <TimeFields form={props.form} index={index} />
+          <NoteField control={control} index={index} />
+          {rows.fields.length > 1 ? (
             <Button
-              className="w-full"
-              disabled={rows.fields.length === 1}
+              className="h-11 sm:col-span-2 sm:justify-self-start"
               onClick={() => {
                 rows.remove(index);
               }}
@@ -343,154 +474,255 @@ function SessionRows(props: { control: CourseFormControl }) {
             >
               {m.admin_course_remove_session()}
             </Button>
-          </div>
-          <FormField
-            control={props.control}
-            name={`sessions.${index}.noteSv`}
-            render={(field) => (
-              <FormItem className="sm:col-span-2">
-                <FormLabel>{m.admin_course_note_sv()}</FormLabel>
-                <FormControl>
-                  <Input {...field.field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={props.control}
-            name={`sessions.${index}.noteEn`}
-            render={(field) => (
-              <FormItem className="sm:col-span-2">
-                <FormLabel>{m.admin_course_note_en()}</FormLabel>
-                <FormControl>
-                  <Input {...field.field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          ) : null}
         </div>
       ))}
       <Button
+        className="h-11"
         onClick={() => {
-          rows.append(newSessionRow());
+          const taken = props.form.getValues("sessions").map((session) => session.weekday);
+          rows.append(newSessionRow(WEEKDAYS.find((weekday) => !taken.includes(weekday)) ?? 2));
         }}
         type="button"
         variant="secondary"
       >
         {m.admin_course_add_session()}
       </Button>
+    </div>
+  );
+}
+
+/** When the course meets: a round's start, length and class days, or a single class's date and time. */
+function WhenFields(props: { form: CourseFormHandle; locale: Locale }) {
+  const format = useWatch({ control: props.form.control, name: "format" });
+  if (format === "single") {
+    return (
+      <Fieldset legend={m.admin_course_when()}>
+        <StartDateField form={props.form} label={m.admin_course_date()} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TimeFields form={props.form} index={0} />
+          <NoteField control={props.form.control} index={0} />
+        </div>
+      </Fieldset>
+    );
+  }
+  return (
+    <Fieldset legend={m.admin_course_when()}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <StartDateField form={props.form} label={m.admin_course_start_date()} />
+        <NumberField
+          control={props.form.control}
+          hint={null}
+          label={m.admin_course_weeks()}
+          name="weeks"
+        />
+      </div>
+      <StartDayHint form={props.form} locale={props.locale} />
+      <SessionRows form={props.form} />
     </Fieldset>
   );
 }
 
-function PriceRows(props: { control: CourseFormControl }) {
-  const rows = useFieldArray({ control: props.control, keyName: "key", name: "prices" });
+function priceLabelFor(opts: { daysPerWeek: number; format: CourseFormat }) {
+  if (opts.format === "single") {
+    return m.admin_course_price_single();
+  }
+  return opts.daysPerWeek === 1
+    ? m.admin_course_price_one_day()
+    : m.admin_course_price_days({ count: opts.daysPerWeek });
+}
+
+/**
+ * Places and prices. A price is asked for each number of days a week the
+ * class days allow: one for a single class or one class day, two for two.
+ * Says what changing them means once the course has bookings.
+ */
+function SpotsAndPrices(props: { bookingCount: number; control: CourseFormControl }) {
+  const [format, sessions] = useWatch({ control: props.control, name: ["format", "sessions"] });
+  const count = activeSessions({ format, sessions }).length;
   return (
-    <Fieldset legend={m.admin_course_prices()}>
-      {rows.fields.map((row, index) => (
-        <div className="grid gap-3 sm:grid-cols-3" key={row.key}>
-          <FormField
+    <Fieldset legend={m.admin_course_spots_and_prices()}>
+      {props.bookingCount > 0 ? (
+        <p className="rounded-lg border border-primary/60 bg-primary/10 p-4 text-sm" role="note">
+          {m.admin_course_has_bookings({ count: props.bookingCount })}
+        </p>
+      ) : null}
+      <NumberField
+        control={props.control}
+        hint={m.admin_course_spots_hint()}
+        label={m.admin_course_spots()}
+        name="spotsPerSession"
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {Array.from({ length: count }, (_, index) => (
+          <NumberField
             control={props.control}
-            name={`prices.${index}.sessionsPerWeek`}
-            render={(field) => (
-              <FormItem>
-                <FormLabel>{m.admin_course_sessions_per_week()}</FormLabel>
-                <FormControl>
-                  <Input inputMode="numeric" {...field.field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            hint={count > 1 && index === count - 1 ? m.admin_course_price_hint() : null}
+            key={index}
+            label={priceLabelFor({ daysPerWeek: index + 1, format })}
+            name={`prices.${index}`}
           />
-          <FormField
-            control={props.control}
-            name={`prices.${index}.amountSek`}
-            render={(field) => (
-              <FormItem>
-                <FormLabel>{m.admin_course_amount_sek()}</FormLabel>
-                <FormControl>
-                  <Input inputMode="numeric" {...field.field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="flex items-end">
-            <Button
-              className="w-full"
-              disabled={rows.fields.length === 1}
-              onClick={() => {
-                rows.remove(index);
-              }}
-              type="button"
-              variant="outline"
-            >
-              {m.admin_course_remove_price()}
-            </Button>
-          </div>
-        </div>
-      ))}
-      <Button
-        onClick={() => {
-          rows.append({ amountSek: "", sessionsPerWeek: String(rows.fields.length + 1) });
-        }}
-        type="button"
-        variant="secondary"
-      >
-        {m.admin_course_add_price()}
-      </Button>
+        ))}
+      </div>
     </Fieldset>
   );
 }
 
 /**
- * Create or edit a course: both languages' title and summary, kind, status,
- * slug, dates, venue, session rows and price rows. Leaving with unsaved edits
- * asks first. Takes the save flow as a prop so tests render it without
- * Convex.
+ * English, for visitors who read the site in English. All of it is
+ * optional: whatever is left empty shows the Swedish text instead.
+ */
+function EnglishFields(props: { control: CourseFormControl; startsOpen: boolean }) {
+  const [format, sessions] = useWatch({ control: props.control, name: ["format", "sessions"] });
+  return (
+    <details className="rounded-lg border border-border p-4 sm:p-6" open={props.startsOpen}>
+      <summary className="cursor-pointer font-display text-xl uppercase">
+        {m.admin_course_english()}
+      </summary>
+      <div className="mt-4 space-y-4">
+        <p className="text-sm text-muted-foreground">{m.admin_course_english_hint()}</p>
+        <TextField
+          control={props.control}
+          hint={null}
+          label={m.admin_course_title_en()}
+          multiline={false}
+          name="titleEn"
+        />
+        <TextField
+          control={props.control}
+          hint={null}
+          label={m.admin_course_summary_en()}
+          multiline
+          name="summaryEn"
+        />
+        {activeSessions({ format, sessions }).map((session, index) => (
+          <FormField
+            control={props.control}
+            key={session.id}
+            name={`sessions.${index}.noteEn`}
+            render={(field) => (
+              <FormItem>
+                <FormLabel>
+                  {format === "single"
+                    ? m.admin_course_note_en()
+                    : m.admin_course_note_en_day({ days: weekdayPlural(session.weekday) })}
+                </FormLabel>
+                <FormControl>
+                  <Input className={INPUT} {...field.field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Why the course wasn't saved, when the reason isn't one input's. */
+function SaveProblem(props: { control: CourseFormControl }) {
+  const formState = useFormState({ control: props.control });
+  const message = formState.errors.root?.message;
+  if (!message) {
+    return null;
+  }
+  return (
+    <p
+      className="rounded-lg border border-destructive/60 bg-destructive/10 p-4 text-sm"
+      role="alert"
+    >
+      {message}
+    </p>
+  );
+}
+
+function hasEnglish(values: CourseFormValues) {
+  return [
+    values.titleEn,
+    values.summaryEn,
+    ...values.sessions.map((session) => session.noteEn),
+  ].some((text) => text.trim() !== "");
+}
+
+/**
+ * Create or edit a course, written for someone who isn't technical: a round
+ * of weeks or a single class, in Swedish (English is optional and falls back
+ * to it), with the weekday following the start date, the end time following
+ * the start time, a price per number of days a week the class days allow,
+ * each status saying what it does, and the course's card as visitors will
+ * see it beside the form. The course's address is never typed: the backend
+ * makes it, and keeps it.
+ *
+ * Every problem shows on its own input and the first one gets the focus;
+ * what the backend refuses shows above the button, and nothing typed is
+ * lost. Leaving with unsaved edits asks first. Takes the save flow as a
+ * prop so tests render it without Convex.
  *
  * @internal Exported for tests.
  */
 export function CourseFormView(props: {
+  /** How many bookings (unpaid and paid) the course has; `0` for a new one. */
+  bookingCount: number;
   defaultValues: CourseFormValues;
+  locale: Locale;
   onSave: (course: CourseInput) => Promise<void>;
   submitLabel: string;
+  /** Offer the "fill in test data" button: a new course on local dev and previews only. */
+  testData: boolean;
 }) {
   const guard = useFormGuard(null);
   const form = useZodForm({ defaultValues: props.defaultValues, schema: courseFormSchema() });
+  const handle: CourseFormHandle = {
+    control: form.control,
+    getValues: form.getValues,
+    setValue: form.setValue,
+  };
   const control = form.control;
 
   return (
     <FormGuardProvider guard={guard}>
-      <Form form={form} handleSubmit={props.onSave}>
-        <div className="space-y-6">
-          <Fieldset legend={m.admin_course_basics()}>
-            <div className="grid gap-4 sm:grid-cols-2">
+      <Form
+        form={form}
+        handleSubmit={async (course) => {
+          await props.onSave(course).catch((error) => {
+            form.setError("root", {
+              message: error instanceof Error ? error.message : m.admin_save_failed(),
+              type: "server",
+            });
+          });
+        }}
+      >
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
+          <div className="space-y-6">
+            {props.testData ? (
+              <TestDataButton
+                hint={m.test_data_hint()}
+                onFill={() => {
+                  // Loaded on the press, so production never fetches the test data.
+                  void loadTestData().then((testData) => {
+                    form.reset(testData.testCourseFormValues(Date.now()), {
+                      keepDefaultValues: true,
+                    });
+                  });
+                }}
+              />
+            ) : null}
+            <FormatChoice control={control} />
+            <Fieldset legend={m.admin_course_basics()}>
               <TextField
                 control={control}
-                label={m.admin_course_title_sv()}
+                hint={m.admin_course_title_hint()}
+                label={m.admin_course_title()}
                 multiline={false}
                 name="titleSv"
               />
               <TextField
                 control={control}
-                label={m.admin_course_title_en()}
-                multiline={false}
-                name="titleEn"
-              />
-              <TextField
-                control={control}
-                label={m.admin_course_summary_sv()}
+                hint={m.admin_course_summary_hint()}
+                label={m.admin_course_summary()}
                 multiline
                 name="summarySv"
-              />
-              <TextField
-                control={control}
-                label={m.admin_course_summary_en()}
-                multiline
-                name="summaryEn"
               />
               <FormField
                 control={control}
@@ -499,7 +731,7 @@ export function CourseFormView(props: {
                   <FormItem>
                     <FormLabel>{m.admin_course_kind()}</FormLabel>
                     <FormControl>
-                      <NativeSelect className="w-full" {...field.field}>
+                      <NativeSelect className={SELECT} {...field.field}>
                         {COURSE_KINDS.map((kind) => (
                           <NativeSelectOption key={kind} value={kind}>
                             {courseKindLabel(kind)}
@@ -507,83 +739,60 @@ export function CourseFormView(props: {
                         ))}
                       </NativeSelect>
                     </FormControl>
+                    <FormDescription>{m.admin_course_kind_hint()}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormField
-                control={control}
-                name="status"
-                render={(field) => (
-                  <FormItem>
-                    <FormLabel>{m.admin_course_status()}</FormLabel>
-                    <FormControl>
-                      <NativeSelect className="w-full" {...field.field}>
-                        {COURSE_STATUSES.map((status) => (
-                          <NativeSelectOption key={status} value={status}>
-                            {courseStatusAdminLabel(status)}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <TextField
-                control={control}
-                label={m.admin_course_slug()}
-                multiline={false}
-                name="slug"
-              />
-              <FormField
-                control={control}
-                name="startDate"
-                render={(field) => (
-                  <FormItem>
-                    <FormLabel>{m.admin_course_start_date()}</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field.field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <TextField
-                control={control}
-                label={m.admin_course_weeks()}
-                multiline={false}
-                name="weeks"
-              />
-            </div>
-          </Fieldset>
-          <Fieldset legend={m.admin_course_venue()}>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <TextField
-                control={control}
-                label={m.admin_course_venue_name()}
-                multiline={false}
-                name="venueName"
-              />
-              <TextField
-                control={control}
-                label={m.admin_course_venue_address()}
-                multiline={false}
-                name="venueAddress"
-              />
-              <TextField
-                control={control}
-                label={m.admin_course_venue_city()}
-                multiline={false}
-                name="venueCity"
-              />
-            </div>
-          </Fieldset>
-          <SessionRows control={control} />
-          <PriceRows control={control} />
+            </Fieldset>
+            <WhenFields form={handle} locale={props.locale} />
+            <SpotsAndPrices bookingCount={props.bookingCount} control={control} />
+            <Fieldset legend={m.admin_course_venue()}>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TextField
+                  control={control}
+                  hint={null}
+                  label={m.admin_course_venue_name()}
+                  multiline={false}
+                  name="venueName"
+                />
+                <TextField
+                  control={control}
+                  hint={null}
+                  label={m.admin_course_venue_address()}
+                  multiline={false}
+                  name="venueAddress"
+                />
+                <TextField
+                  control={control}
+                  hint={null}
+                  label={m.admin_course_venue_city()}
+                  multiline={false}
+                  name="venueCity"
+                />
+              </div>
+            </Fieldset>
+            <EnglishFields control={control} startsOpen={hasEnglish(props.defaultValues)} />
+            <Fieldset legend={m.admin_course_status()}>
+              <StatusChoice control={control} />
+            </Fieldset>
+          </div>
+          <aside className="space-y-3 lg:sticky lg:top-6">
+            <h2 className="font-display text-xl uppercase">{m.admin_course_preview()}</h2>
+            <p className="text-sm text-muted-foreground">{m.admin_course_preview_hint()}</p>
+            <CoursePreview control={control} locale={props.locale} />
+          </aside>
+        </div>
+        <div className="mt-6 space-y-4">
+          <SaveProblem control={control} />
           <div className="flex flex-wrap items-center gap-3">
-            <SubmitButton size="lg">{props.submitLabel}</SubmitButton>
-            <Link className={buttonVariants({ size: "lg", variant: "ghost" })} to="/admin">
+            <SubmitButton className="h-12 px-8 text-base" size="lg">
+              {props.submitLabel}
+            </SubmitButton>
+            <Link
+              className={buttonVariants({ className: "h-12", size: "lg", variant: "ghost" })}
+              to="/admin/courses"
+            >
               {m.admin_cancel()}
             </Link>
           </div>
