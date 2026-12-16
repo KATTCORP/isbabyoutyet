@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { HomeView } from "@/components/home/home-view";
 import { googleMapsUrl } from "@/lib/maps";
+import { reels } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
@@ -35,6 +36,26 @@ async function renderHome(courses: ReadonlyArray<PublicCourse>): Promise<Disposa
 
 function hrefs(selector: string) {
   return Array.from(document.querySelectorAll(selector), (link) => link.getAttribute("href") ?? "");
+}
+
+/** The first screen: the section the page's one headline is in. */
+function firstScreen() {
+  const section = screen.getByRole("heading", { level: 1 }).closest("section");
+  if (!section) {
+    throw new Error("expected the headline in a section");
+  }
+  return section;
+}
+
+/** One class's block in "Så tränar vi", found by its name. */
+function trainingClass(name: string) {
+  const block = within(document.querySelector<HTMLElement>("#training") ?? document.body)
+    .getByRole("heading", { level: 3, name })
+    .closest("article");
+  if (!block) {
+    throw new Error(`expected a training block for ${name}`);
+  }
+  return block;
 }
 
 function placeholder(slug: string): PublicCourse {
@@ -71,6 +92,89 @@ function card(course: PublicCourse) {
   }
   return only;
 }
+
+describe("the first screen", () => {
+  it("has one logo at the top: the big one over the clip, none in the header", async () => {
+    using _view = await renderHome([SPRING]);
+
+    expect(
+      within(screen.getByRole("banner")).queryByRole("img", { name: m.app_name() }),
+    ).toBeNull();
+    expect(within(firstScreen()).getAllByRole("img", { name: m.app_name() })).toHaveLength(1);
+    // The header keeps its "Boka nu" and the language switch.
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", { name: m.design_noir_book_now() }),
+    ).toBeTruthy();
+  });
+
+  it("plays the clip behind the logo, showing its still first and fetching nothing early", async () => {
+    using _view = await renderHome([]);
+
+    const video = firstScreen().querySelector("video");
+    expect(video?.getAttribute("poster")).toBe(reels.mammatraning.poster.src);
+    expect(video?.getAttribute("preload")).toBe("none");
+    expect(within(firstScreen()).getByRole("button", { name: m.reel_toggle() })).toBeTruthy();
+  });
+
+  it("has the clip and the open courses together when there are courses", async () => {
+    using _view = await renderHome([SPRING]);
+
+    expect(firstScreen().querySelector("video")).not.toBeNull();
+    expect(
+      within(firstScreen()).getByRole("navigation", { name: m.quick_book_label() }),
+    ).toBeTruthy();
+  });
+});
+
+describe("how we train", () => {
+  it("tells the two classes apart, each in its own words", async () => {
+    using _view = await renderHome([]);
+
+    const mamma = trainingClass(m.course_kind_mammatraning());
+    const tjej = trainingClass(m.course_kind_tjejtraning());
+    expect(mamma.textContent).toContain(m.training_body());
+    expect(tjej.textContent).toContain(m.training_tjej_body());
+    expect(tjej.textContent).not.toContain(m.training_body());
+    expect(mamma.querySelector("img")).not.toBeNull();
+    expect(tjej.querySelector("img")).not.toBeNull();
+  });
+
+  it("says, only for tjejpasset, that you come without your baby", async () => {
+    using _view = await renderHome([]);
+
+    expect(trainingClass(m.course_kind_tjejtraning()).textContent).toContain(
+      m.training_tjej_no_babies(),
+    );
+    expect(trainingClass(m.course_kind_mammatraning()).textContent).not.toContain(
+      m.training_tjej_no_babies(),
+    );
+  });
+
+  it("links a class to its course when the page shows one, and otherwise nowhere", async () => {
+    using _view = await renderHome([SPRING]);
+
+    const name = m.training_course_cta();
+    expect(
+      within(trainingClass(m.course_kind_mammatraning()))
+        .getByRole("link", { name })
+        .getAttribute("href"),
+    ).toBe(`#book-${SPRING.slug}`);
+    expect(
+      within(trainingClass(m.course_kind_tjejtraning())).queryByRole("link", { name }),
+    ).toBeNull();
+  });
+
+  it("links no class anywhere when there is nothing to book", async () => {
+    using _view = await renderHome([]);
+
+    expect(
+      within(document.querySelector<HTMLElement>("#training") ?? document.body).queryAllByRole(
+        "link",
+        { name: m.training_course_cta() },
+      ),
+    ).toEqual([]);
+  });
+});
 
 describe("home page with nothing to book", () => {
   it("has one headline, and under it the two ways to book: email and Instagram", async () => {

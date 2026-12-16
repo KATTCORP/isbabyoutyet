@@ -13,6 +13,7 @@ import {
   NoirValues,
   NoirWays,
 } from "@/components/designs/noir/noir-sections";
+import type { TrainingCourseLinks } from "@/components/designs/noir/noir-sections";
 import { NoirIcon } from "@/components/designs/noir/noir-ui";
 import { isBookable, isListed } from "@/lib/course-spots";
 import { quickBook } from "@/lib/quick-book";
@@ -27,6 +28,18 @@ const TRAINING_HREF = "#training";
 
 /** The courses section, where every "book" link on the page leads once it has courses. */
 const COURSES_HREF = "#courses";
+
+/** No course on the page: the classes in "Så tränar vi" link nowhere. */
+const NO_COURSE_LINKS: TrainingCourseLinks = { mammatraning: null, tjejtraning: null };
+
+/** Each class's first course you can book, as a jump to its card on the page. */
+function courseLinks(courses: ReadonlyArray<PublicCourse>): TrainingCourseLinks {
+  const first = (kind: PublicCourse["kind"]) => {
+    const course = courses.find((candidate) => candidate.kind === kind);
+    return course === undefined ? null : `#book-${course.slug}`;
+  };
+  return { mammatraning: first("mammatraning"), tjejtraning: first("tjejtraning") };
+}
 
 type HomeViewProps = {
   /** The public courses, in the order to show them. */
@@ -64,7 +77,11 @@ function HomeWithCourses(props: HomeViewProps) {
         <NoirWays classLink={{ cta: m.design_noir_way_cta(), href: COURSES_HREF }} />
         <NoirValues />
         <NoirCourses book="form" courses={props.courses} locale={props.locale} />
-        <NoirTraining babies={m.home_babies_body()} venue={MALMO_MUAY_THAI} />
+        <NoirTraining
+          babies={m.home_babies_body()}
+          courseLinks={courseLinks(bookable)}
+          venue={MALMO_MUAY_THAI}
+        />
         <NoirAbout />
         <NoirFaq />
         <NoirNext
@@ -98,7 +115,11 @@ function HomeWithoutCourses() {
         </NoirHeroFrame>
         <NoirWays classLink={{ cta: m.home_way_cta(), href: TRAINING_HREF }} />
         <NoirValues />
-        <NoirTraining babies={m.home_babies_body()} venue={MALMO_MUAY_THAI} />
+        <NoirTraining
+          babies={m.home_babies_body()}
+          courseLinks={NO_COURSE_LINKS}
+          venue={MALMO_MUAY_THAI}
+        />
         <NoirAbout />
         <NoirFaq />
         <NoirNext bookHref={MAILTO} bookStep={m.home_step_book_body()} venue={MALMO_MUAY_THAI} />

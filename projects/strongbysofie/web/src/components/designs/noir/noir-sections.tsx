@@ -1,4 +1,4 @@
-import type { CourseVenue } from "@strongbysofie/backend/src/courses";
+import type { CourseKind, CourseVenue } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
 import { MapsLink, NoirIcon, NoirLogo, NoirPhoto } from "@/components/designs/noir/noir-ui";
@@ -134,30 +134,101 @@ const bring = [
   m.bring_gloves,
 ] as const satisfies ReadonlyArray<() => string>;
 
+/** Where each class's "Till kursen" leads: its course on the page, or `null` for no link. */
+export type TrainingCourseLinks = Readonly<Record<CourseKind, string | null>>;
+
 type TrainingProps = {
   /** What the page says about bringing a baby. */
   readonly babies: string;
+  readonly courseLinks: TrainingCourseLinks;
   readonly venue: CourseVenue;
 };
 
-/** What a class is, its four parts, and what coming with a baby looks like. */
+type TrainingClass = {
+  /** Where the crop centres, as a Tailwind `object-*` class. */
+  readonly imageClassName: string;
+  readonly kind: CourseKind;
+  /** Sofie's words about the class, a paragraph each; the last ones in a softer colour. */
+  readonly paragraphs: ReadonlyArray<() => string>;
+  readonly photo: Photo;
+  readonly title: () => string;
+};
+
+const trainingClasses = [
+  {
+    imageClassName: "object-[50%_45%]",
+    kind: "mammatraning",
+    paragraphs: [m.training_body, m.training_goal],
+    photo: photos.padsAndBaby,
+    title: m.course_kind_mammatraning,
+  },
+  {
+    imageClassName: "object-[50%_50%]",
+    kind: "tjejtraning",
+    paragraphs: [
+      m.training_tjej_body,
+      m.training_tjej_listen,
+      m.training_tjej_goal,
+      m.training_tjej_no_babies,
+    ],
+    photo: photos.bodyKick,
+    title: m.course_kind_tjejtraning,
+  },
+] as const satisfies ReadonlyArray<TrainingClass>;
+
+type TrainingClassProps = {
+  readonly courseHref: string | null;
+  readonly training: TrainingClass;
+};
+
+/** One class: its photo, its name, and how it trains, in Sofie's words. */
+function TrainingClassBlock(props: TrainingClassProps) {
+  const [first, ...rest] = props.training.paragraphs;
+  return (
+    <article aria-labelledby={`training-${props.training.kind}`}>
+      <NoirPhoto
+        className="aspect-[4/3] w-full"
+        eager={false}
+        imageClassName={props.training.imageClassName}
+        photo={props.training.photo}
+      />
+      <h3
+        className="noir-head mt-6 text-[2rem] sm:text-[2.25rem]"
+        id={`training-${props.training.kind}`}
+      >
+        {props.training.title()}
+      </h3>
+      {first === undefined ? null : <p className="mt-4">{first()}</p>}
+      {rest.map((paragraph) => (
+        <p className="noir-ash mt-3" key={paragraph()}>
+          {paragraph()}
+        </p>
+      ))}
+      {props.courseHref === null ? null : (
+        <a className="noir-button noir-button--line mt-6" href={props.courseHref}>
+          {m.training_course_cta()}
+          <NoirIcon className="size-4" name="arrow" />
+        </a>
+      )}
+    </article>
+  );
+}
+
+/** How each class trains, side by side, then their four parts, and what coming with a baby looks like. */
 export function NoirTraining(props: TrainingProps) {
   return (
     <section className="noir-light" id="training">
       <div className={`${SECTION} py-20 sm:py-28`}>
-        <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-20">
-          <NoirPhoto
-            className="aspect-[4/3] w-full lg:aspect-[4/5] lg:max-w-[30rem]"
-            eager={false}
-            imageClassName="object-[50%_50%]"
-            photo={photos.bodyKick}
-          />
-          <div className="max-w-[34rem]">
-            <p className="noir-caps">{m.nav_training()}</p>
-            <h2 className="noir-head noir-h2 mt-3">{m.design_noir_training_title()}</h2>
-            <p className="mt-6">{m.training_body()}</p>
-            <p className="noir-ash mt-4">{m.training_goal()}</p>
-          </div>
+        <p className="noir-caps">{m.nav_training()}</p>
+        <h2 className="noir-head noir-h2 mt-3">{m.design_noir_training_title()}</h2>
+        <div className="mt-10 grid gap-14 md:grid-cols-2 lg:mt-14 lg:gap-20">
+          {trainingClasses.map((training) => (
+            <TrainingClassBlock
+              courseHref={props.courseLinks[training.kind]}
+              key={training.kind}
+              training={training}
+            />
+          ))}
         </div>
 
         <dl className="mt-16 grid gap-x-10 gap-y-8 border-t border-(--noir-line) pt-10 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4">
