@@ -109,8 +109,7 @@ export default defineSchema({
     theme: themeValidator,
     timeZone: v.string(),
   })
-    .index("by_placeholderId", ["placeholderId"])
-    .index("by_isDemo", ["isDemo"]),
+    .index("by_placeholderId", ["placeholderId"]),
 
   // Which seed a demo studio (`studios.isDemo`) is made from, and when the
   // nightly reset (`demoReset.ts`) last seeded it: everything created after

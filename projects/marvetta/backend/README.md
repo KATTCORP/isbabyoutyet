@@ -176,7 +176,7 @@ removes the key; once that has finished on production, drop the field from
 A studio is the tenant. Every tenant table has `studioId` and every index
 starts with it, so one studio's rows are one index range. The only global
 indexes are lookups by a public key: `studioHandles.by_handle`,
-`studios.by_placeholderId`, `studios.by_isDemo`, `orders.by_accessToken`
+`studios.by_placeholderId`, `orders.by_accessToken`
 (the booking link) and `studioMembers.by_userId` (my studios). Instants are
 UTC milliseconds; money is integer minor units (öre for SEK, pence for GBP)
 beside the order's or studio's `currency`. Coach-written text is `{ en, sv }`,
