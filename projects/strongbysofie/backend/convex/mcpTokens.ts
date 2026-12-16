@@ -15,7 +15,7 @@ import {
 } from "../src/mcpTokens";
 import type { McpTokenProblem } from "../src/mcpTokens";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { adminProfile, requireAdminProfile } from "./adminAccess";
 import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
@@ -207,4 +207,36 @@ export const revoke = mutation({
     return null;
   },
   returns: v.null(),
+});
+
+/**
+ * Revokes every token of the Better Auth user `userId` that isn't revoked
+ * yet, expired ones included. Run when a password reset completes
+ * (`auth.ts`), next to Better Auth revoking the account's sessions: a reset
+ * is how someone takes their account back, and a key made by whoever was
+ * in it must not outlive that. Answers how many it revoked.
+ */
+export const revokeAllForAuthUser = internalMutation({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (!profile) {
+      return 0;
+    }
+    const now = Date.now();
+    let revoked = 0;
+    for await (const token of ctx.db
+      .query("mcpTokens")
+      .withIndex("by_profileId", (q) => q.eq("profileId", profile._id))) {
+      if (token.revokedAt === null) {
+        await ctx.db.patch("mcpTokens", token._id, { revokedAt: now });
+        revoked += 1;
+      }
+    }
+    return revoked;
+  },
+  returns: v.number(),
 });

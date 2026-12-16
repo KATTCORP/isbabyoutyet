@@ -158,7 +158,11 @@ ten that work. Every request needs `Authorization: Bearer <token>`:
   `by_tokenHash` index only. The token must exist, not be revoked or
   expired, and belong to a profile that is still `isAdmin`. Otherwise:
   `401`, the same for every reason. Revoking a token or removing admin
-  rights cuts it off on the next request. The check, the rate limit and
+  rights cuts it off on the next request, and so does a password
+  reset: completing one revokes every key of that account
+  (`mcpTokens.revokeAllForAuthUser`), as Better Auth revokes its
+  sessions, so a key made by someone who got into the account doesn't
+  outlive taking it back. The admin makes new keys afterwards. The check, the rate limit and
   a tool's write happen in one mutation, so one transaction.
 - **Rate limit:** 120 requests a minute per token (every request counts,
   `MCP_RATE_LIMIT`), a fixed window kept on the token's row. Over it:

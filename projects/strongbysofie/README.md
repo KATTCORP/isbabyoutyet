@@ -113,7 +113,8 @@ claude mcp add --transport http strongbysofie https://strongbysofie.se/api/mcp -
 The agent can only manage courses (new ones start as drafts), never
 bookings or anyone's details; every call is listed on that page under
 "Senaste API-anrop". Revoke a key there, or remove someone's admin flag,
-and it stops working at once. Details, Claude Desktop and the limits:
+and it stops working at once; resetting the password revokes all of that
+account's keys too. Details, Claude Desktop and the limits:
 [MCP server](backend/README.md#mcp-server-for-ai-agents).
 
 ## Photos

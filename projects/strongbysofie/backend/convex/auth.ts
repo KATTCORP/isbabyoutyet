@@ -62,6 +62,19 @@ export async function markEmailVerifiedAfterPasswordReset(
   });
 }
 
+/**
+ * Better Auth `onPasswordReset` hook, beside `revokeSessionsOnPasswordReset`:
+ * a reset also revokes the account's MCP API keys (`mcpTokens.ts`). Someone
+ * who was signed in as an admin could have made a key that never expires,
+ * and taking the account back must cut that off too. The admin makes new
+ * keys at `/admin/api-keys` afterwards.
+ */
+async function revokeApiKeysAfterPasswordReset(ctx: GenericCtx<DataModel>, userId: string) {
+  await requireAuthMutationCtx(ctx).runMutation(internal.mcpTokens.revokeAllForAuthUser, {
+    userId,
+  });
+}
+
 function requireAuthMutationCtx(ctx: GenericCtx<DataModel>) {
   if (!("runMutation" in ctx)) {
     throw new Error("Auth hooks require a context that can run mutations");
@@ -92,6 +105,7 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
       enabled: true,
       onPasswordReset: async (data) => {
         await markEmailVerifiedAfterPasswordReset(convexCtx, data.user.id);
+        await revokeApiKeysAfterPasswordReset(convexCtx, data.user.id);
       },
       requireEmailVerification: false,
       resetPasswordTokenExpiresIn: 60 * 30,
