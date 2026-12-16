@@ -1,13 +1,30 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import type { DefaultValues, FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
 import { FormProvider, useForm, useFormState } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { useRegisterFormState } from "@workspace/form-guard";
+import {
+  FormGuardProvider as GuardProvider,
+  useRegisterFormState,
+  type DiscardPromptProps,
+  type FormGuardHandle,
+} from "@workspace/form-guard";
 import { m } from "@/paraglide/messages";
+
+export { useFormGuard, type FormGuardHandle } from "@workspace/form-guard";
 
 export interface UseZodForm<TInput extends FieldValues, TContext, TOutput> extends UseFormReturn<
   TInput,
@@ -34,6 +51,56 @@ export function useZodForm<TInput extends FieldValues, TContext, TOutput>(
     ...form,
     id,
   };
+}
+
+/**
+ * Wrap an overlay's forms so they register submits and unsaved edits with
+ * its guard; the outermost provider shows the discard prompt.
+ */
+export function FormGuardProvider(props: { children: ReactNode; guard: FormGuardHandle }) {
+  return (
+    <GuardProvider
+      guard={props.guard}
+      renderDiscardPrompt={(promptProps) => <FormDiscardDialog {...promptProps} />}
+    >
+      {props.children}
+    </GuardProvider>
+  );
+}
+
+/** The discard prompt; the guard mounts it once at the stack root. */
+function FormDiscardDialog(props: DiscardPromptProps) {
+  const discarding = useRef(false);
+  return (
+    <AlertDialog
+      onOpenChange={(nextOpen) => {
+        if (nextOpen || discarding.current) {
+          return;
+        }
+        props.onOpenChange(false);
+      }}
+      open={props.open}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{m.discard_title()}</AlertDialogTitle>
+          <AlertDialogDescription>{m.discard_description()}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{m.discard_keep_editing()}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              discarding.current = true;
+              props.onDiscard();
+            }}
+            variant="destructive"
+          >
+            {m.discard_confirm()}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }
 
 /**

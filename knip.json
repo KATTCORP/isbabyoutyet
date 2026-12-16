@@ -69,6 +69,7 @@
         "src/test/stubAuthServer.ts!",
         "src/test/stubBetterAuthHost.ts!",
         "src/test/stubQueryClient.ts!",
+        "src/test/studioFixtures.ts!",
         "vite.config.ts!"
       ]
     },

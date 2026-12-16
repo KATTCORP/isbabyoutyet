@@ -78,6 +78,11 @@ describe("tenant isolation", () => {
         }),
       ),
     ).toBe("FORBIDDEN");
+    expect(
+      await errorCode(
+        hannah.coach.mutation(api.studios.setLive, { live: true, studioId: elin.studioId }),
+      ),
+    ).toBe("FORBIDDEN");
     expect(await errorCode(t.query(api.studios.settings, { studioId: elin.studioId }))).toBe(
       "NOT_AUTHENTICATED",
     );
@@ -217,6 +222,18 @@ describe("settings", () => {
     expect(
       (await elin.coach.query(api.studios.settings, { studioId: elin.studioId })).page.bio.sv,
     ).toBe("Hej");
+  });
+
+  test("a new studio isn't live until its coach makes it so", async () => {
+    const t = setupBackend();
+    const elin = await coachWithStudio(t, { name: "Kraft", subject: "elin" });
+    const settings = () => elin.coach.query(api.studios.settings, { studioId: elin.studioId });
+
+    expect((await settings()).studio.live).toBe(false);
+    await elin.coach.mutation(api.studios.setLive, { live: true, studioId: elin.studioId });
+    expect((await settings()).studio.live).toBe(true);
+    await elin.coach.mutation(api.studios.setLive, { live: false, studioId: elin.studioId });
+    expect((await settings()).studio.live).toBe(false);
   });
 
   test("pausing booking shows on the public page", async () => {

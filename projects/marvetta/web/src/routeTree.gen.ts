@@ -14,12 +14,36 @@ import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as EarlyAccessRouteImport } from './routes/early-access'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as AuthStudioRouteImport } from './routes/_auth/studio'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
+import { Route as AuthStudioIndexRouteImport } from './routes/_auth/studio/index'
+import { Route as AuthStudioStudioIdRouteRouteImport } from './routes/_auth/studio/$studioId/route'
+import { Route as AuthStudioNewRouteImport } from './routes/_auth/studio/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AuthStudioStudioIdOverviewRouteImport } from './routes/_auth/studio/$studioId/_overview'
+import { Route as AuthStudioStudioIdClientsRouteRouteImport } from './routes/_auth/studio/$studioId/clients/route'
+import { Route as AuthStudioStudioIdOfferingsRouteRouteImport } from './routes/_auth/studio/$studioId/offerings/route'
+import { Route as AuthStudioStudioIdScheduleRouteRouteImport } from './routes/_auth/studio/$studioId/schedule/route'
+import { Route as AuthStudioStudioIdSettingsRouteRouteImport } from './routes/_auth/studio/$studioId/settings/route'
+import { Route as AuthStudioStudioIdOverviewIndexRouteImport } from './routes/_auth/studio/$studioId/_overview/index'
+import { Route as AuthStudioStudioIdOverviewWelcomeRouteImport } from './routes/_auth/studio/$studioId/_overview/welcome'
+import { Route as AuthStudioStudioIdClientsIndexRouteImport } from './routes/_auth/studio/$studioId/clients/index'
+import { Route as AuthStudioStudioIdClientsCustomerIdRouteImport } from './routes/_auth/studio/$studioId/clients/$customerId'
+import { Route as AuthStudioStudioIdOfferingsIndexRouteImport } from './routes/_auth/studio/$studioId/offerings/index'
+import { Route as AuthStudioStudioIdOfferingsOfferingIdRouteImport } from './routes/_auth/studio/$studioId/offerings/$offeringId'
+import { Route as AuthStudioStudioIdScheduleIndexRouteImport } from './routes/_auth/studio/$studioId/schedule/index'
+import { Route as AuthStudioStudioIdScheduleSessionIdRouteRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/route'
+import { Route as AuthStudioStudioIdSettingsIndexRouteImport } from './routes/_auth/studio/$studioId/settings/index'
+import { Route as AuthStudioStudioIdSettingsAddressRouteImport } from './routes/_auth/studio/$studioId/settings/address'
+import { Route as AuthStudioStudioIdSettingsBookingRouteImport } from './routes/_auth/studio/$studioId/settings/booking'
+import { Route as AuthStudioStudioIdSettingsLookRouteImport } from './routes/_auth/studio/$studioId/settings/look'
+import { Route as AuthStudioStudioIdSettingsWebsiteRouteImport } from './routes/_auth/studio/$studioId/settings/website'
+import { Route as AuthStudioStudioIdOfferingsNewKindRouteImport } from './routes/_auth/studio/$studioId/offerings/new.$kind'
+import { Route as AuthStudioStudioIdScheduleSessionIdIndexRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/index'
+import { Route as AuthStudioStudioIdScheduleSessionIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/cancel'
+import { Route as AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/bookings.$bookingId.cancel'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -45,11 +69,6 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthStudioRoute = AuthStudioRouteImport.update({
-  id: '/studio',
-  path: '/studio',
-  getParentRoute: () => AuthRouteRoute,
-} as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/auth/forgot-password',
   path: '/auth/forgot-password',
@@ -70,35 +89,221 @@ const AuthSignupRoute = AuthSignupRouteImport.update({
   path: '/auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthStudioIndexRoute = AuthStudioIndexRouteImport.update({
+  id: '/studio/',
+  path: '/studio/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthStudioStudioIdRouteRoute = AuthStudioStudioIdRouteRouteImport.update({
+  id: '/studio/$studioId',
+  path: '/studio/$studioId',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthStudioNewRoute = AuthStudioNewRouteImport.update({
+  id: '/studio/new',
+  path: '/studio/new',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthStudioStudioIdOverviewRoute =
+  AuthStudioStudioIdOverviewRouteImport.update({
+    id: '/_overview',
+    getParentRoute: () => AuthStudioStudioIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdClientsRouteRoute =
+  AuthStudioStudioIdClientsRouteRouteImport.update({
+    id: '/clients',
+    path: '/clients',
+    getParentRoute: () => AuthStudioStudioIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdOfferingsRouteRoute =
+  AuthStudioStudioIdOfferingsRouteRouteImport.update({
+    id: '/offerings',
+    path: '/offerings',
+    getParentRoute: () => AuthStudioStudioIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleRouteRoute =
+  AuthStudioStudioIdScheduleRouteRouteImport.update({
+    id: '/schedule',
+    path: '/schedule',
+    getParentRoute: () => AuthStudioStudioIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdSettingsRouteRoute =
+  AuthStudioStudioIdSettingsRouteRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthStudioStudioIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdOverviewIndexRoute =
+  AuthStudioStudioIdOverviewIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthStudioStudioIdOverviewRoute,
+  } as any)
+const AuthStudioStudioIdOverviewWelcomeRoute =
+  AuthStudioStudioIdOverviewWelcomeRouteImport.update({
+    id: '/welcome',
+    path: '/welcome',
+    getParentRoute: () => AuthStudioStudioIdOverviewRoute,
+  } as any)
+const AuthStudioStudioIdClientsIndexRoute =
+  AuthStudioStudioIdClientsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthStudioStudioIdClientsRouteRoute,
+  } as any)
+const AuthStudioStudioIdClientsCustomerIdRoute =
+  AuthStudioStudioIdClientsCustomerIdRouteImport.update({
+    id: '/$customerId',
+    path: '/$customerId',
+    getParentRoute: () => AuthStudioStudioIdClientsRouteRoute,
+  } as any)
+const AuthStudioStudioIdOfferingsIndexRoute =
+  AuthStudioStudioIdOfferingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthStudioStudioIdOfferingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdOfferingsOfferingIdRoute =
+  AuthStudioStudioIdOfferingsOfferingIdRouteImport.update({
+    id: '/$offeringId',
+    path: '/$offeringId',
+    getParentRoute: () => AuthStudioStudioIdOfferingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleIndexRoute =
+  AuthStudioStudioIdScheduleIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthStudioStudioIdScheduleRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleSessionIdRouteRoute =
+  AuthStudioStudioIdScheduleSessionIdRouteRouteImport.update({
+    id: '/$sessionId',
+    path: '/$sessionId',
+    getParentRoute: () => AuthStudioStudioIdScheduleRouteRoute,
+  } as any)
+const AuthStudioStudioIdSettingsIndexRoute =
+  AuthStudioStudioIdSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthStudioStudioIdSettingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdSettingsAddressRoute =
+  AuthStudioStudioIdSettingsAddressRouteImport.update({
+    id: '/address',
+    path: '/address',
+    getParentRoute: () => AuthStudioStudioIdSettingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdSettingsBookingRoute =
+  AuthStudioStudioIdSettingsBookingRouteImport.update({
+    id: '/booking',
+    path: '/booking',
+    getParentRoute: () => AuthStudioStudioIdSettingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdSettingsLookRoute =
+  AuthStudioStudioIdSettingsLookRouteImport.update({
+    id: '/look',
+    path: '/look',
+    getParentRoute: () => AuthStudioStudioIdSettingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdSettingsWebsiteRoute =
+  AuthStudioStudioIdSettingsWebsiteRouteImport.update({
+    id: '/website',
+    path: '/website',
+    getParentRoute: () => AuthStudioStudioIdSettingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdOfferingsNewKindRoute =
+  AuthStudioStudioIdOfferingsNewKindRouteImport.update({
+    id: '/new/$kind',
+    path: '/new/$kind',
+    getParentRoute: () => AuthStudioStudioIdOfferingsRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleSessionIdIndexRoute =
+  AuthStudioStudioIdScheduleSessionIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthStudioStudioIdScheduleSessionIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleSessionIdCancelRoute =
+  AuthStudioStudioIdScheduleSessionIdCancelRouteImport.update({
+    id: '/cancel',
+    path: '/cancel',
+    getParentRoute: () => AuthStudioStudioIdScheduleSessionIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute =
+  AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport.update({
+    id: '/bookings/$bookingId/cancel',
+    path: '/bookings/$bookingId/cancel',
+    getParentRoute: () => AuthStudioStudioIdScheduleSessionIdRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof AuthStudioRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/studio/$studioId': typeof AuthStudioStudioIdRouteRouteWithChildren
+  '/studio/new': typeof AuthStudioNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/studio/': typeof AuthStudioIndexRoute
+  '/studio/$studioId/clients': typeof AuthStudioStudioIdClientsRouteRouteWithChildren
+  '/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
+  '/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
+  '/studio/$studioId/settings': typeof AuthStudioStudioIdSettingsRouteRouteWithChildren
+  '/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
+  '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
+  '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
+  '/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
+  '/studio/$studioId/settings/address': typeof AuthStudioStudioIdSettingsAddressRoute
+  '/studio/$studioId/settings/booking': typeof AuthStudioStudioIdSettingsBookingRoute
+  '/studio/$studioId/settings/look': typeof AuthStudioStudioIdSettingsLookRoute
+  '/studio/$studioId/settings/website': typeof AuthStudioStudioIdSettingsWebsiteRoute
+  '/studio/$studioId/': typeof AuthStudioStudioIdOverviewIndexRoute
+  '/studio/$studioId/clients/': typeof AuthStudioStudioIdClientsIndexRoute
+  '/studio/$studioId/offerings/': typeof AuthStudioStudioIdOfferingsIndexRoute
+  '/studio/$studioId/schedule/': typeof AuthStudioStudioIdScheduleIndexRoute
+  '/studio/$studioId/settings/': typeof AuthStudioStudioIdSettingsIndexRoute
+  '/studio/$studioId/offerings/new/$kind': typeof AuthStudioStudioIdOfferingsNewKindRoute
+  '/studio/$studioId/schedule/$sessionId/cancel': typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
+  '/studio/$studioId/schedule/$sessionId/': typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof AuthStudioRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/studio/$studioId': typeof AuthStudioStudioIdOverviewIndexRoute
+  '/studio/new': typeof AuthStudioNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/studio': typeof AuthStudioIndexRoute
+  '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
+  '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
+  '/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
+  '/studio/$studioId/settings/address': typeof AuthStudioStudioIdSettingsAddressRoute
+  '/studio/$studioId/settings/booking': typeof AuthStudioStudioIdSettingsBookingRoute
+  '/studio/$studioId/settings/look': typeof AuthStudioStudioIdSettingsLookRoute
+  '/studio/$studioId/settings/website': typeof AuthStudioStudioIdSettingsWebsiteRoute
+  '/studio/$studioId/clients': typeof AuthStudioStudioIdClientsIndexRoute
+  '/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsIndexRoute
+  '/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleIndexRoute
+  '/studio/$studioId/settings': typeof AuthStudioStudioIdSettingsIndexRoute
+  '/studio/$studioId/offerings/new/$kind': typeof AuthStudioStudioIdOfferingsNewKindRoute
+  '/studio/$studioId/schedule/$sessionId/cancel': typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
+  '/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,12 +312,36 @@ export interface FileRoutesById {
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/_auth/studio': typeof AuthStudioRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/_auth/studio/$studioId': typeof AuthStudioStudioIdRouteRouteWithChildren
+  '/_auth/studio/new': typeof AuthStudioNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_auth/studio/': typeof AuthStudioIndexRoute
+  '/_auth/studio/$studioId/clients': typeof AuthStudioStudioIdClientsRouteRouteWithChildren
+  '/_auth/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
+  '/_auth/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
+  '/_auth/studio/$studioId/settings': typeof AuthStudioStudioIdSettingsRouteRouteWithChildren
+  '/_auth/studio/$studioId/_overview': typeof AuthStudioStudioIdOverviewRouteWithChildren
+  '/_auth/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
+  '/_auth/studio/$studioId/_overview/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
+  '/_auth/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
+  '/_auth/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
+  '/_auth/studio/$studioId/settings/address': typeof AuthStudioStudioIdSettingsAddressRoute
+  '/_auth/studio/$studioId/settings/booking': typeof AuthStudioStudioIdSettingsBookingRoute
+  '/_auth/studio/$studioId/settings/look': typeof AuthStudioStudioIdSettingsLookRoute
+  '/_auth/studio/$studioId/settings/website': typeof AuthStudioStudioIdSettingsWebsiteRoute
+  '/_auth/studio/$studioId/_overview/': typeof AuthStudioStudioIdOverviewIndexRoute
+  '/_auth/studio/$studioId/clients/': typeof AuthStudioStudioIdClientsIndexRoute
+  '/_auth/studio/$studioId/offerings/': typeof AuthStudioStudioIdOfferingsIndexRoute
+  '/_auth/studio/$studioId/schedule/': typeof AuthStudioStudioIdScheduleIndexRoute
+  '/_auth/studio/$studioId/settings/': typeof AuthStudioStudioIdSettingsIndexRoute
+  '/_auth/studio/$studioId/offerings/new/$kind': typeof AuthStudioStudioIdOfferingsNewKindRoute
+  '/_auth/studio/$studioId/schedule/$sessionId/cancel': typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
+  '/_auth/studio/$studioId/schedule/$sessionId/': typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,24 +350,64 @@ export interface FileRouteTypes {
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/studio'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/studio/$studioId'
+    | '/studio/new'
     | '/api/auth/$'
+    | '/studio/'
+    | '/studio/$studioId/clients'
+    | '/studio/$studioId/offerings'
+    | '/studio/$studioId/schedule'
+    | '/studio/$studioId/settings'
+    | '/studio/$studioId/schedule/$sessionId'
+    | '/studio/$studioId/welcome'
+    | '/studio/$studioId/clients/$customerId'
+    | '/studio/$studioId/offerings/$offeringId'
+    | '/studio/$studioId/settings/address'
+    | '/studio/$studioId/settings/booking'
+    | '/studio/$studioId/settings/look'
+    | '/studio/$studioId/settings/website'
+    | '/studio/$studioId/'
+    | '/studio/$studioId/clients/'
+    | '/studio/$studioId/offerings/'
+    | '/studio/$studioId/schedule/'
+    | '/studio/$studioId/settings/'
+    | '/studio/$studioId/offerings/new/$kind'
+    | '/studio/$studioId/schedule/$sessionId/cancel'
+    | '/studio/$studioId/schedule/$sessionId/'
+    | '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/studio'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/studio/$studioId'
+    | '/studio/new'
     | '/api/auth/$'
+    | '/studio'
+    | '/studio/$studioId/welcome'
+    | '/studio/$studioId/clients/$customerId'
+    | '/studio/$studioId/offerings/$offeringId'
+    | '/studio/$studioId/settings/address'
+    | '/studio/$studioId/settings/booking'
+    | '/studio/$studioId/settings/look'
+    | '/studio/$studioId/settings/website'
+    | '/studio/$studioId/clients'
+    | '/studio/$studioId/offerings'
+    | '/studio/$studioId/schedule'
+    | '/studio/$studioId/settings'
+    | '/studio/$studioId/offerings/new/$kind'
+    | '/studio/$studioId/schedule/$sessionId/cancel'
+    | '/studio/$studioId/schedule/$sessionId'
+    | '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
   id:
     | '__root__'
     | '/'
@@ -146,12 +415,36 @@ export interface FileRouteTypes {
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/_auth/studio'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/_auth/studio/$studioId'
+    | '/_auth/studio/new'
     | '/api/auth/$'
+    | '/_auth/studio/'
+    | '/_auth/studio/$studioId/clients'
+    | '/_auth/studio/$studioId/offerings'
+    | '/_auth/studio/$studioId/schedule'
+    | '/_auth/studio/$studioId/settings'
+    | '/_auth/studio/$studioId/_overview'
+    | '/_auth/studio/$studioId/schedule/$sessionId'
+    | '/_auth/studio/$studioId/_overview/welcome'
+    | '/_auth/studio/$studioId/clients/$customerId'
+    | '/_auth/studio/$studioId/offerings/$offeringId'
+    | '/_auth/studio/$studioId/settings/address'
+    | '/_auth/studio/$studioId/settings/booking'
+    | '/_auth/studio/$studioId/settings/look'
+    | '/_auth/studio/$studioId/settings/website'
+    | '/_auth/studio/$studioId/_overview/'
+    | '/_auth/studio/$studioId/clients/'
+    | '/_auth/studio/$studioId/offerings/'
+    | '/_auth/studio/$studioId/schedule/'
+    | '/_auth/studio/$studioId/settings/'
+    | '/_auth/studio/$studioId/offerings/new/$kind'
+    | '/_auth/studio/$studioId/schedule/$sessionId/cancel'
+    | '/_auth/studio/$studioId/schedule/$sessionId/'
+    | '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -204,13 +497,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_auth/studio': {
-      id: '/_auth/studio'
-      path: '/studio'
-      fullPath: '/studio'
-      preLoaderRoute: typeof AuthStudioRouteImport
-      parentRoute: typeof AuthRouteRoute
-    }
     '/auth/forgot-password': {
       id: '/auth/forgot-password'
       path: '/auth/forgot-password'
@@ -239,6 +525,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_auth/studio/': {
+      id: '/_auth/studio/'
+      path: '/studio'
+      fullPath: '/studio/'
+      preLoaderRoute: typeof AuthStudioIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/studio/$studioId': {
+      id: '/_auth/studio/$studioId'
+      path: '/studio/$studioId'
+      fullPath: '/studio/$studioId'
+      preLoaderRoute: typeof AuthStudioStudioIdRouteRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/studio/new': {
+      id: '/_auth/studio/new'
+      path: '/studio/new'
+      fullPath: '/studio/new'
+      preLoaderRoute: typeof AuthStudioNewRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -246,15 +553,318 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_auth/studio/$studioId/_overview': {
+      id: '/_auth/studio/$studioId/_overview'
+      path: ''
+      fullPath: '/studio/$studioId'
+      preLoaderRoute: typeof AuthStudioStudioIdOverviewRouteImport
+      parentRoute: typeof AuthStudioStudioIdRouteRoute
+    }
+    '/_auth/studio/$studioId/clients': {
+      id: '/_auth/studio/$studioId/clients'
+      path: '/clients'
+      fullPath: '/studio/$studioId/clients'
+      preLoaderRoute: typeof AuthStudioStudioIdClientsRouteRouteImport
+      parentRoute: typeof AuthStudioStudioIdRouteRoute
+    }
+    '/_auth/studio/$studioId/offerings': {
+      id: '/_auth/studio/$studioId/offerings'
+      path: '/offerings'
+      fullPath: '/studio/$studioId/offerings'
+      preLoaderRoute: typeof AuthStudioStudioIdOfferingsRouteRouteImport
+      parentRoute: typeof AuthStudioStudioIdRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule': {
+      id: '/_auth/studio/$studioId/schedule'
+      path: '/schedule'
+      fullPath: '/studio/$studioId/schedule'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleRouteRouteImport
+      parentRoute: typeof AuthStudioStudioIdRouteRoute
+    }
+    '/_auth/studio/$studioId/settings': {
+      id: '/_auth/studio/$studioId/settings'
+      path: '/settings'
+      fullPath: '/studio/$studioId/settings'
+      preLoaderRoute: typeof AuthStudioStudioIdSettingsRouteRouteImport
+      parentRoute: typeof AuthStudioStudioIdRouteRoute
+    }
+    '/_auth/studio/$studioId/_overview/': {
+      id: '/_auth/studio/$studioId/_overview/'
+      path: '/'
+      fullPath: '/studio/$studioId/'
+      preLoaderRoute: typeof AuthStudioStudioIdOverviewIndexRouteImport
+      parentRoute: typeof AuthStudioStudioIdOverviewRoute
+    }
+    '/_auth/studio/$studioId/_overview/welcome': {
+      id: '/_auth/studio/$studioId/_overview/welcome'
+      path: '/welcome'
+      fullPath: '/studio/$studioId/welcome'
+      preLoaderRoute: typeof AuthStudioStudioIdOverviewWelcomeRouteImport
+      parentRoute: typeof AuthStudioStudioIdOverviewRoute
+    }
+    '/_auth/studio/$studioId/clients/': {
+      id: '/_auth/studio/$studioId/clients/'
+      path: '/'
+      fullPath: '/studio/$studioId/clients/'
+      preLoaderRoute: typeof AuthStudioStudioIdClientsIndexRouteImport
+      parentRoute: typeof AuthStudioStudioIdClientsRouteRoute
+    }
+    '/_auth/studio/$studioId/clients/$customerId': {
+      id: '/_auth/studio/$studioId/clients/$customerId'
+      path: '/$customerId'
+      fullPath: '/studio/$studioId/clients/$customerId'
+      preLoaderRoute: typeof AuthStudioStudioIdClientsCustomerIdRouteImport
+      parentRoute: typeof AuthStudioStudioIdClientsRouteRoute
+    }
+    '/_auth/studio/$studioId/offerings/': {
+      id: '/_auth/studio/$studioId/offerings/'
+      path: '/'
+      fullPath: '/studio/$studioId/offerings/'
+      preLoaderRoute: typeof AuthStudioStudioIdOfferingsIndexRouteImport
+      parentRoute: typeof AuthStudioStudioIdOfferingsRouteRoute
+    }
+    '/_auth/studio/$studioId/offerings/$offeringId': {
+      id: '/_auth/studio/$studioId/offerings/$offeringId'
+      path: '/$offeringId'
+      fullPath: '/studio/$studioId/offerings/$offeringId'
+      preLoaderRoute: typeof AuthStudioStudioIdOfferingsOfferingIdRouteImport
+      parentRoute: typeof AuthStudioStudioIdOfferingsRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule/': {
+      id: '/_auth/studio/$studioId/schedule/'
+      path: '/'
+      fullPath: '/studio/$studioId/schedule/'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleIndexRouteImport
+      parentRoute: typeof AuthStudioStudioIdScheduleRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule/$sessionId': {
+      id: '/_auth/studio/$studioId/schedule/$sessionId'
+      path: '/$sessionId'
+      fullPath: '/studio/$studioId/schedule/$sessionId'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRouteImport
+      parentRoute: typeof AuthStudioStudioIdScheduleRouteRoute
+    }
+    '/_auth/studio/$studioId/settings/': {
+      id: '/_auth/studio/$studioId/settings/'
+      path: '/'
+      fullPath: '/studio/$studioId/settings/'
+      preLoaderRoute: typeof AuthStudioStudioIdSettingsIndexRouteImport
+      parentRoute: typeof AuthStudioStudioIdSettingsRouteRoute
+    }
+    '/_auth/studio/$studioId/settings/address': {
+      id: '/_auth/studio/$studioId/settings/address'
+      path: '/address'
+      fullPath: '/studio/$studioId/settings/address'
+      preLoaderRoute: typeof AuthStudioStudioIdSettingsAddressRouteImport
+      parentRoute: typeof AuthStudioStudioIdSettingsRouteRoute
+    }
+    '/_auth/studio/$studioId/settings/booking': {
+      id: '/_auth/studio/$studioId/settings/booking'
+      path: '/booking'
+      fullPath: '/studio/$studioId/settings/booking'
+      preLoaderRoute: typeof AuthStudioStudioIdSettingsBookingRouteImport
+      parentRoute: typeof AuthStudioStudioIdSettingsRouteRoute
+    }
+    '/_auth/studio/$studioId/settings/look': {
+      id: '/_auth/studio/$studioId/settings/look'
+      path: '/look'
+      fullPath: '/studio/$studioId/settings/look'
+      preLoaderRoute: typeof AuthStudioStudioIdSettingsLookRouteImport
+      parentRoute: typeof AuthStudioStudioIdSettingsRouteRoute
+    }
+    '/_auth/studio/$studioId/settings/website': {
+      id: '/_auth/studio/$studioId/settings/website'
+      path: '/website'
+      fullPath: '/studio/$studioId/settings/website'
+      preLoaderRoute: typeof AuthStudioStudioIdSettingsWebsiteRouteImport
+      parentRoute: typeof AuthStudioStudioIdSettingsRouteRoute
+    }
+    '/_auth/studio/$studioId/offerings/new/$kind': {
+      id: '/_auth/studio/$studioId/offerings/new/$kind'
+      path: '/new/$kind'
+      fullPath: '/studio/$studioId/offerings/new/$kind'
+      preLoaderRoute: typeof AuthStudioStudioIdOfferingsNewKindRouteImport
+      parentRoute: typeof AuthStudioStudioIdOfferingsRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule/$sessionId/': {
+      id: '/_auth/studio/$studioId/schedule/$sessionId/'
+      path: '/'
+      fullPath: '/studio/$studioId/schedule/$sessionId/'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdIndexRouteImport
+      parentRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule/$sessionId/cancel': {
+      id: '/_auth/studio/$studioId/schedule/$sessionId/cancel'
+      path: '/cancel'
+      fullPath: '/studio/$studioId/schedule/$sessionId/cancel'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdCancelRouteImport
+      parentRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': {
+      id: '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
+      path: '/bookings/$bookingId/cancel'
+      fullPath: '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport
+      parentRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRoute
+    }
   }
 }
 
+interface AuthStudioStudioIdClientsRouteRouteChildren {
+  AuthStudioStudioIdClientsCustomerIdRoute: typeof AuthStudioStudioIdClientsCustomerIdRoute
+  AuthStudioStudioIdClientsIndexRoute: typeof AuthStudioStudioIdClientsIndexRoute
+}
+
+const AuthStudioStudioIdClientsRouteRouteChildren: AuthStudioStudioIdClientsRouteRouteChildren =
+  {
+    AuthStudioStudioIdClientsCustomerIdRoute:
+      AuthStudioStudioIdClientsCustomerIdRoute,
+    AuthStudioStudioIdClientsIndexRoute: AuthStudioStudioIdClientsIndexRoute,
+  }
+
+const AuthStudioStudioIdClientsRouteRouteWithChildren =
+  AuthStudioStudioIdClientsRouteRoute._addFileChildren(
+    AuthStudioStudioIdClientsRouteRouteChildren,
+  )
+
+interface AuthStudioStudioIdOfferingsRouteRouteChildren {
+  AuthStudioStudioIdOfferingsOfferingIdRoute: typeof AuthStudioStudioIdOfferingsOfferingIdRoute
+  AuthStudioStudioIdOfferingsIndexRoute: typeof AuthStudioStudioIdOfferingsIndexRoute
+  AuthStudioStudioIdOfferingsNewKindRoute: typeof AuthStudioStudioIdOfferingsNewKindRoute
+}
+
+const AuthStudioStudioIdOfferingsRouteRouteChildren: AuthStudioStudioIdOfferingsRouteRouteChildren =
+  {
+    AuthStudioStudioIdOfferingsOfferingIdRoute:
+      AuthStudioStudioIdOfferingsOfferingIdRoute,
+    AuthStudioStudioIdOfferingsIndexRoute:
+      AuthStudioStudioIdOfferingsIndexRoute,
+    AuthStudioStudioIdOfferingsNewKindRoute:
+      AuthStudioStudioIdOfferingsNewKindRoute,
+  }
+
+const AuthStudioStudioIdOfferingsRouteRouteWithChildren =
+  AuthStudioStudioIdOfferingsRouteRoute._addFileChildren(
+    AuthStudioStudioIdOfferingsRouteRouteChildren,
+  )
+
+interface AuthStudioStudioIdScheduleSessionIdRouteRouteChildren {
+  AuthStudioStudioIdScheduleSessionIdCancelRoute: typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
+  AuthStudioStudioIdScheduleSessionIdIndexRoute: typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute: typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
+}
+
+const AuthStudioStudioIdScheduleSessionIdRouteRouteChildren: AuthStudioStudioIdScheduleSessionIdRouteRouteChildren =
+  {
+    AuthStudioStudioIdScheduleSessionIdCancelRoute:
+      AuthStudioStudioIdScheduleSessionIdCancelRoute,
+    AuthStudioStudioIdScheduleSessionIdIndexRoute:
+      AuthStudioStudioIdScheduleSessionIdIndexRoute,
+    AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute:
+      AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute,
+  }
+
+const AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren =
+  AuthStudioStudioIdScheduleSessionIdRouteRoute._addFileChildren(
+    AuthStudioStudioIdScheduleSessionIdRouteRouteChildren,
+  )
+
+interface AuthStudioStudioIdScheduleRouteRouteChildren {
+  AuthStudioStudioIdScheduleSessionIdRouteRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
+  AuthStudioStudioIdScheduleIndexRoute: typeof AuthStudioStudioIdScheduleIndexRoute
+}
+
+const AuthStudioStudioIdScheduleRouteRouteChildren: AuthStudioStudioIdScheduleRouteRouteChildren =
+  {
+    AuthStudioStudioIdScheduleSessionIdRouteRoute:
+      AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren,
+    AuthStudioStudioIdScheduleIndexRoute: AuthStudioStudioIdScheduleIndexRoute,
+  }
+
+const AuthStudioStudioIdScheduleRouteRouteWithChildren =
+  AuthStudioStudioIdScheduleRouteRoute._addFileChildren(
+    AuthStudioStudioIdScheduleRouteRouteChildren,
+  )
+
+interface AuthStudioStudioIdSettingsRouteRouteChildren {
+  AuthStudioStudioIdSettingsAddressRoute: typeof AuthStudioStudioIdSettingsAddressRoute
+  AuthStudioStudioIdSettingsBookingRoute: typeof AuthStudioStudioIdSettingsBookingRoute
+  AuthStudioStudioIdSettingsLookRoute: typeof AuthStudioStudioIdSettingsLookRoute
+  AuthStudioStudioIdSettingsWebsiteRoute: typeof AuthStudioStudioIdSettingsWebsiteRoute
+  AuthStudioStudioIdSettingsIndexRoute: typeof AuthStudioStudioIdSettingsIndexRoute
+}
+
+const AuthStudioStudioIdSettingsRouteRouteChildren: AuthStudioStudioIdSettingsRouteRouteChildren =
+  {
+    AuthStudioStudioIdSettingsAddressRoute:
+      AuthStudioStudioIdSettingsAddressRoute,
+    AuthStudioStudioIdSettingsBookingRoute:
+      AuthStudioStudioIdSettingsBookingRoute,
+    AuthStudioStudioIdSettingsLookRoute: AuthStudioStudioIdSettingsLookRoute,
+    AuthStudioStudioIdSettingsWebsiteRoute:
+      AuthStudioStudioIdSettingsWebsiteRoute,
+    AuthStudioStudioIdSettingsIndexRoute: AuthStudioStudioIdSettingsIndexRoute,
+  }
+
+const AuthStudioStudioIdSettingsRouteRouteWithChildren =
+  AuthStudioStudioIdSettingsRouteRoute._addFileChildren(
+    AuthStudioStudioIdSettingsRouteRouteChildren,
+  )
+
+interface AuthStudioStudioIdOverviewRouteChildren {
+  AuthStudioStudioIdOverviewWelcomeRoute: typeof AuthStudioStudioIdOverviewWelcomeRoute
+  AuthStudioStudioIdOverviewIndexRoute: typeof AuthStudioStudioIdOverviewIndexRoute
+}
+
+const AuthStudioStudioIdOverviewRouteChildren: AuthStudioStudioIdOverviewRouteChildren =
+  {
+    AuthStudioStudioIdOverviewWelcomeRoute:
+      AuthStudioStudioIdOverviewWelcomeRoute,
+    AuthStudioStudioIdOverviewIndexRoute: AuthStudioStudioIdOverviewIndexRoute,
+  }
+
+const AuthStudioStudioIdOverviewRouteWithChildren =
+  AuthStudioStudioIdOverviewRoute._addFileChildren(
+    AuthStudioStudioIdOverviewRouteChildren,
+  )
+
+interface AuthStudioStudioIdRouteRouteChildren {
+  AuthStudioStudioIdClientsRouteRoute: typeof AuthStudioStudioIdClientsRouteRouteWithChildren
+  AuthStudioStudioIdOfferingsRouteRoute: typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
+  AuthStudioStudioIdScheduleRouteRoute: typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
+  AuthStudioStudioIdSettingsRouteRoute: typeof AuthStudioStudioIdSettingsRouteRouteWithChildren
+  AuthStudioStudioIdOverviewRoute: typeof AuthStudioStudioIdOverviewRouteWithChildren
+}
+
+const AuthStudioStudioIdRouteRouteChildren: AuthStudioStudioIdRouteRouteChildren =
+  {
+    AuthStudioStudioIdClientsRouteRoute:
+      AuthStudioStudioIdClientsRouteRouteWithChildren,
+    AuthStudioStudioIdOfferingsRouteRoute:
+      AuthStudioStudioIdOfferingsRouteRouteWithChildren,
+    AuthStudioStudioIdScheduleRouteRoute:
+      AuthStudioStudioIdScheduleRouteRouteWithChildren,
+    AuthStudioStudioIdSettingsRouteRoute:
+      AuthStudioStudioIdSettingsRouteRouteWithChildren,
+    AuthStudioStudioIdOverviewRoute:
+      AuthStudioStudioIdOverviewRouteWithChildren,
+  }
+
+const AuthStudioStudioIdRouteRouteWithChildren =
+  AuthStudioStudioIdRouteRoute._addFileChildren(
+    AuthStudioStudioIdRouteRouteChildren,
+  )
+
 interface AuthRouteRouteChildren {
-  AuthStudioRoute: typeof AuthStudioRoute
+  AuthStudioStudioIdRouteRoute: typeof AuthStudioStudioIdRouteRouteWithChildren
+  AuthStudioNewRoute: typeof AuthStudioNewRoute
+  AuthStudioIndexRoute: typeof AuthStudioIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
-  AuthStudioRoute: AuthStudioRoute,
+  AuthStudioStudioIdRouteRoute: AuthStudioStudioIdRouteRouteWithChildren,
+  AuthStudioNewRoute: AuthStudioNewRoute,
+  AuthStudioIndexRoute: AuthStudioIndexRoute,
 }
 
 const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(

@@ -127,3 +127,168 @@ body {
     transition: none !important;
   }
 }
+
+/*
+ * Studio accents (`studios.accent`): the coach's colour, used for personal
+ * touches in the manage app (studio mark, fill bars, the active nav item)
+ * and on the public page. Set `data-accent="{key}"` on an ancestor.
+ * `--studio-accent` is the solid swatch, `-soft` a tint behind content,
+ * `-ink` text on the tint and `-contrast` text on the solid swatch.
+ */
+:root,
+[data-accent="clay"] {
+  --studio-accent: oklch(0.6 0.13 42);
+  --studio-accent-soft: oklch(0.94 0.035 50);
+  --studio-accent-ink: oklch(0.4 0.1 40);
+  --studio-accent-contrast: oklch(0.99 0.01 60);
+}
+[data-accent="coral"] {
+  --studio-accent: oklch(0.67 0.16 28);
+  --studio-accent-soft: oklch(0.95 0.035 30);
+  --studio-accent-ink: oklch(0.45 0.13 28);
+  --studio-accent-contrast: oklch(0.99 0.01 30);
+}
+[data-accent="rose"] {
+  --studio-accent: oklch(0.64 0.15 3);
+  --studio-accent-soft: oklch(0.95 0.03 5);
+  --studio-accent-ink: oklch(0.43 0.12 3);
+  --studio-accent-contrast: oklch(0.99 0.01 5);
+}
+[data-accent="plum"] {
+  --studio-accent: oklch(0.47 0.13 330);
+  --studio-accent-soft: oklch(0.94 0.03 330);
+  --studio-accent-ink: oklch(0.38 0.11 330);
+  --studio-accent-contrast: oklch(0.98 0.01 330);
+}
+[data-accent="ocean"] {
+  --studio-accent: oklch(0.54 0.14 250);
+  --studio-accent-soft: oklch(0.95 0.025 250);
+  --studio-accent-ink: oklch(0.4 0.12 252);
+  --studio-accent-contrast: oklch(0.99 0.01 250);
+}
+[data-accent="teal"] {
+  --studio-accent: oklch(0.58 0.1 190);
+  --studio-accent-soft: oklch(0.95 0.025 190);
+  --studio-accent-ink: oklch(0.4 0.08 192);
+  --studio-accent-contrast: oklch(0.99 0.01 190);
+}
+[data-accent="forest"] {
+  --studio-accent: oklch(0.5 0.1 152);
+  --studio-accent-soft: oklch(0.95 0.025 150);
+  --studio-accent-ink: oklch(0.37 0.08 152);
+  --studio-accent-contrast: oklch(0.99 0.01 150);
+}
+[data-accent="ochre"] {
+  --studio-accent: oklch(0.74 0.14 78);
+  --studio-accent-soft: oklch(0.96 0.04 85);
+  --studio-accent-ink: oklch(0.45 0.09 70);
+  --studio-accent-contrast: oklch(0.24 0.04 70);
+}
+[data-accent="ink"] {
+  --studio-accent: oklch(0.3 0.03 265);
+  --studio-accent-soft: oklch(0.94 0.008 265);
+  --studio-accent-ink: oklch(0.3 0.03 265);
+  --studio-accent-contrast: oklch(0.98 0.005 265);
+}
+
+.dark [data-accent],
+.dark[data-accent] {
+  --studio-accent-soft: color-mix(in oklab, var(--studio-accent) 22%, var(--card));
+  --studio-accent-ink: color-mix(in oklab, var(--studio-accent) 55%, white);
+}
+.dark [data-accent="ink"] {
+  --studio-accent: oklch(0.82 0.02 265);
+  --studio-accent-contrast: oklch(0.2 0.02 265);
+}
+
+@theme inline {
+  --color-studio: var(--studio-accent);
+  --color-studio-soft: var(--studio-accent-soft);
+  --color-studio-ink: var(--studio-accent-ink);
+  --color-studio-contrast: var(--studio-accent-contrast);
+}
+
+/*
+ * Studio page styles (`studios.theme`) for previews of the public page:
+ * set `data-studio-theme="{key}"` on the preview's root. The public site
+ * (slice 4) owns the full look; these are its headline traits.
+ */
+[data-studio-theme] {
+  --preview-font: var(--font-sans);
+  --preview-heading: var(--font-sans);
+  --preview-radius: 0.75rem;
+  --preview-surface: oklch(0.99 0.004 80);
+  --preview-ink: oklch(0.22 0.02 300);
+  --preview-muted: oklch(0.5 0.02 300);
+  --preview-heading-weight: 650;
+  --preview-heading-case: none;
+  font-family: var(--preview-font);
+  background: var(--preview-surface);
+  color: var(--preview-ink);
+}
+[data-studio-theme="editorial"] {
+  --preview-heading: var(--font-serif);
+  --preview-radius: 0.125rem;
+  --preview-surface: oklch(0.975 0.012 85);
+  --preview-heading-weight: 500;
+}
+[data-studio-theme="bold"] {
+  --preview-radius: 0.375rem;
+  --preview-surface: oklch(0.97 0.005 80);
+  --preview-heading-weight: 850;
+  --preview-heading-case: uppercase;
+}
+[data-studio-theme="soft"] {
+  --preview-heading: var(--font-serif);
+  --preview-radius: 1.5rem;
+  --preview-surface: color-mix(in oklab, var(--studio-accent-soft) 60%, white);
+  --preview-heading-weight: 600;
+}
+[data-studio-theme="midnight"] {
+  --preview-radius: 0.875rem;
+  --preview-surface: oklch(0.2 0.02 270);
+  --preview-ink: oklch(0.96 0.01 270);
+  --preview-muted: oklch(0.72 0.02 270);
+}
+[data-studio-theme="nordic"] {
+  --preview-radius: 0.5rem;
+  --preview-surface: oklch(0.985 0.004 230);
+  --preview-ink: oklch(0.28 0.02 240);
+  --preview-heading-weight: 500;
+}
+.preview-heading {
+  font-family: var(--preview-heading);
+  font-weight: var(--preview-heading-weight);
+  text-transform: var(--preview-heading-case);
+  letter-spacing: -0.01em;
+}
+
+/* The manage app sits on a calm surface instead of the marketing glow. */
+.manage-surface {
+  background: var(--background);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.rise-in {
+  animation: rise-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes fill-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fill-in {
+  transform-origin: left;
+  animation: fill-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .fill-in {
+    animation: none;
+  }
+}

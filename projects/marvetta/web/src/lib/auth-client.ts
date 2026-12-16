@@ -3,8 +3,17 @@ import { removeMany } from "@raf-query/react";
 import type { ConvexWatchClient } from "@workspace/convex-query";
 import { createAuthClient } from "better-auth/react";
 import { convexClient } from "@convex-dev/better-auth/client/plugins";
-import type { FunctionReturnType } from "convex/server";
-import type { ConvexReactClient } from "convex/react";
+import type {
+  ArgsAndOptions,
+  FunctionArgs,
+  FunctionReference,
+  FunctionReference_future,
+  FunctionReturnType,
+  OptionalRestArgs,
+} from "convex/server";
+import { ConvexReactClient } from "convex/react";
+import type { MutationOptions } from "convex/react";
+import type { AuthTokenFetcher } from "convex/browser";
 import { INVALID_INVITE_CODE, INVITE_CODE_FIELD } from "@marvetta/backend/src/coachInvite";
 import { parseConvexTokenFromAuthResponse } from "@marvetta/backend/src/convexToken";
 import { isValidTimeZone, TIME_ZONE_HINT_HEADER } from "@marvetta/backend/src/timeZone";
@@ -46,6 +55,120 @@ const authClient = createAuthClient({
  * `ConvexReactClient` in the app; tests pass an in-memory stand-in.
  */
 export type AuthConvexClient = ConvexWatchClient & Pick<ConvexReactClient, "clearAuth" | "setAuth">;
+
+/**
+ * Rejects a mutation or action that would otherwise reach the server as an
+ * anonymous caller because the signed-in session is gone. Callers show its
+ * message like any other failed save.
+ *
+ * @internal exported for tests
+ */
+export class SessionExpiredError extends Error {
+  override name = "SessionExpiredError";
+
+  constructor() {
+    super(m.session_expired());
+  }
+}
+
+/** `setAuth`'s optional `onChange` / `onRefreshChange`, passed through. */
+type SetAuthCallbacks =
+  Parameters<ConvexReactClient["setAuth"]> extends [unknown, ...infer Rest] ? Rest : never;
+
+/**
+ * Browser Convex client that never sends a mutation or action for a session
+ * that is gone (copied from Is Baby Out Yet?).
+ *
+ * When Convex needs a fresh token it calls the `setAuth` fetcher. If
+ * `/convex/token` returns no token (session expired or revoked, or the
+ * request failed), Convex clears auth and then sends everything queued during
+ * the fetch, and every later call, as an anonymous caller, and the studio
+ * functions throw `NOT_AUTHENTICATED`. So this client waits for an in-flight
+ * token fetch before it sends anything, and once a signed-in session fails to
+ * refresh it rejects with {@link SessionExpiredError} until the next sign-in
+ * or sign-out.
+ */
+export class SessionConvexReactClient extends ConvexReactClient {
+  #generation = 0;
+  #hasSession = false;
+  #pendingTokenFetch: Promise<void> | null = null;
+  #sessionLost = false;
+
+  /** A new identity (sign-in, sign-up, hydration) starts a new session. */
+  override setAuth(fetchToken: AuthTokenFetcher, ...callbacks: SetAuthCallbacks) {
+    this.#resetSession();
+    const generation = this.#generation;
+    super.setAuth(
+      (opts) => {
+        const fetching = fetchToken(opts);
+        const settle = (token: string | null | undefined) => {
+          if (generation !== this.#generation) {
+            return;
+          }
+          if (token) {
+            this.#hasSession = true;
+          } else if (this.#hasSession) {
+            this.#sessionLost = true;
+          }
+          if (this.#pendingTokenFetch === pending) {
+            this.#pendingTokenFetch = null;
+          }
+        };
+        const pending = fetching.then(settle, () => {
+          settle(null);
+        });
+        this.#pendingTokenFetch = pending;
+        // Convex gets the token only after `settle`, so a held call sees the loss
+        // before Convex sends anything as anonymous.
+        return pending.then(() => fetching);
+      },
+      ...callbacks,
+    );
+  }
+
+  #resetSession() {
+    this.#generation += 1;
+    this.#hasSession = false;
+    this.#pendingTokenFetch = null;
+    this.#sessionLost = false;
+  }
+
+  /** Signing out is not losing a session: anonymous calls go out again. */
+  override clearAuth() {
+    this.#resetSession();
+    super.clearAuth();
+  }
+
+  override mutation<
+    Mutation extends FunctionReference<"mutation"> | FunctionReference_future<"mutation">,
+  >(
+    mutation: Mutation,
+    ...argsAndOptions: ArgsAndOptions<Mutation, MutationOptions<FunctionArgs<Mutation>>>
+  ): Promise<FunctionReturnType<Mutation>> {
+    return this.#whenSessionLive(() => super.mutation(mutation, ...argsAndOptions));
+  }
+
+  override action<Action extends FunctionReference<"action"> | FunctionReference_future<"action">>(
+    action: Action,
+    ...args: OptionalRestArgs<Action>
+  ): Promise<FunctionReturnType<Action>> {
+    return this.#whenSessionLive(() => super.action(action, ...args));
+  }
+
+  #whenSessionLive<TResult>(send: () => Promise<TResult>): Promise<TResult> {
+    const pending = this.#pendingTokenFetch;
+    if (!pending && !this.#sessionLost) {
+      // Send synchronously so optimistic updates apply in the same tick.
+      return send();
+    }
+    return (pending ?? Promise.resolve()).then(() => {
+      if (this.#sessionLost) {
+        throw new SessionExpiredError();
+      }
+      return send();
+    });
+  }
+}
 
 /**
  * Sole `setAuth` owner for the browser Convex client (router `hydrate`, login,
