@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@raf-query/react";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { cleanup, render } from "@testing-library/react";
+import { ConvexProvider } from "convex/react";
 import { expect, vi } from "vitest";
 import { makeAsyncResource, makeResource } from "@marvetta/backend/convex/test.resource";
 
@@ -41,15 +42,15 @@ function matchMediaStub(query: string) {
 }
 
 /**
- * What React warns about when the root document renders on the client into
- * RTL's `<div>` instead of hydrating server HTML: `<html>` inside a `<div>`,
- * the head's inline scripts (they only run from the server render), and the
- * stylesheet link (Vitest resolves `app.css?url` to `""`).
+ * What React warns about when the root document renders on the client
+ * instead of hydrating server HTML: the head's inline scripts (they only run
+ * from the server render), and the stylesheet link (Vitest resolves
+ * `app.css?url` to `""`).
  */
 const DOCUMENT_SHELL_WARNINGS = [
-  "cannot be a child of",
   "Encountered a script tag",
   'An empty string ("") was passed to the %s attribute',
+  "Cannot render a sync or defer <script> outside the main document",
 ];
 
 /** Only the document-shell warnings are expected; any other console error fails the test. */
@@ -82,11 +83,19 @@ export async function renderApp(opts: { initialEntry: string; session: FakeConve
     history: createMemoryHistory({ initialEntries: [opts.initialEntry] }),
     routeTree,
     Wrap: (props) => (
-      <QueryClientProvider client={opts.session.queryClient}>{props.children}</QueryClientProvider>
+      <ConvexProvider client={opts.session.mutationClient}>
+        <QueryClientProvider client={opts.session.queryClient}>
+          {props.children}
+        </QueryClientProvider>
+      </ConvexProvider>
     ),
   });
   await router.load();
-  const view = render(<RouterProvider router={router} />);
+  // Render into the document itself: the root route renders `<html>` and
+  // `<body>`, which React maps onto the document's own. Rendered into a div
+  // inside `<body>` instead, the first Base UI portal (a dialog or menu)
+  // leaves React looping over the DOM on the next event.
+  const view = render(<RouterProvider router={router} />, { container: document });
 
   return makeAsyncResource({ router, view }, async () => {
     cleanup();

@@ -4,6 +4,8 @@ import { expect, test, vi } from "vitest";
 import { INVALID_INVITE_CODE } from "@marvetta/backend/src/coachInvite";
 import { TIME_ZONE_HINT_HEADER } from "@marvetta/backend/src/timeZone";
 
+import { api } from "@marvetta/backend/convex/_generated/api";
+
 import { m } from "@/paraglide/messages";
 import { fakeConvexSessionResource, SOPHIE } from "@/test/fakeConvexSession";
 import { localeCookieResource, renderApp } from "@/test/renderApp";
@@ -62,8 +64,9 @@ test("in Swedish, the invite field and its rejection are in Swedish", async () =
   expect(await screen.findByText("Inbjudningskoden är inte giltig.")).toBeTruthy();
 });
 
-test("a valid invite creates the account, sends the time zone and opens the studio", async () => {
+test("a valid invite creates the account, sends the time zone and opens onboarding", async () => {
   await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  session.answer(api.studios.mine, () => []);
   using server = stubAuthServerResource(() =>
     Response.json({ convexToken: "jwt-from-sign-up", token: "session" }),
   );
@@ -71,8 +74,10 @@ test("a valid invite creates the account, sends the time zone and opens the stud
 
   signUp(" dev-invite ");
 
-  expect(await screen.findByText(m.studio_signed_in_as({ name: "Sophie" }))).toBeTruthy();
-  expect(app.router.state.location.pathname).toBe("/studio");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: m.onboarding_title({ name: "Sophie" }) }),
+  ).toBeTruthy();
+  expect(app.router.state.location.pathname).toBe("/studio/new");
   expect(server.requests.map((request) => request.body)).toStrictEqual([
     {
       email: "sophie@example.com",

@@ -302,6 +302,19 @@ export const claimHandle = studioMutation({
   returns: v.object({ handle: v.string() }),
 });
 
+/**
+ * Opens the studio's public pages to everyone while marvetta.com is still
+ * gated (`live: true`), or hides them again behind the launch gate.
+ */
+export const setLive = studioMutation({
+  args: { live: v.boolean() },
+  handler: async (ctx, args) => {
+    await ctx.db.patch("studios", ctx.studio._id, { live: args.live });
+    return null;
+  },
+  returns: v.null(),
+});
+
 /** Pauses or reopens booking; the page stays up either way. */
 export const setBookingState = studioMutation({
   args: { bookingState: bookingStateValidator },

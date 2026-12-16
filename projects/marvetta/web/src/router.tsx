@@ -4,10 +4,10 @@ import { QueryClientProvider } from "@raf-query/react";
 import { setupRouterIntegration } from "@raf-query/react/tanstack-router";
 import { subscribingReader } from "@workspace/convex-query";
 import { ConvexHttpClient } from "convex/browser";
-import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { ConvexProvider } from "convex/react";
 
 import "@/lib/paraglide-setup";
-import { setClientAnonymous, setClientToken } from "@/lib/auth-client";
+import { SessionConvexReactClient, setClientAnonymous, setClientToken } from "@/lib/auth-client";
 import { registerAcceptLanguageStrategy } from "@/lib/locale-strategy";
 import { makeQueryClient } from "@/lib/query-client";
 import { getAuth, requestConvex, requestHasSessionCookie } from "@/lib/request-convex";
@@ -41,7 +41,9 @@ export function getRouter() {
 
   // expectAuth keeps SSR-authenticated query results from being dropped on
   // hydration; public pages still run once auth resolves as anonymous.
-  const convexClient = new ConvexReactClient(convexUrl, { expectAuth: true });
+  // `SessionConvexReactClient` keeps mutations from going out anonymously
+  // after the session expires.
+  const convexClient = new SessionConvexReactClient(convexUrl, { expectAuth: true });
   // getRouter runs once per server request, so this HTTP client and the
   // QueryClient reading through it serve only this request. Its reads wait
   // for the request's cookie token; no route does.

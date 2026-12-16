@@ -72,7 +72,7 @@ from `@isbabyoutyet/*`.
 | `/auth/signup`                                  | Name, email, password and **invite code**; see [the backend README](../backend/README.md#coach-sign-up-is-invite-only)          |
 | `/auth/forgot-password`, `/auth/reset-password` | Reset link by email; the page says the same whether or not the address has an account                                           |
 | `/_auth`                                        | Layout guard: its loader reads `profile.get` and redirects signed-out visitors to login (no async `beforeLoad`)                 |
-| `/studio`                                       | Stub: "Signed in as {name}" and sign out                                                                                        |
+| `/studio/…`                                     | The coach's manage app; see [Manage app](#manage-app)                                                                           |
 | `/api/auth/*`                                   | Proxies Better Auth to the Convex deployment's HTTP actions ([`auth-server.ts`](src/lib/auth-server.ts))                        |
 
 While the launch gate is up, every route above 404s in production for
@@ -87,15 +87,67 @@ visitors without early access; previews and `vite dev` are not gated.
 - **Flows.** [`auth-client.ts`](src/lib/auth-client.ts) holds sign-in,
   sign-up, sign-out and reset. Each waits for `profile.get` to match the new
   identity before it navigates, and maps Better Auth's error codes to catalog
-  messages (`authErrorMessage`). There are no browser mutations yet; with
-  the first one, bring over Is Baby Out Yet?'s `SessionConvexReactClient`
-  (it stops mutations from going out anonymously after a session expires).
+  messages (`authErrorMessage`). The browser client is a
+  `SessionConvexReactClient` (copied from Is Baby Out Yet?): it holds a
+  mutation while the token refreshes, and rejects it with
+  `SessionExpiredError` instead of sending it anonymously once the session
+  is gone.
 - **Forms** use `useZodForm` + `Form` + `SubmitButton`
   ([`src/components/Form.tsx`](src/components/Form.tsx)): zod validation,
   `@workspace/form-guard` registration, and a toast for a failed submit. The
   views in `src/components/auth/` take their flow as a prop, so tests render
   them under a memory router without an auth client.
 - Auth pages are `noindex`; `/_auth` pages are also `private, no-store`.
+
+## Manage app
+
+Everything a signed-in coach does, under `/studio`. Components are in
+[`src/components/manage/`](src/components/manage/) (presentational `…View`s
+with data and handlers as props); routes in
+[`src/routes/_auth/studio/`](src/routes/_auth/studio/).
+
+| Route                                                                              | What                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/studio`                                                                          | Where sign-in lands: redirects to the coach's first studio, or to onboarding without one                                                                                                                                                                                                                             |
+| `/studio/new`                                                                      | Onboarding: name, main language, time zone, currency, beside a live page preview and the address we'll suggest; also "New studio" from the switcher                                                                                                                                                                  |
+| `/studio/$studioId`                                                                | Shell (sidebar on desktop; top bar and tab bar on a phone; studio switcher; account menu with language and sign out) around the **overview**: greeting, today, revenue / bookings / attendance / fill, coming up, waiting lists, new clients, the public page, a booking-paused banner and a claim-your-address card |
+| `/studio/$studioId/welcome?handle=`                                                | Onboarding's last step, over the new overview: claim the suggested handle (or another) with a live check                                                                                                                                                                                                             |
+| `/studio/$studioId/schedule?view=week\|list\|past&week=`                           | Week grid (any `week` date snaps to its Monday), the next 35 days, or past sessions page by page                                                                                                                                                                                                                     |
+| `…/schedule/$sessionId`                                                            | Session panel over the schedule (keeps its search): roster with attendance (optimistic), mark paid, the waiting list with promote                                                                                                                                                                                    |
+| `…/schedule/$sessionId/cancel`, `…/schedule/$sessionId/bookings/$bookingId/cancel` | Cancel the whole session (reason, everyone refunded), or one booking with a full / partial / no refund                                                                                                                                                                                                               |
+| `/studio/$studioId/offerings?show=current\|archived`                               | Offerings grouped by kind, drafts after published                                                                                                                                                                                                                                                                    |
+| `…/offerings/new/$kind`, `…/offerings/$offeringId`                                 | The editor panel (en/sv tabs, price, spots, length, level, tags, weekly rule), publish / move to drafts / archive, and a course's or PT's dated sessions                                                                                                                                                             |
+| `/studio/$studioId/clients?q=&sort=`                                               | Clients with lifetime value, bookings and last visit; search and sort run on the loaded rows                                                                                                                                                                                                                         |
+| `…/clients/$customerId`                                                            | Client panel: history (linking to sessions), orders, queue places and private notes                                                                                                                                                                                                                                  |
+| `/studio/$studioId/settings`, `/address?handle=`, `/look`, `/website`, `/booking`  | Studio details and location; claim or rename the handle (live check, old links redirect); theme and accent with a live preview; bio, highlights, FAQ and testimonials in both languages; cancellation window and pausing booking                                                                                     |
+
+- **URLs use the studio's Convex id**, not its slug. The id never changes
+  (a handle can be renamed, a placeholder id is replaced as the address),
+  the area is private to the owner, and every owner query takes it, so the
+  child routes' loaders start beside the shell's instead of after a slug
+  lookup. The shell's loader 404s an id that isn't in `studios.mine`, after
+  re-reading that list once (a studio created a moment ago).
+- **Overlays and edit dialogs are nested routes** opened over the page they
+  belong to, with [`useRouteOverlay`](src/lib/overlay-nav.ts) (open after a
+  frame so Base UI animates, close by going back) and its form guard.
+  A search-only URL update while a guarded form is dirty (the live handle
+  check) navigates with `ignoreBlocker`.
+- **Live checks through the URL:** the handle field writes `?handle=`, and the
+  route's `loaderDeps` load `studios.checkHandle` for exactly what was typed.
+- **Time:** queries that take `now` get [`minuteNow()`](src/lib/now.ts).
+  Dates and money go through [`format.ts`](src/lib/format.ts) in the UI's
+  language (`localized()` picks the coach-written side, falling back to the
+  other when one is blank). Backend errors are translated by code
+  ([`studio-errors.ts`](src/lib/studio-errors.ts)).
+- **Design.** A calm warm surface with Marvetta's plum for app actions, and
+  the studio's own accent for personal touches: its mark, the active nav
+  item, fill bars, highlights. `data-accent="{key}"` sets
+  `--studio-accent` (`bg-studio`, `bg-studio-soft`, `text-studio-ink`), and
+  `data-studio-theme="{key}"` styles the page preview; both live in
+  [`app.css`](src/styles/app.css). Source Serif for titles and big numbers
+  (tabular), Source Sans for everything else; generous panels
+  (`rounded-2xl`), quiet borders, short rise-in and fill animations that
+  respect reduced motion.
 
 ## Tests
 
@@ -106,9 +158,16 @@ Vitest runs in Node; files that render opt into jsdom
 Better Auth client importable; `renderWithRouter` renders a view under a
 memory router; `stubQueryClientResource` answers a loader's Convex queries.
 Route tests render the whole app with `renderApp` (the generated route tree,
-root document included) over `fakeConvexSessionResource`, an in-memory
-Convex backend whose `profile.get` follows the client's token, and answer
-Better Auth's requests with `stubAuthServerResource`.
+root document included, rendered into `document` itself: rendered into a
+`<div>`, React loops after the first Base UI portal) over
+`fakeConvexSessionResource`, an in-memory Convex backend whose `profile.get`
+follows the client's token. Register a query's answer with
+`session.answer(api.x.y, run)` and a mutation's with `session.onMutation`;
+mutations are recorded (`sentMutations`) and re-run the live queries.
+[`studioFixtures.ts`](src/test/studioFixtures.ts) has a small Kraft Muay
+Thai (`answerStudio(session, studioWorld())`) on a fixed Tuesday
+(`fixedClockResource()`). Better Auth's requests are answered by
+`stubAuthServerResource`.
 The backend's own tests cover the invite check against a real (in-memory)
 Convex.
 
