@@ -12,7 +12,13 @@
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { ConvexCli, ConvexPreviewName, runFunction, setEnv } from "@workspace/convex-cli";
+import {
+  ConvexCli,
+  ConvexPreviewName,
+  previewNameArgs,
+  runFunction,
+  setEnv,
+} from "@workspace/convex-cli";
 import { Console, Effect, Layer, Option, Schedule, Schema } from "effect";
 import { ConvexRuntimeConfig, vercelDeployment } from "./vercelEnv";
 
@@ -53,7 +59,9 @@ const migrationStatus = runFunction({
  * second for up to five minutes. Before the seeds: they expect migrated rows.
  */
 const runMigrations = Effect.gen(function* () {
-  yield* runFunction({ args: {}, functionName: "migrations:runAll", returns: Schema.Null });
+  // `convex run` prints nothing for a null result, so there is nothing to decode.
+  const convex = yield* ConvexCli;
+  yield* convex.run(["run", "migrations:runAll", "{}", ...(yield* previewNameArgs)]);
   const status = yield* migrationStatus.pipe(
     Effect.repeat({
       schedule: Schedule.spaced("1 second"),

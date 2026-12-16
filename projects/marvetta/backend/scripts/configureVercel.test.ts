@@ -44,7 +44,8 @@ function fakeConvex(statuses: ReadonlyArray<MigrationStatus> = [{ failed: [], is
       return Effect.succeed("");
     }
     if (command === "run migrations:runAll") {
-      return Effect.succeed("null");
+      // What `convex run` prints for a function that returns null.
+      return Effect.succeed("");
     }
     if (command === "run migrations:deploymentStatus") {
       const status = statuses[Math.min(polls, statuses.length - 1)];
