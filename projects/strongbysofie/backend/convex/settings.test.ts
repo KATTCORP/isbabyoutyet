@@ -20,6 +20,7 @@ function seller(overrides: Partial<Seller> = {}): Seller {
     name: "Sofie Exempelsson",
     // From Skatteverket's published test numbers, as a sole trader would type it.
     organisationNumber: "18900101-9802",
+    payment: { bankgiro: null, swish: null, termsDays: 10 },
     vat: { registered: false },
     ...overrides,
   };
@@ -67,6 +68,7 @@ test("an admin saves the seller details and reads them back, the number sealed i
       approvedForFSkatt: false,
       name: "Strong by Sofie AB",
       organisationNumber: "121212-1212",
+      payment: { bankgiro: null, swish: null, termsDays: 10 },
       vat: { ratePercent: 6, registered: true },
     },
   });
@@ -97,7 +99,40 @@ test("seller details that break a rule are refused with every reason, and nothin
       "VAT_RATE_INVALID",
     ],
   });
+  expect(
+    await rejectionOf(
+      admin.mutation(api.settings.saveSeller, {
+        seller: seller({ payment: { bankgiro: "5050-1056", swish: "12345", termsDays: 0 } }),
+      }),
+    ),
+  ).toEqual({
+    code: "SELLER_REJECTED",
+    problems: ["BANKGIRO_INVALID", "SWISH_INVALID", "PAYMENT_TERMS_INVALID"],
+  });
   expect(await admin.query(api.settings.getSeller, {})).toEqual({ seller: null });
+});
+
+test("payment details are saved tidied, and a row saved before them reads as none and ten days", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+
+  await admin.mutation(api.settings.saveSeller, {
+    seller: seller({ payment: { bankgiro: "50501055", swish: "1231234567", termsDays: 14 } }),
+  });
+  expect(await admin.query(api.settings.getSeller, {})).toMatchObject({
+    seller: { payment: { bankgiro: "5050-1055", swish: "123 123 45 67", termsDays: 14 } },
+  });
+
+  await t.run(async (ctx) => {
+    const row = await ctx.db.query("settings").first();
+    if (!row) {
+      throw new Error("expected the settings row");
+    }
+    await ctx.db.replace("settings", row._id, { seller: row.seller, updatedAt: row.updatedAt });
+  });
+  expect(await admin.query(api.settings.getSeller, {})).toMatchObject({
+    seller: { payment: { bankgiro: null, swish: null, termsDays: 10 } },
+  });
 });
 
 test("only admins read or save the seller details", async () => {

@@ -4,6 +4,7 @@ import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
 import type { BookingRejection } from "../src/bookingRules";
 import { DEMO_SELLER } from "../src/demoData";
+import type { SellerPayment } from "../src/payment";
 import { api, internal } from "./_generated/api";
 import type { BookingAdminError } from "./bookings";
 import schema from "./schema";
@@ -270,7 +271,19 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   // No sign-in: the token is the key.
   const page = await t.query(api.bookings.byToken, { token: anna.accessToken });
   const { accessToken: _token, ...confirmed } = anna;
-  expect(page).toEqual({ ...confirmed, paidOn: null, receiptNumber: null });
+  // While it waits to be paid, it says how: the seller's bankgiro and Swish, ten days from booking.
+  expect(page).toEqual({
+    ...confirmed,
+    paidOn: null,
+    payment: {
+      amountSek: 1650,
+      bankgiro: "000-0000",
+      dueDate: "2027-01-22",
+      reference: anna.reference,
+      swish: "070-174 06 99",
+    },
+    receiptNumber: null,
+  });
   const everything = JSON.stringify(page);
   for (const hidden of [PERSONAL_NUMBER, "9802", STREET, "211 34", "0701234567", "46701234567"]) {
     expect(everything).not.toContain(hidden);
@@ -297,6 +310,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   });
   expect(await t.query(api.bookings.byToken, { token: anna.accessToken })).toMatchObject({
     paidOn: "2027-01-12",
+    payment: null,
     receiptNumber: "SBS-2027-0001",
     status: "paid",
   });
@@ -305,8 +319,39 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   });
   expect(await t.query(api.bookings.byToken, { token: bea.accessToken })).toMatchObject({
     paidOn: null,
+    payment: null,
     receiptNumber: null,
     status: "cancelled",
+  });
+});
+
+test("a booking's page says the invoice comes by email until there is a bankgiro or Swish to pay to", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const payment = async () =>
+    (await t.query(api.bookings.byToken, { token: anna.accessToken }))?.payment;
+
+  // No seller details at all, then seller details without anywhere to pay.
+  expect(await payment()).toBeNull();
+  const nowhere: SellerPayment = { bankgiro: null, swish: null, termsDays: 10 };
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, payment: nowhere },
+  });
+  expect(await payment()).toBeNull();
+
+  // Swish only, on 30 days: live, without a new booking.
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, payment: { ...nowhere, swish: "1231234567", termsDays: 30 } },
+  });
+  expect(await payment()).toEqual({
+    amountSek: 1650,
+    bankgiro: null,
+    dueDate: "2027-02-11",
+    reference: anna.reference,
+    swish: "123 123 45 67",
   });
 });
 
@@ -329,6 +374,10 @@ test("the confirmation and the receipt email link to the booking's page, and not
   const link = `/booking/${anna.accessToken}`;
   expect(confirmation?.text).toContain(link);
   expect(receipt?.text).toContain(link);
+  // The seller has a bankgiro and Swish saved, so the confirmation says how to pay by when.
+  expect(confirmation?.text).toContain(
+    `Betala 1 650,00 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med ${anna.reference}`,
+  );
   // Sofie's notification is about the booking, not a key to it.
   expect(notification?.to).toBe("sofie@example.com");
   expect(notification?.text).not.toContain(anna.accessToken);
@@ -674,6 +723,8 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   ]) {
     expect(notification?.text).toContain(expected);
   }
+  // No seller details saved: the invoice comes by email.
+  expect(confirmation?.text).toContain("Fakturan kommer från mig i ett separat mejl");
   const everything = JSON.stringify(sent);
   expect(everything).not.toContain(PERSONAL_NUMBER);
   expect(everything).not.toContain("9802");

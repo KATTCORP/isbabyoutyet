@@ -1,13 +1,17 @@
 /**
  * What Sofie sets up once at `/admin`: the seller details every receipt
- * prints. They live in the single `settings` row rather than in this public
+ * prints, and where participants pay (bankgiro, Swish) and how soon. They live in the single `settings` row rather than in this public
  * repo, and the organisation number (a sole trader's is her personnummer) is
  * stored sealed. See the backend README's Receipts section.
  */
 import { ConvexError, v } from "convex/values";
+import { NO_PAYMENT_DETAILS } from "../src/payment";
+import type { SellerPayment } from "../src/payment";
 import { checkSeller } from "../src/seller";
 import type { Seller, SellerRejection, StoredSeller } from "../src/seller";
+import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import type { WithoutSystemFields } from "convex/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { sellerValidator } from "./bookingValidators";
@@ -17,6 +21,19 @@ import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
 export async function getStoredSeller(ctx: Pick<QueryCtx, "db">): Promise<StoredSeller | null> {
   const settings = await ctx.db.query("settings").first();
   return settings?.seller ?? null;
+}
+
+/**
+ * Where participants pay and how soon, as saved with the seller details:
+ * `null` until the seller details are saved, and {@link NO_PAYMENT_DETAILS}
+ * for a row saved before there were any.
+ */
+export async function getSellerPayment(ctx: Pick<QueryCtx, "db">): Promise<SellerPayment | null> {
+  const settings = await ctx.db.query("settings").first();
+  if (!settings) {
+    return null;
+  }
+  return settings.payment ?? NO_PAYMENT_DETAILS;
 }
 
 /**
@@ -30,10 +47,11 @@ export const getSeller = query({
     if (!(await isAdminCaller(ctx))) {
       return null;
     }
-    const stored = await getStoredSeller(ctx);
-    if (!stored) {
+    const settings = await ctx.db.query("settings").first();
+    if (!settings) {
       return { seller: null };
     }
+    const stored = settings.seller;
     const [organisationNumber] = await openWithDeploymentKey([
       { sealed: stored.organisationNumberEncrypted, what: "settings.seller.organisationNumber" },
     ]);
@@ -42,6 +60,7 @@ export const getSeller = query({
       approvedForFSkatt: stored.approvedForFSkatt,
       name: stored.name,
       organisationNumber: organisationNumber ?? "",
+      payment: settings.payment ?? NO_PAYMENT_DETAILS,
       vat: stored.vat,
     };
     return { seller };
@@ -67,11 +86,16 @@ export async function saveCheckedSeller(ctx: MutationCtx, seller: Seller) {
     organisationNumberEncrypted: await sealWithDeploymentKey(accepted.organisationNumber),
     vat: accepted.vat,
   };
+  const row: WithoutSystemFields<Doc<"settings">> = {
+    payment: accepted.payment,
+    seller: stored,
+    updatedAt: Date.now(),
+  };
   const existing = await ctx.db.query("settings").first();
   if (existing) {
-    await ctx.db.replace("settings", existing._id, { seller: stored, updatedAt: Date.now() });
+    await ctx.db.replace("settings", existing._id, row);
   } else {
-    await ctx.db.insert("settings", { seller: stored, updatedAt: Date.now() });
+    await ctx.db.insert("settings", row);
   }
 }
 

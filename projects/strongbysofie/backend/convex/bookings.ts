@@ -12,6 +12,7 @@ import type { BookingConfirmation, BookingView, PaymentMethod } from "../src/boo
 import { checkBooking } from "../src/bookingRules";
 import type { BookingProblem, BookingRejection } from "../src/bookingRules";
 import { isIsoDate } from "../src/courseRules";
+import { paymentInstructions } from "../src/payment";
 import { buildReceipt, formatReceiptNumber, receiptYear } from "../src/receipts";
 import type { StoredReceipt } from "../src/receipts";
 import type { StoredSeller } from "../src/seller";
@@ -29,6 +30,7 @@ import {
   paymentMethodValidator,
   postalAddressValidator,
   receiptValidator,
+  sellerPaymentValidator,
 } from "./bookingValidators";
 import { MAX_COURSE_BOOKINGS, spotsPerSession, spotsTakenBySession } from "./courseSpots";
 import {
@@ -40,7 +42,7 @@ import {
 import { getLiveCourse, listLiveCourses } from "./courses";
 import { supportedLocaleValidator } from "./i18n";
 import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
-import { getStoredSeller } from "./settings";
+import { getSellerPayment, getStoredSeller } from "./settings";
 
 /** Bookings one email address may make per {@link EMAIL_WINDOW_MS}, whatever became of them. */
 const MAX_BOOKINGS_PER_EMAIL = 3;
@@ -242,9 +244,19 @@ export const start = mutation({
   returns: bookingConfirmationValidator,
 });
 
+/** `PaymentInstructions` (`src/payment.ts`). */
+export const paymentInstructionsValidator = v.object({
+  amountSek: v.number(),
+  bankgiro: v.union(v.string(), v.null()),
+  dueDate: v.string(),
+  reference: v.string(),
+  swish: v.union(v.string(), v.null()),
+});
+
 /** `BookingView` (`src/bookings.ts`): what `byToken` answers. */
 const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "status").extend({
   paidOn: v.union(v.string(), v.null()),
+  payment: v.union(paymentInstructionsValidator, v.null()),
   receiptNumber: v.union(v.string(), v.null()),
   status: bookingStatusValidator,
 });
@@ -252,8 +264,9 @@ const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "s
 /**
  * The booking whose page `token` opens (`/booking/<token>`), as that page
  * shows it, live: what was booked and whether it is booked, paid (with the
- * receipt number and the day) or cancelled. No sign-in: the token is the
- * key. It is hashed and looked up by the hash; `null` for anything that
+ * receipt number and the day) or cancelled, and while it is booked how to
+ * pay for it when Sofie has saved a bankgiro or Swish number. No sign-in:
+ * the token is the key. It is hashed and looked up by the hash; `null` for anything that
  * isn't a booking's token. Never the personnummer, address or phone.
  */
 export const byToken = query({
@@ -271,6 +284,15 @@ export const byToken = query({
     if (!booking || !course) {
       return null;
     }
+    const payment =
+      booking.status === "booked"
+        ? paymentInstructions({
+            amountSek: booking.amountSek,
+            bookedOn: stockholmDate(booking.createdAt),
+            payment: await getSellerPayment(ctx),
+            reference: booking.reference,
+          })
+        : null;
     return {
       amountSek: booking.amountSek,
       course: {
@@ -284,6 +306,7 @@ export const byToken = query({
       },
       paidOn: booking.receipt?.payment.paidOn ?? null,
       participant: { email: booking.participant.email, name: booking.participant.name },
+      payment,
       receiptNumber: booking.receipt?.number ?? null,
       reference: booking.reference,
       sessions: booking.sessionIds.flatMap(
@@ -716,6 +739,7 @@ export const bookingEmailContext = internalQuery({
       accessTokenEncrypted: booking.accessTokenEncrypted,
       booking: {
         amountSek: booking.amountSek,
+        createdAt: booking.createdAt,
         details: booking.details,
         locale: booking.locale,
         participant: {
@@ -735,6 +759,7 @@ export const bookingEmailContext = internalQuery({
         weeks: course.weeks,
       },
       notifyEmails: await adminNotificationEmails(ctx),
+      payment: await getSellerPayment(ctx),
     };
   },
   returns: v.union(
@@ -742,6 +767,7 @@ export const bookingEmailContext = internalQuery({
       accessTokenEncrypted: v.string(),
       booking: v.object({
         amountSek: v.number(),
+        createdAt: v.number(),
         details: bookingDetailsValidator,
         locale: supportedLocaleValidator,
         participant: emailParticipantValidator.extend({ phone: v.string() }),
@@ -757,6 +783,7 @@ export const bookingEmailContext = internalQuery({
         weeks: v.number(),
       }),
       notifyEmails: v.array(v.string()),
+      payment: v.union(sellerPaymentValidator, v.null()),
     }),
     v.null(),
   ),

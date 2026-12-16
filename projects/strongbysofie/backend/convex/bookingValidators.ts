@@ -70,8 +70,18 @@ const sellerDetailsValidator = v.object({
   vat: sellerVatValidator,
 });
 
+/** `SellerPayment` (`src/payment.ts`): where participants pay and how soon. */
+export const sellerPaymentValidator = v.object({
+  bankgiro: v.union(v.string(), v.null()),
+  swish: v.union(v.string(), v.null()),
+  termsDays: v.number(),
+});
+
 /** `Seller`: what `settings.getSeller` answers and `settings.saveSeller` takes. */
-export const sellerValidator = sellerDetailsValidator.extend({ organisationNumber: v.string() });
+export const sellerValidator = sellerDetailsValidator.extend({
+  organisationNumber: v.string(),
+  payment: sellerPaymentValidator,
+});
 
 /** `StoredSeller`: the `settings` row's seller, its organisation number sealed. */
 export const storedSellerValidator = sellerDetailsValidator.extend({

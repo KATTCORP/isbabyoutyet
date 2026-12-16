@@ -1,6 +1,10 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { bookingFieldsValidator, storedSellerValidator } from "./bookingValidators";
+import {
+  bookingFieldsValidator,
+  sellerPaymentValidator,
+  storedSellerValidator,
+} from "./bookingValidators";
 import { storedCourseFieldsValidator } from "./courseValidators";
 import { supportedLocaleValidator } from "./i18n";
 
@@ -40,6 +44,14 @@ export default defineSchema({
   // The seller details every receipt prints live here rather than in the
   // repo, with the organisation number sealed.
   settings: defineTable({
+    /**
+     * Where participants pay (bankgiro, Swish) and how soon.
+     *
+     * @todo Rows saved before payment details existed lack it, and reads
+     * treat that as `NO_PAYMENT_DETAILS` (`src/payment.ts`). Backfill it into
+     * those rows, then make it required.
+     */
+    payment: v.optional(sellerPaymentValidator),
     seller: storedSellerValidator,
     updatedAt: v.number(),
   }),

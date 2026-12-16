@@ -14,13 +14,14 @@ doesn't install its own copy; `aiFiles` is off in `convex.json`).
 | Path                                                                                                                                 | What                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`convex/auth.ts`](convex/auth.ts)                                                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                  |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                                              |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                             |
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                       |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                      |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                           |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel` |
-| [`convex/bookingEmail.ts`](convex/bookingEmail.ts)                                                                                   | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`)                    |
-| [`convex/settings.ts`](convex/settings.ts)                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print                                                                     |
+| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                       | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts   |
+| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                   | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                              |
+| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                       | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)             |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                            |
 | [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)         | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                         |
 | [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                               |
@@ -275,6 +276,16 @@ key) → `BookingView | null`, live:
     name: string;
     email: string;
   }
+  // How to pay (src/payment.ts): only while `booked`, and only when the
+  // seller has a bankgiro or Swish number saved; `null` otherwise. Live:
+  // it follows the settings.
+  payment: {
+    amountSek: number;
+    bankgiro: string | null; // "5050-1055"
+    swish: string | null; // "123 456 78 90" or "070-123 45 67"
+    reference: string; // the booking reference: what to mark the payment with
+    dueDate: string; // "YYYY-MM-DD": the day of booking (Stockholm) + the payment term
+  } | null;
 }
 ```
 
@@ -392,6 +403,15 @@ What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
 
 ### Emails
 
+Every email is laid out by [`@strongbysofie/email`](../email/README.md) in
+the site's Noir look, as HTML and plain text from the same content. This
+backend formats the facts ([`emailInputs.ts`](src/emailInputs.ts): days,
+dates, amounts, the receipt's rows, how to pay) and calls the package's
+`render*` functions in [`bookingEmail.ts`](convex/bookingEmail.ts) and
+[`authEmail.ts`](convex/authEmail.ts); `deliverEmail` hands the result to
+the sender. Links, the logo and the fonts are on the deployment's
+`SITE_URL`.
+
 **Only production delivers email to its recipient**
 ([`deliveredMessage`](convex/emailSender.ts), one rule for every email:
 bookings, receipts, admin notifications and password resets):
@@ -408,11 +428,15 @@ when.
 - **When a booking is made:** the participant's confirmation, in the
   language they booked in. It is their only lasting record, so it says
   everything: course, the chosen days and times, start date, length, place,
-  price, booking reference, a link to the booking's own page, that the
-  invoice comes separately from Sofie
-  (and a receipt once it is paid), what to bring, and that she adds them to
+  price, booking reference, a link to the booking's own page, how to pay
+  (below), a receipt once it is paid, what to bring, and that she adds them to
   the Instagram group chat if they ticked it. For tjejträning it also says,
-  kindly, that the class is without babies.
+  kindly, that the class is without babies. **How to pay:** with a
+  bankgiro or Swish number saved in the [seller details](#seller-details),
+  "Betala 1 650,00 kr till bankgiro … eller Swish … senast 22 januari 2027,
+  och märk betalningen med SBS…" (the due date is the day of booking plus
+  the payment term), with the same as rows; with neither, that the invoice
+  comes separately from Sofie, as before.
 - **Also then:** a notification, in Swedish, to every admin account's email
   address ([`adminNotificationEmails`](convex/admins.ts)): name, email,
   phone, days, experience, baby age, Instagram, group chat, note, amount and
@@ -425,6 +449,14 @@ when.
   participant, with the same link to the booking's page.
 
 **No email carries a personnummer or the participant's address.**
+
+**Test emails.** `emailPreview.sendTest({ email, variant, locale })`
+(admins only, `Not authenticated` / `Not authorized` otherwise) renders one
+of [`emailPreviews.ts`](src/emailPreviews.ts)'s made-up emails, the same
+ones the admin's email preview shows, and sends it to **the signed-in
+admin's own address**: it takes no address. It goes through
+`deliverEmail`, so a local backend logs it and a preview delivers it to
+the test inbox. Answers `{ to }`.
 
 ## Receipts
 
@@ -483,8 +515,18 @@ type Seller = {
   addressLines: Array<string>; // one to four lines: street, then postcode and town
   approvedForFSkatt: boolean; // false leaves the "Godkänd för F-skatt" line out
   vat: { registered: false } | { registered: true; ratePercent: number }; // e.g. 6
+  // Where participants pay and how soon (src/payment.ts); never on a receipt.
+  payment: {
+    bankgiro: string | null; // "NNN-NNNN" / "NNNN-NNNN", check digit checked; "" or null = none
+    swish: string | null; // a Swish number "123 456 78 90" or a Swedish mobile "070-123 45 67"; "" or null = none
+    termsDays: number; // whole days from the day of booking, 1–60; 10 by default
+  };
 };
 ```
+
+The payment details are stored beside the seller in the `settings` row
+(`settings.payment`); a row saved before they existed reads as no
+bankgiro, no Swish and 10 days.
 
 - `settings.getSeller({})` → `{ seller: Seller | null } | null`: `{ seller:
   null }` until they are saved, and `null` for anyone who isn't an admin.
@@ -493,12 +535,15 @@ type Seller = {
   `Not authorized` for anyone else, and a `ConvexError` `{ code:
   "SELLER_REJECTED", problems }` (`SellerRejection`) with every reason:
 
-| `SellerProblem`               | When                                                            |
-| ----------------------------- | --------------------------------------------------------------- |
-| `NAME_MISSING`                | Name empty or over 100 characters                               |
-| `ADDRESS_MISSING`             | No address line, more than four, or one over 100 characters     |
-| `ORGANISATION_NUMBER_INVALID` | Not 10 (or 12) digits with the right check digit                |
-| `VAT_RATE_INVALID`            | Registered for VAT with a rate that isn't above 0 and below 100 |
+| `SellerProblem`               | When                                                                 |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `NAME_MISSING`                | Name empty or over 100 characters                                    |
+| `ADDRESS_MISSING`             | No address line, more than four, or one over 100 characters          |
+| `ORGANISATION_NUMBER_INVALID` | Not 10 (or 12) digits with the right check digit                     |
+| `VAT_RATE_INVALID`            | Registered for VAT with a rate that isn't above 0 and below 100      |
+| `BANKGIRO_INVALID`            | Not `NNN-NNNN` / `NNNN-NNNN` (dash optional), or a wrong check digit |
+| `SWISH_INVALID`               | Neither a Swish number (`123` + 7 digits) nor a Swedish mobile       |
+| `PAYMENT_TERMS_INVALID`       | Not a whole number of days from 1 to 60                              |
 
 ## Personal data
 
@@ -566,11 +611,11 @@ made up ([`demoData.ts`](src/demoData.ts)): the personnummer are from
 Skatteverket's published test numbers, the phone numbers from the range PTS
 reserves for fiction, the emails at example.com.
 
-| Function                      | What it does                                                                                                                                                                                                                                                               | Safe to run again because                                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                          | It does nothing once any course exists, deleted ones included                                         |
-| `seed:seedDemoBookings`       | Saves the demo seller details, so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin)                                                                                                                                                                                                                                              | It keeps an existing account                                                                          |
+| Function                      | What it does                                                                                                                                                                                                                                                                                                                           | Safe to run again because                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                      | It does nothing once any course exists, deleted ones included                                         |
+| `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin)                                                                                                                                                                                                                                                                                                          | It keeps an existing account                                                                          |
 
 Seeded bookings send no email. **On previews** `configure:vercel`
 ([`configureVercel.ts`](scripts/configureVercel.ts)) runs all three, in that
@@ -665,7 +710,12 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-One transient exists: `courses.spotsPerSession` is optional in the table
+Two transients exist. `settings.payment` is optional because the seller
+row saved before payment details existed lacks it; every read treats a
+missing value as no bankgiro, no Swish and 10 days (`NO_PAYMENT_DETAILS`).
+Finish it like the next one: backfill, ship, make it required.
+
+`courses.spotsPerSession` is optional in the table
 (`storedCourseFieldsValidator`), because course rows saved before courses
 had a limit lack it and Convex refuses a deploy whose schema stored rows
 don't fit. Every read treats a missing value as `null` (no limit), and the

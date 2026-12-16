@@ -1,0 +1,219 @@
+import {
+  renderBookingConfirmationEmail,
+  renderBookingNotificationEmail,
+  renderReceiptEmail,
+} from "@strongbysofie/email";
+import type { EmailEnvelope } from "@strongbysofie/email";
+import { expect, test } from "vitest";
+import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
+import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
+import type { SellerPayment } from "./payment";
+import { buildReceipt, openedReceipt, receiptView } from "./receipts";
+
+const BOOKING_URL = "https://strongbysofie.se/booking/TOKEN";
+const PRODUCTION: EmailEnvelope = { siteUrl: "https://strongbysofie.se", subjectPrefix: "" };
+const PREVIEW: EmailEnvelope = { siteUrl: "https://preview.example", subjectPrefix: "[Preview] " };
+
+async function confirmation(booking: BookingEmailContext, envelope: EmailEnvelope = PRODUCTION) {
+  return await renderBookingConfirmationEmail(confirmationEmailInput(booking, envelope));
+}
+
+function context(overrides: Partial<BookingEmailContext["booking"]> = {}): BookingEmailContext {
+  return {
+    booking: {
+      amountSek: 1650,
+      // 12 January 2027, in the morning in Stockholm.
+      createdAt: Date.UTC(2027, 0, 12, 9, 30),
+      details: {
+        babyAge: "4 månader",
+        experience: "new",
+        instagramHandle: null,
+        joinGroupChat: true,
+        note: "Hej <b>Sofie</b> & co",
+      },
+      locale: "sv",
+      participant: { email: "anna@example.com", name: "Anna <Andersson>", phone: "+46701234567" },
+      reference: "SBS7KQ2MXHP",
+      sessionIds: ["thu", "tue"],
+      ...overrides,
+    },
+    bookingUrl: BOOKING_URL,
+    course: {
+      kind: "mammatraning",
+      sessions: [
+        {
+          endTime: "11:00",
+          id: "tue",
+          note: { en: "Mums only", sv: "Bara mammor" },
+          startTime: "10:00",
+          weekday: 2,
+        },
+        { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
+      ],
+      startDate: "2027-01-19",
+      title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+      venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+      weeks: 6,
+    },
+    payment: null,
+  };
+}
+
+test("the confirmation says the same in HTML and in plain text, days in the order chosen", async () => {
+  const email = await confirmation(context(), PREVIEW);
+
+  expect(email.subject).toMatch(/^\[Preview\] .*Mammaträning vår/);
+  for (const body of [email.text, email.html]) {
+    expect(body.indexOf("Torsdagar 10:00–11:00")).toBeGreaterThan(-1);
+    expect(body.indexOf("Tisdagar 10:00–11:00 (Bara mammor)")).toBeGreaterThan(
+      body.indexOf("Torsdagar 10:00–11:00"),
+    );
+    for (const expected of [
+      "19 januari 2027",
+      "6 veckor",
+      "Barkgatan 9",
+      "1 650,00 kr",
+      "SBS7KQ2MXHP",
+    ]) {
+      expect(body).toContain(expected);
+    }
+  }
+  // Without a handle, the group chat is promised without naming one.
+  expect(email.text).toContain("gruppchatten");
+  expect(email.text).not.toContain("@anna");
+  expect(
+    (
+      await confirmation(
+        context({ details: { ...context().booking.details, joinGroupChat: false } }),
+      )
+    ).text,
+  ).not.toContain("gruppchatten");
+});
+
+test("with no bankgiro or Swish saved, the confirmation says the invoice comes by email", async () => {
+  const nowhere: SellerPayment = { bankgiro: null, swish: null, termsDays: 10 };
+  for (const payment of [null, nowhere]) {
+    const email = await confirmation({ ...context(), payment });
+    expect(email.text).toContain("Fakturan kommer från mig i ett separat mejl");
+    expect(email.text).not.toMatch(/betala|bankgiro|swish/i);
+  }
+});
+
+test("with a bankgiro and Swish saved, the confirmation says what to pay, where, with what and by when", async () => {
+  const email = await confirmation({
+    ...context(),
+    payment: { bankgiro: "5050-1055", swish: "123 123 45 67", termsDays: 10 },
+  });
+  // Ten days from the day of booking, marked with the booking reference.
+  const said =
+    "Betala 1 650,00 kr till bankgiro 5050-1055 eller Swish 123 123 45 67 senast 22 januari 2027, och märk betalningen med SBS7KQ2MXHP";
+  expect(email.text).toContain(said);
+  expect(email.html).toContain("5050-1055");
+  expect(email.html).toContain("22 januari 2027");
+  expect(email.text).not.toContain("Fakturan kommer");
+
+  const english = await confirmation({
+    ...context({ locale: "en" }),
+    payment: { bankgiro: null, swish: "070-174 06 99", termsDays: 30 },
+  });
+  expect(english.text).toContain(
+    "Pay SEK 1,650.00 to Swish 070-174 06 99 by 11 February 2027, and mark the payment with SBS7KQ2MXHP",
+  );
+  expect(english.text).not.toContain("bankgiro");
+});
+
+test("only the women's class is confirmed as being without babies", async () => {
+  const mamma = context();
+  const women: BookingEmailContext = { ...mamma, course: { ...mamma.course, kind: "tjejtraning" } };
+  const english = (from: BookingEmailContext): BookingEmailContext => ({
+    ...from,
+    booking: { ...from.booking, locale: "en" },
+  });
+
+  expect((await confirmation(women)).text).toContain("utan bebis");
+  expect((await confirmation(english(women))).text).toContain("without your baby");
+  expect((await confirmation(mamma)).text).not.toContain("utan bebis");
+  expect((await confirmation(mamma)).text).toContain("Bebisar är alltid välkomna");
+  expect((await confirmation(english(mamma))).text).not.toContain("without your baby");
+});
+
+test("what a participant typed is escaped in HTML", async () => {
+  const notification = await renderBookingNotificationEmail(
+    notificationEmailInput(
+      { adminUrl: "https://strongbysofie.se/admin", context: context() },
+      PRODUCTION,
+    ),
+  );
+
+  expect(notification.html).toContain("Anna &lt;Andersson&gt;");
+  expect(notification.html).toContain("Hej &lt;b&gt;Sofie&lt;/b&gt; &amp; co");
+  expect(notification.html).not.toContain("<b>Sofie</b>");
+  expect(notification.text).toContain("Hej <b>Sofie</b> & co");
+  expect(notification.text).toContain("https://strongbysofie.se/admin");
+});
+
+test("the receipt email prints the receipt in the participant's language", async () => {
+  const stored = buildReceipt({
+    amountSek: 1650,
+    bookingReference: "SBS7KQ2MXHP",
+    buyerName: "Anna Andersson",
+    course: context().course,
+    issuedAt: Date.UTC(2027, 0, 14, 9),
+    number: "SBS-2027-0001",
+    payment: { method: "bankgiro", paidOn: "2027-01-12" },
+    seller: {
+      addressLines: ["Exempelgatan 1", "211 00 Malmö"],
+      approvedForFSkatt: true,
+      name: "Sofie Exempelsson",
+      organisationNumberEncrypted: "v1.sealed.text",
+      vat: { registered: false },
+    },
+    sessionIds: ["tue"],
+    sessionsPerWeek: 1,
+  });
+  const receipt = openedReceipt({ organisationNumber: "900101-9802", receipt: stored });
+  const participant: ReceiptEmailContext["participant"] = {
+    email: "anna@example.com",
+    name: "Anna Andersson",
+  };
+
+  const bookingUrl = BOOKING_URL;
+  const sv = await renderReceiptEmail(
+    receiptEmailInput({ bookingUrl, locale: "sv", participant, receipt }, PRODUCTION),
+  );
+  const en = await renderReceiptEmail(
+    receiptEmailInput({ bookingUrl, locale: "en", participant, receipt }, PREVIEW),
+  );
+  // Both link to the booking's own page.
+  for (const body of [sv.text, sv.html, en.text, en.html]) {
+    expect(body).toContain(BOOKING_URL);
+  }
+
+  expect(sv.subject).toContain("SBS-2027-0001");
+  expect(en.subject).toMatch(/^\[Preview\] .*SBS-2027-0001/);
+  for (const body of [sv.text, sv.html]) {
+    for (const expected of [
+      "Kvitto",
+      "SBS-2027-0001",
+      "900101-9802",
+      "Sofie Exempelsson",
+      "12 januari 2027",
+    ]) {
+      expect(body).toContain(expected);
+    }
+    expect(body).not.toContain("v1.sealed.text");
+  }
+  expect(sv.html).toContain("<table");
+  // Every row of the receipt, as `receiptView` makes it, is in both versions: nothing dropped.
+  for (const [label, value] of receiptView(receipt, "sv").rows) {
+    expect(sv.text).toContain(`${label}: ${value.split("\n")[0] ?? ""}`);
+    for (const line of value.split("\n")) {
+      expect(sv.html).toContain(line);
+    }
+  }
+  for (const expected of ["Godkänd för F-skatt", "Ingen moms debiteras", "Köpare", "Säljare"]) {
+    expect(sv.text).toContain(expected);
+  }
+  expect(en.text).toContain("Receipt");
+  expect(en.text).toContain("12 January 2027");
+});

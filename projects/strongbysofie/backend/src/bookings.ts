@@ -4,6 +4,7 @@
  * Bookings section for the whole flow.
  */
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
+import type { PaymentInstructions } from "./payment";
 
 /**
  * Where a booking is. Nothing is paid online: Sofie invoices each
@@ -122,6 +123,11 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   readonly paidOn: string | null;
+  /**
+   * How to pay, while `booked` and only when Sofie has saved a bankgiro or
+   * Swish number; `null` otherwise (then the invoice comes by email).
+   */
+  readonly payment: PaymentInstructions | null;
   /** For example `SBS-2027-0001`; `null` unless `paid`. */
   readonly receiptNumber: string | null;
   readonly status: BookingStatus;

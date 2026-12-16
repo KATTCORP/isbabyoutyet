@@ -124,7 +124,7 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   expect(rows.every((row) => (row.status === "paid") === (row.receipt !== null))).toBe(true);
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // Personnummer are sealed here too.
-  expect(JSON.stringify(rows)).not.toContain("18900101");
+  expect(JSON.stringify(rows)).not.toContain("19881101");
   expect(rows.every((row) => row.participant.personalNumberEncrypted.startsWith("v1."))).toBe(true);
 });
 
@@ -152,7 +152,9 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
   }
   const listed = await admin.query(api.bookings.listForCourse, { courseId: unpaid.courseId });
   expect(
-    listed?.every((booking) => /^1890\d{8}$/.test(booking.participant.personalNumber ?? "")),
+    listed?.every((booking) =>
+      /^19(?:88|90|95)\d{8}$/.test(booking.participant.personalNumber ?? ""),
+    ),
   ).toBe(true);
   expect(
     await admin.mutation(api.bookings.markPaid, {

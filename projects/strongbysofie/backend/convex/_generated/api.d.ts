@@ -21,6 +21,7 @@ import type * as courseSpots from "../courseSpots.js";
 import type * as courseValidators from "../courseValidators.js";
 import type * as courses from "../courses.js";
 import type * as demoReset from "../demoReset.js";
+import type * as emailPreview from "../emailPreview.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
 import type * as i18n from "../i18n.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   courseValidators: typeof courseValidators;
   courses: typeof courses;
   demoReset: typeof demoReset;
+  emailPreview: typeof emailPreview;
   emailSender: typeof emailSender;
   http: typeof http;
   i18n: typeof i18n;

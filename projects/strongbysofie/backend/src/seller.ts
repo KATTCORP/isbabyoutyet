@@ -4,6 +4,8 @@
  * (`settings.saveSeller`) and it lives in the `settings` table, not in this
  * public repo: a sole trader's organisation number is her personnummer.
  */
+import { isPaymentTerms, normalizeBankgiro, normalizeSwish } from "./payment";
+import type { SellerPayment } from "./payment";
 import { normalizeOrganisationNumber } from "./personalNumber";
 
 /** VAT (moms) is part of the course price when she is registered for it. */
@@ -30,6 +32,8 @@ export type SellerDetails = {
 export type Seller = SellerDetails & {
   /** `NNNNNN-NNNN`; a sole trader's is her personnummer. */
   readonly organisationNumber: string;
+  /** Where participants pay and how soon; not printed on receipts. */
+  readonly payment: SellerPayment;
 };
 
 /** The `settings` row's seller: the organisation number only as sealed text. */
@@ -38,8 +42,11 @@ export type StoredSeller = SellerDetails & { readonly organisationNumberEncrypte
 /** Why seller details can't be saved. The settings form shows each as a message. */
 export const SELLER_PROBLEMS = [
   "ADDRESS_MISSING",
+  "BANKGIRO_INVALID",
   "NAME_MISSING",
   "ORGANISATION_NUMBER_INVALID",
+  "PAYMENT_TERMS_INVALID",
+  "SWISH_INVALID",
   "VAT_RATE_INVALID",
 ] as const;
 
@@ -58,11 +65,29 @@ export type SellerCheck =
 const MAX_ADDRESS_LINES = 4;
 const LINE_MAX_LENGTH = 100;
 
+/** An optional number: empty is `null`, anything else must read as one. */
+type OptionalNumber = { readonly ok: false } | { readonly ok: true; readonly value: string | null };
+
+function optionalNumber(
+  input: string | null,
+  normalize: (input: string) => string | null,
+): OptionalNumber {
+  const trimmed = input?.trim() ?? "";
+  if (trimmed.length === 0) {
+    return { ok: true, value: null };
+  }
+  const value = normalize(trimmed);
+  return value === null ? { ok: false } : { ok: true, value };
+}
+
 /**
  * Checks seller details and tidies them: trimmed texts, empty address lines
- * dropped, the organisation number as `NNNNNN-NNNN`. A name, one to four
- * address lines, an organisation number whose check digit holds and, when
- * registered for VAT, a rate above 0 and below 100 are required.
+ * dropped, the organisation number as `NNNNNN-NNNN`, the bankgiro number as
+ * `NNN-NNNN` / `NNNN-NNNN` and the Swish number as it is written. A name,
+ * one to four address lines, an organisation number whose check digit holds
+ * and, when registered for VAT, a rate above 0 and below 100 are required.
+ * Bankgiro and Swish are optional (empty is `null`) but must be real
+ * numbers when given; the payment term is 1 to 60 whole days.
  */
 export function checkSeller(input: Seller): SellerCheck {
   const problems: Array<SellerProblem> = [];
@@ -85,7 +110,18 @@ export function checkSeller(input: Seller): SellerCheck {
   if (vat.registered && !(vat.ratePercent > 0 && vat.ratePercent < 100)) {
     problems.push("VAT_RATE_INVALID");
   }
-  if (problems.length > 0 || organisationNumber === null) {
+  const bankgiro = optionalNumber(input.payment.bankgiro, normalizeBankgiro);
+  if (!bankgiro.ok) {
+    problems.push("BANKGIRO_INVALID");
+  }
+  const swish = optionalNumber(input.payment.swish, normalizeSwish);
+  if (!swish.ok) {
+    problems.push("SWISH_INVALID");
+  }
+  if (!isPaymentTerms(input.payment.termsDays)) {
+    problems.push("PAYMENT_TERMS_INVALID");
+  }
+  if (problems.length > 0 || organisationNumber === null || !bankgiro.ok || !swish.ok) {
     return { ok: false, problems };
   }
   return {
@@ -95,6 +131,7 @@ export function checkSeller(input: Seller): SellerCheck {
       approvedForFSkatt: input.approvedForFSkatt,
       name,
       organisationNumber,
+      payment: { bankgiro: bankgiro.value, swish: swish.value, termsDays: input.payment.termsDays },
       vat: vat.registered ? { ratePercent: vat.ratePercent, registered: true } : vat,
     },
   };

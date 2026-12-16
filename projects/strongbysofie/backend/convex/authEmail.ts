@@ -1,3 +1,5 @@
+import { renderPasswordResetEmail } from "@strongbysofie/email";
+import type { EmailEnvelope, RenderedEmail } from "@strongbysofie/email";
 import {
   LOCAL_FROM_PLACEHOLDER,
   defaultEmailLog,
@@ -17,71 +19,40 @@ export type EmailDeliveryDeps = {
   readonly sender: EmailSender | null;
 };
 
-/** A message ready to send: one subject, an HTML body and its plain-text twin. */
-export type RenderedEmail = {
-  readonly html: string;
-  readonly subject: string;
-  readonly text: string;
+/** A message, who it goes to, and how it is delivered. */
+export type EmailDelivery = {
+  readonly deps: EmailDeliveryDeps;
+  /** Renders the message for where it is sent from: the site's address and the subject's prefix. */
+  readonly render: (envelope: EmailEnvelope) => Promise<RenderedEmail>;
+  readonly to: string;
 };
 
-export function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+/**
+ * Renders a message through `@strongbysofie/email` and hands it to the
+ * resolved {@link EmailSender}: logged on local backends, and through Resend
+ * on Vercel, where only production delivers to `to` (`deliveredMessage`).
+ */
+export async function deliverEmail(delivery: EmailDelivery) {
+  const deps = delivery.deps;
+  const identity = resolveEmailIdentity(deps.env);
+  const sender =
+    deps.sender ?? resolveEmailSender({ env: deps.env, fetchImpl: deps.fetchImpl, log: deps.log });
+  const rendered = await delivery.render({
+    siteUrl: emailSiteUrl(),
+    subjectPrefix: identity.subjectPrefix,
+  });
+  await sender.send({
+    from: { address: identity.address, name: identity.name },
+    html: rendered.html,
+    subject: rendered.subject,
+    text: rendered.text,
+    to: delivery.to,
+  });
 }
 
-const PASSWORD_RESET_COPY = {
-  en: {
-    action: "Choose a new password",
-    expiry: "The link works once and expires in 30 minutes.",
-    greeting: "Hi!",
-    ignore: "If you didn't ask for this, you can ignore this email. 💛",
-    intro: "Someone asked to reset the password for your Strong by Sofie account.",
-    subject: "Reset your Strong by Sofie password",
-  },
-  sv: {
-    action: "Välj ett nytt lösenord",
-    expiry: "Länken fungerar en gång och slutar gälla om 30 minuter.",
-    greeting: "Hej!",
-    ignore: "Om det inte var du som bad om det kan du strunta i det här mejlet. 💛",
-    intro: "Någon har bett om att få återställa lösenordet till ditt konto på Strong by Sofie.",
-    subject: "Återställ ditt lösenord till Strong by Sofie",
-  },
-} as const satisfies Record<SupportedLocale, Record<string, string>>;
-
-/**
- * The password-reset email, in the user's language. Plain on purpose: one
- * link, no template package, until Strong by Sofie has more than one
- * transactional email.
- */
-export function renderPasswordResetEmail(opts: {
-  locale: SupportedLocale;
-  resetUrl: string;
-  subjectPrefix: string;
-}): RenderedEmail {
-  const copy = PASSWORD_RESET_COPY[opts.locale];
-  const url = escapeHtml(opts.resetUrl);
-  return {
-    html: [
-      `<p>${copy.greeting}</p>`,
-      `<p>${copy.intro}</p>`,
-      `<p><a href="${url}">${copy.action}</a></p>`,
-      `<p>${copy.expiry} ${copy.ignore}</p>`,
-    ].join("\n"),
-    subject: `${opts.subjectPrefix}${copy.subject}`,
-    text: [
-      copy.greeting,
-      "",
-      copy.intro,
-      "",
-      `${copy.action}: ${opts.resetUrl}`,
-      "",
-      `${copy.expiry} ${copy.ignore}`,
-    ].join("\n"),
-  };
+/** The site the emails link to and take their logo and fonts from: the deployment's `SITE_URL`. */
+export function emailSiteUrl() {
+  return env.SITE_URL ?? "";
 }
 
 /**
@@ -95,29 +66,10 @@ export async function sendPasswordResetEmail(opts: {
   recipient: string;
   resetUrl: string;
 }) {
-  const deps = opts.deps ?? defaultEmailDeliveryDeps();
-  const identity = resolveEmailIdentity(deps.env);
-  const sender =
-    deps.sender ??
-    resolveEmailSender({
-      env: deps.env,
-      fetchImpl: deps.fetchImpl,
-      log: deps.log,
-    });
-  const rendered = renderPasswordResetEmail({
-    locale: opts.locale,
-    resetUrl: opts.resetUrl,
-    subjectPrefix: identity.subjectPrefix,
-  });
-
-  await sender.send({
-    from: {
-      address: identity.address,
-      name: identity.name,
-    },
-    html: rendered.html,
-    subject: rendered.subject,
-    text: rendered.text,
+  await deliverEmail({
+    deps: opts.deps ?? defaultEmailDeliveryDeps(),
+    render: async (envelope) =>
+      await renderPasswordResetEmail({ ...envelope, locale: opts.locale, resetUrl: opts.resetUrl }),
     to: opts.recipient,
   });
 }

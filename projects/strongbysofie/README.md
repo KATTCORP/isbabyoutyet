@@ -14,6 +14,7 @@ bookings paid at `/admin`, which sends the receipt. Live at
 | --- | --- | --- |
 | [`web/`](web/README.md) | `@strongbysofie/web` | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy |
 | [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses, bookings without online payment, receipts; deploy scripts |
+| [`email/`](email/README.md) | `@strongbysofie/email` | The emails in the site's Noir look (React Email): booking confirmation, admin notification, receipt, password reset |
 
 From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
@@ -81,8 +82,12 @@ details, so receipts can be issued straight away.
   emailed to the participant, also for friskvårdsbidrag. Not the invoice,
   which Sofie sends from Fortnox.
 - **Seller details:** Sofie's business as receipts print it (name,
-  organisation number, address, F-skatt, VAT). She saves them at `/admin`;
-  they are not in this repo.
+  organisation number, address, F-skatt, VAT), and the **payment details**
+  saved with them: her bankgiro and Swish numbers and how many days a
+  booking has to pay in. She saves them at `/admin`; they are not in this
+  repo. With a bankgiro or Swish number saved, the confirmation email and
+  the booking's page say what to pay, where, marked with the booking
+  reference, by when; without, they say the invoice comes by email.
 - **Personnummer:** collected at booking for the invoice. Stored encrypted
   and shown only to admins; never in an email. See
   [Personal data](backend/README.md#personal-data).
