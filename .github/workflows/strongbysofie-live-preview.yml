@@ -1,0 +1,57 @@
+# Keeps `preview/strongbysofie` one commit ahead of `main`, so Strong by Sofie
+# has a Vercel preview at a URL that never changes and always runs what is on
+# `main`, with seeded courses and the demo admin (test@example.com /
+# password): the place to try things without touching the real site.
+# https://strongbysofie-git-preview-strongbysofie-alex-katts-projects.vercel.app
+#
+# A draft PR from that branch ("Strong by Sofie live preview — do not merge")
+# holds the link and the login. The extra commit only writes `main`'s SHA to
+# `projects/strongbysofie/web/.live-preview`: it lets that PR exist, and it is
+# a change inside the project, so Vercel doesn't skip the deploy as "not
+# affected". Pushes made with GITHUB_TOKEN don't start other workflows, so the
+# PR's CI doesn't re-run on every sync; Vercel's Git integration still deploys
+# each push.
+# Every deploy empties the demo data on its Convex preview backend
+# (`--preview-name preview/strongbysofie`) and seeds it again, as on every
+# preview (`backend/scripts/configureVercel.ts`), so whatever was booked or
+# edited there is gone after the next push. Accounts are kept.
+
+name: strongbysofie-live-preview
+
+on:
+  # Only when Strong by Sofie itself changed; other projects' merges leave the
+  # preview as it is (run it by hand to pick up a shared-package change).
+  push:
+    branches: [main]
+    paths: ["projects/strongbysofie/**"]
+  workflow_dispatch:
+
+# The newest `main` wins: a sync still running for an older one is moot.
+concurrency:
+  group: strongbysofie-live-preview
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # One fetch and one push. Do not raise this; fix whatever makes it slow.
+    timeout-minutes: 2
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Reset preview/strongbysofie to main plus one marker commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          main_sha="$(git rev-parse HEAD)"
+          git switch --create preview/strongbysofie
+          echo "$main_sha" > projects/strongbysofie/web/.live-preview
+          git add projects/strongbysofie/web/.live-preview
+          git commit --message "Strong by Sofie live preview of main ${main_sha:0:8}" \
+            --message "Kept in sync by .github/workflows/strongbysofie-live-preview.yml. Do not merge."
+          git push --force origin preview/strongbysofie

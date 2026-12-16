@@ -3,11 +3,13 @@
  * `configure:vercel`: runs on Vercel once `deploy:vercel` has pushed the
  * backend, while the web app builds. It sets the runtime environment
  * variables in one `convex env set` (stdin, so secrets never reach argv or
- * the build log), then, on previews only, seeds the placeholder courses into
- * an empty `courses` table and the demo admin (test@example.com / password,
- * which the preview's login form fills in). Every step is idempotent, so
- * each deploy runs all of them. Production is never seeded: Sofie enters
- * real courses there, and a known password must never open its `/admin`.
+ * the build log), then, on previews only, empties the demo data
+ * (`demoReset:resetDemoData`, which keeps accounts) and seeds it again: the
+ * placeholder courses and the demo admin (test@example.com / password, which
+ * the preview's login form fills in). So every push shows the seed its own
+ * code has, whatever an earlier push or a visitor left behind. Production is
+ * never reset or seeded: Sofie enters real courses there, and a known
+ * password must never open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
  * Is Baby Out Yet?'s version also runs migrations; add that step here with
@@ -20,6 +22,16 @@ import { Console, Effect, Layer, Option, Schema } from "effect";
 import { ConvexRuntimeConfig, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
+
+/** `demoReset:resetDemoData`: every demo row goes, accounts stay. */
+const resetDemoData = Effect.gen(function* () {
+  const reset = yield* runFunction({
+    args: {},
+    functionName: "demoReset:resetDemoData",
+    returns: Schema.Struct({ deleted: Schema.Number }),
+  });
+  yield* Console.log(`Reset the demo data (${reset.deleted} rows removed)`);
+});
 
 /** `seed:seedPlaceholderCourses`, which only fills an empty table. */
 const seedPlaceholderCourses = Effect.gen(function* () {
@@ -64,6 +76,7 @@ export const configureVercel = Effect.gen(function* () {
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
     if (deployment.isPreview) {
+      yield* resetDemoData;
       yield* seedPlaceholderCourses;
       yield* seedDemoAdmin;
     }

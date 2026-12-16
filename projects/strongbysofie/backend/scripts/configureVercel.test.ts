@@ -27,7 +27,7 @@ const previewEnv = {
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set`, the placeholder seed (answering that
+ * A Convex CLI that accepts `env set`, the demo data reset, the placeholder seed (answering that
  * `inserted` courses went in) and the demo admin seed (answering whether it
  * `created` the account), and dies on anything else.
  */
@@ -38,6 +38,9 @@ function fakeConvex(
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set") {
       return Effect.succeed("");
+    }
+    if (command === "run demoReset:resetDemoData") {
+      return Effect.succeed(JSON.stringify({ deleted: 4 }));
     }
     if (command === "run seed:seedPlaceholderCourses") {
       return Effect.succeed(JSON.stringify({ inserted: seeds.inserted }));
@@ -84,24 +87,28 @@ describe("configureVercel", () => {
     }),
   );
 
-  it.effect("preview: configures the branch's backend, then seeds courses and the demo admin", () =>
-    Effect.gen(function* () {
-      const convex = fakeConvex();
+  it.effect(
+    "preview: configures the branch's backend, empties the demo data, then seeds it again",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex();
 
-      yield* configureWith({ convex, env: previewEnv });
+        yield* configureWith({ convex, env: previewEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([
-        ["env", "set", "--force", "--preview-name", "feat/demo"],
-        ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
-        ["run", "seed:seedDemoAdmin", "{}", "--preview-name", "feat/demo"],
-      ]);
-      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
-        SITE_URL: "https://strongbysofie-git-feat-demo.vercel.app",
-        VERCEL_ENV: "preview",
-      });
-      expect(yield* TestConsole.logLines).toContain("Seeded 3 placeholder courses");
-      expect(yield* TestConsole.logLines).toContain("Created the demo admin test@example.com");
-    }),
+        expect(convex.calls.map((call) => call.args)).toStrictEqual([
+          ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
+          ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
+          ["run", "seed:seedDemoAdmin", "{}", "--preview-name", "feat/demo"],
+        ]);
+        expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
+          SITE_URL: "https://strongbysofie-git-feat-demo.vercel.app",
+          VERCEL_ENV: "preview",
+        });
+        expect(yield* TestConsole.logLines).toContain("Reset the demo data (4 rows removed)");
+        expect(yield* TestConsole.logLines).toContain("Seeded 3 placeholder courses");
+        expect(yield* TestConsole.logLines).toContain("Created the demo admin test@example.com");
+      }),
   );
 
   it.effect("preview: a backend that already has courses and the demo admin is left alone", () =>
