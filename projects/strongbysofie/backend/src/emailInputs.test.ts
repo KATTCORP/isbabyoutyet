@@ -72,7 +72,7 @@ test("the confirmation says the same in HTML and in plain text, days in the orde
       "19 januari 2027",
       "6 veckor",
       "Barkgatan 9",
-      "1 650,00 kr",
+      "1 650 kr",
       "SBS7KQ2MXHP",
     ]) {
       expect(body).toContain(expected);
@@ -106,7 +106,7 @@ test("with a bankgiro and Swish saved, the confirmation says what to pay, where,
   });
   // Ten days from the day of booking, marked with the booking reference.
   const said =
-    "Betala 1 650,00 kr till bankgiro 5050-1055 eller Swish 123 123 45 67 senast 22 januari 2027, och märk betalningen med SBS7KQ2MXHP";
+    "Betala 1 650 kr till bankgiro 5050-1055 eller Swish 123 123 45 67 senast 22 januari 2027, och märk betalningen med SBS7KQ2MXHP";
   expect(email.text).toContain(said);
   expect(email.html).toContain("5050-1055");
   expect(email.html).toContain("22 januari 2027");
@@ -117,7 +117,7 @@ test("with a bankgiro and Swish saved, the confirmation says what to pay, where,
     payment: { bankgiro: null, swish: "070-174 06 99", termsDays: 30 },
   });
   expect(english.text).toContain(
-    "Pay SEK 1,650.00 to Swish 070-174 06 99 by 11 February 2027, and mark the payment with SBS7KQ2MXHP",
+    "Pay SEK 1,650 to Swish 070-174 06 99 by 11 February 2027, and mark the payment with SBS7KQ2MXHP",
   );
   expect(english.text).not.toContain("bankgiro");
 });

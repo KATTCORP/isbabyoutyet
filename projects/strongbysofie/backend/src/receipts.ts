@@ -210,6 +210,19 @@ export function formatSek(locale: SupportedLocale, amountSek: number) {
   return locale === "sv" ? `${grouped},${fraction} kr` : `SEK ${grouped}.${fraction}`;
 }
 
+/**
+ * A price as the site shows it: whole kronor without decimals ("1 650 kr" /
+ * "SEK 1,650"), with them only when there are öre. Receipts keep
+ * {@link formatSek}'s fixed two decimals.
+ */
+export function formatPrice(locale: SupportedLocale, amountSek: number) {
+  if (!Number.isInteger(amountSek)) {
+    return formatSek(locale, amountSek);
+  }
+  const grouped = String(amountSek).replaceAll(/\B(?=(?:\d{3})+$)/g, locale === "sv" ? " " : ",");
+  return locale === "sv" ? `${grouped} kr` : `SEK ${grouped}`;
+}
+
 const LOCALE_TAGS = { en: "en-GB", sv: "sv-SE" } as const satisfies Record<SupportedLocale, string>;
 
 /** `19 januari 2027` / `19 January 2027`, from `YYYY-MM-DD`. */

@@ -24,7 +24,7 @@ test("the confirmation's cases: a course or a single class, with payment details
       .text;
 
   expect(await text("course-payment")).toContain(
-    "Betala 1 650,00 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027",
+    "Betala 1 650 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027",
   );
   expect(await text("course-payment")).toContain("6 veckor");
   expect(await text("course-invoice")).toContain("Fakturan kommer från mig");

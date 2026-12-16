@@ -3,6 +3,7 @@ import { PLACEHOLDER_COURSES } from "./courses";
 import {
   buildReceipt,
   formatReceiptNumber,
+  formatPrice,
   formatSek,
   openedReceipt,
   receiptVat,
@@ -259,4 +260,11 @@ test("a single class whose day comes after its start date gets that day's date",
       weeks: 1,
     }),
   ).toEqual(["Söndag 3 januari 2027 10:00–11:00"]);
+});
+
+test("a price in an email reads like the site's: no öre on whole kronor", () => {
+  expect(formatPrice("sv", 1650)).toBe("1 650 kr");
+  expect(formatPrice("en", 1650)).toBe("SEK 1,650");
+  expect(formatPrice("sv", 150)).toBe("150 kr");
+  expect(formatPrice("sv", 1320.5)).toBe("1 320,50 kr");
 });

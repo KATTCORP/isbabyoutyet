@@ -433,7 +433,7 @@ when.
   the Instagram group chat if they ticked it. For tjejträning it also says,
   kindly, that the class is without babies. **How to pay:** with a
   bankgiro or Swish number saved in the [seller details](#seller-details),
-  "Betala 1 650,00 kr till bankgiro … eller Swish … senast 22 januari 2027,
+  "Betala 1 650 kr till bankgiro … eller Swish … senast 22 januari 2027,
   och märk betalningen med SBS…" (the due date is the day of booking plus
   the payment term), with the same as rows; with neither, that the invoice
   comes separately from Sofie, as before.

@@ -20,7 +20,7 @@ import type { SupportedLocale } from "./i18n";
 import { paymentInstructions } from "./payment";
 import type { SellerPayment } from "./payment";
 import { formatPhone } from "./phone";
-import { formatDay, formatSek, receiptView, sessionLines } from "./receipts";
+import { formatDay, formatPrice, receiptView, sessionLines } from "./receipts";
 import type { Receipt } from "./receipts";
 import { stockholmDate } from "./timeZone";
 
@@ -100,7 +100,7 @@ export function confirmationEmailInput(
     reference: booking.reference,
   });
   return {
-    amount: formatSek(locale, booking.amountSek),
+    amount: formatPrice(locale, booking.amountSek),
     bookingUrl: context.bookingUrl,
     courseKind: course.kind,
     courseTitle: course.title[locale],
@@ -114,7 +114,7 @@ export function confirmationEmailInput(
       payment === null
         ? null
         : {
-            amount: formatSek(locale, payment.amountSek),
+            amount: formatPrice(locale, payment.amountSek),
             bankgiro: payment.bankgiro,
             dueDate: formatDay(locale, payment.dueDate),
             reference: payment.reference,
@@ -140,7 +140,7 @@ export function notificationEmailInput(
   const details = booking.details;
   return {
     adminUrl: input.adminUrl,
-    amount: formatSek("sv", booking.amountSek),
+    amount: formatPrice("sv", booking.amountSek),
     babyAge: details.babyAge,
     bookingLocale: booking.locale,
     courseKind: course.kind,

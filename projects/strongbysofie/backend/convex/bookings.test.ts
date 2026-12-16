@@ -376,7 +376,7 @@ test("the confirmation and the receipt email link to the booking's page, and not
   expect(receipt?.text).toContain(link);
   // The seller has a bankgiro and Swish saved, so the confirmation says how to pay by when.
   expect(confirmation?.text).toContain(
-    `Betala 1 650,00 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med ${anna.reference}`,
+    `Betala 1 650 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med ${anna.reference}`,
   );
   // Sofie's notification is about the booking, not a key to it.
   expect(notification?.to).toBe("sofie@example.com");
@@ -709,7 +709,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
     "19 januari 2027",
     "6 veckor",
     "Malmö Muay Thai, Barkgatan 9, Malmö",
-    "1 650,00 kr",
+    "1 650 kr",
     booked.reference,
     "@anna.tranar",
   ]) {
@@ -779,7 +779,7 @@ test("the confirmation is written in the language the participant booked in", as
   const [confirmation, notification] = emailsSent(env.log);
   expect(confirmation?.subject).toContain("Postnatal training, spring");
   expect(confirmation?.text).toContain("Tuesdays 10:00–11:00 (Mums only)");
-  expect(confirmation?.text).toContain("SEK 960.00");
+  expect(confirmation?.text).toContain("SEK 960");
   // Sofie's copy is always in Swedish.
   expect(notification?.subject).toContain("Mammaträning vår");
 });
