@@ -17,6 +17,7 @@ const pitches = {
   hej: m.designs_index_hej_pitch,
   kinetic: m.designs_index_kinetic_pitch,
   nest: m.designs_index_nest_pitch,
+  noir: m.designs_index_noir_pitch,
   poster: m.designs_index_poster_pitch,
   steph: m.designs_index_steph_pitch,
   wraps: m.designs_index_wraps_pitch,

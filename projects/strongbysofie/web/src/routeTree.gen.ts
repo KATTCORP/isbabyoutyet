@@ -23,6 +23,7 @@ import { Route as DesignsEditorialRouteImport } from './routes/designs/editorial
 import { Route as DesignsHejRouteImport } from './routes/designs/hej'
 import { Route as DesignsKineticRouteImport } from './routes/designs/kinetic'
 import { Route as DesignsNestRouteImport } from './routes/designs/nest'
+import { Route as DesignsNoirRouteImport } from './routes/designs/noir'
 import { Route as DesignsPosterRouteImport } from './routes/designs/poster'
 import { Route as DesignsStephRouteImport } from './routes/designs/steph'
 import { Route as DesignsWrapsRouteImport } from './routes/designs/wraps'
@@ -102,6 +103,11 @@ const DesignsNestRoute = DesignsNestRouteImport.update({
   path: '/designs/nest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesignsNoirRoute = DesignsNoirRouteImport.update({
+  id: '/designs/noir',
+  path: '/designs/noir',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DesignsPosterRoute = DesignsPosterRouteImport.update({
   id: '/designs/poster',
   path: '/designs/poster',
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/designs/hej': typeof DesignsHejRoute
   '/designs/kinetic': typeof DesignsKineticRoute
   '/designs/nest': typeof DesignsNestRoute
+  '/designs/noir': typeof DesignsNoirRoute
   '/designs/poster': typeof DesignsPosterRoute
   '/designs/steph': typeof DesignsStephRoute
   '/designs/wraps': typeof DesignsWrapsRoute
@@ -173,6 +180,7 @@ export interface FileRoutesByTo {
   '/designs/hej': typeof DesignsHejRoute
   '/designs/kinetic': typeof DesignsKineticRoute
   '/designs/nest': typeof DesignsNestRoute
+  '/designs/noir': typeof DesignsNoirRoute
   '/designs/poster': typeof DesignsPosterRoute
   '/designs/steph': typeof DesignsStephRoute
   '/designs/wraps': typeof DesignsWrapsRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/designs/hej': typeof DesignsHejRoute
   '/designs/kinetic': typeof DesignsKineticRoute
   '/designs/nest': typeof DesignsNestRoute
+  '/designs/noir': typeof DesignsNoirRoute
   '/designs/poster': typeof DesignsPosterRoute
   '/designs/steph': typeof DesignsStephRoute
   '/designs/wraps': typeof DesignsWrapsRoute
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | '/designs/hej'
     | '/designs/kinetic'
     | '/designs/nest'
+    | '/designs/noir'
     | '/designs/poster'
     | '/designs/steph'
     | '/designs/wraps'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/designs/hej'
     | '/designs/kinetic'
     | '/designs/nest'
+    | '/designs/noir'
     | '/designs/poster'
     | '/designs/steph'
     | '/designs/wraps'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/designs/hej'
     | '/designs/kinetic'
     | '/designs/nest'
+    | '/designs/noir'
     | '/designs/poster'
     | '/designs/steph'
     | '/designs/wraps'
@@ -291,6 +303,7 @@ export interface RootRouteChildren {
   DesignsHejRoute: typeof DesignsHejRoute
   DesignsKineticRoute: typeof DesignsKineticRoute
   DesignsNestRoute: typeof DesignsNestRoute
+  DesignsNoirRoute: typeof DesignsNoirRoute
   DesignsPosterRoute: typeof DesignsPosterRoute
   DesignsStephRoute: typeof DesignsStephRoute
   DesignsWrapsRoute: typeof DesignsWrapsRoute
@@ -399,6 +412,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignsNestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/designs/noir': {
+      id: '/designs/noir'
+      path: '/designs/noir'
+      fullPath: '/designs/noir'
+      preLoaderRoute: typeof DesignsNoirRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/designs/poster': {
       id: '/designs/poster'
       path: '/designs/poster'
@@ -480,6 +500,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesignsHejRoute: DesignsHejRoute,
   DesignsKineticRoute: DesignsKineticRoute,
   DesignsNestRoute: DesignsNestRoute,
+  DesignsNoirRoute: DesignsNoirRoute,
   DesignsPosterRoute: DesignsPosterRoute,
   DesignsStephRoute: DesignsStephRoute,
   DesignsWrapsRoute: DesignsWrapsRoute,

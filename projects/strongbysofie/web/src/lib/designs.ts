@@ -5,6 +5,7 @@ type DesignInfo = {
   /** What we call the design, the same in every language: its slug, capitalised. */
   readonly name: string;
   readonly slug:
+    | "noir"
     | "steph"
     | "wraps"
     | "hej"
@@ -19,6 +20,12 @@ type DesignInfo = {
 };
 
 export const DESIGNS: ReadonlyArray<DesignInfo> = [
+  {
+    isNew: true,
+    name: "Noir",
+    slug: "noir",
+    swatches: ["#0d0b0a", "#ecd2c2", "#f6eee7", "#b9ada5"],
+  },
   {
     isNew: true,
     name: "Steph",
