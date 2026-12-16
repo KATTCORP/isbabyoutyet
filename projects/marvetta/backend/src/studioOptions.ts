@@ -20,45 +20,6 @@ export const THEME_KEYS = [
 ] as const;
 export type ThemeKey = (typeof THEME_KEYS)[number];
 
-/**
- * The theme keys before the bold themes (#535), still on rows written before
- * them.
- *
- * @todo Drop once `migrations:renameLegacyStudioThemes` has finished on
- * production, together with `storedThemeValidator`.
- */
-export const LEGACY_THEME_KEYS = [
-  "bold",
-  "classic",
-  "editorial",
-  "midnight",
-  "nordic",
-  "soft",
-] as const;
-export type LegacyThemeKey = (typeof LEGACY_THEME_KEYS)[number];
-
-/** Each stored theme key as a current one: a legacy key becomes the bold theme that replaced it. */
-const CURRENT_THEME = {
-  bold: "fightnight",
-  botanical: "botanical",
-  chalkboard: "chalkboard",
-  classic: "sunrise",
-  editorial: "riso",
-  fightnight: "fightnight",
-  midnight: "stage",
-  nordic: "botanical",
-  pool: "pool",
-  riso: "riso",
-  soft: "sunrise",
-  stage: "stage",
-  sunrise: "sunrise",
-} as const satisfies Record<ThemeKey | LegacyThemeKey, ThemeKey>;
-
-/** A stored theme as a current key. */
-export function currentTheme(theme: ThemeKey | LegacyThemeKey): ThemeKey {
-  return CURRENT_THEME[theme];
-}
-
 /** A new studio's theme: warm and friendly, and it suits most coaches. */
 export const DEFAULT_THEME: ThemeKey = "sunrise";
 

@@ -8,7 +8,6 @@ import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { sessionAvailability, spotsLeft } from "../src/bookingRules";
-import { currentTheme } from "../src/studioOptions";
 import { supportedLocaleValidator } from "./i18n";
 import { studioSlug } from "./studioHandles";
 import {
@@ -76,7 +75,7 @@ export function toPublicStudio(studio: Doc<"studios">): PublicStudio {
     placeholderId: studio.placeholderId,
     slug: studioSlug(studio),
     tagline: studio.tagline,
-    theme: currentTheme(studio.theme),
+    theme: studio.theme,
     timeZone: studio.timeZone,
   };
 }

@@ -7,11 +7,9 @@
 import { Migrations } from "@convex-dev/migrations";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
-import { components, internal } from "./_generated/api";
-import type { DataModel, Doc } from "./_generated/dataModel";
+import { components } from "./_generated/api";
+import type { DataModel } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
-import { currentTheme } from "../src/studioOptions";
 
 export const migrations = new Migrations<DataModel>(components.migrations);
 
@@ -19,51 +17,14 @@ export const migrations = new Migrations<DataModel>(components.migrations);
 export const run = migrations.runner();
 
 /**
- * Folds the retired `studios.isShowcase` into `isDemo`: a showcase studio
- * (seeded by us) is a demo studio, and the key goes. Idempotent: a row
- * without the key is left alone.
+ * The table migrations `runAll` starts on each deploy, by name. None is
+ * pending: the last two (folding `isShowcase` into `isDemo`, and moving
+ * studios off the pre-#535 theme keys) finished on production and were
+ * removed with the fields they cleaned up. To add one, define it with
+ * `migrations.define`, start it from `runAll` (through a
+ * `migrations.runner([...])`) and list its name here.
  */
-export async function foldStudioIsShowcaseDoc(ctx: MutationCtx, studio: Doc<"studios">) {
-  if (studio.isShowcase === undefined) {
-    return;
-  }
-  await ctx.db.patch("studios", studio._id, {
-    isDemo: studio.isDemo || studio.isShowcase,
-    isShowcase: undefined,
-  });
-}
-
-export const foldStudioIsShowcase = migrations.define({
-  migrateOne: foldStudioIsShowcaseDoc,
-  table: "studios",
-});
-
-/**
- * Moves a studio still on a theme from before the bold themes (#535) onto
- * the one that replaced it. Idempotent: a current key is left alone.
- */
-export async function renameLegacyStudioThemeDoc(ctx: MutationCtx, studio: Doc<"studios">) {
-  const theme = currentTheme(studio.theme);
-  if (theme === studio.theme) {
-    return;
-  }
-  await ctx.db.patch("studios", studio._id, { theme });
-}
-
-export const renameLegacyStudioThemes = migrations.define({
-  migrateOne: renameLegacyStudioThemeDoc,
-  table: "studios",
-});
-
-export const runTableMigrations = migrations.runner([
-  internal.migrations.foldStudioIsShowcase,
-  internal.migrations.renameLegacyStudioThemes,
-]);
-
-const TABLE_MIGRATION_NAMES = [
-  "migrations:foldStudioIsShowcase",
-  "migrations:renameLegacyStudioThemes",
-] as const;
+const TABLE_MIGRATION_NAMES: ReadonlyArray<string> = [];
 
 const deploymentStatusValidator = v.object({ failed: v.array(v.string()), isDone: v.boolean() });
 
@@ -95,12 +56,12 @@ export const deploymentStatus = internalQuery({
   returns: deploymentStatusValidator,
 });
 
-/** Starts every pending migration; called by `configure:vercel` on each deploy. */
+/**
+ * Starts every pending migration; called by `configure:vercel` on each
+ * deploy. None is pending (see {@link TABLE_MIGRATION_NAMES}).
+ */
 export const runAll = internalMutation({
   args: {},
-  handler: async (ctx) => {
-    await ctx.runMutation(internal.migrations.runTableMigrations, {});
-    return null;
-  },
+  handler: async () => null,
   returns: v.null(),
 });

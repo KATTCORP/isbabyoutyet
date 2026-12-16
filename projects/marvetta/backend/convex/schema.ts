@@ -21,7 +21,7 @@ import {
   paymentMethodValidator,
   sessionStatusValidator,
   testimonialValidator,
-  storedThemeValidator,
+  themeValidator,
   waitlistStatusValidator,
   weeklyRuleValidator,
 } from "./validators";
@@ -89,13 +89,6 @@ export default defineSchema({
      */
     isDemo: v.boolean(),
     /**
-     * Retired: folded into `isDemo`, and nothing reads or writes it.
-     * `migrations:foldStudioIsShowcase` moves it into `isDemo` and removes it
-     * from every row.
-     * @todo Drop the field once that migration has finished on production.
-     */
-    isShowcase: v.optional(v.boolean()),
-    /**
      * Open to the public while marvetta.com is still gated: its pages skip
      * the launch gate (`web/src/lib/launch-gate.ts`). Off until the coach
      * (or we) switch it on.
@@ -106,7 +99,7 @@ export default defineSchema({
     /** `c-` + 6 characters, made with the studio and never reused. */
     placeholderId: v.string(),
     tagline: localizedTextValidator,
-    theme: storedThemeValidator,
+    theme: themeValidator,
     timeZone: v.string(),
   }).index("by_placeholderId", ["placeholderId"]),
 
