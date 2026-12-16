@@ -17,7 +17,7 @@ const settingsForm: FunctionArgs<typeof api.studios.updateSettings>["settings"] 
   location: null,
   name: "  Kraft Gym  ",
   tagline: { en: "Tag", sv: "Tagg" },
-  theme: "bold",
+  theme: "fightnight",
   timeZone: "Europe/London",
 };
 

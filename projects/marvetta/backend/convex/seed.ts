@@ -144,7 +144,8 @@ const showcaseKeyValidator = v.union(
 
 /**
  * Showcase step 1: the studio, owned by its test coach, unless the coach
- * already has it (looked up by owner and name).
+ * already has it (looked up by owner and name); then only its theme and
+ * accent are brought up to date.
  */
 export const seedShowcaseStudio = internalMutation({
   args: { key: showcaseKeyValidator, now: v.number() },
@@ -165,6 +166,12 @@ export const seedShowcaseStudio = internalMutation({
     for (const membership of memberships) {
       const studio = await ctx.db.get("studios", membership.studioId);
       if (studio?.name === showcase.content.name) {
+        // The look is the seed's to keep: a re-seed brings a renamed or
+        // restyled theme along, as the demo studio's refresh does.
+        await ctx.db.patch("studios", studio._id, {
+          accent: showcase.content.accent,
+          theme: showcase.content.theme,
+        });
         return { created: false, studioId: studio._id };
       }
     }

@@ -4,7 +4,11 @@
  * through `studioQuery` / `studioMutation`, so only the owner gets in.
  */
 import { v } from "convex/values";
-import { DEFAULT_CANCELLATION_WINDOW_HOURS, DEFAULT_FEE_BASIS_POINTS } from "../src/studioOptions";
+import {
+  DEFAULT_CANCELLATION_WINDOW_HOURS,
+  DEFAULT_FEE_BASIS_POINTS,
+  DEFAULT_THEME,
+} from "../src/studioOptions";
 import { isStudioLanguages } from "../src/i18n";
 import type { SupportedLocale } from "../src/i18n";
 import { isValidTimeZone } from "../src/timeZone";
@@ -134,7 +138,7 @@ export const create = coachMutation({
       name,
       placeholderId,
       tagline: empty,
-      theme: "classic",
+      theme: DEFAULT_THEME,
       timeZone: args.timeZone,
     });
     await ctx.db.insert("studioPages", {

@@ -395,12 +395,22 @@ describe("the showcase studios", () => {
     expect(await bookings("mat")).toBe(true);
     expect(await bookings("mat")).toBe(false);
     expect(await bookings("lunch")).toBe(false);
+    // A studio seeded before a theme change gets the seed's look back.
+    await t.run(async (ctx) => {
+      await ctx.db.patch("studios", first.studioId, { accent: "ink", theme: "stage" });
+    });
     expect(
       await t.mutation(internal.seed.seedShowcaseStudio, { key, now: clock.now }),
     ).toStrictEqual({
       created: false,
       studioId: first.studioId,
     });
+    expect(
+      await t.run(async (ctx) => {
+        const studio = await ctx.db.get("studios", first.studioId);
+        return { accent: studio?.accent, theme: studio?.theme };
+      }),
+    ).toStrictEqual({ accent: "rose", theme: "sunrise" });
     expect(
       await t.mutation(internal.seed.seedShowcaseScenarios, {
         key,

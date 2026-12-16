@@ -4,9 +4,24 @@
  * without breaking anyone's page.
  */
 
-/** Designed page styles (fonts, radius, surfaces). */
-export const THEME_KEYS = ["classic", "editorial", "bold", "soft", "midnight", "nordic"] as const;
+/**
+ * Designed page themes, each a bold look with its own motif (sunrise mat,
+ * chalkboard, fight bill, risograph zine, pool lanes, botanical press, stage
+ * lights). The web app turns a key into tokens and CSS.
+ */
+export const THEME_KEYS = [
+  "sunrise",
+  "chalkboard",
+  "fightnight",
+  "riso",
+  "pool",
+  "botanical",
+  "stage",
+] as const;
 export type ThemeKey = (typeof THEME_KEYS)[number];
+
+/** A new studio's theme: warm and friendly, and it suits most coaches. */
+export const DEFAULT_THEME: ThemeKey = "sunrise";
 
 /** Accent swatches every theme supports. */
 export const ACCENT_KEYS = [
