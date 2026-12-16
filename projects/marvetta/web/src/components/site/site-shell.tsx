@@ -5,6 +5,7 @@ import { ArrowUpRightIcon, CalendarDaysIcon, InfoIcon, PauseCircleIcon } from "l
 import type { ReactNode } from "react";
 
 import { siteUrl } from "@/lib/site";
+import { studioThemeAttributes } from "@/lib/studio-theme";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -38,13 +39,8 @@ export function StudioSiteView(props: {
   const studio = props.studio;
   const handle = studio.slug;
   return (
-    <div
-      className="flex min-h-dvh flex-col"
-      data-accent={props.look.accent}
-      data-studio-theme={props.look.theme}
-      lang={locale}
-    >
-      <header className="bg-site-header text-site-header-ink">
+    <div className="flex min-h-dvh flex-col" {...studioThemeAttributes(props.look)} lang={locale}>
+      <header className="site-header bg-site-header text-site-header-ink">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4 sm:px-8">
           <Link
             aria-label={m.site_home_link({ studio: studio.name }, { locale })}
@@ -105,7 +101,7 @@ export function StudioSiteView(props: {
 
       <main className="flex-1 pb-24 md:pb-0">{props.children}</main>
 
-      <footer className="border-t border-site-line">
+      <footer className="site-footer border-t border-site-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 text-sm sm:flex-row sm:items-end sm:justify-between sm:px-8">
           <div className="flex flex-col gap-1.5">
             <span className="site-display text-2xl">{studio.name}</span>

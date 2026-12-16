@@ -175,7 +175,7 @@ export function SessionCard(props: {
   const session = props.session;
   const action = sessionAction({ session, studio: props.studio });
   return (
-    <article className="site-card flex h-full flex-col gap-5 p-5 sm:p-6">
+    <article className="site-card site-session flex h-full flex-col gap-5 p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1.5">
           <span className="site-label text-site-muted">
@@ -205,15 +205,17 @@ export function SessionCard(props: {
           {offeringPrice({ locale, offering: session, studio: props.studio })}
         </span>
       </div>
-      <BookButton
-        action={action}
-        className="w-full"
-        handle={props.studio.slug}
-        label={null}
-        locale={locale}
-        offeringId={session.offeringId}
-        sessionId={session._id}
-      />
+      <div className="site-stub">
+        <BookButton
+          action={action}
+          className="w-full"
+          handle={props.studio.slug}
+          label={null}
+          locale={locale}
+          offeringId={session.offeringId}
+          sessionId={session._id}
+        />
+      </div>
     </article>
   );
 }
@@ -304,7 +306,7 @@ export function OfferingCard(props: {
   const when = offeringWhen({ locale, offering, timeZone: props.studio.timeZone });
   return (
     <Link
-      className="site-card group flex h-full flex-col gap-4 p-6"
+      className="site-card site-offering group flex h-full flex-col gap-4 p-6"
       params={{ handle: props.studio.slug, offeringId: offering._id }}
       to="/$handle/$offeringId"
     >

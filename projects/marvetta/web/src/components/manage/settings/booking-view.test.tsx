@@ -75,7 +75,7 @@ test("the cancellation window explains itself as it changes, and saves", async (
   expect(view.onSave.mock.calls[0]?.[0]).toMatchObject({
     accent: "clay",
     cancellationWindowHours: 48,
-    theme: "bold",
+    theme: "fightnight",
   });
 });
 

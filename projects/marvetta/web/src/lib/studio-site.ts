@@ -11,7 +11,10 @@ import type {
 } from "@marvetta/backend/convex/publicDto";
 import type { OfferingKind } from "@marvetta/backend/convex/validators";
 import { cancellableUntil } from "@marvetta/backend/src/bookingRules";
+import type { ThemeKey } from "@marvetta/backend/src/studioOptions";
 import { addDays, startOfWeek, toLocalDate } from "@marvetta/backend/src/zonedTime";
+
+import { themeTokens } from "@/lib/studio-theme";
 
 /**
  * What the button on a session (or a course) does.
@@ -153,11 +156,11 @@ export function isoWeek(localDate: string): number {
 
 /**
  * The colour mode a studio theme paints in. Studio pages force it, so the
- * visitor's OS dark mode never greys out a light theme's inputs, and the
- * midnight theme's controls (scrollbars, checkboxes) render dark.
+ * visitor's OS dark mode never greys out a light theme's inputs, and a dark
+ * theme's controls (scrollbars, checkboxes) render dark.
  */
-export function studioColorScheme(theme: string): "dark" | "light" {
-  return theme === "midnight" ? "dark" : "light";
+export function studioColorScheme(theme: ThemeKey): "dark" | "light" {
+  return themeTokens(theme).scheme;
 }
 
 /**

@@ -68,7 +68,7 @@ export function studioDoc(overrides: Partial<Doc<"studios">> = {}): Doc<"studios
     name: "Kraft Muay Thai",
     placeholderId: "c-k7m2qp",
     tagline: { en: "Thai boxing on Södermalm", sv: "Thaiboxning på Södermalm" },
-    theme: "bold",
+    theme: "fightnight",
     timeZone: STOCKHOLM,
     ...overrides,
   };

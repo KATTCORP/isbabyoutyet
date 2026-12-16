@@ -254,7 +254,7 @@ export function hannahWorld(): PublicWorld {
     name: "Hannah Price Pilates",
     placeholderId: "c-h4nn4p",
     tagline: { en: "Small-group mat Pilates in Clerkenwell.", sv: "" },
-    theme: "soft",
+    theme: "sunrise",
     timeZone: "Europe/London",
   });
   const mat: Doc<"offerings"> = {

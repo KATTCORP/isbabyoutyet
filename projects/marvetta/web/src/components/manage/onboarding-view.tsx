@@ -17,7 +17,7 @@ import type { FunctionArgs } from "convex/server";
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import { SUPPORTED_LOCALES } from "@marvetta/backend/src/i18n";
 import type { SupportedLocale } from "@marvetta/backend/src/i18n";
-import { CURRENCIES } from "@marvetta/backend/src/studioOptions";
+import { CURRENCIES, DEFAULT_THEME } from "@marvetta/backend/src/studioOptions";
 import type { Currency } from "@marvetta/backend/src/studioOptions";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { useWatch } from "react-hook-form";
@@ -346,9 +346,10 @@ export function OnboardingView(props: {
               </p>
               <StudioPreviewCard
                 accent="clay"
+                compact={false}
                 name={name.trim() || m.onboarding_name_placeholder()}
                 tagline={m.onboarding_preview_tagline()}
-                theme="classic"
+                theme={DEFAULT_THEME}
               />
               <p className="mt-4 text-sm text-muted-foreground">{m.onboarding_preview_note()}</p>
             </div>

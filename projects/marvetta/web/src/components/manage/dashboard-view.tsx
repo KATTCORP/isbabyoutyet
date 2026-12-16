@@ -183,6 +183,7 @@ export function DashboardView(props: DashboardViewProps) {
             <div className="flex flex-col gap-4 px-5 pt-1 pb-5">
               <StudioPreviewCard
                 accent={studio.accent}
+                compact={false}
                 name={studio.name}
                 tagline={localized(studio.tagline)}
                 theme={studio.theme}

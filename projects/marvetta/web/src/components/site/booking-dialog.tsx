@@ -213,7 +213,7 @@ function bookingEyebrow(opts: {
 /** The step's tinted top: what kind of booking, the offering's title, and when. */
 function BookingStepTop(props: { description: ReactNode; eyebrow: string; title: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 bg-site-accent-soft px-6 pt-7 pb-6">
+    <div className="site-step-top flex flex-col gap-3 px-6 pt-7 pb-6">
       <span className="site-label text-site-accent-ink">{props.eyebrow}</span>
       {props.title}
       {props.description}
@@ -295,7 +295,7 @@ function lateBooking(opts: { now: number; studio: PublicStudio; target: BookingT
 
 /** The theme's shape on the app's inputs: its corner radius, border weight and surface. */
 const SITE_INPUT_CLASS =
-  "h-11 rounded-[var(--site-radius-sm)] border-[length:var(--site-border)] bg-site-surface text-base";
+  "h-11 rounded-[var(--site-radius-sm)] border-[length:var(--site-field-border)] bg-site-surface text-base";
 
 function DetailsForm(props: {
   /** Booking now lands inside the cancellation window: say so before the button. */
@@ -372,7 +372,7 @@ function DetailsForm(props: {
               <FormControl>
                 <Checkbox
                   checked={field.field.value}
-                  className="mt-0.5 size-[1.125rem] rounded-[min(var(--site-radius-sm),0.3rem)] border-[length:var(--site-border)] bg-site-surface"
+                  className="mt-0.5 size-[1.125rem] rounded-[min(var(--site-radius-sm),0.3rem)] border-[length:var(--site-field-border)] bg-site-surface"
                   onCheckedChange={(checked) => {
                     field.field.onChange(checked);
                   }}

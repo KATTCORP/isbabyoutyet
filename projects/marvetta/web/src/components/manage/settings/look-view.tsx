@@ -14,12 +14,13 @@ import { localized } from "@/lib/format";
 import { m } from "@/paraglide/messages";
 
 const themes = {
-  bold: { description: m.theme_bold_description, name: m.theme_bold },
-  classic: { description: m.theme_classic_description, name: m.theme_classic },
-  editorial: { description: m.theme_editorial_description, name: m.theme_editorial },
-  midnight: { description: m.theme_midnight_description, name: m.theme_midnight },
-  nordic: { description: m.theme_nordic_description, name: m.theme_nordic },
-  soft: { description: m.theme_soft_description, name: m.theme_soft },
+  botanical: { description: m.theme_botanical_description, name: m.theme_botanical },
+  chalkboard: { description: m.theme_chalkboard_description, name: m.theme_chalkboard },
+  fightnight: { description: m.theme_fightnight_description, name: m.theme_fightnight },
+  pool: { description: m.theme_pool_description, name: m.theme_pool },
+  riso: { description: m.theme_riso_description, name: m.theme_riso },
+  stage: { description: m.theme_stage_description, name: m.theme_stage },
+  sunrise: { description: m.theme_sunrise_description, name: m.theme_sunrise },
 } satisfies Record<ThemeKey, { description: () => string; name: () => string }>;
 
 const accents = {
@@ -76,7 +77,7 @@ export function LookView(props: {
                 render={(field) => (
                   <div
                     aria-label={m.settings_look_theme_title()}
-                    className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                    className="grid gap-4 sm:grid-cols-2"
                     role="radiogroup"
                   >
                     {THEME_KEYS.map((key) => {
@@ -85,12 +86,11 @@ export function LookView(props: {
                         <button
                           aria-checked={selected}
                           className={cn(
-                            "group flex items-center gap-3 rounded-xl border p-2.5 pr-3 text-left transition-all",
+                            "group flex flex-col gap-2.5 rounded-2xl border-2 p-2 pb-3 text-left transition-all",
                             selected
-                              ? "border-foreground bg-background shadow-sm ring-1 ring-foreground"
-                              : "border-border hover:border-foreground/30",
+                              ? "border-foreground bg-background shadow-md"
+                              : "border-border hover:-translate-y-0.5 hover:border-foreground/40 hover:shadow-sm",
                           )}
-                          data-accent={accent}
                           key={key}
                           onClick={() => {
                             field.field.onChange(key);
@@ -98,23 +98,26 @@ export function LookView(props: {
                           role="radio"
                           type="button"
                         >
-                          <span
-                            aria-hidden="true"
-                            className="flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-md border border-black/5 bg-site-hero p-1.5 text-site-hero-ink"
-                            data-studio-theme={key}
-                          >
-                            <span className="site-display text-base leading-none">
-                              {m.settings_look_sample()}
+                          <StudioPreviewCard
+                            accent={accent}
+                            compact
+                            name={studio.name}
+                            tagline=""
+                            theme={key}
+                          />
+                          <span className="flex items-start gap-2 px-1.5">
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span className="text-sm font-semibold">{themes[key].name()}</span>
+                              <span className="text-xs leading-snug text-muted-foreground">
+                                {themes[key].description()}
+                              </span>
                             </span>
-                            <span className="h-1.5 w-7 rounded-[var(--site-button-radius)] bg-site-accent" />
+                            {selected ? (
+                              <span className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+                                <CheckIcon className="size-3.5" />
+                              </span>
+                            ) : null}
                           </span>
-                          <span className="flex min-w-0 flex-col gap-0.5">
-                            <span className="text-sm font-semibold">{themes[key].name()}</span>
-                            <span className="text-xs leading-snug text-muted-foreground">
-                              {themes[key].description()}
-                            </span>
-                          </span>
-                          {selected ? <CheckIcon className="ml-auto size-4 shrink-0" /> : null}
                         </button>
                       );
                     })}
@@ -182,6 +185,7 @@ export function LookView(props: {
               </p>
               <StudioPreviewCard
                 accent={accent}
+                compact={false}
                 name={studio.name}
                 tagline={localized(studio.tagline)}
                 theme={theme}

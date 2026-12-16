@@ -92,17 +92,18 @@ login page (in `vite dev` and on previews) has a **Test account** dropdown
 that signs in as the one you pick. They live in
 [`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts), and their
 studios in [`backend/src/seedStudios/`](backend/src/seedStudios/); keep this
-table in sync. Every password is `password`.
+table in sync. Every password is `password`. Each studio wears the theme that
+suits it; a re-seed brings its theme and accent back to the seed's.
 
 | Coach | Email | Account | Studio state |
 | --- | --- | --- | --- |
-| Elin Andersson | `elin.andersson@example.com` | Swedish (`sv`), Europe/Stockholm, verified email | **Kraft Muay Thai** at `/kraftmuaythai` (`/elin-muaythai` redirects): a busy Södermalm studio in SEK, bilingual (`languages: ["sv", "en-GB"]`, Swedish first, so the page has a language switch), platform fee 0. Five weekly classes from 10 weeks back to 12 ahead, a mums-with-baby course running now and the next one booking, a sold-out intro course with 3 queueing, PT slots, a draft and an archived offering; ~46 clients (some English-speaking, with notes and marketing consent), attended / no-show / client-cancelled bookings, full and partial refunds, a coach's sick day with everyone refunded, this week's women's class full with 3 on the waiting list, card, Swish and pay-at-studio orders |
-| Hannah Price | `hannah.price@example.com` | English (`en-GB`), Europe/London, unverified email (a fresh sign-up) | **Hannah Price Pilates**, London, priced in GBP, still on its placeholder id (no handle claimed): an English-only page (`languages: ["en-GB"]`: single fields in the editors, no language switch, the whole page in English), no testimonials, one weekly class, a course starting in three weeks, a draft, four clients and a handful of bookings. The early state |
+| Elin Andersson | `elin.andersson@example.com` | Swedish (`sv`), Europe/Stockholm, verified email | **Kraft Muay Thai** at `/kraftmuaythai` (`/elin-muaythai` redirects): a busy Södermalm studio in the Fight Night theme, in SEK, bilingual (`languages: ["sv", "en-GB"]`, Swedish first, so the page has a language switch), platform fee 0. Five weekly classes from 10 weeks back to 12 ahead, a mums-with-baby course running now and the next one booking, a sold-out intro course with 3 queueing, PT slots, a draft and an archived offering; ~46 clients (some English-speaking, with notes and marketing consent), attended / no-show / client-cancelled bookings, full and partial refunds, a coach's sick day with everyone refunded, this week's women's class full with 3 on the waiting list, card, Swish and pay-at-studio orders |
+| Hannah Price | `hannah.price@example.com` | English (`en-GB`), Europe/London, unverified email (a fresh sign-up) | **Hannah Price Pilates**, London, in the Sunrise Mat theme, priced in GBP, still on its placeholder id (no handle claimed): an English-only page (`languages: ["en-GB"]`: single fields in the editors, no language switch, the whole page in English), no testimonials, one weekly class, a course starting in three weeks, a draft, four clients and a handful of bookings. The early state |
 | Åsa Lindqvist-Öberg | `asa.lindqvist-oberg@example.com` | English with a Stockholm time zone, verified email, a long name with Swedish letters | No studio: the onboarding state |
 
 ### The demo studio
 
-**Norrsken Studio** at `/norrsken-studio` (SEK, bilingual, Swedish first) is
+**Norrsken Studio** at `/norrsken-studio` (Botanical Press theme, SEK, bilingual, Swedish first) is
 the public demo the marketing site links to (`publicStudio.demo`), and its product shots draw its seed
 content (`DEMO_STUDIO`) too. Unlike the test accounts it exists in
 **every** environment, production included: `configureVercel.ts` runs the

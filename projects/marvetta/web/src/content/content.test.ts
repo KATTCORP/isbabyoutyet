@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { THEME_KEYS } from "@marvetta/backend/src/studioOptions";
 
 import { ABOUT } from "@/content/about";
 import { FAQ } from "@/content/faq";
@@ -90,9 +91,9 @@ describe("the showcase", () => {
   });
 
   test("every theme has a studio, in its own theme and accent", () => {
-    expect(new Set(THEME_SHOWCASE.map((entry) => entry.theme)).size).toBe(6);
-    const soft = themedStudio(THEME_SHOWCASE[2]);
-    expect(soft).toMatchObject({ accent: "rose", name: "Mjuk Mamma", theme: "soft" });
-    expect(soft.location?.city).toBe("Uppsala");
+    expect(new Set(THEME_SHOWCASE.map((entry) => entry.theme))).toEqual(new Set(THEME_KEYS));
+    const sunrise = themedStudio(THEME_SHOWCASE[2]);
+    expect(sunrise).toMatchObject({ accent: "rose", name: "Mjuk Mamma", theme: "sunrise" });
+    expect(sunrise.location?.city).toBe("Uppsala");
   });
 });

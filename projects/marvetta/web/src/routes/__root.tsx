@@ -15,6 +15,7 @@ import { launchAttributes, launchFromDocument } from "@/lib/launch-state";
 import type { AppQueryClient } from "@/lib/query-client";
 import { siteUrl } from "@/lib/site";
 import { studioColorScheme } from "@/lib/studio-site";
+import { studioThemeAttributes } from "@/lib/studio-theme";
 import { m } from "@/paraglide/messages";
 import { getLocale, locales } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
@@ -126,8 +127,7 @@ function RootComponent() {
           </head>
           <body
             className="min-h-dvh antialiased"
-            data-accent={studio?.look.accent}
-            data-studio-theme={studio?.look.theme}
+            {...(studio ? studioThemeAttributes(studio.look) : null)}
           >
             <Outlet />
             <Toaster />
