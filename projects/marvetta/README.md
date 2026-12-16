@@ -92,9 +92,11 @@ always runs what is on `main`, without the launch gate and with the test
 accounts below: the place to look at everything. The
 [`marvetta-live-preview`](../../.github/workflows/marvetta-live-preview.yml)
 workflow resets the `preview/marvetta` branch to `main` plus one empty commit
-on every push to `main`, and Vercel deploys it. A draft PR from that branch
+on every push to `main` that touches `projects/marvetta/`, and Vercel deploys
+it. A draft PR from that branch
 holds the links; never merge it. Run the workflow by hand
-(`gh workflow run marvetta-live-preview`) to redeploy without a new commit.
+(`gh workflow run marvetta-live-preview`) to redeploy without a Marvetta
+change, for example after a shared package changed.
 
 ## Test accounts
 
