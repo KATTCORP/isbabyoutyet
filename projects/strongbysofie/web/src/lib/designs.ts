@@ -24,7 +24,7 @@ export const DESIGNS: ReadonlyArray<DesignInfo> = [
     isNew: true,
     name: "Noir",
     slug: "noir",
-    swatches: ["#0d0b0a", "#ecd2c2", "#f6eee7", "#b9ada5"],
+    swatches: ["#0d0b0a", "#ecd2c2", "#f6eee7", "#fffaf5"],
   },
   {
     isNew: true,

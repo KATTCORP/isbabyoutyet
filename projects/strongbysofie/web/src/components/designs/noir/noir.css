@@ -1,9 +1,9 @@
 /*
-  Noir: Sofie's mood board as a page. Black, warm blush and cream; a stencil
-  wordmark; wide-tracked capitals for labels and a condensed bold for
-  headings; one handwritten line. Her own photos, toned dark and warm so the
-  gym's blue mats and pink ceiling sit inside the palette. Buttons are blush
-  with black capitals, everywhere.
+  Noir: the mood board as a page. A black first screen and last screen, with
+  blush, cream and paper pages between them; the slit block-letter logo; wide-tracked
+  capitals for labels and a condensed bold for headings; one handwritten
+  line. Sofie's own photos in their own colours: the gym's blue mats and pink
+  ceiling are what keeps the page from going all black and beige.
 */
 
 .noir {
@@ -13,6 +13,7 @@
   --noir-bone: #f4ece5;
   --noir-ash: #b9ada5;
   --noir-cream: #f6eee7;
+  --noir-paper: #fffaf5;
   --noir-cream-deep: #ecdfd4;
   --noir-ink: #14110f;
   --noir-ink-soft: #594f49;
@@ -57,7 +58,7 @@
   text-wrap: pretty;
 }
 
-/* A cream band: the page's light pages, with black type. */
+/* The light pages, with black type: cream, or paper or blush with a modifier. */
 .noir-light {
   background: var(--noir-cream);
   color: var(--noir-ink);
@@ -65,19 +66,20 @@
   --noir-ash: var(--noir-ink-soft);
 }
 
+.noir-light--paper {
+  background: var(--noir-paper);
+}
+
+.noir-light--blush {
+  background: var(--noir-blush);
+  --noir-ash: #4f423c;
+}
+
 .noir-ash {
   color: var(--noir-ash);
 }
 
 /* ---------- Type ---------- */
-
-.noir-stencil {
-  font-family: "Saira Stencil One", "Stencil", "Impact", sans-serif;
-  font-weight: 400;
-  line-height: 0.82;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-}
 
 /* Headings: condensed, bold, capitals. */
 .noir-head {
@@ -169,7 +171,7 @@
   text-decoration-color: currentColor;
 }
 
-/* ---------- Photos: toned dark and warm ---------- */
+/* ---------- Photos: in their own colours ---------- */
 
 .noir-photo {
   overflow: hidden;
@@ -181,40 +183,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Only the still life behind the last screen is toned, so the words on it read. */
+.noir-photo--toned img {
   filter: grayscale(0.82) sepia(0.32) saturate(1.25) contrast(1.1) brightness(0.84);
-}
-
-/* ---------- The wordmark ---------- */
-
-.noir-logo {
-  display: inline-grid;
-  justify-items: stretch;
-}
-
-.noir-logo__by {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  margin-top: 0.5em;
-  font-size: 0.17em;
-  font-weight: 500;
-  letter-spacing: 0.5em;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.noir-logo__by::before,
-.noir-logo__by::after {
-  height: 1px;
-  flex: 1;
-  background: currentColor;
-  content: "";
-}
-
-/* The last letter's own tracking would push the word off centre. */
-.noir-logo__by span {
-  margin-right: -0.5em;
 }
 
 /* ---------- The first screen ---------- */
@@ -228,11 +201,6 @@
 .noir-hero__photo {
   position: relative;
   height: 9.5rem;
-}
-
-/* The portrait carries the first screen, so it keeps more of its light. */
-.noir-hero__photo img {
-  filter: grayscale(0.82) sepia(0.32) saturate(1.25) contrast(1.08) brightness(1);
 }
 
 .noir-hero__photo::after {
@@ -249,7 +217,8 @@
 }
 
 .noir-hero__logo {
-  font-size: clamp(3.9rem, 20vw, 5rem);
+  display: block;
+  width: min(100%, 19rem);
 }
 
 .noir-hero__title {
@@ -274,7 +243,7 @@
   }
 
   .noir-hero__logo {
-    font-size: 6.5rem;
+    width: 25rem;
   }
 
   .noir-hero__title {
@@ -311,7 +280,7 @@
   }
 
   .noir-hero__logo {
-    font-size: 7.25rem;
+    width: 29rem;
   }
 }
 
@@ -410,7 +379,12 @@
 .noir-way .noir-photo::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(13 11 10 / 0.92) 12%, rgb(13 11 10 / 0.25) 70%);
+  background: linear-gradient(
+    to top,
+    rgb(13 11 10 / 0.9) 10%,
+    rgb(13 11 10 / 0.35) 45%,
+    transparent 75%
+  );
   content: "";
 }
 
@@ -551,7 +525,7 @@
 }
 
 .noir-fold > summary:hover {
-  color: var(--noir-blush);
+  color: var(--noir-ash);
 }
 
 /* A plus that becomes a minus: the upright stroke lies down when the answer opens. */
@@ -560,7 +534,6 @@
   width: 0.9rem;
   height: 0.9rem;
   flex-shrink: 0;
-  color: var(--noir-blush);
 }
 
 .noir-fold__sign::before,
@@ -599,7 +572,7 @@
 .noir-next > .noir-photo::after {
   position: absolute;
   inset: 0;
-  background: rgb(13 11 10 / 0.72);
+  background: rgb(13 11 10 / 0.66);
   content: "";
 }
 

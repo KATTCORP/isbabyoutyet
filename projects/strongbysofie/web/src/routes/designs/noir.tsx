@@ -8,7 +8,7 @@ import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
 
 const GOOGLE_FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Jost:wght@400;500;600&family=Mr+Dafoe&family=Saira+Stencil+One&display=swap";
+  "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Jost:wght@400;500;600&family=Mr+Dafoe&display=swap";
 
 export const Route = createFileRoute("/designs/noir")({
   component: NoirPage,

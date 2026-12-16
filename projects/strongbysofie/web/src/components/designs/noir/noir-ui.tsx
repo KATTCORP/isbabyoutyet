@@ -1,30 +1,72 @@
 import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
+import { FIGURE_PATH } from "@/components/designs/noir/noir-logo-figure";
 import { PhotoImage } from "@/components/photo-image";
 import { googleMapsUrl } from "@/lib/maps";
 import type { Photo } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
 
-/** The brand name as the mood board sets it: one stencilled word, with the byline ruled off under it. */
-const WORDMARK = "Strong";
-const BYLINE = "by Sofie";
+/** Ruled off under the word, in wide capitals. The word itself is drawn. */
+const BYLINE = "BY SOFIE";
+
+/**
+ * The letters of STRONG as the mood board draws them: solid blocks, each cut
+ * by one or two thin slits. On a 410 by 100 grid; slits are subtracted with
+ * the even-odd rule. The O is drawn apart: a frame with the fighter in it.
+ */
+const LETTERS = [
+  // S
+  "M0 0h65v100h-65z M32 30.5h33v4.5h-33z M0 65.5h32.5v4.5h-32.5z",
+  // T
+  "M69.5 0h61.5v27h-15.5v73h-30.5v-73h-15.5z",
+  // R
+  "M135.5 0h65v100h-65z M166 27.5h4.5v15.5h-4.5z M166 81.5h4.5v18.5h-4.5z M191.5 65.5h9v4.5h-9z",
+  // N
+  "M273 0h66v100h-66z M304 30.5h4.5v69.5h-4.5z",
+  // G
+  "M344 0h66v100h-66z M374.5 30.5h35.5v4.5h-31v34.5h-4.5z",
+].join(" ");
+
+/** Fits the traced figure (816 by 1280) into the O's frame, head against its top edge. */
+const FIGURE_TRANSFORM = "translate(206.5 3.6) scale(0.0739)";
 
 type NoirLogoProps = {
-  /** Sets the size: everything in the mark scales with the font size. */
+  /** Sets the width; the mark keeps its proportions. */
   readonly className: string;
 };
 
+/**
+ * The logo from the mood board, redrawn: STRONG in slit block letters with a
+ * fighter standing in for the O, and "by Sofie" ruled off underneath. One
+ * colour, taken from the text colour around it.
+ */
 export function NoirLogo(props: NoirLogoProps) {
   return (
-    <span aria-label={m.app_name()} className={`noir-logo ${props.className}`} role="img">
-      <span aria-hidden="true" className="noir-stencil">
-        {WORDMARK}
-      </span>
-      <span aria-hidden="true" className="noir-logo__by">
-        <span>{BYLINE}</span>
-      </span>
-    </span>
+    <svg
+      aria-label={m.app_name()}
+      className={props.className}
+      fill="currentColor"
+      role="img"
+      viewBox="0 0 410 128"
+    >
+      <path d={LETTERS} fillRule="evenodd" />
+      <rect fill="none" height="99" stroke="currentColor" width="62.5" x="205.5" y="0.5" />
+      <path d={FIGURE_PATH} transform={FIGURE_TRANSFORM} />
+      <rect height="1" width="114" x="0" y="118.5" />
+      <rect height="1" width="114" x="296" y="118.5" />
+      <text
+        aria-hidden="true"
+        fontSize="13.5"
+        fontWeight="500"
+        letterSpacing="9"
+        textAnchor="middle"
+        x="209.5"
+        y="123.6"
+      >
+        {BYLINE}
+      </text>
+    </svg>
   );
 }
 
@@ -38,7 +80,7 @@ type NoirPhotoProps = {
   readonly photo: Photo;
 };
 
-/** One of Sofie's photos, toned dark and warm (`.noir-photo img`) so it sits in the palette. */
+/** One of Sofie's photos in a square-cornered frame, in its own colours. */
 export function NoirPhoto(props: NoirPhotoProps) {
   return (
     <div className={`noir-photo ${props.className}`}>

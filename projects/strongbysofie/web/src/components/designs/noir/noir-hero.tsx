@@ -83,7 +83,7 @@ function QuickBookList(props: QuickBookListProps) {
 }
 
 /**
- * The mood board's first screen: the stencil wordmark, one line in wide
+ * The mood board's first screen: the logo, one line in wide
  * capitals, and Sofie looking over her wrapped fists out of the dark. Where
  * the board has a single button, this has every round you can book. On a
  * phone her eyes are a band across the top and the wordmark overlaps it.

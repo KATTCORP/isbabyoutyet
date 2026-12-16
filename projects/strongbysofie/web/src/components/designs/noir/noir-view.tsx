@@ -41,8 +41,9 @@ function anchorHref(id: string) {
 
 /**
  * "Noir": the mood board sent for the site, built as a page with Sofie's own
- * photos. Black with blush buttons and cream pages, the stencil wordmark,
- * wide capitals and one handwritten line. The board's order is kept (hero,
+ * photos in their own colours. A black first and last screen with blush,
+ * cream and paper pages between, the block-letter logo, wide capitals and one
+ * handwritten line. The board's order is kept (hero,
  * three ways to train, four signs, "mer än bara träning", the next step),
  * with the courses themselves on a cream page after the signs.
  *
@@ -72,7 +73,7 @@ function NoirHeader() {
   return (
     <header className="mx-auto flex max-w-[76rem] items-center justify-between gap-4 px-5 py-2 sm:px-8 lg:px-10 lg:py-3">
       <a className="flex min-h-11 items-center" href={anchorHref("top")}>
-        <NoirLogo className="text-[1.75rem] lg:text-[2.5rem]" />
+        <NoirLogo className="w-[6.5rem] lg:w-[9rem]" />
       </a>
       <nav aria-label={m.design_noir_nav_label()} className="max-lg:hidden">
         <ul className="noir-caps flex gap-8 text-[0.75rem]">
@@ -114,7 +115,7 @@ function coursesInBookingOrder(courses: ReadonlyArray<PublicCourse>) {
 function NoirCourses(props: NoirViewProps) {
   const courses = coursesInBookingOrder(props.courses);
   return (
-    <section className="noir-light" id="courses">
+    <section className="noir-light noir-light--paper" id="courses">
       <div className="mx-auto max-w-[76rem] px-5 py-16 sm:px-8 sm:py-28 lg:px-10">
         <div className="grid gap-x-20 gap-y-10 lg:grid-cols-[0.8fr_1.2fr]">
           <div>
