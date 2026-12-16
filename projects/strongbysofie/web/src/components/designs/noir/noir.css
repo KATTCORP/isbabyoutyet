@@ -208,6 +208,11 @@
   z-index: 10;
 }
 
+/* The header's copy of the first screen's logo: only drawn where it can shrink into the bar (below). */
+.noir-header__logo {
+  display: none;
+}
+
 .noir-hero {
   position: relative;
   isolation: isolate;
@@ -336,6 +341,127 @@
   .noir-hero__book {
     margin-top: 0;
     padding-top: 0;
+  }
+}
+
+/*
+  The logo that shrinks into the bar. Where scrolling can drive an animation
+  (Chrome and Edge 115+, Safari 26+; not Firefox yet) and motion is welcome,
+  the header stays at the top of the screen and its copy of the logo starts
+  exactly over the first screen's (which turns invisible but keeps its place
+  and stays the one read out). Scrolling the first screen up shrinks the copy
+  into the bar's left end, its top edge travelling with the page and its
+  bottom edge with the line under it, so the two never overlap; the bar
+  darkens on the way. Every other browser, and reduced motion, gets the
+  page as it is without this: the header scrolls away, one logo throughout.
+
+  The copy's start (--logo-y0, --logo-w0) must match the first screen's
+  logo at each width, and its end (--logo-y1, --logo-w1) centres it in the
+  bar's row. 0.3122 is the logo's height over its width (128 / 410). The
+  scroll it takes is how far its bottom edge travels.
+*/
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .noir {
+      --logo-x: 1.25rem;
+      --logo-w0: min(24rem, 100vw - 2.5rem);
+      --logo-y0: 3.75rem;
+      --logo-w1: 6.5rem;
+      --logo-row: 2.5rem;
+      --logo-pad: 0.5rem;
+      --logo-y1: calc(var(--logo-pad) + (var(--logo-row) - var(--logo-w1) * 0.3122) / 2);
+      --logo-range: calc(
+        var(--logo-y0) - var(--logo-y1) + (var(--logo-w0) - var(--logo-w1)) * 0.3122
+      );
+    }
+
+    .noir [id] {
+      scroll-margin-top: 4.75rem;
+    }
+
+    .noir-header {
+      position: fixed;
+      animation: noir-bar linear both;
+      animation-timeline: scroll();
+      animation-range: calc(var(--logo-range) * 0.4) var(--logo-range);
+    }
+
+    .noir-header__bar {
+      position: relative;
+    }
+
+    .noir-header__logo {
+      position: absolute;
+      left: var(--logo-x);
+      display: block;
+      pointer-events: none;
+      animation: noir-logo-dock linear both;
+      animation-timeline: scroll();
+      animation-range: 0 var(--logo-range);
+    }
+
+    .noir-hero__logo {
+      opacity: 0;
+    }
+
+    @media (min-width: 40rem) {
+      .noir {
+        --logo-x: 2rem;
+        --logo-w0: 24rem;
+        --logo-y0: 5rem;
+        --logo-row: 2.875rem;
+      }
+    }
+
+    @media (min-width: 64rem) {
+      .noir {
+        --logo-x: 2.5rem;
+        --logo-w0: 29rem;
+        --logo-y0: clamp(5.5rem, 16svh, 10rem);
+        --logo-w1: 8rem;
+        --logo-pad: 0.75rem;
+      }
+
+      /* The first screen's column starts where the header's does, at a height the copy can match. */
+      .noir-hero {
+        justify-content: flex-start;
+        padding-top: var(--logo-y0);
+        padding-inline: 0;
+      }
+
+      .noir-hero__copy {
+        padding-inline: 2.5rem;
+      }
+
+      /* Room for the logo at the bar's left end. */
+      .noir-header nav {
+        margin-left: calc(var(--logo-w1) + 2rem);
+      }
+    }
+  }
+}
+
+@keyframes noir-logo-dock {
+  from {
+    top: var(--logo-y0);
+    width: var(--logo-w0);
+  }
+
+  to {
+    top: var(--logo-y1);
+    width: var(--logo-w1);
+  }
+}
+
+@keyframes noir-bar {
+  from {
+    background-color: rgb(13 11 10 / 0);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0);
+  }
+
+  to {
+    background-color: rgb(13 11 10 / 0.94);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.1);
   }
 }
 

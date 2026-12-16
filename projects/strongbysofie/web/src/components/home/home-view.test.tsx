@@ -101,6 +101,9 @@ describe("the first screen", () => {
       within(screen.getByRole("banner")).queryByRole("img", { name: m.app_name() }),
     ).toBeNull();
     expect(within(firstScreen()).getAllByRole("img", { name: m.app_name() })).toHaveLength(1);
+    // The header's copy, which only shrinks into the bar where CSS can animate it, is never read out.
+    const copy = screen.getByRole("banner").querySelector(".noir-header__logo");
+    expect(copy?.getAttribute("aria-hidden")).toBe("true");
     // The header keeps its "Boka nu" and the language switch.
     expect(
       within(screen.getByRole("banner")).getByRole("link", { name: m.design_noir_book_now() }),
