@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { PublicCourseStatus } from "../src/courses";
-import { courseProblems } from "../src/courseRules";
+import { courseProblems, courseSlug } from "../src/courseRules";
 import type { CourseFields, CourseProblem, CourseStatus } from "../src/courseRules";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -188,12 +188,39 @@ export async function insertCourse(ctx: MutationCtx, fields: Infer<typeof course
   return await ctx.db.insert("courses", { ...fields, deletedAt: null, updatedAt: Date.now() });
 }
 
-/** Admins: add a course. */
+/** The most numbered addresses tried for one title before giving up (`…-2` to `…-50`). */
+const MAX_SLUG_SUFFIX = 50;
+
+/**
+ * `base` if no live course uses it, else the first of `base-2`, `base-3`, …
+ * that is free.
+ */
+async function freeSlug(ctx: Pick<QueryCtx, "db">, base: string) {
+  if (!(await slugTaken(ctx, { except: null, slug: base }))) {
+    return base;
+  }
+  for (let suffix = 2; suffix <= MAX_SLUG_SUFFIX; suffix++) {
+    const candidate = `${base}-${suffix}`;
+    if (!(await slugTaken(ctx, { except: null, slug: candidate }))) {
+      return candidate;
+    }
+  }
+  throw new Error(`Could not find a free address for a course named like ${base}`);
+}
+
+/**
+ * Admins: add a course. `slug: null` makes its address from the Swedish
+ * title and the year it starts (`courseSlug`), numbered if a live course
+ * already has that one; a string is used as it is, if it is valid and free.
+ */
 export const create = mutation({
-  args: { course: courseFieldsValidator },
+  args: {
+    course: courseFieldsValidator.omit("slug").extend({ slug: v.union(v.string(), v.null()) }),
+  },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    return await insertCourse(ctx, args.course);
+    const slug = args.course.slug ?? (await freeSlug(ctx, courseSlug(args.course)));
+    return await insertCourse(ctx, { ...args.course, slug });
   },
   returns: v.id("courses"),
 });

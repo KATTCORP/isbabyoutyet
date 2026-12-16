@@ -18,7 +18,7 @@ doesn't install its own copy; `aiFiles` is off in `convex.json`).
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                            |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                           |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                |
-| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` (public) and the admin functions `listForCourse`, `counts`, `markPaid`, `cancel`                                        |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`             |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts)                                                                                   | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`)         |
 | [`convex/settings.ts`](convex/settings.ts)                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print                                                          |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                 |
@@ -87,16 +87,25 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   the web app's `/admin` loaders never throw for a visitor the layout turns
   away.
 - Admin writes `courses.create({ course })` (every field, `spotsPerSession:
-  number | null` included), `courses.update({ id, patch })` (an omitted key
-  stays as it is; `spotsPerSession: null` removes the limit) and
-  `courses.remove({ id })` throw `Not authenticated` / `Not authorized` for
-  anyone else. A course that breaks a rule
+  number | null` and `slug: string | null` included), `courses.update({ id,
+  patch })` (an omitted key stays as it is; `spotsPerSession: null` removes
+  the limit) and `courses.remove({ id })` throw `Not authenticated` / `Not
+  authorized` for anyone else. A course that breaks a rule
   ([`courseRules.ts`](src/courseRules.ts): slug format and uniqueness among
   live courses, both languages' texts, a real start date, at least one
   session with `HH:MM` times, at least one price, `spotsPerSession` a whole
   number above zero or `null`, …) is rejected with a `ConvexError`
   `{ code: "COURSE_REJECTED", problems }` (`COURSE_PROBLEMS`, now with
   `SPOTS_INVALID`), which the admin form shows as messages.
+- **The slug.** `courses.create` with `slug: null` makes the course's
+  address itself, which is what the admin form does: the Swedish title
+  without accents plus the year it starts ("Mammaträning vår" starting
+  2027-01-19 is `mammatraning-var-2027`, [`courseSlug`](src/courseRules.ts)),
+  and `-2`, `-3`, … when a live course already has that one. A string is
+  used as it is (and must be valid and free). **Nothing changes a slug
+  afterwards** unless an `update` patch names one: booking links
+  (`/book/<slug>`) and calendar files use it, so the admin form never sends
+  it.
 
 ## Bookings
 
@@ -226,10 +235,10 @@ without either can't book online.
 
 ### Admin API
 
-`bookings.listForCourse` and `bookings.counts` answer `null` to anyone who
-isn't an admin, like `courses.listAll`. `bookings.markPaid` and
-`bookings.cancel` throw `Not authenticated` / `Not authorized`, like
-`courses.create`.
+`bookings.listForCourse`, `bookings.listAll`, `bookings.personalData` and
+`bookings.counts` answer `null` to anyone who isn't an admin, like
+`courses.listAll`. `bookings.markPaid` and `bookings.cancel` throw `Not
+authenticated` / `Not authorized`, like `courses.create`.
 
 - `bookings.listForCourse({ courseId: string })` → every booking of the
   course, any status, newest first; `[]` for an unknown course id:
@@ -261,6 +270,42 @@ isn't an admin, like `courses.listAll`. `bookings.markPaid` and
   }>;
   ```
 
+- `bookings.listAll({})` → every booking of every course, any status, newest
+  first (at most 1000): what the admin's bookings and customers pages and
+  its overview list. **It opens no personnummer and carries no address**:
+
+  ```ts
+  Array<{
+    id: Id<"bookings">;
+    status: "booked" | "paid" | "cancelled";
+    reference: string;
+    createdAt: number; // ms
+    amountSek: number;
+    course: {
+      id: Id<"courses">;
+      kind: "mammatraning" | "tjejtraning";
+      title: { sv: string; en: string };
+      startDate: string;
+      weeks: number;
+      deleted: boolean; // a deleted course keeps its bookings
+    };
+    sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
+    participant: { name: string; email: string; phone: string };
+    receiptNumber: string | null; // null unless paid
+    paidOn: string | null;
+    paymentMethod: "bankgiro" | "swish" | "other" | null;
+  }>;
+  ```
+
+  The web app groups these by email address into its customers; there is
+  no customers table.
+
+- `bookings.personalData({ bookingIds: Array<Id<"bookings">> })` →
+  `Array<{ id: Id<"bookings">; personalNumber: string | null; address: {
+  street; postalCode; city } }>`: the personnummer (opened) and address of
+  the bookings named, each once, ids of no booking left out. The admin asks
+  for it when it exports a list from `listAll` as CSV, so a personnummer is
+  only opened for a detail (`listForCourse`) or an export.
 - `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
   paid: number }>` for every live course.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
@@ -393,11 +438,11 @@ A participant's **personnummer** and the seller's **organisation number**
 so nobody can read them in the Convex dashboard, in an export or in a
 backup. The address, name, email and phone are stored as they are.
 
-| Value                        | Stored as                                             | Read by                                               |
-| ---------------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
-| Participant's personnummer   | `bookings.participant.personalNumberEncrypted`        | `bookings.listForCourse` (admins)                     |
-| Seller's organisation number | `settings.seller.organisationNumberEncrypted`         | `settings.getSeller` (admins)                         |
-| Its copy on each receipt     | `bookings.receipt.seller.organisationNumberEncrypted` | `bookingEmail.sendReceiptEmail`, to print the receipt |
+| Value                        | Stored as                                             | Read by                                                    |
+| ---------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
+| Participant's personnummer   | `bookings.participant.personalNumberEncrypted`        | `bookings.listForCourse`, `bookings.personalData` (admins) |
+| Seller's organisation number | `settings.seller.organisationNumberEncrypted`         | `settings.getSeller` (admins)                              |
+| Its copy on each receipt     | `bookings.receipt.seller.organisationNumberEncrypted` | `bookingEmail.sendReceiptEmail`, to print the receipt      |
 
 **How** ([`personalDataCrypto.ts`](src/personalDataCrypto.ts)): AES-256-GCM
 through WebCrypto. Each value gets a fresh random 96-bit IV, and GCM's tag

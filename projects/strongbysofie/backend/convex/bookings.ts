@@ -1,7 +1,7 @@
 /**
- * Bookings: the public `start`, the admin reads (`listForCourse`, `counts`)
- * and writes (`markPaid`, `cancel`), and the internal steps the emails
- * (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
+ * Bookings: the public `start`, the admin reads (`listForCourse`, `listAll`,
+ * `personalData`, `counts`) and writes (`markPaid`, `cancel`), and the
+ * internal steps the emails (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
  * a booking back. The backend README's Bookings section describes the flow.
  */
 import { ConvexError, v } from "convex/values";
@@ -323,6 +323,143 @@ export const listForCourse = query({
     }));
   },
   returns: v.union(v.array(adminBookingValidator), v.null()),
+});
+
+/** More bookings than Sofie will have for years; the lists across courses stop here. */
+const MAX_LISTED_BOOKINGS = 1000;
+
+/**
+ * A booking in the lists across courses (`listAll`): who booked what, and
+ * where the payment stands. Never the personnummer or the address.
+ */
+const bookingSummaryValidator = v.object({
+  amountSek: v.number(),
+  /** The course it is for, as it is now. A deleted course keeps its bookings. */
+  course: v.object({
+    deleted: v.boolean(),
+    id: v.id("courses"),
+    kind: courseKindValidator,
+    startDate: v.string(),
+    title: localizedValidator,
+    weeks: v.number(),
+  }),
+  createdAt: v.number(),
+  id: v.id("bookings"),
+  /** `YYYY-MM-DD`; `null` unless `paid`. */
+  paidOn: v.union(v.string(), v.null()),
+  participant: v.object({
+    email: v.string(),
+    name: v.string(),
+    /** Digits with the country code, `46701234567`. */
+    phone: v.string(),
+  }),
+  /** `null` unless `paid`. */
+  paymentMethod: v.union(paymentMethodValidator, v.null()),
+  /** `null` unless `paid`. */
+  receiptNumber: v.union(v.string(), v.null()),
+  reference: v.string(),
+  /** The session days booked, in the order chosen; one the course no longer has is left out. */
+  sessions: v.array(courseSessionValidator),
+  status: bookingStatusValidator,
+});
+
+/**
+ * Admins: every booking of every course, any status, newest first, each
+ * with its course and the days booked: what the bookings and customers
+ * pages and the overview list. It opens no personnummer and carries no
+ * address (`personalData` answers those for an export). `null` for anyone
+ * else.
+ */
+export const listAll = query({
+  args: {},
+  handler: async (ctx) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const stored = await ctx.db.query("bookings").order("desc").take(MAX_LISTED_BOOKINGS);
+    const bookings = stored.toSorted(
+      (a, b) => b.createdAt - a.createdAt || b._creationTime - a._creationTime,
+    );
+    const courseIds = [...new Set(bookings.map((booking) => booking.courseId))];
+    const courses = await Promise.all(
+      courseIds.map(async (courseId) => await ctx.db.get("courses", courseId)),
+    );
+    return bookings.flatMap((booking): Array<Infer<typeof bookingSummaryValidator>> => {
+      const course = courses.find((candidate) => candidate?._id === booking.courseId);
+      if (!course) {
+        // Courses are only ever soft-deleted, so a booking's course row exists.
+        return [];
+      }
+      return [
+        {
+          amountSek: booking.amountSek,
+          course: {
+            deleted: course.deletedAt !== null,
+            id: course._id,
+            kind: course.kind,
+            startDate: course.startDate,
+            title: course.title,
+            weeks: course.weeks,
+          },
+          createdAt: booking.createdAt,
+          id: booking._id,
+          paidOn: booking.receipt?.payment.paidOn ?? null,
+          participant: {
+            email: booking.participant.email,
+            name: booking.participant.name,
+            phone: booking.participant.phone,
+          },
+          paymentMethod: booking.receipt?.payment.method ?? null,
+          receiptNumber: booking.receipt?.number ?? null,
+          reference: booking.reference,
+          sessions: booking.sessionIds.flatMap(
+            (id) => course.sessions.find((session) => session.id === id) ?? [],
+          ),
+          status: booking.status,
+        },
+      ];
+    });
+  },
+  returns: v.union(v.array(bookingSummaryValidator), v.null()),
+});
+
+/**
+ * Admins: the personnummer (opened) and the address of the bookings named,
+ * for exporting a list that `listAll` answered without them. Ids of no
+ * booking are left out. `null` for anyone else.
+ */
+export const personalData = query({
+  args: { bookingIds: v.array(v.id("bookings")) },
+  handler: async (ctx, args) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const ids = [...new Set(args.bookingIds)].slice(0, MAX_LISTED_BOOKINGS);
+    const found = await Promise.all(ids.map(async (id) => await ctx.db.get("bookings", id)));
+    const bookings = found.flatMap((booking) => booking ?? []);
+    const personalNumbers = await openWithDeploymentKey(
+      bookings.map((booking) => ({
+        sealed: booking.participant.personalNumberEncrypted,
+        what: `bookings.participant.personalNumber of ${booking.reference}`,
+      })),
+    );
+    return bookings.map((booking, index) => ({
+      address: booking.participant.address,
+      id: booking._id,
+      personalNumber: personalNumbers[index] ?? null,
+    }));
+  },
+  returns: v.union(
+    v.array(
+      v.object({
+        address: postalAddressValidator,
+        id: v.id("bookings"),
+        /** Twelve digits; `null` if it can't be opened with this deployment's key. */
+        personalNumber: v.union(v.string(), v.null()),
+      }),
+    ),
+    v.null(),
+  ),
 });
 
 async function countBookings(

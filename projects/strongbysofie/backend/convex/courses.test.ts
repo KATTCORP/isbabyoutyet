@@ -15,7 +15,8 @@ function setup() {
   return t;
 }
 
-type CourseArgs = FunctionArgs<typeof api.courses.create>["course"];
+/** A course to create under an address of its own (`slug: null` lets the backend make one). */
+type CourseArgs = FunctionArgs<typeof api.courses.create>["course"] & { slug: string };
 
 function fields(overrides: Partial<CourseArgs>): CourseArgs {
   return {
@@ -177,6 +178,42 @@ test("a removed course is gone for admins too, and can't be changed", async () =
   expect(await t.run(async (ctx) => await ctx.db.get("courses", id))).toMatchObject({
     deletedAt: expect.any(Number),
   });
+});
+
+test("a new course without an address gets one from its title and start year, numbered when taken", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const course: FunctionArgs<typeof api.courses.create>["course"] = {
+    ...fields({
+      startDate: "2027-01-19",
+      title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+    }),
+    slug: null,
+  };
+
+  const first = await admin.mutation(api.courses.create, { course });
+  await admin.mutation(api.courses.create, { course });
+  const third = await admin.mutation(api.courses.create, { course });
+  const slugs = async () =>
+    (await admin.query(api.courses.listAll, {}))?.map((listed) => listed.slug).toSorted();
+  expect(await slugs()).toEqual([
+    "mammatraning-var-2027",
+    "mammatraning-var-2027-2",
+    "mammatraning-var-2027-3",
+  ]);
+
+  // Editing keeps the address, whatever the title becomes; a deleted course frees its own.
+  await admin.mutation(api.courses.update, {
+    id: third,
+    patch: { title: { en: "Renamed", sv: "Omdöpt" } },
+  });
+  await admin.mutation(api.courses.remove, { id: first });
+  await admin.mutation(api.courses.create, { course });
+  expect(await slugs()).toEqual([
+    "mammatraning-var-2027",
+    "mammatraning-var-2027-2",
+    "mammatraning-var-2027-3",
+  ]);
 });
 
 test("slugs are unique among live courses", async () => {

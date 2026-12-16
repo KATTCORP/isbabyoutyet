@@ -249,6 +249,113 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
   expect(await admin.query(api.bookings.listForCourse, { courseId: "not-an-id" })).toEqual([]);
 });
 
+test("admins list every booking across courses, newest first, without personnummer or address", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const mammaId = await admin.mutation(api.courses.create, { course: mamma() });
+  const tjejId = await admin.mutation(api.courses.create, {
+    course: mamma({
+      kind: "tjejtraning",
+      slug: null,
+      title: { en: "Women's muay thai", sv: "Tjejpasset" },
+    }),
+  });
+  const orphanId = await admin.mutation(api.courses.create, { course: mamma({ slug: "borta" }) });
+  const anna = await book(t, { courseId: mammaId, name: "Anna Andersson", sessionIds: ["tue"] });
+  await tick(t, 60_000);
+  // Thursday ticked first: the days come back in the order chosen.
+  const bea = await book(t, { courseId: tjejId, name: "Bea Berg", sessionIds: ["thu", "tue"] });
+  await tick(t, 60_000);
+  await book(t, { courseId: orphanId, name: "Cia Ceder", sessionIds: ["tue"] });
+  const annaId = (await bookingRow(t, anna.reference))._id;
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: annaId,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  await admin.mutation(api.courses.remove, { id: tjejId });
+  // Never happens (courses are only soft-deleted): such a booking is left out.
+  await t.run(async (ctx) => {
+    await ctx.db.delete("courses", orphanId);
+  });
+
+  const listed = await admin.query(api.bookings.listAll, {});
+
+  expect(listed).toEqual([
+    {
+      amountSek: 1650,
+      course: {
+        deleted: true,
+        id: tjejId,
+        kind: "tjejtraning",
+        startDate: "2027-01-19",
+        title: { en: "Women's muay thai", sv: "Tjejpasset" },
+        weeks: 6,
+      },
+      createdAt: Date.parse("2027-01-12T09:31:00.000Z"),
+      id: (await bookingRow(t, bea.reference))._id,
+      paidOn: null,
+      participant: { email: "bea.berg@example.com", name: "Bea Berg", phone: "46701234567" },
+      paymentMethod: null,
+      receiptNumber: null,
+      reference: bea.reference,
+      sessions: [
+        { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
+        {
+          endTime: "11:00",
+          id: "tue",
+          note: { en: "Mums only", sv: "Bara mammor" },
+          startTime: "10:00",
+          weekday: 2,
+        },
+      ],
+      status: "booked",
+    },
+    expect.objectContaining({
+      course: expect.objectContaining({ deleted: false, id: mammaId }),
+      id: annaId,
+      paidOn: "2027-01-12",
+      paymentMethod: "swish",
+      receiptNumber: "SBS-2027-0001",
+      reference: anna.reference,
+      status: "paid",
+    }),
+  ]);
+  const everything = JSON.stringify(listed);
+  expect(everything).not.toContain(PERSONAL_NUMBER);
+  expect(everything).not.toContain(STREET);
+  expect(everything).not.toContain("v1.");
+});
+
+test("admins get the personnummer and address of the bookings an export names", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
+  const gone = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
+  const annaId = (await bookingRow(t, anna.reference))._id;
+  const goneId = (await bookingRow(t, gone.reference))._id;
+  await t.run(async (ctx) => {
+    await ctx.db.delete("bookings", goneId);
+  });
+
+  // Only the ones asked for, each once; an id of no booking is left out.
+  expect(
+    await admin.query(api.bookings.personalData, { bookingIds: [annaId, goneId, annaId] }),
+  ).toEqual([
+    {
+      address: { city: "Malmö", postalCode: "211 34", street: STREET },
+      id: annaId,
+      personalNumber: PERSONAL_NUMBER,
+    },
+  ]);
+  expect(await admin.query(api.bookings.personalData, { bookingIds: [] })).toEqual([]);
+});
+
 test("a personnummer sealed with another key reads as missing, and the rest still lists", async () => {
   await using env = setup();
   const t = env.t;
@@ -844,6 +951,8 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
   for (const caller of [t, visitor]) {
     expect(await caller.query(api.bookings.listForCourse, { courseId })).toBeNull();
     expect(await caller.query(api.bookings.counts, {})).toBeNull();
+    expect(await caller.query(api.bookings.listAll, {})).toBeNull();
+    expect(await caller.query(api.bookings.personalData, { bookingIds: [bookingId] })).toBeNull();
   }
   await expect(t.mutation(api.bookings.markPaid, paid)).rejects.toThrow("Not authenticated");
   await expect(t.mutation(api.bookings.cancel, { bookingId })).rejects.toThrow("Not authenticated");
