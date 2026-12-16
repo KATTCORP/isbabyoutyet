@@ -2,9 +2,11 @@ import { load, swr, useQuery } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { convexQuery } from "@workspace/convex-query";
+import { useMutation } from "convex/react";
 import { use } from "react";
 
 import { OverviewView } from "@/components/admin/overview-view";
+import { draftsOf, publishCourses } from "@/lib/admin-courses";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 
 export const Route = createFileRoute("/admin/")({
@@ -28,13 +30,22 @@ function AdminOverviewPage() {
   const [courses] = useQuery(convexQuery(api.courses.listAll), handles.courses);
   const [seller] = useQuery(convexQuery(api.settings.getSeller), handles.seller);
   const publicCourses = usePublicCourses(handles.publicCourses);
+  const updateCourse = useMutation(api.courses.update);
+  const allCourses = use(courses) ?? [];
 
   return (
     <OverviewView
       bookings={use(bookings) ?? []}
-      courseCount={use(courses)?.length ?? 0}
+      courseCount={allCourses.length}
+      drafts={draftsOf(allCourses)}
       hasSeller={Boolean(use(seller)?.seller)}
       locale={locale}
+      onPublish={async (ids) => {
+        await publishCourses({
+          ids,
+          publish: (id) => updateCourse({ id, patch: { status: "open" } }),
+        });
+      }}
       openCourses={publicCourses.filter((course) => course.status === "open")}
     />
   );

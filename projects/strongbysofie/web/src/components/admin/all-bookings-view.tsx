@@ -34,15 +34,23 @@ function filteredBookings(bookings: ReadonlyArray<BookingSummary>, filter: Booki
   );
 }
 
-/** Every course that has a booking, once, in the order its newest booking comes. */
-function coursesOf(bookings: ReadonlyArray<BookingSummary>) {
+/**
+ * Every course that has a booking, once, in the admin's course order
+ * (`courseOrder`: drafts, open, full, past). A course missing from it
+ * (deleted) comes last, in the order its newest booking comes.
+ */
+function coursesOf(bookings: ReadonlyArray<BookingSummary>, courseOrder: ReadonlyArray<string>) {
   const courses = new Map<string, BookingSummary["course"]>();
   for (const booking of bookings) {
     if (!courses.has(booking.course.id)) {
       courses.set(booking.course.id, booking.course);
     }
   }
-  return [...courses.values()];
+  const rank = (id: string) => {
+    const index = courseOrder.indexOf(id);
+    return index === -1 ? courseOrder.length : index;
+  };
+  return [...courses.values()].toSorted((a, b) => rank(a.id) - rank(b.id));
 }
 
 function status(value: string) {
@@ -59,6 +67,8 @@ function status(value: string) {
  */
 export function AllBookingsView(props: {
   bookings: ReadonlyArray<BookingSummary>;
+  /** Course ids in the admin's order (`orderedCourses`), for the course filter. */
+  courseOrder: ReadonlyArray<string>;
   /** A CSV is being fetched and built. */
   downloading: boolean;
   filter: BookingFilter;
@@ -123,7 +133,7 @@ export function AllBookingsView(props: {
             <NativeSelectOption value={ALL}>
               {m.admin_bookings_filter_all_courses()}
             </NativeSelectOption>
-            {coursesOf(props.bookings).map((course) => (
+            {coursesOf(props.bookings, props.courseOrder).map((course) => (
               <NativeSelectOption key={course.id} value={course.id}>
                 {localized(course.title, props.locale)}
               </NativeSelectOption>
