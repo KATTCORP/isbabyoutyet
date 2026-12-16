@@ -44,7 +44,7 @@ function TourStep(props: {
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-12">
         <div className="mk-reveal grid gap-6 md:grid-cols-[6rem_minmax(0,1fr)]">
-          <span className="mk-display text-7xl leading-none text-mk-plum tabular-nums">
+          <span className="mk-display text-7xl leading-none text-mk-track tabular-nums">
             {String(props.number).padStart(2, "0")}
           </span>
           <div className="flex max-w-2xl flex-col gap-4">
@@ -71,10 +71,10 @@ function DemoLoginPanel(props: { onSignIn: (values: Credentials) => Promise<void
   return (
     <section
       aria-labelledby="try-dashboard-title"
-      className="mk-reveal mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-mk-xl border-2 border-dashed border-mk-plum/40 bg-mk-plum-soft/50 p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10"
+      className="mk-reveal mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-mk-xl border-2 border-dashed border-mk-track/40 bg-mk-track-soft/50 p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10"
     >
       <div className="flex max-w-xl flex-col gap-2">
-        <span className="mk-eyebrow flex items-center gap-2 text-mk-plum-ink">
+        <span className="mk-eyebrow flex items-center gap-2 text-mk-track-ink">
           <MousePointerClickIcon aria-hidden="true" className="size-4" />
           {m.mk_demo_login_eyebrow()}
         </span>
@@ -123,11 +123,11 @@ export function DemoView(props: {
             { id: "booking", label: m.mk_demo_step_booking() },
           ].map((step, index) => (
             <a
-              className="inline-flex items-center gap-2 rounded-full border border-mk-line bg-mk-paper-raised px-4 py-2 text-sm font-semibold transition-colors hover:border-mk-plum"
+              className="inline-flex items-center gap-2 rounded-full border border-mk-line bg-mk-paper-raised px-4 py-2 text-sm font-semibold transition-colors hover:border-mk-track"
               href={`#${step.id}`}
               key={step.id}
             >
-              <span className="text-mk-plum tabular-nums">{index + 1}</span>
+              <span className="text-mk-track tabular-nums">{index + 1}</span>
               {step.label}
             </a>
           ))}

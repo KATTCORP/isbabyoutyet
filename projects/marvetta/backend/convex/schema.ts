@@ -236,7 +236,6 @@ export default defineSchema({
     .index("by_studioId_and_customerId_and_startsAt", ["studioId", "customerId", "startsAt"])
     .index("by_studioId_and_startsAt", ["studioId", "startsAt"]),
 
-
   // A queue for a full session, or (`sessionId` null) a full course.
   waitlistEntries: defineTable({
     createdAt: v.number(),

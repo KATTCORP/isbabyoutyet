@@ -52,7 +52,7 @@ export function AboutView(props: { locale: Locale }) {
                 <dt className="text-mk-ink-muted">{m.mk_about_contact()}</dt>
                 <dd>
                   <a
-                    className="font-semibold text-mk-plum-ink hover:underline"
+                    className="font-semibold text-mk-track-ink hover:underline"
                     href={mailtoHref(contactEmail)}
                   >
                     {contactEmail}
@@ -63,7 +63,7 @@ export function AboutView(props: { locale: Locale }) {
           </aside>
         </div>
         <div className="mt-16">
-          <InviteAndDemoLinks tone="paper" />
+          <InviteAndDemoLinks />
         </div>
       </Section>
     </>
@@ -74,7 +74,7 @@ function ContactCard(props: { action: ReactNode; body: string; icon: LucideIcon;
   const Icon = props.icon;
   return (
     <li className="mk-reveal flex flex-col gap-4 rounded-mk-xl border border-mk-line bg-mk-paper-raised p-8">
-      <span className="flex size-11 items-center justify-center rounded-full bg-mk-plum-soft text-mk-plum-ink">
+      <span className="flex size-11 items-center justify-center rounded-full bg-mk-track-soft text-mk-track-ink">
         <Icon aria-hidden="true" className="size-5" />
       </span>
       <h2 className="mk-display text-2xl">{props.title}</h2>
@@ -98,7 +98,7 @@ export function ContactView() {
         title={m.mk_contact_title()}
       >
         <a
-          className="mk-display mt-2 text-3xl text-mk-plum-ink underline decoration-mk-plum/30 underline-offset-8 hover:decoration-mk-plum sm:text-4xl"
+          className="mk-display mt-2 text-3xl text-mk-track-ink underline decoration-mk-track/30 underline-offset-8 hover:decoration-mk-track sm:text-4xl"
           href={mailtoHref(contactEmail)}
         >
           {contactEmail}

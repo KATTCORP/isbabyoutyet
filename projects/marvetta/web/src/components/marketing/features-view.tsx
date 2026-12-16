@@ -42,7 +42,7 @@ function FeatureRow(props: {
     >
       <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-2 lg:gap-16">
         <div className={cn("mk-reveal flex flex-col gap-5", props.reverse && "lg:order-2")}>
-          <span className="mk-eyebrow text-mk-plum-ink">{props.eyebrow}</span>
+          <span className="mk-eyebrow text-mk-track-ink">{props.eyebrow}</span>
           <h2 className="mk-display text-4xl sm:text-5xl" id={`${props.id}-title`}>
             {props.title}
           </h2>
@@ -50,7 +50,7 @@ function FeatureRow(props: {
           <ul className="flex flex-col gap-3">
             {props.points.map((point) => (
               <li className="flex items-start gap-3" key={point}>
-                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-mk-plum text-mk-on-plum">
+                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-mk-track text-mk-on-track">
                   <CheckIcon aria-hidden="true" className="size-3" />
                 </span>
                 <span className="leading-relaxed">{point}</span>
@@ -89,7 +89,7 @@ export function FeaturesView(props: { locale: Locale }) {
         title={m.mk_features_page_title()}
       >
         <div className="mt-4">
-          <InviteAndDemoLinks tone="paper" />
+          <InviteAndDemoLinks />
         </div>
       </PageHeader>
 
@@ -236,8 +236,8 @@ export function FeaturesView(props: { locale: Locale }) {
                 key={item.title()}
               >
                 <span className="flex items-center justify-between">
-                  <Icon aria-hidden="true" className="size-6 text-mk-plum" />
-                  <span className="rounded-full bg-mk-plum-soft px-2.5 py-0.5 text-xs font-semibold text-mk-plum-ink">
+                  <Icon aria-hidden="true" className="size-6 text-mk-track" />
+                  <span className="rounded-full bg-mk-track-soft px-2.5 py-0.5 text-xs font-semibold text-mk-track-ink">
                     {m.mk_coming_soon()}
                   </span>
                 </span>

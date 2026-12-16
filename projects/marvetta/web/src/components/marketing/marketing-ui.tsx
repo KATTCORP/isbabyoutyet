@@ -11,17 +11,15 @@ import type { ReactNode } from "react";
 import type { ContentBlock, ContentDocument } from "@/content/types";
 import { m } from "@/paraglide/messages";
 
-/** The plum pill: the page's one main action. */
-export const primaryButtonClass =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-mk-plum px-6 text-[0.95rem] font-semibold text-mk-on-plum shadow-mk-soft transition hover:bg-mk-plum-strong hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-plum";
+/** The lime block: the page's one main action (`.mk-button`). */
+export const primaryButtonClass = "mk-button";
 
-/** The quiet pill beside it. */
-const secondaryButtonClass =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-mk-line bg-mk-paper-raised/70 px-6 text-[0.95rem] font-semibold text-mk-ink transition hover:border-mk-ink/30 hover:bg-mk-paper-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-plum";
+/** The outlined block beside it. */
+const secondaryButtonClass = "mk-button mk-button-quiet";
 
 /** A text link with an arrow that nudges on hover. */
 export const arrowLinkClass =
-  "group inline-flex items-center gap-1.5 font-semibold text-mk-plum-ink underline-offset-4 hover:underline";
+  "group inline-flex items-center gap-1.5 font-mono text-sm font-extrabold tracking-[0.08em] uppercase underline decoration-mk-track decoration-2 underline-offset-4";
 
 /** A full-width band of the page with the shared horizontal rhythm. */
 export function Section(props: {
@@ -50,8 +48,8 @@ export function SectionIntro(props: {
 }) {
   return (
     <div className="mk-reveal flex max-w-3xl flex-col gap-4">
-      <span className="mk-eyebrow text-mk-plum-ink">{props.eyebrow}</span>
-      <h2 className="mk-display text-4xl sm:text-5xl" id={props.id}>
+      <span className="mk-eyebrow text-mk-track-ink">{props.eyebrow}</span>
+      <h2 className="mk-display text-[clamp(2.7rem,7vw,4.6rem)]" id={props.id}>
         {props.title}
       </h2>
       <p className="max-w-2xl text-lg leading-relaxed text-pretty text-mk-ink-muted">
@@ -71,8 +69,8 @@ export function PageHeader(props: {
   return (
     <header className="mk-wash px-5 pt-16 pb-14 sm:px-8 sm:pt-24 sm:pb-20">
       <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-5">
-        <span className="mk-eyebrow mk-rise text-mk-plum-ink">{props.eyebrow}</span>
-        <h1 className="mk-display mk-rise mk-rise-2 max-w-4xl text-5xl sm:text-7xl">
+        <span className="mk-eyebrow mk-rise text-mk-track-ink">{props.eyebrow}</span>
+        <h1 className="mk-display mk-rise mk-rise-2 sprint-in max-w-4xl text-[clamp(3.2rem,10vw,6.4rem)]">
           {props.title}
         </h1>
         <p className="mk-rise mk-rise-3 max-w-2xl text-lg leading-relaxed text-pretty text-mk-ink-muted sm:text-xl">
@@ -85,27 +83,14 @@ export function PageHeader(props: {
 }
 
 /** "Request an invite" and "See the live demo", the pair every page ends on. */
-export function InviteAndDemoLinks(props: { tone: "night" | "paper" }) {
+export function InviteAndDemoLinks() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Link
-        className={cn(
-          primaryButtonClass,
-          props.tone === "night" && "bg-mk-on-night text-mk-night hover:bg-mk-on-night/90",
-        )}
-        to="/invite"
-      >
+      <Link className={primaryButtonClass} to="/invite">
         {m.mk_cta_invite()}
         <ArrowRightIcon aria-hidden="true" className="size-4" />
       </Link>
-      <Link
-        className={cn(
-          secondaryButtonClass,
-          props.tone === "night" &&
-            "border-mk-on-night/25 bg-transparent text-mk-on-night hover:border-mk-on-night/50 hover:bg-mk-on-night/10",
-        )}
-        to="/demo"
-      >
+      <Link className={secondaryButtonClass} to="/demo">
         {m.mk_cta_demo()}
       </Link>
     </div>
@@ -119,9 +104,9 @@ export function InviteAndDemoLinks(props: { tone: "night" | "paper" }) {
 export function Disclosure(props: { children: ReactNode; id: string; question: string }) {
   return (
     <details className="mk-details group border-b border-mk-line" id={props.id}>
-      <summary className="flex items-center justify-between gap-6 py-5 text-left text-lg font-semibold text-mk-ink transition-colors hover:text-mk-plum-ink">
+      <summary className="flex items-center justify-between gap-6 py-5 text-left text-lg font-semibold text-mk-ink transition-colors hover:text-mk-track-ink">
         {props.question}
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-mk-line transition-colors group-open:border-mk-plum group-open:bg-mk-plum group-open:text-mk-on-plum">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-mk-line transition-colors group-open:border-mk-track group-open:bg-mk-track group-open:text-mk-on-track">
           <PlusIcon aria-hidden="true" className="mk-details-icon size-4 transition-transform" />
         </span>
       </summary>
@@ -144,7 +129,7 @@ function Block(props: { block: ContentBlock }) {
         <ol className="flex flex-col gap-3">
           {block.items.map((item, index) => (
             <li className="flex gap-4" key={item}>
-              <span className="mk-display flex size-8 shrink-0 items-center justify-center rounded-full bg-mk-plum-soft text-base text-mk-plum-ink tabular-nums">
+              <span className="mk-display flex size-8 shrink-0 items-center justify-center rounded-full bg-mk-track-soft text-base text-mk-track-ink tabular-nums">
                 {index + 1}
               </span>
               <span className="pt-1">{item}</span>
@@ -160,7 +145,7 @@ function Block(props: { block: ContentBlock }) {
             <li className="flex gap-3" key={item}>
               <span
                 aria-hidden="true"
-                className="mt-2.5 size-1.5 shrink-0 rounded-full bg-mk-plum"
+                className="mt-2.5 size-1.5 shrink-0 rounded-full bg-mk-track"
               />
               <span>{item}</span>
             </li>
@@ -170,8 +155,8 @@ function Block(props: { block: ContentBlock }) {
     }
     case "tip": {
       return (
-        <aside className="flex gap-3 rounded-mk bg-mk-plum-soft/70 p-4 text-mk-ink">
-          <LightbulbIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-mk-plum-ink" />
+        <aside className="flex gap-3 rounded-mk bg-mk-track-soft/70 p-4 text-mk-ink">
+          <LightbulbIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-mk-track-ink" />
           <p>
             <strong className="font-semibold">{m.mk_doc_tip()}</strong> {block.text}
           </p>
@@ -227,7 +212,7 @@ export function TableOfContents(props: { document: ContentDocument }) {
         {props.document.sections.map((section) => (
           <li key={section.id}>
             <a
-              className="-ml-px block border-l border-transparent py-1 pl-4 text-sm text-mk-ink-muted transition-colors hover:border-mk-plum hover:text-mk-ink"
+              className="-ml-px block border-l border-transparent py-1 pl-4 text-sm text-mk-ink-muted transition-colors hover:border-mk-track hover:text-mk-ink"
               href={`#${section.id}`}
             >
               {section.heading}

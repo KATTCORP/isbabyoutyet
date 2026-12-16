@@ -39,6 +39,7 @@ import {
   StudioPageShot,
   ThemeGallery,
 } from "@/components/marketing/product-shots";
+import { Stopwatch } from "@/components/coming-soon";
 import { WaitlistSection } from "@/components/waitlist";
 import type { WaitlistFormProps } from "@/components/waitlist";
 import { FAQ } from "@/content/faq";
@@ -66,42 +67,52 @@ const STEPS = [
   { body: () => m.mk_step_3_body(), title: () => m.mk_step_3_title() },
 ] as const;
 
-/** The opening: the promise, the two actions, and the product on a stage. */
+/**
+ * The opening: the promise in leaning caps, the two actions and the
+ * stopwatch sweeping to 0:30; then the product on a tartan stage.
+ */
 function Hero(props: { locale: Locale }) {
   return (
     <section aria-labelledby="hero-title" className="mk-wash relative overflow-x-clip">
-      <div className="mx-auto flex max-w-5xl flex-col items-center px-5 pt-14 text-center sm:px-8 sm:pt-24">
-        <span className="mk-rise inline-flex items-center gap-2 rounded-full border border-mk-line bg-mk-paper-raised/70 px-3.5 py-1.5 text-sm font-medium text-mk-ink-muted">
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-mk-plum" />
-          {m.mk_hero_badge()}
-        </span>
-        <h1
-          className="mk-display mk-rise mk-rise-2 mt-7 text-[3.1rem] sm:text-7xl lg:text-[5.6rem]"
-          id="hero-title"
-        >
-          {m.mk_hero_title_start()} <em>{m.mk_hero_title_em()}</em>
-          {m.mk_hero_title_end()}
-        </h1>
-        <p className="mk-rise mk-rise-3 mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-mk-ink-muted sm:text-xl">
-          {m.mk_hero_lead()}
-        </p>
-        <div className="mk-rise mk-rise-4 mt-9 flex flex-col items-center gap-5">
-          <InviteAndDemoLinks tone="paper" />
-          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-mk-ink-muted">
-            {[m.mk_hero_point_fee(), m.mk_hero_point_languages(), m.mk_hero_point_payments()].map(
-              (point) => (
-                <li className="flex items-center gap-1.5" key={point}>
-                  <CheckIcon aria-hidden="true" className="size-4 text-mk-plum" />
-                  {point}
-                </li>
-              ),
-            )}
-          </ul>
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-12 sm:px-8 sm:pt-16 lg:grid-cols-[1.3fr_1fr]">
+        <div className="flex flex-col items-start">
+          <p className="mk-rise flex items-center gap-3 font-mono text-sm font-bold tracking-[0.18em] uppercase">
+            <span className="chip">{m.mk_hero_badge()}</span>
+          </p>
+          <h1
+            className="mk-display mk-rise mk-rise-2 sprint-in mt-7 text-[clamp(3.3rem,10vw,6.6rem)]"
+            id="hero-title"
+          >
+            {m.mk_hero_title_start()} <em>{m.mk_hero_title_em()}</em>
+            {m.mk_hero_title_end()}
+          </h1>
+          <p className="mk-rise mk-rise-3 mt-7 max-w-xl text-lg leading-relaxed text-pretty sm:text-xl">
+            {m.mk_hero_lead()}
+          </p>
+          <div className="mk-rise mk-rise-4 mt-9 flex flex-col items-start gap-6">
+            <InviteAndDemoLinks />
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs font-bold tracking-[0.1em] uppercase">
+              {[m.mk_hero_point_fee(), m.mk_hero_point_languages(), m.mk_hero_point_payments()].map(
+                (point) => (
+                  <li className="flex items-center gap-1.5" key={point}>
+                    <CheckIcon aria-hidden="true" className="size-4 text-mk-track" />
+                    {point}
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        </div>
+        <div className="mk-rise mk-rise-3 hidden lg:block">
+          <Stopwatch />
         </div>
       </div>
 
       <div className="relative mx-auto mt-14 max-w-6xl px-5 pb-20 sm:mt-20 sm:px-8 sm:pb-28">
-        <div aria-hidden="true" className="mk-grid absolute inset-0 -top-10" />
+        <div
+          aria-hidden="true"
+          className="mk-grid absolute inset-x-5 top-10 bottom-10 sm:inset-x-8"
+        />
         <div className="mk-rise mk-rise-4 relative mx-auto lg:w-[50rem]">
           <StudioPageShot className="mk-fade h-[30rem] sm:h-[40rem]" locale={props.locale} />
           <BookedToast className="mk-float absolute top-24 -left-6 hidden sm:flex lg:-left-28" />
@@ -116,25 +127,28 @@ function Hero(props: { locale: Locale }) {
   );
 }
 
-/** Muay Thai · Yoga · Pilates · …, drifting past. */
+/** Muay Thai / Yoga / Pilates / …, racing past on a lime band. */
 function ForWhom() {
   const items = [...DISCIPLINES, ...DISCIPLINES];
   return (
-    <section aria-labelledby="for-whom" className="border-y border-mk-line bg-mk-paper-raised py-8">
-      <h2 className="mk-eyebrow mb-5 text-center text-mk-ink-muted" id="for-whom">
+    <section
+      aria-labelledby="for-whom"
+      className="border-y-[3px] border-mk-ink bg-mk-lime py-6 text-[#15120f]"
+    >
+      <h2 className="mk-eyebrow mb-4 text-center" id="for-whom">
         {m.mk_for_title()}
       </h2>
-      <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-        <ul className="mk-marquee flex w-max items-center gap-10 pr-10">
+      <div className="overflow-hidden">
+        <ul className="mk-marquee flex w-max items-center gap-8 pr-8">
           {items.map((label, index) => (
             <li
               aria-hidden={index >= DISCIPLINES.length}
-              className="mk-display flex items-center gap-10 text-3xl whitespace-nowrap text-mk-ink/80 sm:text-4xl"
+              className="mk-display flex items-center gap-8 text-4xl whitespace-nowrap sm:text-5xl"
               key={index}
             >
               {label()}
-              <span aria-hidden="true" className="text-xl text-mk-plum">
-                {"✦"}
+              <span aria-hidden="true" className="text-mk-track">
+                {"/"}
               </span>
             </li>
           ))}
@@ -144,30 +158,41 @@ function ForWhom() {
   );
 }
 
+/** Three steps as three lanes of the track, a runner's streak racing down each. */
 function HowItWorks() {
   return (
-    <Section className="" id="how" labelledBy="how-title">
-      <SectionIntro
-        eyebrow={m.mk_how_eyebrow()}
-        id="how-title"
-        lead={m.mk_how_lead()}
-        title={m.mk_how_title()}
-      />
-      <ol className="mt-14 grid gap-5 md:grid-cols-3">
+    <section aria-labelledby="how-title" className="pt-20 sm:pt-28">
+      <div className="mx-auto w-full max-w-6xl px-5 pb-12 sm:px-8">
+        <SectionIntro
+          eyebrow={m.mk_how_eyebrow()}
+          id="how-title"
+          lead={m.mk_how_lead()}
+          title={m.mk_how_title()}
+        />
+      </div>
+      <ol className="track">
         {STEPS.map((step, index) => (
-          <li
-            className="mk-reveal flex flex-col gap-4 rounded-mk-lg border border-mk-line bg-mk-paper-raised p-7"
-            key={step.title()}
-          >
-            <span className="mk-display text-6xl text-mk-plum tabular-nums">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <h3 className="mk-display text-2xl">{step.title()}</h3>
-            <p className="leading-relaxed text-mk-ink-muted">{step.body()}</p>
+          <li className="track__lane" key={step.title()}>
+            <div className="mx-auto flex w-full max-w-6xl items-center gap-5 px-5 sm:gap-8 sm:px-8">
+              <span aria-hidden className="track__number">
+                {index + 1}
+              </span>
+              <div className="min-w-0 flex-1 py-6 sm:py-7">
+                <p className="font-mono text-[0.7rem] font-bold tracking-[0.2em] uppercase opacity-80">
+                  {m.lane({ number: String(index + 1) })}
+                </p>
+                <h3 className="mk-display mt-1 text-[clamp(1.9rem,5vw,3rem)]">{step.title()}</h3>
+                <p className="mt-2 max-w-xl text-base/relaxed opacity-95">{step.body()}</p>
+              </div>
+            </div>
+            <span aria-hidden className="track__streak" />
           </li>
         ))}
+        <li aria-hidden className="track__finish">
+          <span>{m.finish()}</span>
+        </li>
       </ol>
-    </Section>
+    </section>
   );
 }
 
@@ -184,12 +209,12 @@ function FeatureTile(props: {
   return (
     <li
       className={cn(
-        "mk-reveal group flex flex-col overflow-hidden rounded-mk-xl border border-mk-line bg-mk-paper-raised",
+        "mk-reveal group flex flex-col overflow-hidden rounded-mk-xl border-[3px] border-mk-ink bg-mk-paper-raised shadow-mk-soft",
         props.className,
       )}
     >
       <div className="flex flex-col gap-3 p-7 pb-6">
-        <span className="flex size-10 items-center justify-center rounded-full bg-mk-plum-soft text-mk-plum-ink">
+        <span className="flex size-10 items-center justify-center rounded-mk bg-mk-lime text-[#15120f]">
           <Icon aria-hidden="true" className="size-5" />
         </span>
         <h3 className="mk-display text-2xl">{props.title}</h3>
@@ -199,7 +224,7 @@ function FeatureTile(props: {
           <LinkArrow />
         </Link>
       </div>
-      <div className="relative mt-auto min-h-0 flex-1 overflow-hidden bg-mk-paper-sunken px-6 pt-6">
+      <div className="relative mt-auto min-h-0 flex-1 overflow-hidden border-t-[3px] border-mk-ink bg-mk-track-soft px-6 pt-6">
         {props.children}
       </div>
     </li>
@@ -300,7 +325,7 @@ function DemoTeaser(props: { locale: Locale }) {
     >
       <div className="mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="mk-reveal flex flex-col items-start gap-5">
-          <span className="mk-eyebrow text-mk-on-night-muted">{m.mk_demo_eyebrow()}</span>
+          <span className="mk-eyebrow text-mk-lime">{m.mk_demo_eyebrow()}</span>
           <h2 className="mk-display text-4xl sm:text-5xl" id="demo-title">
             {m.mk_demo_title()}
           </h2>
@@ -308,17 +333,11 @@ function DemoTeaser(props: { locale: Locale }) {
             {m.mk_demo_lead({ studio: DEMO_PUBLIC_STUDIO.name })}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <a
-              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-mk-on-night px-6 font-semibold text-mk-night transition hover:-translate-y-px"
-              href={studioPagePath(DEMO_PUBLIC_STUDIO.slug)}
-            >
+            <a className="mk-button" href={studioPagePath(DEMO_PUBLIC_STUDIO.slug)}>
               {m.mk_demo_open({ studio: DEMO_PUBLIC_STUDIO.name })}
               <ArrowUpRightIcon aria-hidden="true" className="size-4" />
             </a>
-            <Link
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-mk-on-night/25 px-6 font-semibold text-mk-on-night transition hover:bg-mk-on-night/10"
-              to="/demo"
-            >
+            <Link className="mk-button mk-button-quiet" to="/demo">
               {m.mk_demo_tour()}
             </Link>
           </div>
@@ -336,19 +355,16 @@ function Testimonial() {
   return (
     <Section className="" id={undefined} labelledBy={undefined}>
       <figure className="mk-reveal mx-auto flex max-w-4xl flex-col items-center gap-8 text-center">
-        <span
-          aria-hidden="true"
-          className="mk-display -mb-10 text-8xl leading-none text-mk-plum/40"
-        >
+        <span aria-hidden="true" className="mk-display -mb-12 text-9xl leading-none text-mk-track">
           {"“"}
         </span>
-        <blockquote className="mk-display text-3xl leading-tight sm:text-[2.6rem]">
+        <blockquote className="text-2xl leading-snug font-bold text-balance sm:text-[2.1rem]">
           <p>{m.mk_quote()}</p>
         </blockquote>
         <figcaption className="flex flex-col items-center gap-1.5">
-          <span className="font-semibold">{m.mk_quote_name()}</span>
-          <span className="text-mk-ink-muted">{m.mk_quote_role()}</span>
-          <span className="mt-2 rounded-full bg-mk-paper-sunken px-3 py-1 text-xs text-mk-ink-muted">
+          <span className="mk-display text-2xl">{m.mk_quote_name()}</span>
+          <span className="font-mono text-sm tracking-[0.08em] uppercase">{m.mk_quote_role()}</span>
+          <span className="mt-2 rounded-mk-sm bg-mk-paper-sunken px-3 py-1 text-xs text-mk-ink-muted">
             {m.mk_quote_disclaimer()}
           </span>
         </figcaption>
@@ -361,9 +377,9 @@ function PricingTeaser() {
   const fee = percentOf(MARVETTA_FEE_BASIS_POINTS);
   return (
     <Section className="pt-0 sm:pt-0" id={undefined} labelledBy="pricing-title">
-      <div className="mk-reveal grid gap-10 overflow-hidden rounded-mk-xl border border-mk-line bg-mk-paper-raised p-8 sm:p-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
+      <div className="mk-reveal grid gap-10 overflow-hidden rounded-mk-xl border-[3px] border-mk-ink bg-mk-paper-raised p-8 shadow-mk-device sm:p-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
         <div className="flex flex-col gap-4">
-          <span className="mk-eyebrow text-mk-plum-ink">{m.mk_pricing_eyebrow()}</span>
+          <span className="mk-eyebrow text-mk-track-ink">{m.mk_pricing_eyebrow()}</span>
           <h2 className="mk-display text-4xl sm:text-5xl" id="pricing-title">
             {m.mk_pricing_teaser_title()}
           </h2>
@@ -376,8 +392,8 @@ function PricingTeaser() {
           </Link>
         </div>
         <div className="flex flex-col gap-4 rounded-mk-lg bg-mk-paper-sunken p-7">
-          <span className="flex items-baseline gap-2">
-            <span className="mk-display text-7xl text-mk-plum">
+          <span className="flex flex-wrap items-baseline gap-3">
+            <span className="-rotate-3 rounded-mk border-[3px] border-[#15120f] bg-mk-lime px-3 pt-1 font-mono text-6xl font-extrabold text-[#15120f] shadow-[5px_5px_0_#15120f] tabular-nums">
               {m.mk_pricing_percent({ fee })}
             </span>
             <span className="text-mk-ink-muted">{m.mk_pricing_per_booking()}</span>
@@ -389,7 +405,7 @@ function PricingTeaser() {
               m.mk_pricing_point_today(),
             ].map((point) => (
               <li className="flex items-start gap-2.5" key={point}>
-                <CheckIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-mk-plum" />
+                <CheckIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-mk-track" />
                 {point}
               </li>
             ))}
@@ -406,7 +422,7 @@ function FaqTeaser(props: { locale: Locale }) {
     <Section className="pt-0 sm:pt-0" id={undefined} labelledBy="faq-title">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="mk-reveal flex flex-col items-start gap-4">
-          <span className="mk-eyebrow text-mk-plum-ink">{m.mk_faq_eyebrow()}</span>
+          <span className="mk-eyebrow text-mk-track-ink">{m.mk_faq_eyebrow()}</span>
           <h2 className="mk-display text-4xl sm:text-5xl" id="faq-title">
             {m.mk_faq_teaser_title()}
           </h2>
@@ -438,7 +454,7 @@ export function ClosingCta() {
         <p className="max-w-xl text-lg leading-relaxed text-mk-on-night-muted">
           {m.mk_closing_body()}
         </p>
-        <InviteAndDemoLinks tone="night" />
+        <InviteAndDemoLinks />
       </div>
     </section>
   );

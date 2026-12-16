@@ -82,16 +82,20 @@ every top-level path is in `RESERVED_HANDLES`.
 | `/faq`                                     | Questions in groups, each a native `<details>`                                                                                                                                                                                                                                         |
 | `/help?q=`, `/help/$slug`                  | Help centre: categories and search over titles and summaries ([`help-search.ts`](src/lib/help-search.ts)); an article with its contents and what to read next                                                                                                                          |
 | `/about`, `/contact`, `/terms`, `/privacy` | The story, ways to reach us, and the legal texts (marked as drafts on the page)                                                                                                                                                                                                        |
-| `/invite?sent=`                            | "Request an invite": name, email, studio or discipline, message and a honeypot, stored by `inviteRequests.submit`                                                                                                                                                                      |
-| `/robots.txt`, `/sitemap.xml`              | Crawl rules (no `/studio`, auth, API or booking links) and every marketing page, help article and claimed studio handle ([`robots.ts`](src/lib/robots.ts), [`sitemap.ts`](src/lib/sitemap.ts))                                                                                         |
+| `/invite?waitlist=`                        | "Request an invite": the start list (waitlist) in the coach lane, beside why it's invite-only; posts to `/invite` and lands in the `waitlist` table                                                                                                                                    |
+| `/robots.txt`, `/sitemap.xml`              | Crawling allowed everywhere (so crawlers see each page's `noindex`); the sitemap lists only `/` while gated, then every marketing page, help article and claimed studio handle ([`robots.ts`](src/lib/robots.ts), [`sitemap.ts`](src/lib/sitemap.ts))                                  |
 
 - **Brand tokens.** Every colour, font, radius and shadow the marketing site
   uses is a CSS variable at the top of
   [`marketing.css`](src/styles/marketing.css) (`--mk-*`, light and dark), on
   `[data-marketing]`, exposed to Tailwind as `bg-mk-paper`, `text-mk-ink`,
   `font-mk-display`, `rounded-mk-lg`… To try another brand direction, swap
-  those two blocks (and the font imports if the fonts change). It starts on
-  the app's look: plum, Source Serif and Source Sans.
+  those two blocks (and the font imports if the fonts change). It is Lap,
+  the coming-soon page's brand: cream, ink, tartan red and lime; Archivo
+  condensed italic caps (`.mk-display`) and JetBrains Mono eyebrows; tight
+  corners and hard offset shadows. The landing reuses the coming-soon
+  page's pieces: the stopwatch in the hero, the selling steps as track
+  lanes, and the start list (`WaitlistSection`) to close.
 - **Product shots are the product.** [`product-shots.tsx`](src/components/marketing/product-shots.tsx)
   renders the real components (the themed studio hero and session cards, the
   booking step, `DashboardView`, `WeekView`, `ClientsView`, the booking link)
@@ -196,13 +200,14 @@ with data and handlers as props); routes in
   language (`localized()` picks the coach-written side, falling back to the
   other when one is blank). Backend errors are translated by code
   ([`studio-errors.ts`](src/lib/studio-errors.ts)).
-- **Design.** A calm warm surface with Marvetta's plum for app actions, and
+- **Design.** Lap's cream surface with ink app actions (the shadcn tokens in
+  `app.css`), and
   the studio's own accent for personal touches: its mark, the active nav
   item, fill bars, highlights. `data-accent="{key}"` sets
   `--studio-accent` (`bg-studio`, `bg-studio-soft`, `text-studio-ink`), and
   `data-studio-theme="{key}"` styles the page preview; both live in
-  [`app.css`](src/styles/app.css). Source Serif for titles and big numbers
-  (tabular), Source Sans for everything else; generous panels
+  [`app.css`](src/styles/app.css). Archivo throughout, JetBrains Mono for
+  labels and numbers; generous panels
   (`rounded-2xl`), quiet borders, short rise-in and fill animations that
   respect reduced motion.
 

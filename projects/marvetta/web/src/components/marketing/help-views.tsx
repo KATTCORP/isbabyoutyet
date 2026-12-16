@@ -55,7 +55,9 @@ function ArticleLink(props: { article: HelpArticle; locale: Locale }) {
       to="/help/$slug"
     >
       <span className="flex flex-col gap-1">
-        <span className="font-semibold text-mk-ink group-hover:text-mk-plum-ink">{text.title}</span>
+        <span className="font-semibold text-mk-ink group-hover:text-mk-track-ink">
+          {text.title}
+        </span>
         <span className="text-sm leading-relaxed text-mk-ink-muted">{text.summary}</span>
       </span>
       <ArrowRightIcon
@@ -101,7 +103,7 @@ export function HelpIndexView(props: {
     <>
       <header className="mk-wash px-5 pt-16 pb-14 sm:px-8 sm:pt-24 sm:pb-16">
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 text-center">
-          <span className="mk-eyebrow mk-rise text-mk-plum-ink">{m.mk_help_eyebrow()}</span>
+          <span className="mk-eyebrow mk-rise text-mk-track-ink">{m.mk_help_eyebrow()}</span>
           <h1 className="mk-display mk-rise mk-rise-2 text-5xl sm:text-7xl">{m.mk_help_title()}</h1>
           <p className="mk-rise mk-rise-3 max-w-xl text-lg text-mk-ink-muted">{m.mk_help_lead()}</p>
           <form
@@ -120,7 +122,7 @@ export function HelpIndexView(props: {
             />
             <input
               autoComplete="off"
-              className="h-14 w-full rounded-full border border-mk-line bg-mk-paper-raised pr-5 pl-13 text-lg text-mk-ink shadow-mk-soft outline-none placeholder:text-mk-ink-muted focus-visible:border-mk-plum focus-visible:ring-4 focus-visible:ring-mk-plum/15"
+              className="h-14 w-full rounded-full border border-mk-line bg-mk-paper-raised pr-5 pl-13 text-lg text-mk-ink shadow-mk-soft outline-none placeholder:text-mk-ink-muted focus-visible:border-mk-track focus-visible:ring-4 focus-visible:ring-mk-track/15"
               defaultValue={props.query}
               id={inputId}
               name="q"
@@ -220,7 +222,7 @@ export function HelpArticleView(props: {
           {document.summary}
         </p>
         <div className="flex flex-wrap items-center gap-3 text-sm text-mk-ink-muted">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-mk-plum-soft px-3 py-1 font-semibold text-mk-plum-ink">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-mk-track-soft px-3 py-1 font-semibold text-mk-track-ink">
             <UserRoundIcon aria-hidden="true" className="size-3.5" />
             {props.article.audience === "coach" ? m.mk_help_for_coaches() : m.mk_help_for_clients()}
           </span>

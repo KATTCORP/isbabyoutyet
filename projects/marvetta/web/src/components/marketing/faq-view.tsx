@@ -26,7 +26,7 @@ export function FaqView(props: { locale: Locale }) {
         <nav aria-label={m.mk_faq_groups()} className="mt-4 flex flex-wrap gap-2">
           {groups.map((group) => (
             <a
-              className="rounded-full border border-mk-line bg-mk-paper-raised px-4 py-2 text-sm font-semibold transition-colors hover:border-mk-plum"
+              className="rounded-full border border-mk-line bg-mk-paper-raised px-4 py-2 text-sm font-semibold transition-colors hover:border-mk-track"
               href={`#${group.id}`}
               key={group.id}
             >

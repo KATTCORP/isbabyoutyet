@@ -64,7 +64,7 @@ function Plan(props: {
       <span className="flex items-center justify-between gap-3">
         <span className="mk-eyebrow opacity-80">{props.name}</span>
         {props.badge ? (
-          <span className="rounded-full bg-mk-plum px-2.5 py-0.5 text-xs font-semibold text-mk-on-plum">
+          <span className="rounded-full bg-mk-track px-2.5 py-0.5 text-xs font-semibold text-mk-on-track">
             {props.badge}
           </span>
         ) : null}
@@ -96,7 +96,7 @@ function Calculator(props: {
   const estimate = calculatorEstimate(input);
   const fee = percentOf(input.founding ? 0 : MARVETTA_FEE_BASIS_POINTS);
   const fieldClass =
-    "h-12 w-full rounded-mk border border-mk-line bg-mk-paper-raised px-4 text-lg tabular-nums text-mk-ink outline-none focus-visible:border-mk-plum focus-visible:ring-2 focus-visible:ring-mk-plum/30";
+    "h-12 w-full rounded-mk border border-mk-line bg-mk-paper-raised px-4 text-lg tabular-nums text-mk-ink outline-none focus-visible:border-mk-track focus-visible:ring-2 focus-visible:ring-mk-track/30";
   return (
     <div className="grid overflow-hidden rounded-mk-xl border border-mk-line bg-mk-paper-raised lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form
@@ -158,7 +158,7 @@ function Calculator(props: {
         </div>
         <label className="flex items-start gap-3" htmlFor={`${id}-founding`}>
           <input
-            className="mt-1 size-4 accent-mk-plum"
+            className="mt-1 size-4 accent-mk-track"
             defaultChecked={input.founding}
             id={`${id}-founding`}
             name="founding"
@@ -280,7 +280,7 @@ export function PricingView(props: {
         <ul className="mt-10 grid gap-x-10 gap-y-4 sm:grid-cols-2">
           {INCLUDED.map((item) => (
             <li className="flex items-start gap-3 border-b border-mk-line pb-4" key={item()}>
-              <CheckIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-mk-plum" />
+              <CheckIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-mk-track" />
               <span className="leading-relaxed">{item()}</span>
             </li>
           ))}

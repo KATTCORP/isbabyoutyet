@@ -46,7 +46,7 @@ function tickLine(index: number): TickLine {
  * The stopwatch: the hand sweeps half the dial, filling it in tartan red,
  * while the readout counts up to 0:30 (a CSS counter, so no script).
  */
-function Stopwatch() {
+export function Stopwatch() {
   return (
     <figure className="stopwatch relative mx-auto w-full max-w-[25rem]">
       <svg aria-hidden className="w-full overflow-visible" viewBox="-120 -150 240 270">
