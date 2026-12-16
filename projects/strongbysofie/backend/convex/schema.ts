@@ -7,6 +7,7 @@ import {
 } from "./bookingValidators";
 import { storedCourseFieldsValidator } from "./courseValidators";
 import { supportedLocaleValidator } from "./i18n";
+import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
 
 export default defineSchema({
   // One participant's place on a course (`bookings.ts`). Never deleted: a
@@ -30,6 +31,42 @@ export default defineSchema({
   )
     .index("by_slug", ["slug"])
     .index("by_deletedAt_and_startDate", ["deletedAt", "startDate"]),
+
+  // Every call an AI agent made to a tool of the admin MCP server
+  // (`mcp.ts`), shown at `/admin/api-keys` as "Senaste API-anrop". Never
+  // the token, never a course's contents: which token, which tool, which
+  // courses and how it ended. Kept 90 days (`crons.ts`).
+  mcpAuditLog: defineTable({
+    courseIds: v.array(v.id("courses")),
+    outcome: mcpCallOutcomeValidator,
+    // Problem codes when it didn't go through, e.g. `SESSION_TIME_INVALID`.
+    problems: v.array(v.string()),
+    profileId: v.id("userProfiles"),
+    tokenId: v.id("mcpTokens"),
+    tool: mcpToolNameValidator,
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_tokenId", ["tokenId"]),
+
+  // Admins' personal access tokens for the MCP server (`mcpTokens.ts`).
+  // Only the token's SHA-256 hash is stored, and it is only ever looked up
+  // by it; `prefix` is the start of the token, to recognise it by.
+  mcpTokens: defineTable({
+    createdAt: v.number(),
+    // `null` never expires.
+    expiresAt: v.union(v.number(), v.null()),
+    lastUsedAt: v.union(v.number(), v.null()),
+    name: v.string(),
+    prefix: v.string(),
+    profileId: v.id("userProfiles"),
+    // Calls in the current rate-limit window, and when it began (ms).
+    rateWindowCalls: v.number(),
+    rateWindowStartedAt: v.number(),
+    revokedAt: v.union(v.number(), v.null()),
+    tokenHash: v.string(),
+  })
+    .index("by_tokenHash", ["tokenHash"])
+    .index("by_profileId", ["profileId"]),
 
   // The receipt number series: one row per year, made by the first receipt of
   // that year. `bookings.markPaid` takes `next` and bumps it in the mutation

@@ -65,6 +65,13 @@ export const courseFieldsValidator = v.object({
   weeks: v.number(),
 });
 
+/**
+ * Some of a course's fields, as `courses.update`'s `patch` (an omitted key
+ * stays as it is), for the code that saves such a patch. The same sparse
+ * patch `courses.update` spells out field by field.
+ */
+export const coursePatchValidator = courseFieldsValidator.partial();
+
 /** `PublicCourseSession`: a session day with the places left on it (`null` is no limit). */
 const publicCourseSessionValidator = courseSessionValidator.extend({
   spotsLeft: v.union(v.number(), v.null()),

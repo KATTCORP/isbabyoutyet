@@ -1,6 +1,6 @@
 import { initBrowserSentry, redactEvents } from "@workspace/sentry/browser";
 
-import { redactBookingTokens } from "@/lib/redact-booking-token";
+import { redactSecrets } from "@/lib/redact-booking-token";
 
 initBrowserSentry({
   dsn: import.meta.env.VITE_SENTRY_DSN,
@@ -8,5 +8,6 @@ initBrowserSentry({
   release: import.meta.env.VITE_SENTRY_RELEASE,
 });
 
-// A booking's page has its key in its address; it never reaches Sentry.
-redactEvents(redactBookingTokens);
+// A booking's page has its key in its address, and an API key is a key
+// too; neither ever reaches Sentry.
+redactEvents(redactSecrets);

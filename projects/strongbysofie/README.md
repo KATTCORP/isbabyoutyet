@@ -98,6 +98,24 @@ details, so receipts can be issued straight away.
 - **Customer:** everyone who booked with one email address. Not stored:
   the admin reads customers off the bookings.
 
+## Connect an AI agent
+
+An admin can let an AI agent such as Claude add and edit courses, many at
+once (a term's rounds, or Sofie's past rounds as `closed` courses), through
+the MCP server at `https://strongbysofie.se/api/mcp`. Make a personal API
+key at `/admin/api-keys` ("API-nycklar"; it is shown once), then for
+Claude Code:
+
+```sh
+claude mcp add --transport http strongbysofie https://strongbysofie.se/api/mcp --header "Authorization: Bearer <key>"
+```
+
+The agent can only manage courses (new ones start as drafts), never
+bookings or anyone's details; every call is listed on that page under
+"Senaste API-anrop". Revoke a key there, or remove someone's admin flag,
+and it stops working at once. Details, Claude Desktop and the limits:
+[MCP server](backend/README.md#mcp-server-for-ai-agents).
+
 ## Photos
 
 Sofie's own photos and clips, from her classes at Malmö Muay Thai. Both
