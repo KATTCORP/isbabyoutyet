@@ -51,11 +51,11 @@ async function profileFor(t: ReturnType<typeof setup>, email: string) {
 test("seeds every test coach with their locale and time zone, once", async () => {
   const t = setup();
 
-  expect(await t.mutation(internal.seed.seedDemoCoaches, {})).toStrictEqual({
+  expect(await t.action(internal.seed.seedDemoCoaches, {})).toStrictEqual({
     created: DEMO_COACHES.length,
     total: DEMO_COACHES.length,
   });
-  expect(await t.mutation(internal.seed.seedDemoCoaches, {})).toStrictEqual({
+  expect(await t.action(internal.seed.seedDemoCoaches, {})).toStrictEqual({
     created: 0,
     total: DEMO_COACHES.length,
   });
@@ -80,7 +80,7 @@ test("the test coaches cover both languages and both email states", () => {
 
 test("a seeded coach signs in with the listed password", async () => {
   const t = setup();
-  await t.mutation(internal.seed.seedDemoCoaches, {});
+  await t.action(internal.seed.seedDemoCoaches, {});
   const coach = DEMO_COACHES[1];
 
   const signedIn = await t.run(async (ctx) => {
@@ -94,7 +94,7 @@ test("a seeded coach signs in with the listed password", async () => {
 
 test("re-seeding restores a coach's locale, time zone and email verification", async () => {
   const t = setup();
-  await t.mutation(internal.seed.seedDemoCoaches, {});
+  await t.action(internal.seed.seedDemoCoaches, {});
   const coach = DEMO_COACHES[0];
   const profile = await profileFor(t, coach.email);
   const user = await userFor(t, coach.email);
@@ -109,7 +109,7 @@ test("re-seeding restores a coach's locale, time zone and email verification", a
     });
   });
 
-  await t.mutation(internal.seed.seedDemoCoaches, {});
+  await t.action(internal.seed.seedDemoCoaches, {});
 
   expect(await profileFor(t, coach.email)).toMatchObject({
     locale: coach.locale,
@@ -122,7 +122,15 @@ test("a backend without an invite code refuses to seed", async () => {
   using _env = withoutInviteCode();
   const t = setup();
 
-  await expect(t.mutation(internal.seed.seedDemoCoaches, {})).rejects.toThrow(
+  await expect(t.action(internal.seed.seedDemoCoaches, {})).rejects.toThrow(
     "Sign-up needs a valid invite code.",
   );
+});
+
+test("only test coaches can be seeded one by one", async () => {
+  const t = setup();
+
+  await expect(
+    t.mutation(internal.seed.seedDemoCoach, { email: "someone@example.com" }),
+  ).rejects.toThrow("isn't a test coach");
 });

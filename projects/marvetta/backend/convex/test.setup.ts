@@ -1,5 +1,13 @@
 /// <reference types="vite/client" />
-import type { convexTest } from "convex-test";
+import { convexTest } from "convex-test";
+import { vi } from "vitest";
+import type { StudioErrorCode } from "../src/errors";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { OfferingInput } from "./offerings";
+import schema from "./schema";
+import { makeResource } from "./test.resource";
+import type { BookingCustomer } from "./validators";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { INVITE_CODE_FIELD } from "../src/coachInvite";
 import { createAuth } from "./auth";
@@ -90,3 +98,93 @@ export async function signUpTestCoach(
 
 /** The password {@link signUpTestCoach} gives every coach. */
 export const TEST_PASSWORD = "password123";
+
+/** A convex-test backend with this app's schema, modules and components. */
+export function setupBackend() {
+  const t = convexTest(schema, modules);
+  registerComponents(t);
+  return t;
+}
+
+export type TestBackend = ReturnType<typeof setupBackend>;
+
+/**
+ * Freezes `Date.now()` (and only the clock, so convex-test's own timers
+ * still run) at `iso` until disposed. `now` is that instant.
+ */
+export function frozenClock(iso: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+  return makeResource({ now: Date.parse(iso) }, () => {
+    vi.useRealTimers();
+  });
+}
+
+/** Moves a frozen clock to `iso`. */
+export function setClock(iso: string): number {
+  vi.setSystemTime(new Date(iso));
+  return Date.parse(iso);
+}
+
+/**
+ * A signed-in coach (identity `subject` is the Better Auth user id) who has
+ * just created a Stockholm studio. Studio functions only need the identity
+ * and the membership row, not a Better Auth user.
+ */
+export type CoachStudio = {
+  coach: ReturnType<TestBackend["withIdentity"]>;
+  placeholderId: string;
+  studioId: Id<"studios">;
+  suggestedHandle: string | null;
+};
+
+export async function coachWithStudio(
+  t: TestBackend,
+  opts: { name: string; subject: string },
+): Promise<CoachStudio> {
+  const coach = t.withIdentity({ subject: opts.subject });
+  const created = await coach.mutation(api.studios.create, {
+    currency: "SEK",
+    defaultLocale: "sv",
+    name: opts.name,
+    timeZone: "Europe/Stockholm",
+  });
+  return { coach, ...created };
+}
+
+/** Editor input for an offering, with sensible defaults. */
+export function offeringInput(overrides: Partial<OfferingInput>): OfferingInput {
+  return {
+    capacity: 10,
+    description: { en: "Description", sv: "Beskrivning" },
+    durationMinutes: 60,
+    level: "allLevels",
+    priceOre: 20_000,
+    summary: { en: "Summary", sv: "Sammanfattning" },
+    tags: [],
+    title: { en: "Class", sv: "Klass" },
+    weekly: null,
+    ...overrides,
+  };
+}
+
+/**
+ * The `code` a rejected call's `ConvexError` carries (`"resolved"` if it
+ * didn't reject): `expect(await errorCode(call)).toBe("FORBIDDEN")`.
+ */
+export async function errorCode(promise: Promise<unknown>): Promise<StudioErrorCode | string> {
+  return await promise.then(
+    () => "resolved",
+    (error: { data?: { code?: StudioErrorCode } }) => error.data?.code ?? String(error),
+  );
+}
+
+export function bookingCustomer(overrides: Partial<BookingCustomer>): BookingCustomer {
+  return {
+    email: "client@example.com",
+    locale: "sv",
+    marketingConsent: false,
+    name: "Klient Klientsson",
+    ...overrides,
+  };
+}

@@ -7,13 +7,17 @@ pay with Swish or card in under 30 seconds. Operated by KATTCORP AB
 
 For now [marvetta.com](https://marvetta.com) is a coming-soon page with a
 waitlist, behind a **launch gate**: every other page answers 404 unless the
-browser has early access (see below). Coaches sign up with an invite code,
-sign in, and land on a stub studio page; studios and bookings come next.
+browser has early access (see below). Coaches sign up with an invite code, sign in,
+and land on a stub studio page. The backend already has the booking domain
+(studios, offerings, sessions, bookings, waiting lists, refunds; see
+[the backend README](backend/README.md)); the coach's screens, the public
+studio site and the marketing site are being built on it. Payments come
+later: until then clients pay at the studio.
 
 | Path | Package | Role |
 | --- | --- | --- |
 | [`web/`](web/README.md) | `@marvetta/web` | TanStack Start app: coming-soon page and waitlist, launch gate, `/early-access`, auth pages, `/studio`, Vercel deploy |
-| [`backend/`](backend/README.md) | `@marvetta/backend` | Convex: Better Auth, invite-only coach sign-up, profiles, the waitlist |
+| [`backend/`](backend/README.md) | `@marvetta/backend` | Convex: Better Auth, invite-only coach sign-up, profiles, studios and bookings, the waitlist |
 
 Run `pnpm dev-marvetta` from the repo root to start both: the web app at
 [localhost:3003](http://localhost:3003) and a local Convex backend on ports
@@ -69,14 +73,27 @@ the sitemap lists only `/`.
 Local backends and Vercel previews have these coaches, never production. The
 login page (in `vite dev` and on previews) has a **Test account** dropdown
 that signs in as the one you pick. They live in
-[`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts); keep this
+[`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts), and their
+studios in [`backend/src/seedStudios/`](backend/src/seedStudios/); keep this
 table in sync. Every password is `password`.
 
-| Coach | Email | Covers |
-| --- | --- | --- |
-| Elin Andersson | `elin.andersson@example.com` | Swedish (`sv`), Europe/Stockholm, verified email |
-| Hannah Price | `hannah.price@example.com` | English (`en-GB`), Europe/London, unverified email (a fresh sign-up) |
-| Åsa Lindqvist-Öberg | `asa.lindqvist-oberg@example.com` | English with a Stockholm time zone, verified email, a long name with Swedish letters |
+| Coach | Email | Account | Studio state |
+| --- | --- | --- | --- |
+| Elin Andersson | `elin.andersson@example.com` | Swedish (`sv`), Europe/Stockholm, verified email | **Kraft Muay Thai** at `/kraftmuaythai` (`/elin-muaythai` redirects): a busy Södermalm studio, Swedish first with English throughout, platform fee 0. Five weekly classes from 10 weeks back to 12 ahead, a mums-with-baby course running now and the next one booking, a sold-out intro course with 3 queueing, PT slots, a draft and an archived offering; ~46 clients (some English-speaking, with notes and marketing consent), attended / no-show / client-cancelled bookings, full and partial refunds, a coach's sick day with everyone refunded, this week's women's class full with 3 on the waiting list, card, Swish and pay-at-studio orders |
+| Hannah Price | `hannah.price@example.com` | English (`en-GB`), Europe/London, unverified email (a fresh sign-up) | **Hannah Price Pilates**, London, priced in GBP, still on its placeholder id (no handle claimed): English-only copy (Swedish blank), no testimonials, one weekly class, a course starting in three weeks, a draft, four clients and a handful of bookings. The early state |
+| Åsa Lindqvist-Öberg | `asa.lindqvist-oberg@example.com` | English with a Stockholm time zone, verified email, a long name with Swedish letters | No studio: the onboarding state |
+
+### The demo studio
+
+**Norrsken Studio** at `/norrsken-studio` is the public demo the marketing
+site links to (`publicStudio.demo`). Unlike the test accounts it exists in
+**every** environment, production included: `configureVercel.ts` runs the
+idempotent `seed:seedDemoStudio` on each deploy, which creates it once and
+refreshes its copy. Nobody can sign in as its owner, booking shows a "this
+is a demo" state (`booking: "demo"`, and booking mutations refuse with
+`DEMO_STUDIO`), and its sessions show plausible spots left without any
+client data. The cron keeps its classes 12 weeks ahead and re-dates its
+course before it starts. Its handle is reserved for it.
 
 `@example.com` can never receive mail, so a password reset for a test coach
 is logged instead of sent: in the `pnpm dev` output locally, and in the
@@ -89,14 +106,16 @@ A backend set up before the seed existed doesn't have them yet: run
 ### Seed data for every feature
 
 Every feature ships with realistic seed data in
-[`backend/convex/seed.ts`](backend/convex/seed.ts), so a fresh local backend
+[`backend/convex/seed.ts`](backend/convex/seed.ts) (content in
+[`backend/src/seedStudios/`](backend/src/seedStudios/)), so a fresh local backend
 or preview can show all of it without anyone clicking through sign-up
 first. Seed each state the UI can show (empty and full, both languages,
 edge cases like long names or a fully booked class), with names, prices and
 times that look like a real Swedish coaching studio rather than "Test 1".
 Seed through the app's own functions where they exist, keep the seed
 idempotent (it runs on every preview deploy), and never run it on
-production. Add new test accounts to the table above.
+production; the one exception is the public demo studio, which has no
+client data. Add new test accounts to the table above.
 
 ## Domain language
 
@@ -105,8 +124,40 @@ production. Add new test accounts to the table above.
   instructor, admin.
 - **Invite code:** the code a coach enters to sign up
   (`COACH_INVITE_CODE`). _Avoid:_ access code, password.
-- **Studio:** a coach's branded booking page (milestone 2). _Avoid:_ shop,
-  profile.
+- **Studio:** the tenant: a coach's business and its branded booking page
+  at `marvetta.com/{slug}`. _Avoid:_ shop, profile.
+- **Handle:** the name a studio claims (`kraftmuaythai`), 3–30 of
+  `[a-z0-9-]`, not starting `c-`, not a reserved word
+  (`RESERVED_HANDLES` in [`backend/src/handles.ts`](backend/src/handles.ts),
+  which the web's top-level routes must stay inside). It can be renamed any
+  time; old handles redirect and stay the studio's. _Avoid:_ username, slug
+  (the slug is whichever of handle or placeholder id the page lives at).
+- **Placeholder id:** `c-` plus six characters, the studio's address from day
+  one; redirects to the handle once one is claimed.
+- **Offering:** something to book. A **class** recurs weekly (drop-in, one
+  session at a time); a **course** is a fixed set of dated sessions sold as
+  one; **PT** is one-to-one, booked by dated slot. _Avoid:_ product, service,
+  event.
+- **Session:** one dated occurrence of an offering, with its own capacity.
+  _Avoid:_ event, slot (except for PT), class (for one date).
+- **Client:** a person who books at a studio; stored once per studio as a
+  `customers` row with that studio's consent and notes. _Avoid:_ user,
+  member, customer (in UI copy).
+- **Order:** one purchase (a session, or a whole course) and its payment and
+  refund state. **Booking:** one seat in one session; a course order has one
+  per session.
+- **Waiting list:** the queue for a full session, or for a full course as a
+  whole. The coach promotes from it when a seat frees up.
+- **Waitlist:** people waiting for Marvetta itself to open, joined from the
+  coming-soon page (the `waitlist` table). Not a session's waiting list
+  (`waitlistEntries`).
+- **Live studio:** a studio whose public pages are open while marvetta.com is
+  still behind the launch gate (`studios.live`). New and seeded studios
+  start not live.
+- **Cancellation window:** hours before the start until which a client may
+  cancel themselves (from the booking link) and get their money back.
+- **Booking link:** the client's private link (`orders.accessToken`) to see
+  a booking, add it to a calendar and cancel it.
 
 ## Deploy (Vercel)
 

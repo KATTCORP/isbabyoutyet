@@ -1,9 +1,13 @@
 # `@marvetta/backend`
 
 Convex schema and functions for [Marvetta](../README.md): Better Auth
-(email + password, invite-only coach sign-up, password reset by email) and
-the coach's profile, plus the coming-soon page's waitlist. `AGENTS.md` and `CLAUDE.md` are symlinks to this file.
-Studios and bookings arrive in milestone 2.
+(email + password, invite-only coach sign-up, password reset by email), the
+coach's profile, and the booking domain: studios, offerings, dated sessions,
+customers, orders, bookings and waiting lists, with public reads for the
+studio site and owner-only functions for the coach. `AGENTS.md` and
+`CLAUDE.md` are symlinks to this file. Payments (Stripe) are a later
+milestone: until then a booking is an `on_site` order (pay at the studio) and
+refunds are only recorded. It also holds the coming-soon page's waitlist.
 
 The layout copies [Is Baby Out Yet?'s backend](../../isbabyoutyet/backend/README.md)
 on purpose, slimmed to what sign-up and sign-in need. A shared `packages/auth`
@@ -12,15 +16,25 @@ read `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` and the
 Convex skills in [`../../isbabyoutyet/backend/.agents/skills/`](../../isbabyoutyet/backend/.agents/skills/);
 this backend doesn't install its own copy (`aiFiles` is off in `convex.json`).
 
-| Path                                                                                                 | What                                                                                               |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in |
-| [`convex/coachInvite.ts`](convex/coachInvite.ts)                                                     | The invite-code check on `/sign-up/email`                                                          |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)       | Email port (log locally, Resend on Vercel) and the plain password-reset email                      |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts) | `profile.get`, and the `userProfiles` row (locale `en-GB` / `sv`, time zone) made on first auth    |
-| [`convex/waitlist.ts`](convex/waitlist.ts), [`src/waitlist.ts`](src/waitlist.ts)                     | `waitlist.join` and its rules                                                                      |
-| [`convex/seed.ts`](convex/seed.ts)                                                                   | `seed:seedDemoCoaches`: the realistic test coaches on local and preview backends                   |
-| [`scripts/`](scripts/)                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                       |
+| Path                                                                                                                                             | What                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`convex/auth.ts`](convex/auth.ts)                                                                                                               | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                                                    |
+| [`convex/coachInvite.ts`](convex/coachInvite.ts)                                                                                                 | The invite-code check on `/sign-up/email`                                                                                                                                                                                                             |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                   | Email port (log locally, Resend on Vercel) and the plain password-reset email                                                                                                                                                                         |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                             | `profile.get`, and the `userProfiles` row (locale `en-GB` / `sv`, time zone) made on first auth                                                                                                                                                       |
+| [`convex/schema.ts`](convex/schema.ts), [`convex/validators.ts`](convex/validators.ts)                                                           | Tables (below) and the validators they share with function args and returns                                                                                                                                                                           |
+| [`convex/studioAccess.ts`](convex/studioAccess.ts)                                                                                               | `studioQuery` / `studioMutation` (owner only, tenant row rules), `coachQuery` / `coachMutation`                                                                                                                                                       |
+| [`convex/publicStudio.ts`](convex/publicStudio.ts), [`convex/publicDto.ts`](convex/publicDto.ts)                                                 | Public reads for `marvetta.com/{slug}` and what they may return                                                                                                                                                                                       |
+| [`convex/booking.ts`](convex/booking.ts)                                                                                                         | Public booking, waiting lists, the booking link (view, cancel)                                                                                                                                                                                        |
+| [`convex/studios.ts`](convex/studios.ts), [`convex/studioHandles.ts`](convex/studioHandles.ts)                                                   | Create a studio, settings, page content, handles and their redirects                                                                                                                                                                                  |
+| [`convex/offerings.ts`](convex/offerings.ts), [`convex/sessionGeneration.ts`](convex/sessionGeneration.ts), [`convex/crons.ts`](convex/crons.ts) | The catalogue, dated sessions, and the cron that expands weekly classes                                                                                                                                                                               |
+| [`convex/schedule.ts`](convex/schedule.ts), [`convex/roster.ts`](convex/roster.ts)                                                               | The coach's schedule and session screen: attendance, cancellations, refunds, promotions                                                                                                                                                               |
+| [`convex/clients.ts`](convex/clients.ts), [`convex/dashboard.ts`](convex/dashboard.ts)                                                           | Clients with lifetime value and history; dashboard numbers                                                                                                                                                                                            |
+| [`convex/bookingCore.ts`](convex/bookingCore.ts), [`convex/bookingFlows.ts`](convex/bookingFlows.ts)                                             | Shared writes (seats, orders, refunds, queues) behind the public, coach and seed paths                                                                                                                                                                |
+| [`src/`](src/)                                                                                                                                   | Pure rules: [`handles.ts`](src/handles.ts) (incl. `RESERVED_HANDLES`), [`zonedTime.ts`](src/zonedTime.ts), [`ics.ts`](src/ics.ts), [`bookingRules.ts`](src/bookingRules.ts), [`errors.ts`](src/errors.ts), [`studioOptions.ts`](src/studioOptions.ts) |
+| [`convex/waitlist.ts`](convex/waitlist.ts), [`src/waitlist.ts`](src/waitlist.ts)                                                                 | `waitlist.join` and its rules                                                                                                                                                                                                                         |
+| [`convex/seed.ts`](convex/seed.ts), [`convex/seedStudio.ts`](convex/seedStudio.ts), [`src/seedStudios/`](src/seedStudios/)                       | Seeds: the demo studio (every environment), the test coaches and their studios (local and previews)                                                                                                                                                   |
+| [`scripts/`](scripts/)                                                                                                                           | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                                                                                                                                          |
 
 ## Coach sign-up is invite-only
 
@@ -79,12 +93,13 @@ anything missing.
 - Local backends never send email. The password-reset email is logged in the
   `pnpm dev` output (`email.skipped_local_delivery`), with the reset link on
   its own line.
-- `pnpm setup-dev` also seeds the test coaches (`seed:seedDemoCoaches`,
-  listed in [the project README](../README.md#test-accounts)) through the
-  same invite-gated sign-up. Run `pnpm seed` to add them to an older
-  backend, or to reset their locale, time zone and email verification.
-  New features add their own realistic seed data there; see
-  [Seed data for every feature](../README.md#seed-data-for-every-feature).
+- `pnpm setup-dev` also runs `pnpm seed`: the demo studio
+  (`seed:seedDemoStudio`), the test coaches (`seed:seedDemoCoaches`, through
+  the same invite-gated sign-up) and their studios (`seed:seedShowcase`),
+  all listed in [the project README](../README.md#test-accounts). Run
+  `pnpm seed` (or `seed:demo-studio`, `seed:coaches`, `seed:showcase`) to add
+  them to an older backend, or to reset the coaches' locale, time zone and
+  email verification. See [Seed data](#seed-data) below.
 - `pnpm reset-dev` deletes the local backend's data.
 
 ## Deploy (Vercel)
@@ -104,10 +119,11 @@ The task graph is described in [the web README](../web/README.md#deploy-vercel).
   `COACH_INVITE_CODE`, `EMAIL_FROM`, `RESEND_API_KEY` from the Vercel project,
   plus `SITE_URL` and `VERCEL_ENV` from the deployment. A missing variable
   fails the build before anything is pushed
-  ([`vercelEnv.ts`](scripts/vercelEnv.ts)). On previews it then seeds the
-  test coaches; production is never seeded. Is Baby Out Yet? also runs
-  migrations here; add the migrations component and step with the first
-  migration.
+  ([`vercelEnv.ts`](scripts/vercelEnv.ts)). It then seeds the demo studio
+  (`seed:seedDemoStudio`) on production and previews alike, and on previews
+  only the test coaches and their studios (`seed:seedDemoCoaches`, then
+  `seed:seedShowcase`). Is Baby Out Yet? also runs migrations here; add the
+  migrations component and step with the first migration.
 - GitHub merge-queue builds skip Convex and build the web app against a
   placeholder URL.
 
@@ -133,3 +149,119 @@ and the preview default) → Settings → Integrations → Sentry, paste the
 production has data, read
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)
 before changing `schema.ts`.
+
+## Tables
+
+A studio is the tenant. Every tenant table has `studioId` and every index
+starts with it, so one studio's rows are one index range. The only global
+indexes are lookups by a public key: `studioHandles.by_handle`,
+`studios.by_placeholderId`, `studios.by_isDemo`, `orders.by_accessToken`
+(the booking link) and `studioMembers.by_userId` (my studios). Instants are
+UTC milliseconds; money is integer minor units (öre for SEK, pence for GBP)
+beside `studios.currency`. Coach-written text is `{ en, sv }`, with `""` for
+a side not written yet; queries return both and the web picks.
+
+| Table             | What                                                                                                                                                                                                                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studios`         | Settings: name, `placeholderId` (`c-` + 6 characters without look-alikes), `handle` (null until claimed), locale, time zone, currency, `feeBasisPoints`, theme + accent keys, tagline/about, location (with "how to find us"), contact, cancellation window, `bookingState` (`open` / `paused`), `isDemo` |
+| `studioPages`     | The page's rich content, one row per studio: bio, highlights, FAQ, testimonials (ordered lists, edited as a whole)                                                                                                                                                                                        |
+| `studioHandles`   | Every handle a studio has had; `isCurrent` serves the page, older ones redirect and stay reserved for that studio                                                                                                                                                                                         |
+| `studioMembers`   | `userId` (Better Auth) + role `owner`                                                                                                                                                                                                                                                                     |
+| `offerings`       | `class` (a weekly rule: weekday + `HH:mm` + zone), `course` (dated sessions sold as one) or `pt` (dated slots); price, capacity, duration, level, tags, `draft` / `published` / `archived`                                                                                                                |
+| `sessions`        | One dated occurrence: UTC start/end plus a snapshot of the zone and local date, capacity, `bookedCount`, `waitlistCount`, `scheduled` / `cancelled` (+ reason), `icsSequence`, optional location override                                                                                                 |
+| `customers`       | A person once per studio: lowercased email, locale, marketing consent time, private notes, and totals kept by `refreshCustomerTotals` (bookings, lifetime value, last visit)                                                                                                                              |
+| `orders`          | One purchase (a session or a whole course): status `pending` / `paid` / `refunded` / `partiallyRefunded` / `cancelled`, total, refunded, platform fee, method `card` / `swish` / `on_site`, and the booking link's `accessToken`                                                                          |
+| `bookings`        | One seat in one session: `held` / `confirmed` / `cancelled` / `attended` / `noShow`, `cancelledBy`, the seat's share of the order (`priceOre`) and the session's start, copied for history and stats                                                                                                      |
+| `waitlistEntries` | A queue place for a full session, or for a whole course (`sessionId` null): `waiting` / `offered` / `promoted` / `expired`                                                                                                                                                                                |
+
+Uniqueness (handles, placeholder ids, one customer per email per studio) is
+checked by index lookup in the mutation that writes.
+
+## Access layers
+
+- **Owner functions** use `studioQuery` / `studioMutation` from
+  [`studioAccess.ts`](convex/studioAccess.ts) (convex-helpers custom
+  functions). They take `studioId`, require a signed-in coach with a
+  `studioMembers` row, and hand the handler `ctx.studio` plus a `ctx.db`
+  wrapped in row rules: other studios' rows read as missing and refuse
+  writes, other studios' `studios` rows are invisible, and tables without a
+  rule are closed. `getOwn(ctx.db, { table, id })` turns "missing or someone
+  else's" into `NOT_FOUND`. `coachQuery` / `coachMutation` are for the few
+  calls before a studio exists (`studios.mine`, `studios.create`).
+- **Public functions** ([`publicStudio.ts`](convex/publicStudio.ts),
+  [`booking.ts`](convex/booking.ts)) need no sign-in. They resolve a studio
+  by slug (current handle → page, old handle or claimed placeholder id →
+  redirect) and return only the DTOs in [`publicDto.ts`](convex/publicDto.ts):
+  published offerings and their sessions, never drafts, customers, totals or
+  fees. Booking mutations also run on the tenant-wrapped db of the studio
+  they resolved.
+- **Errors** are `ConvexError({ code, message })` with a code from
+  [`src/errors.ts`](src/errors.ts) (`SESSION_FULL`, `HANDLE_TAKEN`,
+  `CANCELLATION_WINDOW_PASSED`, …), so the web app translates by code.
+- Queries never read the clock: anything time-based takes `now` from the
+  client (round it to the minute so the cache is shared). Mutations use
+  `Date.now()`.
+
+## Functions
+
+**Public** (no sign-in)
+
+- `publicStudio.page({ slug })`: `{ kind: "studio", studio, page, offerings }`, `{ kind: "redirect", handle }` or null.
+- `publicStudio.demo()`: the marketing site's demo studio page (booking state `demo`).
+- `publicStudio.schedule({ studioId, now, weeks })`: the next 1–6 weeks of published sessions, grouped by local date, with spots left, `open` / `full` / `cancelled` / `started` and whether the queue is open.
+- `publicStudio.offering({ offeringId, now })`: an offering with its sessions (all of a course's), and for a course whether it can still be booked.
+- `publicStudio.session({ sessionId, now })`: one session with its offering and studio.
+- `booking.bookSession({ sessionId, customer })` / `booking.bookCourse({ offeringId, customer })`: book with name, email, locale and marketing consent; returns the booking view (below).
+- `booking.joinWaitlist({ offeringId, sessionId | null, customer })`: queue for a full session or course; returns the place.
+- `booking.byToken({ token, now })` / `booking.cancel({ token })`: the booking link: view, and cancel inside the window with a full refund.
+
+The booking view has the order, customer, studio, offering, every booked
+session (id, UTC start/end, zone, `icsSequence`, location) and whether and
+until when the client may cancel: what the confirmation screen and the
+`.ics` file need. Build the file with `buildIcs` from [`src/ics.ts`](src/ics.ts)
+(UID `{sessionId}@marvetta.com`, UTC times, `SEQUENCE`).
+
+**Owner** (`studioId` + membership)
+
+- `studios.mine()`, `studios.create({ name, defaultLocale, timeZone, currency })` (signed-in coach), `studios.settings()`, `studios.updateSettings({ settings })`, `studios.updatePage({ page })`, `studios.checkHandle({ handle })`, `studios.claimHandle({ handle })` (claim or rename; old names redirect), `studios.setBookingState({ bookingState })`.
+- `offerings.list({ now })`, `offerings.get({ offeringId, now })`, `offerings.create({ kind, offering })` (a draft), `offerings.update({ offeringId, offering })`, `offerings.publish({ offeringId })`, `offerings.withdraw({ offeringId, status: "draft" | "archived" })`, `offerings.addSessions({ offeringId, sessions })` (course and PT dates on the studio's clock), `offerings.removeSession({ sessionId })` (unbooked only).
+- `schedule.range({ from, to })` (≤ 35 days, grouped by date), `schedule.past({ now, paginationOpts })`, `schedule.session({ sessionId })` (roster with customers, payment state and the queue).
+- `roster.setAttendance`, `roster.cancelBooking({ bookingId, refund })`, `roster.cancelOrder({ orderId, refund })` (what is left of a course), `roster.cancelSession({ sessionId, reason })` (everyone refunded, `icsSequence` bumped), `roster.promoteFromWaitlist({ entryId })`, `roster.markOrderPaid({ orderId })`. A refund is `{ kind: "full" }`, `{ kind: "partial", amountOre }` or `{ kind: "none" }`.
+- `clients.list({ order: "name" | "newest", paginationOpts })`, `clients.get({ customerId })`, `clients.updateNotes({ customerId, notes })`.
+- `dashboard.stats({ now })`: revenue this and last month, bookings this week, attendance and fill over the past 8 weeks, today's sessions, new clients this month, in the studio's zone.
+
+**Internal**: `sessionGeneration.expandAll` (the cron, every 6 hours) and
+`expandStudio`; the seeds below.
+
+## Time zones
+
+A weekly class is stored as weekday + local `HH:mm` + zone and expanded
+into sessions 12 weeks ahead in that zone, one date at a time, so a Tuesday
+18:30 class stays at 18:30 across the Swedish switches (tested on 28 March
+and 31 October 2027). A local time skipped in spring moves forward by the
+gap; an ambiguous autumn time takes the first occurrence. The maths is in
+[`src/zonedTime.ts`](src/zonedTime.ts) (Intl only, no date library). Each
+session keeps its own zone and local date, so changing the studio's zone
+never moves sessions already sold. Changing a class's day, time or length
+regenerates its unbooked future sessions; booked ones stay.
+
+## Seed data
+
+Seed content lives in plain modules under
+[`src/seedStudios/`](src/seedStudios/) and every date is relative to when
+the seed runs. [`convex/seedStudio.ts`](convex/seedStudio.ts) turns it into
+rows through the same helpers the app uses, in small transactions that each
+skip work already done, so re-running never duplicates and finishes an
+interrupted run.
+
+- `seed:seedDemoStudio` (every environment, production included): the
+  public demo studio, Norrsken Studio at `/norrsken-studio`, owned by a
+  sentinel user nobody can sign in as, with booking off. Created once; its
+  copy is refreshed on each run. It has no clients: its sessions show a
+  plausible `bookedCount` instead, and the cron re-dates its course before it
+  starts.
+- `seed:seedDemoCoaches` (local and previews): the test coaches, one
+  mutation each.
+- `seed:seedShowcase` (local and previews, after the coaches): Elin's Kraft
+  Muay Thai and Hannah's London Pilates studio; see
+  [Test accounts](../README.md#test-accounts).

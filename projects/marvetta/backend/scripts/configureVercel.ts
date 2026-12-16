@@ -3,10 +3,12 @@
  * `configure:vercel`: runs on Vercel once `deploy:vercel` has pushed the
  * backend, while the web app builds. It sets the runtime environment
  * variables in one `convex env set` (stdin, so secrets never reach argv or
- * the build log), then, on previews only, seeds the test coaches
- * (`seed:seedDemoCoaches`). Both steps are idempotent, so each deploy runs
- * them. Production is never seeded. Merge-queue builds have no backend, so
- * there is nothing to configure.
+ * the build log), then seeds the public demo studio everywhere
+ * (`seed:seedDemoStudio`, production included, for the marketing site),
+ * and on previews only the test coaches and their studios
+ * (`seed:seedDemoCoaches`, then `seed:seedShowcase`). Every step is
+ * idempotent, so each deploy runs them. Merge-queue builds have no backend,
+ * so there is nothing to configure.
  *
  * Is Baby Out Yet?'s version also runs migrations; add that step here with
  * the first migration.
@@ -18,6 +20,26 @@ import { Console, Effect, Layer, Option, Schema } from "effect";
 import { ConvexRuntimeConfig, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
+
+/** `seed:seedDemoStudio`: the marketing site's demo studio, in every environment. */
+const seedDemoStudio = Effect.gen(function* () {
+  const seeded = yield* runFunction({
+    args: {},
+    functionName: "seed:seedDemoStudio",
+    returns: Schema.Struct({ created: Schema.Boolean, handle: Schema.String }),
+  });
+  yield* Console.log(`Demo studio /${seeded.handle}: ${seeded.created ? "created" : "refreshed"}`);
+});
+
+/** `seed:seedShowcase`: the test coaches' studios (after the coaches exist). */
+const seedShowcase = Effect.gen(function* () {
+  const seeded = yield* runFunction({
+    args: {},
+    functionName: "seed:seedShowcase",
+    returns: Schema.Struct({ created: Schema.Number, total: Schema.Number }),
+  });
+  yield* Console.log(`Showcase studios: ${seeded.created} created, ${seeded.total} in total`);
+});
 
 /** `seed:seedDemoCoaches`: the test coaches the login page's picker lists. */
 const seedDemoCoaches = Effect.gen(function* () {
@@ -43,9 +65,11 @@ export const configureVercel = Effect.gen(function* () {
       SITE_URL: deployment.siteUrl,
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
+    yield* seedDemoStudio;
     // After `setEnv`: sign-up needs the deployment's COACH_INVITE_CODE.
     if (deployment.isPreview) {
       yield* seedDemoCoaches;
+      yield* seedShowcase;
     }
   }).pipe(
     Effect.provideService(
