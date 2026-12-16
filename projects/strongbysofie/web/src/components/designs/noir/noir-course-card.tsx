@@ -1,7 +1,6 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { AddToCalendar } from "@/components/add-to-calendar";
-import { BookLink } from "@/components/book-link";
 import { MapsLink, NoirIcon } from "@/components/designs/noir/noir-ui";
 import {
   courseKindLabel,
@@ -20,6 +19,14 @@ type NoirCourseProps = {
   readonly course: PublicCourse;
   readonly locale: Locale;
 };
+
+/**
+ * Booking is an email to Sofie for now, with the course already in the
+ * subject line.
+ */
+function bookingHref(title: string) {
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(m.home_mail_subject({ course: title }))}`;
+}
 
 function waitlistHref(title: string) {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(title)}`;
@@ -98,14 +105,14 @@ export function NoirCourse(props: NoirCourseProps) {
 
       <div className="flex flex-col gap-x-6 gap-y-1 border-t border-(--noir-line) pt-3.5 sm:flex-row sm:items-start sm:pt-6">
         {isOpen ? (
-          <BookLink
-            ariaLabel={m.design_noir_book_course({ course: title })}
+          <a
+            aria-label={m.design_noir_book_course({ course: title })}
             className="noir-button max-sm:w-full"
-            course={course}
+            href={bookingHref(title)}
           >
             {m.course_book()}
             <NoirIcon className="size-4" name="arrow" />
-          </BookLink>
+          </a>
         ) : null}
         {course.status === "full" ? (
           <a

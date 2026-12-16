@@ -1,8 +1,8 @@
 # Strong by Sofie
 
 Sofie's muay thai-based mammaträning and tjejträning in Malmö: one page
-that presents her training. For now you book by emailing her or writing to
-her on Instagram; the page only informs. Live at
+that presents her training and the courses she has put up. For now you book
+by emailing her or writing to her on Instagram. Live at
 [strongbysofie.se](https://strongbysofie.se)
 ([`backend/src/site.ts`](backend/src/site.ts) names that address; the old
 `strongbysofie.katt.dev` redirects to it). A light, single-coach cousin of
@@ -11,7 +11,7 @@ her on Instagram; the page only informs. Live at
 | Path | Package | Role |
 | --- | --- | --- |
 | [`web/`](web/README.md) | `@strongbysofie/web` | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy |
-| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses (the home page doesn't read them yet; the design proposals do); deploy scripts |
+| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses (shown on the home page once they are open or full); deploy scripts |
 
 From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
