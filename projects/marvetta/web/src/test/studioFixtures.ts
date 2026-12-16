@@ -7,7 +7,6 @@
  * `answerStudio`.
  */
 import type { FunctionReturnType } from "convex/server";
-import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { vi } from "vitest";
 import { api } from "@marvetta/backend/convex/_generated/api";
@@ -704,9 +703,4 @@ export function answerStudio(session: FakeConvexSession, world: StudioWorld) {
     }
     return { available: true as const, handle };
   });
-}
-
-/** The function name a fake session records for `api.x.y`, for asserting on `session.mutations`. */
-export function functionName(reference: Parameters<typeof getFunctionName>[0]): string {
-  return getFunctionName(reference);
 }

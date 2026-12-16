@@ -38,10 +38,11 @@ points the app at that backend (`VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`,
 - `robots.txt` and `sitemap.xml` are server routes
   ([`src/lib/crawl.ts`](src/lib/crawl.ts)). The root marks every page
   `noindex`; only `/` overrides it.
+- `/{slug}` is a studio's public site; see [Studio site](#studio-site).
 - Copy is in `messages/{en-GB,sv}.json` (Paraglide `m.*`); every new string
   goes in both. The contact address and canonical origin are in
   [`src/lib/site.ts`](src/lib/site.ts).
-- **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
+- **Locale** (outside studio pages, which use the studio's language) comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
   (`en*` → `en-GB`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
   `en-GB`. The header's language buttons persist the choice in the cookie
   without a reload (`setLocaleInPlace`) and invalidate the router so the root
@@ -149,6 +150,88 @@ with data and handlers as props); routes in
   (`rounded-2xl`), quiet borders, short rise-in and fill animations that
   respect reduced motion.
 
+## Studio site
+
+A studio's own public site at `marvetta.com/{slug}`: where anyone browses
+the schedule and books. Components are in
+[`src/components/site/`](src/components/site/), routes in
+[`src/routes/$handle/`](src/routes/$handle/), the pure rules in
+[`studio-site.ts`](src/lib/studio-site.ts).
+
+| Route                                         | What                                                                                                                                                                                                                         |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/$handle`                                    | Layout + home: themed hero, the next bookable sessions, offerings grouped as classes / courses / PT, bio and "what to expect", testimonials, FAQ, where and how to find the studio, contact; a sticky **Book** bar on phones |
+| `/$handle/schedule?week=0…5`                  | The next six weeks a week at a time, by day: spots left, full → waiting list, cancelled struck through with the reason, a course's dates pointing to the course                                                              |
+| `/$handle/$offeringId`                        | One offering: description, price, length, level, group size, its dates (a class's next sessions, every date of a course), and **Book**                                                                                       |
+| `…/$offeringId/book?session=&place=&problem=` | The booking step as a dialog over the offering: what you book, name + email + an unticked marketing box, one button. Full → the waiting list (`place` shows your number); a refusal is explained in place (`problem`)        |
+| `/$handle/booking/$token`                     | The booking link: the confirmation (`?new=true`), dates with Google Calendar links, **Add to calendar** (`.ics`), where, payment, the refund rule in plain words, and the link itself; private and never indexed             |
+| `…/booking/$token/cancel?problem=`            | "Cancel this booking?" with what comes back; a cancellation outside the window is explained in place                                                                                                                         |
+| `/api/bookings/$token/calendar`               | The booking's `.ics` file (every session of a course in one file), built with the backend's `buildIcs`, in the client's language                                                                                             |
+
+- **The catch-all.** App routes match first; `/$handle` takes the rest. Every
+  top-level route must be in `RESERVED_HANDLES`
+  ([`reserved-handles.test.ts`](src/routes/reserved-handles.test.ts) fails
+  otherwise). The layout's loader resolves the slug with `publicStudio.page`:
+  unknown is a styled 404, an old handle, a claimed placeholder id or the
+  handle in other letter case is a 301 to the studio's address (the rest of
+  the path and the search kept). Child loaders read `page` too (one request)
+  beside their own query, and `publicStudio.schedule` takes the slug, so
+  nothing waits for a studio id.
+- **Offerings are addressed by id.** Offerings have no slug: titles are in
+  two languages and can be renamed, while the id never changes, so a shared
+  link keeps working. The backend takes the id as a string from the URL and
+  answers null for anything that isn't a published offering (a 404 inside
+  the site); one of another studio is a 404 too.
+- **Language.** Studio pages render in the language the visitor picked with
+  the switch in the header (the `PARAGLIDE_LOCALE` cookie, read through
+  `context.localeChoice`), else the studio's own; `Accept-Language` doesn't
+  count here. Copy is passed that locale explicitly (`m.key({}, { locale })`,
+  `formatMoneyIn`, `localizedIn`), so a page never mixes languages; a blank
+  side of coach-written text falls back to the other. Money is the studio's
+  currency written the visitor's way (1 600 kr, SEK 1,600, £18).
+- **Time.** Sessions show on the studio's clock; when the visitor's browser
+  is in a zone that reads differently, the visitor's time goes beside it
+  ("18:30 Stockholm · 12:30 your time"), from
+  [`useViewerTimeZone`](src/lib/use-viewer-time-zone.ts) (null on the server
+  and during hydration).
+- **Booking states.** A paused studio shows a banner and its buttons say
+  "Booking paused"; the step says so instead of asking anything. The demo
+  studio lets visitors fill in the form and then explains nothing was booked
+  (`DEMO_STUDIO`). Refusals (`SESSION_FULL`, `ALREADY_BOOKED`,
+  `ALREADY_ON_WAITLIST`, `COURSE_STARTED`, `CANCELLATION_WINDOW_PASSED`, …)
+  go in the URL and the dialog explains them, with the next step when there
+  is one. Payment is at the studio until Stripe arrives.
+- **SEO.** Each page sets its title, description, Open Graph tags and one
+  canonical URL on the handle (the root leaves its own canonical out); the
+  home page adds JSON-LD for the studio and its next sessions. A studio still
+  on its placeholder id is `noindex`; booking links are `noindex` and
+  `private, no-store`.
+
+### Themes
+
+`studios.theme` and `studios.accent` are keys; the look lives in
+[`studio-site.css`](src/styles/studio-site.css). On a studio page `<body>`
+carries `data-studio-theme` and `data-accent` (set in `__root.tsx` from the
+layout's loader), so dialogs in portals are themed too. Every theme fills the
+same variables (`--site-bg`, `--site-ink`, `--site-accent`,
+`--site-font-display`, `--site-radius`, `--site-shadow`, …), shadcn's own
+variables follow them, and components read only those plus a few
+`site-*` classes (`site-display`, `site-label`, `site-card`, `site-button`).
+Each theme also gets its own hero ([`site-hero.tsx`](src/components/site/site-hero.tsx)):
+
+| Theme       | Look                                                                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `classic`   | Warm white, Plus Jakarta Sans, soft cards and pill buttons; the hero is a card beside an accent panel with the studio's monogram         |
+| `bold`      | A fight poster: ink and paper, Anton in capitals with Archivo, 2px ink borders and offset shadows, stripes and a marquee of what's on    |
+| `editorial` | A magazine: paper, Instrument Serif in roman and italics over Instrument Sans, a masthead rule, numbered sections, drop caps, no corners |
+| `soft`      | Calm and rounded: cream and blush washes, Fraunces (soft axis) with Nunito, big radii, pills and slowly drifting shapes                  |
+| `midnight`  | An evening studio: blue-black, Space Grotesk, glassy cards on a faint grid and a glowing accent orb                                      |
+| `nordic`    | Light and quiet: cool white, Manrope set light and large, hairlines instead of shadows, a northern-lights panel                          |
+
+The manage app's previews (Look settings, onboarding, the overview) draw the
+same classes and variables (`StudioPreviewCard`), so they can't drift from the
+real pages. Animations stop under `prefers-reduced-motion`.
+
 ## Tests
 
 Vitest runs in Node; files that render opt into jsdom
@@ -166,7 +249,10 @@ follows the client's token. Register a query's answer with
 mutations are recorded (`sentMutations`) and re-run the live queries.
 [`studioFixtures.ts`](src/test/studioFixtures.ts) has a small Kraft Muay
 Thai (`answerStudio(session, studioWorld())`) on a fixed Tuesday
-(`fixedClockResource()`). Better Auth's requests are answered by
+(`fixedClockResource()`); [`publicFixtures.ts`](src/test/publicFixtures.ts)
+is its public side (`answerPublicStudio(session, publicWorld())`, plus
+`hannahWorld()`), registered with `session.answerPublic`, which answers
+signed out too. Better Auth's requests are answered by
 `stubAuthServerResource`.
 The backend's own tests cover the invite check against a real (in-memory)
 Convex.

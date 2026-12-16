@@ -7,13 +7,7 @@ import { useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Form, FormGuardProvider, useFormGuard, useZodForm } from "@/components/Form";
-import {
-  accentKey,
-  SaveBar,
-  SettingsCard,
-  settingsInput,
-  themeKey,
-} from "@/components/manage/settings/settings-ui";
+import { SaveBar, SettingsCard, settingsInput } from "@/components/manage/settings/settings-ui";
 import type { SettingsInput, StudioSettings } from "@/components/manage/settings/settings-ui";
 import { StudioPreviewCard } from "@/components/manage/studio-preview";
 import { localized } from "@/lib/format";
@@ -55,7 +49,7 @@ export function LookView(props: {
   const studio = props.settings.studio;
   const guard = useFormGuard(null);
   const form = useZodForm({
-    defaultValues: { accent: accentKey(studio.accent), theme: themeKey(studio.theme) },
+    defaultValues: { accent: studio.accent, theme: studio.theme },
     schema: lookSchema,
   });
   const accent = useWatch({ control: form.control, name: "accent" });
@@ -106,13 +100,13 @@ export function LookView(props: {
                         >
                           <span
                             aria-hidden="true"
-                            className="flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-(--preview-radius) border border-black/5 p-1.5"
+                            className="flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-md border border-black/5 bg-site-hero p-1.5 text-site-hero-ink"
                             data-studio-theme={key}
                           >
-                            <span className="preview-heading text-sm leading-none">
+                            <span className="site-display text-base leading-none">
                               {m.settings_look_sample()}
                             </span>
-                            <span className="h-1.5 w-7 rounded-full bg-(--studio-accent)" />
+                            <span className="h-1.5 w-7 rounded-[var(--site-button-radius)] bg-site-accent" />
                           </span>
                           <span className="flex min-w-0 flex-col gap-0.5">
                             <span className="text-sm font-semibold">{themes[key].name()}</span>

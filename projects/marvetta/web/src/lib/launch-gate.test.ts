@@ -10,8 +10,9 @@ import {
   isLaunchGateOn,
   isOpenWhileGated,
   readCookie,
+  studioAddressOf,
 } from "@/lib/launch-gate";
-import type { LaunchGate, LaunchState } from "@/lib/launch-gate";
+import type { LaunchGate, LaunchState, StudioAddress } from "@/lib/launch-gate";
 import { m } from "@/paraglide/messages";
 
 const secrets: EarlyAccessSecrets = {
@@ -21,8 +22,16 @@ const secrets: EarlyAccessSecrets = {
 
 const NOW = Date.UTC(2026, 11, 16, 9, 0, 0);
 
+/** Studios the fake Convex knows are live. */
+const LIVE_SLUGS: ReadonlySet<string> = new Set(["kraftmuaythai"]);
+const LIVE_TOKENS: ReadonlySet<string> = new Set(["tok_live"]);
+
+async function fakeIsLiveStudio(address: StudioAddress) {
+  return address.kind === "slug" ? LIVE_SLUGS.has(address.slug) : LIVE_TOKENS.has(address.token);
+}
+
 function gate(enabled: boolean): LaunchGate {
-  return { enabled, now: () => NOW, secrets };
+  return { enabled, isLiveStudio: fakeIsLiveStudio, now: () => NOW, secrets };
 }
 
 /** What the router would answer: a page, and the launch state it was handed. */
@@ -260,12 +269,101 @@ describe("applyLaunchGate, gated", () => {
   it("refuses every cookie when the server has no secrets", async () => {
     const response = await responseOf(
       await applyLaunchGate(request("/features", await cookieFor(NOW)), {
-        gate: { enabled: true, now: () => NOW, secrets: null },
+        gate: { enabled: true, isLiveStudio: fakeIsLiveStudio, now: () => NOW, secrets: null },
         next: fakeNext(),
       }),
     );
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe("studioAddressOf", () => {
+  it.each([
+    ["/kraftmuaythai", { kind: "slug", slug: "kraftmuaythai" }],
+    ["/KraftMuayThai/schedule", { kind: "slug", slug: "kraftmuaythai" }],
+    ["/c-ab12cd/j57abc/book", { kind: "slug", slug: "c-ab12cd" }],
+    ["/kraftmuaythai/booking/tok_1/cancel", { kind: "slug", slug: "kraftmuaythai" }],
+    ["/api/bookings/tok_1/calendar", { kind: "bookingToken", token: "tok_1" }],
+  ] as const)("%s belongs to a studio", (path, address) => {
+    expect(studioAddressOf(path)).toStrictEqual(address);
+  });
+
+  it.each([
+    "/",
+    "/studio",
+    "/auth/login",
+    "/features",
+    "/early-access",
+    "/api/auth/get-session",
+    "/api/bookings/tok_1",
+    "/api/bookings//calendar",
+    "/ab",
+    "/has_underscore",
+    "/%E0%A4%A",
+  ])("%s doesn't", (path) => {
+    expect(studioAddressOf(path)).toBeNull();
+  });
+});
+
+describe("applyLaunchGate, a live studio while gated", () => {
+  it.each([
+    "/kraftmuaythai",
+    "/kraftmuaythai/schedule",
+    "/kraftmuaythai/booking/tok_live",
+    "/api/bookings/tok_live/calendar",
+  ])("opens %s to everyone, still noindex", async (path) => {
+    const next = fakeNext();
+
+    const response = await responseOf(
+      await applyLaunchGate(request(path), { gate: gate(true), next }),
+    );
+
+    expect(next).toHaveBeenCalledExactlyOnceWith({ gated: true, unlocked: false });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+
+  it.each(["/norrsken-studio", "/api/bookings/tok_other/calendar", "/studio"])(
+    "keeps %s shut",
+    async (path) => {
+      const response = await responseOf(
+        await applyLaunchGate(request(path), { gate: gate(true), next: fakeNext() }),
+      );
+
+      expect(response.status).toBe(404);
+    },
+  );
+
+  it("fails closed when the lookup fails", async () => {
+    const response = await responseOf(
+      await applyLaunchGate(request("/kraftmuaythai"), {
+        gate: {
+          ...gate(true),
+          isLiveStudio: async () => {
+            throw new Error("Convex is down");
+          },
+        },
+        next: fakeNext(),
+      }),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("doesn't ask when the gate is down or the visitor is unlocked", async () => {
+    const isLiveStudio = vi.fn(fakeIsLiveStudio);
+
+    await applyLaunchGate(request("/norrsken-studio"), {
+      gate: { ...gate(false), isLiveStudio },
+      next: fakeNext(),
+    });
+    await applyLaunchGate(request("/norrsken-studio", await cookieFor(NOW)), {
+      gate: { ...gate(true), isLiveStudio },
+      next: fakeNext(),
+    });
+
+    expect(isLiveStudio).not.toHaveBeenCalled();
   });
 });
 

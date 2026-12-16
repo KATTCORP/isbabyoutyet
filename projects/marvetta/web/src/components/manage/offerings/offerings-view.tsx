@@ -25,7 +25,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   levelLabel,
   missingLanguage,
-  offeringLevel,
   priceLabel,
   weeklyRuleLabel,
 } from "@/components/manage/offerings/offering-text";
@@ -321,7 +320,7 @@ function OfferingCard(props: {
     >
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs font-medium text-muted-foreground">
-          {levelLabel(offeringLevel(offering.level))}
+          {levelLabel(offering.level)}
         </span>
         <OfferingStatusPill status={offering.status} />
       </div>

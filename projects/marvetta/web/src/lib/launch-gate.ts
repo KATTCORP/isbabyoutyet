@@ -6,12 +6,18 @@
  * middleware (`src/start.ts`), before the router or any server function, so a
  * gated page never renders.
  *
+ * A studio its coach has made live (`studios.live`) is the exception: its
+ * public pages and its booking links' calendar files stay open to everyone
+ * (`studioAddressOf`), checked against Convex and failing closed.
+ *
  * It also keeps everything but the front page out of search results: every
  * other response gets `X-Robots-Tag: noindex`, gate or no gate.
  *
  * The gate hides the website. Convex's public queries and mutations stay
  * reachable on the deployment's own URL.
  */
+import { isReservedHandle } from "@marvetta/backend/src/handles";
+
 import { EARLY_ACCESS_COOKIE, verifyEarlyAccessToken } from "@/lib/early-access-token";
 import type { EarlyAccessSecrets } from "@/lib/early-access-token";
 import { m } from "@/paraglide/messages";
@@ -64,6 +70,43 @@ export function isOpenWhileGated(pathname: string) {
   return OPEN_PATHS.has(pathname) || BUILD_ASSET.test(pathname);
 }
 
+/** A gated path that a live studio opens: one of its pages, or a booking's calendar file. */
+export type StudioAddress =
+  | { kind: "slug"; slug: string }
+  | { kind: "bookingToken"; token: string };
+
+const SLUG = /^[a-z0-9-]{3,30}$/;
+
+function decodedSegment(segment: string | undefined) {
+  try {
+    return segment === undefined ? "" : decodeURIComponent(segment);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The studio a path belongs to: `/{slug}` and everything under it (schedule,
+ * offerings, booking, booking links), or `/api/bookings/{token}/calendar`.
+ * `null` for anything else, reserved top-level names included.
+ *
+ * @internal exported for tests
+ */
+export function studioAddressOf(pathname: string): StudioAddress | null {
+  const segments = pathname.split("/").slice(1);
+  if (segments[0] === "api") {
+    const token = decodedSegment(segments[2]);
+    const isCalendar =
+      segments.length === 4 && segments[1] === "bookings" && segments[3] === "calendar";
+    return isCalendar && token !== "" ? { kind: "bookingToken", token } : null;
+  }
+  const slug = decodedSegment(segments[0]).toLowerCase();
+  if (!SLUG.test(slug) || isReservedHandle(slug)) {
+    return null;
+  }
+  return { kind: "slug", slug };
+}
+
 /** Open files that look the same to everyone, so shared caches may keep them. */
 function isOpenFile(pathname: string) {
   return isOpenWhileGated(pathname) && pathname !== "/" && pathname !== "/early-access";
@@ -94,6 +137,8 @@ export function readCookie(header: string | null, name: string) {
 
 export type LaunchGate = {
   enabled: boolean;
+  /** Whether the studio at an address is live; must answer `false` when unsure. */
+  isLiveStudio: (address: StudioAddress) => Promise<boolean>;
   /** Milliseconds since the epoch; a seam for tests. */
   now: () => number;
   secrets: EarlyAccessSecrets | null;
@@ -173,6 +218,12 @@ function gateHeaders(opts: { enabled: boolean; pathname: string }) {
   return headers;
 }
 
+/** Whether `pathname` belongs to a live studio. Any failure keeps it shut. */
+async function isLiveStudioPath(pathname: string, gate: LaunchGate) {
+  const address = studioAddressOf(pathname);
+  return address !== null && (await gate.isLiveStudio(address).catch(() => false));
+}
+
 /** What the app needs to know about the gate, passed on as request context. */
 export type LaunchState = {
   /** The gate is up: only `/` and `/early-access` are open to everyone. */
@@ -197,7 +248,12 @@ export async function applyLaunchGate<TResult extends { response: Response }>(
     gated: opts.gate.enabled,
     unlocked: await hasEarlyAccess(request, opts.gate),
   };
-  if (launch.gated && !launch.unlocked && !isOpenWhileGated(pathname)) {
+  if (
+    launch.gated &&
+    !launch.unlocked &&
+    !isOpenWhileGated(pathname) &&
+    !(await isLiveStudioPath(pathname, opts.gate))
+  ) {
     return gatedNotFound();
   }
   const result = await opts.next(launch);

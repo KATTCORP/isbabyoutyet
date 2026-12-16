@@ -105,7 +105,7 @@ describe("the demo studio", () => {
 
     const schedule = await t.query(api.publicStudio.schedule, {
       now: clock.now,
-      studioId: demo!.studio._id,
+      slug: demo!.studio.slug,
       weeks: 2,
     });
     const sessions = schedule!.days.flatMap((day) => day.sessions);
@@ -322,7 +322,7 @@ describe("the showcase studios", () => {
     expect(week.some((day) => day.rows.length > 1)).toBe(true);
     const publicWeek = await t.query(api.publicStudio.schedule, {
       now: NOW_MS,
-      studioId,
+      slug: "kraftmuaythai",
       weeks: 2,
     });
     expect(publicWeek!.days.some((day) => day.sessions.length > 1)).toBe(true);

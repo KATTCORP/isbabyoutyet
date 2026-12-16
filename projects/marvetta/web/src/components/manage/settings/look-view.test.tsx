@@ -6,7 +6,7 @@ import { LookView } from "@/components/manage/settings/look-view";
 import type { SettingsInput } from "@/components/manage/settings/settings-ui";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
-import { settingsFixture, studioDoc } from "@/test/studioFixtures";
+import { settingsFixture } from "@/test/studioFixtures";
 
 /** What the preview card shows: its accent and theme keys. */
 type PreviewKeys = { accent: string | null; theme: string | null };
@@ -46,14 +46,4 @@ test("picking a style and a colour previews them live, then saves them", async (
     name: "Kraft Muay Thai",
     theme: "editorial",
   });
-});
-
-test("an unknown stored style or colour starts from the defaults", async () => {
-  const onSave = vi.fn<(settings: SettingsInput) => Promise<void>>();
-  const studio = studioDoc({ accent: "neon", theme: "retro" });
-  using _view = await renderWithRouter(
-    <LookView onSave={onSave} settings={settingsFixture({ studio })} />,
-  );
-
-  expect(preview()).toEqual({ accent: "clay", theme: "classic" });
 });

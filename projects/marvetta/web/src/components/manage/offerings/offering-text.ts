@@ -5,7 +5,6 @@
  */
 import type { Doc } from "@marvetta/backend/convex/_generated/dataModel";
 import type { LocalizedText, OfferingKind } from "@marvetta/backend/convex/validators";
-import { OFFERING_LEVELS } from "@marvetta/backend/src/studioOptions";
 import type { OfferingLevel } from "@marvetta/backend/src/studioOptions";
 
 import { formatMoney } from "@/lib/format";
@@ -17,11 +16,6 @@ const OFFERING_KINDS = ["class", "course", "pt"] as const;
 /** Whether a URL segment names a kind of offering. */
 export function isOfferingKind(value: string): value is OfferingKind {
   return OFFERING_KINDS.some((kind) => kind === value);
-}
-
-/** The API types `level` as a string; anything unknown reads as all levels. */
-export function offeringLevel(value: string): OfferingLevel {
-  return OFFERING_LEVELS.find((level) => level === value) ?? "allLevels";
 }
 
 const levelLabels = {

@@ -9,15 +9,18 @@ For now [marvetta.com](https://marvetta.com) is a coming-soon page with a
 waitlist, behind a **launch gate**: every other page answers 404 unless the
 browser has early access (see below). Coaches sign up with an invite code, sign in,
 create their studio and run it from the manage app at `/studio` (schedule,
-rosters, offerings, clients, settings). The backend already has the booking domain
-(studios, offerings, sessions, bookings, waiting lists, refunds; see
-[the backend README](backend/README.md)); the public studio site and the
-marketing site are being built on it. Payments come
+rosters, offerings, clients, settings). Each studio's public site lives at
+`marvetta.com/{slug}` (try [`/kraftmuaythai`](http://localhost:3003/kraftmuaythai)
+or the demo at [`/norrsken-studio`](http://localhost:3003/norrsken-studio)):
+its schedule, offerings and booking, in the coach's theme; see
+[the web README](web/README.md#studio-site). The booking domain (studios,
+offerings, sessions, bookings, waiting lists, refunds) is in
+[the backend](backend/README.md); the marketing site is next. Payments come
 later: until then clients pay at the studio.
 
 | Path | Package | Role |
 | --- | --- | --- |
-| [`web/`](web/README.md) | `@marvetta/web` | TanStack Start app: coming-soon page and waitlist, launch gate, `/early-access`, auth pages, the coach's manage app at `/studio`, Vercel deploy |
+| [`web/`](web/README.md) | `@marvetta/web` | TanStack Start app: coming-soon page and waitlist, launch gate, `/early-access`, auth pages, the coach's manage app at `/studio`, each studio's public site at `/{slug}`, Vercel deploy |
 | [`backend/`](backend/README.md) | `@marvetta/backend` | Convex: Better Auth, invite-only coach sign-up, profiles, studios and bookings, the waitlist |
 
 Run `pnpm dev-marvetta` from the repo root to start both: the web app at
@@ -48,6 +51,13 @@ never renders.
   `/favicon.svg` and Vite's `/assets/*` (Vercel serves static files before
   the app anyway). `/` needs nothing else: the waitlist form posts to `/`,
   and the language switch only sets a cookie.
+- **Live studios:** a studio its coach has made live (Settings → Booking →
+  Early access, `studios.live`) is open to everyone while gated: `/{slug}`
+  and everything under it, and its booking links' calendar files
+  (`/api/bookings/{token}/calendar`). The gate asks Convex
+  (`liveStudios.bySlug` / `byBookingToken`), remembers each answer for 30
+  seconds per server instance, and keeps the page shut if the lookup fails
+  or takes over 3 seconds. Live studios' pages are still `noindex`.
 - **Early access:** [`/early-access`](https://marvetta.com/early-access) is
   unlisted. Entering the coach invite code (`COACH_INVITE_CODE`, compared in
   constant time) sets an httpOnly, Secure, SameSite=Lax cookie for 90 days.

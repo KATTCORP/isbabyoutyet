@@ -10,23 +10,31 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as HandleRouteRouteImport } from './routes/$handle/route'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as EarlyAccessRouteImport } from './routes/early-access'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as HandleIndexRouteImport } from './routes/$handle/index'
+import { Route as HandleOfferingIdRouteRouteImport } from './routes/$handle/$offeringId/route'
+import { Route as HandleScheduleRouteImport } from './routes/$handle/schedule'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
+import { Route as HandleOfferingIdBookRouteImport } from './routes/$handle/$offeringId/book'
+import { Route as HandleBookingTokenRouteRouteImport } from './routes/$handle/booking/$token/route'
 import { Route as AuthStudioIndexRouteImport } from './routes/_auth/studio/index'
 import { Route as AuthStudioStudioIdRouteRouteImport } from './routes/_auth/studio/$studioId/route'
 import { Route as AuthStudioNewRouteImport } from './routes/_auth/studio/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as HandleBookingTokenCancelRouteImport } from './routes/$handle/booking/$token/cancel'
 import { Route as AuthStudioStudioIdOverviewRouteImport } from './routes/_auth/studio/$studioId/_overview'
 import { Route as AuthStudioStudioIdClientsRouteRouteImport } from './routes/_auth/studio/$studioId/clients/route'
 import { Route as AuthStudioStudioIdOfferingsRouteRouteImport } from './routes/_auth/studio/$studioId/offerings/route'
 import { Route as AuthStudioStudioIdScheduleRouteRouteImport } from './routes/_auth/studio/$studioId/schedule/route'
 import { Route as AuthStudioStudioIdSettingsRouteRouteImport } from './routes/_auth/studio/$studioId/settings/route'
+import { Route as ApiBookingsTokenCalendarRouteImport } from './routes/api/bookings/$token/calendar'
 import { Route as AuthStudioStudioIdOverviewIndexRouteImport } from './routes/_auth/studio/$studioId/_overview/index'
 import { Route as AuthStudioStudioIdOverviewWelcomeRouteImport } from './routes/_auth/studio/$studioId/_overview/welcome'
 import { Route as AuthStudioStudioIdClientsIndexRouteImport } from './routes/_auth/studio/$studioId/clients/index'
@@ -50,6 +58,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HandleRouteRoute = HandleRouteRouteImport.update({
+  id: '/$handle',
+  path: '/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/_auth',
   getParentRoute: () => rootRouteImport,
@@ -68,6 +81,21 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
+} as any)
+const HandleIndexRoute = HandleIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => HandleRouteRoute,
+} as any)
+const HandleOfferingIdRouteRoute = HandleOfferingIdRouteRouteImport.update({
+  id: '/$offeringId',
+  path: '/$offeringId',
+  getParentRoute: () => HandleRouteRoute,
+} as any)
+const HandleScheduleRoute = HandleScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => HandleRouteRoute,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/auth/forgot-password',
@@ -89,6 +117,16 @@ const AuthSignupRoute = AuthSignupRouteImport.update({
   path: '/auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HandleOfferingIdBookRoute = HandleOfferingIdBookRouteImport.update({
+  id: '/book',
+  path: '/book',
+  getParentRoute: () => HandleOfferingIdRouteRoute,
+} as any)
+const HandleBookingTokenRouteRoute = HandleBookingTokenRouteRouteImport.update({
+  id: '/booking/$token',
+  path: '/booking/$token',
+  getParentRoute: () => HandleRouteRoute,
+} as any)
 const AuthStudioIndexRoute = AuthStudioIndexRouteImport.update({
   id: '/studio/',
   path: '/studio/',
@@ -109,6 +147,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HandleBookingTokenCancelRoute =
+  HandleBookingTokenCancelRouteImport.update({
+    id: '/cancel',
+    path: '/cancel',
+    getParentRoute: () => HandleBookingTokenRouteRoute,
+  } as any)
 const AuthStudioStudioIdOverviewRoute =
   AuthStudioStudioIdOverviewRouteImport.update({
     id: '/_overview',
@@ -137,6 +181,12 @@ const AuthStudioStudioIdSettingsRouteRoute =
     id: '/settings',
     path: '/settings',
     getParentRoute: () => AuthStudioStudioIdRouteRoute,
+  } as any)
+const ApiBookingsTokenCalendarRoute =
+  ApiBookingsTokenCalendarRouteImport.update({
+    id: '/api/bookings/$token/calendar',
+    path: '/api/bookings/$token/calendar',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const AuthStudioStudioIdOverviewIndexRoute =
   AuthStudioStudioIdOverviewIndexRouteImport.update({
@@ -243,14 +293,20 @@ const AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$handle': typeof HandleRouteRouteWithChildren
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$handle/$offeringId': typeof HandleOfferingIdRouteRouteWithChildren
+  '/$handle/schedule': typeof HandleScheduleRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/$handle/': typeof HandleIndexRoute
+  '/$handle/booking/$token': typeof HandleBookingTokenRouteRouteWithChildren
   '/studio/$studioId': typeof AuthStudioStudioIdRouteRouteWithChildren
+  '/$handle/$offeringId/book': typeof HandleOfferingIdBookRoute
   '/studio/new': typeof AuthStudioNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/studio/': typeof AuthStudioIndexRoute
@@ -258,6 +314,8 @@ export interface FileRoutesByFullPath {
   '/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
   '/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
   '/studio/$studioId/settings': typeof AuthStudioStudioIdSettingsRouteRouteWithChildren
+  '/$handle/booking/$token/cancel': typeof HandleBookingTokenCancelRoute
+  '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
   '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
   '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
@@ -281,14 +339,21 @@ export interface FileRoutesByTo {
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$handle/$offeringId': typeof HandleOfferingIdRouteRouteWithChildren
+  '/$handle/schedule': typeof HandleScheduleRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/$handle': typeof HandleIndexRoute
+  '/$handle/booking/$token': typeof HandleBookingTokenRouteRouteWithChildren
   '/studio/$studioId': typeof AuthStudioStudioIdOverviewIndexRoute
+  '/$handle/$offeringId/book': typeof HandleOfferingIdBookRoute
   '/studio/new': typeof AuthStudioNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/studio': typeof AuthStudioIndexRoute
+  '/$handle/booking/$token/cancel': typeof HandleBookingTokenCancelRoute
+  '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
   '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
   '/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
@@ -308,15 +373,21 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$handle': typeof HandleRouteRouteWithChildren
   '/_auth': typeof AuthRouteRouteWithChildren
   '/early-access': typeof EarlyAccessRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$handle/$offeringId': typeof HandleOfferingIdRouteRouteWithChildren
+  '/$handle/schedule': typeof HandleScheduleRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/$handle/': typeof HandleIndexRoute
+  '/$handle/booking/$token': typeof HandleBookingTokenRouteRouteWithChildren
   '/_auth/studio/$studioId': typeof AuthStudioStudioIdRouteRouteWithChildren
+  '/$handle/$offeringId/book': typeof HandleOfferingIdBookRoute
   '/_auth/studio/new': typeof AuthStudioNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_auth/studio/': typeof AuthStudioIndexRoute
@@ -324,7 +395,9 @@ export interface FileRoutesById {
   '/_auth/studio/$studioId/offerings': typeof AuthStudioStudioIdOfferingsRouteRouteWithChildren
   '/_auth/studio/$studioId/schedule': typeof AuthStudioStudioIdScheduleRouteRouteWithChildren
   '/_auth/studio/$studioId/settings': typeof AuthStudioStudioIdSettingsRouteRouteWithChildren
+  '/$handle/booking/$token/cancel': typeof HandleBookingTokenCancelRoute
   '/_auth/studio/$studioId/_overview': typeof AuthStudioStudioIdOverviewRouteWithChildren
+  '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/_auth/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
   '/_auth/studio/$studioId/_overview/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
   '/_auth/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
@@ -347,14 +420,20 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$handle'
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/$handle/$offeringId'
+    | '/$handle/schedule'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/$handle/'
+    | '/$handle/booking/$token'
     | '/studio/$studioId'
+    | '/$handle/$offeringId/book'
     | '/studio/new'
     | '/api/auth/$'
     | '/studio/'
@@ -362,6 +441,8 @@ export interface FileRouteTypes {
     | '/studio/$studioId/offerings'
     | '/studio/$studioId/schedule'
     | '/studio/$studioId/settings'
+    | '/$handle/booking/$token/cancel'
+    | '/api/bookings/$token/calendar'
     | '/studio/$studioId/schedule/$sessionId'
     | '/studio/$studioId/welcome'
     | '/studio/$studioId/clients/$customerId'
@@ -385,14 +466,21 @@ export interface FileRouteTypes {
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/$handle/$offeringId'
+    | '/$handle/schedule'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/$handle'
+    | '/$handle/booking/$token'
     | '/studio/$studioId'
+    | '/$handle/$offeringId/book'
     | '/studio/new'
     | '/api/auth/$'
     | '/studio'
+    | '/$handle/booking/$token/cancel'
+    | '/api/bookings/$token/calendar'
     | '/studio/$studioId/welcome'
     | '/studio/$studioId/clients/$customerId'
     | '/studio/$studioId/offerings/$offeringId'
@@ -411,15 +499,21 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$handle'
     | '/_auth'
     | '/early-access'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/$handle/$offeringId'
+    | '/$handle/schedule'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/$handle/'
+    | '/$handle/booking/$token'
     | '/_auth/studio/$studioId'
+    | '/$handle/$offeringId/book'
     | '/_auth/studio/new'
     | '/api/auth/$'
     | '/_auth/studio/'
@@ -427,7 +521,9 @@ export interface FileRouteTypes {
     | '/_auth/studio/$studioId/offerings'
     | '/_auth/studio/$studioId/schedule'
     | '/_auth/studio/$studioId/settings'
+    | '/$handle/booking/$token/cancel'
     | '/_auth/studio/$studioId/_overview'
+    | '/api/bookings/$token/calendar'
     | '/_auth/studio/$studioId/schedule/$sessionId'
     | '/_auth/studio/$studioId/_overview/welcome'
     | '/_auth/studio/$studioId/clients/$customerId'
@@ -449,6 +545,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  HandleRouteRoute: typeof HandleRouteRouteWithChildren
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   EarlyAccessRoute: typeof EarlyAccessRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -458,6 +555,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSignupRoute: typeof AuthSignupRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiBookingsTokenCalendarRoute: typeof ApiBookingsTokenCalendarRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -467,6 +565,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$handle': {
+      id: '/$handle'
+      path: '/$handle'
+      fullPath: '/$handle'
+      preLoaderRoute: typeof HandleRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth': {
@@ -497,6 +602,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$handle/': {
+      id: '/$handle/'
+      path: '/'
+      fullPath: '/$handle/'
+      preLoaderRoute: typeof HandleIndexRouteImport
+      parentRoute: typeof HandleRouteRoute
+    }
+    '/$handle/$offeringId': {
+      id: '/$handle/$offeringId'
+      path: '/$offeringId'
+      fullPath: '/$handle/$offeringId'
+      preLoaderRoute: typeof HandleOfferingIdRouteRouteImport
+      parentRoute: typeof HandleRouteRoute
+    }
+    '/$handle/schedule': {
+      id: '/$handle/schedule'
+      path: '/schedule'
+      fullPath: '/$handle/schedule'
+      preLoaderRoute: typeof HandleScheduleRouteImport
+      parentRoute: typeof HandleRouteRoute
+    }
     '/auth/forgot-password': {
       id: '/auth/forgot-password'
       path: '/auth/forgot-password'
@@ -525,6 +651,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$handle/$offeringId/book': {
+      id: '/$handle/$offeringId/book'
+      path: '/book'
+      fullPath: '/$handle/$offeringId/book'
+      preLoaderRoute: typeof HandleOfferingIdBookRouteImport
+      parentRoute: typeof HandleOfferingIdRouteRoute
+    }
+    '/$handle/booking/$token': {
+      id: '/$handle/booking/$token'
+      path: '/booking/$token'
+      fullPath: '/$handle/booking/$token'
+      preLoaderRoute: typeof HandleBookingTokenRouteRouteImport
+      parentRoute: typeof HandleRouteRoute
+    }
     '/_auth/studio/': {
       id: '/_auth/studio/'
       path: '/studio'
@@ -552,6 +692,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/$handle/booking/$token/cancel': {
+      id: '/$handle/booking/$token/cancel'
+      path: '/cancel'
+      fullPath: '/$handle/booking/$token/cancel'
+      preLoaderRoute: typeof HandleBookingTokenCancelRouteImport
+      parentRoute: typeof HandleBookingTokenRouteRoute
     }
     '/_auth/studio/$studioId/_overview': {
       id: '/_auth/studio/$studioId/_overview'
@@ -587,6 +734,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/studio/$studioId/settings'
       preLoaderRoute: typeof AuthStudioStudioIdSettingsRouteRouteImport
       parentRoute: typeof AuthStudioStudioIdRouteRoute
+    }
+    '/api/bookings/$token/calendar': {
+      id: '/api/bookings/$token/calendar'
+      path: '/api/bookings/$token/calendar'
+      fullPath: '/api/bookings/$token/calendar'
+      preLoaderRoute: typeof ApiBookingsTokenCalendarRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_auth/studio/$studioId/_overview/': {
       id: '/_auth/studio/$studioId/_overview/'
@@ -709,6 +863,51 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface HandleOfferingIdRouteRouteChildren {
+  HandleOfferingIdBookRoute: typeof HandleOfferingIdBookRoute
+}
+
+const HandleOfferingIdRouteRouteChildren: HandleOfferingIdRouteRouteChildren = {
+  HandleOfferingIdBookRoute: HandleOfferingIdBookRoute,
+}
+
+const HandleOfferingIdRouteRouteWithChildren =
+  HandleOfferingIdRouteRoute._addFileChildren(
+    HandleOfferingIdRouteRouteChildren,
+  )
+
+interface HandleBookingTokenRouteRouteChildren {
+  HandleBookingTokenCancelRoute: typeof HandleBookingTokenCancelRoute
+}
+
+const HandleBookingTokenRouteRouteChildren: HandleBookingTokenRouteRouteChildren =
+  {
+    HandleBookingTokenCancelRoute: HandleBookingTokenCancelRoute,
+  }
+
+const HandleBookingTokenRouteRouteWithChildren =
+  HandleBookingTokenRouteRoute._addFileChildren(
+    HandleBookingTokenRouteRouteChildren,
+  )
+
+interface HandleRouteRouteChildren {
+  HandleOfferingIdRouteRoute: typeof HandleOfferingIdRouteRouteWithChildren
+  HandleScheduleRoute: typeof HandleScheduleRoute
+  HandleIndexRoute: typeof HandleIndexRoute
+  HandleBookingTokenRouteRoute: typeof HandleBookingTokenRouteRouteWithChildren
+}
+
+const HandleRouteRouteChildren: HandleRouteRouteChildren = {
+  HandleOfferingIdRouteRoute: HandleOfferingIdRouteRouteWithChildren,
+  HandleScheduleRoute: HandleScheduleRoute,
+  HandleIndexRoute: HandleIndexRoute,
+  HandleBookingTokenRouteRoute: HandleBookingTokenRouteRouteWithChildren,
+}
+
+const HandleRouteRouteWithChildren = HandleRouteRoute._addFileChildren(
+  HandleRouteRouteChildren,
+)
 
 interface AuthStudioStudioIdClientsRouteRouteChildren {
   AuthStudioStudioIdClientsCustomerIdRoute: typeof AuthStudioStudioIdClientsCustomerIdRoute
@@ -873,6 +1072,7 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  HandleRouteRoute: HandleRouteRouteWithChildren,
   AuthRouteRoute: AuthRouteRouteWithChildren,
   EarlyAccessRoute: EarlyAccessRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
@@ -882,6 +1082,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignupRoute: AuthSignupRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBookingsTokenCalendarRoute: ApiBookingsTokenCalendarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

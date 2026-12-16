@@ -5,9 +5,13 @@
  */
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v } from "convex/values";
+import type { PropertyValidators } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import type { DatabaseReader } from "./_generated/server";
 import schema from "./schema";
 import { getOwn, studioError, studioMutation, studioQuery } from "./studioAccess";
 import { localizedTextValidator, offeringKindValidator } from "./validators";
+import type { LocalizedText } from "./validators";
 
 const customerDocValidator = schema.doc("customers");
 
@@ -34,6 +38,27 @@ export const list = studioQuery({
 });
 
 const MAX_HISTORY = 100;
+
+/**
+ * Offering titles by id, read once each, for orders and queue places that
+ * may name an offering the booking history doesn't reach.
+ */
+function offeringTitles(db: DatabaseReader) {
+  const titles = new Map<Id<"offerings">, Promise<LocalizedText>>();
+  return (offeringId: Id<"offerings">) => {
+    let title = titles.get(offeringId);
+    if (!title) {
+      title = db.get("offerings", offeringId).then((offering) => offering!.title);
+      titles.set(offeringId, title);
+    }
+    return title;
+  };
+}
+
+/** A row's fields plus its offering's title. */
+function withOfferingTitle<Fields extends PropertyValidators>(fields: Fields) {
+  return v.object({ ...fields, offeringTitle: localizedTextValidator });
+}
 
 /** One client: their record, booking history (newest first), orders and queue places. */
 export const get = studioQuery({
@@ -65,19 +90,32 @@ export const get = studioQuery({
         },
       });
     }
-    const orders = await ctx.db
+    const titleOf = offeringTitles(ctx.db);
+    const orderRows = await ctx.db
       .query("orders")
       .withIndex("by_studioId_and_customerId", (q) =>
         q.eq("studioId", ctx.studio._id).eq("customerId", customer._id),
       )
       .order("desc")
       .take(MAX_HISTORY);
-    const waitlist = await ctx.db
+    const waitlistRows = await ctx.db
       .query("waitlistEntries")
       .withIndex("by_studioId_and_customerId", (q) =>
         q.eq("studioId", ctx.studio._id).eq("customerId", customer._id),
       )
       .take(MAX_HISTORY);
+    const orders = await Promise.all(
+      orderRows.map(async (order) => ({
+        ...order,
+        offeringTitle: await titleOf(order.offeringId),
+      })),
+    );
+    const waitlist = await Promise.all(
+      waitlistRows.map(async (entry) => ({
+        ...entry,
+        offeringTitle: await titleOf(entry.offeringId),
+      })),
+    );
     return { customer, history, orders, waitlist };
   },
   returns: v.object({
@@ -99,8 +137,9 @@ export const get = studioQuery({
         }),
       }),
     ),
-    orders: v.array(schema.doc("orders")),
-    waitlist: v.array(schema.doc("waitlistEntries")),
+    /** Each with its offering's title, so the panel never shows an unnamed order. */
+    orders: v.array(withOfferingTitle(schema.doc("orders").fields)),
+    waitlist: v.array(withOfferingTitle(schema.doc("waitlistEntries").fields)),
   }),
 });
 

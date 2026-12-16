@@ -208,9 +208,9 @@ checked by index lookup in the mutation that writes.
 
 - `publicStudio.page({ slug })`: `{ kind: "studio", studio, page, offerings }`, `{ kind: "redirect", handle }` or null.
 - `publicStudio.demo()`: the marketing site's demo studio page (booking state `demo`).
-- `publicStudio.schedule({ studioId, now, weeks })`: the next 1–6 weeks of published sessions, grouped by local date, with spots left, `open` / `full` / `cancelled` / `started` and whether the queue is open.
-- `publicStudio.offering({ offeringId, now })`: an offering with its sessions (all of a course's), and for a course whether it can still be booked.
-- `publicStudio.session({ sessionId, now })`: one session with its offering and studio.
+- `publicStudio.schedule({ slug, now, weeks })`: the next 1–6 weeks of published sessions, grouped by local date, with spots left, `open` / `full` / `cancelled` / `started` and whether the queue is open. It takes the page's slug, so a page loads it beside `page`; a slug that redirects or is unknown gets null.
+- `publicStudio.offering({ offeringId, now })`: an offering with its sessions (all of a course's), and for a course whether it can still be booked. Ids come straight from the URL: anything that isn't a published offering's id is null.
+- `publicStudio.session({ sessionId, now })`: one session with its offering and studio (null for an id that isn't one).
 - `booking.bookSession({ sessionId, customer })` / `booking.bookCourse({ offeringId, customer })`: book with name, email, locale and marketing consent; returns the booking view (below).
 - `booking.joinWaitlist({ offeringId, sessionId | null, customer })`: queue for a full session or course; returns the place.
 - `booking.byToken({ token, now })` / `booking.cancel({ token })`: the booking link: view, and cancel inside the window with a full refund.
@@ -227,7 +227,7 @@ until when the client may cancel: what the confirmation screen and the
 - `offerings.list({ now })`, `offerings.get({ offeringId, now })`, `offerings.create({ kind, offering })` (a draft), `offerings.update({ offeringId, offering })`, `offerings.publish({ offeringId })`, `offerings.withdraw({ offeringId, status: "draft" | "archived" })`, `offerings.addSessions({ offeringId, sessions })` (course and PT dates on the studio's clock), `offerings.removeSession({ sessionId })` (unbooked only).
 - `schedule.range({ from, to })` (≤ 35 days, grouped by date), `schedule.past({ now, paginationOpts })`, `schedule.session({ sessionId })` (roster with customers, payment state and the queue).
 - `roster.setAttendance`, `roster.cancelBooking({ bookingId, refund })`, `roster.cancelOrder({ orderId, refund })` (what is left of a course), `roster.cancelSession({ sessionId, reason })` (everyone refunded, `icsSequence` bumped), `roster.promoteFromWaitlist({ entryId })`, `roster.markOrderPaid({ orderId })`. A refund is `{ kind: "full" }`, `{ kind: "partial", amountOre }` or `{ kind: "none" }`.
-- `clients.list({ order: "name" | "newest", paginationOpts })`, `clients.get({ customerId })`, `clients.updateNotes({ customerId, notes })`.
+- `clients.list({ order: "name" | "newest", paginationOpts })`, `clients.get({ customerId })` (orders and queue places carry their offering's title), `clients.updateNotes({ customerId, notes })`.
 - `dashboard.stats({ now })`: revenue this and last month, bookings this week, attendance and fill over the past 8 weeks, today's sessions, new clients this month, in the studio's zone.
 
 **Internal**: `sessionGeneration.expandAll` (the cron, every 6 hours) and

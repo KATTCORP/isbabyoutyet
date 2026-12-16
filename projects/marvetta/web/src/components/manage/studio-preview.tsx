@@ -1,19 +1,18 @@
-import { cn } from "cn";
+import type { AccentKey, ThemeKey } from "@marvetta/backend/src/studioOptions";
 
 import { m } from "@/paraglide/messages";
 
 /**
- * A miniature of the studio's public page in its theme and accent: the
- * name as the page sets it, the tagline, and a session card with the
- * booking button. Used on the overview and live in the look picker.
+ * A miniature of the studio's public page, drawn with the page's own theme
+ * classes and variables (`studio-site.css`): the hero band in the theme's
+ * colours and display type, and a session card with its booking button.
+ * Used on the overview, during onboarding and live in the look picker.
  */
 export function StudioPreviewCard(props: {
-  /** An `ACCENT_KEYS` key (the API types it as a string). */
-  accent: string;
+  accent: AccentKey;
   name: string;
   tagline: string;
-  /** A `THEME_KEYS` key. */
-  theme: string;
+  theme: ThemeKey;
 }) {
   return (
     <div
@@ -23,31 +22,18 @@ export function StudioPreviewCard(props: {
       data-studio-theme={props.theme}
       role="img"
     >
-      <div className="relative flex flex-col gap-1.5 px-5 pt-6 pb-5">
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-1.5 bg-(--studio-accent) transition-colors duration-300"
-        />
-        <span className="text-[0.62rem] font-semibold tracking-[0.18em] text-(--preview-muted) uppercase">
-          {m.preview_eyebrow()}
-        </span>
-        <span className="preview-heading text-[1.45rem] leading-tight">{props.name}</span>
-        {props.tagline ? (
-          <span className="text-sm text-(--preview-muted)">{props.tagline}</span>
-        ) : null}
+      <div className="flex flex-col gap-1.5 bg-site-hero px-5 pt-5 pb-5 text-site-hero-ink transition-colors duration-300">
+        <span className="site-label text-[0.6rem] opacity-70">{m.preview_eyebrow()}</span>
+        <span className="site-display text-[1.6rem]">{props.name}</span>
+        {props.tagline ? <span className="text-sm opacity-75">{props.tagline}</span> : null}
       </div>
-      <div className="px-5 pb-5">
-        <div
-          className={cn(
-            "flex items-center justify-between gap-3 border border-current/10 px-3.5 py-2.5",
-            "rounded-(--preview-radius)",
-          )}
-        >
+      <div className="bg-site-bg p-4">
+        <div className="site-card flex items-center justify-between gap-3 px-3.5 py-3 [--site-shadow:none]">
           <span className="flex flex-col">
             <span className="text-[0.8rem] font-semibold">{m.preview_session_title()}</span>
-            <span className="text-[0.7rem] text-(--preview-muted)">{m.preview_session_time()}</span>
+            <span className="text-[0.7rem] text-site-muted">{m.preview_session_time()}</span>
           </span>
-          <span className="rounded-(--preview-radius) bg-(--studio-accent) px-3 py-1.5 text-[0.72rem] font-semibold text-(--studio-accent-contrast) transition-colors duration-300">
+          <span className="site-button min-h-0 px-3 py-1.5 text-[0.72rem] [box-shadow:none]">
             {m.preview_book()}
           </span>
         </div>

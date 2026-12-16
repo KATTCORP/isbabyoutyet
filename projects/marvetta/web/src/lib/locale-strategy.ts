@@ -12,7 +12,8 @@ let registered = false;
 
 const localeCookiePattern = new RegExp(`(?:^|;\\s*)${cookieName}=([^;]*)`);
 
-function readLocaleCookie(cookieHeader: string | null | undefined) {
+/** The raw `PARAGLIDE_LOCALE` value in a `Cookie` header (or `document.cookie`), if any. */
+export function readLocaleCookie(cookieHeader: string | null | undefined) {
   const match = cookieHeader?.match(localeCookiePattern);
   return match?.[1] === undefined ? undefined : decodeURIComponent(match[1]);
 }

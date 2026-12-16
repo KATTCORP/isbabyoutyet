@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   createRootRouteWithContext,
+  useMatch,
 } from "@tanstack/react-router";
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { ThemeProvider } from "next-themes";
@@ -31,6 +32,11 @@ export type RouterContext = {
   /** The browser's live client (`ConvexReactClient`), as the auth flows use it. */
   convexClient: AuthConvexClient;
   locale: Locale;
+  /**
+   * The language the visitor picked themselves (the language cookie), or
+   * null: read when called, so a loader sees a choice made a moment ago.
+   */
+  localeChoice: () => Locale | null;
   queryClient: AppQueryClient;
 };
 
@@ -45,11 +51,13 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,
   head: (ctx) => {
     const locale = ctx.match.context.locale;
+    // Studio pages name their own canonical address and Open Graph URL.
+    const studioPage = ctx.matches.some((match) => match.routeId.startsWith("/$handle"));
     return {
       links: [
         { href: appCss, rel: "stylesheet" },
         { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
-        { href: siteUrl, rel: "canonical" },
+        ...(studioPage ? [] : [{ href: siteUrl, rel: "canonical" }]),
       ],
       meta: [
         { charSet: "utf8" },
@@ -82,17 +90,28 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootComponent() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const appLocale = Route.useRouteContext({ select: (context) => context.locale });
   const launch = Route.useLoaderData({ select: (data) => data.launch });
+  // On a studio page the document takes the studio's language, theme and
+  // accent, so dialogs portalled into <body> are themed too.
+  const studio = useMatch({
+    from: "/$handle",
+    select: (match) => match.loaderData,
+    shouldThrow: false,
+  });
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <TooltipProvider>
-        <html lang={locale} {...launchAttributes(launch)}>
+        <html lang={studio?.locale ?? appLocale} {...launchAttributes(launch)}>
           <head>
             <HeadContent />
           </head>
-          <body className="min-h-dvh antialiased">
+          <body
+            className="min-h-dvh antialiased"
+            data-accent={studio?.look.accent}
+            data-studio-theme={studio?.look.theme}
+          >
             <Outlet />
             <Toaster />
             <Scripts />

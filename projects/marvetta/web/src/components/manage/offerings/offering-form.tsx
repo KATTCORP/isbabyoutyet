@@ -26,7 +26,6 @@ import {
   currencySymbol,
   inputToOre,
   levelLabel,
-  offeringLevel,
   oreToInput,
   weekdayName,
 } from "@/components/manage/offerings/offering-text";
@@ -77,7 +76,7 @@ export function offeringFormDefaults(opts: {
     capacity: String(offering.capacity),
     description: { ...offering.description },
     durationMinutes: String(offering.durationMinutes),
-    level: offeringLevel(offering.level),
+    level: offering.level,
     price: oreToInput(offering.priceOre),
     startLocal: offering.weekly?.startLocal ?? "18:00",
     summary: { ...offering.summary },
