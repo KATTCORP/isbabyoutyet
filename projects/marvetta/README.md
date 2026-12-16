@@ -85,6 +85,17 @@ noindex`, and every other page has `<meta name="robots" content="noindex">`.
 `robots.txt` allows crawling everywhere, so crawlers can see the noindex, and
 the sitemap lists only `/`.
 
+## Live preview
+
+**https://marvetta-git-preview-marvetta-alex-katts-projects.vercel.app**
+always runs what is on `main`, without the launch gate and with the test
+accounts below: the place to look at everything. The
+[`marvetta-live-preview`](../../.github/workflows/marvetta-live-preview.yml)
+workflow resets the `preview/marvetta` branch to `main` plus one empty commit
+on every push to `main`, and Vercel deploys it. A draft PR from that branch
+holds the links; never merge it. Run the workflow by hand
+(`gh workflow run marvetta-live-preview`) to redeploy without a new commit.
+
 ## Test accounts
 
 Local backends and Vercel previews have these coaches, never production. The
