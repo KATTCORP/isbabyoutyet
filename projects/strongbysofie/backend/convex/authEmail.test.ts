@@ -7,8 +7,11 @@ import {
   PRODUCTION_FROM_NAME,
   createLogEmailSender,
   defaultEmailLog,
+  PREVIEW_TEST_INBOX,
+  deliveredMessage,
   resolveEmailIdentity,
   resolveEmailSender,
+  type EmailMessage,
   type EmailSenderEnv,
 } from "./emailSender";
 
@@ -40,6 +43,77 @@ test("production identity uses EMAIL_FROM", () => {
     name: PRODUCTION_FROM_NAME,
     subjectPrefix: "",
   });
+});
+
+const MESSAGE: EmailMessage = {
+  from: { address: PRODUCTION_FROM, name: "Strong by Sofie" },
+  html: "<p>Hej!</p>",
+  subject: "Din bokning",
+  text: "Hej!",
+  to: "anna@example.com",
+};
+
+/** What a sender resolved for an environment did with a message. */
+type Sent = {
+  /** The JSON bodies Resend was asked to send. */
+  bodies: Array<{ html: string; subject: string; text: string; to: Array<string> }>;
+  log: ReturnType<typeof vi.fn<(message: string, details: EmailMessage) => void>>;
+};
+
+async function sentThroughResend(
+  message: EmailMessage,
+  vercelEnv: EmailSenderEnv["VERCEL_ENV"],
+): Promise<Sent> {
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
+  const log = vi.fn<(message: string, details: EmailMessage) => void>();
+  const sender = resolveEmailSender({
+    env: configuredEnv({ VERCEL_ENV: vercelEnv }),
+    fetchImpl: fetchMock,
+    log,
+  });
+  await sender.send(message);
+  const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+  return { bodies, log };
+}
+
+test("only production delivers to the recipient", async () => {
+  const { bodies, log } = await sentThroughResend(MESSAGE, "production");
+
+  expect(bodies).toEqual([
+    expect.objectContaining({ subject: "Din bokning", to: ["anna@example.com"] }),
+  ]);
+  expect(log).not.toHaveBeenCalled();
+});
+
+test.each(["anna@example.com", "sofie@example.com", "test@example.com", "stranger@gmail.com"])(
+  "a preview delivers a message for %s to the test inbox, and says who it was for",
+  async (to) => {
+    const { bodies } = await sentThroughResend({ ...MESSAGE, to }, "preview");
+
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      subject: `Din bokning [To: ${to}]`,
+      to: [PREVIEW_TEST_INBOX],
+    });
+    expect(bodies[0]?.text).toBe(`To: ${to}\n\nHej!`);
+    expect(bodies[0]?.html).toContain(`<p>To: ${to}</p>`);
+    expect(JSON.stringify(bodies[0]?.to)).not.toContain(to);
+  },
+);
+
+test("a local backend logs the message and sends nothing", async () => {
+  const { bodies, log } = await sentThroughResend(MESSAGE, undefined);
+
+  expect(bodies).toEqual([]);
+  expect(log).toHaveBeenCalledExactlyOnceWith("email.skipped_local_delivery", MESSAGE);
+});
+
+test("what a preview adds to the HTML can't break out of it", () => {
+  const delivered = deliveredMessage({ ...MESSAGE, to: "<b>&@example.com" }, "preview");
+
+  expect(delivered.html).toContain("<p>To: &lt;b&gt;&amp;@example.com</p>");
+  expect(deliveredMessage(MESSAGE, "production")).toBe(MESSAGE);
+  expect(deliveredMessage(MESSAGE, undefined)).toBe(MESSAGE);
 });
 
 test("local backends resolve to the log sender", () => {
@@ -101,7 +175,9 @@ test("preview sends with prefixed subject and that environment's EMAIL_FROM", as
 
   expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
     from: "Strong by Sofie (Preview) <preview@strongbysofie.se>",
-    subject: "[Preview] Återställ ditt lösenord till Strong by Sofie",
+    subject: "[Preview] Återställ ditt lösenord till Strong by Sofie [To: sofie@example.com]",
+    // A password reset on a preview goes to the test inbox like everything else.
+    to: [PREVIEW_TEST_INBOX],
   });
 });
 

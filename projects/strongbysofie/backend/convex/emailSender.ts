@@ -110,9 +110,45 @@ export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
 }
 
 /**
- * Local Convex backends always log. Production and preview send through
- * Resend when `RESEND_API_KEY` is present; otherwise the sender throws a
- * clear setup error when `send` is called.
+ * Where previews deliver every message: Resend's test inbox, which accepts
+ * and discards. The message still shows in Resend's log, nothing reaches a
+ * stranger, and nothing bounces off the sending domain.
+ */
+export const PREVIEW_TEST_INBOX = "delivered@resend.dev";
+
+/**
+ * The message as it actually goes out. **Only production delivers to the
+ * recipient.** On a preview it goes to {@link PREVIEW_TEST_INBOX} instead,
+ * whoever it was for (a participant, an admin, a password reset), and says
+ * who that was in its subject and first line, so a tester can tell.
+ */
+export function deliveredMessage(
+  message: EmailMessage,
+  vercelEnv: EmailSenderEnv["VERCEL_ENV"],
+): EmailMessage {
+  if (vercelEnv !== "preview") {
+    return message;
+  }
+  const intended = `To: ${message.to}`;
+  return {
+    ...message,
+    html: `<p>${escapeForHtml(intended)}</p>\n${message.html}`,
+    subject: `${message.subject} [${intended}]`,
+    text: `${intended}\n\n${message.text}`,
+    to: PREVIEW_TEST_INBOX,
+  };
+}
+
+function escapeForHtml(text: string) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+/**
+ * Who sends, by where the backend runs. Local backends always log and send
+ * nothing. Production and previews send through Resend when
+ * `RESEND_API_KEY` is present (otherwise the sender throws a clear setup
+ * error when `send` is called), each message as {@link deliveredMessage}
+ * makes it: to the recipient on production, to the test inbox on a preview.
  */
 export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender {
   const vercelEnv = opts.env.VERCEL_ENV;
@@ -132,10 +168,13 @@ export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender
     };
   }
 
-  return createResendEmailSender({
-    apiKey,
-    fetchImpl: opts.fetchImpl,
-  });
+  const resend = createResendEmailSender({ apiKey, fetchImpl: opts.fetchImpl });
+  return {
+    kind: "resend",
+    async send(message) {
+      await resend.send(deliveredMessage(message, vercelEnv));
+    },
+  };
 }
 
 const HTTP_URL_IN_TEXT = /https?:\/\/[^\s<>"']+/g;
