@@ -6,6 +6,7 @@ import { HomeView } from "@/components/home/home-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
 import { siteOrigin } from "@/lib/site-url";
+import { useLocale } from "@/lib/use-locale";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -24,9 +25,9 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   // Live in the browser: a course Sofie opens, or a day that fills up, shows
-  // without a reload. The context locale re-renders the page on an in-place
+  // without a reload. `useLocale` re-renders the page on an in-place
   // language switch, even when the URL is unchanged.
   const courses = usePublicCourses(Route.useLoaderData().courses);
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   return <HomeView courses={courses} locale={locale} />;
 }

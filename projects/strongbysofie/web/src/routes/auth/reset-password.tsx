@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ResetPasswordView } from "@/components/auth/reset-password-view";
 import { resetPasswordThenGo } from "@/lib/auth-client";
 import { noIndexMeta } from "@/lib/robots";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/auth/reset-password")({
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/auth/reset-password")({
 
 function ResetPasswordPage() {
   // Re-render on an in-place language switch.
-  Route.useRouteContext({ select: (context) => context.locale });
+  useLocale();
   const router = useRouter();
   const search = Route.useSearch();
   const token = search.error === undefined ? search.token : undefined;

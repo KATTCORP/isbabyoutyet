@@ -10,6 +10,7 @@ import { TEXT_LINK } from "@/components/admin/admin-ui";
 import type { BookingActions } from "@/components/admin/booking-actions";
 import { CourseBookingsView } from "@/components/admin/course-bookings-view";
 import { downloadTextFile } from "@/lib/download-file";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/courses/$courseId_/bookings")({
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/admin/courses/$courseId_/bookings")({
 });
 
 function CourseBookingsPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const loaded = Route.useLoaderData();
   const [courseThenable] = useQuery(convexQuery(api.courses.get), loaded.course);
   const [bookingsThenable] = useQuery(convexQuery(api.bookings.listForCourse), loaded.bookings);

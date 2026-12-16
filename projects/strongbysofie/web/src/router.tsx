@@ -12,7 +12,6 @@ import { registerAcceptLanguageStrategy } from "@/lib/locale-strategy";
 import { makeQueryClient } from "@/lib/query-client";
 import { getAuth, requestConvex, requestHasSessionCookie } from "@/lib/request-convex";
 import { routeTree } from "./routeTree.gen";
-import { baseLocale } from "./paraglide/runtime";
 import type { RouterContext } from "./routes/__root";
 
 registerAcceptLanguageStrategy();
@@ -62,7 +61,6 @@ export function getRouter() {
 
   const context: RouterContext = {
     convexClient,
-    locale: baseLocale,
     queryClient,
   };
 

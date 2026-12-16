@@ -5,6 +5,7 @@ import { BookingStatusView } from "@/components/booking/booking-status-view";
 import noirCss from "@/components/designs/noir/noir.css?url";
 import { bookingByTokenQuery, useBookingByToken } from "@/lib/bookings";
 import { noIndexHeaders, noIndexMeta } from "@/lib/robots";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/booking/$token")({
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/booking/$token")({
 });
 
 function BookingStatusPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   // Live in the browser: marked paid or cancelled by Sofie, it shows here by itself.
   const booking = useBookingByToken(Route.useLoaderData().booking);
 

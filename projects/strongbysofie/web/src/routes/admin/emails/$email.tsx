@@ -16,7 +16,9 @@ import {
   sendTestEmail,
 } from "@/lib/email-previews";
 import { siteOrigin } from "@/lib/site-url";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/admin/emails/$email")({
   // Case, language, width and view live in the address, so a preview can be
@@ -36,7 +38,7 @@ export const Route = createFileRoute("/admin/emails/$email")({
       throw notFound();
     }
     const rendered = await renderPreview(
-      { email, lang: opts.deps.lang ?? opts.context.locale, variant: opts.deps.variant ?? "" },
+      { email, lang: opts.deps.lang ?? getLocale(), variant: opts.deps.variant ?? "" },
       siteOrigin(),
     );
     return { rendered };
@@ -50,7 +52,7 @@ export const Route = createFileRoute("/admin/emails/$email")({
 });
 
 function EmailPreviewPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const params = Route.useParams();
   const query = Route.useSearch();
   const rendered = Route.useLoaderData({ select: (data) => data.rendered });

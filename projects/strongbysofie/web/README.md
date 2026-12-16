@@ -54,7 +54,15 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 - **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
   (any `en-*` → `en`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
   `sv`. The header button flips language without a reload
-  (`setLocaleInPlace`). Server HTML is cached on Vercel's CDN per locale
+  (`setLocaleInPlace`).
+- **Formatting in the page's language:** a route reads the locale it formats
+  dates, prices, weekdays and counts with (and sends with a booking) from
+  `useLocale()` ([`src/lib/use-locale.ts`](src/lib/use-locale.ts)) and
+  passes it down as a prop. It reads Paraglide's `getLocale()`, the source
+  `m.*` copy reads, and `setLocaleInPlace` re-renders it. Don't put the
+  locale in route context: that is a snapshot, taken from the server render
+  on hydration (a CDN-cached page may have been rendered in another
+  language), so the copy switched while dates and prices stayed behind. Server HTML is cached on Vercel's CDN per locale
   (`src/lib/cdn-cache.ts`, `src/lib/locale-cache-key.ts`, from Sous Vide
   Guide).
 - **Build env:** `vite build` calls `parseBuildEnv`
@@ -246,6 +254,7 @@ admin's edit shows without a reload.
 ```tsx
 import { load, swr } from "@raf-query/react";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
+import { useLocale } from "@/lib/use-locale";
 
 export const Route = createFileRoute("/")({
   loader: async (opts) => {
@@ -258,7 +267,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Page() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const courses = usePublicCourses(Route.useLoaderData().courses);
   return <HomeView courses={courses} locale={locale} />;
 }

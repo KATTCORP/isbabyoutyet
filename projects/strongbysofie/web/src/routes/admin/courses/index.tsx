@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { AdminCourseListView } from "@/components/admin/course-list-view";
 import { COURSE_FILTERS, publishCourses } from "@/lib/admin-courses";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/courses/")({
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/admin/courses/")({
 });
 
 function AdminCoursesPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const loaded = Route.useLoaderData();
   const search = Route.useSearch();
   const [coursesThenable] = useQuery(convexQuery(api.courses.listAll), loaded.courses);

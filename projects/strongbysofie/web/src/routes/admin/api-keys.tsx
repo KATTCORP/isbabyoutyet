@@ -8,6 +8,7 @@ import { use } from "react";
 import { ApiKeysView } from "@/components/admin/api-keys-view";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { siteOrigin } from "@/lib/site-url";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/api-keys")({
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/admin/api-keys")({
 });
 
 function ApiKeysPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const handles = Route.useLoaderData();
   const [keysThenable] = useQuery(convexQuery(api.mcpTokens.list), handles.keys);
   const [callsThenable] = useQuery(convexQuery(api.mcpTokens.recentCalls), handles.calls);

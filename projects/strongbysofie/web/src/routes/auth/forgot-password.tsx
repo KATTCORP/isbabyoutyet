@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ForgotPasswordView } from "@/components/auth/forgot-password-view";
 import { requestPasswordResetThenGo } from "@/lib/auth-client";
 import { noIndexMeta } from "@/lib/robots";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/auth/forgot-password")({
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/auth/forgot-password")({
 
 function ForgotPasswordPage() {
   // Re-render on an in-place language switch.
-  Route.useRouteContext({ select: (context) => context.locale });
+  useLocale();
   const navigate = Route.useNavigate();
   const sent = Route.useSearch({ select: (search) => search.sent === "1" });
 
