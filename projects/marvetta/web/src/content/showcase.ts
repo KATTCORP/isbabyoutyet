@@ -99,12 +99,12 @@ export const KRAFT_STUDIO: PublicStudio = {
   contact: KRAFT_STUDIO_DOC.contact,
   currency: "SEK",
   defaultLocale: "sv",
+  demo: false,
   handle: "kraftmuaythai",
   languages: ["sv", "en-GB"],
   location: kraftLocation,
   name: "Kraft Muay Thai",
   placeholderId: "c-k7m2qp",
-  showcase: false,
   slug: "kraftmuaythai",
   tagline: KRAFT_STUDIO_DOC.tagline,
   theme: "fightnight",
@@ -565,22 +565,22 @@ export const KRAFT_COURSE_BOOKING: BookingView = {
 
 // ------------------------------------------------------- the demo studio
 
-/** The public demo studio, as its page shows it (booking switched off). */
+/** The public demo studio, as its page shows it. */
 export const DEMO_PUBLIC_STUDIO: PublicStudio = {
   _id: showcaseId<"studios">("showcase-norrsken"),
   about: DEMO_STUDIO.about,
   accent: DEMO_STUDIO.accent,
-  booking: "demo",
+  booking: "open",
   cancellationWindowHours: DEMO_STUDIO.cancellationWindowHours,
   contact: DEMO_STUDIO.contact,
   currency: DEMO_STUDIO.currency,
   defaultLocale: DEMO_STUDIO.defaultLocale,
+  demo: true,
   handle: DEMO_STUDIO_HANDLE,
   languages: [...DEMO_STUDIO.languages],
   location: DEMO_STUDIO.location,
   name: DEMO_STUDIO.name,
   placeholderId: "c-n0rrsk",
-  showcase: true,
   slug: DEMO_STUDIO_HANDLE,
   tagline: DEMO_STUDIO.tagline,
   theme: DEMO_STUDIO.theme,

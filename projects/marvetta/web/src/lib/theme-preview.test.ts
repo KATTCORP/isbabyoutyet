@@ -39,14 +39,14 @@ describe("themePreviewSearchSchema", () => {
 describe("studioLook", () => {
   const studio = {
     accent: "clay",
-    showcase: true,
+    demo: true,
     theme: "fightnight",
   } as const satisfies StudioLook & {
-    showcase: boolean;
+    demo: boolean;
   };
   const none: LookOverride = { accent: null, theme: null };
 
-  test("a showcase studio wears what the link asks for, key by key", () => {
+  test("a demo studio wears what the link asks for, key by key", () => {
     expect(studioLook({ override: { accent: "teal", theme: "riso" }, studio })).toStrictEqual({
       accent: "teal",
       theme: "riso",
@@ -69,7 +69,7 @@ describe("studioLook", () => {
     expect(
       studioLook({
         override: { accent: "teal", theme: "riso" },
-        studio: { ...studio, showcase: false },
+        studio: { ...studio, demo: false },
       }),
     ).toStrictEqual({ accent: "clay", theme: "fightnight" });
   });

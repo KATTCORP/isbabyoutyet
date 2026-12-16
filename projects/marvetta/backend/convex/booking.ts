@@ -3,7 +3,9 @@
  * course with their name and email, pays at the studio (`on_site`), and
  * gets a booking link (`orders.accessToken`) to see, add to their calendar,
  * or cancel inside the studio's window. Stripe Checkout replaces the
- * `on_site` order in a later milestone; the rest stays.
+ * `on_site` order in a later milestone; the rest stays. Payment and the
+ * client's emails go through `bookingEffectsFor` (`demoGuards.ts`), so a
+ * demo studio never charges or mails anyone.
  */
 import { wrapDatabaseWriter } from "convex-helpers/server/rowLevelSecurity";
 import { v } from "convex/values";
@@ -22,7 +24,9 @@ import {
   waitingEntries,
 } from "./bookingCore";
 import { addToWaitlist, bookSeats, cancelOrderWithRefund } from "./bookingFlows";
-import type { Payment } from "./bookingFlows";
+import { DEMO_BOOKINGS_PER_EMAIL, bookingEffectsFor, isDemoStudio } from "./demoGuards";
+import type { BookingEffects } from "./demoGuards";
+import { visitorRowsSince } from "./demoReset";
 import { supportedLocaleValidator } from "./i18n";
 import {
   publicOfferingValidator,
@@ -172,11 +176,8 @@ async function orderByToken(db: DatabaseReader, token: string): Promise<Doc<"ord
     .unique();
 }
 
-/** Refuses booking on the demo studio and on a paused one. */
+/** Refuses booking on a paused studio. */
 function requireBookingOpen(studio: Doc<"studios">): void {
-  if (studio.isDemo) {
-    throw studioError("DEMO_STUDIO", "This is a demo studio; booking is switched off.");
-  }
   if (studio.bookingState === "paused") {
     throw studioError("BOOKING_PAUSED", "Booking is paused for this studio.");
   }
@@ -185,6 +186,8 @@ function requireBookingOpen(studio: Doc<"studios">): void {
 type BookingTarget = {
   /** The studio's rows only, under the tenant row rules. */
   db: DatabaseWriter;
+  /** How to take payment and whom to tell: never for real at a demo studio. */
+  effects: BookingEffects;
   offering: Doc<"offerings">;
   studio: Doc<"studios">;
 };
@@ -201,7 +204,7 @@ async function bookingTarget(
   const studio = (await ctx.db.get("studios", offering.studioId))!;
   requireBookingOpen(studio);
   const db = wrapDatabaseWriter(ctx, ctx.db, tenantRules(studio._id), DENY_BY_DEFAULT);
-  return { db, offering, studio };
+  return { db, effects: bookingEffectsFor(studio), offering, studio };
 }
 
 async function hasSeat(
@@ -230,7 +233,33 @@ async function prepareCustomer(
   });
 }
 
-const onSite: Payment = { method: "on_site", paidAt: null };
+/**
+ * At a demo studio, one email gets {@link DEMO_BOOKINGS_PER_EMAIL} bookings
+ * between two resets, cancelled ones included.
+ */
+async function requireUnderDemoLimit(
+  ctx: MutationCtx,
+  opts: { customer: Doc<"customers">; target: BookingTarget },
+): Promise<void> {
+  if (!isDemoStudio(opts.target.studio)) {
+    return;
+  }
+  const since = await visitorRowsSince(ctx.db, opts.target.studio._id);
+  const orders = await opts.target.db
+    .query("orders")
+    .withIndex("by_studioId_and_customerId", (q) =>
+      q.eq("studioId", opts.target.studio._id).eq("customerId", opts.customer._id),
+    )
+    .order("desc")
+    .take(200);
+  const made = orders.filter((order) => order.createdAt > since).length;
+  if (made >= DEMO_BOOKINGS_PER_EMAIL) {
+    throw studioError(
+      "DEMO_LIMIT_REACHED",
+      `This demo takes ${DEMO_BOOKINGS_PER_EMAIL} bookings per email a day.`,
+    );
+  }
+}
 
 /**
  * Books one drop-in class or PT session, paid at the studio. Creates or
@@ -259,15 +288,17 @@ export const bookSession = mutation({
     if (await hasSeat(target.db, { customerId: customer._id, session: found })) {
       throw studioError("ALREADY_BOOKED", "You're already booked on this session.");
     }
+    await requireUnderDemoLimit(ctx, { customer, target });
     const booked = await bookSeats(target.db, {
       at: now,
       customerId: customer._id,
       offering: target.offering,
-      payment: onSite,
+      payment: target.effects.payment,
       sessions: [found],
       studio: target.studio,
     });
     await refreshCustomerTotals(target.db, customer);
+    await target.effects.notifyClient(ctx, { kind: "booked", orderId: booked.order._id });
     return await bookingView(target.db, { now, order: booked.order });
   },
   returns: bookingViewValidator,
@@ -300,15 +331,17 @@ export const bookCourse = mutation({
     if (await hasSeat(target.db, { customerId: customer._id, session: first })) {
       throw studioError("ALREADY_BOOKED", "You're already booked on this course.");
     }
+    await requireUnderDemoLimit(ctx, { customer, target });
     const booked = await bookSeats(target.db, {
       at: now,
       customerId: customer._id,
       offering: target.offering,
-      payment: onSite,
+      payment: target.effects.payment,
       sessions,
       studio: target.studio,
     });
     await refreshCustomerTotals(target.db, customer);
+    await target.effects.notifyClient(ctx, { kind: "booked", orderId: booked.order._id });
     return await bookingView(target.db, { now, order: booked.order });
   },
   returns: bookingViewValidator,
@@ -366,6 +399,7 @@ export const joinWaitlist = mutation({
       offering: target.offering,
       session,
     });
+    await target.effects.notifyClient(ctx, { entryId: entry._id, kind: "waitlisted" });
     return { entryId: entry._id, place: queue.length + 1 };
   },
   returns: v.object({
@@ -418,6 +452,7 @@ export const cancel = mutation({
       refund: { kind: "full" },
     });
     await refreshCustomerTotals(db, { _id: order.customerId, studioId: order.studioId });
+    await bookingEffectsFor(studio).notifyClient(ctx, { kind: "cancelled", orderId: order._id });
     const updated = (await db.get("orders", order._id))!;
     return await bookingView(db, { now, order: updated });
   },

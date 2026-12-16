@@ -132,7 +132,6 @@ export const create = coachMutation({
       feeBasisPoints: DEFAULT_FEE_BASIS_POINTS,
       handle: null,
       isDemo: false,
-      isShowcase: false,
       languages: args.languages,
       live: false,
       location: null,

@@ -194,12 +194,12 @@ test("opening a paused studio again, and a failure to, both say so", async () =>
     studioWorld({ mine: mineFixture([studio]), settings: settingsFixture({ studio }) }),
   );
   session.onMutation(api.studios.setBookingState, () => {
-    throw new ConvexError({ code: "DEMO_STUDIO", message: "demo" });
+    throw new ConvexError({ code: "DEMO_LIMIT_REACHED", message: "demo" });
   });
   await using _app = await renderApp({ initialEntry: settingsUrl("/booking"), session });
 
   fireEvent.click(screen.getByRole("button", { name: m.settings_booking_resume() }));
-  expect(await screen.findByText(m.error_demo_studio())).toBeTruthy();
+  expect(await screen.findByText(m.error_demo_limit())).toBeTruthy();
 
   session.onMutation(api.studios.setBookingState, () => null);
   // The button is busy until the failed attempt settles.

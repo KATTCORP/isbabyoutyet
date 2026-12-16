@@ -93,7 +93,9 @@ that signs in as the one you pick. They live in
 [`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts), and their
 studios in [`backend/src/seedStudios/`](backend/src/seedStudios/); keep this
 table in sync. Every password is `password`. Each studio wears the theme that
-suits it; a re-seed brings its theme and accent back to the seed's.
+suits it. Their studios are demo studios too (below): bookable by anyone,
+and reset to their seed every night and on every deploy, so changes Elin or
+Hannah make in the manage app last until then.
 
 | Coach | Email | Account | Studio state |
 | --- | --- | --- | --- |
@@ -106,16 +108,27 @@ suits it; a re-seed brings its theme and accent back to the seed's.
 **Norrsken Studio** at `/norrsken-studio` (Botanical Press theme, SEK, bilingual, Swedish first) is
 the public demo the marketing site links to (`publicStudio.demo`), and its product shots draw its seed
 content (`DEMO_STUDIO`) too. Unlike the test accounts it exists in
-**every** environment, production included: `configureVercel.ts` runs the
-idempotent `seed:seedDemoStudio` on each deploy, which creates it once and
-refreshes its copy. Nobody can sign in as its owner, booking shows a "this
-is a demo" state (`booking: "demo"`, and booking mutations refuse with
-`DEMO_STUDIO`), and its sessions show plausible spots left without any
-client data. The cron keeps its classes 12 weeks ahead and re-dates its
-course before it starts. Its handle is reserved for it. Like the test coaches' studios it is a
-showcase studio (`studios.isShowcase`): its page takes `?theme=` and
-`?accent=` and floats a **Try a theme** switcher, so visitors can see it in
-every look (see [the web README](web/README.md#themes)).
+**every** environment, production included: `configureVercel.ts` runs
+`seed:seedDemoStudio` on each deploy, which creates it once and resets it to
+its seed. Nobody can sign in as its owner, and its handle is reserved for it.
+
+Like the test coaches' studios it is a **demo studio** (`studios.isDemo`):
+
+- **Bookable for real.** Visitors book drop-ins, PT and courses, cancel,
+  queue for a full class (the next Saturday sweat is seeded full), open the
+  booking link and download the `.ics`. It has ~20 made-up `@example.com`
+  clients with six weeks of history, so the schedule looks lived in.
+- **Wiped every night.** At about 04:00 Stockholm time a cron deletes
+  visitors' bookings, orders, clients and queue places and re-seeds the
+  studio relative to the new day (`backend/convex/demoReset.ts`; see
+  [the backend README](backend/README.md#demo-studios)). A studio a visitor
+  used in the last hour waits for the next night.
+- **No email, no money.** Demo studios never send email and never take a
+  real payment; the booking step, the booking link and the page's banner say
+  so. One email gets five bookings a day there.
+- **Try any theme.** Its page takes `?theme=` and `?accent=` and floats a
+  **Try a theme** switcher, so visitors can see it in every look (see
+  [the web README](web/README.md#themes)).
 
 `@example.com` can never receive mail, so a password reset for a test coach
 is logged instead of sent: in the `pnpm dev` output locally, and in the
@@ -136,8 +149,8 @@ edge cases like long names or a fully booked class), with names, prices and
 times that look like a real Swedish coaching studio rather than "Test 1".
 Seed through the app's own functions where they exist, keep the seed
 idempotent (it runs on every preview deploy), and never run it on
-production; the one exception is the public demo studio, which has no
-client data. Add new test accounts to the table above.
+production; the one exception is the public demo studio, whose clients are
+made up (`@example.com`). Add new test accounts to the table above.
 
 ## Domain language
 

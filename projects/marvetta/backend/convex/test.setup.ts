@@ -9,6 +9,7 @@ import schema from "./schema";
 import { makeResource } from "./test.resource";
 import type { BookingCustomer } from "./validators";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
+import migrationsSchema from "../node_modules/@convex-dev/migrations/dist/component/schema.js";
 import { INVITE_CODE_FIELD } from "../src/coachInvite";
 import { createAuth } from "./auth";
 
@@ -57,12 +58,26 @@ const betterAuthModules = preloaded(
   ),
 );
 
+/** Module glob for the migrations component (`migrations.ts`). */
+const migrationsModules = preloaded(
+  import.meta.glob(
+    [
+      "../node_modules/@convex-dev/migrations/dist/component/**/*.{js,ts}",
+      "!../node_modules/@convex-dev/migrations/dist/component/**/*.test.ts",
+      "!../node_modules/@convex-dev/migrations/dist/component/**/*.d.ts",
+    ],
+    { eager: true },
+  ),
+);
+
 type TestConvex = ReturnType<typeof convexTest>;
 type ComponentSchema = Parameters<TestConvex["registerComponent"]>[1];
 
 export function registerComponents(t: TestConvex) {
   // SAFETY: Test fixture is a subset of the production type.
   t.registerComponent("betterAuth", betterAuthSchema as ComponentSchema, betterAuthModules);
+  // SAFETY: Test fixture is a subset of the production type.
+  t.registerComponent("migrations", migrationsSchema as ComponentSchema, migrationsModules);
 }
 
 /** The invite code `vitest.config.ts` gives the test deployment. */

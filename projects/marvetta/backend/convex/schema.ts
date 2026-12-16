@@ -9,6 +9,7 @@ import {
   cancelledByValidator,
   contactValidator,
   currencyValidator,
+  demoSeedKeyValidator,
   faqEntryValidator,
   highlightValidator,
   levelValidator,
@@ -78,15 +79,20 @@ export default defineSchema({
     feeBasisPoints: v.number(),
     /** The claimed name (`marvetta.com/{handle}`), or null until claimed. */
     handle: v.union(v.string(), v.null()),
-    /** The public demo studio: no owner login, booking disabled. */
+    /**
+     * A demo studio, seeded by us (the public demo, and on previews and
+     * locally the test coaches' studios): anyone can book it, the nightly
+     * reset (`demoReset.ts`) wipes visitors' bookings and re-seeds it, its
+     * page lets visitors try any theme, and it never sends email or takes a
+     * real payment (`demoGuards.ts`). Real studios are made with false, and
+     * the seeds refuse to touch them.
+     */
     isDemo: v.boolean(),
     /**
-     * A seeded demo or showcase studio (the demo, and the test coaches'
-     * studios on previews and locally): its page lets visitors try any
-     * theme and accent with `?theme=` / `?accent=`, saving nothing. Real
-     * studios are made with false; a row from before the field reads as
-     * false (`toPublicStudio`).
-     * @todo Optional until every row sets this key (seeds set true, new studios false).
+     * Retired: folded into `isDemo`, and nothing reads or writes it.
+     * `migrations:foldStudioIsShowcase` moves it into `isDemo` and removes it
+     * from every row.
+     * @todo Drop the field once that migration has finished on production.
      */
     isShowcase: v.optional(v.boolean()),
     /**
@@ -103,8 +109,17 @@ export default defineSchema({
     theme: themeValidator,
     timeZone: v.string(),
   })
-    .index("by_placeholderId", ["placeholderId"])
-    .index("by_isDemo", ["isDemo"]),
+    .index("by_placeholderId", ["placeholderId"]),
+
+  // Which seed a demo studio (`studios.isDemo`) is made from, and when the
+  // nightly reset (`demoReset.ts`) last seeded it: everything created after
+  // `seededAt` is a visitor's. One row per demo studio.
+  demoSeeds: defineTable({
+    /** When the last full seed ran (every seeded row is older); null while one runs. */
+    seed: demoSeedKeyValidator,
+    seededAt: v.union(v.number(), v.null()),
+    studioId: v.id("studios"),
+  }).index("by_studioId", ["studioId"]),
 
   // The studio page's rich content: one row per studio. The lists are short
   // and edited as a whole, so they live in the row.
@@ -228,7 +243,8 @@ export default defineSchema({
   })
     .index("by_accessToken", ["accessToken"])
     .index("by_studioId_and_customerId", ["studioId", "customerId"])
-    .index("by_studioId_and_paidAt", ["studioId", "paidAt"]),
+    .index("by_studioId_and_paidAt", ["studioId", "paidAt"])
+    .index("by_studioId_and_createdAt", ["studioId", "createdAt"]),
 
   // One seat in one session. A course order has one per session.
   bookings: defineTable({
@@ -268,5 +284,6 @@ export default defineSchema({
       "sessionId",
       "position",
     ])
-    .index("by_studioId_and_customerId", ["studioId", "customerId"]),
+    .index("by_studioId_and_customerId", ["studioId", "customerId"])
+    .index("by_studioId_and_createdAt", ["studioId", "createdAt"]),
 });

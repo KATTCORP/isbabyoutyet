@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { api, components, internal } from "./_generated/api";
 import { DEMO_STUDIO_HANDLE } from "../src/seedStudios/demoStudio";
 import { DEMO_COACHES } from "../src/seedCredentials";
-import { bookingCustomer, errorCode, frozenClock, setClock, setupBackend } from "./test.setup";
+import { bookingCustomer, frozenClock, setupBackend } from "./test.setup";
 import type { TestBackend } from "./test.setup";
 
 /** Tuesday 15 December 2026, 10:00 in Stockholm. */
@@ -75,28 +75,34 @@ async function seedShowcaseAt(iso: string): Promise<Showcase> {
 const showcase = await seedShowcaseAt(NOW);
 
 describe("the demo studio", () => {
-  test("is seeded once, publicly readable, and can't be booked", async () => {
+  test("is seeded once with made-up clients and history, and can be booked", async () => {
     using clock = frozenClock(NOW);
     const t = setupBackend();
 
     expect(await t.query(api.publicStudio.demo, {})).toBeNull();
-    expect(await t.mutation(internal.seed.seedDemoStudio, {})).toStrictEqual({
+    expect(await t.action(internal.seed.seedDemoStudio, {})).toStrictEqual({
       created: true,
       handle: DEMO_STUDIO_HANDLE,
+      reset: "reset",
     });
     const counts = await tableCounts(t);
-    expect(await t.mutation(internal.seed.seedDemoStudio, {})).toMatchObject({ created: false });
+    // A second deploy resets it to the same seed.
+    expect(await t.action(internal.seed.seedDemoStudio, {})).toMatchObject({
+      created: false,
+      reset: "reset",
+    });
     expect(await tableCounts(t)).toStrictEqual(counts);
-    expect(counts).toMatchObject({ bookings: 0, customers: 0, orders: 0, studios: 1 });
+    expect(counts).toMatchObject({ customers: 22, studios: 1, waitlistEntries: 2 });
+    expect(counts.bookings).toBeGreaterThan(100);
 
     const demo = await t.query(api.publicStudio.demo, {});
     expect(demo).toMatchObject({
       kind: "studio",
       studio: {
-        booking: "demo",
+        booking: "open",
         currency: "SEK",
+        demo: true,
         languages: ["sv", "en-GB"],
-        showcase: true,
         slug: DEMO_STUDIO_HANDLE,
       },
     });
@@ -106,6 +112,7 @@ describe("the demo studio", () => {
       "class",
       "class",
       "course",
+      "pt",
     ]);
     expect(demo?.page.testimonials.length).toBeGreaterThan(0);
 
@@ -116,50 +123,30 @@ describe("the demo studio", () => {
     });
     const sessions = schedule!.days.flatMap((day) => day.sessions);
     expect(sessions.length).toBeGreaterThan(6);
-    // Seats look taken although the demo has no clients.
     expect(sessions.some((session) => session.spotsLeft < session.capacity)).toBe(true);
-    expect(
-      await errorCode(
-        t.mutation(api.booking.bookSession, {
-          customer: bookingCustomer({}),
-          sessionId: sessions.find((session) => session.kind === "class")!._id,
-        }),
-      ),
-    ).toBe("DEMO_STUDIO");
-  });
-
-  test("its course moves forward as time passes, and its copy is refreshed", async () => {
-    using _clock = frozenClock(NOW);
-    const t = setupBackend();
-    await t.mutation(internal.seed.seedDemoStudio, {});
-    const demo = (await t.query(api.publicStudio.demo, {}))!;
-    const course = demo.offerings.find((offering) => offering.kind === "course")!;
-    await t.run(async (ctx) => {
-      await ctx.db.patch("studios", demo.studio._id, { isShowcase: undefined, name: "Edited" });
+    // The next Saturday sweat is full, with a queue to join.
+    const full = sessions.find((session) => session.availability === "full");
+    expect(full).toMatchObject({ waitlistCount: 2, waitlistOpen: true });
+    const open = sessions.find(
+      (session) => session.kind === "class" && session.availability === "open",
+    );
+    const booked = await t.mutation(api.booking.bookSession, {
+      customer: bookingCustomer({}),
+      sessionId: open!._id,
     });
-
-    const later = setClock(new Date(Date.parse(NOW) + 4 * WEEK).toISOString());
-    await t.mutation(internal.sessionGeneration.expandStudio, { studioId: demo.studio._id });
-    const moved = await t.query(api.publicStudio.offering, { now: later, offeringId: course._id });
-    expect(moved?.course?.availability).toBe("open");
-    expect(moved!.offering.course!.firstStartsAt).toBeGreaterThan(later + WEEK);
-
-    await t.mutation(internal.seed.seedDemoStudio, {});
-    expect((await t.query(api.publicStudio.demo, {}))?.studio).toMatchObject({
-      name: "Norrsken Studio",
-      showcase: true,
-    });
+    expect(booked.order).toMatchObject({ paymentMethod: "on_site", status: "pending" });
+    expect(booked.studio.demo).toBe(true);
   });
 
   test("never overwrites a real studio that holds its handle", async () => {
     using _clock = frozenClock(NOW);
     const t = setupBackend();
-    await t.mutation(internal.seed.seedDemoStudio, {});
+    await t.action(internal.seed.seedDemoStudio, {});
     await t.run(async (ctx) => {
       const studio = await ctx.db.query("studios").first();
       await ctx.db.patch("studios", studio!._id, { isDemo: false });
     });
-    await expect(t.mutation(internal.seed.seedDemoStudio, {})).rejects.toThrow(
+    await expect(t.action(internal.seed.seedDemoStudio, {})).rejects.toThrow(
       "Refusing to overwrite",
     );
     expect(await t.query(api.publicStudio.demo, {})).toBeNull();
@@ -175,7 +162,7 @@ describe("the showcase studios", () => {
     );
   });
 
-  test("are seeded once: a second run changes nothing", async () => {
+  test("are made once: a second run resets them to the same seed", async () => {
     const { first, t } = showcase;
     expect(first).toStrictEqual({ created: 2, total: 2 });
     const counts = await tableCounts(t);
@@ -211,7 +198,7 @@ describe("the showcase studios", () => {
     const page = await t.query(api.publicStudio.page, { slug: "kraftmuaythai" });
     expect(page).toMatchObject({
       kind: "studio",
-      studio: { contact: { instagram: "kraftmuaythai" }, showcase: true },
+      studio: { contact: { instagram: "kraftmuaythai" }, demo: true },
     });
     if (page?.kind !== "studio") {
       throw new Error("expected Kraft's page");
@@ -372,14 +359,14 @@ describe("the showcase studios", () => {
     expect(await asa.query(api.studios.mine, {})).toStrictEqual([]);
   });
 
-  test("each step skips what an earlier, interrupted run already did", async () => {
+  test("a coach's other studio is left alone, and a reset brings the seed's look back", async () => {
     using clock = frozenClock(NOW);
     const t = setupBackend();
     await createCoachUsers(t);
     const key = "hannahPricePilates";
     // Hannah already has another studio of her own; the seed adds hers beside it.
     const hannah = await coachIdentity(t, "hannah.price@example.com");
-    await hannah.mutation(api.studios.create, {
+    const side = await hannah.mutation(api.studios.create, {
       currency: "GBP",
       defaultLocale: "en-GB",
       languages: ["en-GB"],
@@ -388,45 +375,33 @@ describe("the showcase studios", () => {
     });
     const first = await t.mutation(internal.seed.seedShowcaseStudio, { key, now: clock.now });
     expect(first.created).toBe(true);
-    const bookings = (offeringKey: string) =>
-      t.mutation(internal.seed.seedShowcaseBookings, {
-        key,
-        now: clock.now,
-        offeringKey,
-        studioId: first.studioId,
-      });
-
-    expect(await bookings("mat")).toBe(true);
-    expect(await bookings("mat")).toBe(false);
-    expect(await bookings("lunch")).toBe(false);
-    // A studio seeded before a theme change gets the seed's look back.
+    // A studio seeded before the flag, restyled by its coach.
     await t.run(async (ctx) => {
       await ctx.db.patch("studios", first.studioId, {
         accent: "ink",
-        isShowcase: false,
+        isDemo: false,
+        isShowcase: true,
         theme: "stage",
       });
     });
     expect(
       await t.mutation(internal.seed.seedShowcaseStudio, { key, now: clock.now }),
-    ).toStrictEqual({
-      created: false,
-      studioId: first.studioId,
-    });
+    ).toStrictEqual({ created: false, studioId: first.studioId });
+    await t.action(internal.demoReset.resetStudio, { force: true, studioId: first.studioId });
     expect(
       await t.run(async (ctx) => {
         const studio = await ctx.db.get("studios", first.studioId);
-        return { accent: studio?.accent, showcase: studio?.isShowcase, theme: studio?.theme };
+        expect(studio).not.toHaveProperty("isShowcase");
+        return {
+          accent: studio?.accent,
+          demo: studio?.isDemo,
+          theme: studio?.theme,
+        };
       }),
-    ).toStrictEqual({ accent: "rose", showcase: true, theme: "sunrise" });
-    expect(
-      await t.mutation(internal.seed.seedShowcaseScenarios, {
-        key,
-        now: clock.now,
-        studioId: first.studioId,
-      }),
-    ).toBe(true);
+    ).toStrictEqual({ accent: "rose", demo: true, theme: "sunrise" });
     const customers = await t.run(async (ctx) => await ctx.db.query("customers").collect());
     expect(customers.some((customer) => customer.bookingCount > 0)).toBe(true);
+    const sideStudio = await t.run(async (ctx) => await ctx.db.get("studios", side.studioId));
+    expect(sideStudio).toMatchObject({ isDemo: false, name: "Hannah's side project" });
   });
 });

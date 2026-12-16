@@ -1,10 +1,12 @@
 /**
  * Turns a seed studio (`src/seedStudios/`) into rows, every date relative to
- * `now`. Three steps, each one transaction and each safe to re-run:
+ * `now`. A new studio starts with {@link createSeedStudio} (the studio, page,
+ * owner and handles); the rest is the nightly reset's (`demoReset.ts`),
+ * which wipes the studio and then runs, each step its own transaction:
  *
- * 1. {@link createSeedStudio}: the studio, page, owner, handles, offerings
- *    and sessions (weekly classes from `historyWeeks` ago to the horizon),
- *    and the customers.
+ * 1. {@link restoreSeedStudio} and {@link seedCatalogue}: settings, page and
+ *    handles back as seeded, then the offerings and sessions (weekly classes
+ *    from `historyWeeks` ago to the horizon) and the customers.
  * 2. {@link seedOfferingBookings}, per offering: past bookings (attended,
  *    no-shows, client cancellations inside and outside the window) and
  *    upcoming ones; skipped once the offering has any.
@@ -15,6 +17,7 @@
  * Bookings go through the same helpers as the app (`bookingCore.ts`,
  * `bookingFlows.ts`), so counters, orders and refunds stay consistent.
  */
+import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseWriter } from "./_generated/server";
 import { splitPrice } from "../src/bookingRules";
@@ -57,36 +60,63 @@ export function slotDate(opts: { now: number; slot: SeedSlot; timeZone: string }
   return addDays({ date: monday, days: opts.slot.week * 7 + opts.slot.weekday - 1 });
 }
 
-/** Inserts one seeded offering and its sessions. */
-export async function insertSeedOffering(
-  db: DatabaseWriter,
-  opts: { content: SeedOffering; historyWeeks: number; now: number; studio: Doc<"studios"> },
-): Promise<Doc<"offerings">> {
+/** The offering fields a seed entry sets, for a new offering or one being restored. */
+function seedOfferingFields(opts: {
+  content: SeedOffering;
+  studio: Doc<"studios">;
+  through: string;
+}): WithoutSystemFields<Doc<"offerings">> {
   const content = opts.content;
-  const studio = opts.studio;
-  const today = toLocalDate(opts.now, studio.timeZone);
   // Only a published class repeats; a draft has no sessions yet.
   const isLiveClass = content.weekly !== null && content.status === "published";
-  const through = addDays({ date: today, days: SCHEDULE_HORIZON_WEEKS * 7 });
-  const id = await db.insert("offerings", {
+  return {
     capacity: content.capacity,
-    createdAt: studio.createdAt,
+    createdAt: opts.studio.createdAt,
     description: content.description,
     durationMinutes: content.durationMinutes,
     kind: content.kind,
     level: content.level,
     priceOre: content.priceOre,
-    scheduledThrough: isLiveClass ? through : null,
+    scheduledThrough: isLiveClass ? opts.through : null,
     status: content.status,
-    studioId: studio._id,
+    studioId: opts.studio._id,
     summary: content.summary,
     tags: [...content.tags],
     title: content.title,
-    weekly: content.weekly && { ...content.weekly, timeZone: studio.timeZone },
-  });
+    weekly: content.weekly && { ...content.weekly, timeZone: opts.studio.timeZone },
+  };
+}
+
+/**
+ * Inserts one seeded offering and its sessions, or, given the offering a
+ * demo studio already has for it (`existing`), puts it back as seeded and
+ * gives it fresh sessions, so its id (and links to it) survive a reset.
+ */
+export async function insertSeedOffering(
+  db: DatabaseWriter,
+  opts: {
+    content: SeedOffering;
+    existing: Doc<"offerings"> | null;
+    historyWeeks: number;
+    now: number;
+    studio: Doc<"studios">;
+  },
+): Promise<Doc<"offerings">> {
+  const content = opts.content;
+  const studio = opts.studio;
+  const today = toLocalDate(opts.now, studio.timeZone);
+  const through = addDays({ date: today, days: SCHEDULE_HORIZON_WEEKS * 7 });
+  const fields = seedOfferingFields({ content, studio, through });
+  let id: Id<"offerings">;
+  if (opts.existing) {
+    id = opts.existing._id;
+    await db.replace("offerings", id, fields);
+  } else {
+    id = await db.insert("offerings", fields);
+  }
   const offering = (await db.get("offerings", id))!;
   const times: Array<{ localDate: string; startsAt: number }> = [];
-  if (content.weekly !== null && isLiveClass) {
+  if (content.weekly !== null && fields.scheduledThrough !== null) {
     const from = addDays({ date: startOfWeek(today), days: -opts.historyWeeks * 7 });
     const rule: WeeklyRule = {
       ...content.weekly,
@@ -117,76 +147,148 @@ export async function insertSeedOffering(
   return offering;
 }
 
-/**
- * Step 1: the studio with its page, owner, handles (old ones redirecting),
- * offerings, sessions and customers.
- */
-export async function createSeedStudio(
-  db: DatabaseWriter,
-  opts: { content: SeedStudio; isDemo: boolean; now: number; ownerUserId: string },
-): Promise<Doc<"studios">> {
-  const content = opts.content;
-  const random = seededRandom(`${content.name}:placeholder`);
-  const createdAt = opts.now - (content.historyWeeks + 4) * WEEK_MS;
-  const studioId = await db.insert("studios", {
+/** The studio settings a seed sets: everything the coach can change in Settings. */
+export function seedStudioSettings(content: SeedStudio) {
+  return {
     about: content.about,
     accent: content.accent,
     bookingState: content.bookingState,
     cancellationWindowHours: content.cancellationWindowHours,
     contact: content.contact,
-    createdAt,
     currency: content.currency,
     defaultLocale: content.defaultLocale,
     feeBasisPoints: content.feeBasisPoints,
     handle: content.handle,
-    isDemo: opts.isDemo,
-    isShowcase: true,
     languages: [...content.languages],
-    live: false,
     location: content.location,
     name: content.name,
-    placeholderId: await uniquePlaceholderId(db, random),
     tagline: content.tagline,
     theme: content.theme,
     timeZone: content.timeZone,
-  });
-  const studio = (await db.get("studios", studioId))!;
-  await db.insert("studioPages", {
+  } satisfies Partial<Doc<"studios">>;
+}
+
+/** The page content a seed sets. */
+function seedPageContent(content: SeedStudio) {
+  return {
     bio: content.page.bio,
     faq: [...content.page.faq],
     highlights: [...content.page.highlights],
-    studioId,
     testimonials: [...content.page.testimonials],
-    updatedAt: createdAt,
+  } satisfies Partial<Doc<"studioPages">>;
+}
+
+/** Every handle a seed gives its studio, oldest first, the current one last. */
+async function insertSeedHandles(
+  db: DatabaseWriter,
+  opts: { content: SeedStudio; studio: Doc<"studios"> },
+): Promise<void> {
+  const createdAt = opts.studio.createdAt;
+  for (const [index, handle] of opts.content.previousHandles.entries()) {
+    await db.insert("studioHandles", {
+      createdAt: createdAt + index * DAY_MS,
+      handle,
+      isCurrent: false,
+      studioId: opts.studio._id,
+    });
+  }
+  if (opts.content.handle !== null) {
+    await db.insert("studioHandles", {
+      createdAt: createdAt + opts.content.previousHandles.length * DAY_MS + WEEK_MS,
+      handle: opts.content.handle,
+      isCurrent: true,
+      studioId: opts.studio._id,
+    });
+  }
+}
+
+/**
+ * Step 1 of a new demo studio (`studios.isDemo`): the studio with its page,
+ * owner and handles (old ones redirecting). Its offerings, sessions and
+ * clients come from the reset (`demoReset.ts`), which every new demo
+ * studio gets straight away.
+ */
+export async function createSeedStudio(
+  db: DatabaseWriter,
+  opts: { content: SeedStudio; now: number; ownerUserId: string },
+): Promise<Doc<"studios">> {
+  const content = opts.content;
+  const random = seededRandom(`${content.name}:placeholder`);
+  const createdAt = opts.now - (content.historyWeeks + 4) * WEEK_MS;
+  const studioId = await db.insert("studios", {
+    ...seedStudioSettings(content),
+    createdAt,
+    isDemo: true,
+    live: false,
+    placeholderId: await uniquePlaceholderId(db, random),
   });
+  const studio = (await db.get("studios", studioId))!;
+  await db.insert("studioPages", { ...seedPageContent(content), studioId, updatedAt: createdAt });
   await db.insert("studioMembers", {
     createdAt,
     role: "owner",
     studioId,
     userId: opts.ownerUserId,
   });
-  for (const [index, handle] of content.previousHandles.entries()) {
-    await db.insert("studioHandles", {
-      createdAt: createdAt + index * DAY_MS,
-      handle,
-      isCurrent: false,
-      studioId,
-    });
+  await insertSeedHandles(db, { content, studio });
+  return studio;
+}
+
+/**
+ * Puts a demo studio's settings, page and handles back as seeded: whatever
+ * its coach (or a visitor trying things out) changed. The id, owner,
+ * placeholder id and `live` stay; booking stays as the reset left it until
+ * the reset finishes.
+ */
+export async function restoreSeedStudio(
+  db: DatabaseWriter,
+  opts: { content: SeedStudio; now: number; studio: Doc<"studios"> },
+): Promise<Doc<"studios">> {
+  const content = opts.content;
+  const { bookingState: _restoredLast, ...settings } = seedStudioSettings(content);
+  await db.patch("studios", opts.studio._id, { ...settings, isShowcase: undefined });
+  // Every studio is made with its page.
+  const page = (await db
+    .query("studioPages")
+    .withIndex("by_studioId", (q) => q.eq("studioId", opts.studio._id))
+    .unique())!;
+  await db.patch("studioPages", page._id, { ...seedPageContent(content), updatedAt: opts.now });
+  // A demo studio has a handful of handles at most.
+  const handles = await db
+    .query("studioHandles")
+    .withIndex("by_studioId", (q) => q.eq("studioId", opts.studio._id))
+    .take(50);
+  for (const handle of handles) {
+    await db.delete("studioHandles", handle._id);
   }
-  if (content.handle !== null) {
-    await db.insert("studioHandles", {
-      createdAt: createdAt + content.previousHandles.length * DAY_MS + WEEK_MS,
-      handle: content.handle,
-      isCurrent: true,
-      studioId,
-    });
-  }
+  const studio = (await db.get("studios", opts.studio._id))!;
+  await insertSeedHandles(db, { content, studio });
+  return studio;
+}
+
+/**
+ * Step 2: the offerings with their sessions (weekly classes from
+ * `historyWeeks` ago to the horizon), reusing the studio's offerings that
+ * match a seed entry by title, and the clients. Expects a studio with no
+ * sessions or clients: a new one, or one the reset has just wiped.
+ */
+export async function seedCatalogue(
+  db: DatabaseWriter,
+  opts: { content: SeedStudio; now: number; studio: Doc<"studios"> },
+): Promise<void> {
+  const content = opts.content;
+  const studioId = opts.studio._id;
+  const existing = await db
+    .query("offerings")
+    .withIndex("by_studioId_and_status", (q) => q.eq("studioId", studioId))
+    .take(200);
   for (const offering of content.offerings) {
     await insertSeedOffering(db, {
       content: offering,
+      existing: existing.find((candidate) => sameTitle(candidate.title, offering.title)) ?? null,
       historyWeeks: content.historyWeeks,
       now: opts.now,
-      studio,
+      studio: opts.studio,
     });
   }
   const customerRandom = seededRandom(`${content.name}:customers`);
@@ -207,7 +309,11 @@ export async function createSeedStudio(
       userId: null,
     });
   }
-  return studio;
+}
+
+/** Whether an offering still carries a seed entry's title (how seeds find their offerings). */
+export function sameTitle(a: SeedOffering["title"], b: SeedOffering["title"]): boolean {
+  return a.en === b.en && a.sv === b.sv;
 }
 
 type SeedClient = { doc: Doc<"customers">; seed: SeedCustomer };
@@ -417,8 +523,9 @@ async function seedCourse(
 }
 
 /**
- * Step 2 for one offering: its bookings. Returns false when the offering
- * already has bookings (an earlier run) or is a draft.
+ * Step 2 for one offering: its bookings, on sessions with none yet (the
+ * reset has just wiped them). Returns false for a draft, which has no
+ * sessions.
  */
 export async function seedOfferingBookings(
   db: DatabaseWriter,
@@ -435,9 +542,6 @@ export async function seedOfferingBookings(
       q.eq("studioId", opts.studio._id).eq("offeringId", offering._id),
     )
     .take(400);
-  if (sessions.some((session) => session.bookedCount > 0 || session.status === "cancelled")) {
-    return false;
-  }
   const context: SeedContext = {
     clients: await seedClients(db, { content: opts.content, studioId: opts.studio._id }),
     content: seed,
@@ -472,10 +576,7 @@ async function findSeedOffering(
     .query("offerings")
     .withIndex("by_studioId_and_status", (q) => q.eq("studioId", opts.studio._id))
     .take(200);
-  return offerings.find(
-    (offering) =>
-      offering.title.en === opts.content.title.en && offering.title.sv === opts.content.title.sv,
-  )!;
+  return offerings.find((offering) => sameTitle(offering.title, opts.content.title))!;
 }
 
 type ScenarioContext = {
@@ -666,19 +767,12 @@ async function seedFullWithQueue(
 
 /**
  * Step 3: the moments that make the history look lived in, then every
- * customer's totals. Returns false when an earlier run already did it.
+ * customer's totals, on a studio the reset has just wiped.
  */
 export async function seedScenarios(
   db: DatabaseWriter,
   opts: { content: SeedStudio; now: number; studio: Doc<"studios"> },
-): Promise<boolean> {
-  const existingQueue = await db
-    .query("waitlistEntries")
-    .withIndex("by_studioId_and_customerId", (q) => q.eq("studioId", opts.studio._id))
-    .first();
-  if (existingQueue) {
-    return false;
-  }
+): Promise<void> {
   const context: ScenarioContext = {
     clients: await seedClients(db, { content: opts.content, studioId: opts.studio._id }),
     content: opts.content,
@@ -717,5 +811,4 @@ export async function seedScenarios(
   for (const client of context.clients) {
     await refreshCustomerTotals(db, client.doc);
   }
-  return true;
 }

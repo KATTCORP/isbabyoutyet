@@ -21,7 +21,7 @@ const messages = {
   BOOKING_PAUSED: m.error_booking_paused,
   CANCELLATION_WINDOW_PASSED: m.error_cancellation_window_passed,
   COURSE_STARTED: m.error_course_started,
-  DEMO_STUDIO: m.error_demo_studio,
+  DEMO_LIMIT_REACHED: m.error_demo_limit,
   FORBIDDEN: m.error_forbidden,
   HANDLE_INVALID: m.error_handle_invalid,
   HANDLE_TAKEN: m.error_handle_taken,

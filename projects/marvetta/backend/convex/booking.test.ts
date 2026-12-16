@@ -210,7 +210,7 @@ describe("booking a session", () => {
     expect(clients.page[1]?.marketingConsentAt).not.toBeNull();
   });
 
-  test("refuses drafts, courses, started, cancelled, paused and the demo", async () => {
+  test("refuses drafts, courses, started, cancelled, and paused", async () => {
     using _clock = frozenClock(MONDAY);
     const t = setupBackend();
     const studio = await smallStudio(t);
@@ -268,12 +268,6 @@ describe("booking a session", () => {
       await errorCode(book(t, { email: "a@example.com", sessionId: studio.classSessions[0]!._id })),
     ).toBe("NOT_BOOKABLE");
 
-    await t.run(async (ctx) => {
-      await ctx.db.patch("studios", studio.studioId, { isDemo: true });
-    });
-    expect(
-      await errorCode(book(t, { email: "a@example.com", sessionId: studio.classSessions[2]!._id })),
-    ).toBe("DEMO_STUDIO");
     const missing = studio.classSessions[3]!._id;
     await t.run(async (ctx) => {
       await ctx.db.delete("sessions", missing);

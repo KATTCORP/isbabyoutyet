@@ -13,6 +13,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CopyIcon,
+  InfoIcon,
   MapPinIcon,
   PartyPopperIcon,
 } from "lucide-react";
@@ -103,6 +104,16 @@ export function BookingLinkView(props: {
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         {m.site_booking_more({ studio: studio.name }, { locale })}
       </Link>
+
+      {studio.demo ? (
+        <p
+          className="mt-6 flex items-start gap-2 rounded-[var(--site-radius-sm)] bg-site-accent-soft px-4 py-3 text-sm"
+          role="note"
+        >
+          <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-site-accent-ink" />
+          {m.site_booking_demo_note({}, { locale })}
+        </p>
+      ) : null}
 
       <header className="site-card site-ticket site-rise mt-8 overflow-hidden">
         <div className="relative flex flex-col gap-4 p-6 sm:p-8">

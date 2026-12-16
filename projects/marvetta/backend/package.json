@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
+    "@convex-dev/migrations": "catalog:",
     "@effect/platform-node": "catalog:",
     "@workspace/convex-cli": "workspace:*",
     "@workspace/runtime": "workspace:*",

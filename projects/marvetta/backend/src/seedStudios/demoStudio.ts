@@ -1,12 +1,13 @@
 /**
  * Norrsken Studio: the public demo the marketing site links to. It is seeded
- * in every environment, production included (`seed:seedDemoStudio`), owned
- * by a sentinel user nobody can sign in as, and booking is switched off with
- * a "this is a demo" state. It has no clients: its sessions show plausible
- * spots left from `demoBookedCount` instead of real bookings.
+ * in every environment, production included (`seed:seedDemoStudio`), and
+ * owned by a sentinel user nobody can sign in as. Visitors can book it for
+ * real; the nightly reset (`convex/demoReset.ts`) wipes their bookings and
+ * re-seeds its made-up clients and history relative to the day.
  */
+import { norrskenCustomers } from "./norrskenCustomers";
 import type { SeedStudio } from "./types";
-import { NO_SCENARIOS, weeklySlots } from "./types";
+import { weeklySlots } from "./types";
 
 /** `studioMembers.userId` of the demo; not a Better Auth user. */
 export const DEMO_OWNER_USER_ID = "marvetta-demo-owner";
@@ -24,11 +25,11 @@ export const DEMO_STUDIO: SeedStudio = {
   cancellationWindowHours: 12,
   contact: { email: "hej@norrsken.example", instagram: "norrskenstudio", phone: null },
   currency: "SEK",
-  customers: [],
+  customers: norrskenCustomers,
   defaultLocale: "sv",
   feeBasisPoints: 0,
   handle: DEMO_STUDIO_HANDLE,
-  historyWeeks: 0,
+  historyWeeks: 6,
   languages: ["sv", "en-GB"],
   location: {
     city: "Göteborg",
@@ -51,7 +52,7 @@ export const DEMO_STUDIO: SeedStudio = {
         sv: "Ett lugnt men starkt vinyasaflöde som väcker kroppen före jobbet. Mattor, block och filtar finns på plats.",
       },
       durationMinutes: 60,
-      fill: { past: 0, upcoming: 0 },
+      fill: { past: 0.7, upcoming: 0.55 },
       key: "yoga",
       kind: "class",
       level: "allLevels",
@@ -74,7 +75,7 @@ export const DEMO_STUDIO: SeedStudio = {
         sv: "Svingar, press och bärövningar i små grupper, med teknikcoachning för varje repetition. Klockor från 6 till 32 kg.",
       },
       durationMinutes: 50,
-      fill: { past: 0, upcoming: 0 },
+      fill: { past: 0.8, upcoming: 0.6 },
       key: "kettlebell",
       kind: "class",
       level: "intermediate",
@@ -94,7 +95,7 @@ export const DEMO_STUDIO: SeedStudio = {
         sv: "Fyrtio minuter för höfter, axlar och rygg: motgiftet mot en förmiddag vid skrivbordet.",
       },
       durationMinutes: 40,
-      fill: { past: 0, upcoming: 0 },
+      fill: { past: 0.5, upcoming: 0.35 },
       key: "mobility",
       kind: "class",
       level: "allLevels",
@@ -117,7 +118,7 @@ export const DEMO_STUDIO: SeedStudio = {
         sv: "Helkroppscirkel till musik, anpassad för alla. Veckans mest välbesökta timme.",
       },
       durationMinutes: 60,
-      fill: { past: 0, upcoming: 0 },
+      fill: { past: 0.85, upcoming: 0.7 },
       key: "saturday",
       kind: "class",
       level: "allLevels",
@@ -137,7 +138,7 @@ export const DEMO_STUDIO: SeedStudio = {
         sv: "Sex tisdagar med styrketräning för löpare: enbensstyrka, höftstabilitet och vader, med ett program att ta med hem.",
       },
       durationMinutes: 60,
-      fill: { past: 0, upcoming: 0 },
+      fill: { past: 0, upcoming: 0.5 },
       key: "runners",
       kind: "course",
       level: "intermediate",
@@ -146,6 +147,42 @@ export const DEMO_STUDIO: SeedStudio = {
       summary: { en: "Six weeks of strength for runners.", sv: "Sex veckors styrka för löpare." },
       tags: ["strength", "running", "course"],
       title: { en: "Strength for runners", sv: "Styrka för löpare" },
+      weekly: null,
+    },
+    {
+      audience: "everyone",
+      capacity: 1,
+      dated: [
+        { startLocal: "08:00", week: -2, weekday: 2 },
+        { startLocal: "16:00", week: -2, weekday: 4 },
+        { startLocal: "08:00", week: -1, weekday: 2 },
+        { startLocal: "16:00", week: -1, weekday: 4 },
+        { startLocal: "08:00", week: 0, weekday: 2 },
+        { startLocal: "16:00", week: 0, weekday: 4 },
+        { startLocal: "08:00", week: 1, weekday: 2 },
+        { startLocal: "16:00", week: 1, weekday: 4 },
+        { startLocal: "08:00", week: 2, weekday: 2 },
+        { startLocal: "16:00", week: 2, weekday: 4 },
+        { startLocal: "08:00", week: 3, weekday: 2 },
+        { startLocal: "16:00", week: 3, weekday: 4 },
+      ],
+      description: {
+        en: "An hour with Jonas: a strength programme built around your goals, your schedule and the equipment you have at home.",
+        sv: "En timme med Jonas: ett styrkeprogram byggt kring dina mål, ditt schema och utrustningen du har hemma.",
+      },
+      durationMinutes: 60,
+      fill: { past: 0.8, upcoming: 0.4 },
+      key: "pt",
+      kind: "pt",
+      level: "allLevels",
+      priceOre: 75_000,
+      status: "published",
+      summary: {
+        en: "Personal strength coaching with Jonas.",
+        sv: "Personlig styrketräning med Jonas.",
+      },
+      tags: ["pt", "strength"],
+      title: { en: "PT with Jonas", sv: "PT med Jonas" },
       weekly: null,
     },
   ],
@@ -164,8 +201,8 @@ export const DEMO_STUDIO: SeedStudio = {
       },
       {
         answer: {
-          en: "Up to 12 hours before the start, from the link in your confirmation email.",
-          sv: "Fram till 12 timmar före start, via länken i bekräftelsemejlet.",
+          en: "Up to 12 hours before the start, from the booking link you get when you book.",
+          sv: "Fram till 12 timmar före start, via bokningslänken du får när du bokar.",
         },
         question: { en: "How do I cancel?", sv: "Hur avbokar jag?" },
       },
@@ -210,7 +247,22 @@ export const DEMO_STUDIO: SeedStudio = {
     ],
   },
   previousHandles: [],
-  scenarios: NO_SCENARIOS,
+  scenarios: {
+    cancelledSession: {
+      offeringKey: "mobility",
+      reason:
+        "Maja är sjuk – förlåt! Pengarna är tillbaka på ditt konto. / Maja is ill – sorry! You've been refunded.",
+      weeksAgo: 2,
+    },
+    clientCancellationRate: 0.07,
+    // The next Saturday sweat is full, so visitors can try the waiting list.
+    fullSessionWaitlist: { offeringKey: "saturday", waiting: 2 },
+    noShowRate: 0.05,
+    partialBookingRefunds: 1,
+    partialCourseRefund: null,
+    payOnSiteRate: 0.15,
+    soldOutCourseWaitlist: null,
+  },
   tagline: {
     en: "Strength, yoga and mobility in Majorna, Göteborg.",
     sv: "Styrka, yoga och rörlighet i Majorna, Göteborg.",
@@ -218,12 +270,3 @@ export const DEMO_STUDIO: SeedStudio = {
   theme: "botanical",
   timeZone: "Europe/Stockholm",
 };
-
-/**
- * Seats the demo shows as taken, so its schedule looks lived in without
- * any client rows: a stable 45–100 % of capacity per session.
- */
-export function demoBookedCount(opts: { capacity: number; startsAt: number }): number {
-  const hash = Math.abs(Math.sin(opts.startsAt / 3_600_000) * 10_000) % 1;
-  return Math.min(opts.capacity, Math.round(opts.capacity * (0.45 + hash * 0.55)));
-}

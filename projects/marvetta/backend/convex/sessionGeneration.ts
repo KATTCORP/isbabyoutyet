@@ -12,9 +12,7 @@ import type { DatabaseWriter } from "./_generated/server";
 import { SCHEDULE_HORIZON_WEEKS } from "../src/studioOptions";
 import { addDays, startOfLocalDay, toLocalDate, weeklyOccurrences } from "../src/zonedTime";
 import { DAY_MS } from "../src/zonedTime";
-import { demoBookedCount } from "../src/seedStudios/demoStudio";
 import { isQueued } from "./bookingCore";
-import { refreshDemoCourses } from "./demoStudio";
 import type { StudioLocation } from "./validators";
 
 export type NewSession = {
@@ -28,20 +26,17 @@ export type NewSession = {
 
 /**
  * Inserts one scheduled session with the offering's capacity and the
- * studio's zone. The demo studio's sessions get a plausible booked count.
+ * studio's zone.
  */
 export async function insertSession(
   db: DatabaseWriter,
   session: NewSession,
 ): Promise<Id<"sessions">> {
-  const capacity = session.offering.capacity;
   return await db.insert("sessions", {
-    bookedCount: session.studio.isDemo
-      ? demoBookedCount({ capacity, startsAt: session.startsAt })
-      : 0,
+    bookedCount: 0,
     cancelledAt: null,
     cancelReason: null,
-    capacity,
+    capacity: session.offering.capacity,
     endsAt: session.endsAt,
     icsSequence: 0,
     kind: session.offering.kind,
@@ -175,9 +170,6 @@ export const expandStudio = internalMutation({
       created += await expandWeeklyClass(ctx.db, { now, offering, studio });
     }
     await expireStartedWaitlists(ctx.db, { now, studioId: studio._id });
-    if (studio.isDemo) {
-      await refreshDemoCourses(ctx.db, { now, studio });
-    }
     return created;
   },
   returns: v.number(),

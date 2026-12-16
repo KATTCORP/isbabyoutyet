@@ -47,7 +47,7 @@ export const BOOKING_PROBLEMS = [
   "ALREADY_ON_WAITLIST",
   "BOOKING_PAUSED",
   "COURSE_STARTED",
-  "DEMO_STUDIO",
+  "DEMO_LIMIT_REACHED",
   "NOT_BOOKABLE",
   "NOT_FOUND",
   "SESSION_FULL",
@@ -236,6 +236,7 @@ function Body(props: DialogProps & { action: BookAction }) {
       >
         <p>{m.site_waitlisted_place({ place: props.place }, { locale })}</p>
         <p>{m.site_waitlisted_body({ studio: studio.name }, { locale })}</p>
+        {studio.demo ? <p>{m.site_book_demo_notice({}, { locale })}</p> : null}
       </Outcome>
     );
   }
@@ -322,7 +323,7 @@ function DetailsForm(props: {
       }}
     >
       <div className="flex flex-col gap-4">
-        {studio.booking === "demo" ? (
+        {studio.demo ? (
           <p className="flex items-start gap-2 rounded-[var(--site-radius-sm)] bg-site-sunken px-3 py-2.5 text-sm">
             <SparklesIcon
               aria-hidden="true"
@@ -359,7 +360,11 @@ function DetailsForm(props: {
                   {...field.field}
                 />
               </FormControl>
-              <FormDescription>{m.site_book_email_hint({}, { locale })}</FormDescription>
+              <FormDescription>
+                {studio.demo
+                  ? m.site_book_email_hint_demo({}, { locale })
+                  : m.site_book_email_hint({}, { locale })}
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -496,7 +501,7 @@ function ProblemPanel(props: DialogProps & { problem: BookingProblem }) {
     ALREADY_ON_WAITLIST: [m.site_problem_queued_title, m.site_waitlisted_body],
     BOOKING_PAUSED: [m.site_problem_paused_title, m.site_book_paused_body],
     COURSE_STARTED: [m.site_problem_started_title, m.site_problem_started_body],
-    DEMO_STUDIO: [m.site_problem_demo_title, m.site_problem_demo_body],
+    DEMO_LIMIT_REACHED: [m.site_problem_demo_limit_title, m.site_problem_demo_limit_body],
     NOT_BOOKABLE: [m.site_problem_gone_title, m.site_problem_gone_body],
     NOT_FOUND: [m.site_problem_gone_title, m.site_problem_gone_body],
     SESSION_FULL: [m.site_problem_full_title, m.site_problem_full_body],

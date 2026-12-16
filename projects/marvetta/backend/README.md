@@ -35,6 +35,8 @@ this backend doesn't install its own copy (`aiFiles` is off in `convex.json`).
 | [`convex/waitlist.ts`](convex/waitlist.ts), [`src/waitlist.ts`](src/waitlist.ts)                                                                 | `waitlist.join` and its rules                                                                                                                                                                                                                                                                                                 |
 | [`convex/liveStudios.ts`](convex/liveStudios.ts)                                                                                                 | Whether a studio (by slug or booking token) is live, for the web app's launch gate                                                                                                                                                                                                                                            |
 | [`convex/seed.ts`](convex/seed.ts), [`convex/seedStudio.ts`](convex/seedStudio.ts), [`src/seedStudios/`](src/seedStudios/)                       | Seeds: the demo studio (every environment), the test coaches and their studios (local and previews)                                                                                                                                                                                                                           |
+| [`convex/demoReset.ts`](convex/demoReset.ts), [`convex/demoGuards.ts`](convex/demoGuards.ts)                                                     | The demo studios' nightly reset, and the rule that they never email or charge anyone (see [Demo studios](#demo-studios))                                                                                                                                                                                                      |
+| [`convex/migrations.ts`](convex/migrations.ts)                                                                                                   | Data migrations (`@convex-dev/migrations`), run by `configure:vercel` on every deploy                                                                                                                                                                                                                                         |
 | [`scripts/`](scripts/)                                                                                                                           | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                                                                                                                                                                                                                  |
 
 ## Invite requests
@@ -127,11 +129,13 @@ The task graph is described in [the web README](../web/README.md#deploy-vercel).
   `COACH_INVITE_CODE`, `EMAIL_FROM`, `RESEND_API_KEY` from the Vercel project,
   plus `SITE_URL` and `VERCEL_ENV` from the deployment. A missing variable
   fails the build before anything is pushed
-  ([`vercelEnv.ts`](scripts/vercelEnv.ts)). It then seeds the demo studio
+  ([`vercelEnv.ts`](scripts/vercelEnv.ts)). Then it starts the pending
+  migrations (`migrations:runAll`) and polls `migrations:deploymentStatus`
+  until they finish (five minutes at most; a failed one fails the build), as
+  Is Baby Out Yet? does. Then it seeds the demo studio
   (`seed:seedDemoStudio`) on production and previews alike, and on previews
   only the test coaches and their studios (`seed:seedDemoCoaches`, then
-  `seed:seedShowcase`). Is Baby Out Yet? also runs migrations here; add the
-  migrations component and step with the first migration.
+  `seed:seedShowcase`).
 - GitHub merge-queue builds skip Convex and build the web app against a
   placeholder URL.
 
@@ -153,36 +157,46 @@ and the preview default) → Settings → Integrations → Sentry, paste the
 ## Schema changes
 
 `v.optional()` is allowed only as a migration transient
-(`workspace/no-undocumented-optional`), as in Is Baby Out Yet?. Once
-production has data, read
+(`workspace/no-undocumented-optional`), as in Is Baby Out Yet?. Production
+has data, so read
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)
-before changing `schema.ts`.
+before changing `schema.ts`. Migrations live in
+[`migrations.ts`](convex/migrations.ts): register each walker in
+`runTableMigrations` and `TABLE_MIGRATION_NAMES`, test it in
+`migrations.test.ts`, and run one by hand with
+`npx convex run migrations:run '{"fn": "migrations:<name>"}'`.
+
+Pending: `studios.isShowcase` is a retired optional (`@todo`) that nothing reads
+or writes. `migrations:foldStudioIsShowcase` folds it into `isDemo` and
+removes the key; once that has finished on production, drop the field from
+`schema.ts` (and the migration's `isShowcase` reference) in its own PR.
 
 ## Tables
 
 A studio is the tenant. Every tenant table has `studioId` and every index
 starts with it, so one studio's rows are one index range. The only global
 indexes are lookups by a public key: `studioHandles.by_handle`,
-`studios.by_placeholderId`, `studios.by_isDemo`, `orders.by_accessToken`
+`studios.by_placeholderId`, `orders.by_accessToken`
 (the booking link) and `studioMembers.by_userId` (my studios). Instants are
 UTC milliseconds; money is integer minor units (öre for SEK, pence for GBP)
 beside the order's or studio's `currency`. Coach-written text is `{ en, sv }`,
 with `""` for a side not written yet; queries return both and the web picks
 from the studio's `languages` (a side turned off stays stored).
 
-| Table             | What                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `studios`         | Settings: name, `placeholderId` (`c-` + 6 characters without look-alikes), `handle` (null until claimed), `defaultLocale` and `languages` (the page's languages, one or both, the default among them), time zone, currency (any of `CURRENCIES`; changing it converts nothing), `feeBasisPoints`, theme + accent keys, tagline/about, location (with "how to find us"), contact, cancellation window, `bookingState` (`open` / `paused`), `isDemo`, `live` |
-| `studioPages`     | The page's rich content, one row per studio: bio, highlights, FAQ, testimonials (ordered lists, edited as a whole)                                                                                                                                                                                                                                                                                                                                         |
-| `studioHandles`   | Every handle a studio has had; `isCurrent` serves the page, older ones redirect and stay reserved for that studio                                                                                                                                                                                                                                                                                                                                          |
-| `studioMembers`   | `userId` (Better Auth) + role `owner`                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `offerings`       | `class` (a weekly rule: weekday + `HH:mm` + zone), `course` (dated sessions sold as one) or `pt` (dated slots); price, capacity, duration, level, tags, `draft` / `published` / `archived`                                                                                                                                                                                                                                                                 |
-| `sessions`        | One dated occurrence: UTC start/end plus a snapshot of the zone and local date, capacity, `bookedCount`, `waitlistCount`, `scheduled` / `cancelled` (+ reason), `icsSequence`, optional location override                                                                                                                                                                                                                                                  |
-| `customers`       | A person once per studio: lowercased email, locale, marketing consent time, private notes, and totals kept by `refreshCustomerTotals` (bookings, lifetime value in the studio's current currency, last visit)                                                                                                                                                                                                                                              |
-| `orders`          | One purchase (a session or a whole course): its own `currency` (the studio's when booked, kept after a currency change), status `pending` / `paid` / `refunded` / `partiallyRefunded` / `cancelled`, total, refunded, platform fee, method `card` / `swish` / `on_site`, and the booking link's `accessToken`                                                                                                                                              |
-| `bookings`        | One seat in one session: `held` / `confirmed` / `cancelled` / `attended` / `noShow`, `cancelledBy`, the seat's share of the order (`priceOre`) and the session's start, copied for history and stats                                                                                                                                                                                                                                                       |
-| `waitlistEntries` | A queue place for a full session, or for a whole course (`sessionId` null): `waiting` / `offered` / `promoted` / `expired`                                                                                                                                                                                                                                                                                                                                 |
-| `inviteRequests`  | "Request an invite" from the marketing site: name, lowercased email (one row per email, `by_email`), studio or discipline, message, the site's language, `requestCount`; not a tenant table (no studio yet). See [Invite requests](#invite-requests)                                                                                                                                                                                                       |
+| Table             | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studios`         | Settings: name, `placeholderId` (`c-` + 6 characters without look-alikes), `handle` (null until claimed), `defaultLocale` and `languages` (the page's languages, one or both, the default among them), time zone, currency (any of `CURRENCIES`; changing it converts nothing), `feeBasisPoints`, theme + accent keys, tagline/about, location (with "how to find us"), contact, cancellation window, `bookingState` (`open` / `paused`), `isDemo` (a [demo studio](#demo-studios)), `live` |
+| `studioPages`     | The page's rich content, one row per studio: bio, highlights, FAQ, testimonials (ordered lists, edited as a whole)                                                                                                                                                                                                                                                                                                                                                                          |
+| `studioHandles`   | Every handle a studio has had; `isCurrent` serves the page, older ones redirect and stay reserved for that studio                                                                                                                                                                                                                                                                                                                                                                           |
+| `studioMembers`   | `userId` (Better Auth) + role `owner`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `offerings`       | `class` (a weekly rule: weekday + `HH:mm` + zone), `course` (dated sessions sold as one) or `pt` (dated slots); price, capacity, duration, level, tags, `draft` / `published` / `archived`                                                                                                                                                                                                                                                                                                  |
+| `sessions`        | One dated occurrence: UTC start/end plus a snapshot of the zone and local date, capacity, `bookedCount`, `waitlistCount`, `scheduled` / `cancelled` (+ reason), `icsSequence`, optional location override                                                                                                                                                                                                                                                                                   |
+| `customers`       | A person once per studio: lowercased email, locale, marketing consent time, private notes, and totals kept by `refreshCustomerTotals` (bookings, lifetime value in the studio's current currency, last visit)                                                                                                                                                                                                                                                                               |
+| `orders`          | One purchase (a session or a whole course): its own `currency` (the studio's when booked, kept after a currency change), status `pending` / `paid` / `refunded` / `partiallyRefunded` / `cancelled`, total, refunded, platform fee, method `card` / `swish` / `on_site`, and the booking link's `accessToken`                                                                                                                                                                               |
+| `bookings`        | One seat in one session: `held` / `confirmed` / `cancelled` / `attended` / `noShow`, `cancelledBy`, the seat's share of the order (`priceOre`) and the session's start, copied for history and stats                                                                                                                                                                                                                                                                                        |
+| `waitlistEntries` | A queue place for a full session, or for a whole course (`sessionId` null): `waiting` / `offered` / `promoted` / `expired`                                                                                                                                                                                                                                                                                                                                                                  |
+| `inviteRequests`  | "Request an invite" from the marketing site: name, lowercased email (one row per email, `by_email`), studio or discipline, message, the site's language, `requestCount`; not a tenant table (no studio yet). See [Invite requests](#invite-requests)                                                                                                                                                                                                                                        |
+| `demoSeeds`       | One row per [demo studio](#demo-studios): which seed it is made from (`seed`) and when the reset last seeded it (`seededAt`, null while a reset runs); every row created after `seededAt` is a visitor's                                                                                                                                                                                                                                                                                    |
 
 Uniqueness (handles, placeholder ids, one customer per email per studio) is
 checked by index lookup in the mutation that writes.
@@ -217,13 +231,13 @@ checked by index lookup in the mutation that writes.
 **Public** (no sign-in)
 
 - `publicStudio.page({ slug })`: `{ kind: "studio", studio, page, offerings }`, `{ kind: "redirect", handle }` or null.
-- `publicStudio.demo()`: the marketing site's demo studio page (booking state `demo`).
+- `publicStudio.demo()`: the marketing site's demo studio page (`studio.demo` true, like every demo studio's).
 - `publicStudio.sitemapHandles()`: every studio's current handle, for `sitemap.xml` (placeholder ids and old handles left out).
 - `inviteRequests.submit({ name, email, studio, message, website, locale })`: "Request an invite". Trims and checks the fields ([`src/inviteRequest.ts`](src/inviteRequest.ts); bad input is `INVALID_INPUT`), stores one row per email (`received`) or updates it and counts the request (`alreadyReceived`). A filled-in `website` (the honeypot) answers `received` and stores nothing.
 - `publicStudio.schedule({ slug, now, weeks })`: the next 1–6 weeks of published sessions, grouped by local date, with spots left, `open` / `full` / `cancelled` / `started` and whether the queue is open. It takes the page's slug, so a page loads it beside `page`; a slug that redirects or is unknown gets null.
 - `publicStudio.offering({ offeringId, now })`: an offering with its sessions (all of a course's), and for a course whether it can still be booked. Ids come straight from the URL: anything that isn't a published offering's id is null.
 - `publicStudio.session({ sessionId, now })`: one session with its offering and studio (null for an id that isn't one).
-- `booking.bookSession({ sessionId, customer })` / `booking.bookCourse({ offeringId, customer })`: book with name, email, locale and marketing consent; returns the booking view (below).
+- `booking.bookSession({ sessionId, customer })` / `booking.bookCourse({ offeringId, customer })`: book with name (≤ 120 characters), email (≤ 254), locale and marketing consent; returns the booking view (below). At a demo studio one email gets `DEMO_BOOKINGS_PER_EMAIL` (5) bookings between two resets (`DEMO_LIMIT_REACHED`).
 - `booking.joinWaitlist({ offeringId, sessionId | null, customer })`: queue for a full session or course; returns the place.
 - `booking.byToken({ token, now })` / `booking.cancel({ token })`: the booking link: view, and cancel inside the window with a full refund.
 
@@ -243,7 +257,9 @@ until when the client may cancel: what the confirmation screen and the
 - `dashboard.stats({ now })`: revenue this and last month in the studio's currency (orders in another, from before a currency change, are listed apart in `revenue.otherCurrencies`, never added in), bookings this week, attendance and fill over the past 8 weeks, today's sessions, new clients this month, in the studio's zone.
 
 **Internal**: `sessionGeneration.expandAll` (the cron, every 6 hours) and
-`expandStudio`; the seeds below.
+`expandStudio`; `demoReset.nightly` (the cron, hourly; works at 04:00
+Stockholm time), `demoReset.resetAll({ force })` and
+`demoReset.resetStudio({ studioId, force })`; the seeds below.
 
 ## Time zones
 
@@ -262,19 +278,73 @@ regenerates its unbooked future sessions; booked ones stay.
 Seed content lives in plain modules under
 [`src/seedStudios/`](src/seedStudios/) and every date is relative to when
 the seed runs. [`convex/seedStudio.ts`](convex/seedStudio.ts) turns it into
-rows through the same helpers the app uses, in small transactions that each
-skip work already done, so re-running never duplicates and finishes an
-interrupted run.
+rows through the same helpers the app uses, in small transactions.
 
 - `seed:seedDemoStudio` (every environment, production included): the
   public demo studio, Norrsken Studio at `/norrsken-studio`, owned by a
-  sentinel user nobody can sign in as, with booking off. Created once; its
-  copy is refreshed on each run. It has no clients: its sessions show a
-  plausible `bookedCount` instead, and the cron re-dates its course before it
-  starts.
+  sentinel user nobody can sign in as. It makes the studio once (refusing a
+  handle held by a studio that isn't a demo), then resets it (below).
 - `seed:seedDemoCoaches` (local and previews): the test coaches, one
   mutation each.
 - `seed:seedShowcase` (local and previews, after the coaches): Elin's Kraft
   Muay Thai (SEK, Swedish and English) and Hannah's London Pilates studio
-  (GBP, English only); see
+  (GBP, English only), made once each and then reset; see
   [Test accounts](../README.md#test-accounts).
+
+## Demo studios
+
+`studios.isDemo` marks the studios we seed to show Marvetta off: the public
+demo everywhere, and the test coaches' studios locally and on previews.
+Real studios are made with `false` (`studios.create`) and never get it: the
+demo seed refuses a handle held by a non-demo studio, and the reset refuses
+any studio without the flag and a `demoSeeds` row. A demo studio's page
+says it is one and lets visitors try every theme (`PublicStudio.demo`).
+
+**Booking is real.** Visitors book drop-ins, PT and courses, cancel, queue
+for a full class, open the booking link and download the `.ics`, through the
+same functions as any studio. One email gets `DEMO_BOOKINGS_PER_EMAIL` (5)
+bookings between two resets.
+
+**Never email, never charge.** A demo studio must never send email and
+never take a real payment: anyone can book it with any address, and its
+bookings vanish at night. Public booking asks `bookingEffectsFor(studio)`
+([`demoGuards.ts`](convex/demoGuards.ts)) how to take payment and whom to
+tell; demo studios get `DEMO_BOOKING_EFFECTS`, which pay at the studio and
+notify no one. When Stripe Checkout or confirmation emails arrive, they go
+into `LIVE_BOOKING_EFFECTS` only, and any other code that mails a client
+or moves money checks `isDemoStudio` first. `demoReset.test.ts` holds the
+rule.
+
+**The nightly reset** ([`demoReset.ts`](convex/demoReset.ts)), like Is
+Baby Out Yet?'s homepage demo. Convex crons run in UTC, so
+`demoReset.nightly` runs hourly and acts only in the hour from 04:00
+Stockholm time, summer and winter. For each `demoSeeds` row it:
+
+1. skips the studio if a visitor booked, cancelled or queued there in the
+   last hour (anything newer than `seededAt`); the next night catches it.
+   Otherwise it pauses booking and clears `seededAt`;
+2. deletes the studio's queue places, bookings, orders, clients and
+   sessions, and offerings that aren't the seed's, 256 rows per mutation;
+3. puts settings (theme, accent, copy, languages, currency, window…), the
+   page and the handles back as seeded, and re-creates the seed's
+   offerings (keeping their ids), sessions and clients relative to the new
+   day: history from `historyWeeks` back, classes to the horizon;
+4. seeds bookings one offering per mutation, then the scenarios (sick day,
+   refunds, a full class with a queue), reopens booking and sets
+   `seededAt`.
+
+The studio's id, placeholder id, owner and `live` never change, so manage
+URLs keep working. A reset that stopped half-way leaves booking paused; the
+next run starts over. A studio that fails is logged
+(`demoReset.failed`) and the others still run. The seeds reset on every
+deploy too, so a fresh preview shows today's data. To reset by hand:
+
+```sh
+npx convex run demoReset:resetStudio '{"studioId": "<id>", "force": true}'   # one studio, even if in use
+npx convex run demoReset:resetAll '{"force": false}'                           # every demo studio
+```
+
+Against a preview, add `--preview-name <branch>` and run it with the
+Vercel project's preview `CONVEX_DEPLOY_KEY`. Without the key, a push that
+touches Marvetta redeploys the preview, and its seed resets every demo
+studio a visitor hasn't used in the last hour.
