@@ -112,13 +112,14 @@ export function courseIcs(opts: CourseIcsOptions) {
       session,
       siteUrl: opts.siteUrl,
     });
+    const recurrence = sessionRecurrence(event);
     return [
       "BEGIN:VEVENT",
       `UID:${course.slug}-${session.id}@strongbysofie`,
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=${COURSE_TIME_ZONE}:${event.start}`,
       `DTEND;TZID=${COURSE_TIME_ZONE}:${event.end}`,
-      sessionRecurrence(event),
+      ...(recurrence === null ? [] : [recurrence]),
       `SUMMARY:${escapeText(event.summary)}`,
       `LOCATION:${escapeText(event.location)}`,
       `DESCRIPTION:${escapeText(event.description)}`,

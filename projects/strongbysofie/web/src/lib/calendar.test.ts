@@ -65,6 +65,20 @@ test("a Google Calendar link adds one session day, weekly for the whole course, 
   });
 });
 
+test("a single class is one plain event: no weekly repeat", () => {
+  const single: PublicCourse = { ...MAMMA, sessions: MAMMA.sessions.slice(0, 1), weeks: 1 };
+  const session = single.sessions[0];
+  if (!session) {
+    throw new Error("expected a session");
+  }
+  const url = new URL(
+    googleCalendarSessionUrl(single, { locale: "sv", session, siteUrl: "https://example.test" }),
+  );
+
+  expect(url.searchParams.has("recur")).toBe(false);
+  expect(url.searchParams.get("dates")).toBe("20270119T100000/20270119T110000");
+});
+
 const SITE = "https://strongbysofie.se";
 
 test("/calendar/<slug>/google/<session> redirects to Google with the day as the course has it now", () => {
