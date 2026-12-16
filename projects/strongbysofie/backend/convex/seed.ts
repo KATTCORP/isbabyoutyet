@@ -104,7 +104,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       name: demo.name,
       personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
       // 070-174 06 05 and up: numbers PTS keeps for fiction.
-      phone: `4670174${String(605 + index).padStart(4, "0")}`,
+      phone: `+4670174${String(605 + index).padStart(4, "0")}`,
     },
     receipt: null,
     reference:

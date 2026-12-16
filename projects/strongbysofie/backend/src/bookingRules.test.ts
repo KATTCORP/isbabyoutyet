@@ -1,12 +1,7 @@
 import { expect, test } from "vitest";
 import { bookingReferenceFromBytes } from "./bookings";
 import type { BookableCourse, BookingProblem, BookingRequest } from "./bookingRules";
-import {
-  checkBooking,
-  normalizeEmail,
-  normalizePostalCode,
-  normalizeSwedishMobile,
-} from "./bookingRules";
+import { checkBooking, normalizeEmail, normalizePostalCode } from "./bookingRules";
 import { PLACEHOLDER_COURSES } from "./courses";
 
 const MAMMA = PLACEHOLDER_COURSES[0];
@@ -71,7 +66,7 @@ test("an accepted booking is normalized and priced from the course", () => {
         email: "anna@example.com",
         name: "Anna Andersson",
         personalNumber: "189001019802",
-        phone: "46701234567",
+        phone: "+46701234567",
       },
       sessionIds: ["thu", "tue"],
       sessionsPerWeek: 2,
@@ -164,7 +159,7 @@ test("every broken rule is reported, in a stable order", () => {
           email: "nope",
           name: "A",
           personalNumber: "1",
-          phone: "08-123 456",
+          phone: "08-12",
         },
         sessionIds: ["tue", "tue", "fri"],
       },
@@ -192,22 +187,6 @@ test("no days, a missing course and a closed course are refused", () => {
   expect(problemsOf(null)).toEqual(["COURSE_NOT_FOUND"]);
   for (const status of ["draft", "full", "closed"] as const) {
     expect(problemsOf({ ...MAMMA, status })).toEqual(["COURSE_NOT_OPEN"]);
-  }
-});
-
-test("Swedish mobile numbers are accepted in the ways people write them", () => {
-  for (const written of [
-    "0701234567",
-    "070-123 45 67",
-    "+46 70 123 45 67",
-    "0046701234567",
-    "+46 (0)70 123 45 67",
-    "46701234567",
-  ]) {
-    expect(normalizeSwedishMobile(written)).toBe("46701234567");
-  }
-  for (const written of ["", "08-123 456 78", "+47 912 34 567", "070123456", "07012345678"]) {
-    expect(normalizeSwedishMobile(written)).toBeNull();
   }
 });
 

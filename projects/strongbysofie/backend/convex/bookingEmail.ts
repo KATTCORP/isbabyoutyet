@@ -14,6 +14,7 @@ import { v } from "convex/values";
 import type { BookingDetails, Experience } from "../src/bookings";
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "../src/courses";
 import type { SupportedLocale } from "../src/i18n";
+import { formatPhone } from "../src/phone";
 import { formatDay, formatSek, openedReceipt, receiptView, sessionLines } from "../src/receipts";
 import type { Receipt, ReceiptView } from "../src/receipts";
 import { internal } from "./_generated/api";
@@ -357,7 +358,7 @@ export function renderBookingNotificationEmail(
     [course.weeks === 1 ? "Dag" : "Dagar", chosenDays(input.context, "sv").join("\n")],
     ["Namn", booking.participant.name],
     ["E-post", booking.participant.email],
-    ["Telefon", `+${booking.participant.phone}`],
+    ["Telefon", formatPhone(booking.participant.phone)],
     ["Erfarenhet", EXPERIENCE_LABELS[details.experience]],
     ...(course.kind === "mammatraning"
       ? [["Bebisens ålder", orDash(details.babyAge)] as const]

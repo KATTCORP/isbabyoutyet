@@ -19,7 +19,7 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
         note: "Hej <b>Sofie</b> & co",
       },
       locale: "sv",
-      participant: { email: "anna@example.com", name: "Anna <Andersson>", phone: "46701234567" },
+      participant: { email: "anna@example.com", name: "Anna <Andersson>", phone: "+46701234567" },
       reference: "SBS7KQ2MXHP",
       sessionIds: ["thu", "tue"],
       ...overrides,

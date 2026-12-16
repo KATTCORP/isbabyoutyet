@@ -235,7 +235,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
       email: "anna.andersson@example.com",
       name: "Anna Andersson",
       personalNumber: PERSONAL_NUMBER,
-      phone: "46701234567",
+      phone: "+46701234567",
     },
     paymentMethod: null,
     receiptEmailedAt: null,
@@ -297,7 +297,7 @@ test("admins list every booking across courses, newest first, without personnumm
       createdAt: Date.parse("2027-01-12T09:31:00.000Z"),
       id: (await bookingRow(t, bea.reference))._id,
       paidOn: null,
-      participant: { email: "bea.berg@example.com", name: "Bea Berg", phone: "46701234567" },
+      participant: { email: "bea.berg@example.com", name: "Bea Berg", phone: "+46701234567" },
       paymentMethod: null,
       receiptNumber: null,
       reference: bea.reference,
@@ -564,7 +564,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   for (const expected of [
     "Anna Andersson",
     "anna.andersson@example.com",
-    "+46701234567",
+    "070-123 45 67",
     "Lite ont i axeln",
   ]) {
     expect(notification?.text).toContain(expected);

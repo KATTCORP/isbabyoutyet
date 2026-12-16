@@ -42,8 +42,8 @@ export type BookingParticipant = {
    */
   readonly personalNumber: string;
   /**
-   * As typed in the form (`070-123 45 67`, `+46 70 123 45 67`, …); stored
-   * normalized to digits with the country code, `46701234567`.
+   * As typed in the form (`070-123 45 67`, `+46 70 123 45 67`, `+44 7700
+   * 900123`, …); stored as E.164, `+46701234567` (`phone.ts`).
    */
   readonly phone: string;
 };

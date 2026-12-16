@@ -32,6 +32,21 @@ test("a short number is the latest birthday that has happened", () => {
   );
 });
 
+test("a space or a plus may stand where the dash does", () => {
+  expect(normalize("18900101 9802")).toBe("189001019802");
+  expect(normalize("850709 9805")).toBe("198507099805");
+  // A full year says the century itself, whatever the separator.
+  expect(normalize("19850709+9805")).toBe("198507099805");
+});
+
+test("a short number written with a plus is a century earlier: they have turned 100", () => {
+  // 900101-9802 would be 1990; with the plus it is 1890.
+  expect(normalize("900101-9802")).toBe("199001019802");
+  expect(normalize("900101+9802")).toBe("189001019802");
+  // 201201 is 2020 with a dash, 1920 with a plus.
+  expect(normalize("201201+0001")).toBe("192012010001");
+});
+
 test("a wrong check digit, an impossible date and a birthday in the future are refused", () => {
   expect(normalize("18900101-9803")).toBeNull();
   expect(normalize("19850230-9803")).toBeNull();
@@ -39,7 +54,8 @@ test("a wrong check digit, an impossible date and a birthday in the future are r
   expect(normalize("20270101-0007")).toBeNull();
   expect(normalize("")).toBeNull();
   expect(normalize("1890-01-01-9802")).toBeNull();
-  expect(normalize("18900101 9802")).toBeNull();
+  expect(normalize("18900101  9802")).toBeNull();
+  expect(normalize("18900101_9802")).toBeNull();
   expect(normalize("abcdefghij")).toBeNull();
   expect(normalizePersonalNumber({ input: "189001019802", today: "not a date" })).toBeNull();
 });

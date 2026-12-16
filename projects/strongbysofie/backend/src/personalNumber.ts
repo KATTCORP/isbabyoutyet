@@ -23,8 +23,9 @@ export function hasLuhnCheckDigit(digits: string) {
   return sum % 10 === 0;
 }
 
-const TWELVE_DIGITS = /^(\d{4})(\d{2})(\d{2})-?(\d{4})$/;
-const TEN_DIGITS = /^(\d{2})(\d{2})(\d{2})-?(\d{4})$/;
+/** The separator before the last four digits: a dash, a space, or `+` for someone who is 100 or older. */
+const TWELVE_DIGITS = /^(\d{4})(\d{2})(\d{2})[-+ ]?(\d{4})$/;
+const TEN_DIGITS = /^(\d{2})(\d{2})(\d{2})([-+ ]?)(\d{4})$/;
 
 /** A coordination number (samordningsnummer) adds 60 to the day of birth. */
 const COORDINATION_DAY_OFFSET = 60;
@@ -48,8 +49,9 @@ export type PersonalNumberInput = {
 /**
  * A personnummer as twelve digits (`YYYYMMDDNNNN`), or `null` when `input`
  * isn't one. Accepts `YYYYMMDD-NNNN`, `YYYYMMDDNNNN`, `YYMMDD-NNNN` and
- * `YYMMDDNNNN`; a short number is the most recent such birthday that isn't
- * after `today`. The date must be a real one that has happened, and the
+ * `YYMMDDNNNN`, with a space in place of the dash too; a short number is the
+ * most recent such birthday that isn't after `today`, or a century before
+ * that when it is written with `+` (`YYMMDD+NNNN`: 100 or older). The date must be a real one that has happened, and the
  * last digit must be the Luhn check digit. Coordination numbers (the day
  * plus 60) pass too.
  */
@@ -57,7 +59,8 @@ export function normalizePersonalNumber(opts: PersonalNumberInput): string | nul
   const text = opts.input.trim();
   const long = TWELVE_DIGITS.exec(text);
   const short = long ? null : TEN_DIGITS.exec(text);
-  const [, yearText = "", month = "", day = "", serial = ""] = long ?? short ?? [];
+  const [, yearText = "", month = "", day = ""] = long ?? short ?? [];
+  const serial = long?.[4] ?? short?.[5] ?? "";
   if (serial.length === 0 || !isIsoDate(opts.today)) {
     return null;
   }
@@ -66,6 +69,10 @@ export function normalizePersonalNumber(opts: PersonalNumberInput): string | nul
     const thisCentury = Math.floor(Number(opts.today.slice(0, 4)) / 100) * 100;
     year += thisCentury;
     if (birthDate({ day, month, year }) > opts.today) {
+      year -= 100;
+    }
+    // `+` instead of the dash: they have turned 100, so they were born a century before that.
+    if (short[4] === "+") {
       year -= 100;
     }
   }

@@ -253,7 +253,7 @@ const adminBookingValidator = v.object({
     name: v.string(),
     /** Twelve digits, `YYYYMMDDNNNN`; `null` if it can't be opened with this deployment's key. */
     personalNumber: v.union(v.string(), v.null()),
-    /** Digits with the country code, `46701234567`. */
+    /** E.164, `+46701234567`. */
     phone: v.string(),
   }),
   /** `null` unless `paid`. */
@@ -350,7 +350,7 @@ const bookingSummaryValidator = v.object({
   participant: v.object({
     email: v.string(),
     name: v.string(),
-    /** Digits with the country code, `46701234567`. */
+    /** E.164, `+46701234567`. */
     phone: v.string(),
   }),
   /** `null` unless `paid`. */

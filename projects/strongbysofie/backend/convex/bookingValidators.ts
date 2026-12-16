@@ -36,7 +36,7 @@ export const participantInputValidator = v.object({
 });
 
 /**
- * The participant as stored: email lowercased, phone as `46…` digits, and
+ * The participant as stored: email lowercased, phone as E.164, and
  * the personnummer only as sealed text (`src/personalDataCrypto.ts`), which
  * nobody reads in the dashboard.
  */

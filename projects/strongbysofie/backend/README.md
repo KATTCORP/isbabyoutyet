@@ -136,8 +136,8 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
   participant: {
     name: string; // 2–100 characters
     email: string;
-    phone: string; // Swedish mobile: "070-123 45 67", "+46 70 123 45 67", …
-    personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"
+    phone: string; // "070-123 45 67", "+46 70 123 45 67", "040-12 34 56", "+44 7700 900123", …
+    personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"; a space or "+" may replace the dash
     address: {
       street: string;
       postalCode: string;
@@ -183,7 +183,7 @@ transaction, so two people can't take the last place. The amount comes from
 the course's price for `sessionIds.length` days, never from the client. It
 stores the booking as `booked` and schedules the [emails](#emails).
 
-Stored normalized: the email lowercased, the phone as `467…` digits, the
+Stored normalized: the email lowercased, the phone as E.164 (`+46701234567`), the
 postal code as `NNN NN`, the Instagram handle without `@`, and the
 personnummer as twelve digits, [sealed](#personal-data).
 
@@ -208,7 +208,7 @@ A request that can't be booked throws a `ConvexError` whose data is
 | `PRICE_MISSING`               | The course has no price for that number of days                                           |
 | `NAME_INVALID`                | Name shorter than 2 or longer than 100 characters                                         |
 | `EMAIL_INVALID`               | Not an email address                                                                      |
-| `PHONE_INVALID`               | Not a Swedish mobile number                                                               |
+| `PHONE_INVALID`               | Not a phone number (see below)                                                            |
 | `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit    |
 | `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                       |
 | `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                      |
@@ -228,8 +228,18 @@ request that passes those, and the places only for one that passes the rate
 limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
 together), and `SESSION_FULL` always alone.
 
+A phone number ([`phone.ts`](src/phone.ts), shared with the form) is read
+as Swedish unless it starts with `+` or `00`: a mobile or a landline in any
+common shape (`0701234567`, `070-123 45 67`, `+46 (0)70 123 45 67`,
+`040-12 34 56`). With a country code it may be from anywhere, checked as
+E.164 only (a country code and six to fourteen more digits). It is stored
+as E.164 and shown with `formatPhone`: `070-123 45 67` for Swedish numbers,
+`+44 7700900123` for others.
+
 A personnummer must be a real date that isn't in the future with the right
-(Luhn) check digit; a ten-digit one is read as the latest such birthday.
+(Luhn) check digit. A space may stand where the dash does. A ten-digit one
+is read as the latest such birthday, or a century before that when it is
+written with a plus (`YYMMDD+NNNN`: someone who has turned 100).
 Coordination numbers (samordningsnummer, the day plus 60) pass. Someone
 without either can't book online.
 
@@ -257,7 +267,7 @@ authenticated` / `Not authorized`, like `courses.create`.
     participant: {
       name: string;
       email: string;
-      phone: string; // "46701234567"
+      phone: string; // "+46701234567"
       personalNumber: string | null; // twelve digits; null if it can't be opened (see Personal data)
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
     };

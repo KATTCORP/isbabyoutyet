@@ -6,6 +6,7 @@
 import type { BookingDetails, BookingParticipant, PostalAddress } from "./bookings";
 import type { CourseFields } from "./courseRules";
 import { normalizePersonalNumber } from "./personalNumber";
+import { normalizePhone } from "./phone";
 
 /**
  * Why a booking can't be made. The booking form shows each as a message.
@@ -74,18 +75,6 @@ export type AcceptedBooking = {
 export type BookingCheck =
   | { readonly booking: AcceptedBooking; readonly ok: true }
   | { readonly ok: false; readonly problems: ReadonlyArray<BookingProblem> };
-
-const SWEDISH_MOBILE = /^(?:(?:\+|00)?460?|0)(7\d{8})$/;
-
-/**
- * A Swedish mobile number as digits with the country code (`46701234567`),
- * or `null`. Accepts `070-123 45 67`, `+46 70 123 45 67`, `0046701234567`.
- */
-export function normalizeSwedishMobile(input: string) {
-  const compact = input.replaceAll(/[\s\-().]/g, "");
-  const match = SWEDISH_MOBILE.exec(compact);
-  return match ? `46${match[1]}` : null;
-}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -194,7 +183,7 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (email === null) {
     problems.push("EMAIL_INVALID");
   }
-  const phone = normalizeSwedishMobile(request.participant.phone);
+  const phone = normalizePhone(request.participant.phone);
   if (phone === null) {
     problems.push("PHONE_INVALID");
   }
