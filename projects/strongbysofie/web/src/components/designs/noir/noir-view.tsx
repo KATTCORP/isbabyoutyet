@@ -2,6 +2,7 @@ import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { NoirCourse } from "@/components/designs/noir/noir-course-card";
+import { NoirHeader } from "@/components/designs/noir/noir-header";
 import { NoirHero } from "@/components/designs/noir/noir-hero";
 import {
   NoirAbout,
@@ -12,8 +13,6 @@ import {
   NoirValues,
   NoirWays,
 } from "@/components/designs/noir/noir-sections";
-import { NoirLogo } from "@/components/designs/noir/noir-ui";
-import { LocaleSwitcher } from "@/components/locale-switcher";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -21,23 +20,6 @@ type NoirViewProps = {
   readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
 };
-
-type NavItem = {
-  readonly id: string;
-  readonly label: () => string;
-};
-
-const navItems = [
-  { id: "courses", label: m.nav_courses },
-  { id: "training", label: m.nav_training },
-  { id: "about", label: m.nav_about },
-  { id: "faq", label: m.nav_faq },
-  { id: "contact", label: m.nav_contact },
-] as const satisfies ReadonlyArray<NavItem>;
-
-function anchorHref(id: string) {
-  return `#${id}`;
-}
 
 /**
  * "Noir": the mood board sent for the site, built as a page with Sofie's own
@@ -60,44 +42,12 @@ export function NoirView(props: NoirViewProps) {
         <NoirValues />
         <NoirCourses courses={props.courses} locale={props.locale} />
         <NoirTraining venue={venue} />
-        <NoirAbout />
+        <NoirAbout isDraft />
         <NoirFaq />
-        <NoirNext venue={venue} />
+        <NoirNext bookStep={m.design_noir_step_book_body()} venue={venue} />
       </main>
-      <NoirFooter />
+      <NoirFooter hasDesignsLink />
     </div>
-  );
-}
-
-function NoirHeader() {
-  return (
-    <header className="mx-auto flex max-w-[76rem] items-center justify-between gap-4 px-5 py-2 sm:px-8 lg:px-10 lg:py-3">
-      <a className="flex min-h-11 items-center" href={anchorHref("top")}>
-        <NoirLogo className="w-[6.5rem] lg:w-[9rem]" />
-      </a>
-      <nav aria-label={m.design_noir_nav_label()} className="max-lg:hidden">
-        <ul className="noir-caps flex gap-8 text-[0.75rem]">
-          {navItems.map((item) => (
-            <li key={item.id}>
-              <a
-                className="inline-flex min-h-11 items-center underline-offset-8 hover:underline"
-                href={anchorHref(item.id)}
-              >
-                {item.label()}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="flex items-center gap-2">
-        <span className="max-sm:hidden">
-          <a className="noir-button" href={anchorHref("courses")}>
-            {m.design_noir_book_now()}
-          </a>
-        </span>
-        <LocaleSwitcher />
-      </div>
-    </header>
   );
 }
 

@@ -11,7 +11,6 @@ import {
 import type { ComponentType } from "react";
 import { describe, expect, it } from "vitest";
 
-import { CourseList } from "@/components/course-list";
 import { BloomView } from "@/components/designs/bloom/bloom-view";
 import { EditorialView } from "@/components/designs/editorial/editorial-view";
 import { HejView } from "@/components/designs/hej/hej-view";
@@ -41,7 +40,6 @@ const views: ReadonlyArray<[string, CoursesView]> = [
   ["zine", ZineView],
   ["editorial", EditorialView],
   ["kinetic", KineticView],
-  ["home course list", CourseList],
 ];
 
 const STUDIO: CourseVenue = { address: "Testgatan 1", city: "Lund", name: "Studio Test" };

@@ -199,7 +199,12 @@ const words = [
  * "Mer än bara träning": Sofie in her own words on paper, her portrait in
  * the middle, and the handwritten line on blush with the five words under it.
  */
-export function NoirAbout() {
+type AboutProps = {
+  /** Says under the text that it is a draft, while Sofie hasn't approved it. */
+  readonly isDraft: boolean;
+};
+
+export function NoirAbout(props: AboutProps) {
   return (
     <section className="noir-light noir-light--paper" id="about">
       <div className="grid lg:grid-cols-[1.25fr_1fr_0.75fr]">
@@ -208,7 +213,9 @@ export function NoirAbout() {
           <h2 className="noir-head noir-h2 mt-3">{m.design_noir_about_title()}</h2>
           <p className="mt-6 font-medium">{m.about_title()}</p>
           <p className="mt-2 max-w-[34rem]">{m.about_body()}</p>
-          <p className="noir-ash mt-3 text-[0.9375rem]">{m.about_placeholder_note()}</p>
+          {props.isDraft ? (
+            <p className="noir-ash mt-3 text-[0.9375rem]">{m.about_placeholder_note()}</p>
+          ) : null}
         </div>
         <NoirPhoto
           className="aspect-[4/3] lg:aspect-auto lg:min-h-[30rem]"
@@ -317,18 +324,23 @@ export function NoirFaq() {
 }
 
 type Step = {
-  readonly body: () => string;
-  readonly title: () => string;
+  readonly body: string;
+  readonly title: string;
 };
 
-const steps = [
-  { body: m.design_noir_step_choose_body, title: m.design_noir_step_choose },
-  { body: m.design_noir_step_book_body, title: m.design_noir_step_book },
-  { body: m.design_noir_step_come_body, title: m.design_noir_step_come },
-] as const satisfies ReadonlyArray<Step>;
+type NextProps = {
+  /** How you book, as the second step says it: on the page, or by writing to Sofie. */
+  readonly bookStep: string;
+  readonly venue: CourseVenue;
+};
 
 /** The last push: three steps over the pads and the baby toys, then how to reach Sofie. */
-export function NoirNext(props: VenueProps) {
+export function NoirNext(props: NextProps) {
+  const steps: ReadonlyArray<Step> = [
+    { body: m.design_noir_step_choose_body(), title: m.design_noir_step_choose() },
+    { body: props.bookStep, title: m.design_noir_step_book() },
+    { body: m.design_noir_step_come_body(), title: m.design_noir_step_come() },
+  ];
   return (
     <section className="noir-next" id="contact">
       <NoirPhoto
@@ -349,13 +361,13 @@ export function NoirNext(props: VenueProps) {
           </div>
           <ol className="grid gap-7">
             {steps.map((step, index) => (
-              <li className="flex items-center gap-5" key={step.title()}>
+              <li className="flex items-center gap-5" key={step.title}>
                 <span aria-hidden="true" className="noir-step__number">
                   {index + 1}
                 </span>
                 <span>
-                  <span className="noir-caps block font-semibold">{step.title()}</span>
-                  <span className="block text-base">{step.body()}</span>
+                  <span className="noir-caps block font-semibold">{step.title}</span>
+                  <span className="block text-base">{step.body}</span>
                 </span>
               </li>
             ))}
@@ -388,7 +400,12 @@ export function NoirNext(props: VenueProps) {
   );
 }
 
-export function NoirFooter() {
+type FooterProps = {
+  /** The design proposals link back to their gallery; the home page doesn't mention them. */
+  readonly hasDesignsLink: boolean;
+};
+
+export function NoirFooter(props: FooterProps) {
   return (
     <footer className="border-t border-(--noir-line)">
       <div
@@ -398,11 +415,13 @@ export function NoirFooter() {
         <div className="noir-ash space-y-1 text-[0.9375rem] md:text-right">
           <p>{m.footer_made_with()}</p>
           <p>{m.photos_note()}</p>
-          <p>
-            <Link className="noir-link inline-flex min-h-11 items-center" to="/designs">
-              {m.design_noir_back()}
-            </Link>
-          </p>
+          {props.hasDesignsLink ? (
+            <p>
+              <Link className="noir-link inline-flex min-h-11 items-center" to="/designs">
+                {m.design_noir_back()}
+              </Link>
+            </p>
+          ) : null}
         </div>
       </div>
     </footer>

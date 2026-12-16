@@ -1,46 +1,31 @@
-import { load, swr } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { SiteHeader } from "@/components/site-header";
-import { CourseList } from "@/components/course-list";
-import { QuickBookList } from "@/components/quick-book-list";
-import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
-import { m } from "@/paraglide/messages";
+import noirCss from "@/components/designs/noir/noir.css?url";
+import { HomeView } from "@/components/home/home-view";
+import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
+import { siteOrigin } from "@/lib/site-url";
+
+const GOOGLE_FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Jost:wght@400;500;600&family=Mr+Dafoe&display=swap";
 
 export const Route = createFileRoute("/")({
-  loader: async (opts) => {
-    const [handles] = await load(opts.context.queryClient, {
-      courses: swr(publicCoursesQuery, {}),
-    });
-    return handles;
-  },
   component: HomePage,
+  head: () => ({
+    links: [
+      { href: "https://fonts.googleapis.com", rel: "preconnect" },
+      { crossOrigin: "anonymous", href: "https://fonts.gstatic.com", rel: "preconnect" },
+      { href: GOOGLE_FONTS_CSS, rel: "stylesheet" },
+      { href: noirCss, rel: "stylesheet" },
+      ...homeLinks(siteOrigin()),
+    ],
+    meta: [...homeMeta(siteOrigin())],
+    scripts: [...homeScripts(siteOrigin())],
+  }),
 });
 
 function HomePage() {
   // Subscribing to the context locale re-renders the page on an in-place
   // language switch, even when the URL is unchanged.
   const locale = Route.useRouteContext({ select: (context) => context.locale });
-  const handles = Route.useLoaderData();
-  const courses = usePublicCourses(handles.courses);
-
-  return (
-    <>
-      <SiteHeader />
-      <main>
-        {/* Tight on a phone, so the courses you can book are in the first screen. */}
-        <section className="mx-auto flex max-w-6xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-16 lg:min-h-[calc(100dvh-4rem)]">
-          <p className="text-sm font-semibold tracking-[0.2em] text-accent uppercase">
-            {m.hero_kicker()}
-          </p>
-          <h1 className="mt-3 font-display text-[clamp(3.25rem,12vw,9rem)] leading-[0.85] uppercase">
-            {m.hero_title()}
-          </h1>
-          <QuickBookList courses={courses} locale={locale} />
-          <p className="mt-6 max-w-xl text-lg text-muted-foreground">{m.hero_body()}</p>
-        </section>
-        <CourseList courses={courses} locale={locale} />
-      </main>
-    </>
-  );
+  return <HomeView locale={locale} />;
 }

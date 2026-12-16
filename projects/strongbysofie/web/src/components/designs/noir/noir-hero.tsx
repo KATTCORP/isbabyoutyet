@@ -1,7 +1,9 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { ReactNode } from "react";
 
 import { BookLink } from "@/components/book-link";
-import { NoirIcon, NoirLogo, NoirPhoto } from "@/components/designs/noir/noir-ui";
+import { NoirIcon, NoirLogo } from "@/components/designs/noir/noir-ui";
+import { ReelVideo } from "@/components/reel-video";
 import {
   courseDaysShort,
   courseStartShort,
@@ -9,14 +11,11 @@ import {
   lowestPrice,
   priceLabel,
 } from "@/lib/course-format";
-import { photos } from "@/lib/photos";
+import { reels } from "@/lib/photos";
 import { quickBook } from "@/lib/quick-book";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
-
-/** How wide the hero photo is shown, so the browser fetches that size and no larger. */
-const HERO_PHOTO_SIZES = "(min-width: 64rem) 54vw, 100vw";
 
 type NoirHeroProps = {
   readonly courses: ReadonlyArray<PublicCourse>;
@@ -82,34 +81,40 @@ function QuickBookList(props: QuickBookListProps) {
   );
 }
 
+type NoirHeroFrameProps = {
+  /** What goes under the line: the way to book. */
+  readonly children: ReactNode;
+};
+
 /**
- * The mood board's first screen: the logo, one line in wide
- * capitals, and Sofie looking over her wrapped fists out of the dark. Where
- * the board has a single button, this has every round you can book. On a
- * phone her eyes are a band across the top and the wordmark overlaps it.
+ * The mood board's first screen: the logo, one line in wide capitals, and
+ * where the board has a photo, a tall window into Sofie's clip from a
+ * mammaträning class, framed like the O in the logo.
  */
+export function NoirHeroFrame(props: NoirHeroFrameProps) {
+  return (
+    <section className="noir-hero__copy" id="top">
+      <NoirLogo className="noir-hero__logo" />
+      <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
+      <ReelVideo className="noir-hero__window" reel={reels.mammatraning} />
+      <div className="noir-hero__book">{props.children}</div>
+    </section>
+  );
+}
+
+/** The first screen with courses from the backend: every round you can book, each a link. */
 export function NoirHero(props: NoirHeroProps) {
   const listed = quickBook(props.courses);
   return (
-    <section className="noir-hero" id="top">
-      <NoirPhoto
-        className="noir-hero__photo"
-        eager={HERO_PHOTO_SIZES}
-        imageClassName="object-[50%_60%] lg:object-[50%_66%]"
-        photo={photos.sofieWraps}
-      />
-      <div className="noir-hero__copy">
-        <NoirLogo className="noir-hero__logo" />
-        <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
-        {listed.courses.length === 0 ? (
-          <a className="noir-button mt-6" href="#courses">
-            {m.design_noir_hero_cta()}
-            <NoirIcon className="size-4" name="arrow" />
-          </a>
-        ) : (
-          <QuickBookList listed={listed} locale={props.locale} />
-        )}
-      </div>
-    </section>
+    <NoirHeroFrame>
+      {listed.courses.length === 0 ? (
+        <a className="noir-button mt-6" href="#courses">
+          {m.design_noir_hero_cta()}
+          <NoirIcon className="size-4" name="arrow" />
+        </a>
+      ) : (
+        <QuickBookList listed={listed} locale={props.locale} />
+      )}
+    </NoirHeroFrame>
   );
 }

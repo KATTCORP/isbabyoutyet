@@ -192,38 +192,32 @@
 
 /* ---------- The first screen ---------- */
 
-.noir-hero {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-}
-
-.noir-hero__photo {
-  position: relative;
-  height: 9.5rem;
-}
-
-.noir-hero__photo::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgb(13 11 10 / 0.1) 30%, var(--noir-black));
-  content: "";
-}
-
+/*
+  Phone: the logo across the top, then the line with a tall window into
+  Sofie's clip beside it, then the rounds you can book. Wide screens: the
+  window stands to the right, as tall as everything else together.
+*/
 .noir-hero__copy {
-  position: relative;
-  margin-top: -2.4rem;
-  padding: 0 1.25rem 2.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "logo logo"
+    "title window"
+    "book book";
+  align-items: center;
+  column-gap: 1.25rem;
+  padding: 0.75rem 1.25rem 2.5rem;
 }
 
 .noir-hero__logo {
   display: block;
-  width: min(100%, 19rem);
+  grid-area: logo;
+  width: 100%;
+  max-width: 24rem;
 }
 
 .noir-hero__title {
-  margin-top: 1rem;
-  max-width: 22rem;
+  grid-area: title;
   font-size: 1.0625rem;
   font-weight: 400;
   letter-spacing: 0.14em;
@@ -232,61 +226,70 @@
   text-wrap: balance;
 }
 
+/* The window: the clip in its own tall shape, in the same thin frame as the logo's O. */
+.noir-hero__window {
+  grid-area: window;
+  width: 6.5rem;
+  aspect-ratio: 9 / 16;
+  margin: 1.4rem 6px 6px 0;
+  outline: 1px solid var(--noir-bone);
+  outline-offset: 5px;
+  background: var(--noir-coal);
+}
+
+.noir-hero__book {
+  grid-area: book;
+}
+
 @media (min-width: 40rem) {
-  .noir-hero__photo {
-    height: 16rem;
-  }
-
   .noir-hero__copy {
-    margin-top: -4rem;
-    padding: 0 2rem 4rem;
-  }
-
-  .noir-hero__logo {
-    width: 25rem;
+    column-gap: 2.5rem;
+    padding: 1.5rem 2rem 4rem;
   }
 
   .noir-hero__title {
     max-width: 30rem;
     font-size: 1.3rem;
   }
+
+  .noir-hero__window {
+    width: 10rem;
+  }
 }
 
 @media (min-width: 64rem) {
-  .noir-hero {
-    display: grid;
-    min-height: min(42rem, calc(100dvh - 4.5rem));
-    align-items: center;
-  }
-
-  .noir-hero__photo {
-    position: absolute;
-    inset: 0 0 0 46%;
-    z-index: -1;
-    height: auto;
-  }
-
-  .noir-hero__photo::after {
-    background:
-      linear-gradient(to right, var(--noir-black), rgb(13 11 10 / 0.3) 35%, transparent 65%),
-      linear-gradient(to top, var(--noir-black), transparent 22%);
-  }
-
   .noir-hero__copy {
-    width: 100%;
     max-width: 76rem;
     margin: 0 auto;
+    grid-template-rows: 1fr auto auto auto 1fr;
+    grid-template-areas:
+      ". window"
+      "logo window"
+      "title window"
+      "book window"
+      ". window";
+    column-gap: 5rem;
     padding: 3.5rem 2.5rem;
   }
 
   .noir-hero__logo {
-    width: 29rem;
+    max-width: 29rem;
+  }
+
+  .noir-hero__title {
+    margin-top: 1.25rem;
+  }
+
+  .noir-hero__window {
+    width: auto;
+    height: min(33rem, calc(100dvh - 11.5rem));
+    margin: 6px 6px 6px 0;
   }
 }
 
 /* Every round you can book, right under the line. */
 .noir-quick {
-  margin-top: 1.4rem;
+  margin-top: 1.1rem;
   max-width: 27rem;
 }
 
