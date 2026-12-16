@@ -17,16 +17,10 @@ export function BellIcon(props: IconProps) {
         fill="currentColor"
       />
       <path
-        d="M9.5 19.75a2.5 2.5 0 0 0 5 0"
+        d="M9.5 20.5a2.5 2.5 0 0 0 5 0"
         stroke="currentColor"
         strokeLinecap="round"
         strokeWidth="2"
-      />
-      <path
-        d="M3.5 6.5 2 5M20.5 6.5 22 5"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.75"
       />
     </svg>
   );

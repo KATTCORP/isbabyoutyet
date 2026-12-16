@@ -8,6 +8,7 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
+import { DEMO_ADMIN } from "@strongbysofie/backend/src/seedCredentials";
 
 import { AuthShell, authLinkClassName } from "@/components/auth/auth-shell";
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
@@ -25,16 +26,28 @@ export type Credentials = { email: string; password: string };
 /**
  * The login form. Takes the sign-in flow as a prop so tests render it
  * without an auth client. It doesn't link to sign-up: accounts are only for
- * admins for now.
+ * admins for now. With `demoLoginEnabled` (from `hasDemoLogin`: local and
+ * previews, never production) it starts filled in with the demo admin and
+ * says so.
  */
-export function LoginView(props: { onSignIn: (values: Credentials) => Promise<void> }) {
+export function LoginView(props: {
+  demoLoginEnabled: boolean;
+  onSignIn: (values: Credentials) => Promise<void>;
+}) {
   const form = useZodForm({
-    defaultValues: { email: "", password: "" },
+    defaultValues: props.demoLoginEnabled
+      ? { email: DEMO_ADMIN.email, password: DEMO_ADMIN.password }
+      : { email: "", password: "" },
     schema: loginSchema(),
   });
 
   return (
     <AuthShell description={m.auth_login_description()} title={m.auth_login_title()}>
+      {props.demoLoginEnabled ? (
+        <p className="mb-5 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          {m.auth_demo_login_hint({ email: DEMO_ADMIN.email })}
+        </p>
+      ) : null}
       <Form form={form} handleSubmit={props.onSignIn}>
         <div className="space-y-5">
           <FormField

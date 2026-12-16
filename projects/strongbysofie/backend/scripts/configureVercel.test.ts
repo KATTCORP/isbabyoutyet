@@ -28,17 +28,23 @@ const previewEnv = {
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set` and the placeholder seed (answering
- * that `inserted` courses went in), and dies on anything else.
+ * A Convex CLI that accepts `env set`, the placeholder seed (answering that
+ * `inserted` courses went in) and the demo admin seed (answering whether it
+ * `created` the account), and dies on anything else.
  */
-function fakeConvex(inserted = 3) {
+function fakeConvex(
+  seeds: { created: boolean; inserted: number } = { created: true, inserted: 3 },
+) {
   return fakeConvexCli((call) => {
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set") {
       return Effect.succeed("");
     }
     if (command === "run seed:seedPlaceholderCourses") {
-      return Effect.succeed(JSON.stringify({ inserted }));
+      return Effect.succeed(JSON.stringify({ inserted: seeds.inserted }));
+    }
+    if (command === "run seed:seedDemoAdmin") {
+      return Effect.succeed(JSON.stringify({ created: seeds.created, email: "test@example.com" }));
     }
     return Effect.die(`unexpected convex ${call.args.join(" ")}`);
   });
@@ -79,7 +85,7 @@ describe("configureVercel", () => {
     }),
   );
 
-  it.effect("preview: configures the branch's backend, then seeds placeholder courses", () =>
+  it.effect("preview: configures the branch's backend, then seeds courses and the demo admin", () =>
     Effect.gen(function* () {
       const convex = fakeConvex();
 
@@ -88,23 +94,27 @@ describe("configureVercel", () => {
       expect(convex.calls.map((call) => call.args)).toStrictEqual([
         ["env", "set", "--force", "--preview-name", "feat/demo"],
         ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
+        ["run", "seed:seedDemoAdmin", "{}", "--preview-name", "feat/demo"],
       ]);
       expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
         SITE_URL: "https://strongbysofie-git-feat-demo.vercel.app",
         VERCEL_ENV: "preview",
       });
       expect(yield* TestConsole.logLines).toContain("Seeded 3 placeholder courses");
+      expect(yield* TestConsole.logLines).toContain("Created the demo admin test@example.com");
     }),
   );
 
-  it.effect("preview: a backend that already has courses is left alone", () =>
+  it.effect("preview: a backend that already has courses and the demo admin is left alone", () =>
     Effect.gen(function* () {
-      const convex = fakeConvex(0);
+      const convex = fakeConvex({ created: false, inserted: 0 });
 
       yield* configureWith({ convex, env: previewEnv });
 
-      expect(yield* TestConsole.logLines).toContain(
-        "Courses already exist — skipping the placeholder seed",
+      const logLines = yield* TestConsole.logLines;
+      expect(logLines).toContain("Courses already exist — skipping the placeholder seed");
+      expect(logLines).toContain(
+        "Demo admin test@example.com already exists — made sure it is an admin",
       );
     }),
   );

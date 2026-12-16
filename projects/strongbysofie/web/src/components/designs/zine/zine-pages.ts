@@ -1,3 +1,5 @@
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+
 /**
  * Zine page numbers for the stamped section tabs and the contents nav. They
  * skip like a real stapled zine's would; only the order matters.
@@ -13,4 +15,9 @@ export const ZINE_PAGES = {
 /** `#id` for an in-page anchor. */
 export function anchorHref(id: string) {
   return `#${id}`;
+}
+
+/** The id of a course's pinned note: where its `BookLink` lands. */
+export function courseAnchorId(course: Pick<PublicCourse, "slug">) {
+  return `book-${course.slug}`;
 }

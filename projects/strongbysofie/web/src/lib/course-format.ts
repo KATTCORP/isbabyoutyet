@@ -51,6 +51,27 @@ export function courseStartDate(course: PublicCourse, locale: Locale) {
   }).format(new Date(`${course.startDate}T00:00:00Z`));
 }
 
+/** "19 jan." / "19 Jan": the start date where space is tight. */
+export function courseStartShort(course: PublicCourse, locale: Locale) {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${course.startDate}T00:00:00Z`));
+}
+
+/** 1 January 2024 was a Monday, so day `n` of that month is weekday `n`. */
+function weekdayShort(weekday: Weekday, locale: Locale) {
+  return new Intl.DateTimeFormat(intlLocale[locale], { timeZone: "UTC", weekday: "short" }).format(
+    new Date(Date.UTC(2024, 0, weekday)),
+  );
+}
+
+/** "tis & tors" / "Tue & Thu": the days a course runs, where space is tight. */
+export function courseDaysShort(course: PublicCourse, locale: Locale) {
+  return course.sessions.map((session) => weekdayShort(session.weekday, locale)).join(" & ");
+}
+
 /** "1 650 kr" / "SEK 1,650". */
 export function priceLabel(amountSek: number, locale: Locale) {
   return m.course_price({ amount: new Intl.NumberFormat(intlLocale[locale]).format(amountSek) });

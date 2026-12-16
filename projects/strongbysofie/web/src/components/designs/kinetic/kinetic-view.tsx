@@ -11,11 +11,11 @@ import { TOP_ID } from "@/components/designs/kinetic/kinetic-links";
 import { KineticHero } from "@/components/designs/kinetic/kinetic-hero";
 import { KineticMarquee } from "@/components/designs/kinetic/kinetic-marquee";
 import {
+  BabiesRound,
   CoursesRound,
   TrainingRound,
   VenueRound,
 } from "@/components/designs/kinetic/kinetic-rounds";
-import { courseStatusLabel, localized } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -25,51 +25,38 @@ type KineticViewProps = {
 };
 
 /**
- * "Round Timer": the one-pager as a muay thai round. Reel-caption tickers,
- * sections framed as rounds with a scroll-driven 3:00 clock, outline type
- * that fills as it scrolls in, and CTAs that punch. All motion is CSS and
- * switches off under `prefers-reduced-motion`.
+ * "Din timme" (your hour): the one-pager as the hour that is hers. Her clip
+ * from a mammaträning class plays in a kitchen timer, the sections are rounds on coloured mats
+ * with a pill that counts 3:00 down as you scroll, and the page ends on the
+ * bell. One caption ticker moves by itself; everything else moves only with
+ * the scroll, in CSS, and stands still under `prefers-reduced-motion`.
  *
  * @internal
  */
 export function KineticView(props: KineticViewProps) {
-  const nextCourse = props.courses.find((course) => course.status === "open") ?? null;
-  const pepLines = [
-    m.design_kinetic_ticker_1(),
+  // Courses she can book come first; full ones stay, further down.
+  const courses = [
+    ...props.courses.filter((course) => course.status === "open"),
+    ...props.courses.filter((course) => course.status !== "open"),
+  ];
+  const captions = [
+    m.tagline_show_them(),
     m.design_kinetic_ticker_2(),
     m.design_kinetic_ticker_3(),
-    m.design_kinetic_ticker_4(),
     m.design_kinetic_ticker_5(),
+    m.design_kinetic_ticker_4(),
     m.design_kinetic_ticker_6(),
   ];
-  const courseLines = props.courses.map((course) =>
-    m.design_kinetic_ticker_course({
-      status: courseStatusLabel(course.status),
-      title: localized(course.title, props.locale),
-    }),
-  );
 
   return (
     <div className="kt" id={TOP_ID}>
       <KineticHeader />
       <main>
-        <KineticHero locale={props.locale} nextCourse={nextCourse} />
-        <KineticMarquee
-          label={m.design_kinetic_ticker_label()}
-          lines={pepLines}
-          reverse={false}
-          tone="blush"
-        />
+        <KineticHero courses={courses} locale={props.locale} />
+        <KineticMarquee label={m.design_kinetic_ticker_label()} lines={captions} />
         <TrainingRound />
-        {courseLines.length === 0 ? null : (
-          <KineticMarquee
-            label={m.design_kinetic_courses_ticker_label()}
-            lines={courseLines}
-            reverse
-            tone="gold"
-          />
-        )}
-        <CoursesRound courses={props.courses} locale={props.locale} />
+        <BabiesRound />
+        <CoursesRound courses={courses} locale={props.locale} />
         <VenueRound />
         <AboutRound />
         <FaqRound />

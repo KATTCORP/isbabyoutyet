@@ -1,0 +1,345 @@
+/*
+  Steph: the quiet one. Made from feedback on the first eight: softer, more
+  white space, fewer things per screen, and one colour that only ever means
+  "this is the thing to do". Warm white paper, one soft tint, one dusty rose.
+  A soft serif (Fraunces) for the few big lines, a plain sans (Figtree) for
+  everything you read. Nothing moves, nothing overlaps, nothing is decoration.
+*/
+
+.steph {
+  --steph-paper: #fffcf9;
+  --steph-tint: #f9f1ec;
+  --steph-line: #eaded7;
+  --steph-ink: #35292b;
+  --steph-muted: #6b5c5f;
+  /* The one colour: booking, and the links that lead to it. */
+  --steph-rose: #a44d61;
+  --steph-rose-deep: #873b4d;
+
+  /* The shared shadcn tokens, re-inked for this paper (LocaleSwitcher reads them). */
+  --foreground: var(--steph-ink);
+  --muted: var(--steph-tint);
+  --ring: var(--steph-rose);
+  --border: var(--steph-line);
+
+  color-scheme: light;
+  color: var(--steph-ink);
+  background-color: var(--steph-paper);
+  font-family: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+.steph [id] {
+  scroll-margin-top: 1.5rem;
+}
+
+.steph :focus-visible {
+  outline: 2px solid var(--steph-rose);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+}
+
+.steph ::selection {
+  background: var(--steph-rose);
+  color: var(--steph-paper);
+}
+
+.steph p {
+  text-wrap: pretty;
+}
+
+/* ---------- Type: three sizes of serif, and that is all the display type ---------- */
+
+.steph-serif {
+  font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 100;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.steph-h1 {
+  font-size: clamp(2.6rem, 11vw, 4.75rem);
+  line-height: 1;
+}
+
+.steph-h2 {
+  font-size: clamp(2rem, 7.5vw, 3rem);
+}
+
+.steph-h3 {
+  font-size: clamp(1.6rem, 6vw, 2rem);
+  line-height: 1.15;
+}
+
+/* The quiet word above a heading, and the labels in a course. */
+.steph-label {
+  color: var(--steph-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+/* A second fact on the same line, after a middle dot. */
+.steph-dot::before {
+  margin: 0 0.45em;
+  content: "·";
+}
+
+.steph-muted {
+  color: var(--steph-muted);
+}
+
+/* ---------- Links and the one button ---------- */
+
+.steph-link {
+  color: var(--steph-rose-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--steph-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.steph-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* For a link set in the serif, which only comes in one weight. */
+.steph-link--light {
+  font-weight: 400;
+}
+
+.steph-book {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 999px;
+  background: var(--steph-rose);
+  padding: 0.5rem 2rem;
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.steph-book:hover {
+  background: var(--steph-rose-deep);
+}
+
+.steph-book--quiet {
+  border: 1.5px solid var(--steph-ink);
+  background: transparent;
+  color: var(--steph-ink);
+}
+
+.steph-book--quiet:hover {
+  background: var(--steph-ink);
+  color: var(--steph-paper);
+}
+
+/* ---------- Photos: one shape, everywhere ---------- */
+
+.steph-photo {
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: var(--steph-tint);
+}
+
+.steph-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- The first screen's list of rounds you can book ---------- */
+
+.steph-quick__row {
+  display: flex;
+  min-height: 4.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--steph-line);
+  padding: 0.6rem 0;
+}
+
+.steph-quick li:last-child .steph-quick__row {
+  border-bottom: 1px solid var(--steph-line);
+}
+
+.steph-quick__title {
+  display: block;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.steph-quick__meta {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--steph-muted);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.steph-quick__go {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--steph-rose-deep);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.steph-quick__row:hover .steph-quick__title {
+  color: var(--steph-rose-deep);
+}
+
+/* ---------- A course: what, when, where, how much, book ---------- */
+
+.steph-course__facts {
+  display: grid;
+  grid-template-columns: 4.25rem 1fr;
+  column-gap: 1rem;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.steph-course__facts > dt,
+.steph-course__facts > dd {
+  border-top: 1px solid var(--steph-line);
+  padding: 0.5rem 0;
+}
+
+.steph-course__facts > dt {
+  padding-top: 0.65rem;
+  color: var(--steph-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 40rem) {
+  .steph-course__facts {
+    grid-template-columns: 6rem 1fr;
+    font-size: 1.0625rem;
+  }
+
+  .steph-course__facts > dt,
+  .steph-course__facts > dd {
+    padding: 1rem 0;
+  }
+
+  .steph-course__facts > dt {
+    padding-top: 1.15rem;
+  }
+}
+
+/* ---------- Disclosures: the calendar links, the questions, the terms ---------- */
+
+.steph summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.steph summary::-webkit-details-marker {
+  display: none;
+}
+
+.steph-calendar summary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--steph-muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--steph-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.steph-calendar summary:hover {
+  color: var(--steph-ink);
+}
+
+.steph-calendar ul {
+  display: grid;
+  padding-bottom: 0.5rem;
+}
+
+.steph-calendar a {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--steph-rose-deep);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.steph-calendar a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.steph-fold {
+  border-bottom: 1px solid var(--steph-line);
+}
+
+.steph-fold > summary {
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.9rem 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.steph-fold > summary:hover {
+  color: var(--steph-rose-deep);
+}
+
+/* A plus that becomes a minus: the upright stroke lies down when the answer opens. */
+.steph-fold__sign {
+  position: relative;
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  color: var(--steph-muted);
+}
+
+.steph-fold__sign::before,
+.steph-fold__sign::after {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  content: "";
+}
+
+.steph-fold__sign::after {
+  transform: rotate(90deg);
+}
+
+.steph-fold[open] .steph-fold__sign::after {
+  transform: none;
+}

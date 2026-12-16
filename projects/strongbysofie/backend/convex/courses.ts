@@ -78,6 +78,24 @@ export const listPublic = query({
   returns: v.array(publicCourseValidator),
 });
 
+/**
+ * One bookable, full or finished course by its slug (the course's calendar
+ * file, `/calendar/<slug>.ics`). `null` for drafts, deleted courses and
+ * unknown slugs. No sign-in needed.
+ */
+export const getPublicBySlug = query({
+  args: { slug: v.string() },
+  handler: async (ctx, args) => {
+    const matches = await ctx.db
+      .query("courses")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .take(MAX_LISTED_COURSES);
+    const live = matches.find((course) => course.deletedAt === null);
+    return live ? toPublicCourse(live) : null;
+  },
+  returns: v.union(publicCourseValidator, v.null()),
+});
+
 const adminCourseValidator = schema.doc("courses");
 
 /** Admins: every live course, drafts included. `null` for anyone else. */

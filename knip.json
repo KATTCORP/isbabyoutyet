@@ -96,6 +96,7 @@
         "src/test/stubJsdomWindow.ts!",
         "src/test/renderWithRouter.tsx!",
         "src/test/stubBetterAuthHost.ts!",
+        "src/test/stubIntersectionObserver.ts!",
         "src/test/stubQueryClient.ts!"
       ]
     },

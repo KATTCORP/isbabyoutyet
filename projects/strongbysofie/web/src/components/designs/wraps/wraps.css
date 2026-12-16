@@ -1,0 +1,1381 @@
+/*
+  Handlindor (hand wraps): Sofie's reel captions, heavy italic condensed
+  caps, grown into a light blush-and-cream page. One soft object from the
+  sport carries it: the cotton hand wrap. A stitched ribbon starts at its
+  thumb loop by the hero photo, winds down the margins, sweeps across between
+  sections and ends at its velcro tab in the footer. Stitching (dashed hems)
+  is the detail language for buttons, labels, cards and dividers.
+*/
+
+/* The page behind the page: no dark band when someone overscrolls. */
+html:has(.wraps),
+body:has(.wraps) {
+  color-scheme: light;
+  background-color: #fff7ee;
+}
+
+/* In Tailwind's `components` layer, so utilities on an element still win. */
+@layer components {
+  .wraps {
+    --wr-cream: #fff7ee;
+    --wr-paper: #fffdf9;
+    --wr-blush: #ffd9e0;
+    --wr-blush-soft: #ffeaed;
+    --wr-rose: #f58aa8;
+    --wr-rose-deep: #e56d91;
+    --wr-berry: #b3134b;
+    --wr-plum: #4a1338;
+    --wr-ink: #2b1230;
+    --wr-muted: #6a4960;
+    --wr-butter: #f4c95d;
+    --wr-stitch: #fff7ee;
+
+    /* The wrap is sunny yellow, on purpose: a pink ribbon with a loop reads
+       as Rosa Bandet, the breast cancer ribbon. Pink stays for small patches.
+       Its stitches are cream: dark ones turn it into a measuring tape. */
+    --wr-wrap: var(--wr-butter);
+    --wr-wrap-deep: #dba632;
+    --wr-wrap-stitch: #fffdf9;
+
+    /* The ribbon: how wide it is, how far in from the page edge its centre
+       runs, how much it sways, and how tall a sweep across the page is. */
+    --wrap-w: 26px;
+    --wrap-x: 3px;
+    --wrap-sway: 5px;
+    --wrap-cross-h: 7rem;
+
+    /* The shared shadcn tokens, re-inked for cream (LocaleSwitcher reads them). */
+    --foreground: var(--wr-ink);
+    --accent: var(--wr-blush);
+    --accent-foreground: var(--wr-ink);
+    --muted: var(--wr-blush);
+    --ring: var(--wr-berry);
+
+    color-scheme: light;
+    color: var(--wr-ink);
+    background-color: var(--wr-cream);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+  @media (min-width: 48rem) {
+    .wraps {
+      --wrap-w: 32px;
+      --wrap-x: max(2px, calc((100vw - 72rem) / 2 - 4.75rem));
+      --wrap-sway: clamp(5px, calc((100vw - 72rem) / 2 - 4rem), 72px);
+      --wrap-cross-h: 12rem;
+      font-size: 1.125rem;
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .wraps {
+      --wrap-w: 40px;
+    }
+  }
+
+  .wraps :focus-visible {
+    outline: 3px solid var(--wr-berry);
+    outline-offset: 3px;
+  }
+
+  .wraps-dark :focus-visible {
+    outline-color: var(--wr-butter);
+  }
+
+  .wraps ::selection {
+    background: var(--wr-butter);
+    color: var(--wr-ink);
+  }
+
+  .wraps-measure {
+    max-width: 34rem;
+  }
+
+  /* ---------- Type: her reel captions ---------- */
+
+  .wraps-display {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 0.86;
+    letter-spacing: -0.012em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    /* Italic caps lean out of their box on the right. */
+    padding-right: 0.06em;
+  }
+
+  .wraps-h1 {
+    font-size: min(14.4vw, 6rem);
+    line-height: 0.82;
+    color: var(--wr-berry);
+  }
+
+  @media (min-width: 64rem) {
+    .wraps-h1 {
+      font-size: clamp(5.5rem, 8.1vw, 8.1rem);
+    }
+  }
+
+  .wraps-h2 {
+    font-size: clamp(2.9rem, 11.5vw, 6.25rem);
+    color: var(--wr-plum);
+  }
+
+  .wraps-h2--small {
+    font-size: clamp(2.5rem, 9vw, 4.25rem);
+  }
+
+  .wraps-statement {
+    font-size: clamp(4.75rem, 22vw, 15rem);
+    line-height: 0.8;
+  }
+
+  .wraps-link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-style: dashed;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+    text-decoration-color: var(--wr-rose-deep);
+  }
+
+  .wraps-link:hover {
+    text-decoration-style: solid;
+    text-decoration-color: currentColor;
+  }
+
+  /* ---------- The ribbon, drawn: SVG strokes ---------- */
+
+  /*
+    One path, stroked four times: the cotton band, a dashed wider-than-the-
+    middle stroke whose ends peek out as the two stitched hems, the band again
+    to cover the middle, and a centre stripe. `non-scaling-stroke` keeps the
+    band the same width however the path's box is stretched.
+  */
+  .wraps-stroke {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .wraps-stroke path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .wraps-stroke__base {
+    stroke: var(--wr-wrap);
+    stroke-width: var(--wrap-w);
+  }
+
+  .wraps-stroke__hem {
+    stroke: var(--wr-wrap-stitch);
+    stroke-width: calc(var(--wrap-w) - 8px);
+    stroke-dasharray: 7 6;
+  }
+
+  .wraps-stroke__fill {
+    stroke: var(--wr-wrap);
+    stroke-width: calc(var(--wrap-w) - 11px);
+  }
+
+  .wraps-stroke__stripe {
+    stroke: var(--wr-wrap-deep);
+    stroke-width: 2.5px;
+  }
+
+  .wraps-stroke--lifted {
+    filter: drop-shadow(0 5px 5px rgb(74 19 56 / 0.2));
+  }
+
+  /* A run down one margin: a narrow column the ribbon sways inside. */
+  .wraps-run {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    width: calc(var(--wrap-sway) * 2);
+    pointer-events: none;
+  }
+
+  .wraps-run--left {
+    left: calc(var(--wrap-x) - var(--wrap-sway));
+  }
+
+  .wraps-run--right {
+    right: calc(var(--wrap-x) - var(--wrap-sway));
+  }
+
+  .wraps-run--to-cross {
+    bottom: var(--wrap-cross-h);
+  }
+
+  /* A sweep across the page, from one margin to the other, between sections. */
+  .wraps-cross {
+    position: relative;
+    z-index: 0;
+    height: var(--wrap-cross-h);
+    margin-inline: var(--wrap-x);
+    pointer-events: none;
+  }
+
+  /* The end of the wrap: the last sweep into the footer, and its velcro tab. */
+  .wraps-end {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: var(--wrap-x);
+    width: min(46vw, 30rem);
+    height: var(--wrap-cross-h);
+    pointer-events: none;
+  }
+
+  .wraps-velcro {
+    position: absolute;
+    top: 100%;
+    left: 100%;
+    width: calc(var(--wrap-w) * 2.3);
+    height: var(--wrap-w);
+    translate: -3px -50%;
+    border-radius: 0 0.5rem 0.5rem 0;
+    background-color: var(--wr-berry);
+    background-image: radial-gradient(rgb(255 247 238 / 0.45) 1px, transparent 1.5px);
+    background-size: 5px 5px;
+    box-shadow: inset 0 0 0 2px rgb(74 19 56 / 0.25);
+  }
+
+  /* The start of the wrap: its thumb loop. */
+  .wraps-loop {
+    position: absolute;
+    z-index: 0;
+    width: calc(var(--wrap-w) * 2.3);
+    height: calc(var(--wrap-w) * 2.3);
+    translate: -22% -78%;
+    border: calc(var(--wrap-w) * 0.42) solid var(--wr-wrap);
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 0 1.5px var(--wr-wrap-deep),
+      0 5px 6px -3px rgb(74 19 56 / 0.25);
+  }
+
+  /*
+    Draws the ribbon in as you scroll: its tip stays 60% of the way down the
+    screen, down each run and then across each sweep. Static everywhere else.
+  */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .wraps-run .wraps-stroke {
+        animation: wraps-unroll-down linear both;
+        animation-timeline: view();
+        animation-range: cover 40vh cover calc(100% - 60vh);
+      }
+
+      .wraps-cross .wraps-stroke,
+      .wraps-end .wraps-stroke {
+        animation: wraps-unroll-right linear both;
+        animation-timeline: view();
+        animation-range: cover 40vh cover calc(40vh + var(--wrap-cross-h));
+      }
+
+      .wraps-cross--to-left .wraps-stroke {
+        animation-name: wraps-unroll-left;
+      }
+
+      .wraps-velcro {
+        animation: wraps-fasten linear both;
+        animation-timeline: view();
+        animation-range: cover 40vh cover 46vh;
+      }
+    }
+  }
+
+  @keyframes wraps-unroll-down {
+    from {
+      clip-path: inset(-4px -80px 100% -80px);
+    }
+    to {
+      clip-path: inset(-4px -80px -4px -80px);
+    }
+  }
+
+  @keyframes wraps-unroll-right {
+    from {
+      clip-path: inset(-80px 100% -80px -80px);
+    }
+    to {
+      clip-path: inset(-80px -80px -80px -80px);
+    }
+  }
+
+  @keyframes wraps-unroll-left {
+    from {
+      clip-path: inset(-80px -80px -80px 100%);
+    }
+    to {
+      clip-path: inset(-80px -80px -80px -80px);
+    }
+  }
+
+  @keyframes wraps-fasten {
+    from {
+      opacity: 0;
+      scale: 0.6 1;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  /* ---------- The ribbon, flat: bands you can print on ---------- */
+
+  .wraps-band {
+    --band: var(--wr-wrap);
+    --band-stitch: var(--wr-wrap-stitch);
+    background-color: var(--band);
+    /* Two stitched hems. */
+    background-image:
+      repeating-linear-gradient(90deg, var(--band-stitch) 0 7px, transparent 7px 13px),
+      repeating-linear-gradient(90deg, var(--band-stitch) 0 7px, transparent 7px 13px);
+    background-repeat: no-repeat;
+    background-position:
+      0 4px,
+      6px calc(100% - 4px);
+    background-size: 100% 1.5px;
+    color: var(--wr-plum);
+  }
+
+  .wraps-band--rose {
+    --band: var(--wr-rose);
+    --band-stitch: var(--wr-stitch);
+  }
+
+  .wraps-band--berry {
+    --band: var(--wr-berry);
+    --band-stitch: rgb(255 247 238 / 0.75);
+    color: var(--wr-cream);
+  }
+
+  .wraps-band--plum {
+    --band: var(--wr-plum);
+    --band-stitch: var(--wr-rose);
+    color: var(--wr-cream);
+  }
+
+  .wraps-band--paper {
+    --band: var(--wr-paper);
+    --band-stitch: var(--wr-berry);
+  }
+
+  /* Two bands crossing, like the wrap over the back of a hand. */
+  .wraps-crisscross {
+    position: relative;
+    z-index: 30;
+    margin-top: -2.75rem;
+    padding-block: 1.25rem 2.5rem;
+  }
+
+  .wraps-crisscross .wraps-band {
+    position: relative;
+    width: 112vw;
+    margin-left: -6vw;
+    box-shadow: 0 7px 10px -6px rgb(74 19 56 / 0.35);
+  }
+
+  .wraps-crisscross .wraps-band:first-child {
+    z-index: 1;
+    rotate: -3deg;
+  }
+
+  /* On a phone the second band carries the other two phrases, just below. */
+  .wraps-crisscross .wraps-band:last-child {
+    margin-top: 0.45rem;
+    rotate: 2.5deg;
+  }
+
+  /* With room for all four on one band, the second only crosses behind it. */
+  @media (min-width: 64rem) {
+    .wraps-crisscross {
+      margin-top: -3.5rem;
+      padding-block: 2.5rem 3.5rem;
+    }
+
+    .wraps-crisscross .wraps-band:first-child {
+      rotate: -1.8deg;
+    }
+
+    .wraps-crisscross .wraps-band:last-child {
+      margin-top: -4.25rem;
+      rotate: 2.2deg;
+    }
+
+    .wraps-crisscross .wraps-band:last-child .wraps-promises {
+      visibility: hidden;
+    }
+  }
+
+  .wraps-promises {
+    display: flex;
+    align-items: center;
+    min-height: 3.1rem;
+    padding-left: calc(6vw + 1.5rem);
+    font-size: 1.5rem;
+    white-space: nowrap;
+  }
+
+  .wraps-promises li {
+    display: flex;
+    align-items: center;
+  }
+
+  /* A cross-stitch between the phrases. */
+  .wraps-promises li::after {
+    content: "";
+    width: 0.7em;
+    height: 0.7em;
+    margin-inline: 0.7em;
+    background:
+      linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%),
+      linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%);
+    opacity: 0.55;
+  }
+
+  @media (min-width: 64rem) {
+    .wraps-promises {
+      min-height: 4.25rem;
+      justify-content: center;
+      padding-left: 0;
+      font-size: clamp(1.7rem, 2.5vw, 2.25rem);
+    }
+
+    .wraps-promises li:last-child::after {
+      display: none;
+    }
+  }
+
+  /* A short band across the corner of a photo, holding it in place. */
+  .wraps-tape {
+    position: absolute;
+    z-index: 20;
+    width: 9.5rem;
+    height: var(--wrap-w);
+    box-shadow: 0 5px 8px -4px rgb(74 19 56 / 0.4);
+  }
+
+  .wraps-tape--tl {
+    top: 1.6rem;
+    left: -2.6rem;
+    rotate: -38deg;
+  }
+
+  .wraps-tape--tr {
+    top: 1.6rem;
+    right: -2.6rem;
+    rotate: 38deg;
+  }
+
+  .wraps-tape--bl {
+    bottom: 1.6rem;
+    left: -2.6rem;
+    rotate: 38deg;
+  }
+
+  .wraps-tape--br {
+    right: -2.6rem;
+    bottom: 1.6rem;
+    rotate: -38deg;
+  }
+
+  /* ---------- Labels, patches, tags ---------- */
+
+  /* A woven label, sewn on: display caps on a band with stitched hems. */
+  .wraps-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.95rem 0.3rem;
+    border-radius: 0.3rem;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-style: italic;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  /* An embroidered patch: rounded, stitched all the way round. */
+  .wraps-patch {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 1rem 0.45rem;
+    border-radius: 0.9rem;
+    background: var(--wr-blush);
+    color: var(--wr-plum);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    outline: 2px dashed var(--wr-berry);
+    outline-offset: -5px;
+    box-shadow: 0 4px 8px -4px rgb(74 19 56 / 0.35);
+  }
+
+  .wraps-patch--butter {
+    background: var(--wr-butter);
+    outline-color: rgb(74 19 56 / 0.6);
+  }
+
+  .wraps-patch--quiet {
+    background: var(--wr-cream);
+    color: var(--wr-muted);
+    outline-color: rgb(106 73 96 / 0.5);
+  }
+
+  /* A cloth tag with a stitched hem all the way round. */
+  .wraps-tag {
+    position: relative;
+    border-radius: 1.75rem;
+    background: var(--wr-paper);
+    box-shadow:
+      0 1px 0 rgb(74 19 56 / 0.06),
+      0 26px 44px -30px rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-tag::after {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 2px dashed rgb(179 19 75 / 0.38);
+    border-radius: 1.35rem;
+    pointer-events: none;
+  }
+
+  .wraps-tag--butter {
+    background: var(--wr-butter);
+  }
+
+  .wraps-tag--butter::after {
+    border-color: rgb(74 19 56 / 0.45);
+  }
+
+  /* For a tag that sits on the wrap, where butter would disappear. */
+  .wraps-tag--blush {
+    background: var(--wr-blush);
+  }
+
+  /* A stitched seam between rows. */
+  .wraps-seam {
+    border: 0;
+    border-top: 2px dashed rgb(179 19 75 / 0.3);
+  }
+
+  .wraps-seamed > * + * {
+    border-top: 2px dashed rgb(179 19 75 / 0.3);
+  }
+
+  /* ---------- Buttons: velcro tabs ---------- */
+
+  .wraps-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    min-height: 3.5rem;
+    padding: 0.45rem 0.5rem 0.45rem 1.35rem;
+    border-radius: 1rem;
+    background: var(--wr-berry);
+    color: var(--wr-cream);
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+    box-shadow: 0 5px 0 var(--wr-plum);
+    transition:
+      translate 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .wraps-tab::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1.5px dashed rgb(255 247 238 / 0.55);
+    border-radius: 0.72rem;
+    pointer-events: none;
+  }
+
+  .wraps-tab:hover {
+    translate: 0 -2px;
+    box-shadow: 0 7px 0 var(--wr-plum);
+  }
+
+  .wraps-tab:active {
+    translate: 0 4px;
+    box-shadow: 0 1px 0 var(--wr-plum);
+  }
+
+  /* The hook side of the velcro, where the arrow sits. */
+  .wraps-tab__hook {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.6rem;
+    background-color: var(--wr-plum);
+    background-image: radial-gradient(rgb(255 247 238 / 0.3) 1px, transparent 1.5px);
+    background-size: 5px 5px;
+    color: var(--wr-butter);
+    transition: rotate 180ms ease;
+  }
+
+  .wraps-tab:hover .wraps-tab__hook {
+    rotate: -6deg;
+  }
+
+  .wraps-tab--butter {
+    background: var(--wr-butter);
+    color: var(--wr-plum);
+  }
+
+  .wraps-tab--butter::before {
+    border-color: rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-tab--soft {
+    background: var(--wr-blush);
+    color: var(--wr-plum);
+    box-shadow: 0 5px 0 var(--wr-rose-deep);
+  }
+
+  .wraps-tab--soft::before {
+    border-color: rgb(179 19 75 / 0.5);
+  }
+
+  .wraps-tab--soft:hover {
+    box-shadow: 0 7px 0 var(--wr-rose-deep);
+  }
+
+  .wraps-tab--soft:active {
+    box-shadow: 0 1px 0 var(--wr-rose-deep);
+  }
+
+  .wraps-tab--soft .wraps-tab__hook {
+    background-color: var(--wr-berry);
+    color: var(--wr-cream);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wraps-tab,
+    .wraps-tab__hook {
+      transition: none;
+    }
+
+    .wraps-tab:hover,
+    .wraps-tab:active {
+      translate: none;
+    }
+
+    .wraps-tab:hover .wraps-tab__hook {
+      rotate: none;
+    }
+  }
+
+  /* ---------- Header ---------- */
+
+  .wraps-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.7rem;
+    border-radius: 0.6rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .wraps-nav a:hover {
+    background: var(--wr-blush);
+    color: var(--wr-berry);
+  }
+
+  /* ---------- Photos ---------- */
+
+  .wraps-photo {
+    overflow: hidden;
+    background: var(--wr-blush);
+  }
+
+  .wraps-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .wraps-photo--pebble {
+    border-radius: 46% 54% 42% 58% / 40% 44% 56% 60%;
+  }
+
+  .wraps-photo--soft {
+    border-radius: 3rem;
+  }
+
+  .wraps-photo--round {
+    border-radius: 50%;
+  }
+
+  /* The slogan, sewn across the foot of the photo of a hand being wrapped. */
+  .wraps-slogan {
+    position: absolute;
+    z-index: 20;
+    bottom: 9%;
+    left: 50%;
+    width: max-content;
+    font-size: 1.2rem;
+    translate: -50% 0;
+    rotate: -6deg;
+    box-shadow: 0 6px 10px -5px rgb(43 18 48 / 0.7);
+  }
+
+  @media (min-width: 80rem) {
+    .wraps-slogan {
+      left: auto;
+      right: -1.5rem;
+      font-size: 1.35rem;
+      translate: none;
+    }
+  }
+
+  /* ---------- The roll: her photos hanging from a length of the wrap ---------- */
+
+  /* A phone swipes along it, so it runs off both edges of the page. */
+  .wraps-roll {
+    margin: 2.25rem -1.5rem 0;
+    padding: 0.5rem 1.5rem 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 1.5rem;
+    scrollbar-width: none;
+  }
+
+  .wraps-roll__strip {
+    position: relative;
+    display: flex;
+    gap: 1.1rem;
+    width: max-content;
+    padding-top: 0.9rem;
+  }
+
+  /* The length of wrap they hang from, over the top of every photo. */
+  .wraps-roll__band {
+    position: absolute;
+    z-index: 2;
+    top: 1.5rem;
+    right: -3rem;
+    left: -3rem;
+    height: var(--wrap-w);
+    box-shadow: 0 6px 8px -5px rgb(74 19 56 / 0.45);
+  }
+
+  .wraps-roll__item {
+    width: 62vw;
+    max-width: 16.5rem;
+    scroll-snap-align: start;
+    rotate: -1.3deg;
+  }
+
+  .wraps-roll__item:nth-child(even) {
+    margin-top: 0.7rem;
+    rotate: 1.1deg;
+  }
+
+  .wraps-roll__photo {
+    border: 5px solid var(--wr-paper);
+    border-radius: 1.6rem;
+    box-shadow: 0 22px 30px -24px rgb(74 19 56 / 0.65);
+  }
+
+  /* What is in the photo, on a label sewn just under it. */
+  .wraps-roll__caption {
+    position: relative;
+    z-index: 3;
+    max-width: 94%;
+    margin: -0.9rem 0 0 0.6rem;
+    font-size: 1.05rem;
+    line-height: 1.05;
+    rotate: -1.5deg;
+    box-shadow: 0 6px 10px -6px rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-roll__item:nth-child(even) .wraps-roll__caption {
+    rotate: 1.5deg;
+  }
+
+  /* Wide: the whole roll at once, the wrap running off both sides of the page. */
+  @media (min-width: 64rem) {
+    .wraps-roll {
+      margin: 3.5rem 0 0;
+      padding: 0;
+      overflow: visible;
+    }
+
+    .wraps-roll__strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.75rem;
+      width: auto;
+    }
+
+    .wraps-roll__band {
+      right: -50vw;
+      left: -50vw;
+      rotate: -0.5deg;
+    }
+
+    .wraps-roll__item {
+      width: auto;
+      max-width: none;
+    }
+
+    .wraps-roll__caption {
+      font-size: 1.2rem;
+    }
+  }
+
+  /* The wrap's tail is cut off at the bottom of the hero, under the bands. */
+  .wraps-hero {
+    clip-path: inset(-10rem 0 0 0);
+  }
+
+  /* The hero photo's wrap: a box around the photo the ribbon is drawn in. */
+  .wraps-hero-wrap {
+    position: absolute;
+    top: -20%;
+    left: -25%;
+    width: 150%;
+    height: 200%;
+    pointer-events: none;
+  }
+
+  /* The hero's column: headline, photo, the courses to book, then the paragraph. */
+  .wraps-hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A tall photo, so a portrait: on a phone it takes the left of the column. */
+  .wraps-hero__photo {
+    width: 59%;
+    margin-top: 0.85rem;
+  }
+
+  /* The woven label: beside the photo on a phone, in two lines. */
+  .wraps-hero__label {
+    position: absolute;
+    z-index: 30;
+    top: 26%;
+    left: 89%;
+    width: max-content;
+    max-width: 10rem;
+    padding-block: 0.6rem;
+    font-size: 1.4rem;
+    line-height: 1;
+    rotate: 5deg;
+    box-shadow: 0 6px 10px -5px rgb(74 19 56 / 0.45);
+  }
+
+  /* Pinned over the foot of the photo, wider than it. */
+  .wraps-hero__quick {
+    margin: -1.5rem -0.5rem 0;
+  }
+
+  @media (min-width: 40rem) {
+    .wraps-hero__photo {
+      width: 100%;
+      max-width: 24rem;
+      margin-top: 1.75rem;
+    }
+
+    .wraps-hero__label {
+      top: 12%;
+      left: 84%;
+      max-width: none;
+      padding-block: 0;
+      font-size: 1.45rem;
+    }
+
+    .wraps-hero__quick {
+      width: 25rem;
+      margin: -5.5rem 0 0 auto;
+    }
+  }
+
+  /* Wide: the photo beside the headline, the courses under the headline. */
+  @media (min-width: 64rem) {
+    .wraps-hero__grid {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      column-gap: 5rem;
+    }
+
+    .wraps-hero__photo {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      align-self: center;
+      justify-self: center;
+      max-width: 23rem;
+      margin-top: 0;
+    }
+
+    /* Over the top-left corner, clear of her head. */
+    .wraps-hero__label {
+      top: 2%;
+      left: -3.5rem;
+      font-size: 1.7rem;
+      rotate: -6deg;
+    }
+
+    /* With courses to book there are three rows beside it. */
+    .wraps-hero__grid--quick .wraps-hero__photo {
+      grid-row: 1 / span 3;
+    }
+
+    .wraps-hero__quick {
+      width: auto;
+      max-width: 32rem;
+      margin: 2.25rem 0 0;
+    }
+
+    .wraps-quick__tab {
+      min-height: 4.4rem;
+      padding-left: 1.3rem;
+    }
+
+    .wraps-quick__title {
+      font-size: 1.75rem;
+    }
+
+    .wraps-quick__meta {
+      font-size: 1.05rem;
+    }
+  }
+
+  /* ---------- Quick book: the courses she can book, in the first screen ---------- */
+
+  /* The woven label, sewn on so it sticks out over the first tab's corner. */
+  .wraps-quick__label {
+    position: relative;
+    z-index: 2;
+    min-height: 1.85rem;
+    margin: 0 0 -0.55rem -0.5rem;
+    padding: 0.3rem 0.8rem 0.25rem;
+    font-size: 1.05rem;
+    rotate: -2.5deg;
+    box-shadow: 0 5px 8px -5px rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-quick__list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  /* One course: a blush velcro tab, the whole of it the link. */
+  .wraps-quick__tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 4rem;
+    padding: 0.55rem 0.5rem 0.5rem 1.1rem;
+    border-radius: 1.1rem;
+    background: var(--wr-blush);
+    color: var(--wr-plum);
+    box-shadow:
+      0 5px 0 var(--wr-rose-deep),
+      0 16px 18px -10px rgb(74 19 56 / 0.45);
+    transition:
+      translate 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .wraps-quick__tab::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1.5px dashed rgb(179 19 75 / 0.5);
+    border-radius: 0.82rem;
+    pointer-events: none;
+  }
+
+  .wraps-quick__tab:hover {
+    translate: 0 -2px;
+    box-shadow:
+      0 7px 0 var(--wr-rose-deep),
+      0 18px 18px -10px rgb(74 19 56 / 0.45);
+  }
+
+  .wraps-quick__tab:active {
+    translate: 0 4px;
+    box-shadow: 0 1px 0 var(--wr-rose-deep);
+  }
+
+  .wraps-quick__tab .wraps-tab__hook {
+    background-color: var(--wr-berry);
+    color: var(--wr-cream);
+  }
+
+  .wraps-quick__tab:hover .wraps-tab__hook {
+    rotate: -6deg;
+  }
+
+  .wraps-quick__text {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .wraps-quick__title {
+    font-family: var(--font-display);
+    /* Follows the phone's width, so a long title still takes one line on a small one. */
+    font-size: clamp(1.25rem, 6vw, 1.5rem);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 0.95;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  /* When, then from what price; the price drops to its own line when it must. */
+  .wraps-quick__meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.6rem;
+    font-size: clamp(0.85rem, 3.9vw, 0.95rem);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .wraps-quick__when,
+  .wraps-quick__price {
+    white-space: nowrap;
+  }
+
+  .wraps-quick__when > span + span::before {
+    content: "\00a0\00b7\00a0";
+    content: "\00a0\00b7\00a0" / "";
+  }
+
+  .wraps-quick__price {
+    color: var(--wr-berry);
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wraps-quick__tab {
+      transition: none;
+    }
+
+    .wraps-quick__tab:hover,
+    .wraps-quick__tab:active {
+      translate: none;
+    }
+
+    .wraps-quick__tab:hover .wraps-tab__hook {
+      rotate: none;
+    }
+  }
+
+  /* ---------- Course tags ---------- */
+
+  /*
+    On a phone a tag is set tight, so everything about the course fits one
+    screen; from 40rem up it gets its room back.
+  */
+  .wraps-course {
+    --course: var(--wr-rose);
+    /* Where a quick-book tab lands: clear of the status patch on the top edge. */
+    scroll-margin-top: 1.75rem;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .wraps-course--tjejtraning {
+    --course: var(--wr-butter);
+  }
+
+  /*
+    The little side label sewn into the seam, sticking out past the edge. On
+    a phone it sits on the top hem beside the status patch, so neither takes
+    a line of the tag.
+  */
+  .wraps-course__kind {
+    position: absolute;
+    z-index: 2;
+    top: -0.55rem;
+    left: -0.55rem;
+    min-height: 1.9rem;
+    padding-inline: 1.15rem 0.75rem;
+    border-radius: 0.2rem 0.35rem 0.35rem 0.2rem;
+    font-size: 1.05rem;
+    rotate: -2.5deg;
+    box-shadow: 0 5px 8px -5px rgb(74 19 56 / 0.5);
+  }
+
+  .wraps-course__status {
+    position: absolute;
+    z-index: 2;
+    top: -0.9rem;
+    right: 0.9rem;
+    font-size: 1.15rem;
+    rotate: 3deg;
+  }
+
+  .wraps-course__title {
+    font-size: 2rem;
+    line-height: 0.9;
+  }
+
+  .wraps-weekday {
+    font-size: 1.6rem;
+    color: var(--wr-plum);
+  }
+
+  .wraps-time {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-style: italic;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.005em;
+    color: var(--wr-berry);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .wraps-price {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--wr-plum);
+    white-space: nowrap;
+  }
+
+  .wraps-course__book {
+    min-height: 3.1rem;
+  }
+
+  .wraps-course__book .wraps-tab__hook {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+
+  @media (min-width: 40rem) {
+    .wraps-course {
+      font-size: inherit;
+      line-height: inherit;
+    }
+
+    .wraps-course__kind {
+      top: 1.75rem;
+      min-height: 2.25rem;
+      padding-inline: 1.2rem 0.95rem;
+      font-size: 1.25rem;
+    }
+
+    .wraps-course__status {
+      right: 1.1rem;
+      font-size: 1.35rem;
+    }
+
+    .wraps-course__title {
+      font-size: 3.5rem;
+      line-height: 0.86;
+    }
+
+    .wraps-weekday {
+      font-size: 3.25rem;
+    }
+
+    .wraps-time {
+      font-size: 2.25rem;
+    }
+
+    .wraps-price {
+      font-size: 2.35rem;
+    }
+
+    .wraps-course__book {
+      min-height: 3.5rem;
+    }
+
+    .wraps-course__book .wraps-tab__hook {
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+  }
+
+  /* A cross-stitch as a list marker. */
+  .wraps-stitch-mark {
+    position: relative;
+    padding-left: 1.6rem;
+  }
+
+  .wraps-stitch-mark::before {
+    content: "";
+    position: absolute;
+    top: 0.42em;
+    left: 0.1rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    background:
+      linear-gradient(45deg, transparent 40%, var(--wr-berry) 40% 60%, transparent 60%),
+      linear-gradient(-45deg, transparent 40%, var(--wr-berry) 40% 60%, transparent 60%);
+  }
+
+  /* ---------- Add to calendar (shared `<AddToCalendar>` disclosure) ---------- */
+
+  .wraps-calendar summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    border-radius: 0.6rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--wr-plum);
+    cursor: pointer;
+    list-style: none;
+    text-decoration: underline dashed var(--wr-rose-deep) 2px;
+    text-underline-offset: 5px;
+  }
+
+  .wraps-calendar summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .wraps-calendar summary::after {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .wraps-calendar[open] summary::after {
+    transform: translateY(2px) rotate(-135deg);
+  }
+
+  .wraps-calendar ul {
+    display: grid;
+    gap: 0.15rem;
+    margin-top: 0.35rem;
+    padding: 0.35rem;
+    border-radius: 0.9rem;
+    background: var(--wr-blush-soft);
+  }
+
+  .wraps-calendar a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 0.6rem;
+    font-size: 0.98rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .wraps-calendar a:hover {
+    background: var(--wr-paper);
+    color: var(--wr-berry);
+  }
+
+  /* ---------- FAQ ---------- */
+
+  .wraps-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4rem;
+    padding-block: 1rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 5.6vw, 2rem);
+    font-style: italic;
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    color: var(--wr-plum);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .wraps-faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .wraps-faq summary:hover {
+    color: var(--wr-berry);
+  }
+
+  /* A plus that turns into a cross-stitch when the answer is open. */
+  .wraps-faq summary::after {
+    content: "";
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.6rem;
+    background:
+      linear-gradient(var(--wr-berry), var(--wr-berry)) center / 1rem 3px no-repeat,
+      linear-gradient(var(--wr-berry), var(--wr-berry)) center / 3px 1rem no-repeat,
+      var(--wr-blush);
+    transition: rotate 200ms ease;
+  }
+
+  .wraps-faq[open] summary::after {
+    rotate: 45deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wraps-faq summary::after {
+      transition: none;
+    }
+  }
+
+  /* ---------- The care label: booking terms ---------- */
+
+  .wraps-care {
+    position: relative;
+    border-radius: 0.4rem 0.4rem 1.25rem 1.25rem;
+    background: var(--wr-paper);
+    box-shadow: 0 22px 40px -30px rgb(74 19 56 / 0.5);
+  }
+
+  /* Sewn in along the top edge. */
+  .wraps-care::before {
+    content: "";
+    position: absolute;
+    top: 0.55rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    border-top: 2px dashed var(--wr-berry);
+  }
+}

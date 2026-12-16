@@ -1,7 +1,8 @@
 # Strong by Sofie
 
 Sofie's muay thai-based mammaträning and tjejträning in Malmö: one page
-that presents her courses and takes bookings paid with Swish. Live at
+that presents her training. For now you book by emailing her or writing to
+her on Instagram; the page only informs. Live at
 [strongbysofie.katt.dev](https://strongbysofie.katt.dev) until
 strongbysofie.se is pointed at it. A light, single-coach cousin of
 [Marvetta](../marvetta/README.md).
@@ -9,11 +10,22 @@ strongbysofie.se is pointed at it. A light, single-coach cousin of
 | Path | Package | Role |
 | --- | --- | --- |
 | [`web/`](web/README.md) | `@strongbysofie/web` | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy |
-| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses; bookings and the Swish integration (coming); deploy scripts |
+| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses (the home page doesn't read them yet; the design proposals do); deploy scripts |
 
 From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
 on ports 3230/3231.
+
+## Demo login
+
+Local and preview backends seed one admin, `test@example.com` / `password`
+("Demo Admin", [`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts)).
+There, `/auth/login` starts filled in with it and says so; sign in and go to
+`/admin`. Production never has it: its backend isn't seeded and its build
+gets `VITE_HAS_DEMO_LOGIN=false`, so the form starts empty.
+
+`pnpm --filter @strongbysofie/backend seed` re-seeds (idempotent: it also
+makes the account an admin again). `pnpm reset-dev` wipes the local backend.
 
 ## Domain language
 
@@ -29,11 +41,40 @@ on ports 3230/3231.
   [the backend README](backend/README.md#admins)). Admins sign in at
   `/auth/login` and manage courses at `/admin`.
 
+## Photos
+
+Sofie's own photos and clips, from her classes at Malmö Muay Thai. Both
+folders are in Git LFS.
+
+| Path | What |
+| --- | --- |
+| [`photos/originals/`](photos/originals/) | The files as Sofie sent them (HEIC, PNG, MOV), untouched. Not fetched by default: [`.lfsconfig`](../../.lfsconfig) excludes the folder so deploys and fresh clones skip its 80 MB. Get them with `git -c lfs.fetchexclude=none lfs pull --include="projects/strongbysofie/photos/originals"`. |
+| [`web/public/photos/`](web/public/photos/) | What the site serves: WebP at most 1400 px wide (quality 78), and the two clips as silent 540×960 H.264. |
+
+[`web/src/lib/photos.ts`](web/src/lib/photos.ts) is the catalogue: one entry
+per photo with its size, alt text in both languages, and a note on where in
+the frame the people are, which matters because nearly all of them are tall
+phone photos. Designs pick photos by key. A new photo needs a web copy in
+`web/public/photos/`, an entry there, and `photo_alt_*` in both message
+files.
+
+Every photo is drawn by `PhotoImage`
+([`web/src/components/photo-image.tsx`](web/src/components/photo-image.tsx)).
+On Vercel it asks Vercel's image optimizer for the width the browser needs
+(`srcset`, AVIF or WebP); Vercel resizes on first request and keeps the
+result, so no build processes an image. Under `pnpm dev-sofie` there is no
+optimizer and the files are served as they are. The allowed widths are
+`PHOTO_WIDTHS` in [`web/src/lib/photo-url.ts`](web/src/lib/photo-url.ts),
+which the build hands to Vercel.
+
+Only Sofie is named in alt text and captions, and only in the photos the
+catalogue marks as her.
+
 ## Deploy
 
 Vercel project `strongbysofie`, Root Directory
 `projects/strongbysofie/web` with files outside it included, functions in
-`dub1`, domain `strongbysofie.katt.dev`. Convex project `strongbysofie`,
+`dub1`, Git LFS on (the photos), domain `strongbysofie.katt.dev`. Convex project `strongbysofie`,
 production in `eu-west-1`. Sentry project
 `personal-strongbysofie`.
 
@@ -50,4 +91,4 @@ pushes or bundles anything, and names it:
 | `CONVEX_DEPLOY_KEY` (prod key / preview key) | Vercel, Production / Preview | `backend/scripts/vercelEnv.ts` |
 | `BETTER_AUTH_SECRET`, `EMAIL_FROM`, `RESEND_API_KEY` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
-| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL` | written by `deploy:vercel` | `web/src/lib/build-env.ts` |
+| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |

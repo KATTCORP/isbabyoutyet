@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 
 /**
  * Makes the account with `email` an admin, or takes that away. Internal, so
@@ -20,15 +21,32 @@ export const setAdmin = internalMutation({
     if (!user) {
       throw new Error(`No account with the email ${args.email}`);
     }
-    const profile = await ctx.db
-      .query("userProfiles")
-      .withIndex("by_userId", (q) => q.eq("userId", user._id))
-      .unique();
-    if (!profile) {
+    const updated = await setAdminForUser(ctx, { isAdmin: args.isAdmin, userId: user._id });
+    if (!updated) {
       throw new Error(`${args.email} has no profile yet; sign in once first`);
     }
-    await ctx.db.patch("userProfiles", profile._id, { isAdmin: args.isAdmin });
     return null;
   },
   returns: v.null(),
 });
+
+/**
+ * Sets `isAdmin` on the profile of the Better Auth user `userId`. Answers
+ * `false`, changing nothing, when that user has no profile yet.
+ */
+export async function setAdminForUser(
+  ctx: MutationCtx,
+  opts: { isAdmin: boolean; userId: string },
+) {
+  const profile = await ctx.db
+    .query("userProfiles")
+    .withIndex("by_userId", (q) => q.eq("userId", opts.userId))
+    .unique();
+  if (!profile) {
+    return false;
+  }
+  if (profile.isAdmin !== opts.isAdmin) {
+    await ctx.db.patch("userProfiles", profile._id, { isAdmin: opts.isAdmin });
+  }
+  return true;
+}

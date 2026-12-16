@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 
 import { parseBuildEnv } from "./src/lib/build-env.ts";
 import { localeCacheKeyRoutes } from "./src/lib/locale-cache-key.ts";
+import { PHOTO_WIDTHS } from "./src/lib/photo-url.ts";
 
 const localeCookieName = "PARAGLIDE_LOCALE";
 
@@ -139,6 +140,14 @@ const config = defineConfig({
       // Nitro puts these ahead of its own routes. See src/lib/cdn-cache.ts.
       vercel: {
         config: {
+          // Vercel resizes Sofie's photos on first request and keeps the result,
+          // so no build ever processes an image. See src/lib/photo-url.ts.
+          images: {
+            domains: [],
+            formats: ["image/avif", "image/webp"],
+            minimumCacheTTL: 60 * 60 * 24 * 31,
+            sizes: [...PHOTO_WIDTHS],
+          },
           routes: localeCacheKeyRoutes({
             cookieName: localeCookieName,
             locales: inlangSettings.locales,

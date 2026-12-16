@@ -1,0 +1,207 @@
+import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import { expect, test } from "vitest";
+
+import { courseIcs, courseIcsResponse, escapeText, foldLine } from "@/lib/ics";
+import type { CourseIcsOptions } from "@/lib/ics";
+
+function placeholder(slug: string): PublicCourse {
+  const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
+  if (!course) {
+    throw new Error(`no placeholder ${slug}`);
+  }
+  return course;
+}
+
+const MAMMA = placeholder("mammatraning-var-2027");
+
+function options(course: PublicCourse): CourseIcsOptions {
+  return {
+    course,
+    locale: "sv",
+    now: new Date("2026-12-15T09:30:12.345Z"),
+    siteUrl: "https://strongbysofie.se",
+  };
+}
+
+/** RFC 5545 §3.1 unfolding: a CRLF followed by one space joins two lines. */
+function unfold(ics: string) {
+  return ics.replaceAll("\r\n ", "").split("\r\n").slice(0, -1);
+}
+
+/** The content lines of each VEVENT, by property name (parameters dropped). */
+function events(ics: string) {
+  const found: Array<Map<string, string>> = [];
+  let current: Map<string, string> | null = null;
+  for (const line of unfold(ics)) {
+    if (line === "BEGIN:VEVENT") {
+      current = new Map();
+    } else if (line === "END:VEVENT" && current) {
+      found.push(current);
+      current = null;
+    } else if (current) {
+      const colon = line.indexOf(":");
+      current.set(line.slice(0, colon), line.slice(colon + 1));
+    }
+  }
+  return found;
+}
+
+test("a course becomes one weekly event per session day, from its first meeting", () => {
+  const ics = courseIcs(options(MAMMA));
+
+  expect(events(ics)).toEqual([
+    new Map([
+      ["UID", "mammatraning-var-2027-tue@strongbysofie"],
+      ["DTSTAMP", "20261215T093012Z"],
+      ["DTSTART;TZID=Europe/Stockholm", "20270119T100000"],
+      ["DTEND;TZID=Europe/Stockholm", "20270119T110000"],
+      ["RRULE", "FREQ=WEEKLY;COUNT=6"],
+      ["SUMMARY", "Mammaträning vår – Strong by Sofie"],
+      ["LOCATION", String.raw`Malmö Muay Thai\, Barkgatan 9\, Malmö`],
+      [
+        "DESCRIPTION",
+        String.raw`Sex veckor med grunderna i thaiboxning\, styrka och kondition\, med plats för livet med bebis precis som det är. Bebisar är alltid välkomna! 💕\n\nBara mammor\n\nhttps://strongbysofie.se/`,
+      ],
+      ["URL", "https://strongbysofie.se/"],
+    ]),
+    new Map([
+      ["UID", "mammatraning-var-2027-thu@strongbysofie"],
+      ["DTSTAMP", "20261215T093012Z"],
+      // Starts on a Tuesday, so the first Thursday is two days later.
+      ["DTSTART;TZID=Europe/Stockholm", "20270121T100000"],
+      ["DTEND;TZID=Europe/Stockholm", "20270121T110000"],
+      ["RRULE", "FREQ=WEEKLY;COUNT=6"],
+      ["SUMMARY", "Mammaträning vår – Strong by Sofie"],
+      ["LOCATION", String.raw`Malmö Muay Thai\, Barkgatan 9\, Malmö`],
+      [
+        "DESCRIPTION",
+        String.raw`Sex veckor med grunderna i thaiboxning\, styrka och kondition\, med plats för livet med bebis precis som det är. Bebisar är alltid välkomna! 💕\n\nPappor som varit med tidigare är också välkomna\n\nhttps://strongbysofie.se/`,
+      ],
+      ["URL", "https://strongbysofie.se/"],
+    ]),
+  ]);
+});
+
+test("a session day without a note leaves it out of the description", () => {
+  const winter = placeholder("mammatraning-host-2026");
+
+  const thursday = events(courseIcs(options(winter)))[1];
+
+  expect(thursday?.get("DESCRIPTION")).toBe(
+    String.raw`Årets sista omgång! Fullbokad\, men hör av dig så sätter jag upp dig till nästa gång. 💛\n\nhttps://strongbysofie.se/`,
+  );
+});
+
+test("the calendar is a published Gregorian VCALENDAR named after the course, in the visitor's language", () => {
+  const lines = unfold(courseIcs({ ...options(MAMMA), locale: "en" }));
+
+  expect(lines.slice(0, 7)).toEqual([
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Strong by Sofie//Courses//SV",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    String.raw`X-WR-CALNAME:Postnatal training\, spring`,
+    "X-WR-TIMEZONE:Europe/Stockholm",
+  ]);
+  expect(lines.at(-1)).toBe("END:VCALENDAR");
+  expect(lines).toContain(String.raw`SUMMARY:Postnatal training\, spring – Strong by Sofie`);
+  for (const component of ["VCALENDAR", "VTIMEZONE", "DAYLIGHT", "STANDARD", "VEVENT"]) {
+    expect(lines.filter((line) => line === `BEGIN:${component}`).length).toBe(
+      lines.filter((line) => line === `END:${component}`).length,
+    );
+  }
+});
+
+test("times stay Malmö wall-clock times across the switch to summer time", () => {
+  // Tuesdays from 23 March 2027; clocks go forward on Sunday 28 March.
+  const spring: PublicCourse = { ...MAMMA, startDate: "2027-03-23" };
+  const lines = unfold(courseIcs(options(spring)));
+
+  expect(events(courseIcs(options(spring)))[0]?.get("DTSTART;TZID=Europe/Stockholm")).toBe(
+    "20270323T100000",
+  );
+  // Every event time is local to the zone the file defines, never UTC, so
+  // calendars keep 10:00 after the switch.
+  const times = lines.filter(
+    (line) => /^DT(START|END)/.test(line) && !line.startsWith("DTSTART:1970"),
+  );
+  expect(times.length).toBe(4);
+  for (const line of times) {
+    expect(line).toMatch(/^DT(START|END);TZID=Europe\/Stockholm:\d{8}T\d{6}$/);
+  }
+  const zone = lines.slice(lines.indexOf("BEGIN:VTIMEZONE"), lines.indexOf("END:VTIMEZONE") + 1);
+  expect(zone).toEqual([
+    "BEGIN:VTIMEZONE",
+    "TZID:Europe/Stockholm",
+    "X-LIC-LOCATION:Europe/Stockholm",
+    "BEGIN:DAYLIGHT",
+    "TZOFFSETFROM:+0100",
+    "TZOFFSETTO:+0200",
+    "TZNAME:CEST",
+    "DTSTART:19700329T020000",
+    "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+    "END:DAYLIGHT",
+    "BEGIN:STANDARD",
+    "TZOFFSETFROM:+0200",
+    "TZOFFSETTO:+0100",
+    "TZNAME:CET",
+    "DTSTART:19701025T030000",
+    "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+  ]);
+});
+
+test("every line ends in CRLF and is at most 75 octets", () => {
+  const ics = courseIcs(options(MAMMA));
+  const encoder = new TextEncoder();
+
+  expect(ics.endsWith("\r\n")).toBe(true);
+  expect(ics.replaceAll("\r\n", "")).not.toMatch(/[\r\n]/);
+  const physical = ics.split("\r\n").slice(0, -1);
+  expect(physical.some((line) => line.startsWith(" "))).toBe(true);
+  for (const line of physical) {
+    expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+  }
+});
+
+test("escapes backslashes, semicolons, commas and newlines in text", () => {
+  expect(escapeText("a\\b;c,d\ne\r\nf")).toBe(String.raw`a\\b\;c\,d\ne\nf`);
+});
+
+test("folds by octets without splitting a multi-byte character", () => {
+  const line = `DESCRIPTION:${"åäö💕".repeat(20)}`;
+  const folded = foldLine(line);
+  const encoder = new TextEncoder();
+
+  const parts = folded.split("\r\n");
+  expect(parts.length).toBeGreaterThan(1);
+  for (const [index, part] of parts.entries()) {
+    expect(encoder.encode(part).length).toBeLessThanOrEqual(75);
+    expect(part.includes("�")).toBe(false);
+    expect(part.startsWith(" ")).toBe(index > 0);
+  }
+  expect(folded.replaceAll("\r\n ", "")).toBe(line);
+  expect(foldLine("SHORT:line")).toBe("SHORT:line");
+});
+
+test("answers a known course as a calendar download, and 404 for an unknown slug", async () => {
+  const opts = options(MAMMA);
+  const found = courseIcsResponse(MAMMA, {
+    locale: opts.locale,
+    now: opts.now,
+    siteUrl: opts.siteUrl,
+  });
+
+  expect(found.status).toBe(200);
+  expect(found.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+  expect(found.headers.get("content-disposition")).toBe(
+    'attachment; filename="mammatraning-var-2027.ics"',
+  );
+  expect(await found.text()).toBe(courseIcs(opts));
+
+  const missing = courseIcsResponse(null, { locale: "sv", now: opts.now, siteUrl: opts.siteUrl });
+  expect(missing.status).toBe(404);
+});

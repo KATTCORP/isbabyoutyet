@@ -5,6 +5,7 @@ import kineticCss from "@/components/designs/kinetic/kinetic.css?url";
 import { KineticView } from "@/components/designs/kinetic/kinetic-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 export const Route = createFileRoute("/designs/kinetic")({
   component: KineticDesign,
@@ -13,13 +14,13 @@ export const Route = createFileRoute("/designs/kinetic")({
       { href: "https://fonts.googleapis.com", rel: "preconnect" },
       { crossOrigin: "anonymous", href: "https://fonts.gstatic.com", rel: "preconnect" },
       {
-        // A digital-clock face for the round timers.
-        href: "https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap",
+        // A soft, rounded face for the timers, times and small labels.
+        href: "https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&display=swap",
         rel: "stylesheet",
       },
       { href: kineticCss, rel: "stylesheet" },
     ],
-    meta: [{ title: m.design_kinetic_meta_title() }],
+    meta: [{ title: `${designName("kinetic")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {

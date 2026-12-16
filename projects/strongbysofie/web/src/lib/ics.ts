@@ -1,0 +1,160 @@
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+
+import { COURSE_TIME_ZONE, sessionEvent, sessionRecurrence } from "@/lib/calendar";
+import { localized } from "@/lib/course-format";
+import type { Locale } from "@/paraglide/runtime";
+
+/**
+ * A course as an iCalendar file (RFC 5545): one weekly repeating event per
+ * session day, in Malmö time. Served at `/calendar/<slug>.ics`.
+ */
+
+const CRLF = "\r\n";
+/** RFC 5545 §3.1: content lines are folded after at most 75 octets. */
+const MAX_LINE_OCTETS = 75;
+
+const encoder = new TextEncoder();
+
+/**
+ * RFC 5545 §3.3.11 TEXT: backslash, semicolon, comma and newlines are escaped.
+ *
+ * @internal Exported for tests.
+ */
+export function escapeText(text: string) {
+  return text
+    .replaceAll("\\", String.raw`\\`)
+    .replaceAll(";", String.raw`\;`)
+    .replaceAll(",", String.raw`\,`)
+    .replaceAll(/\r\n|\r|\n/g, String.raw`\n`);
+}
+
+/**
+ * Splits a content line into folded lines of at most 75 octets each (the
+ * leading space of a continuation counts). Never splits a UTF-8 character.
+ *
+ * @internal Exported for tests.
+ */
+export function foldLine(line: string) {
+  const lines: Array<string> = [];
+  let current = "";
+  let octets = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (octets + size > MAX_LINE_OCTETS) {
+      lines.push(current);
+      current = " ";
+      octets = 1;
+    }
+    current += char;
+    octets += size;
+  }
+  lines.push(current);
+  return lines.join(CRLF);
+}
+
+/** `2026-12-15T09:30:12.345Z` → `20261215T093012Z`. */
+function utcDateTime(date: Date) {
+  return `${date.toISOString().slice(0, 19).replaceAll(/[-:]/g, "")}Z`;
+}
+
+/**
+ * Europe/Stockholm since 1996: CEST from the last Sunday of March 02:00,
+ * CET from the last Sunday of October 03:00.
+ */
+const STOCKHOLM_TIMEZONE = [
+  "BEGIN:VTIMEZONE",
+  `TZID:${COURSE_TIME_ZONE}`,
+  `X-LIC-LOCATION:${COURSE_TIME_ZONE}`,
+  "BEGIN:DAYLIGHT",
+  "TZOFFSETFROM:+0100",
+  "TZOFFSETTO:+0200",
+  "TZNAME:CEST",
+  "DTSTART:19700329T020000",
+  "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+  "END:DAYLIGHT",
+  "BEGIN:STANDARD",
+  "TZOFFSETFROM:+0200",
+  "TZOFFSETTO:+0100",
+  "TZNAME:CET",
+  "DTSTART:19701025T030000",
+  "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+  "END:STANDARD",
+  "END:VTIMEZONE",
+] as const;
+
+export type CourseIcsOptions = {
+  readonly course: PublicCourse;
+  readonly locale: Locale;
+  /** DTSTAMP: when the file was made. */
+  readonly now: Date;
+  /** The site's origin, e.g. `https://strongbysofie.se`. */
+  readonly siteUrl: string;
+};
+
+/**
+ * The course's `.ics` file: CRLF line endings, folded, ending in CRLF.
+ *
+ * @internal Exported for tests.
+ */
+export function courseIcs(opts: CourseIcsOptions) {
+  const course = opts.course;
+  const stamp = utcDateTime(opts.now);
+  const events = course.sessions.flatMap((session) => {
+    const event = sessionEvent(course, {
+      locale: opts.locale,
+      session,
+      siteUrl: opts.siteUrl,
+    });
+    return [
+      "BEGIN:VEVENT",
+      `UID:${course.slug}-${session.id}@strongbysofie`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=${COURSE_TIME_ZONE}:${event.start}`,
+      `DTEND;TZID=${COURSE_TIME_ZONE}:${event.end}`,
+      sessionRecurrence(event),
+      `SUMMARY:${escapeText(event.summary)}`,
+      `LOCATION:${escapeText(event.location)}`,
+      `DESCRIPTION:${escapeText(event.description)}`,
+      `URL:${event.url}`,
+      "END:VEVENT",
+    ];
+  });
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Strong by Sofie//Courses//SV",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeText(localized(course.title, opts.locale))}`,
+    `X-WR-TIMEZONE:${COURSE_TIME_ZONE}`,
+    ...STOCKHOLM_TIMEZONE,
+    ...events,
+    "END:VCALENDAR",
+  ];
+  return lines.map((line) => foldLine(line)).join(CRLF) + CRLF;
+}
+
+/**
+ * The HTTP answer for `/calendar/<slug>.ics`: the file as a download, or 404
+ * when no public course has that slug.
+ */
+export function courseIcsResponse(
+  course: PublicCourse | null,
+  opts: Omit<CourseIcsOptions, "course">,
+) {
+  if (!course) {
+    return new Response("Not found", {
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      status: 404,
+    });
+  }
+  return new Response(courseIcs({ ...opts, course }), {
+    headers: {
+      // In the visitor's language, and courses change without a deploy:
+      // never shared, kept briefly by the browser.
+      "Cache-Control": "private, max-age=300",
+      "Content-Disposition": `attachment; filename="${course.slug}.ics"`,
+      "Content-Type": "text/calendar; charset=utf-8",
+    },
+  });
+}

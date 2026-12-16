@@ -1,0 +1,1468 @@
+/*
+  The Mothers' Circle: the calm, practical page for a new mum, with presence.
+  Deep forest green, sage and oat, and peach as a real field of colour. One
+  round sans (Outfit), heavy and tight for display. The circle is the only
+  ornament, and it is big: a photo disc that bleeds off the first screen,
+  solid colour discs behind the walk-through, round badges and stickers.
+*/
+
+.nest {
+  --nest-bg: #f8f5ef;
+  --nest-cream: #fbf6ea;
+  --nest-sand: #efe6d6;
+  --nest-oat: #e2d6c0;
+  --nest-sage: #cfdcca;
+  --nest-sage-soft: #e6eee2;
+  --nest-sage-deep: #b4cab0;
+  --nest-eucalyptus: #7fa893;
+  --nest-forest: #34564a;
+  --nest-forest-deep: #1f3a31;
+  --nest-ink: #1f302a;
+  --nest-muted: #4c5d56;
+  --nest-peach: #f4b8a0;
+  --nest-peach-deep: #ee9f81;
+  --nest-peach-soft: #fbe3d6;
+  /* The answers' colour: peach, deep enough to read as text on oat paper. */
+  --nest-clay: #b0442b;
+
+  /* The shared shadcn tokens, re-inked for oat paper (LocaleSwitcher reads them). */
+  --foreground: var(--nest-ink);
+  --muted: var(--nest-sage-soft);
+  --ring: var(--nest-forest);
+  --border: var(--nest-oat);
+
+  color-scheme: light;
+  color: var(--nest-ink);
+  background-color: var(--nest-bg);
+  font-family: "Outfit", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.nest [id] {
+  scroll-margin-top: 5rem;
+}
+
+.nest :focus-visible {
+  outline: 3px solid var(--nest-forest);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.nest .nest-dark :focus-visible {
+  outline-color: var(--nest-peach);
+}
+
+.nest details :focus-visible {
+  border-radius: 1rem;
+}
+
+.nest ::selection {
+  background: var(--nest-peach);
+  color: var(--nest-ink);
+}
+
+.nest p {
+  text-wrap: pretty;
+}
+
+/* ---------- Type ---------- */
+
+.nest-display {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.nest-h2 {
+  font-size: clamp(2.75rem, 12.5vw, 6rem);
+}
+
+.nest-h2--calm {
+  font-size: clamp(2.5rem, 10vw, 4.5rem);
+}
+
+.nest-link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--nest-underline, var(--nest-peach-deep));
+}
+
+.nest-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---------- Buttons ---------- */
+
+.nest-button {
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 0.5rem 1.75rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.nest-button--forest {
+  background: var(--nest-forest-deep);
+  color: var(--nest-cream);
+}
+
+.nest-button--forest:hover {
+  background: var(--nest-forest);
+}
+
+.nest-button--peach {
+  background: var(--nest-peach);
+  color: var(--nest-ink);
+}
+
+.nest-button--peach:hover {
+  background: var(--nest-cream);
+}
+
+.nest-button--outline {
+  border-color: var(--nest-forest-deep);
+  color: var(--nest-forest-deep);
+}
+
+.nest-button--outline:hover {
+  background: var(--nest-forest-deep);
+  color: var(--nest-cream);
+}
+
+.nest-button--outline-cream {
+  border-color: color-mix(in srgb, var(--nest-cream) 55%, transparent);
+  color: var(--nest-cream);
+}
+
+.nest-button--outline-cream:hover {
+  border-color: var(--nest-cream);
+  background: var(--nest-cream);
+  color: var(--nest-ink);
+}
+
+/* ---------- Photos and discs ---------- */
+
+.nest-photo {
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--nest-sage);
+}
+
+.nest-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A round sticker: a solid disc with a few friendly words on it. */
+.nest-sticker {
+  display: flex;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0.75rem;
+  font-weight: 700;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+  rotate: -8deg;
+}
+
+/* ---------- Header ---------- */
+
+/*
+  On a phone the bar (wordmark, courses, language) is the only sticky part,
+  and the row of anchors scrolls away with the hero, so the header never
+  takes more than one slim row of a small screen. From `lg` it is one row.
+*/
+.nest-header {
+  --foreground: var(--nest-cream);
+  --muted: var(--nest-forest);
+  --ring: var(--nest-peach);
+
+  display: contents;
+  color: var(--nest-cream);
+}
+
+.nest-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: var(--nest-forest-deep);
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+}
+
+/* The shared language button, brought up to a full tap target. */
+.nest-bar__end button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 999px;
+}
+
+.nest-nav {
+  background: var(--nest-forest-deep);
+}
+
+.nest-nav ul {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding: 0 0.5rem;
+  scrollbar-width: none;
+}
+
+.nest-nav a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0 0.75rem;
+  color: var(--nest-sage);
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nest-nav a:hover {
+  color: var(--nest-cream);
+  text-decoration: underline;
+  text-decoration-color: var(--nest-peach);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* The bar's own "Kurser" pill covers this one on a phone. */
+@media (max-width: 63.99rem) {
+  .nest-nav__courses {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .nest-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    min-height: 4.25rem;
+    align-items: center;
+    gap: 1.5rem;
+    background: var(--nest-forest-deep);
+    padding: 0 2rem;
+  }
+
+  .nest-bar {
+    display: contents;
+  }
+
+  .nest-nav {
+    order: 1;
+    margin-left: auto;
+    background: none;
+  }
+
+  .nest-nav ul {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .nest-bar__end {
+    order: 2;
+  }
+}
+
+/* ---------- Hero ---------- */
+
+.nest-hero {
+  position: relative;
+  overflow: clip;
+  background: var(--nest-forest-deep);
+  color: var(--nest-cream);
+}
+
+.nest-hero__inner {
+  display: flex;
+  flex-direction: column;
+  margin-inline: auto;
+  max-width: 82rem;
+  padding: 0 1rem 2.75rem;
+}
+
+/*
+  Phone and tablet: the photo disc, the headline and the rounds you can book
+  are one screen. The fold is as tall as the screen under the header (never
+  taller than its content with the disc at full size), and the disc is the
+  part that gives: it takes whatever height the headline and the list leave.
+*/
+.nest-hero__fold {
+  --nest-art-max: min(60vw, 25rem);
+  display: flex;
+  flex-direction: column;
+  min-height: min(calc(100vh - 6.25rem), calc(var(--nest-art-max) + 20.5rem));
+  min-height: min(calc(100svh - 6.25rem), calc(var(--nest-art-max) + 20.5rem));
+  padding-bottom: 0.75rem;
+}
+
+.nest-hero__art {
+  position: relative;
+  order: -1;
+  flex: 1 1 7.5rem;
+  min-height: 7.5rem;
+  max-height: var(--nest-art-max);
+  container-type: size;
+}
+
+/* A tone-on-tone disc behind the photo, so the circle has a body (wide screens). */
+.nest-hero__disc {
+  position: absolute;
+  display: none;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--nest-forest);
+}
+
+/*
+  The disc hangs from the bottom of its slot and scales with the slot's
+  height, so a short screen still shows both faces, only smaller.
+*/
+.nest-hero__photo {
+  position: absolute;
+  right: -13vw;
+  bottom: -2vw;
+  width: 82vw;
+  aspect-ratio: 1;
+}
+
+@supports (width: 1cqh) {
+  .nest-hero__photo {
+    bottom: -3cqh;
+    width: max(137cqh, 62vw);
+  }
+}
+
+.nest-hero__sticker {
+  position: absolute;
+  bottom: 3vw;
+  left: 0;
+  width: 6.75rem;
+  background: var(--nest-peach);
+  color: var(--nest-ink);
+  font-size: 0.95rem;
+}
+
+.nest-hero__copy,
+.nest-hero__more {
+  position: relative;
+  z-index: 1;
+}
+
+.nest-hero__copy {
+  padding-top: 0.5rem;
+}
+
+.nest-hero__more {
+  padding-top: 0.75rem;
+}
+
+.nest-hero__title {
+  font-size: clamp(2.75rem, 13.2vw, 7rem);
+}
+
+/* The first-timer's path, as a quiet link: the list above is the button. */
+.nest-hero__first-time {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  border-radius: 999px;
+  color: var(--nest-cream);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--nest-peach);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.nest-hero__first-time:hover {
+  color: var(--nest-peach);
+}
+
+@media (min-width: 40rem) {
+  .nest-hero__inner {
+    padding-inline: 1.5rem;
+  }
+
+  .nest-hero__fold {
+    --nest-art-max: 44vw;
+    min-height: min(calc(100svh - 6.25rem), calc(var(--nest-art-max) + 26rem));
+    padding-bottom: 1.25rem;
+  }
+
+  .nest-hero__photo {
+    right: -8vw;
+    bottom: -4vw;
+    width: 62vw;
+  }
+
+  @supports (width: 1cqh) {
+    .nest-hero__photo {
+      bottom: -9cqh;
+      width: max(141cqh, 44vw);
+    }
+  }
+
+  .nest-hero__sticker {
+    left: 12vw;
+    width: 9.5rem;
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .nest-hero__inner {
+    min-height: min(calc(100svh - 4.25rem), 52rem);
+    justify-content: center;
+    padding: 4rem 2rem 4.5rem;
+  }
+
+  .nest-hero__fold {
+    display: contents;
+  }
+
+  .nest-hero__copy,
+  .nest-hero__more {
+    width: 50%;
+  }
+
+  .nest-hero__more {
+    padding-top: 1.75rem;
+  }
+
+  .nest-hero__title {
+    font-size: min(7.3vw, 7.25rem);
+  }
+
+  .nest-hero__art {
+    position: absolute;
+    inset: 0;
+    order: 0;
+    min-height: 0;
+    max-height: none;
+    container-type: normal;
+  }
+
+  .nest-hero__disc {
+    top: 50%;
+    left: 48%;
+    display: block;
+    width: min(74vw, 68rem);
+    translate: 0 -38%;
+  }
+
+  .nest-hero__photo {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 55%;
+    width: min(54vw, 50rem);
+    translate: 0 -50%;
+  }
+
+  .nest-hero__sticker {
+    bottom: 9%;
+    left: calc(55% - 3.5rem);
+    width: 11.5rem;
+    font-size: 1.5rem;
+  }
+}
+
+/* The rounds you can book: cream pills on the green, each with its date roundel. */
+.nest-quick__label {
+  margin-bottom: 0.4rem;
+  color: var(--nest-sage);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.nest-quick__list {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 30rem;
+}
+
+.nest-quick__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 4rem;
+  border-radius: 2rem;
+  background: var(--nest-cream);
+  padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  color: var(--nest-ink);
+  line-height: 1.2;
+  touch-action: manipulation;
+}
+
+.nest .nest-dark .nest-quick__row:focus-visible {
+  border-radius: 2rem;
+}
+
+.nest-quick__date {
+  display: flex;
+  width: 3.25rem;
+  aspect-ratio: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--nest-peach);
+  line-height: 1;
+}
+
+.nest-quick__day {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.nest-quick__month {
+  margin-top: 0.05rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.nest-quick__title {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.nest-quick__meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.4em;
+  margin-top: 0.1rem;
+  color: var(--nest-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.nest-quick__meta > span {
+  white-space: nowrap;
+}
+
+.nest-quick__price {
+  color: var(--nest-clay);
+  font-weight: 700;
+}
+
+.nest-quick__price::before {
+  margin-right: 0.4em;
+  color: var(--nest-muted);
+  font-weight: 500;
+  content: "·";
+}
+
+.nest-quick__go {
+  display: flex;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--nest-forest-deep);
+  color: var(--nest-cream);
+}
+
+.nest-quick__row:hover {
+  background: var(--nest-peach-soft);
+}
+
+.nest-quick__row:hover .nest-quick__go {
+  background: var(--nest-forest);
+}
+
+.nest-quick__more {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  color: var(--nest-cream);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--nest-peach);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+@media (min-width: 64rem) {
+  .nest-quick__list {
+    gap: 0.625rem;
+  }
+
+  .nest-quick__row {
+    min-height: 4.5rem;
+    padding-right: 0.75rem;
+  }
+
+  .nest-quick__date {
+    width: 3.75rem;
+  }
+
+  .nest-quick__title {
+    font-size: 1.25rem;
+  }
+}
+
+/* ---------- The walk-through ---------- */
+
+.nest-steps {
+  display: grid;
+  gap: 5.5rem;
+}
+
+.nest-step {
+  position: relative;
+  display: grid;
+  gap: 2.5rem;
+}
+
+.nest-numeral {
+  display: block;
+  color: var(--nest-sage-deep);
+  font-size: clamp(7rem, 30vw, 13rem);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.78;
+}
+
+.nest-question {
+  margin-top: 1.25rem;
+  font-size: clamp(1.65rem, 6.2vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.nest-answer {
+  margin-top: 0.6rem;
+  color: var(--nest-clay);
+  font-size: clamp(2.5rem, 10.5vw, 4.5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.nest-step__detail {
+  margin-top: 1.5rem;
+  max-width: 34rem;
+}
+
+/*
+  The picture side: a photo from a real class in a tall capsule (Sofie's
+  photos are tall, and a capsule keeps every face a circle would cut), on a
+  bigger solid disc that runs off the page, with her caption under it.
+*/
+.nest-step__visual {
+  position: relative;
+  width: 78%;
+  max-width: 26rem;
+  justify-self: end;
+}
+
+.nest-step__caption {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+  color: var(--nest-forest-deep);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* The round Maps link hangs below its photo: the caption starts under it. */
+.nest-step__visual:has(.nest-maps-disc) .nest-step__caption {
+  margin-top: 3.25rem;
+}
+
+.nest-step__caption::before {
+  flex: none;
+  width: 0.7rem;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--nest-clay);
+  content: "";
+}
+
+.nest-step__visual::before {
+  position: absolute;
+  top: 6%;
+  right: -34%;
+  z-index: -1;
+  width: 112%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--nest-step-disc, var(--nest-sage));
+  content: "";
+}
+
+.nest-step:nth-child(even) .nest-step__visual {
+  justify-self: start;
+}
+
+.nest-step:nth-child(even) .nest-step__visual::before {
+  right: auto;
+  left: -34%;
+}
+
+.nest-step__visual--plain::before {
+  content: none;
+}
+
+.nest-step__visual--wide {
+  width: 100%;
+  max-width: 30rem;
+}
+
+@media (min-width: 64rem) {
+  .nest-steps {
+    gap: 8rem;
+  }
+
+  .nest-step {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 5rem;
+  }
+
+  .nest-step__detail {
+    font-size: 1.25rem;
+  }
+
+  .nest-step__visual {
+    width: 100%;
+    justify-self: center;
+  }
+
+  .nest-step__caption {
+    font-size: 1.2rem;
+  }
+
+  .nest-step:nth-child(even) .nest-step__visual {
+    order: -1;
+    justify-self: center;
+  }
+}
+
+/* The venue as a round link: tap the disc, land in Maps. */
+.nest-maps-disc {
+  position: absolute;
+  right: -6%;
+  bottom: -7%;
+  display: flex;
+  width: 46%;
+  min-width: 9.75rem;
+  aspect-ratio: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--nest-forest-deep);
+  padding: 0.75rem;
+  color: var(--nest-cream);
+  font-size: 0.95rem;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 0 0 0.5rem var(--nest-bg);
+}
+
+@media (min-width: 40rem) {
+  .nest-maps-disc {
+    font-size: 1.1rem;
+  }
+}
+
+.nest-maps-disc:hover {
+  background: var(--nest-forest);
+}
+
+/* What it costs, as discs: one per kind of course. */
+.nest-prices {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.nest-price-disc {
+  display: flex;
+  width: 58%;
+  aspect-ratio: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--nest-peach);
+  padding: 1rem;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.nest-price-disc:nth-child(even) {
+  width: 50%;
+  margin-top: 24%;
+  margin-left: -8%;
+  background: var(--nest-sage);
+}
+
+.nest-price-disc:only-child {
+  width: 72%;
+}
+
+.nest-price-disc__amount {
+  font-size: clamp(1.6rem, 7.4vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ---------- Courses ---------- */
+
+/*
+  One course. From a tablet up it is laid open in two columns with the
+  weekday as the biggest word. On a phone it is a timetable: kind and status
+  on one line, the title, then every day on its own row, start, place,
+  prices side by side and Boka, all inside one screen under the sticky bar.
+*/
+.nest-course {
+  display: grid;
+  gap: 0.75rem;
+  border-top: 3px solid var(--nest-forest-deep);
+  padding-top: 0.875rem;
+}
+
+/* Lands just under the sticky bar, so the whole course is on screen. */
+.nest .nest-course {
+  scroll-margin-top: 3.75rem;
+}
+
+.nest-course__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "kind status"
+    "title title";
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.nest-course__kind {
+  grid-area: kind;
+  color: var(--nest-forest);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.nest-course__title {
+  grid-area: title;
+  font-size: 2rem;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+/* The status: a pill on a phone, a round sticker when there is room. */
+.nest-status {
+  grid-area: status;
+  aspect-ratio: auto;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  rotate: none;
+}
+
+.nest-status--open {
+  background: var(--nest-forest-deep);
+  color: var(--nest-cream);
+}
+
+.nest-status--full {
+  background: var(--nest-peach);
+  color: var(--nest-ink);
+}
+
+.nest-status--closed {
+  background: var(--nest-oat);
+  color: var(--nest-ink);
+}
+
+.nest-course__summary {
+  margin-top: 0.4rem;
+  max-width: 36rem;
+  font-size: 0.975rem;
+  line-height: 1.42;
+}
+
+.nest-course__sessions {
+  display: grid;
+  margin-top: 0.7rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--nest-forest) 45%, transparent);
+}
+
+.nest-course__sessions > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  border-top: 1px solid color-mix(in srgb, var(--nest-forest) 45%, transparent);
+  padding-block: 0.4rem 0.45rem;
+}
+
+.nest-weekday {
+  color: var(--nest-forest-deep);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.nest-weekday::first-letter {
+  text-transform: uppercase;
+}
+
+.nest-course__time {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.nest-course__note {
+  display: flex;
+  width: 100%;
+  max-width: 32rem;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.1rem;
+  color: var(--nest-forest-deep);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.nest-course__note svg {
+  margin-top: 0.1rem;
+}
+
+.nest-course__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.nest-course__dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.45em;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.nest-course__start {
+  font-weight: 700;
+}
+
+.nest-course__dates > span + span::before {
+  margin-right: 0.45em;
+  content: "·";
+}
+
+/* The venue on one row: a tap-sized pin, name and street beside it. */
+.nest-course__venue {
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-size: 0.975rem;
+}
+
+.nest-course__venue .nest-maps__pin {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-top: 0;
+}
+
+.nest-course__venue .nest-maps__lines {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.3em;
+  line-height: 1.25;
+}
+
+.nest-course__venue .nest-maps__lines > span {
+  margin-top: 0;
+}
+
+.nest-course__venue .nest-maps__lines > span:first-child {
+  width: 100%;
+}
+
+.nest-course__venue .nest-maps__lines > span:nth-child(2)::after {
+  content: ",";
+}
+
+.nest-course__price-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.nest-course__prices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-block: 2px solid var(--nest-forest-deep);
+}
+
+.nest-course__prices > li {
+  display: flex;
+  flex-direction: column;
+  padding-block: 0.4rem 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.nest-course__prices > li + li {
+  border-left: 1px solid color-mix(in srgb, var(--nest-forest) 45%, transparent);
+  padding-left: 0.9rem;
+}
+
+.nest-course__amount {
+  margin-top: 0.1rem;
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.nest-course__actions {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.25rem;
+}
+
+.nest-course__book {
+  min-height: 3.5rem;
+  font-size: 1.2rem;
+}
+
+.nest-course .nest-calendar summary {
+  justify-content: center;
+  width: 100%;
+}
+
+@media (min-width: 40rem) {
+  .nest-course {
+    gap: 2.25rem 4rem;
+    padding-top: 1.75rem;
+  }
+
+  .nest .nest-course {
+    scroll-margin-top: 5rem;
+  }
+
+  .nest-course__head {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "kind status"
+      "title status";
+    align-items: start;
+    gap: 0.5rem 1rem;
+  }
+
+  .nest-course__kind {
+    font-size: 1.25rem;
+  }
+
+  .nest-course__title {
+    font-size: clamp(2rem, 7.5vw, 3.75rem);
+  }
+
+  .nest-status {
+    width: 8rem;
+    aspect-ratio: 1;
+    padding: 0.75rem;
+    font-size: 1.05rem;
+    line-height: 1.12;
+    white-space: normal;
+    rotate: -8deg;
+  }
+
+  .nest-course__summary {
+    margin-top: 1.25rem;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .nest-course__sessions {
+    gap: 1.75rem;
+    margin-top: 2rem;
+    border-bottom: 0;
+  }
+
+  .nest-course__sessions > li {
+    display: block;
+    border-top: 0;
+    padding-block: 0;
+  }
+
+  .nest-weekday {
+    font-size: clamp(3rem, 13.5vw, 6.25rem);
+    letter-spacing: -0.045em;
+    line-height: 0.92;
+  }
+
+  .nest-course__time {
+    margin-top: 0.5rem;
+    font-size: clamp(1.5rem, 6vw, 2.25rem);
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+
+  .nest-course__note {
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    font-size: inherit;
+    line-height: 1.375;
+  }
+
+  .nest-course__note svg {
+    margin-top: 0.25rem;
+  }
+
+  .nest-course__side {
+    gap: 1.75rem;
+  }
+
+  .nest-course__dates {
+    display: block;
+    font-size: inherit;
+    line-height: 1.375;
+  }
+
+  .nest-course__dates > span {
+    display: block;
+  }
+
+  .nest-course__dates > span + span::before {
+    content: none;
+  }
+
+  .nest-course__start {
+    font-size: 1.5rem;
+    letter-spacing: -0.025em;
+  }
+
+  .nest-course__venue {
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-height: 0;
+    font-size: inherit;
+  }
+
+  .nest-course__venue .nest-maps__pin {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-top: 0.125rem;
+  }
+
+  .nest-course__venue .nest-maps__lines {
+    display: block;
+    line-height: 1.375;
+  }
+
+  .nest-course__venue .nest-maps__lines > span:nth-child(2) {
+    margin-top: 0.125rem;
+  }
+
+  .nest-course__venue .nest-maps__lines > span:nth-child(2)::after {
+    content: none;
+  }
+
+  .nest-course__price-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-weight: 700;
+  }
+
+  .nest-course__prices {
+    display: block;
+    margin-top: 0.25rem;
+    border-bottom: 0;
+  }
+
+  .nest-course__prices > li {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--nest-forest) 40%, transparent);
+    padding-block: 0.75rem;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .nest-course__prices > li + li {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .nest-course__amount {
+    margin-top: 0;
+    font-size: 1.875rem;
+    letter-spacing: -0.025em;
+  }
+
+  .nest-course__actions {
+    gap: 0.5rem;
+    margin-top: 0;
+  }
+
+  .nest-course__book {
+    min-height: 4rem;
+    font-size: 1.25rem;
+  }
+
+  .nest-course .nest-calendar summary {
+    justify-content: flex-start;
+    width: auto;
+  }
+}
+
+@media (min-width: 64rem) {
+  .nest-course {
+    grid-template-columns: 1.3fr 0.7fr;
+    padding-top: 2.5rem;
+  }
+}
+
+/* ---------- Training: four parts close the circle ---------- */
+
+.nest-pillars {
+  display: grid;
+  gap: 2.5rem 2rem;
+}
+
+.nest-pillars__circle {
+  position: relative;
+  width: min(100%, 27rem);
+  aspect-ratio: 1;
+  justify-self: center;
+}
+
+.nest-pillar {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+@media (min-width: 40rem) {
+  .nest-pillars {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .nest-pillars__circle {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 64rem) {
+  .nest-pillars {
+    grid-template-columns: 1fr minmax(0, 30rem) 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 3rem 3.5rem;
+  }
+
+  .nest-pillars__circle {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    width: 100%;
+    align-self: center;
+  }
+
+  .nest-pillar:nth-of-type(odd) {
+    grid-column: 1;
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+
+  .nest-pillar:nth-of-type(even) {
+    grid-column: 3;
+  }
+
+  .nest-pillar:nth-of-type(1),
+  .nest-pillar:nth-of-type(2) {
+    grid-row: 1;
+    padding-top: 2.5rem;
+  }
+
+  .nest-pillar:nth-of-type(3),
+  .nest-pillar:nth-of-type(4) {
+    grid-row: 2;
+    align-self: end;
+    padding-bottom: 2.5rem;
+  }
+}
+
+/* ---------- FAQ ---------- */
+
+.nest-faq summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nest-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.nest-faq__toggle {
+  transition:
+    rotate 200ms ease,
+    background-color 200ms ease;
+}
+
+.nest-faq[open] .nest-faq__toggle {
+  rotate: 45deg;
+  background-color: var(--nest-peach);
+  color: var(--nest-ink);
+}
+
+/* ---------- Motion (only when welcome) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .nest-spin {
+    animation: nest-spin 90s linear infinite;
+  }
+
+  .nest-button,
+  .nest-quick__row,
+  .nest-quick__go,
+  .nest-maps-disc {
+    transition:
+      translate 200ms ease,
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease;
+  }
+
+  .nest-button:hover {
+    translate: 0 -2px;
+  }
+}
+
+@keyframes nest-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- Add to calendar (shared `<AddToCalendar>` disclosure) ---------- */
+
+.nest-calendar summary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  color: var(--nest-forest-deep);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  text-decoration: underline;
+  text-decoration-color: var(--nest-forest);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.nest-calendar summary::-webkit-details-marker {
+  display: none;
+}
+
+.nest-calendar summary::after {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.nest-calendar[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.nest-calendar ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  border-radius: 1.5rem;
+  background: var(--nest-cream);
+  padding: 0.5rem;
+}
+
+.nest-calendar a {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.35rem 1rem;
+  color: var(--nest-forest-deep);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.nest-calendar a:hover {
+  background: var(--nest-sage-soft);
+}

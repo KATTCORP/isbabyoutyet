@@ -1,14 +1,24 @@
 /*
-  Editorial: a sports-magazine cover story. Playfair Display (italic, high
-  contrast) carries the voice; Barlow Condensed (the brand's caption face)
-  labels things. Plum, bone and one blush accent.
+  Editorial: a magazine whose cover story is the reader. Playfair Display
+  (italic, high contrast) carries the voice; Barlow Condensed (the brand's
+  caption face) labels things. Light paper in bone and blush, plum as the
+  strong colour, and one full plum spread.
 */
 .ed {
   --ed-serif: "Playfair Display", "Didot", "Bodoni 72", Georgia, serif;
   --ed-sc: "Playfair Display SC", "Playfair Display", Georgia, serif;
+  --ed-script: "Mrs Saint Delafield", "Snell Roundhand", "Apple Chancery", cursive;
   --ed-paper: var(--bone);
-  --ed-paper-deep: oklch(0.92 0.022 55);
-  --ed-ink-soft: oklch(0.17 0.025 340 / 0.72);
+  --ed-paper-deep: oklch(0.935 0.02 45);
+  --ed-rose: oklch(0.925 0.03 16);
+  --ed-ink-soft: oklch(0.17 0.025 340 / 0.76);
+  --ed-rule: oklch(0.32 0.09 345 / 0.28);
+
+  background: var(--ed-paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-size: 1.0625rem;
+  line-height: 1.6;
 }
 
 .ed-serif {
@@ -20,15 +30,15 @@
   font-style: italic;
   font-weight: 900;
   letter-spacing: -0.025em;
-  line-height: 0.88;
+  line-height: 0.9;
   text-wrap: balance;
 }
 
-/* Photo credits and captions: italic small caps. */
+/* Photo credits and small print: italic small caps. */
 .ed-caption {
   font-family: var(--ed-sc);
   font-style: italic;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   letter-spacing: 0.04em;
   line-height: 1.4;
 }
@@ -38,7 +48,7 @@
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -47,7 +57,7 @@
   font-style: italic;
   font-weight: 900;
   letter-spacing: -0.015em;
-  line-height: 0.82;
+  line-height: 0.84;
   text-transform: uppercase;
 }
 
@@ -61,17 +71,13 @@
 
 .ed-outline {
   color: transparent;
-  -webkit-text-stroke: 1.5px var(--blush);
-}
-
-.ed-paper .ed-outline {
-  -webkit-text-stroke-color: var(--plum);
+  -webkit-text-stroke: 1.5px var(--plum);
 }
 
 .ed-lede {
   font-family: var(--ed-serif);
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
@@ -79,41 +85,22 @@
   float: left;
   margin: 0.08em 0.1em 0 0;
   font-family: var(--ed-serif);
-  font-size: 4.4em;
+  font-size: 4.2em;
   font-style: italic;
   font-weight: 900;
   line-height: 0.78;
   color: var(--plum);
 }
 
-.ed-dark .ed-dropcap::first-letter {
-  color: var(--blush);
-}
-
-/* The end-of-story square. */
+/* The end-of-story mark: a small heart-pink dot. */
 .ed-end::after {
   content: "";
   display: inline-block;
-  width: 0.55em;
-  height: 0.55em;
+  width: 0.5em;
+  height: 0.5em;
   margin-left: 0.4em;
+  border-radius: 50%;
   background: var(--blush);
-  vertical-align: baseline;
-}
-
-.ed-columns {
-  column-gap: 2.5rem;
-}
-
-@media (min-width: 48rem) {
-  .ed-columns {
-    columns: 2;
-    column-rule: 1px solid color-mix(in oklch, currentColor 22%, transparent);
-  }
-}
-
-.ed-columns > * {
-  break-inside: avoid;
 }
 
 /* Native quotes follow the page language: ”…” in Swedish, “…” in English. */
@@ -121,27 +108,29 @@
   quotes: auto;
 }
 
-.ed-paper {
-  background: var(--ed-paper);
-  color: var(--ink);
-  color-scheme: light;
+.ed-rose {
+  background: var(--ed-rose);
 }
 
 .ed-paper-deep {
   background: var(--ed-paper-deep);
-  color: var(--ink);
-  color-scheme: light;
+}
+
+/* The one dark spread. */
+.ed-plum {
+  background: var(--plum);
+  color: var(--bone);
+  color-scheme: dark;
 }
 
 .ed :focus-visible {
-  outline: 3px solid var(--blush);
+  outline: 3px solid var(--plum);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 
-.ed-paper :focus-visible,
-.ed-paper-deep :focus-visible {
-  outline-color: var(--plum);
+.ed-plum :focus-visible {
+  outline-color: var(--blush);
 }
 
 .ed ::selection {
@@ -153,7 +142,7 @@
 .ed-link {
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.22em;
   text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
   transition: text-decoration-color 200ms;
 }
@@ -162,9 +151,368 @@
   text-decoration-color: currentColor;
 }
 
-/* A fully booked spread goes black and white under a rubber stamp. */
+/* The primary button: a plum pill. */
+.ed-button {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 999px;
+  background: var(--plum);
+  padding: 0 1.75rem;
+  color: var(--bone);
+  font-size: 1.125rem;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+
+.ed-button:hover {
+  background: var(--blush);
+  color: var(--ink);
+}
+
+.ed-button-quiet {
+  border: 2px solid var(--plum);
+  background: transparent;
+  color: var(--plum);
+}
+
+.ed-button-quiet:hover {
+  background: var(--plum);
+  color: var(--bone);
+}
+
+/* Photos with a rounded top, like a window. */
+.ed-arch {
+  border-radius: 999px 999px 0 0;
+}
+
+/*
+  Cover lines sit on the photo on strips of paper, the way a printed cover
+  knocks type out of a busy picture.
+*/
+.ed-strip {
+  display: inline-block;
+  background: var(--ed-paper);
+  padding: 0.3em 0.7em;
+  color: var(--ink);
+}
+
+.ed-strip-loud {
+  background: var(--blush);
+}
+
+/*
+  This issue's cover lines: the courses open for booking, ruled and numbered
+  like the contents page, each whole line a link with a plum way in.
+*/
+.ed-cover-lines {
+  margin-top: 0.4rem;
+  border-top: 2px solid var(--plum);
+  border-bottom: 2px solid var(--plum);
+}
+
+.ed-cover-lines > li + li {
+  border-top: 1px solid var(--ed-rule);
+}
+
+.ed-cover-line {
+  display: grid;
+  min-height: 3.875rem;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.7rem;
+  padding: 0.4rem 0;
+  transition: background-color 200ms;
+}
+
+.ed-cover-line:hover {
+  background: var(--ed-rose);
+}
+
+/* Numbered like the contents page once there is room; a phone gives the width to the title. */
+.ed-cover-line__no {
+  display: none;
+  width: 1.2em;
+  color: var(--plum);
+}
+
+.ed-cover-line__title {
+  display: block;
+  font-size: 1.25rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ed-cover-line:hover .ed-cover-line__title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.ed-cover-line__when {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--ed-ink-soft);
+  font-size: 0.875rem;
+  font-style: italic;
+  line-height: 1.3;
+}
+
+/* The way in: a plum disc with an arrow on a phone, a "Boka" pill with more room. */
+.ed-cover-line__go {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--plum);
+  color: var(--bone);
+  font-size: 0.9375rem;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+
+.ed-cover-line:hover .ed-cover-line__go {
+  background: var(--blush);
+  color: var(--ink);
+}
+
+.ed-cover-line__label {
+  display: none;
+}
+
+/* A small dot between two facts on one line. */
+.ed-dot {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 0.4em;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+/* By the width of the column the list sits in (`.ed-cover__mat`), not the screen: on a short tablet the cover is narrow. */
+@container ed-cover (min-width: 28rem) {
+  .ed-cover-line {
+    min-height: 4.25rem;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 1rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.25rem;
+  }
+
+  .ed-cover-line__no {
+    display: block;
+    font-size: 2.5rem;
+  }
+
+  .ed-cover-line__title {
+    font-size: 1.5rem;
+  }
+
+  .ed-cover-line__when {
+    font-size: 1rem;
+  }
+
+  .ed-cover-line__go {
+    width: auto;
+    padding: 0 1.15rem;
+  }
+
+  .ed-cover-line__label {
+    display: inline;
+  }
+}
+
+/*
+  The cover. Sofie's photo is 9:16: mums at the top, babies at the tyres in
+  the middle, empty blue mat in the bottom third. Everything below is placed
+  in shares of the photo's width (--ed-cover-w), so the type keeps its
+  register with the picture at every size:
+
+    13%  of the photo's height is cropped off the top (--ed-cover-crop:
+         ceiling); the mums' heads start at 15%
+    66%  is where the mat is empty (the babies' feet end at 65%)
+
+  The photo is 1.7779 times as tall as it is wide (--ed-cover-h).
+*/
+.ed-cover {
+  --ed-cover-w: 100vw;
+  --ed-cover-h: calc(var(--ed-cover-w) * 1.7779);
+  --ed-cover-crop: 0.13;
+}
+
+/* A short phone (Safari's bars showing): a sliver more ceiling goes, so a course still makes the first screen. */
+@media (max-width: 39.99rem) and (max-height: 37.5rem) {
+  .ed-cover {
+    --ed-cover-crop: 0.14;
+  }
+}
+
+.ed-cover__mat {
+  container: ed-cover / inline-size;
+}
+
+/* Tablets: inside the page gutters, and never so big the courses leave the first screen. */
+@media (min-width: 40rem) {
+  .ed-cover {
+    --ed-cover-w: min(100vw - 4rem, max(22rem, (100svh - 15rem) / 1.06));
+  }
+}
+
+@media (max-width: 63.99rem) {
+  /* The whole photo from just above the mums down to its foot. */
+  .ed-cover__plate {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--ed-cover-w);
+    height: calc(var(--ed-cover-h) * (1 - var(--ed-cover-crop)));
+    overflow: hidden;
+    translate: -50% 0;
+  }
+
+  .ed-cover__photo {
+    position: absolute;
+    top: calc(var(--ed-cover-h) * var(--ed-cover-crop) * -1);
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+
+  /* Headline and courses start where the mat is empty; the copy after them starts under the photo. */
+  .ed-cover__mat {
+    width: min(100%, var(--ed-cover-w));
+    min-height: calc(var(--ed-cover-h) * (1 - var(--ed-cover-crop)));
+    margin-inline: auto;
+    padding-top: calc(var(--ed-cover-h) * (0.66 - var(--ed-cover-crop)));
+  }
+
+  .ed-cover__title {
+    color: var(--bone);
+    font-size: calc(var(--ed-cover-w) * 0.086);
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: 0 1px 0.6em oklch(0.3 0.09 255 / 0.55);
+  }
+
+  /* On the mat the list is a slip of paper. */
+  .ed-cover-lines {
+    margin-top: 0.25rem;
+    background: var(--ed-paper);
+    padding-inline: 0.75rem;
+  }
+
+  /*
+    The wall left of the mums is the one free corner: the price sticker goes
+    there with "babies welcome" under it in two short lines, both sized off
+    the photo so neither ever reaches a face.
+  */
+  .ed-sticker {
+    top: calc(var(--ed-cover-w) * 0.028);
+    left: calc(var(--ed-cover-w) * 0.03);
+    width: calc(var(--ed-cover-w) * 0.185);
+    height: calc(var(--ed-cover-w) * 0.185);
+    font-size: max(0.5625rem, var(--ed-cover-w) * 0.0256);
+  }
+
+  .ed-sticker__from {
+    font-size: 1em;
+  }
+
+  .ed-sticker__price {
+    margin-top: 0.1em;
+    font-size: 2em;
+    line-height: 0.9;
+  }
+
+  .ed-cover__lines {
+    position: absolute;
+    top: calc(var(--ed-cover-w) * 0.245);
+    left: calc(var(--ed-cover-w) * 0.028);
+  }
+
+  .ed-cover__shout {
+    width: min-content;
+    font-size: calc(var(--ed-cover-w) * 0.04);
+    line-height: 1.15;
+  }
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .ed-cover__mat {
+    padding-inline: min(1.5rem, var(--ed-cover-w) * 0.05);
+  }
+}
+
+/* With room: a tall page bleeding off the right edge, the cover lines on its mat. */
+@media (min-width: 64rem) {
+  .ed-cover__plate {
+    --ed-plate-w: min(44vw, 42rem);
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--ed-plate-w);
+    /* Never taller than the photo itself, or the babies at its edges would be cropped away. */
+    height: min(100%, var(--ed-plate-w) * 1.7779);
+  }
+
+  .ed-cover__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 62%;
+  }
+
+  .ed-cover__title {
+    color: var(--plum);
+  }
+
+  .ed-cover__lines {
+    position: absolute;
+    right: 0;
+    bottom: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.375rem;
+  }
+
+  .ed-cover__shout {
+    font-size: 1.875rem;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 96rem) {
+  .ed-cover__shout {
+    font-size: 2.25rem;
+  }
+}
+
+/* The signature under the editor's letter. */
+.ed-signature {
+  font-family: var(--ed-script);
+  font-size: 5.5rem;
+  line-height: 1;
+  color: var(--plum);
+  transform: rotate(-5deg);
+  transform-origin: left bottom;
+}
+
+/* A fully booked spread: the photo steps back under a rubber stamp. */
 .ed-full img {
-  filter: grayscale(1) contrast(1.05);
+  filter: saturate(0.55) brightness(1.04);
 }
 
 .ed-stamp {
@@ -173,6 +521,44 @@
   box-shadow:
     inset 0 0 0 2px var(--ed-paper),
     inset 0 0 0 4px currentColor;
+}
+
+/* Add to calendar and other disclosures set as small print. */
+.ed-smallprint {
+  font-family: var(--ed-sc);
+  font-style: italic;
+  font-size: 0.9375rem;
+  letter-spacing: 0.03em;
+}
+
+.ed-smallprint summary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  cursor: pointer;
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.ed-smallprint ul {
+  margin-bottom: 0.5rem;
+  border-left: 2px solid var(--blush);
+  padding-left: 0.875rem;
+}
+
+.ed-smallprint a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.ed-smallprint a:hover {
+  color: var(--plum);
 }
 
 /* FAQ: a plus that turns into a cross. */
@@ -188,9 +574,10 @@
 .ed-faq summary::after {
   content: "";
   flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: 0.45em;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.5em;
+  color: var(--plum);
   background:
     linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
     linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
@@ -210,69 +597,30 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ed-cover-img {
-    animation: ed-settle 14s cubic-bezier(0.2, 0.6, 0.2, 1) both;
-  }
-
-  .ed-rise {
-    animation: ed-rise 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    animation-delay: var(--ed-delay, 0ms);
-  }
-
   .ed-sticker {
-    animation: ed-spin-in 900ms 500ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+    animation: ed-spin-in 900ms 400ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
   }
 
   @supports (animation-timeline: view()) {
     .ed-reveal {
       animation: ed-reveal linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 55%;
+      animation-range: entry 0% entry 45%;
     }
-
-    .ed-drift {
-      animation: ed-drift linear both;
-      animation-timeline: view();
-      animation-range: cover;
-    }
-  }
-}
-
-@keyframes ed-settle {
-  from {
-    transform: scale(1.09);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-@keyframes ed-rise {
-  from {
-    opacity: 0;
-    transform: translateY(1.5rem);
   }
 }
 
 @keyframes ed-spin-in {
   from {
     opacity: 0;
-    transform: rotate(-60deg) scale(0.4);
+    rotate: -50deg;
+    scale: 0.5;
   }
 }
 
 @keyframes ed-reveal {
   from {
     opacity: 0;
-    transform: translateY(2.5rem);
-  }
-}
-
-@keyframes ed-drift {
-  from {
-    transform: translateY(-6%) scale(1.12);
-  }
-  to {
-    transform: translateY(6%) scale(1.12);
+    transform: translateY(2rem);
   }
 }

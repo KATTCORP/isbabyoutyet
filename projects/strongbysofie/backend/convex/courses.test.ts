@@ -91,6 +91,25 @@ test("the public list shows open, full and closed courses by start date, never d
   });
 });
 
+test("anyone reads one public course by slug, but never a draft or a deleted one", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const removed = await admin.mutation(api.courses.create, { course: fields({ slug: "reused" }) });
+  await admin.mutation(api.courses.remove, { id: removed });
+  const live = await admin.mutation(api.courses.create, {
+    course: fields({ slug: "reused", status: "closed" }),
+  });
+  await admin.mutation(api.courses.create, { course: fields({ slug: "draft", status: "draft" }) });
+
+  expect(await t.query(api.courses.getPublicBySlug, { slug: "reused" })).toEqual({
+    ...fields({ slug: "reused" }),
+    id: live,
+    status: "closed",
+  });
+  expect(await t.query(api.courses.getPublicBySlug, { slug: "draft" })).toBeNull();
+  expect(await t.query(api.courses.getPublicBySlug, { slug: "missing" })).toBeNull();
+});
+
 test("admins list every live course, drafts included", async () => {
   const t = setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });

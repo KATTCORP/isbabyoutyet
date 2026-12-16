@@ -5,6 +5,7 @@ import posterCss from "@/components/designs/poster/poster.css?url";
 import { PosterView } from "@/components/designs/poster/poster-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
+import { designName } from "@/lib/designs";
 
 export const Route = createFileRoute("/designs/poster")({
   component: PosterDesign,
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/designs/poster")({
       },
       { href: posterCss, rel: "stylesheet" },
     ],
-    meta: [{ title: `${m.design_poster_name()} · ${m.app_name()}` }],
+    meta: [{ title: `${designName("poster")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {

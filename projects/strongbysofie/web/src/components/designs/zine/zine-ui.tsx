@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 import { ZineUnderline } from "@/components/designs/zine/zine-doodles";
-import type { Photo } from "@/lib/placeholder-photos";
+import type { Photo } from "@/lib/photos";
+import { PhotoImage } from "@/components/photo-image";
 
 type OverprintProps = {
   readonly text: string;
@@ -25,27 +26,35 @@ export function Overprint(props: OverprintProps) {
 
 type ZinePhotoProps = {
   readonly className: string;
-  /** Hero photos load eagerly; everything else waits for the scroll. */
-  readonly eager: boolean;
+  /** `false` waits for the scroll. The hero photo passes its `sizes` and loads at once. */
+  readonly eager: string | false;
   readonly photo: Photo;
-  /** `duo` prints blue shadows on pink, `blue`/`pink` one ink on paper. */
-  readonly tone: "duo" | "blue" | "pink";
+  /**
+   * `print` is one of Sofie's photos glued in: natural colour with a light
+   * riso tint, so faces stay faces. `duo` runs it through the press, blue
+   * shadows on pink, for the small prints without babies in them.
+   */
+  readonly tone: "duo" | "print";
 };
 
 export function ZinePhoto(props: ZinePhotoProps) {
-  const toneClass = props.tone === "duo" ? "" : `zine-photo--${props.tone}`;
+  const toneClass = props.tone === "duo" ? "" : "zine-photo--print";
   return (
     <div className={`zine-photo ${toneClass} ${props.className}`}>
-      <img
-        alt={props.photo.alt()}
-        decoding="async"
-        height={props.photo.height}
-        loading={props.eager ? "eager" : "lazy"}
-        src={props.photo.src}
-        width={props.photo.width}
-      />
+      <PhotoImage className="" eager={props.eager} photo={props.photo} style={null} />
     </div>
   );
+}
+
+type ZineLabelProps = {
+  /** Where on the photo it is stuck, and how crooked. */
+  readonly className: string;
+  readonly text: string;
+};
+
+/** A strip from the label maker, stuck straight onto a photo to say who is who. */
+export function ZineLabel(props: ZineLabelProps) {
+  return <span className={`zine-label ${props.className}`}>{props.text}</span>;
 }
 
 type TapeProps = {
