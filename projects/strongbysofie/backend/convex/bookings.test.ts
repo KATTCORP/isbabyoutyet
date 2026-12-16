@@ -448,6 +448,71 @@ test("the confirmation and the receipt email link to the booking's page, and not
   expect(notification?.text).not.toContain(anna.accessToken);
 });
 
+test("the confirmation and the receipt link exactly the days booked to a calendar, and only while the course is on the site", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["thu"] });
+  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue", "thu"] });
+  const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const calendar = "http://localhost:3004/calendar/mammatraning-var-2027";
+
+  const paid = async (reference: string) => {
+    env.log.mockClear();
+    await admin.mutation(api.bookings.markPaid, {
+      bookingId: (await bookingRow(t, reference))._id,
+      method: "swish",
+      paidOn: "2027-01-12",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    return emailsSent(env.log)[0]?.text ?? "";
+  };
+
+  const [annaConfirmation] = emailsSent(env.log);
+  const annaReceipt = await paid(anna.reference);
+  for (const text of [annaConfirmation?.text ?? "", annaReceipt]) {
+    expect(text).toContain(`(.ics): ${calendar}.ics?sessions=thu&lang=sv`);
+    expect(text).toContain(`Google Kalender: ${calendar}/google/thu?lang=sv`);
+    expect(text).not.toContain("/google/tue");
+  }
+
+  // Back to a draft, the course has no calendar to link to.
+  await admin.mutation(api.courses.update, { id: courseId, patch: { status: "draft" } });
+  expect(await paid(bea.reference)).not.toContain("/calendar/");
+  // Nor once it is deleted.
+  await admin.mutation(api.courses.update, { id: courseId, patch: { status: "open" } });
+  await admin.mutation(api.courses.remove, { id: courseId });
+  const ciaReceipt = await paid(cia.reference);
+  expect(ciaReceipt).toContain("Tack");
+  expect(ciaReceipt).not.toContain("/calendar/");
+});
+
+test("a receipt whose booked days the course no longer has links no calendar", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["thu"] });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const bookingId = (await bookingRow(t, anna.reference))._id;
+  // Never done from the admin (a booked day stays), but a row may say so.
+  await t.run(async (ctx) => {
+    await ctx.db.patch("bookings", bookingId, { sessionIds: ["gone"] });
+  });
+  env.log.mockClear();
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(emailsSent(env.log)[0]?.text).not.toContain("/calendar/");
+});
+
 test("an email whose link can't be made isn't sent", async () => {
   await using env = setup();
   const t = env.t;

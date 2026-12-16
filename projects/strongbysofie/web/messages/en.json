@@ -258,6 +258,7 @@
   "calendar__anchor": "",
   "calendar_add": "Add to your calendar 📅",
   "calendar_ics": "Apple, Outlook or another calendar (.ics)",
+  "calendar_google": "Google Calendar",
   "calendar_google_session": "Google Calendar: {weekday}",
   "calendar_event_summary": "{course} – Strong by Sofie",
   "design_noir__anchor": "",

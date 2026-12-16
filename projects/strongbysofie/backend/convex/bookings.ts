@@ -11,6 +11,7 @@ import { bookingDetailsFromStored, bookingReferenceFromBytes } from "../src/book
 import type { BookingConfirmation, BookingView, PaymentMethod } from "../src/bookings";
 import { checkBooking } from "../src/bookingRules";
 import type { BookingProblem, BookingRejection } from "../src/bookingRules";
+import { bookedSessions } from "../src/calendarLinks";
 import { isIsoDate } from "../src/courseRules";
 import { paymentInstructions } from "../src/payment";
 import { buildReceipt, formatReceiptNumber, receiptYear } from "../src/receipts";
@@ -38,6 +39,7 @@ import {
   courseSessionValidator,
   courseVenueValidator,
   localizedValidator,
+  weekdayValidator,
 } from "./courseValidators";
 import { getLiveCourse, listLiveCourses } from "./courses";
 import { supportedLocaleValidator } from "./i18n";
@@ -751,6 +753,7 @@ export const bookingEmailContext = internalQuery({
       course: {
         kind: course.kind,
         sessions: course.sessions,
+        slug: course.slug,
         startDate: course.startDate,
         title: course.title,
         venue: course.venue,
@@ -775,6 +778,7 @@ export const bookingEmailContext = internalQuery({
       course: v.object({
         kind: courseKindValidator,
         sessions: v.array(courseSessionValidator),
+        slug: v.string(),
         startDate: v.string(),
         title: localizedValidator,
         venue: courseVenueValidator,
@@ -786,6 +790,25 @@ export const bookingEmailContext = internalQuery({
     v.null(),
   ),
 });
+
+/**
+ * The course and the days a booking chose, for its calendar links: `null`
+ * once the course is off the site (deleted or back to draft, so the links
+ * would lead nowhere) or has none of those days any more.
+ */
+async function bookedCalendar(ctx: Pick<QueryCtx, "db">, booking: Doc<"bookings">) {
+  const course = await getLiveCourse(ctx, booking.courseId);
+  if (!course || course.status === "draft") {
+    return null;
+  }
+  const sessions = bookedSessions(course.sessions, booking.sessionIds);
+  return sessions.length === 0
+    ? null
+    : {
+        sessions: sessions.map((session) => ({ id: session.id, weekday: session.weekday })),
+        slug: course.slug,
+      };
+}
 
 /**
  * What the receipt email is written from: the receipt as stored, its
@@ -801,6 +824,7 @@ export const receiptEmailContext = internalQuery({
     }
     return {
       accessTokenEncrypted: booking.accessTokenEncrypted,
+      calendar: await bookedCalendar(ctx, booking),
       locale: booking.locale,
       participant: { email: booking.participant.email, name: booking.participant.name },
       receipt: booking.receipt,
@@ -809,6 +833,13 @@ export const receiptEmailContext = internalQuery({
   returns: v.union(
     v.object({
       accessTokenEncrypted: v.string(),
+      calendar: v.union(
+        v.object({
+          sessions: v.array(v.object({ id: v.string(), weekday: weekdayValidator })),
+          slug: v.string(),
+        }),
+        v.null(),
+      ),
       locale: supportedLocaleValidator,
       participant: emailParticipantValidator,
       receipt: receiptValidator,

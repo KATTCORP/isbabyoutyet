@@ -237,20 +237,41 @@ function Page() {
 - **Addresses** link to Google Maps through `googleMapsUrl(venue)`
   ([`src/lib/maps.ts`](src/lib/maps.ts)), in a new tab. Venue blurbs that
   only name the gym in prose add a "Hitta hit på Google Maps" link instead.
-- **Calendar file:** `/calendar/<slug>.ics`
-  ([`src/routes/calendar/{$slug}[.]ics.ts`](src/routes/calendar/{$slug}[.]ics.ts),
-  linked through `courseCalendarPath`) reads `courses.getPublicBySlug` and
-  answers an RFC 5545 download, 404 for drafts and unknown slugs. One
-  weekly event per session day (`RRULE:FREQ=WEEKLY;COUNT=<weeks>`) from the
-  first matching weekday on or after `startDate`, in `Europe/Stockholm`
-  local time with its own `VTIMEZONE`, written in the visitor's locale. The
-  pure builder, with escaping, 75-octet folding and CRLFs, is
-  [`src/lib/ics.ts`](src/lib/ics.ts).
-- **Google Calendar:** `googleCalendarSessionUrl(course, { locale, session })`
-  ([`src/lib/calendar.ts`](src/lib/calendar.ts)) builds the same event as a
-  Google "add event" link.
-- [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is a native
-  `<details>` with the `.ics` link and one Google link per session day. It
-  is unstyled; the page styles it through `className`.
-  [`home-view.test.tsx`](src/components/home/home-view.test.tsx) checks
-  that each address links to Maps and each course to its `.ics`.
+- **Calendar links** all go through the site's own routes, whose
+  addresses [`backend/src/calendarLinks.ts`](../backend/src/calendarLinks.ts)
+  builds (the emails use the same, as whole URLs). Both read
+  `courses.getPublicBySlug` on every request, so a link in an old email
+  follows an edited time or venue; both work for open, full and closed
+  courses, answer `404` for a draft, an unknown slug or a day the course
+  doesn't have, and say `X-Robots-Tag: noindex`. `?lang=sv|en` sets the
+  events' language (the emails pass the participant's); without it, the
+  visitor's.
+  - `/calendar/<slug>.ics`
+    ([`src/routes/calendar/{$slug}[.]ics.ts`](src/routes/calendar/{$slug}[.]ics.ts))
+    answers an RFC 5545 download: one weekly event per session day
+    (`RRULE:FREQ=WEEKLY;COUNT=<weeks>`) from the first matching weekday on
+    or after `startDate`, in `Europe/Stockholm` local time with its own
+    `VTIMEZONE`. `?sessions=tue,thu` keeps only those days, in that order
+    (a booking's). The pure builder, with escaping, 75-octet folding and
+    CRLFs, is [`src/lib/ics.ts`](src/lib/ics.ts).
+  - `/calendar/<slug>/google/<sessionId>`
+    ([`src/routes/calendar/$slug.google.$sessionId.ts`](src/routes/calendar/$slug.google.$sessionId.ts),
+    `googleCalendarResponse` in [`src/lib/calendar.ts`](src/lib/calendar.ts))
+    answers `302` to Google Calendar's "add event" page for that day,
+    repeating weekly for the whole course, with `Cache-Control: no-store`.
+- [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is "Lägg till i
+  kalendern": a `<button popovertarget>` that opens a native
+  `popover="auto"` with the `.ics` link and one Google link per day (just
+  "Google Kalender" when there is one day). The home page's course cards
+  and `/book/<slug>` offer the whole course; `/booking/<token>` offers
+  exactly the days booked (`booked`, so the `.ics` gets `?sessions=`), and
+  nothing once cancelled. The browser opens and closes it (outside click,
+  Escape, focus moves into it with Tab) with no state of ours, and draws it
+  in the top layer, so opening it moves nothing and no `overflow` clips it.
+  `noir.css` places it with CSS anchor positioning (each button is its own
+  popover's `anchor-name`): under the button, centred on it but kept on
+  screen, flipped above when there is no room below. Browsers without
+  anchor positioning show it at the bottom of the screen, centred.
+  [`add-to-calendar.test.tsx`](src/components/add-to-calendar.test.tsx)
+  and the pages' tests check the markup and the links through
+  [`src/test/calendarPopover.ts`](src/test/calendarPopover.ts).

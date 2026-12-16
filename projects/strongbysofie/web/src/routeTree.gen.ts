@@ -31,6 +31,7 @@ import { Route as AdminEmailsIndexRouteImport } from './routes/admin/emails/inde
 import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$email'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
+import { Route as CalendarSlugGoogleSessionIdRouteImport } from './routes/calendar/$slug.google.$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -144,6 +145,12 @@ const AdminCoursesCourseIdBookingsRoute =
     path: '/courses/$courseId/bookings',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const CalendarSlugGoogleSessionIdRoute =
+  CalendarSlugGoogleSessionIdRouteImport.update({
+    id: '/calendar/$slug/google/$sessionId',
+    path: '/calendar/$slug/google/$sessionId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
+  '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -191,6 +199,7 @@ export interface FileRoutesByTo {
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
+  '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -216,6 +225,7 @@ export interface FileRoutesById {
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
+  '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -242,6 +252,7 @@ export interface FileRouteTypes {
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
+    | '/calendar/$slug/google/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/admin/courses'
     | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
+    | '/calendar/$slug/google/$sessionId'
   id:
     | '__root__'
     | '/'
@@ -289,6 +301,7 @@ export interface FileRouteTypes {
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
+    | '/calendar/$slug/google/$sessionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -304,6 +317,7 @@ export interface RootRouteChildren {
   BookingTokenRoute: typeof BookingTokenRoute
   CalendarChar123slugChar125DoticsRoute: typeof CalendarChar123slugChar125DoticsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  CalendarSlugGoogleSessionIdRoute: typeof CalendarSlugGoogleSessionIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -462,6 +476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCoursesCourseIdBookingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/calendar/$slug/google/$sessionId': {
+      id: '/calendar/$slug/google/$sessionId'
+      path: '/calendar/$slug/google/$sessionId'
+      fullPath: '/calendar/$slug/google/$sessionId'
+      preLoaderRoute: typeof CalendarSlugGoogleSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -508,6 +529,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookingTokenRoute: BookingTokenRoute,
   CalendarChar123slugChar125DoticsRoute: CalendarChar123slugChar125DoticsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  CalendarSlugGoogleSessionIdRoute: CalendarSlugGoogleSessionIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

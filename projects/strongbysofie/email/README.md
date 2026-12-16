@@ -25,6 +25,11 @@ given, in a bordered dark-on-white table that prints.
   the HTML ([`src/layout.tsx`](src/layout.tsx)) and the plain text
   ([`src/text.ts`](src/text.ts)) are both laid out from it, so they can't
   say different things.
+- **Calendar links:** the confirmation and the receipt take `calendar`
+  (`CalendarLinks`: the `.ics` URL and one Google URL per booked day, from
+  the backend's `bookingCalendarLinks`) and show them as a `links` block:
+  outlined buttons under an intro in HTML, `Label: URL` lines in text. A
+  receipt's `calendar` is `null` when the course is gone from the site.
 - **Who uses it:** the backend sends with it
   ([`bookingEmail.ts`](../backend/convex/bookingEmail.ts),
   [`authEmail.ts`](../backend/convex/authEmail.ts)), and the admin's email

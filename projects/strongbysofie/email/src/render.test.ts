@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { CalendarLinks } from "./emails";
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
@@ -6,6 +7,7 @@ import {
   renderReceiptEmail,
 } from "./render";
 import {
+  SAMPLE_CALENDAR_URL,
   SAMPLE_CONFIRMATION,
   SAMPLE_NOTIFICATION,
   SAMPLE_PASSWORD_RESET,
@@ -252,4 +254,49 @@ test("every email has the logo and the fonts from the site, and a preview banner
   expect(preview.subject).toBe("[Preview] Återställ ditt lösenord till Strong by Sofie");
   expect(preview.text).toContain("Förhandsversion");
   expect(preview.html).toContain("Förhandsversion");
+});
+
+test("the confirmation and the receipt link each booked day to a calendar, in both versions", async () => {
+  const calendar = SAMPLE_CONFIRMATION.calendar;
+  const urls = [calendar.ics, ...calendar.google.map((link) => link.url)];
+  for (const email of [
+    await renderBookingConfirmationEmail(SAMPLE_CONFIRMATION),
+    await renderReceiptEmail(SAMPLE_RECEIPT),
+  ]) {
+    expect(email.text).toContain("Lägg in dina pass i kalendern: 📅");
+    expect(email.text).toContain(`Apple-, Outlook- eller annan kalender (.ics): ${calendar.ics}`);
+    expect(email.text).toContain(
+      `Google Kalender: Tisdagar: ${SAMPLE_CALENDAR_URL}/google/tue?lang=sv`,
+    );
+    expect(email.text).toContain(
+      `Google Kalender: Torsdagar: ${SAMPLE_CALENDAR_URL}/google/thu?lang=sv`,
+    );
+    const html = visibleText(email.html);
+    expect(html).toContain("Google Kalender: Torsdagar");
+    for (const url of urls) {
+      expect(links(email.html)).toContain(url);
+    }
+  }
+});
+
+test("one booked day is just 'Google Calendar', and a receipt for a course gone from the site has no calendar", async () => {
+  const oneDayCalendar: CalendarLinks = {
+    google: [{ day: null, url: "https://x.test/g" }],
+    ics: "https://x.test/i",
+  };
+  const oneDay = await renderBookingConfirmationEmail({
+    ...SAMPLE_CONFIRMATION,
+    calendar: oneDayCalendar,
+    locale: "en",
+  });
+  expect(oneDay.text).toContain("Put your classes in your calendar: 📅");
+  expect(oneDay.text).toContain("Apple, Outlook or another calendar (.ics): https://x.test/i");
+  expect(oneDay.text).toContain("Google Calendar: https://x.test/g");
+
+  const svOneDay = await renderReceiptEmail({ ...SAMPLE_RECEIPT, calendar: oneDayCalendar });
+  expect(svOneDay.text).toContain("Google Kalender: https://x.test/g");
+
+  const gone = await renderReceiptEmail({ ...SAMPLE_RECEIPT, calendar: null });
+  expect(gone.text).not.toContain("/calendar/");
+  expect(gone.text).not.toContain("kalender");
 });

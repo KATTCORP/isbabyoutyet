@@ -16,6 +16,7 @@ import {
 } from "@strongbysofie/email";
 import type { EmailEnvelope, RenderedEmail } from "@strongbysofie/email";
 
+import { bookedSessions } from "./calendarLinks";
 import type { CourseFields } from "./courseRules";
 import { DEMO_COURSES, DEMO_SELLER } from "./demoData";
 import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
@@ -67,6 +68,7 @@ function bookingContext(opts: {
     course: {
       kind: course.kind,
       sessions: course.sessions,
+      slug: course.slug,
       startDate: course.startDate,
       title: course.title,
       venue: course.venue,
@@ -106,6 +108,10 @@ function receiptContext(opts: {
   });
   return {
     bookingUrl: booking.bookingUrl,
+    calendar: {
+      sessions: bookedSessions(course.sessions, booking.booking.sessionIds),
+      slug: course.slug,
+    },
     locale: opts.locale,
     participant: booking.booking.participant,
     receipt: openedReceipt({ organisationNumber: DEMO_SELLER.organisationNumber, receipt: stored }),

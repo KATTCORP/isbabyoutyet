@@ -7,6 +7,7 @@ import { BookingStatusView } from "@/components/booking/booking-status-view";
 import { priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
+import { calendarPopovers } from "@/test/calendarPopover";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 function booking(overrides: Partial<BookingView>): BookingView {
@@ -159,6 +160,39 @@ test("a single class is shown by its date, and a women's class says it is withou
   expect(text).not.toContain("Tisdagar");
   expect(text).not.toContain(m.book_done_starts({ date: "29 december 2026", weeks: 1 }));
   expect(text).toContain(m.book_no_babies());
+});
+
+test("the calendar links are for exactly the days booked, until the booking is cancelled", async () => {
+  // Thursday booked alone, out of a course on Tuesdays and Thursdays.
+  const thursday = booking({
+    sessions: [{ endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 }],
+    sessionsPerWeek: 1,
+  });
+  for (const status of ["booked", "paid"] as const) {
+    using view = await renderWithRouter(
+      <BookingStatusView booking={{ ...thursday, status }} locale="sv" />,
+    );
+    const [calendar, ...others] = calendarPopovers(view.container);
+    expect(others).toEqual([]);
+    expect(calendar?.hrefs).toEqual([
+      "/calendar/mammatraning-var-2027.ics?sessions=thu",
+      "/calendar/mammatraning-var-2027/google/thu",
+    ]);
+  }
+
+  {
+    using both = await renderWithRouter(<BookingStatusView booking={booking({})} locale="sv" />);
+    expect(calendarPopovers(both.container)[0]?.hrefs).toEqual([
+      "/calendar/mammatraning-var-2027.ics?sessions=tue,thu",
+      "/calendar/mammatraning-var-2027/google/tue",
+      "/calendar/mammatraning-var-2027/google/thu",
+    ]);
+  }
+
+  using cancelled = await renderWithRouter(
+    <BookingStatusView booking={booking({ status: "cancelled" })} locale="sv" />,
+  );
+  expect(calendarPopovers(cancelled.container)).toEqual([]);
 });
 
 test("a link to no booking says so plainly, with how to reach Sofie", async () => {

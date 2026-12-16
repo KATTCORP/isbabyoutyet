@@ -12,6 +12,7 @@ import type { StartBookingArgs } from "@/lib/bookings";
 import { priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
+import { calendarPopovers } from "@/test/calendarPopover";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 function placeholder(slug: string): PublicCourse {
@@ -652,6 +653,28 @@ describe("a course that can't be booked", () => {
     expect(screen.queryByRole("button", { name: m.book_submit() })).toBeNull();
     expect(screen.getByText(m.book_closed_title())).toBeTruthy();
   });
+});
+
+describe("the calendar", () => {
+  test.each([MAMMA, FULL, { ...FULL, status: "closed" } satisfies PublicCourse])(
+    "every day of $slug ($status) can go into a calendar from a popover",
+    async (course) => {
+      using view = await renderWithRouter(
+        <BookingPageView
+          course={course}
+          locale="sv"
+          onBook={bookingSpy(course)}
+          testData={false}
+        />,
+      );
+      const [calendar, ...others] = calendarPopovers(view.container);
+      expect(others).toEqual([]);
+      expect(calendar?.hrefs).toEqual([
+        `/calendar/${course.slug}.ics`,
+        ...course.sessions.map((session) => `/calendar/${course.slug}/google/${session.id}`),
+      ]);
+    },
+  );
 });
 
 describe("the test data button", () => {

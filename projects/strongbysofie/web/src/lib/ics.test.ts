@@ -20,6 +20,7 @@ function options(course: PublicCourse): CourseIcsOptions {
     course,
     locale: "sv",
     now: new Date("2026-12-15T09:30:12.345Z"),
+    sessionIds: null,
     siteUrl: "https://strongbysofie.se",
   };
 }
@@ -192,6 +193,7 @@ test("answers a known course as a calendar download, and 404 for an unknown slug
   const found = courseIcsResponse(MAMMA, {
     locale: opts.locale,
     now: opts.now,
+    sessionIds: null,
     siteUrl: opts.siteUrl,
   });
 
@@ -200,8 +202,34 @@ test("answers a known course as a calendar download, and 404 for an unknown slug
   expect(found.headers.get("content-disposition")).toBe(
     'attachment; filename="mammatraning-var-2027.ics"',
   );
+  expect(found.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   expect(await found.text()).toBe(courseIcs(opts));
 
-  const missing = courseIcsResponse(null, { locale: "sv", now: opts.now, siteUrl: opts.siteUrl });
+  const missing = courseIcsResponse(null, {
+    locale: "sv",
+    now: opts.now,
+    sessionIds: null,
+    siteUrl: opts.siteUrl,
+  });
   expect(missing.status).toBe(404);
+  expect(missing.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+});
+
+test("a booking's file has only the days it booked, in its order, and a day the course lacks is 404", async () => {
+  const opts = options(MAMMA);
+  const thursday = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["thu"] });
+  const thursdayEvents = events(await thursday.text());
+  expect(thursdayEvents.map((event) => event.get("UID"))).toEqual([
+    "mammatraning-var-2027-thu@strongbysofie",
+  ]);
+  expect(thursdayEvents[0]?.get("DTSTART;TZID=Europe/Stockholm")).toBe("20270121T100000");
+
+  const both = events(courseIcs({ ...opts, sessionIds: ["thu", "tue"] }));
+  expect(both.map((event) => event.get("UID"))).toEqual([
+    "mammatraning-var-2027-thu@strongbysofie",
+    "mammatraning-var-2027-tue@strongbysofie",
+  ]);
+
+  const unknown = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["tue", "sat"] });
+  expect(unknown.status).toBe(404);
 });

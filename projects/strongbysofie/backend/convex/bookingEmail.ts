@@ -112,6 +112,7 @@ export const sendReceiptEmail = internalAction({
     }
     const context: ReceiptEmailContext = {
       bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
+      calendar: found.calendar,
       locale: found.locale,
       participant: found.participant,
       receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
