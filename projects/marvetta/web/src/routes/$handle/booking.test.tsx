@@ -207,6 +207,7 @@ test("a demo studio says bookings are wiped at night, and when an email has book
 
   const dialog = await fillDetails();
   expect(within(dialog).getByText(m.site_book_demo_notice({}, sv))).toBeTruthy();
+  expect(within(dialog).getByText(m.site_book_email_hint_demo({}, sv))).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: /^Boka · 200/ }));
   expect(await screen.findByText(m.site_problem_demo_limit_title({}, sv))).toBeTruthy();
 });

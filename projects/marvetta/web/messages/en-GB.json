@@ -797,6 +797,7 @@
   "site_book_name": "Your name",
   "site_book_email": "Email",
   "site_book_email_hint": "Your booking link goes here: no account, no password.",
+  "site_book_email_hint_demo": "Your booking link opens right after you book: a demo studio emails nothing.",
   "site_book_consent": "Send me news and offers from {studio}",
   "site_book_submit": "Book · {price}",
   "site_book_submit_waitlist": "Join the waiting list",

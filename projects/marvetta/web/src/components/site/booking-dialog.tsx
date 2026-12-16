@@ -360,7 +360,11 @@ function DetailsForm(props: {
                   {...field.field}
                 />
               </FormControl>
-              <FormDescription>{m.site_book_email_hint({}, { locale })}</FormDescription>
+              <FormDescription>
+                {studio.demo
+                  ? m.site_book_email_hint_demo({}, { locale })
+                  : m.site_book_email_hint({}, { locale })}
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

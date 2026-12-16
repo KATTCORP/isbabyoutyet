@@ -797,6 +797,7 @@
   "site_book_name": "Ditt namn",
   "site_book_email": "E-post",
   "site_book_email_hint": "Hit skickar vi din bokningslänk – inget konto, inget lösenord.",
+  "site_book_email_hint_demo": "Bokningslänken öppnas direkt när du har bokat – en demostudio skickar inga mejl.",
   "site_book_consent": "Skicka nyheter och erbjudanden från {studio} till mig",
   "site_book_submit": "Boka · {price}",
   "site_book_submit_waitlist": "Ställ mig i kö",
