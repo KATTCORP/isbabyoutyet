@@ -111,9 +111,12 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
 ## Bookings
 
 A booking is one participant's place on a course. Nothing is paid online:
-the booking form collects what Sofie needs for the invoice (personnummer and
-address), she invoices from Fortnox, and marks the booking paid at `/admin`
-when the money has arrived. Rows live in the `bookings` table and are never
+the booking form asks what Sofie's own (Google) booking form asks, in its
+order: name, personnummer, address and email (what the invoice needs), the
+days, an Instagram username for the round's group chat, health and
+injuries, and for mammaträning the baby's age; then two boxes to tick. She
+invoices from Fortnox, and marks the booking paid at `/admin` when the
+money has arrived. Rows live in the `bookings` table and are never
 deleted.
 
 People who book get no account. Their way back to a booking is **its own
@@ -138,9 +141,8 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
   courseId: string; // PublicCourse.id
   sessionIds: Array<string>; // which session days, in the order chosen
   participant: {
-    name: string; // 2–100 characters
+    name: string; // "För- och efternamn", 2–100 characters
     email: string;
-    phone: string; // "070-123 45 67", "+46 70 123 45 67", "040-12 34 56", "+44 7700 900123", …
     personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"; a space or "+" may replace the dash
     address: {
       street: string;
@@ -149,14 +151,13 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
     } // postal code: 5 digits
   }
   details: {
-    babyAge: string | null; // mammaträning only (≤ 60 characters); dropped for tjejträning
-    experience: "new" | "some" | "experienced";
-    instagramHandle: string | null; // with or without "@"
-    joinGroupChat: boolean;
-    note: string; // ≤ 2000 characters, may be empty
+    instagramHandle: string | null; // with or without "@"; given means Sofie adds them to the group chat
+    health: string; // "Hälsa och skador": ≤ 2000 characters, may be empty
+    babyAge: string | null; // "Hur gammal är bebis vid kursstart?": mammaträning only (≤ 60 characters); dropped for tjejträning
   }
   locale: "sv" | "en"; // the language of their emails
-  acceptedTerms: true;
+  acceptedResponsibility: true; // "Jag är redo ✨": she listens to her body and adapts the training
+  acceptedTerms: true; // "Jag godkänner": the course kind's booking terms
 }
 
 // returns BookingConfirmation (src/bookings.ts): never the personnummer or address
@@ -188,9 +189,15 @@ transaction, so two people can't take the last place. The amount comes from
 the course's price for `sessionIds.length` days, never from the client. It
 stores the booking as `booked` and schedules the [emails](#emails).
 
-Stored normalized: the email lowercased, the phone as E.164 (`+46701234567`), the
-postal code as `NNN NN`, the Instagram handle without `@`, and the
-personnummer as twelve digits, [sealed](#personal-data).
+Stored normalized: the email lowercased, the postal code as `NNN NN`, the
+Instagram handle without `@`, the health text trimmed, and the personnummer
+as twelve digits, [sealed](#personal-data).
+
+The two boxes are only required, never stored: `bookings.start` refuses a
+request without both set to `true` (Convex's argument validation, before
+anything is checked or saved), so every booking has accepted both, at the
+time it was made (`createdAt`). Which wording they accepted follows from
+the course kind and that time.
 
 A request that can't be booked throws a `ConvexError` whose data is
 `BookingRejection` ([`bookingRules.ts`](src/bookingRules.ts)):
@@ -213,33 +220,24 @@ A request that can't be booked throws a `ConvexError` whose data is
 | `PRICE_MISSING`               | The course has no price for that number of days                                           |
 | `NAME_INVALID`                | Name shorter than 2 or longer than 100 characters                                         |
 | `EMAIL_INVALID`               | Not an email address                                                                      |
-| `PHONE_INVALID`               | Not a phone number (see below)                                                            |
 | `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit    |
 | `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                       |
 | `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                      |
 | `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                   |
-| `NOTE_TOO_LONG`               | Note over 2000 characters                                                                 |
+| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                  |
 | `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                |
 | `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                        |
 | `TOO_MANY_ATTEMPTS`           | This email address made three bookings in the last ten minutes                            |
 | `BUSY`                        | 30 bookings site-wide in the last minute                                                  |
 | `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused |
 
-The first sixteen come together from `checkBooking`, which the form can run
+The first fifteen come together from `checkBooking`, which the form can run
 itself before sending (`checkBooking({ course, request, today })`, with
 `today` from `stockholmDate(Date.now())` in
 [`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
 request that passes those, and the places only for one that passes the rate
 limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
 together), and `SESSION_FULL` always alone.
-
-A phone number ([`phone.ts`](src/phone.ts), shared with the form) is read
-as Swedish unless it starts with `+` or `00`: a mobile or a landline in any
-common shape (`0701234567`, `070-123 45 67`, `+46 (0)70 123 45 67`,
-`040-12 34 56`). With a country code it may be from anywhere, checked as
-E.164 only (a country code and six to fourteen more digits). It is stored
-as E.164 and shown with `formatPhone`: `070-123 45 67` for Swedish numbers,
-`+44 7700900123` for others.
 
 A personnummer must be a real date that isn't in the future with the right
 (Luhn) check digit. A space may stand where the dash does. A ten-digit one
@@ -292,8 +290,8 @@ key) → `BookingView | null`, live:
 It answers `null` for anything that isn't a booking's token: a wrong one,
 the reference, or text that doesn't have a token's shape (which is never
 hashed or looked up). The token is hashed with SHA-256 and the booking
-found through the `by_accessTokenHash` index. **Never the personnummer,
-the address or the phone number.**
+found through the `by_accessTokenHash` index. **Never the personnummer or
+the address.**
 
 The token ([`accessToken.ts`](src/accessToken.ts)) lives in three places
 only: the URL of the page, the two emails to the participant, and the
@@ -327,11 +325,10 @@ authenticated` / `Not authorized`, like `courses.create`.
     participant: {
       name: string;
       email: string;
-      phone: string; // "+46701234567"
       personalNumber: string | null; // twelve digits; null if it can't be opened (see Personal data)
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
     };
-    details: { babyAge; experience; instagramHandle; joinGroupChat; note };
+    details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
     receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
     paidOn: string | null; // "YYYY-MM-DD"; null unless paid
     paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
@@ -360,7 +357,7 @@ authenticated` / `Not authorized`, like `courses.create`.
       deleted: boolean; // a deleted course keeps its bookings
     };
     sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
-    participant: { name: string; email: string; phone: string };
+    participant: { name: string; email: string };
     receiptNumber: string | null; // null unless paid
     paidOn: string | null;
     paymentMethod: "bankgiro" | "swish" | "other" | null;
@@ -430,7 +427,7 @@ when.
   everything: course, the chosen days and times, start date, length, place,
   price, booking reference, a link to the booking's own page, how to pay
   (below), a receipt once it is paid, what to bring, and that she adds them to
-  the Instagram group chat if they ticked it. For tjejträning it also says,
+  the Instagram group chat when they gave their username. For tjejträning it also says,
   kindly, that the class is without babies. **How to pay:** with a
   bankgiro or Swish number saved in the [seller details](#seller-details),
   "Betala 1 650 kr till bankgiro … eller Swish … senast 22 januari 2027,
@@ -438,9 +435,10 @@ when.
   the payment term), with the same as rows; with neither, that the invoice
   comes separately from Sofie, as before.
 - **Also then:** a notification, in Swedish, to every admin account's email
-  address ([`adminNotificationEmails`](convex/admins.ts)): name, email,
-  phone, days, experience, baby age, Instagram, group chat, note, amount and
-  reference, and a link to `/admin` for the rest. The demo admin is skipped
+  address ([`adminNotificationEmails`](convex/admins.ts)): course, days,
+  name, email, Instagram, health and injuries, baby age (mammaträning),
+  language, amount and reference, and a link to `/admin` for the
+  personnummer and address. The demo admin is skipped
   (`test@example.com` receives nothing), so a preview whose only admin is
   the demo one sends no notification. One that fails is logged
   (`booking.notification_failed`, with the reference) and doesn't stop the
@@ -550,7 +548,7 @@ bankgiro, no Swish and 10 days.
 A participant's **personnummer** and the seller's **organisation number**
 (a sole trader's is her personnummer) are encrypted before they are stored,
 so nobody can read them in the Convex dashboard, in an export or in a
-backup. The address, name, email and phone are stored as they are.
+backup. The address, name, email and health text are stored as they are.
 
 | Value                        | Stored as                                                              | Read by                                                         |
 | ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -608,8 +606,7 @@ Preview key first.
 Local backends and previews are seeded so every feature has something to
 show; production never is, and each seed refuses to run there. All of it is
 made up ([`demoData.ts`](src/demoData.ts)): the personnummer are from
-Skatteverket's published test numbers, the phone numbers from the range PTS
-reserves for fiction, the emails at example.com.
+Skatteverket's published test numbers, the emails at example.com.
 
 | Function                      | What it does                                                                                                                                                                                                                                                                                                                           | Safe to run again because                                                                             |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -710,7 +707,28 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Two transients exist. `settings.payment` is optional because the seller
+Three transients exist.
+
+**The booking form's old questions.** Until the booking form asked exactly
+what Sofie's own form asks, bookings stored `participant.phone`,
+`details.experience`, `details.joinGroupChat` and `details.note`, and no
+`details.health`. Preview backends are emptied on every deploy, but
+production may hold rows of that shape, and Convex refuses a deploy whose
+schema stored rows don't fit. So in the table (`storedParticipantValidator`
+and `storedBookingDetailsValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) the four old fields
+are optional and `health` is optional too. Nothing writes or reads the old
+ones: every read goes through `bookingDetailsFromStored`
+([`src/bookings.ts`](src/bookings.ts)), which answers `health`, or an old
+row's `note` as its health, or `""`, so admin shows what such a booking
+wrote. The API (`bookings.start`, `listForCourse`, the emails) has only the
+new shape. **Remove the four old fields after production has no rows with
+them**, and require `health` then: a migration that moves `note` into
+`health` and drops the rest (see
+[`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)),
+shipped on its own, then a PR that tightens the schema.
+
+`settings.payment` is optional because the seller
 row saved before payment details existed lacks it; every read treats a
 missing value as no bankgiro, no Swish and 10 days (`NO_PAYMENT_DETAILS`).
 Finish it like the next one: backfill, ship, make it required.

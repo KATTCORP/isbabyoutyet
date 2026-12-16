@@ -7,9 +7,8 @@
  * published test numbers, adult women born 1988–1995: the open data set
  * "Testpersonnummer",
  * https://skatteverket.entryscape.net/rowstore/dataset/b4de7df7-63c0-4e7e-bb59-1f156a591763
- * (looked up 2026-12-16). Valid in form, never given to a real person. The phone
- * numbers are from the range PTS reserves for fiction (070-174 06 05 to 99),
- * and the email addresses are at example.com.
+ * (looked up 2026-12-16). Valid in form, never given to a real person. The
+ * email addresses are at example.com.
  */
 import type { BookingDetails, PaymentMethod } from "./bookings";
 import type { CourseFields } from "./courseRules";
@@ -111,10 +110,8 @@ function paid(paidOn: string, method: PaymentMethod = "bankgiro"): DemoBookingSt
 function details(overrides: Partial<BookingDetails>): BookingDetails {
   return {
     babyAge: null,
-    experience: "new",
+    health: "",
     instagramHandle: null,
-    joinGroupChat: false,
-    note: "",
     ...overrides,
   };
 }
@@ -140,7 +137,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-10-12",
     courseSlug: AUTUMN,
-    details: details({ babyAge: "5 månader", instagramHandle: "alva.testar", joinGroupChat: true }),
+    details: details({ babyAge: "5 månader", instagramHandle: "alva.testar" }),
     locale: "sv",
     name: "Alva Testsson",
     personalNumber: "198811012387",
@@ -150,7 +147,10 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-10-13",
     courseSlug: AUTUMN,
-    details: details({ babyAge: "3 månader", experience: "some" }),
+    details: details({
+      babyAge: "3 månader",
+      health: "Lätt magmuskeldelning (diastas) efter förlossningen.",
+    }),
     locale: "sv",
     name: "Bianca Provberg",
     personalNumber: "198811052383",
@@ -160,7 +160,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-10-13",
     courseSlug: AUTUMN,
-    details: details({ babyAge: "7 months", joinGroupChat: true }),
+    details: details({ babyAge: "7 months" }),
     locale: "en",
     name: "Chloe Sample",
     personalNumber: "198811092389",
@@ -172,7 +172,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     courseSlug: AUTUMN,
     details: details({
       babyAge: "4 månader",
-      note: "Har ont i en handled, säg till om något bör undvikas.",
+      health: "Har ont i en handled, säg till om något bör undvikas.",
     }),
     locale: "sv",
     name: "Disa Exempelgren",
@@ -183,7 +183,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-10-18",
     courseSlug: AUTUMN,
-    details: details({ babyAge: "6 månader", experience: "experienced" }),
+    details: details({ babyAge: "6 månader" }),
     locale: "sv",
     name: "Ebba Demolin",
     personalNumber: "198811172389",
@@ -193,7 +193,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-10-19",
     courseSlug: AUTUMN,
-    details: details({ babyAge: "2 månader", instagramHandle: "frida_prov", joinGroupChat: true }),
+    details: details({ babyAge: "2 månader", instagramHandle: "frida_prov" }),
     locale: "sv",
     name: "Frida Låtsasdotter",
     personalNumber: "198811212383",
@@ -213,7 +213,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-10-25",
     courseSlug: AUTUMN,
-    details: details({ babyAge: "5 månader", experience: "some" }),
+    details: details({ babyAge: "5 månader" }),
     locale: "sv",
     name: "Hedvig Provström",
     personalNumber: "198811292385",
@@ -223,7 +223,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-11-28",
     courseSlug: SPRING,
-    details: details({ babyAge: "3 månader", instagramHandle: "ida.exempel", joinGroupChat: true }),
+    details: details({ babyAge: "3 månader", instagramHandle: "ida.exempel" }),
     locale: "sv",
     name: "Ida Exempelqvist",
     personalNumber: "199502012389",
@@ -233,7 +233,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-11-30",
     courseSlug: SPRING,
-    details: details({ babyAge: "4 months", experience: "some", joinGroupChat: true }),
+    details: details({ babyAge: "4 months", instagramHandle: "julia.sample" }),
     locale: "en",
     name: "Julia Placeholder",
     personalNumber: "199502052385",
@@ -244,9 +244,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     bookedOn: "2026-12-01",
     courseSlug: WOMEN,
     details: details({
-      experience: "experienced",
       instagramHandle: "karin.demo",
-      joinGroupChat: true,
     }),
     locale: "sv",
     name: "Karin Demosson",
@@ -267,7 +265,10 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-12-05",
     courseSlug: SPRING,
-    details: details({ babyAge: "10 veckor", note: "Kan jag ta med storasyskon någon gång?" }),
+    details: details({
+      babyAge: "10 veckor",
+      health: "Hade foglossning under graviditeten, känns mycket bättre nu.",
+    }),
     locale: "sv",
     name: "Maja Provdahl",
     personalNumber: "199502172381",
@@ -277,7 +278,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-12-06",
     courseSlug: SPRING,
-    details: details({ babyAge: "5 månader", joinGroupChat: true }),
+    details: details({ babyAge: "5 månader" }),
     locale: "sv",
     name: "Nora Exempelholm",
     personalNumber: "199502212385",
@@ -289,7 +290,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     courseSlug: SPRING,
     details: details({
       babyAge: "4 månader",
-      experience: "some",
       instagramHandle: "olivia.testar",
     }),
     locale: "sv",
@@ -301,7 +301,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-12-09",
     courseSlug: WOMEN,
-    details: details({ note: "Har tränat lite kickboxning förut." }),
+    details: details({ health: "Opererade ena knät för några år sedan, inga besvär i dag." }),
     locale: "sv",
     name: "Petra Demogård",
     personalNumber: "199001072389",
@@ -311,7 +311,10 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-12-10",
     courseSlug: SPRING,
-    details: details({ babyAge: "7 månader" }),
+    details: details({
+      babyAge: "7 månader",
+      health: "Planerat kejsarsnitt i maj, läkt och klar enligt barnmorskan.",
+    }),
     locale: "sv",
     name: "Rut Testander",
     personalNumber: "199001122382",
@@ -321,7 +324,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-12-11",
     courseSlug: SINGLE_CLASS.slug,
-    details: details({ experience: "some", joinGroupChat: true }),
+    details: details({}),
     locale: "sv",
     name: "Saga Provell",
     personalNumber: "199001172387",
@@ -341,7 +344,7 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
   {
     bookedOn: "2026-12-13",
     courseSlug: WOMEN,
-    details: details({ experience: "new", instagramHandle: "ulla_demo", joinGroupChat: true }),
+    details: details({ instagramHandle: "ulla_demo" }),
     locale: "sv",
     name: "Ulla Exempelin",
     personalNumber: "199001252387",

@@ -1,5 +1,6 @@
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
+import { makeFunctionReference } from "convex/server";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
 import type { BookingRejection } from "../src/bookingRules";
@@ -76,20 +77,18 @@ function participant(name: string): StartArgs["participant"] {
     email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
     name,
     personalNumber: "18900101-9802",
-    phone: "0701234567",
   };
 }
 
 function startArgs(courseId: string, overrides: Partial<StartArgs> = {}): StartArgs {
   return {
+    acceptedResponsibility: true,
     acceptedTerms: true,
     courseId,
     details: {
       babyAge: "4 månader",
-      experience: "new",
+      health: "Lite ont i axeln",
       instagramHandle: "anna.tranar",
-      joinGroupChat: true,
-      note: "Lite ont i axeln",
     },
     locale: "sv",
     participant: participant("Anna Andersson"),
@@ -205,6 +204,73 @@ test("a booking is priced from the course and answered once, without personnumme
   expect(oneDay.sessions.map((session) => session.id)).toEqual(["thu"]);
 });
 
+test("a booking needs both boxes ticked, and stores only what the form asks", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+
+  const unticked = [
+    { ...startArgs(courseId), acceptedResponsibility: false },
+    { ...startArgs(courseId), acceptedTerms: false },
+  ];
+  // Untyped, as a browser's request is: the point is one the validator refuses.
+  const untypedStart = makeFunctionReference<"mutation">("bookings:start");
+  for (const args of unticked) {
+    await expect(t.mutation(untypedStart, args)).rejects.toThrow("Expected `true`, got `false`");
+  }
+  expect(await bookingRows(t)).toEqual([]);
+
+  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const row = await bookingRow(t, booked.reference);
+  expect(row.details).toEqual({
+    babyAge: "4 månader",
+    health: "Lite ont i axeln",
+    instagramHandle: "anna.tranar",
+  });
+  expect(Object.keys(row.participant).toSorted()).toEqual([
+    "address",
+    "email",
+    "name",
+    "personalNumberEncrypted",
+  ]);
+});
+
+test("a booking made before the form changed still lists, its note shown as health", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const row = await bookingRow(t, booked.reference);
+  // The shape production's first rows have: phone, experience, the group chat box and a note.
+  await t.run(async (ctx) => {
+    await ctx.db.patch("bookings", row._id, {
+      details: {
+        babyAge: "4 månader",
+        experience: "some",
+        instagramHandle: null,
+        joinGroupChat: true,
+        note: "Ont i ena handleden",
+      },
+      participant: { ...row.participant, phone: "+46701740605" },
+    });
+  });
+
+  const [listed] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
+  expect(listed?.details).toEqual({
+    babyAge: "4 månader",
+    health: "Ont i ena handleden",
+    instagramHandle: null,
+  });
+  expect(listed?.participant).not.toHaveProperty("phone");
+  const [summary] = (await admin.query(api.bookings.listAll, {})) ?? [];
+  expect(summary?.participant).toEqual({
+    email: "anna.andersson@example.com",
+    name: "Anna Andersson",
+  });
+});
+
 test("the personnummer is stored sealed, and only an admin gets it back", async () => {
   await using env = setup();
   const t = env.t;
@@ -237,7 +303,6 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
       email: "anna.andersson@example.com",
       name: "Anna Andersson",
       personalNumber: PERSONAL_NUMBER,
-      phone: "+46701234567",
     },
     paymentMethod: null,
     receiptEmailedAt: null,
@@ -285,7 +350,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
     receiptNumber: null,
   });
   const everything = JSON.stringify(page);
-  for (const hidden of [PERSONAL_NUMBER, "9802", STREET, "211 34", "0701234567", "46701234567"]) {
+  for (const hidden of [PERSONAL_NUMBER, "9802", STREET, "211 34", "Lite ont i axeln"]) {
     expect(everything).not.toContain(hidden);
   }
   expect((await t.query(api.bookings.byToken, { token: bea.accessToken }))?.reference).toBe(
@@ -451,7 +516,7 @@ test("admins list every booking across courses, newest first, without personnumm
       createdAt: Date.parse("2027-01-12T09:31:00.000Z"),
       id: (await bookingRow(t, bea.reference))._id,
       paidOn: null,
-      participant: { email: "bea.berg@example.com", name: "Bea Berg", phone: "+46701234567" },
+      participant: { email: "bea.berg@example.com", name: "Bea Berg" },
       paymentMethod: null,
       receiptNumber: null,
       reference: bea.reference,
@@ -684,6 +749,42 @@ test("one email address gets three bookings per ten minutes", async () => {
   expect(await bookingRows(t)).toHaveLength(5);
 });
 
+test("the whole site takes thirty bookings a minute, then asks people to wait", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  for (let index = 0; index < 30; index++) {
+    await book(t, { courseId, name: `Deltagare ${index}`, sessionIds: ["tue"] });
+  }
+
+  expect(await errorData(book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] }))).toEqual({
+    code: "BOOKING_REJECTED",
+    fullSessionIds: [],
+    problems: ["BUSY"],
+  });
+  await tick(t, 60_001);
+  await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  expect(await bookingRows(t)).toHaveLength(31);
+});
+
+test("marking an email sent for a booking that is gone changes nothing", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const row = await bookingRow(t, booked.reference);
+  await t.run(async (ctx) => {
+    await ctx.db.delete("bookings", row._id);
+  });
+
+  expect(
+    await t.mutation(internal.bookings.markEmailed, { bookingId: row._id, email: "confirmation" }),
+  ).toBeNull();
+  expect(await bookingRows(t)).toEqual([]);
+});
+
 test("a booking sends one confirmation and tells the admins, with no personnummer or address", async () => {
   await using env = setup();
   const t = env.t;
@@ -718,8 +819,9 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   for (const expected of [
     "Anna Andersson",
     "anna.andersson@example.com",
-    "070-123 45 67",
-    "Lite ont i axeln",
+    "Hälsa och skador: Lite ont i axeln",
+    "Instagram: @anna.tranar",
+    "Bebisens ålder: 4 månader",
   ]) {
     expect(notification?.text).toContain(expected);
   }

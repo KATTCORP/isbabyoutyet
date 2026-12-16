@@ -6,7 +6,6 @@
 import type { BookingDetails, BookingParticipant, PostalAddress } from "./bookings";
 import type { CourseFields } from "./courseRules";
 import { normalizePersonalNumber } from "./personalNumber";
-import { normalizePhone } from "./phone";
 
 /**
  * Why a booking can't be made. The booking form shows each as a message.
@@ -22,11 +21,10 @@ export const BOOKING_PROBLEMS = [
   "COURSE_NOT_FOUND",
   "COURSE_NOT_OPEN",
   "EMAIL_INVALID",
+  "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",
   "NAME_INVALID",
-  "NOTE_TOO_LONG",
   "PERSONAL_NUMBER_INVALID",
-  "PHONE_INVALID",
   "PRICE_MISSING",
   "SESSION_DUPLICATE",
   "SESSION_FULL",
@@ -46,7 +44,7 @@ export type BookingRejection = {
 };
 
 export const NAME_MAX_LENGTH = 100;
-export const NOTE_MAX_LENGTH = 2000;
+export const HEALTH_MAX_LENGTH = 2000;
 export const BABY_AGE_MAX_LENGTH = 60;
 export const STREET_MAX_LENGTH = 100;
 export const CITY_MAX_LENGTH = 60;
@@ -183,10 +181,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (email === null) {
     problems.push("EMAIL_INVALID");
   }
-  const phone = normalizePhone(request.participant.phone);
-  if (phone === null) {
-    problems.push("PHONE_INVALID");
-  }
   const personalNumber = normalizePersonalNumber({
     input: request.participant.personalNumber,
     today: input.today,
@@ -197,9 +191,9 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   const addressCheck = checkAddress(request.participant.address);
   problems.push(...addressCheck.problems);
 
-  const note = request.details.note.trim();
-  if (note.length > NOTE_MAX_LENGTH) {
-    problems.push("NOTE_TOO_LONG");
+  const health = request.details.health.trim();
+  if (health.length > HEALTH_MAX_LENGTH) {
+    problems.push("HEALTH_TOO_LONG");
   }
   const babyAgeInput = course.kind === "mammatraning" ? (request.details.babyAge ?? "").trim() : "";
   if (babyAgeInput.length > BABY_AGE_MAX_LENGTH) {
@@ -214,7 +208,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
     problems.length > 0 ||
     price === undefined ||
     email === null ||
-    phone === null ||
     personalNumber === null ||
     addressCheck.address === null ||
     instagramHandle === undefined
@@ -226,12 +219,10 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
       amountSek: price.amountSek,
       details: {
         babyAge: babyAgeInput.length > 0 ? babyAgeInput : null,
-        experience: request.details.experience,
+        health,
         instagramHandle,
-        joinGroupChat: request.details.joinGroupChat,
-        note,
       },
-      participant: { address: addressCheck.address, email, name, personalNumber, phone },
+      participant: { address: addressCheck.address, email, name, personalNumber },
       sessionIds: [...request.sessionIds],
       sessionsPerWeek,
     },
