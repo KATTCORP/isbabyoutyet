@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
-import { cleanup, render, screen } from "@testing-library/react";
+import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -12,13 +13,14 @@ import { describe, expect, it } from "vitest";
 import { HomeView } from "@/components/home/home-view";
 import { googleMapsUrl } from "@/lib/maps";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
+import { m } from "@/paraglide/messages";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 
-async function renderHome(): Promise<Disposable> {
+async function renderHome(courses: ReadonlyArray<PublicCourse>): Promise<Disposable> {
   const window = stubJsdomWindow();
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
-    routeTree: createRootRoute({ component: () => <HomeView /> }),
+    routeTree: createRootRoute({ component: () => <HomeView courses={courses} locale="sv" /> }),
   });
   await router.load();
   render(<RouterProvider router={router} />);
@@ -35,9 +37,44 @@ function hrefs(selector: string) {
   return Array.from(document.querySelectorAll(selector), (link) => link.getAttribute("href") ?? "");
 }
 
-describe("home page", () => {
+function placeholder(slug: string): PublicCourse {
+  const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
+  if (!course) {
+    throw new Error(`expected the placeholder course ${slug}`);
+  }
+  return course;
+}
+
+const SPRING = placeholder("mammatraning-var-2027");
+const AUTUMN_FULL = placeholder("mammatraning-host-2026");
+const FINISHED: PublicCourse = { ...AUTUMN_FULL, slug: "mammatraning-var-2026", status: "closed" };
+
+/** A single class: one week, one session day. 29 December 2026 is a Tuesday. */
+const SINGLE_CLASS: PublicCourse = {
+  ...placeholder("tjejtraning-var-2027"),
+  id: "single",
+  sessions: [
+    { endTime: "19:15", id: "tue", note: null, spotsLeft: 9, startTime: "18:00", weekday: 2 },
+  ],
+  slug: "mellandagspass-2026",
+  spotsPerSession: 12,
+  startDate: "2026-12-29",
+  weeks: 1,
+};
+
+function card(course: PublicCourse) {
+  const cards = document.querySelectorAll<HTMLElement>(`[id="book-${course.slug}"]`);
+  expect(cards).toHaveLength(1);
+  const [only] = cards;
+  if (!only) {
+    throw new Error(`expected a card for ${course.slug}`);
+  }
+  return only;
+}
+
+describe("home page with nothing to book", () => {
   it("has one headline, and under it the two ways to book: email and Instagram", async () => {
-    using _view = await renderHome();
+    using _view = await renderHome([]);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const hero = screen.getByRole("heading", { level: 1 }).closest("section");
@@ -46,7 +83,7 @@ describe("home page", () => {
   });
 
   it("only links to parts of the page that exist", async () => {
-    using _view = await renderHome();
+    using _view = await renderHome([]);
 
     const anchors = hrefs('a[href^="#"]');
     expect(anchors.length).toBeGreaterThan(0);
@@ -54,14 +91,15 @@ describe("home page", () => {
   });
 
   it("has no booking links into the page and none to the design proposals", async () => {
-    using _view = await renderHome();
+    using _view = await renderHome([]);
 
     expect(hrefs('a[href^="#book-"]')).toEqual([]);
+    expect(hrefs('a[href^="/book/"]')).toEqual([]);
     expect(hrefs('a[href^="/designs"]')).toEqual([]);
   });
 
   it("links the gym's address to Google Maps, in a new tab", async () => {
-    using _view = await renderHome();
+    using _view = await renderHome([]);
 
     const links = document.querySelectorAll(`a[href="${googleMapsUrl(MALMO_MUAY_THAI)}"]`);
     expect(links.length).toBeGreaterThan(0);
@@ -69,5 +107,108 @@ describe("home page", () => {
       expect(link.getAttribute("target")).toBe("_blank");
       expect(link.getAttribute("rel")).toContain("noopener");
     }
+  });
+
+  it("is the same page when the only courses are finished ones", async () => {
+    using _view = await renderHome([FINISHED]);
+
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section");
+    expect(hero?.querySelector(`a[href="mailto:${CONTACT_EMAIL}"]`)).not.toBeNull();
+    expect(document.querySelector("#courses")).toBeNull();
+    expect(hrefs('a[href^="/book/"]')).toEqual([]);
+  });
+});
+
+describe("home page with courses", () => {
+  it("shows an open course once, with one link to its booking form", async () => {
+    using _view = await renderHome([SPRING]);
+
+    expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
+    const bookLink = within(card(SPRING)).getByRole("link", {
+      name: m.design_noir_book_course({ course: SPRING.title.sv }),
+    });
+    expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}`);
+  });
+
+  it("lists the open course in the first screen as a jump to its card, not to the form", async () => {
+    using _view = await renderHome([SPRING, AUTUMN_FULL]);
+
+    const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
+    expect(
+      within(quick)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`#book-${SPRING.slug}`]);
+  });
+
+  it("leads every other 'book' on the page to the courses section, which the header names", async () => {
+    using _view = await renderHome([SPRING]);
+
+    expect(screen.getByRole("link", { name: m.design_noir_book_now() }).getAttribute("href")).toBe(
+      "#courses",
+    );
+    expect(screen.getByRole("link", { name: m.nav_courses() }).getAttribute("href")).toBe(
+      "#courses",
+    );
+    expect(hrefs(`a[href="mailto:${CONTACT_EMAIL}"]`).length).toBeGreaterThan(0);
+    const anchors = hrefs('a[href^="#"]');
+    expect(anchors.filter((anchor) => document.querySelector(anchor) === null)).toEqual([]);
+    expect(anchors.filter((anchor) => anchor === "#courses").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("says how many places are left on each day", async () => {
+    using _view = await renderHome([SPRING]);
+
+    const spring = within(card(SPRING));
+    expect(spring.getByText(m.course_spots_left({ left: 1, total: 8 }))).toBeTruthy();
+    expect(spring.getByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
+  });
+
+  it("offers a full course a way to ask about a place instead of booking", async () => {
+    using _view = await renderHome([SPRING, AUTUMN_FULL]);
+
+    const full = within(card(AUTUMN_FULL));
+    expect(full.queryByRole("link", { name: /^Boka/ })).toBeNull();
+    expect(
+      full
+        .getByRole("link", {
+          name: m.design_noir_waitlist_course({ course: AUTUMN_FULL.title.sv }),
+        })
+        .getAttribute("href"),
+    ).toMatch(/^mailto:/);
+    expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
+  });
+
+  it("treats an open course whose every day is full as full", async () => {
+    const soldOut: PublicCourse = {
+      ...SPRING,
+      sessions: SPRING.sessions.map((session) => ({ ...session, spotsLeft: 0 })),
+    };
+    using _view = await renderHome([soldOut]);
+
+    expect(hrefs('a[href^="/book/"]')).toEqual([]);
+    expect(hrefs('a[href^="#book-"]')).toEqual([]);
+    expect(
+      within(card(soldOut))
+        .getByRole("link", { name: m.design_noir_waitlist_course({ course: soldOut.title.sv }) })
+        .getAttribute("href"),
+    ).toMatch(/^mailto:/);
+  });
+
+  it("doesn't list finished courses", async () => {
+    using _view = await renderHome([SPRING, FINISHED]);
+
+    expect(document.querySelector(`[id="book-${FINISHED.slug}"]`)).toBeNull();
+  });
+
+  it("shows a single class by its date, not as a weekday and a number of weeks", async () => {
+    using _view = await renderHome([SINGLE_CLASS]);
+
+    const text = card(SINGLE_CLASS).textContent ?? "";
+    expect(text).toContain("Tisdag 29 december 18:00–19:15");
+    expect(text).not.toContain(m.course_weeks({ weeks: 1 }));
+    expect(text).not.toContain("Tisdagar");
+    const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
+    expect(quick.textContent).toContain("29 dec");
   });
 });

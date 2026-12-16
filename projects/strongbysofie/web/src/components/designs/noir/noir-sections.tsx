@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { MapsLink, NoirIcon, NoirLogo, NoirPhoto } from "@/components/designs/noir/noir-ui";
+import { bookingTerms } from "@/lib/booking-terms";
 import { photos } from "@/lib/photos";
 import type { Photo } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/site";
@@ -282,15 +283,6 @@ const faqs = [
   { answer: m.faq_receipt_a, question: m.faq_receipt_q },
 ] as const satisfies ReadonlyArray<Faq>;
 
-const terms = [
-  m.terms_binding,
-  m.terms_makeup,
-  m.terms_notice,
-  m.terms_cancelled_session,
-  m.terms_cancelled_round,
-  m.terms_risk,
-] as const satisfies ReadonlyArray<() => string>;
-
 type FoldProps = {
   readonly children: ReactNode;
   readonly title: string;
@@ -322,7 +314,7 @@ export function NoirFaq() {
           ))}
           <Fold title={m.terms_title()}>
             <ol className="grid list-decimal gap-3 pl-5">
-              {terms.map((term) => (
+              {bookingTerms.mammatraning.map((term) => (
                 <li key={term()}>{term()}</li>
               ))}
             </ol>

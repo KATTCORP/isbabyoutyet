@@ -19,6 +19,7 @@ import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-pas
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
+import { Route as BookSlugRouteImport } from './routes/book/$slug'
 import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/calendar/{$slug}[.]ics'
 import { Route as DesignsIndexRouteImport } from './routes/designs/index'
 import { Route as DesignsBloomRouteImport } from './routes/designs/bloom'
@@ -83,6 +84,11 @@ const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
 const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/auth/signup',
   path: '/auth/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookSlugRoute = BookSlugRouteImport.update({
+  id: '/book/$slug',
+  path: '/book/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalendarChar123slugChar125DoticsRoute =
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/book/$slug': typeof BookSlugRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/book/$slug': typeof BookSlugRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/book/$slug': typeof BookSlugRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/designs/bloom': typeof DesignsBloomRoute
   '/designs/editorial': typeof DesignsEditorialRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/book/$slug'
     | '/calendar/{$slug}.ics'
     | '/designs/bloom'
     | '/designs/editorial'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/book/$slug'
     | '/calendar/{$slug}.ics'
     | '/designs/bloom'
     | '/designs/editorial'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/book/$slug'
     | '/calendar/{$slug}.ics'
     | '/designs/bloom'
     | '/designs/editorial'
@@ -334,6 +346,7 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  BookSlugRoute: typeof BookSlugRoute
   CalendarChar123slugChar125DoticsRoute: typeof CalendarChar123slugChar125DoticsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -408,6 +421,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/signup'
       fullPath: '/auth/signup'
       preLoaderRoute: typeof AuthSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/$slug': {
+      id: '/book/$slug'
+      path: '/book/$slug'
+      fullPath: '/book/$slug'
+      preLoaderRoute: typeof BookSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calendar/{$slug}.ics': {
@@ -576,6 +596,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignupRoute: AuthSignupRoute,
+  BookSlugRoute: BookSlugRoute,
   CalendarChar123slugChar125DoticsRoute: CalendarChar123slugChar125DoticsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }

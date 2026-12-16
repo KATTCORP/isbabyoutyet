@@ -1,7 +1,9 @@
 import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
+import { NoirCourses } from "@/components/designs/noir/noir-course-card";
 import { NoirHeader } from "@/components/designs/noir/noir-header";
-import { NoirHeroFrame } from "@/components/designs/noir/noir-hero";
+import { NoirHero, NoirHeroFrame } from "@/components/designs/noir/noir-hero";
 import {
   NoirAbout,
   NoirFaq,
@@ -12,23 +14,72 @@ import {
   NoirWays,
 } from "@/components/designs/noir/noir-sections";
 import { NoirIcon } from "@/components/designs/noir/noir-ui";
+import { isBookable, isListed } from "@/lib/course-spots";
+import { quickBook } from "@/lib/quick-book";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
+import type { Locale } from "@/paraglide/runtime";
 
 const MAILTO = `mailto:${CONTACT_EMAIL}`;
 
 /** Where "Läs mer" on a class card leads while the page has no course list. */
 const TRAINING_HREF = "#training";
 
+/** The courses section, where every "book" link on the page leads once it has courses. */
+const COURSES_HREF = "#courses";
+
+type HomeViewProps = {
+  /** The public courses, in the order to show them. */
+  readonly courses: ReadonlyArray<PublicCourse>;
+  readonly locale: Locale;
+};
+
 /**
- * The home page: the Noir design with nothing read from the backend. It
- * says what the training is and who Sofie is, and that you book by emailing
- * her or writing to her on Instagram. It doesn't list courses, days or
- * prices yet.
+ * The home page, in the Noir design. With a course that is open or full it
+ * shows the courses: the open ones listed in the first screen, each a jump
+ * to its card further down, and on each card the one "Boka", which leads to
+ * the booking form. With none (finished courses don't count) it is the page
+ * that says what the training is and that you book by emailing Sofie or
+ * writing to her on Instagram.
  *
  * @internal Presentational; the `/` route feeds it.
  */
-export function HomeView() {
+export function HomeView(props: HomeViewProps) {
+  const listed = props.courses.filter((course) => isListed(course));
+  return listed.length === 0 ? (
+    <HomeWithoutCourses />
+  ) : (
+    <HomeWithCourses courses={listed} locale={props.locale} />
+  );
+}
+
+/** Courses to book: every "book" on the page leads to the courses section. */
+function HomeWithCourses(props: HomeViewProps) {
+  const bookable = props.courses.filter((course) => isBookable(course));
+  return (
+    <div className="noir min-h-dvh overflow-x-clip">
+      <NoirHeader hasCourses />
+      <main>
+        <NoirHero go="show" listed={quickBook(bookable)} locale={props.locale} />
+        <NoirWays classLink={{ cta: m.design_noir_way_cta(), href: COURSES_HREF }} />
+        <NoirValues />
+        <NoirCourses book="form" courses={props.courses} locale={props.locale} />
+        <NoirTraining babies={m.home_babies_body()} venue={MALMO_MUAY_THAI} />
+        <NoirAbout isDraft={false} />
+        <NoirFaq />
+        <NoirNext
+          bookHref={COURSES_HREF}
+          bookStep={m.design_noir_step_book_body()}
+          venue={MALMO_MUAY_THAI}
+        />
+      </main>
+      <NoirFooter hasDesignsLink={false} />
+    </div>
+  );
+}
+
+/** Nothing to book on the page: booking is an email or an Instagram message to Sofie. */
+function HomeWithoutCourses() {
   return (
     <div className="noir min-h-dvh overflow-x-clip">
       <NoirHeader hasCourses={false} />
