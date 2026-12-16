@@ -68,11 +68,13 @@ export function getRouter() {
 
   const router = createRouter({
     context,
-    // In-page links jump straight to their target: a smooth glide down the
-    // page read as confusing.
-    defaultHashScrollIntoView: { behavior: "instant", block: "start" },
+    defaultHashScrollIntoView: { behavior: "smooth", block: "start" },
+    // A new page starts at its top at once. Left at "auto" it inherits the
+    // CSS smooth scrolling meant for in-page links, so pressing "Boka" low on
+    // the home page glided the booking form up from the bottom.
     defaultOnCatch: reportRouterError,
     defaultPreload: "viewport",
+    scrollRestorationBehavior: "instant",
     // raf-query is the cache of record, so preloaded loader data must be
     // immediately stale to the router: loaders re-run (as cheap `load` cache
     // hits) instead of the router serving its own snapshot.
