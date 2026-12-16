@@ -476,6 +476,34 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   expect(emailsSent(env.log)).toHaveLength(2);
 });
 
+test("a notification that can't be sent is logged by reference and doesn't stop the others", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await signedInUser(t, { email: "kollega@example.com", isAdmin: true });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  // Local backends "send" by logging: Sofie's inbox is the one that fails.
+  env.log.mockImplementation((_message, details) => {
+    if (details?.to === "sofie@example.com") {
+      throw new Error("mailbox unavailable");
+    }
+  });
+  using failures = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(failures.mock.calls).toEqual([
+    ["booking.notification_failed", { reference: booked.reference }],
+  ]);
+  expect(emailsSent(env.log).map((email) => email.to)).toEqual([
+    "anna.andersson@example.com",
+    "sofie@example.com",
+    "kollega@example.com",
+  ]);
+  expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).not.toBeNull();
+});
+
 test("the confirmation is written in the language the participant booked in", async () => {
   await using env = setup();
   const t = env.t;
