@@ -1,7 +1,9 @@
+import { load, swr } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import noirCss from "@/components/designs/noir/noir.css?url";
 import { HomeView } from "@/components/home/home-view";
+import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
 import { siteOrigin } from "@/lib/site-url";
 
@@ -12,11 +14,18 @@ export const Route = createFileRoute("/")({
     meta: [...homeMeta(siteOrigin())],
     scripts: [...homeScripts(siteOrigin())],
   }),
+  loader: async (opts) => {
+    const [handles] = await load(opts.context.queryClient, {
+      courses: swr(publicCoursesQuery, {}),
+    });
+    return handles;
+  },
 });
 
 function HomePage() {
+  const courses = usePublicCourses(Route.useLoaderData().courses);
   // Subscribing to the context locale re-renders the page on an in-place
   // language switch, even when the URL is unchanged.
-  Route.useRouteContext({ select: (context) => context.locale });
-  return <HomeView />;
+  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  return <HomeView courses={courses} locale={locale} />;
 }
