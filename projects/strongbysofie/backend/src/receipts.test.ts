@@ -33,7 +33,7 @@ function mamma() {
 function input(overrides: Partial<ReceiptInput>): ReceiptInput {
   return {
     amountSek: 1650,
-    bookingReference: "SBS7KQ2MXHP",
+    bookingReference: "Q2MXHP",
     buyerName: "Anna Andersson",
     course: mamma(),
     issuedAt: Date.UTC(2027, 0, 14, 9, 32, 30),
@@ -101,7 +101,7 @@ test("amounts read as Swedish kronor in each language", () => {
 test("a receipt copies the seller, the buyer, the course and the payment", () => {
   expect(buildReceipt(input({}))).toEqual({
     amountSek: 1650,
-    bookingReference: "SBS7KQ2MXHP",
+    bookingReference: "Q2MXHP",
     buyerName: "Anna Andersson",
     creditsNumber: null,
     issuedAt: Date.UTC(2027, 0, 14, 9, 32, 30),
@@ -163,7 +163,7 @@ test("the Swedish receipt names every field", () => {
       ["varav moms (6 %)", "93,40 kr (1 556,60 kr exkl. moms)"],
       ["Betalningsdatum", "12 januari 2027"],
       ["Betalsätt", "Bankgiro"],
-      ["Bokningsnummer", "SBS7KQ2MXHP"],
+      ["Bokningsnummer", "Q2MXHP"],
     ],
   });
 });
@@ -195,7 +195,7 @@ test("the English receipt names every field", () => {
       ["of which VAT (6%)", "SEK 93.40 (SEK 1,556.60 excl. VAT)"],
       ["Payment date", "12 January 2027"],
       ["Payment method", "Swish"],
-      ["Booking reference", "SBS7KQ2MXHP"],
+      ["Booking reference", "Q2MXHP"],
     ],
   });
 });

@@ -42,7 +42,7 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
     paymentMethod: null,
     receiptEmailedAt: null,
     receiptNumber: null,
-    reference: "SBSANNA2222",
+    reference: "NA2222",
     sessionIds: ["tue", "thu"],
     sessionsPerWeek: 2,
     status: "booked",
@@ -74,7 +74,7 @@ export function bookingSummary(overrides: Partial<BookingSummary>): BookingSumma
     },
     paymentMethod: null,
     receiptNumber: null,
-    reference: "SBSANNA2222",
+    reference: "NA2222",
     sessions: [
       { endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 },
       { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },

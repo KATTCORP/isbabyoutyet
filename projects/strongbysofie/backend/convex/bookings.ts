@@ -9,6 +9,7 @@ import type { Infer } from "convex/values";
 import { hashAccessToken, isAccessToken, newAccessToken } from "../src/accessToken";
 import {
   bookingDetailsFromStored,
+  BOOKING_REFERENCE_LENGTH,
   bookingReferenceFromBytes,
   participantNamePartsFromStored,
 } from "../src/bookings";
@@ -98,7 +99,9 @@ function throwAdminError(code: BookingAdminError["code"]): never {
 
 async function uniqueReference(ctx: Pick<QueryCtx, "db">) {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const reference = bookingReferenceFromBytes(crypto.getRandomValues(new Uint8Array(8)));
+    const reference = bookingReferenceFromBytes(
+      crypto.getRandomValues(new Uint8Array(BOOKING_REFERENCE_LENGTH)),
+    );
     const taken = await ctx.db
       .query("bookings")
       .withIndex("by_reference", (q) => q.eq("reference", reference))

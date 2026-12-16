@@ -185,7 +185,7 @@ test("a booking is priced from the course and answered once, without personnumme
   );
 
   expect(confirmation).toEqual({
-    accessToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    accessToken: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
     amountSek: 1650,
     course: {
       id: courseId,
@@ -197,7 +197,7 @@ test("a booking is priced from the course and answered once, without personnumme
       weeks: 6,
     },
     participant: { email: "anna@example.com", name: "Anna Maria Andersson" },
-    reference: expect.stringMatching(/^SBS[A-HJ-NP-Z2-9]{8}$/),
+    reference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{6}$/),
     sessions: mamma().sessions,
     sessionsPerWeek: 2,
     status: "booked",
@@ -355,7 +355,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
 
   // 256 bits as base64url; only its hash and a sealed copy are stored.
-  expect(anna.accessToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(anna.accessToken).toMatch(/^[A-Za-z0-9_-]{22}$/);
   expect(anna.accessToken).not.toBe(bea.accessToken);
   const row = await bookingRow(t, anna.reference);
   expect(row.accessTokenHash).toMatch(/^[0-9a-f]{64}$/);

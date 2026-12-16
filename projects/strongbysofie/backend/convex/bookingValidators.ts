@@ -211,7 +211,7 @@ export const bookingFieldsValidator = v.object({
   participant: storedParticipantValidator,
   /** Issued when the booking is marked paid; `null` until then. */
   receipt: v.union(receiptValidator, v.null()),
-  /** Short and unique, e.g. `SBS7KQ2MXHP`. */
+  /** Short and unique, e.g. `Q2MXHP`. */
   reference: v.string(),
   /** Session ids of the course, in the order chosen. */
   sessionIds: v.array(v.string()),

@@ -43,7 +43,7 @@ const BEA_PAID = adminBooking({
   },
   paymentMethod: "swish",
   receiptNumber: "SBS-2027-0001",
-  reference: "SBSBEAB2222",
+  reference: "AB2222",
   sessionIds: ["thu"],
   status: "paid",
 });
@@ -104,7 +104,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     onMarkPaid: paying(),
   });
 
-  const anna = document.querySelector<HTMLElement>("#SBSANNA2222")?.textContent ?? "";
+  const anna = document.querySelector<HTMLElement>("#NA2222")?.textContent ?? "";
   for (const expected of [
     "Anna Andersson",
     m.admin_booking_status_booked(),
@@ -113,7 +113,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "Exempelgatan 1",
     "211 34 Malmö",
     "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
-    "SBSANNA2222",
+    "NA2222",
     "4 månader",
     "@anna.tranar",
     m.admin_bookings_health(),
@@ -121,7 +121,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
   ]) {
     expect(anna).toContain(expected);
   }
-  const bea = document.querySelector<HTMLElement>("#SBSBEAB2222")?.textContent ?? "";
+  const bea = document.querySelector<HTMLElement>("#AB2222")?.textContent ?? "";
   for (const expected of [
     m.admin_booking_status_paid(),
     "SBS-2027-0001",
@@ -145,7 +145,7 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
   using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
   using _view = await renderBookings({ bookings: [ANNA], onCancel: cancelling(), onMarkPaid });
 
-  const anna = card("SBSANNA2222");
+  const anna = card("NA2222");
   expect(anna.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on()).value).toBe("2027-01-15");
   fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   await vi.waitFor(() => {
@@ -175,7 +175,7 @@ test("a payment can't be dated in the future, and nothing is sent", async () => 
   const onMarkPaid = paying();
   using _view = await renderBookings({ bookings: [ANNA], onCancel: cancelling(), onMarkPaid });
 
-  const anna = card("SBSANNA2222");
+  const anna = card("NA2222");
   fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
     target: { value: "2027-01-16" },
   });
@@ -192,7 +192,7 @@ test("missing seller details stop the receipt, say so and link to the settings",
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("SELLER_MISSING")),
   });
 
-  const anna = card("SBSANNA2222");
+  const anna = card("NA2222");
   fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
   const alert = await anna.findByRole("alert");
@@ -215,7 +215,7 @@ test.each([
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing(code)),
   });
 
-  const anna = card("SBSANNA2222");
+  const anna = card("NA2222");
   fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
   const alert = await anna.findByRole("alert");
@@ -230,7 +230,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
       onCancel: cancelling(),
       onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("PAID_ON_INVALID")),
     });
-    const anna = card("SBSANNA2222");
+    const anna = card("NA2222");
     fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
     await vi.waitFor(() => {
       expect(anna.getByLabelText(m.admin_booking_paid_on()).getAttribute("aria-invalid")).toBe(
@@ -244,7 +244,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
     onCancel: cancelling(),
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(new Error("socket closed")),
   });
-  const anna = card("SBSANNA2222");
+  const anna = card("NA2222");
   fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect((await anna.findByRole("alert")).textContent).toBe(m.admin_booking_error_unknown());
 });
@@ -253,7 +253,7 @@ test("cancelling asks first, then cancels that booking", async () => {
   const onCancel = cancelling();
   using _view = await renderBookings({ bookings: [ANNA], onCancel, onMarkPaid: paying() });
 
-  fireEvent.click(card("SBSANNA2222").getByRole("button", { name: m.admin_booking_cancel() }));
+  fireEvent.click(card("NA2222").getByRole("button", { name: m.admin_booking_cancel() }));
   expect(
     await screen.findByText(m.admin_booking_cancel_title({ name: "Anna Andersson" })),
   ).toBeTruthy();
@@ -272,7 +272,7 @@ test("a booking paid in the meantime can't be cancelled, and the question says w
     onMarkPaid: paying(),
   });
 
-  fireEvent.click(card("SBSANNA2222").getByRole("button", { name: m.admin_booking_cancel() }));
+  fireEvent.click(card("NA2222").getByRole("button", { name: m.admin_booking_cancel() }));
   fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_cancel_confirm() }));
 
   const alert = await screen.findByRole("alert");
@@ -289,7 +289,7 @@ test("a paid booking offers neither action and says why it can't be cancelled; a
 
   expect(screen.queryByRole("button", { name: m.admin_booking_cancel() })).toBeNull();
   expect(screen.queryByRole("button", { name: m.admin_booking_mark_paid_submit() })).toBeNull();
-  expect(card("SBSBEAB2222").getByText(m.admin_booking_paid_no_cancel())).toBeTruthy();
+  expect(card("AB2222").getByText(m.admin_booking_paid_no_cancel())).toBeTruthy();
   expect(card("SBSCIAC2222").queryByText(m.admin_booking_paid_no_cancel())).toBeNull();
 });
 
@@ -310,7 +310,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
   expect(anna).toContain(
     "Anna Andersson;Anna;Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
   );
-  expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;SBSANNA2222");
+  expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;NA2222");
   expect(bea).toContain("SBS-2027-0001;2027-01-14;Mammaträning vår");
   expect(end).toBe("");
 });
