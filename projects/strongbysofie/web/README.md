@@ -20,6 +20,17 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   With none (production's state until Sofie opens a course) it is the page
   that says what the training is and that booking is an email or an
   Instagram message to her.
+  The first screen is Sofie's mammaträning clip, full width and darkened,
+  with the big logo, the line and the way to book over it; the header laid
+  over its top shows no logo of its own, so there is one logo up there.
+  Where CSS can tie an animation to scrolling (Chrome and Edge 115+,
+  Safari 26+) and motion is welcome, the header stays at the top and a
+  drawn copy of the big logo, laid exactly over it, shrinks into the bar as
+  you scroll (`noir.css`, "The logo that shrinks into the bar"); Firefox,
+  older browsers and reduced motion get the plain version.
+  "Så tränar vi" shows mammaträning and tjejpasset side by side (stacked on
+  a phone), each in Sofie's words, linking to its first bookable course
+  when there is one.
 - The booking form, `/book/$slug` ([`src/routes/book/$slug.tsx`](src/routes/book/$slug.tsx),
   [`BookingPageView`](src/components/booking/booking-page-view.tsx)). See
   [Booking](#booking).

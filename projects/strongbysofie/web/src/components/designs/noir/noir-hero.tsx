@@ -110,17 +110,19 @@ type NoirHeroFrameProps = {
 };
 
 /**
- * The mood board's first screen: the logo, one line in wide capitals, and
- * where the board has a photo, a tall window into Sofie's clip from a
- * mammaträning class, framed like the O in the logo.
+ * The first screen: Sofie's clip from a mammaträning class fills it, darkened,
+ * and over it the logo (the page's only one up here: the header has none),
+ * one line in wide capitals, and the way to book.
  */
 export function NoirHeroFrame(props: NoirHeroFrameProps) {
   return (
-    <section className="noir-hero__copy" id="top">
-      <NoirLogo className="noir-hero__logo" />
-      <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
-      <ReelVideo className="noir-hero__window" reel={reels.mammatraning} />
-      <div className="noir-hero__book">{props.children}</div>
+    <section className="noir-hero" id="top">
+      <ReelVideo className="noir-hero__reel" reel={reels.mammatraning} />
+      <div className="noir-hero__copy">
+        <NoirLogo className="noir-hero__logo" />
+        <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
+        <div className="noir-hero__book">{props.children}</div>
+      </div>
     </section>
   );
 }
