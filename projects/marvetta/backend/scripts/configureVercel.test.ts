@@ -30,8 +30,8 @@ const previewEnv = {
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set` and the test-coach seed (answering
- * that every coach was created), and dies on anything else.
+ * A Convex CLI that accepts `env set` and the seeds (answering that
+ * everything was created), and dies on anything else.
  */
 function fakeConvex() {
   return fakeConvexCli((call) => {
@@ -39,8 +39,11 @@ function fakeConvex() {
     if (command === "env set") {
       return Effect.succeed("");
     }
-    if (command === "run seed:seedDemoCoaches") {
+    if (command === "run seed:seedDemoCoaches" || command === "run seed:seedShowcase") {
       return Effect.succeed(JSON.stringify({ created: 2, total: 2 }));
+    }
+    if (command === "run seed:seedDemoStudio") {
+      return Effect.succeed(JSON.stringify({ created: true, handle: "norrsken-studio" }));
     }
     return Effect.die(`unexpected convex ${call.args.join(" ")}`);
   });
@@ -61,28 +64,33 @@ function configureWith(services: {
 }
 
 describe("configureVercel", () => {
-  it.effect("production: sets the runtime env through stdin only, and never seeds", () =>
-    Effect.gen(function* () {
-      const convex = fakeConvex();
+  it.effect(
+    "production: sets the runtime env through stdin only, and seeds only the demo studio",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex();
 
-      yield* configureWith({ convex, env: productionEnv });
+        yield* configureWith({ convex, env: productionEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
-      const stdin = convex.calls[0]?.stdin ?? "";
-      expect(dotenv.parse(stdin)).toStrictEqual({
-        ...SECRETS,
-        EMAIL_FROM: "hello@marvetta.com",
-        SITE_URL: "https://marvetta.com",
-        VERCEL_ENV: "production",
-      });
-      const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
-      for (const value of Object.values(SECRETS)) {
-        expect(argv).not.toContain(value);
-      }
-    }),
+        expect(convex.calls.map((call) => call.args)).toStrictEqual([
+          ["env", "set", "--force"],
+          ["run", "seed:seedDemoStudio", "{}"],
+        ]);
+        const stdin = convex.calls[0]?.stdin ?? "";
+        expect(dotenv.parse(stdin)).toStrictEqual({
+          ...SECRETS,
+          EMAIL_FROM: "hello@marvetta.com",
+          SITE_URL: "https://marvetta.com",
+          VERCEL_ENV: "production",
+        });
+        const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
+        for (const value of Object.values(SECRETS)) {
+          expect(argv).not.toContain(value);
+        }
+      }),
   );
 
-  it.effect("preview: configures the branch's backend without Stripe, then seeds", () =>
+  it.effect("preview: configures the branch's backend without Stripe, then seeds everything", () =>
     Effect.gen(function* () {
       const convex = fakeConvex();
 
@@ -90,7 +98,9 @@ describe("configureVercel", () => {
 
       expect(convex.calls.map((call) => call.args)).toStrictEqual([
         ["env", "set", "--force", "--preview-name", "feat/demo"],
+        ["run", "seed:seedDemoStudio", "{}", "--preview-name", "feat/demo"],
         ["run", "seed:seedDemoCoaches", "{}", "--preview-name", "feat/demo"],
+        ["run", "seed:seedShowcase", "{}", "--preview-name", "feat/demo"],
       ]);
       const env = dotenv.parse(convex.calls[0]?.stdin ?? "");
       expect(env).toMatchObject({

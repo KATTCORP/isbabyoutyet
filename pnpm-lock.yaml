@@ -1008,6 +1008,9 @@ importers:
       convex:
         specifier: 'catalog:'
         version: 1.46.0(react@19.3.0)
+      convex-helpers:
+        specifier: 'catalog:'
+        version: 0.1.126(@standard-schema/spec@1.1.0)(convex@1.46.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)(zod@4.6.5)
       effect:
         specifier: 'catalog:'
         version: 4.0.1

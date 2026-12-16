@@ -19,7 +19,10 @@
     "setup-dev": "CI=true CONVEX_AGENT_MODE=anonymous run-s setup-dev:provision setup-dev:env seed && echo '✅ Setup complete, you can now run `pnpm dev`'",
     "setup-dev:provision": "convex dev --once --local-force-upgrade --local-cloud-port 3220 --local-site-port 3221",
     "setup-dev:env": "CONVEX_AGENT_MODE=anonymous tsx scripts/ensureLocalEnv.ts",
-    "seed": "CONVEX_AGENT_MODE=anonymous convex run seed:seedDemoCoaches",
+    "seed": "CONVEX_AGENT_MODE=anonymous run-s seed:demo-studio seed:coaches seed:showcase",
+    "seed:demo-studio": "CONVEX_AGENT_MODE=anonymous convex run seed:seedDemoStudio",
+    "seed:coaches": "CONVEX_AGENT_MODE=anonymous convex run seed:seedDemoCoaches",
+    "seed:showcase": "CONVEX_AGENT_MODE=anonymous convex run seed:seedShowcase",
     "deploy:vercel": "tsx scripts/deployVercel.ts",
     "configure:vercel": "tsx scripts/configureVercel.ts",
     "test": "vitest run",
@@ -37,6 +40,7 @@
     "@workspace/runtime": "workspace:*",
     "better-auth": "catalog:",
     "convex": "catalog:",
+    "convex-helpers": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
