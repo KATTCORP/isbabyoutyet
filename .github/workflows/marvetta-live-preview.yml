@@ -1,0 +1,45 @@
+# Keeps `preview/marvetta` one empty commit ahead of `main`, so Marvetta has
+# a Vercel preview at a URL that never changes and always runs what is on
+# `main`, ungated and with the seeded test coaches:
+# https://marvetta-git-preview-marvetta-alex-katts-projects.vercel.app
+#
+# A draft PR from that branch ("Marvetta live preview — do not merge") holds
+# the links and logins. The empty commit is what lets that PR exist. Pushes
+# made with GITHUB_TOKEN don't start other workflows, so the PR's CI doesn't
+# re-run on every sync; Vercel's Git integration still deploys each push.
+# Its Convex preview backend (`--preview-name preview/marvetta`) keeps its
+# data between deploys, and every deploy re-runs the seeds.
+
+name: marvetta-live-preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The newest `main` wins: a sync still running for an older one is moot.
+concurrency:
+  group: marvetta-live-preview
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # One fetch and one push. Do not raise this; fix whatever makes it slow.
+    timeout-minutes: 2
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Reset preview/marvetta to main plus one empty commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create preview/marvetta
+          git commit --allow-empty --message "Marvetta live preview of main $(git rev-parse --short HEAD)" \
+            --message "Kept in sync by .github/workflows/marvetta-live-preview.yml. Do not merge."
+          git push --force origin preview/marvetta
