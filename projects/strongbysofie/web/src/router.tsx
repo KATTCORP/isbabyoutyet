@@ -68,7 +68,9 @@ export function getRouter() {
 
   const router = createRouter({
     context,
-    defaultHashScrollIntoView: { behavior: "smooth", block: "start" },
+    // In-page links jump straight to their target: a smooth glide down the
+    // page read as confusing.
+    defaultHashScrollIntoView: { behavior: "instant", block: "start" },
     defaultOnCatch: reportRouterError,
     defaultPreload: "viewport",
     // raf-query is the cache of record, so preloaded loader data must be
