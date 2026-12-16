@@ -2,8 +2,8 @@ import "@/lib/paraglide-setup";
 import { useNavigate } from "@tanstack/react-router";
 
 import { setLocaleInPlace } from "@/lib/paraglide-setup";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
-import { getLocale } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
 import { Button } from "@workspace/ui/components/button";
 
@@ -19,7 +19,7 @@ const localeLabels = {
 
 /** Two languages, so one button flips between them. */
 export function LocaleSwitcher() {
-  const next = otherLocale[getLocale()];
+  const next = otherLocale[useLocale()];
   const navigate = useNavigate();
 
   return (
@@ -28,8 +28,8 @@ export function LocaleSwitcher() {
       className="h-10 touch-manipulation px-3 font-semibold tracking-wide uppercase sm:h-9"
       lang={next}
       onClick={() => {
-        // Even when the URL is unchanged, navigating re-runs the root
-        // `beforeLoad`, which pushes the new locale through route context.
+        // `setLocaleInPlace` re-renders every `useLocale` reader at once;
+        // navigating to the same URL then runs the loaders and `head` again.
         void setLocaleInPlace(next).then(() =>
           navigate({ replace: true, resetScroll: false, to: "." }),
         );

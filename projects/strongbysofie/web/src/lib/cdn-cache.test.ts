@@ -161,4 +161,16 @@ describe("withCdnCache", () => {
       vary: null,
     });
   });
+
+  it("only shares the home page: other pages aren't keyed by the locale cookie", () => {
+    const booking = withCdnCache(html(), {
+      keyedLocale: null,
+      locale: "sv",
+      request: new Request("https://sofie.test/book/tjejtraning-var-2027", {
+        headers: { "accept-language": "sv" },
+      }),
+    });
+
+    expect(cacheHeaders(booking)).toStrictEqual(notCached);
+  });
 });

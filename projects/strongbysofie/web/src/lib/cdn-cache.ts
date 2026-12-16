@@ -25,9 +25,21 @@ function isPrivate(response: Response) {
   return /\b(?:private|no-store)\b/.test(response.headers.get("cache-control") ?? "");
 }
 
+/**
+ * Only the home page is shared. Its cache key follows the locale cookie
+ * (`localeCacheKeyRoutes` routes `/` by it); any other path would be keyed on
+ * `Accept-Language` alone, so a visitor who chose English could be served a
+ * Swedish render. Those pages (booking form, booking page) are cheap and rare
+ * enough to render every time.
+ */
+function isHomePage(request: Request) {
+  return new URL(request.url).pathname === "/";
+}
+
 function isCacheableHtml(response: Response, request: Request) {
   return (
     (request.method === "GET" || request.method === "HEAD") &&
+    isHomePage(request) &&
     response.status === 200 &&
     (response.headers.get("content-type")?.includes("text/html") ?? false) &&
     !isPrivate(response) &&

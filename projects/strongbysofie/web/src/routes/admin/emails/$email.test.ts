@@ -8,7 +8,6 @@ type Deps = { lang: "en" | "sv" | undefined; variant: string | undefined };
 
 // @ts-expect-error — stub loader opts are the fields this route reads
 const loader: (opts: {
-  context: { locale: "en" | "sv" };
   deps: Deps;
   params: { email: string };
 }) => Promise<{ rendered: RenderedEmail }> = Route.options.loader;
@@ -19,7 +18,6 @@ const head: (opts: { params: { email: string } }) => { meta: ReadonlyArray<{ tit
 
 test("an email's preview is rendered in the loader, in the page's language unless one is chosen", async () => {
   const sv = await loader({
-    context: { locale: "sv" },
     deps: { lang: undefined, variant: undefined },
     params: { email: "booking-confirmation" },
   });
@@ -28,7 +26,6 @@ test("an email's preview is rendered in the loader, in the page's language unles
   expect(sv.rendered.text).toContain("bankgiro 000-0000");
 
   const en = await loader({
-    context: { locale: "sv" },
     deps: { lang: "en", variant: "single-invoice" },
     params: { email: "booking-confirmation" },
   });
@@ -39,7 +36,6 @@ test("an email's preview is rendered in the loader, in the page's language unles
 test("an email the site doesn't send is not found", async () => {
   await expect(
     loader({
-      context: { locale: "sv" },
       deps: { lang: undefined, variant: undefined },
       params: { email: "nyhetsbrev" },
     }),

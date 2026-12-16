@@ -19,7 +19,23 @@ overwriteSetLocale((newLocale, options) => {
   return persistLocale(newLocale, options);
 });
 
+const localeListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` after every in-place switch; returns the unsubscribe.
+ * `useLocale` re-renders through this.
+ */
+export function subscribeToLocale(listener: () => void) {
+  localeListeners.add(listener);
+  return () => {
+    localeListeners.delete(listener);
+  };
+}
+
 /** Persist an explicit locale choice without reloading the document. */
 export async function setLocaleInPlace(locale: Locale) {
   await persistLocale(locale, { reload: false });
+  for (const listener of localeListeners) {
+    listener();
+  }
 }

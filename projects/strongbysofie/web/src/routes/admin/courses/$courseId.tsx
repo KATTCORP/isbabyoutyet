@@ -15,6 +15,7 @@ import noirCss from "@/components/designs/noir/noir.css?url";
 import { courseErrorMessage } from "@/lib/course-errors";
 import { courseFormValues } from "@/lib/course-form";
 import { localized } from "@/lib/course-format";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/courses/$courseId")({
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/admin/courses/$courseId")({
 });
 
 function EditCoursePage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const handles = Route.useLoaderData();
   const router = useRouter();
   const [courseThenable] = useQuery(convexQuery(api.courses.get), handles.course);

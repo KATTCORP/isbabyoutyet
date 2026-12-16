@@ -7,6 +7,7 @@ import { use } from "react";
 
 import { SettingsView } from "@/components/admin/settings-view";
 import { hasDemoLogin } from "@/lib/has-demo-login";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/settings")({
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/admin/settings")({
 
 function SettingsPage() {
   // Re-render on an in-place language switch.
-  Route.useRouteContext({ select: (context) => context.locale });
+  useLocale();
   const [sellerThenable] = useQuery(
     convexQuery(api.settings.getSeller),
     Route.useLoaderData().seller,

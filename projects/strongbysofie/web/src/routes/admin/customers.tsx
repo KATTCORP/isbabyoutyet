@@ -6,6 +6,7 @@ import { use } from "react";
 
 import { CustomersView } from "@/components/admin/customers-view";
 import { customersFromBookings } from "@/lib/customers";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/customers")({
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/admin/customers")({
 });
 
 function CustomersPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const [bookingsThenable] = useQuery(
     convexQuery(api.bookings.listAll),
     Route.useLoaderData().bookings,

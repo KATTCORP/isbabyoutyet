@@ -8,6 +8,7 @@ import { use } from "react";
 import { OverviewView } from "@/components/admin/overview-view";
 import { draftsOf, publishCourses } from "@/lib/admin-courses";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
+import { useLocale } from "@/lib/use-locale";
 
 export const Route = createFileRoute("/admin/")({
   // The admin reads answer `null` to non-admins, whom the layout never shows this page.
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/admin/")({
 });
 
 function AdminOverviewPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const handles = Route.useLoaderData();
   const [bookings] = useQuery(convexQuery(api.bookings.listAll), handles.bookings);
   const [courses] = useQuery(convexQuery(api.courses.listAll), handles.courses);

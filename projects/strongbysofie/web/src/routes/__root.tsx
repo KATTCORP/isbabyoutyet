@@ -5,6 +5,7 @@ import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
 
 import type { AppQueryClient } from "@/lib/query-client";
+import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { NoirLogo } from "@/components/designs/noir/noir-ui";
 import { m } from "@/paraglide/messages";
@@ -28,17 +29,15 @@ function ogLocale(locale: Locale) {
 /** What the router gives every route (`getRouter`). */
 export type RouterContext = {
   convexClient: ConvexReactClient;
-  locale: Locale;
   queryClient: AppQueryClient;
 };
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  // Synchronous, so no loader waits on it. Locale is ALS-scoped by
-  // paraglideMiddleware + custom Accept-Language strategy.
-  beforeLoad: () => ({ locale: getLocale() }),
   component: RootComponent,
-  head: (ctx) => {
-    const locale = ctx.match.context.locale;
+  // Runs again on the in-place switch's navigation. On the server the locale
+  // is ALS-scoped by paraglideMiddleware + custom Accept-Language strategy.
+  head: () => {
+    const locale = getLocale();
     return {
       links: [
         { href: appCss, rel: "stylesheet" },
@@ -64,7 +63,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootComponent() {
-  const { locale } = Route.useRouteContext();
+  const locale = useLocale();
   useSmoothScrollAfterMount();
 
   return (

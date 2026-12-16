@@ -8,6 +8,7 @@ import noirCss from "@/components/designs/noir/noir.css?url";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/book/$slug")({
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/book/$slug")({
 });
 
 function BookingPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const router = useRouter();
   // Live in the browser: the places left count down while the form is open.
   const course = usePublicCourse(Route.useLoaderData().course);

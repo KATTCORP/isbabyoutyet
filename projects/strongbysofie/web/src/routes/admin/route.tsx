@@ -9,6 +9,7 @@ import { AdminShell, NotAdminView } from "@/components/admin/admin-shell";
 import type { SignOutControl } from "@/components/admin/admin-shell";
 import { signOutThenGo } from "@/lib/auth-client";
 import { noIndexHeaders } from "@/lib/robots";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin")({
@@ -51,7 +52,7 @@ export const Route = createFileRoute("/admin")({
 
 function AdminLayout() {
   // Re-render on an in-place language switch.
-  Route.useRouteContext({ select: (context) => context.locale });
+  useLocale();
   const handles = Route.useLoaderData();
   const context = Route.useRouteContext();
   const router = useRouter();

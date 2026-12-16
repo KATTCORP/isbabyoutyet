@@ -13,6 +13,7 @@ import { BOOKING_STATUSES } from "@/lib/admin-bookings";
 import { orderedCourses } from "@/lib/admin-courses";
 import { bookingsExportFile } from "@/lib/bookings-export";
 import { downloadTextFile } from "@/lib/download-file";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/bookings")({
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/admin/bookings")({
 });
 
 function AllBookingsPage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const convexClient = Route.useRouteContext({ select: (context) => context.convexClient });
   const search = Route.useSearch();
   const navigate = Route.useNavigate();

@@ -12,6 +12,7 @@ import { courseErrorMessage } from "@/lib/course-errors";
 import { blankCourseFormValues, copiedCourseFormValues } from "@/lib/course-form";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { localized } from "@/lib/course-format";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 /** No course has this id, so `courses.get` answers `null` for it: a new course from nothing. */
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/admin/courses/new")({
 });
 
 function NewCoursePage() {
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const locale = useLocale();
   const single = Route.useSearch({ select: (search) => search.single === true });
   const router = useRouter();
   const [copiedThenable] = useQuery(convexQuery(api.courses.get), Route.useLoaderData().copied);
