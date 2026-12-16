@@ -10,3 +10,5 @@ export function initServerSentry(opts: SentryRuntimeOptions) {
 }
 
 export { wrapFetchWithSentry };
+
+export { redactEvents } from "./redact.js";

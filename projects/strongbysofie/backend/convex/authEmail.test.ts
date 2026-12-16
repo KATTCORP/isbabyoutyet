@@ -1,14 +1,17 @@
 import { expect, test, vi } from "vitest";
 import { makeResource } from "./test.resource";
-import { renderPasswordResetEmail, sendPasswordResetEmail } from "./authEmail";
+import { sendPasswordResetEmail } from "./authEmail";
 import {
   LOCAL_FROM_PLACEHOLDER,
   PREVIEW_SUBJECT_PREFIX,
   PRODUCTION_FROM_NAME,
   createLogEmailSender,
   defaultEmailLog,
+  PREVIEW_TEST_INBOX,
+  deliveredMessage,
   resolveEmailIdentity,
   resolveEmailSender,
+  type EmailMessage,
   type EmailSenderEnv,
 } from "./emailSender";
 
@@ -40,6 +43,77 @@ test("production identity uses EMAIL_FROM", () => {
     name: PRODUCTION_FROM_NAME,
     subjectPrefix: "",
   });
+});
+
+const MESSAGE: EmailMessage = {
+  from: { address: PRODUCTION_FROM, name: "Strong by Sofie" },
+  html: "<p>Hej!</p>",
+  subject: "Din bokning",
+  text: "Hej!",
+  to: "anna@example.com",
+};
+
+/** What a sender resolved for an environment did with a message. */
+type Sent = {
+  /** The JSON bodies Resend was asked to send. */
+  bodies: Array<{ html: string; subject: string; text: string; to: Array<string> }>;
+  log: ReturnType<typeof vi.fn<(message: string, details: EmailMessage) => void>>;
+};
+
+async function sentThroughResend(
+  message: EmailMessage,
+  vercelEnv: EmailSenderEnv["VERCEL_ENV"],
+): Promise<Sent> {
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
+  const log = vi.fn<(message: string, details: EmailMessage) => void>();
+  const sender = resolveEmailSender({
+    env: configuredEnv({ VERCEL_ENV: vercelEnv }),
+    fetchImpl: fetchMock,
+    log,
+  });
+  await sender.send(message);
+  const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+  return { bodies, log };
+}
+
+test("only production delivers to the recipient", async () => {
+  const { bodies, log } = await sentThroughResend(MESSAGE, "production");
+
+  expect(bodies).toEqual([
+    expect.objectContaining({ subject: "Din bokning", to: ["anna@example.com"] }),
+  ]);
+  expect(log).not.toHaveBeenCalled();
+});
+
+test.each(["anna@example.com", "sofie@example.com", "test@example.com", "stranger@gmail.com"])(
+  "a preview delivers a message for %s to the test inbox, and says who it was for",
+  async (to) => {
+    const { bodies } = await sentThroughResend({ ...MESSAGE, to }, "preview");
+
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      subject: `Din bokning [To: ${to}]`,
+      to: [PREVIEW_TEST_INBOX],
+    });
+    expect(bodies[0]?.text).toBe(`To: ${to}\n\nHej!`);
+    expect(bodies[0]?.html).toContain(`<p>To: ${to}</p>`);
+    expect(JSON.stringify(bodies[0]?.to)).not.toContain(to);
+  },
+);
+
+test("a local backend logs the message and sends nothing", async () => {
+  const { bodies, log } = await sentThroughResend(MESSAGE, undefined);
+
+  expect(bodies).toEqual([]);
+  expect(log).toHaveBeenCalledExactlyOnceWith("email.skipped_local_delivery", MESSAGE);
+});
+
+test("what a preview adds to the HTML can't break out of it", () => {
+  const delivered = deliveredMessage({ ...MESSAGE, to: "<b>&@example.com" }, "preview");
+
+  expect(delivered.html).toContain("<p>To: &lt;b&gt;&amp;@example.com</p>");
+  expect(deliveredMessage(MESSAGE, "production")).toBe(MESSAGE);
+  expect(deliveredMessage(MESSAGE, undefined)).toBe(MESSAGE);
 });
 
 test("local backends resolve to the log sender", () => {
@@ -101,7 +175,9 @@ test("preview sends with prefixed subject and that environment's EMAIL_FROM", as
 
   expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
     from: "Strong by Sofie (Preview) <preview@strongbysofie.se>",
-    subject: "[Preview] Återställ ditt lösenord till Strong by Sofie",
+    subject: "[Preview] Återställ ditt lösenord till Strong by Sofie [To: sofie@example.com]",
+    // A password reset on a preview goes to the test inbox like everything else.
+    to: [PREVIEW_TEST_INBOX],
   });
 });
 
@@ -224,30 +300,47 @@ test("omitted deps read Convex env and log on local backends", async () => {
   expect(log).toHaveBeenCalledWith("http://localhost:3004/auth/reset-password?token=secret");
 });
 
-test("the reset email carries the link in both bodies and escapes it in HTML", () => {
-  const rendered = renderPasswordResetEmail({
-    locale: "sv",
-    resetUrl: "https://strongbysofie.katt.dev/auth/reset-password?token=a&b=<c>",
-    subjectPrefix: PREVIEW_SUBJECT_PREFIX,
+/** The reset email as a local backend "sends" it: logged, with what it says. */
+async function loggedResetEmail(opts: { locale: "en" | "sv"; resetUrl: string }) {
+  const log = vi.fn<(message: string, details: EmailMessage) => void>();
+  await sendPasswordResetEmail({
+    deps: {
+      env: configuredEnv({ VERCEL_ENV: undefined }),
+      fetchImpl: vi.fn<typeof fetch>(),
+      log,
+      sender: createLogEmailSender(log),
+    },
+    locale: opts.locale,
+    recipient: "sofie@example.com",
+    resetUrl: opts.resetUrl,
   });
+  const [, message] = log.mock.calls[0] ?? [];
+  if (!message) {
+    throw new Error("expected the reset email");
+  }
+  return message;
+}
 
-  expect(rendered.subject).toBe("[Preview] Återställ ditt lösenord till Strong by Sofie");
-  expect(rendered.text).toContain(
-    "https://strongbysofie.katt.dev/auth/reset-password?token=a&b=<c>",
-  );
-  expect(rendered.html).toContain(
+test("the reset email carries the link in both bodies, escapes it in HTML, and has the site's logo", async () => {
+  const resetUrl = "https://strongbysofie.katt.dev/auth/reset-password?token=a&b=<c>";
+  const message = await loggedResetEmail({ locale: "sv", resetUrl });
+
+  expect(message.subject).toBe("Återställ ditt lösenord till Strong by Sofie");
+  expect(message.text).toContain(resetUrl);
+  expect(message.html).toContain(
     'href="https://strongbysofie.katt.dev/auth/reset-password?token=a&amp;b=&lt;c&gt;"',
   );
-  expect(rendered.html).not.toContain("<c>");
+  expect(message.html).not.toContain("<c>");
+  // The logo is the deployment's own (`SITE_URL`).
+  expect(message.html).toContain('src="http://localhost:3004/email/logo-on-black@2x.png"');
 });
 
-test("English-speaking users get the English email", () => {
-  const rendered = renderPasswordResetEmail({
+test("English-speaking users get the English email", async () => {
+  const message = await loggedResetEmail({
     locale: "en",
     resetUrl: "https://strongbysofie.katt.dev/auth/reset-password?token=abc",
-    subjectPrefix: "",
   });
 
-  expect(rendered.subject).toBe("Reset your Strong by Sofie password");
-  expect(rendered.text).toContain("Choose a new password: https://strongbysofie.katt.dev/");
+  expect(message.subject).toBe("Reset your Strong by Sofie password");
+  expect(message.text).toContain("Choose a new one here: https://strongbysofie.katt.dev/");
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
-import type { CourseVenue, PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import {
   RouterProvider,
@@ -11,34 +11,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { HomeView } from "@/components/home/home-view";
-import { courseCalendarPath } from "@/lib/calendar";
 import { googleMapsUrl } from "@/lib/maps";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
-
-const STUDIO: CourseVenue = { address: "Testgatan 1", city: "Lund", name: "Studio Test" };
-
-/** An open course somewhere other than the gym, so each address must link to its own venue. */
-const ELSEWHERE: PublicCourse = {
-  id: "elsewhere",
-  kind: "tjejtraning",
-  prices: [{ amountSek: 1000, sessionsPerWeek: 1 }],
-  sessions: [{ endTime: "19:00", id: "wed", note: null, startTime: "18:00", weekday: 3 }],
-  slug: "tjejtraning-lund-2027",
-  startDate: "2027-02-03",
-  status: "open",
-  summary: { en: "In Lund.", sv: "I Lund." },
-  title: { en: "Lund", sv: "Lund" },
-  venue: STUDIO,
-  weeks: 4,
-};
-
-const FINISHED: PublicCourse = { ...ELSEWHERE, id: "finished", slug: "finished", status: "closed" };
-
-const COURSES: ReadonlyArray<PublicCourse> = [...PLACEHOLDER_COURSES, ELSEWHERE, FINISHED];
-const CURRENT = COURSES.filter((course) => course.status !== "closed");
-const OPEN = COURSES.filter((course) => course.status === "open");
 
 async function renderHome(courses: ReadonlyArray<PublicCourse>): Promise<Disposable> {
   const window = stubJsdomWindow();
@@ -61,16 +37,44 @@ function hrefs(selector: string) {
   return Array.from(document.querySelectorAll(selector), (link) => link.getAttribute("href") ?? "");
 }
 
-function brokenAnchors() {
-  return hrefs('a[href^="#"]').filter((anchor) => document.querySelector(anchor) === null);
+function placeholder(slug: string): PublicCourse {
+  const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
+  if (!course) {
+    throw new Error(`expected the placeholder course ${slug}`);
+  }
+  return course;
 }
 
-describe.each([
-  ["no courses at all", []],
-  ["only finished courses", [FINISHED]],
-])("home page with %s", (_name, courses) => {
+const SPRING = placeholder("mammatraning-var-2027");
+const AUTUMN_FULL = placeholder("mammatraning-host-2026");
+const FINISHED: PublicCourse = { ...AUTUMN_FULL, slug: "mammatraning-var-2026", status: "closed" };
+
+/** A single class: one week, one session day. 29 December 2026 is a Tuesday. */
+const SINGLE_CLASS: PublicCourse = {
+  ...placeholder("tjejtraning-var-2027"),
+  id: "single",
+  sessions: [
+    { endTime: "19:15", id: "tue", note: null, spotsLeft: 9, startTime: "18:00", weekday: 2 },
+  ],
+  slug: "mellandagspass-2026",
+  spotsPerSession: 12,
+  startDate: "2026-12-29",
+  weeks: 1,
+};
+
+function card(course: PublicCourse) {
+  const cards = document.querySelectorAll<HTMLElement>(`[id="book-${course.slug}"]`);
+  expect(cards).toHaveLength(1);
+  const [only] = cards;
+  if (!only) {
+    throw new Error(`expected a card for ${course.slug}`);
+  }
+  return only;
+}
+
+describe("home page with nothing to book", () => {
   it("has one headline, and under it the two ways to book: email and Instagram", async () => {
-    using _view = await renderHome(courses);
+    using _view = await renderHome([]);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const hero = screen.getByRole("heading", { level: 1 }).closest("section");
@@ -78,18 +82,24 @@ describe.each([
     expect(hero?.querySelector(`a[href="${INSTAGRAM_URL}"]`)).not.toBeNull();
   });
 
-  it("shows no course list and only links to parts of the page that exist", async () => {
-    using _view = await renderHome(courses);
+  it("only links to parts of the page that exist", async () => {
+    using _view = await renderHome([]);
 
-    expect(document.querySelector("#courses")).toBeNull();
-    expect(document.querySelector('[id^="book-"]')).toBeNull();
-    expect(screen.queryByRole("navigation", { name: m.quick_book_label() })).toBeNull();
-    expect(hrefs('a[href^="#"]').length).toBeGreaterThan(0);
-    expect(brokenAnchors()).toEqual([]);
+    const anchors = hrefs('a[href^="#"]');
+    expect(anchors.length).toBeGreaterThan(0);
+    expect(anchors.filter((anchor) => document.querySelector(anchor) === null)).toEqual([]);
+  });
+
+  it("has no booking links into the page and none to the design proposals", async () => {
+    using _view = await renderHome([]);
+
+    expect(hrefs('a[href^="#book-"]')).toEqual([]);
+    expect(hrefs('a[href^="/book/"]')).toEqual([]);
+    expect(hrefs('a[href^="/designs"]')).toEqual([]);
   });
 
   it("links the gym's address to Google Maps, in a new tab", async () => {
-    using _view = await renderHome(courses);
+    using _view = await renderHome([]);
 
     const links = document.querySelectorAll(`a[href="${googleMapsUrl(MALMO_MUAY_THAI)}"]`);
     expect(links.length).toBeGreaterThan(0);
@@ -98,65 +108,111 @@ describe.each([
       expect(link.getAttribute("rel")).toContain("noopener");
     }
   });
+
+  it("is the same page when the only courses are finished ones", async () => {
+    using _view = await renderHome([FINISHED]);
+
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section");
+    expect(hero?.querySelector(`a[href="mailto:${CONTACT_EMAIL}"]`)).not.toBeNull();
+    expect(document.querySelector("#courses")).toBeNull();
+    expect(hrefs('a[href^="/book/"]')).toEqual([]);
+  });
 });
 
 describe("home page with courses", () => {
-  it("shows every open or full course once, and leaves finished ones out", async () => {
-    using _view = await renderHome(COURSES);
+  it("shows an open course once, with one link to its booking form", async () => {
+    using _view = await renderHome([SPRING]);
 
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(Array.from(document.querySelectorAll('[id^="book-"]'), (card) => card.id)).toEqual(
-      CURRENT.map((course) => `book-${course.slug}`),
+    expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
+    const bookLink = within(card(SPRING)).getByRole("link", {
+      name: m.design_noir_book_course({ course: SPRING.title.sv }),
+    });
+    expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}`);
+  });
+
+  it("lists the open course in the first screen as a jump to its card, not to the form", async () => {
+    using _view = await renderHome([SPRING, AUTUMN_FULL]);
+
+    const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
+    expect(
+      within(quick)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`#book-${SPRING.slug}`]);
+  });
+
+  it("leads every other 'book' on the page to the courses section, which the header names", async () => {
+    using _view = await renderHome([SPRING]);
+
+    expect(screen.getByRole("link", { name: m.design_noir_book_now() }).getAttribute("href")).toBe(
+      "#courses",
     );
-    expect(brokenAnchors()).toEqual([]);
+    expect(screen.getByRole("link", { name: m.nav_courses() }).getAttribute("href")).toBe(
+      "#courses",
+    );
+    expect(hrefs(`a[href="mailto:${CONTACT_EMAIL}"]`).length).toBeGreaterThan(0);
+    const anchors = hrefs('a[href^="#"]');
+    expect(anchors.filter((anchor) => document.querySelector(anchor) === null)).toEqual([]);
+    expect(anchors.filter((anchor) => anchor === "#courses").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("lists the open courses in the first screen, each a jump to its own block", async () => {
-    using _view = await renderHome(COURSES);
+  it("says how many places are left on each day", async () => {
+    using _view = await renderHome([SPRING]);
 
-    const list = screen.getByRole("navigation", { name: m.quick_book_label() });
-    const rows = within(list)
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("href"));
-    for (const course of OPEN.slice(0, 3)) {
-      expect(rows).toContain(`#book-${course.slug}`);
-    }
+    const spring = within(card(SPRING));
+    expect(spring.getByText(m.course_spots_left({ left: 1, total: 8 }))).toBeTruthy();
+    expect(spring.getByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
   });
 
-  it("books an open course by an email that names it; a full one offers the waiting list", async () => {
-    using _view = await renderHome(COURSES);
+  it("offers a full course a way to ask about a place instead of booking", async () => {
+    using _view = await renderHome([SPRING, AUTUMN_FULL]);
 
-    for (const course of CURRENT) {
-      const card = document.querySelector(`#book-${course.slug}`);
-      const mails = Array.from(card?.querySelectorAll('a[href^="mailto:"]') ?? [], (link) =>
-        decodeURIComponent(link.getAttribute("href") ?? ""),
-      );
-      expect(mails).toHaveLength(1);
-      expect(mails[0]?.startsWith(`mailto:${CONTACT_EMAIL}?subject=`)).toBe(true);
-      expect(mails[0]).toContain(course.title.sv);
-    }
+    const full = within(card(AUTUMN_FULL));
+    expect(full.queryByRole("link", { name: /^Boka/ })).toBeNull();
+    expect(
+      full
+        .getByRole("link", {
+          name: m.design_noir_waitlist_course({ course: AUTUMN_FULL.title.sv }),
+        })
+        .getAttribute("href"),
+    ).toMatch(/^mailto:/);
+    expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
   });
 
-  it("links each course's address to its own venue on Google Maps", async () => {
-    using _view = await renderHome(COURSES);
+  it("treats an open course whose every day is full as full", async () => {
+    const soldOut: PublicCourse = {
+      ...SPRING,
+      sessions: SPRING.sessions.map((session) => ({ ...session, spotsLeft: 0 })),
+    };
+    using _view = await renderHome([soldOut]);
 
-    for (const course of CURRENT) {
-      const card = document.querySelector(`#book-${course.slug}`);
-      const link = card?.querySelector(`a[href="${googleMapsUrl(course.venue)}"]`);
-      expect(link?.getAttribute("target")).toBe("_blank");
-      expect(link?.getAttribute("rel")).toContain("noopener");
-    }
+    expect(hrefs('a[href^="/book/"]')).toEqual([]);
+    expect(hrefs('a[href^="#book-"]')).toEqual([]);
+    expect(
+      within(card(soldOut))
+        .getByRole("link", { name: m.design_noir_waitlist_course({ course: soldOut.title.sv }) })
+        .getAttribute("href"),
+    ).toMatch(/^mailto:/);
   });
 
-  it("offers every course's .ics file and a Google Calendar link per class day", async () => {
-    using _view = await renderHome(COURSES);
+  it("doesn't list finished courses", async () => {
+    using _view = await renderHome([SPRING, FINISHED]);
 
-    for (const course of CURRENT) {
-      const ics = document.querySelector(`a[href="${courseCalendarPath(course)}"]`);
-      const google = ics
-        ?.closest("details")
-        ?.querySelectorAll('a[href^="https://calendar.google.com/"]');
-      expect(google?.length).toBe(course.sessions.length);
-    }
+    expect(document.querySelector(`[id="book-${FINISHED.slug}"]`)).toBeNull();
+  });
+
+  it("shows a single class by its date, not as a weekday and a number of weeks", async () => {
+    using _view = await renderHome([SINGLE_CLASS]);
+
+    const text = card(SINGLE_CLASS).textContent ?? "";
+    expect(text).toContain("Tisdag 29 december 18:00–19:15");
+    expect(text).not.toContain(m.course_weeks({ weeks: 1 }));
+    expect(text).not.toContain("Tisdagar");
+    // The price of a class, not of "once a week".
+    expect(text).toContain("1 299 kr".replace(" ", "\u00A0"));
+    expect(text).not.toContain(m.course_sessions_per_week_1());
+    const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
+    expect(quick.textContent).toContain("29 dec");
+    expect(quick.textContent).not.toContain(m.course_starts({ date: "" }).trim());
   });
 });

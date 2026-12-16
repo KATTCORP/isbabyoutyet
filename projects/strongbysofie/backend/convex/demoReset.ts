@@ -8,7 +8,12 @@ import { env, internalMutation } from "./_generated/server";
  * new one can't be added without deciding.
  */
 const EMPTIED_BY_RESET = {
+  bookings: true,
   courses: true,
+  // The receipt number series starts over with the demo bookings' receipts.
+  receiptCounters: true,
+  // The demo seller details; the bookings seed saves them again.
+  settings: true,
   userProfiles: false,
 } as const satisfies Record<TableNames, boolean>;
 

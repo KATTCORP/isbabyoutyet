@@ -1,0 +1,67 @@
+import { load, swr, useQuery } from "@raf-query/react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { api } from "@strongbysofie/backend/convex/_generated/api";
+import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
+import { convexQuery } from "@workspace/convex-query";
+import { useMutation } from "convex/react";
+import { use } from "react";
+
+import { TEXT_LINK } from "@/components/admin/admin-ui";
+import type { BookingActions } from "@/components/admin/booking-actions";
+import { CourseBookingsView } from "@/components/admin/course-bookings-view";
+import { downloadTextFile } from "@/lib/download-file";
+import { m } from "@/paraglide/messages";
+
+export const Route = createFileRoute("/admin/courses/$courseId_/bookings")({
+  // Both answer `null` to non-admins, whom the layout never shows this page.
+  loader: async (opts) => {
+    const [handles] = await load(opts.context.queryClient, {
+      bookings: swr(convexQuery(api.bookings.listForCourse), {
+        courseId: opts.params.courseId,
+      }),
+      course: swr(convexQuery(api.courses.get), { id: opts.params.courseId }),
+    });
+    // The day a payment is dated by default: today, in Stockholm.
+    return { ...handles, today: stockholmDate(Date.now()) };
+  },
+  head: () => ({ meta: [{ title: `${m.admin_bookings_title()} · ${m.app_name()}` }] }),
+  component: CourseBookingsPage,
+});
+
+function CourseBookingsPage() {
+  const locale = Route.useRouteContext({ select: (context) => context.locale });
+  const loaded = Route.useLoaderData();
+  const [courseThenable] = useQuery(convexQuery(api.courses.get), loaded.course);
+  const [bookingsThenable] = useQuery(convexQuery(api.bookings.listForCourse), loaded.bookings);
+  const course = use(courseThenable);
+  const bookings = use(bookingsThenable) ?? [];
+  const markPaid = useMutation(api.bookings.markPaid);
+  const cancel = useMutation(api.bookings.cancel);
+
+  if (!course) {
+    return (
+      <section className="space-y-4">
+        <h1 className="font-display text-5xl uppercase">{m.admin_course_not_found()}</h1>
+        <Link className={TEXT_LINK} to="/admin/courses">
+          {m.admin_back_to_courses()}
+        </Link>
+      </section>
+    );
+  }
+  const actions: BookingActions = {
+    onCancel: async (bookingId) => {
+      await cancel({ bookingId });
+    },
+    onMarkPaid: (args) => markPaid(args),
+    today: loaded.today,
+  };
+  return (
+    <CourseBookingsView
+      actions={actions}
+      bookings={bookings}
+      course={course}
+      locale={locale}
+      onDownload={downloadTextFile}
+    />
+  );
+}

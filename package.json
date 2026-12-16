@@ -10,6 +10,7 @@
     "dev-marvetta": "turbo dev --filter='./projects/marvetta/*'",
     "dev-sofie": "turbo dev --filter='./projects/strongbysofie/*'",
     "email": "pnpm --filter @isbabyoutyet/email dev",
+    "email-sofie": "pnpm --filter @strongbysofie/email dev",
     "dev-convex": "pnpm --filter @isbabyoutyet/backend dev",
     "reset-dev": "pnpm --filter @isbabyoutyet/backend reset-dev",
     "lint": "turbo lint",

@@ -23,9 +23,10 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const courses = usePublicCourses(Route.useLoaderData().courses);
-  // Subscribing to the context locale re-renders the page on an in-place
+  // Live in the browser: a course Sofie opens, or a day that fills up, shows
+  // without a reload. The context locale re-renders the page on an in-place
   // language switch, even when the URL is unchanged.
+  const courses = usePublicCourses(Route.useLoaderData().courses);
   const locale = Route.useRouteContext({ select: (context) => context.locale });
   return <HomeView courses={courses} locale={locale} />;
 }

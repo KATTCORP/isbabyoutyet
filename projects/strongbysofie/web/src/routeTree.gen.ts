@@ -14,14 +14,23 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminBookingsRouteImport } from './routes/admin/bookings'
+import { Route as AdminCustomersRouteImport } from './routes/admin/customers'
+import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
+import { Route as BookSlugRouteImport } from './routes/book/$slug'
+import { Route as BookingTokenRouteImport } from './routes/booking/$token'
 import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/calendar/{$slug}[.]ics'
+import { Route as AdminCoursesIndexRouteImport } from './routes/admin/courses/index'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
+import { Route as AdminEmailsIndexRouteImport } from './routes/admin/emails/index'
+import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$email'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -48,6 +57,21 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminBookingsRoute = AdminBookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminCustomersRoute = AdminCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/auth/forgot-password',
   path: '/auth/forgot-password',
@@ -68,12 +92,27 @@ const AuthSignupRoute = AuthSignupRouteImport.update({
   path: '/auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BookSlugRoute = BookSlugRouteImport.update({
+  id: '/book/$slug',
+  path: '/book/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookingTokenRoute = BookingTokenRouteImport.update({
+  id: '/booking/$token',
+  path: '/booking/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CalendarChar123slugChar125DoticsRoute =
   CalendarChar123slugChar125DoticsRouteImport.update({
     id: '/calendar/{$slug}.ics',
     path: '/calendar/{$slug}.ics',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminCoursesIndexRoute = AdminCoursesIndexRouteImport.update({
+  id: '/courses/',
+  path: '/courses/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminCoursesCourseIdRoute = AdminCoursesCourseIdRouteImport.update({
   id: '/courses/$courseId',
   path: '/courses/$courseId',
@@ -84,40 +123,74 @@ const AdminCoursesNewRoute = AdminCoursesNewRouteImport.update({
   path: '/courses/new',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminEmailsIndexRoute = AdminEmailsIndexRouteImport.update({
+  id: '/emails/',
+  path: '/emails/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminEmailsEmailRoute = AdminEmailsEmailRouteImport.update({
+  id: '/emails/$email',
+  path: '/emails/$email',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminCoursesCourseIdBookingsRoute =
+  AdminCoursesCourseIdBookingsRouteImport.update({
+    id: '/courses/$courseId_/bookings',
+    path: '/courses/$courseId/bookings',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/customers': typeof AdminCustomersRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/book/$slug': typeof BookSlugRoute
+  '/booking/$token': typeof BookingTokenRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
+  '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/courses/': typeof AdminCoursesIndexRoute
+  '/admin/emails/': typeof AdminEmailsIndexRoute
+  '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/customers': typeof AdminCustomersRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/book/$slug': typeof BookSlugRoute
+  '/booking/$token': typeof BookingTokenRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/admin': typeof AdminIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
+  '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/courses': typeof AdminCoursesIndexRoute
+  '/admin/emails': typeof AdminEmailsIndexRoute
+  '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,15 +198,24 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/customers': typeof AdminCustomersRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/book/$slug': typeof BookSlugRoute
+  '/booking/$token': typeof BookingTokenRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
+  '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/courses/': typeof AdminCoursesIndexRoute
+  '/admin/emails/': typeof AdminEmailsIndexRoute
+  '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -142,44 +224,71 @@ export interface FileRouteTypes {
     | '/admin'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/admin/bookings'
+    | '/admin/customers'
+    | '/admin/settings'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/book/$slug'
+    | '/booking/$token'
     | '/calendar/{$slug}.ics'
     | '/admin/'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
+    | '/admin/emails/$email'
     | '/api/auth/$'
+    | '/admin/courses/'
+    | '/admin/emails/'
+    | '/admin/courses/$courseId/bookings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/admin/bookings'
+    | '/admin/customers'
+    | '/admin/settings'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/book/$slug'
+    | '/booking/$token'
     | '/calendar/{$slug}.ics'
     | '/admin'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
+    | '/admin/emails/$email'
     | '/api/auth/$'
+    | '/admin/courses'
+    | '/admin/emails'
+    | '/admin/courses/$courseId/bookings'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/admin/bookings'
+    | '/admin/customers'
+    | '/admin/settings'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/book/$slug'
+    | '/booking/$token'
     | '/calendar/{$slug}.ics'
     | '/admin/'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
+    | '/admin/emails/$email'
     | '/api/auth/$'
+    | '/admin/courses/'
+    | '/admin/emails/'
+    | '/admin/courses/$courseId_/bookings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -191,6 +300,8 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  BookSlugRoute: typeof BookSlugRoute
+  BookingTokenRoute: typeof BookingTokenRoute
   CalendarChar123slugChar125DoticsRoute: typeof CalendarChar123slugChar125DoticsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -232,6 +343,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/bookings': {
+      id: '/admin/bookings'
+      path: '/bookings'
+      fullPath: '/admin/bookings'
+      preLoaderRoute: typeof AdminBookingsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/customers': {
+      id: '/admin/customers'
+      path: '/customers'
+      fullPath: '/admin/customers'
+      preLoaderRoute: typeof AdminCustomersRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/auth/forgot-password': {
       id: '/auth/forgot-password'
       path: '/auth/forgot-password'
@@ -260,12 +392,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/book/$slug': {
+      id: '/book/$slug'
+      path: '/book/$slug'
+      fullPath: '/book/$slug'
+      preLoaderRoute: typeof BookSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/booking/$token': {
+      id: '/booking/$token'
+      path: '/booking/$token'
+      fullPath: '/booking/$token'
+      preLoaderRoute: typeof BookingTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/calendar/{$slug}.ics': {
       id: '/calendar/{$slug}.ics'
       path: '/calendar/{$slug}.ics'
       fullPath: '/calendar/{$slug}.ics'
       preLoaderRoute: typeof CalendarChar123slugChar125DoticsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/courses/': {
+      id: '/admin/courses/'
+      path: '/courses'
+      fullPath: '/admin/courses/'
+      preLoaderRoute: typeof AdminCoursesIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/courses/$courseId': {
       id: '/admin/courses/$courseId'
@@ -281,6 +434,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCoursesNewRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/emails/': {
+      id: '/admin/emails/'
+      path: '/emails'
+      fullPath: '/admin/emails/'
+      preLoaderRoute: typeof AdminEmailsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/emails/$email': {
+      id: '/admin/emails/$email'
+      path: '/emails/$email'
+      fullPath: '/admin/emails/$email'
+      preLoaderRoute: typeof AdminEmailsEmailRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -288,19 +455,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/courses/$courseId_/bookings': {
+      id: '/admin/courses/$courseId_/bookings'
+      path: '/courses/$courseId/bookings'
+      fullPath: '/admin/courses/$courseId/bookings'
+      preLoaderRoute: typeof AdminCoursesCourseIdBookingsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
   }
 }
 
 interface AdminRouteRouteChildren {
+  AdminBookingsRoute: typeof AdminBookingsRoute
+  AdminCustomersRoute: typeof AdminCustomersRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminCoursesCourseIdRoute: typeof AdminCoursesCourseIdRoute
   AdminCoursesNewRoute: typeof AdminCoursesNewRoute
+  AdminEmailsEmailRoute: typeof AdminEmailsEmailRoute
+  AdminCoursesIndexRoute: typeof AdminCoursesIndexRoute
+  AdminEmailsIndexRoute: typeof AdminEmailsIndexRoute
+  AdminCoursesCourseIdBookingsRoute: typeof AdminCoursesCourseIdBookingsRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminBookingsRoute: AdminBookingsRoute,
+  AdminCustomersRoute: AdminCustomersRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminCoursesCourseIdRoute: AdminCoursesCourseIdRoute,
   AdminCoursesNewRoute: AdminCoursesNewRoute,
+  AdminEmailsEmailRoute: AdminEmailsEmailRoute,
+  AdminCoursesIndexRoute: AdminCoursesIndexRoute,
+  AdminEmailsIndexRoute: AdminEmailsIndexRoute,
+  AdminCoursesCourseIdBookingsRoute: AdminCoursesCourseIdBookingsRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
@@ -316,6 +504,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignupRoute: AuthSignupRoute,
+  BookSlugRoute: BookSlugRoute,
+  BookingTokenRoute: BookingTokenRoute,
   CalendarChar123slugChar125DoticsRoute: CalendarChar123slugChar125DoticsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }

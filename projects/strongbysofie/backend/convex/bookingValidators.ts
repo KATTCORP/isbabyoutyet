@@ -1,0 +1,170 @@
+import { v } from "convex/values";
+import { courseKindValidator, localizedValidator, weekdayValidator } from "./courseValidators";
+import { supportedLocaleValidator } from "./i18n";
+
+/** `BookingStatus` (`src/bookings.ts`). */
+export const bookingStatusValidator = v.union(
+  v.literal("booked"),
+  v.literal("paid"),
+  v.literal("cancelled"),
+);
+
+/** `PaymentMethod`. */
+export const paymentMethodValidator = v.union(
+  v.literal("bankgiro"),
+  v.literal("swish"),
+  v.literal("other"),
+);
+
+/** `Experience`. */
+const experienceValidator = v.union(v.literal("new"), v.literal("some"), v.literal("experienced"));
+
+/** `PostalAddress`. Stored with the postal code as `NNN NN`. */
+export const postalAddressValidator = v.object({
+  city: v.string(),
+  postalCode: v.string(),
+  street: v.string(),
+});
+
+/** `BookingParticipant` as the booking form sends it, the personnummer as typed. */
+export const participantInputValidator = v.object({
+  address: postalAddressValidator,
+  email: v.string(),
+  name: v.string(),
+  personalNumber: v.string(),
+  phone: v.string(),
+});
+
+/**
+ * The participant as stored: email lowercased, phone as E.164, and
+ * the personnummer only as sealed text (`src/personalDataCrypto.ts`), which
+ * nobody reads in the dashboard.
+ */
+const storedParticipantValidator = v.object({
+  address: postalAddressValidator,
+  email: v.string(),
+  name: v.string(),
+  personalNumberEncrypted: v.string(),
+  phone: v.string(),
+});
+
+/** `BookingDetails`. */
+export const bookingDetailsValidator = v.object({
+  babyAge: v.union(v.string(), v.null()),
+  experience: experienceValidator,
+  instagramHandle: v.union(v.string(), v.null()),
+  joinGroupChat: v.boolean(),
+  note: v.string(),
+});
+
+/** `SellerVat` (`src/seller.ts`). */
+const sellerVatValidator = v.union(
+  v.object({ registered: v.literal(false) }),
+  v.object({ ratePercent: v.number(), registered: v.literal(true) }),
+);
+
+const sellerDetailsValidator = v.object({
+  addressLines: v.array(v.string()),
+  approvedForFSkatt: v.boolean(),
+  name: v.string(),
+  vat: sellerVatValidator,
+});
+
+/** `SellerPayment` (`src/payment.ts`): where participants pay and how soon. */
+export const sellerPaymentValidator = v.object({
+  bankgiro: v.union(v.string(), v.null()),
+  swish: v.union(v.string(), v.null()),
+  termsDays: v.number(),
+});
+
+/** `Seller`: what `settings.getSeller` answers and `settings.saveSeller` takes. */
+export const sellerValidator = sellerDetailsValidator.extend({
+  organisationNumber: v.string(),
+  payment: sellerPaymentValidator,
+});
+
+/** `StoredSeller`: the `settings` row's seller, its organisation number sealed. */
+export const storedSellerValidator = sellerDetailsValidator.extend({
+  organisationNumberEncrypted: v.string(),
+});
+
+/**
+ * `StoredReceipt` (`src/receipts.ts`): the fixed copy of what a paid
+ * booking's receipt prints, seller included. Written once, with its number,
+ * by `bookings.markPaid`, and never edited afterwards.
+ */
+export const receiptValidator = v.object({
+  amountSek: v.number(),
+  bookingReference: v.string(),
+  buyerName: v.string(),
+  /** The receipt a credit receipt takes back; `null` on a sale. */
+  creditsNumber: v.union(v.string(), v.null()),
+  issuedAt: v.number(),
+  item: v.object({
+    courseKind: courseKindValidator,
+    courseTitle: localizedValidator,
+    sessionCount: v.number(),
+    sessions: v.array(
+      v.object({ endTime: v.string(), startTime: v.string(), weekday: weekdayValidator }),
+    ),
+    sessionsPerWeek: v.number(),
+    startDate: v.string(),
+    weeks: v.number(),
+  }),
+  /** Only sales so far. A refund flow would add `credit`, in the same number series. */
+  kind: v.literal("sale"),
+  /** `SBS-<year>-<sequence>`, from `receiptCounters`. */
+  number: v.string(),
+  payment: v.object({
+    method: paymentMethodValidator,
+    /** `YYYY-MM-DD`, the day the money arrived. */
+    paidOn: v.string(),
+  }),
+  seller: v.object({
+    addressLines: v.array(v.string()),
+    approvedForFSkatt: v.boolean(),
+    name: v.string(),
+    organisationNumberEncrypted: v.string(),
+  }),
+  vat: v.union(
+    v.object({ registered: v.literal(false) }),
+    v.object({
+      netSek: v.number(),
+      ratePercent: v.number(),
+      registered: v.literal(true),
+      vatSek: v.number(),
+    }),
+  ),
+});
+
+/** A stored booking, without system fields. */
+export const bookingFieldsValidator = v.object({
+  /**
+   * The token of the booking's own page (`src/accessToken.ts`), sealed: opened
+   * only to write the link into the participant's emails.
+   */
+  accessTokenEncrypted: v.string(),
+  /** The token's SHA-256 hash: what `bookings.byToken` finds the booking by. */
+  accessTokenHash: v.string(),
+  /** From the course's price for `sessionsPerWeek`, never from the client. */
+  amountSek: v.number(),
+  courseId: v.id("courses"),
+  createdAt: v.number(),
+  details: bookingDetailsValidator,
+  /** When each email went out; `null` until then, and on seeded demo bookings. */
+  emails: v.object({
+    confirmationSentAt: v.union(v.number(), v.null()),
+    receiptSentAt: v.union(v.number(), v.null()),
+  }),
+  locale: supportedLocaleValidator,
+  participant: storedParticipantValidator,
+  /** Issued when the booking is marked paid; `null` until then. */
+  receipt: v.union(receiptValidator, v.null()),
+  /** Short and unique, e.g. `SBS7KQ2MXHP`. */
+  reference: v.string(),
+  /** Session ids of the course, in the order chosen. */
+  sessionIds: v.array(v.string()),
+  sessionsPerWeek: v.number(),
+  status: bookingStatusValidator,
+  updatedAt: v.number(),
+});

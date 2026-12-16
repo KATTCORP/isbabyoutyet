@@ -1,0 +1,270 @@
+import { expect, test } from "vitest";
+import { PLACEHOLDER_COURSES } from "./courses";
+import {
+  buildReceipt,
+  formatReceiptNumber,
+  formatPrice,
+  formatSek,
+  openedReceipt,
+  receiptVat,
+  receiptView,
+  receiptYear,
+  sessionLines,
+} from "./receipts";
+import type { ReceiptInput } from "./receipts";
+import type { StoredSeller } from "./seller";
+
+const SOFIE: StoredSeller = {
+  addressLines: ["Exempelgatan 1", "211 00 Malmö"],
+  approvedForFSkatt: true,
+  name: "Sofie Exempelsson",
+  organisationNumberEncrypted: "v1.sealed.text",
+  vat: { ratePercent: 6, registered: true },
+};
+
+function mamma() {
+  const course = PLACEHOLDER_COURSES[0];
+  if (!course) {
+    throw new Error("expected a placeholder course");
+  }
+  return course;
+}
+
+function input(overrides: Partial<ReceiptInput>): ReceiptInput {
+  return {
+    amountSek: 1650,
+    bookingReference: "SBS7KQ2MXHP",
+    buyerName: "Anna Andersson",
+    course: mamma(),
+    issuedAt: Date.UTC(2027, 0, 14, 9, 32, 30),
+    number: "SBS-2027-0001",
+    payment: { method: "bankgiro", paidOn: "2027-01-12" },
+    seller: SOFIE,
+    sessionIds: ["tue", "thu"],
+    sessionsPerWeek: 2,
+    ...overrides,
+  };
+}
+
+/** The receipt as it prints, its seller's number opened as `900101-9802`. */
+function printed(overrides: Partial<ReceiptInput>) {
+  return openedReceipt({
+    organisationNumber: "900101-9802",
+    receipt: buildReceipt(input(overrides)),
+  });
+}
+
+test("receipt numbers are the year and a sequence of at least four digits", () => {
+  expect(formatReceiptNumber({ sequence: 1, year: 2027 })).toBe("SBS-2027-0001");
+  expect(formatReceiptNumber({ sequence: 42, year: 2027 })).toBe("SBS-2027-0042");
+  expect(formatReceiptNumber({ sequence: 9999, year: 2027 })).toBe("SBS-2027-9999");
+  expect(formatReceiptNumber({ sequence: 10_000, year: 2028 })).toBe("SBS-2028-10000");
+});
+
+test("a receipt belongs to the year the money arrived", () => {
+  expect(receiptYear("2026-12-31")).toBe(2026);
+  expect(receiptYear("2027-01-01")).toBe(2027);
+});
+
+test("VAT is taken out of the price, to the öre", () => {
+  expect(receiptVat({ amountSek: 1650, vat: { ratePercent: 6, registered: true } })).toEqual({
+    netSek: 1556.6,
+    ratePercent: 6,
+    registered: true,
+    vatSek: 93.4,
+  });
+  expect(receiptVat({ amountSek: 960, vat: { ratePercent: 6, registered: true } })).toEqual({
+    netSek: 905.66,
+    ratePercent: 6,
+    registered: true,
+    vatSek: 54.34,
+  });
+  expect(receiptVat({ amountSek: 1299, vat: { ratePercent: 25, registered: true } })).toEqual({
+    netSek: 1039.2,
+    ratePercent: 25,
+    registered: true,
+    vatSek: 259.8,
+  });
+  expect(receiptVat({ amountSek: 1650, vat: { registered: false } })).toEqual({
+    registered: false,
+  });
+});
+
+test("amounts read as Swedish kronor in each language", () => {
+  expect(formatSek("sv", 1650)).toBe("1 650,00 kr");
+  expect(formatSek("en", 1650)).toBe("SEK 1,650.00");
+  expect(formatSek("sv", 93.4)).toBe("93,40 kr");
+  expect(formatSek("en", 1_234_567.5)).toBe("SEK 1,234,567.50");
+  expect(formatSek("sv", 960)).toBe("960,00 kr");
+});
+
+test("a receipt copies the seller, the buyer, the course and the payment", () => {
+  expect(buildReceipt(input({}))).toEqual({
+    amountSek: 1650,
+    bookingReference: "SBS7KQ2MXHP",
+    buyerName: "Anna Andersson",
+    creditsNumber: null,
+    issuedAt: Date.UTC(2027, 0, 14, 9, 32, 30),
+    item: {
+      courseKind: "mammatraning",
+      courseTitle: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+      sessionCount: 12,
+      sessions: [
+        { endTime: "11:00", startTime: "10:00", weekday: 2 },
+        { endTime: "11:00", startTime: "10:00", weekday: 4 },
+      ],
+      sessionsPerWeek: 2,
+      startDate: "2027-01-19",
+      weeks: 6,
+    },
+    kind: "sale",
+    number: "SBS-2027-0001",
+    payment: { method: "bankgiro", paidOn: "2027-01-12" },
+    // The organisation number stays sealed in the stored copy.
+    seller: {
+      addressLines: ["Exempelgatan 1", "211 00 Malmö"],
+      approvedForFSkatt: true,
+      name: "Sofie Exempelsson",
+      organisationNumberEncrypted: "v1.sealed.text",
+    },
+    vat: { netSek: 1556.6, ratePercent: 6, registered: true, vatSek: 93.4 },
+  });
+});
+
+test("the number of sessions is the session days a week times the weeks", () => {
+  expect(buildReceipt(input({})).item.sessionCount).toBe(12);
+  const oneDay = buildReceipt(input({ amountSek: 960, sessionIds: ["thu"], sessionsPerWeek: 1 }));
+  expect(oneDay.item.sessionCount).toBe(6);
+  expect(oneDay.item.sessions).toEqual([{ endTime: "11:00", startTime: "10:00", weekday: 4 }]);
+});
+
+test("the Swedish receipt names every field", () => {
+  expect(receiptView(printed({}), "sv")).toEqual({
+    heading: "Kvitto",
+    note: expect.stringContaining("friskvårdsbidrag"),
+    rows: [
+      ["Kvittonummer", "SBS-2027-0001"],
+      ["Kvittodatum", "14 januari 2027"],
+      ["Säljare", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
+      ["Organisationsnummer", "900101-9802"],
+      ["F-skatt", "Godkänd för F-skatt"],
+      ["Köpare", "Anna Andersson"],
+      [
+        "Avser",
+        [
+          "Mammaträning: Mammaträning vår",
+          "Start 19 januari 2027, 6 veckor",
+          "Tisdagar 10:00–11:00",
+          "Torsdagar 10:00–11:00",
+          "12 pass (2 per vecka)",
+        ].join("\n"),
+      ],
+      ["Belopp", "1 650,00 kr"],
+      ["varav moms (6 %)", "93,40 kr (1 556,60 kr exkl. moms)"],
+      ["Betalningsdatum", "12 januari 2027"],
+      ["Betalsätt", "Bankgiro"],
+      ["Bokningsnummer", "SBS7KQ2MXHP"],
+    ],
+  });
+});
+
+test("the English receipt names every field", () => {
+  expect(
+    receiptView(printed({ payment: { method: "swish", paidOn: "2027-01-12" } }), "en"),
+  ).toEqual({
+    heading: "Receipt",
+    note: expect.stringContaining("receipt"),
+    rows: [
+      ["Receipt number", "SBS-2027-0001"],
+      ["Receipt date", "14 January 2027"],
+      ["Seller", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
+      ["Organisation number", "900101-9802"],
+      ["F-tax", "Approved for F-tax (godkänd för F-skatt)"],
+      ["Buyer", "Anna Andersson"],
+      [
+        "For",
+        [
+          "Postnatal training: Postnatal training, spring",
+          "Starts 19 January 2027, 6 weeks",
+          "Tuesdays 10:00–11:00",
+          "Thursdays 10:00–11:00",
+          "12 sessions (2 per week)",
+        ].join("\n"),
+      ],
+      ["Amount", "SEK 1,650.00"],
+      ["of which VAT (6%)", "SEK 93.40 (SEK 1,556.60 excl. VAT)"],
+      ["Payment date", "12 January 2027"],
+      ["Payment method", "Swish"],
+      ["Booking reference", "SBS7KQ2MXHP"],
+    ],
+  });
+});
+
+test("a seller who isn't VAT-registered or F-skatt approved gets a receipt that says so", () => {
+  const seller: StoredSeller = { ...SOFIE, approvedForFSkatt: false, vat: { registered: false } };
+  const receipt = printed({ seller });
+  const sv = receiptView(receipt, "sv").rows;
+  expect(sv).toContainEqual(["Moms", "Ingen moms debiteras"]);
+  expect(sv.map(([label]) => label)).not.toContain("F-skatt");
+  expect(receiptView(receipt, "en").rows).toContainEqual(["VAT", "No VAT charged"]);
+});
+
+/** A single class: one week, one session, on Tuesday 29 December 2026. */
+function singleClass(): ReceiptInput["course"] {
+  return {
+    kind: "tjejtraning",
+    sessions: [{ endTime: "19:15", id: "tue", startTime: "18:00", weekday: 2 }],
+    startDate: "2026-12-29",
+    title: { en: "Between-the-holidays class", sv: "Mellandagspass" },
+    weeks: 1,
+  };
+}
+
+test("a single class is named by its date, never as a course of one week", () => {
+  const receipt = printed({
+    amountSek: 150,
+    course: singleClass(),
+    sessionIds: ["tue"],
+    sessionsPerWeek: 1,
+  });
+  const item = (locale: "en" | "sv") =>
+    receiptView(receipt, locale).rows.find(([label]) => label === "Avser" || label === "For");
+
+  expect(item("sv")).toEqual([
+    "Avser",
+    "Tjejträning: Mellandagspass\nTisdag 29 december 2026 18:00–19:15",
+  ]);
+  expect(item("en")?.[1]).toMatch(
+    /^Women's training: Between-the-holidays class\nTuesday,? 29 December 2026 18:00–19:15$/,
+  );
+  for (const locale of ["sv", "en"] as const) {
+    const text = JSON.stringify(receiptView(receipt, locale));
+    expect(text).not.toMatch(/1 veckor|1 weeks|Tisdagar|Tuesdays/);
+  }
+});
+
+test("a single class whose day comes after its start date gets that day's date", () => {
+  // The course starts on Tuesday the 29th; its Thursday session is the 31st.
+  expect(
+    sessionLines("sv", {
+      sessions: [{ endTime: "11:00", startTime: "10:00", weekday: 4 }],
+      startDate: "2026-12-29",
+      weeks: 1,
+    }),
+  ).toEqual(["Torsdag 31 december 2026 10:00–11:00"]);
+  // Sunday, from a Monday start, is six days on.
+  expect(
+    sessionLines("sv", {
+      sessions: [{ endTime: "11:00", startTime: "10:00", weekday: 7 }],
+      startDate: "2026-12-28",
+      weeks: 1,
+    }),
+  ).toEqual(["Söndag 3 januari 2027 10:00–11:00"]);
+});
+
+test("a price in an email reads like the site's: no öre on whole kronor", () => {
+  expect(formatPrice("sv", 1650)).toBe("1 650 kr");
+  expect(formatPrice("en", 1650)).toBe("SEK 1,650");
+  expect(formatPrice("sv", 150)).toBe("150 kr");
+  expect(formatPrice("sv", 1320.5)).toBe("1 320,50 kr");
+});

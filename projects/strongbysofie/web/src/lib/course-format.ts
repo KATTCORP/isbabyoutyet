@@ -1,5 +1,7 @@
+import { firstSessionDate } from "@strongbysofie/backend/src/courses";
 import type {
   CourseKind,
+  CourseSession,
   Localized,
   PublicCourse,
   PublicCourseStatus,
@@ -36,7 +38,7 @@ export function weekdayPlural(weekday: Weekday) {
 }
 
 /** "19 januari 2027" / "19 January 2027". */
-export function courseStartDate(course: PublicCourse, locale: Locale) {
+export function courseStartDate(course: Pick<PublicCourse, "startDate">, locale: Locale) {
   return new Intl.DateTimeFormat(intlLocale[locale], {
     day: "numeric",
     month: "long",
@@ -64,6 +66,72 @@ function weekdayShort(weekday: Weekday, locale: Locale) {
 /** "tis & tors" / "Tue & Thu": the days a course runs, where space is tight. */
 export function courseDaysShort(course: PublicCourse, locale: Locale) {
   return course.sessions.map((session) => weekdayShort(session.weekday, locale)).join(" & ");
+}
+
+/** When a course meets: enough to tell a single class from a round of weeks. */
+export type CourseSchedule = Pick<PublicCourse, "startDate" | "weeks">;
+
+/**
+ * A course of one week is a single class (for example one between Christmas
+ * and New Year). It is named by its date, never as "Tuesdays, starts …, 1
+ * week", the same way the backend's emails and receipts name it.
+ */
+export function isSingleClass(course: Pick<PublicCourse, "weeks">) {
+  return course.weeks === 1;
+}
+
+function capitalized(text: string) {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+/** One session day of a course, and the language to name it in. */
+export type SessionDayInput = {
+  readonly locale: Locale;
+  readonly session: Pick<CourseSession, "endTime" | "startTime" | "weekday">;
+};
+
+/**
+ * What a session day is called inside a sentence: "tisdagar" for a course
+ * that runs for weeks, "tisdag 29 december" for a single class.
+ */
+export function sessionDayName(course: CourseSchedule, opts: SessionDayInput) {
+  if (!isSingleClass(course)) {
+    return weekdayPlural(opts.session.weekday);
+  }
+  const date = firstSessionDate({ startDate: course.startDate, weekday: opts.session.weekday });
+  return new Intl.DateTimeFormat(intlLocale[opts.locale], {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    weekday: "long",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/**
+ * A session day on one line: "Tisdagar 10:00–11:00" for a course that runs
+ * for weeks, "Tisdag 29 december 18:00–19:15" for a single class.
+ */
+export function sessionDayLabel(course: CourseSchedule, opts: SessionDayInput) {
+  return m.course_session_dated({
+    day: capitalized(sessionDayName(course, opts)),
+    end: opts.session.endTime,
+    start: opts.session.startTime,
+  });
+}
+
+/** "tis 29 dec." / "Tue 29 Dec": a single class's day where space is tight. */
+export function singleClassDaysShort(course: PublicCourse, locale: Locale) {
+  return course.sessions
+    .map((session) => {
+      const date = firstSessionDate({ startDate: course.startDate, weekday: session.weekday });
+      return new Intl.DateTimeFormat(intlLocale[locale], {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+        weekday: "short",
+      }).format(new Date(`${date}T00:00:00Z`));
+    })
+    .join(" & ");
 }
 
 /** "1 650 kr" / "SEK 1,650". */

@@ -4,35 +4,49 @@ import { fakeConvexCli } from "@workspace/convex-cli/testing";
 import dotenv from "dotenv";
 import { ConfigProvider, Effect, Layer, Result } from "effect";
 import { TestConsole } from "effect/testing";
+import { DEV_PERSONAL_DATA_KEY } from "../src/personalDataCrypto";
 import { configureVercel } from "./configureVercel";
 
 const SECRETS = {
   BETTER_AUTH_SECRET: "auth-secret-value",
+  // Base64 of 32 bytes: what `openssl rand -base64 32` gives.
+  PERSONAL_DATA_KEY: btoa("p".repeat(32)),
   RESEND_API_KEY: "resend-secret-value",
 } satisfies Record<string, string>;
 
-const productionEnv = {
-  ...SECRETS,
+const { PERSONAL_DATA_KEY: _productionKey, ...secretsWithoutKey } = SECRETS;
+
+const sharedEnv = {
+  ...secretsWithoutKey,
   EMAIL_FROM: "hello@example.com",
   VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
 } satisfies Record<string, string>;
 
+const productionEnv = { ...sharedEnv, ...SECRETS } satisfies Record<string, string>;
+
+/** No `PERSONAL_DATA_KEY`: a preview falls back to the development key. */
 const previewEnv = {
-  ...productionEnv,
+  ...sharedEnv,
   VERCEL_BRANCH_URL: "strongbysofie-git-feat-demo.vercel.app",
   VERCEL_ENV: "preview",
   VERCEL_GIT_COMMIT_REF: "feat/demo",
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set`, the demo data reset, the placeholder seed (answering that
- * `inserted` courses went in) and the demo admin seed (answering whether it
- * `created` the account), and dies on anything else.
+ * A Convex CLI that accepts `env set`, the demo data reset, the course seed
+ * (answering that `inserted` courses went in), the bookings seed (answering
+ * that `bookings` went in, with the demo seller when any did) and the demo
+ * admin seed (answering whether it `created` the account), and dies on
+ * anything else.
  */
 function fakeConvex(
-  seeds: { created: boolean; inserted: number } = { created: true, inserted: 3 },
+  seeds: { bookings: number; created: boolean; inserted: number } = {
+    bookings: 21,
+    created: true,
+    inserted: 4,
+  },
 ) {
   return fakeConvexCli((call) => {
     const command = call.args.slice(0, 2).join(" ");
@@ -44,6 +58,11 @@ function fakeConvex(
     }
     if (command === "run seed:seedPlaceholderCourses") {
       return Effect.succeed(JSON.stringify({ inserted: seeds.inserted }));
+    }
+    if (command === "run seed:seedDemoBookings") {
+      return Effect.succeed(
+        JSON.stringify({ bookings: seeds.bookings, seller: seeds.bookings > 0 }),
+      );
     }
     if (command === "run seed:seedDemoAdmin") {
       return Effect.succeed(JSON.stringify({ created: seeds.created, email: "test@example.com" }));
@@ -88,7 +107,7 @@ describe("configureVercel", () => {
   );
 
   it.effect(
-    "preview: configures the branch's backend, empties the demo data, then seeds it again",
+    "preview: sets the env, empties the demo data, then seeds courses, bookings with a seller, and the demo admin",
     () =>
       Effect.gen(function* () {
         const convex = fakeConvex();
@@ -99,26 +118,49 @@ describe("configureVercel", () => {
           ["env", "set", "--force", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
+          ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoAdmin", "{}", "--preview-name", "feat/demo"],
         ]);
+        // With no key in the Vercel project, a preview gets the development one.
         expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
+          PERSONAL_DATA_KEY: DEV_PERSONAL_DATA_KEY,
           SITE_URL: "https://strongbysofie-git-feat-demo.vercel.app",
           VERCEL_ENV: "preview",
         });
-        expect(yield* TestConsole.logLines).toContain("Reset the demo data (4 rows removed)");
-        expect(yield* TestConsole.logLines).toContain("Seeded 3 placeholder courses");
-        expect(yield* TestConsole.logLines).toContain("Created the demo admin test@example.com");
+        const logLines = yield* TestConsole.logLines;
+        expect(logLines).toContain("Reset the demo data (4 rows removed)");
+        expect(logLines).toContain("Seeded 4 placeholder courses");
+        expect(logLines).toContain("Seeded 21 demo bookings");
+        expect(logLines).toContain("Saved the demo seller details");
+        expect(logLines).toContain("Created the demo admin test@example.com");
       }),
+  );
+
+  it.effect("preview: a key set for Preview in the Vercel project is the one used", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+      const previewKey = btoa("v".repeat(32));
+
+      yield* configureWith({ convex, env: { ...previewEnv, PERSONAL_DATA_KEY: previewKey } });
+
+      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
+        PERSONAL_DATA_KEY: previewKey,
+      });
+    }),
   );
 
   it.effect("preview: a backend that already has courses and the demo admin is left alone", () =>
     Effect.gen(function* () {
-      const convex = fakeConvex({ created: false, inserted: 0 });
+      const convex = fakeConvex({ bookings: 0, created: false, inserted: 0 });
 
       yield* configureWith({ convex, env: previewEnv });
 
       const logLines = yield* TestConsole.logLines;
       expect(logLines).toContain("Courses already exist — skipping the placeholder seed");
+      expect(logLines).toContain(
+        "Bookings already exist, or the demo courses don't — skipping the demo bookings",
+      );
+      expect(logLines).not.toContain("Saved the demo seller details");
       expect(logLines).toContain(
         "Demo admin test@example.com already exists — made sure it is an admin",
       );
@@ -138,19 +180,23 @@ describe("configureVercel", () => {
     }),
   );
 
-  it.effect.each(["VERCEL_ENV", "BETTER_AUTH_SECRET", "EMAIL_FROM", "RESEND_API_KEY"])(
-    "fails before touching Convex when %s is missing",
-    (missing) =>
-      Effect.gen(function* () {
-        const convex = fakeConvex();
-        const env = Object.fromEntries(
-          Object.entries(productionEnv).filter(([name]) => name !== missing),
-        );
+  it.effect.each([
+    "VERCEL_ENV",
+    "BETTER_AUTH_SECRET",
+    "EMAIL_FROM",
+    "RESEND_API_KEY",
+    "PERSONAL_DATA_KEY",
+  ])("fails before touching Convex when %s is missing", (missing) =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+      const env = Object.fromEntries(
+        Object.entries(productionEnv).filter(([name]) => name !== missing),
+      );
 
-        const result = yield* Effect.result(configureWith({ convex, env }));
+      const result = yield* Effect.result(configureWith({ convex, env }));
 
-        expect(Result.isFailure(result)).toBe(true);
-        expect(convex.calls).toStrictEqual([]);
-      }),
+      expect(Result.isFailure(result)).toBe(true);
+      expect(convex.calls).toStrictEqual([]);
+    }),
   );
 });

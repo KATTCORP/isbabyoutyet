@@ -1,19 +1,29 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from "@testing-library/react";
+import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { NotAdminView } from "@/components/admin/admin-shell";
+import { AdminShell, NotAdminView } from "@/components/admin/admin-shell";
 import type { SignOutControl } from "@/components/admin/admin-shell";
+import { AllBookingsView } from "@/components/admin/all-bookings-view";
+import type { BookingFilter } from "@/components/admin/all-bookings-view";
 import { AdminCourseListView } from "@/components/admin/course-list-view";
 import type { AdminCourseSummary } from "@/components/admin/course-list-view";
+import { CustomersView } from "@/components/admin/customers-view";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
+import { OverviewView } from "@/components/admin/overview-view";
+import type { BookingSummary } from "@/lib/admin-bookings";
+import { customersFromBookings } from "@/lib/customers";
 import { m } from "@/paraglide/messages";
+import { TJEJ_COURSE, bookingId, bookingSummary } from "@/test/adminFixtures";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 function course(overrides: Partial<AdminCourseSummary>): AdminCourseSummary {
   return {
     _id: "course-1",
     kind: "mammatraning",
+    sessions: [{ endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 }],
     slug: "mammatraning-var-2027",
     startDate: "2027-01-19",
     status: "open",
@@ -23,9 +33,59 @@ function course(overrides: Partial<AdminCourseSummary>): AdminCourseSummary {
   };
 }
 
-test("the admin list shows every course with its status, linking to its editor", async () => {
+const ANNA = bookingSummary({});
+const BEA_PAID = bookingSummary({
+  course: TJEJ_COURSE,
+  createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
+  id: bookingId("booking-bea"),
+  paidOn: "2027-01-14",
+  participant: { email: "bea@example.com", name: "Bea Berg", phone: "+46701740606" },
+  paymentMethod: "swish",
+  receiptNumber: "SBS-2027-0001",
+  reference: "SBSBEAB2222",
+  status: "paid",
+});
+const CIA_GONE = bookingSummary({
+  course: { ...TJEJ_COURSE, deleted: true },
+  id: bookingId("booking-cia"),
+  participant: { email: "cia@example.com", name: "Cia Ceder", phone: "+46701740607" },
+  reference: "SBSCIAC2222",
+  status: "cancelled",
+});
+
+function hrefOf(name: string | RegExp) {
+  return screen.getByRole("link", { name }).getAttribute("href");
+}
+
+function rows() {
+  return Array.from(document.querySelectorAll("[data-booking-row]"), (row) =>
+    row.getAttribute("data-booking-row"),
+  );
+}
+
+test("the admin header leads to every section", async () => {
+  const signOut: SignOutControl = { onSignOut: vi.fn<() => void>(), signingOut: false };
+  using _view = await renderWithRouter(
+    <AdminShell email="sofie@example.com" signOut={signOut}>
+      {null}
+    </AdminShell>,
+  );
+
+  const nav = within(screen.getByRole("navigation", { name: m.admin_nav_label() }));
+  expect(nav.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+    "/admin",
+    "/admin/courses",
+    "/admin/bookings",
+    "/admin/customers",
+    "/admin/emails",
+    "/admin/settings",
+  ]);
+});
+
+test("the course list shows every course with its status and bookings, linking to its editor and a copy", async () => {
   using _view = await renderWithRouter(
     <AdminCourseListView
+      counts={new Map([["course-1", { booked: 3, paid: 2 }]])}
       courses={[
         course({}),
         course({ _id: "course-2", status: "draft", title: { en: "Draft", sv: "Utkast-kurs" } }),
@@ -34,20 +94,266 @@ test("the admin list shows every course with its status, linking to its editor",
     />,
   );
 
-  expect(screen.getByRole("link", { name: /Mammaträning vår/ }).getAttribute("href")).toBe(
-    "/admin/courses/course-1",
-  );
+  expect(hrefOf(/Mammaträning vår/)).toBe("/admin/courses/course-1");
   expect(screen.getByText(m.admin_status_open())).toBeTruthy();
   expect(screen.getByText(m.admin_status_draft())).toBeTruthy();
-  expect(screen.getByRole("link", { name: m.admin_new_course() }).getAttribute("href")).toBe(
-    "/admin/courses/new",
+  // Booked counts everyone holding a place: the unpaid and the paid.
+  expect(hrefOf(m.admin_course_booking_counts({ booked: 5, paid: 2 }))).toBe(
+    "/admin/courses/course-1/bookings",
   );
+  expect(hrefOf(m.admin_course_booking_counts({ booked: 0, paid: 0 }))).toBe(
+    "/admin/courses/course-2/bookings",
+  );
+  expect(
+    screen
+      .getAllByRole("link", { name: m.admin_course_copy() })
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/admin/courses/new?copy=course-1", "/admin/courses/new?copy=course-2"]);
+  expect(hrefOf(m.admin_new_course())).toBe("/admin/courses/new");
+  expect(hrefOf(m.admin_new_single_class())).toBe("/admin/courses/new?single=true");
 });
 
-test("with no courses, the admin list says so", async () => {
-  using _view = await renderWithRouter(<AdminCourseListView courses={[]} locale="sv" />);
+test("a single class is listed by its date, not as a start and a number of weeks", async () => {
+  using _view = await renderWithRouter(
+    <AdminCourseListView
+      counts={new Map()}
+      courses={[course({ startDate: "2026-12-29", weeks: 1 })]}
+      locale="sv"
+    />,
+  );
 
-  expect(screen.getByText(m.admin_courses_empty())).toBeTruthy();
+  const text = document.querySelector("[data-course]")?.textContent ?? "";
+  expect(text).toContain("Tisdag 29 december 10:00–11:00");
+  expect(text).not.toContain("veckor");
+});
+
+test("with no courses, the list says what a course is and offers the first one", async () => {
+  using _view = await renderWithRouter(
+    <AdminCourseListView counts={new Map()} courses={[]} locale="sv" />,
+  );
+
+  expect(document.querySelector("[data-empty-state]")).not.toBeNull();
+  expect(hrefOf(m.admin_courses_create_first())).toBe("/admin/courses/new");
+});
+
+test("a brand new site's overview says what each part is for and what to do first", async () => {
+  using _view = await renderWithRouter(
+    <OverviewView bookings={[]} courseCount={0} hasSeller={false} locale="sv" openCourses={[]} />,
+  );
+
+  expect(document.querySelectorAll("[data-empty-state]")).toHaveLength(2);
+  expect(hrefOf(m.admin_courses_create_first())).toBe("/admin/courses/new");
+  expect(hrefOf(m.admin_overview_seller_link())).toBe("/admin/settings");
+  expect(document.querySelector('[data-attention="unpaid"]')).toBeNull();
+  expect(hrefOf(m.admin_bookings_empty_site())).toBe("/");
+});
+
+test("the overview shows what needs Sofie, what is open with the places left, and the latest bookings", async () => {
+  const open = PLACEHOLDER_COURSES.filter((candidate) => candidate.status === "open");
+  const [spring] = open;
+  if (!spring) {
+    throw new Error("expected an open placeholder course");
+  }
+  const many = Array.from({ length: 7 }, (_, index) =>
+    bookingSummary({ id: bookingId(`booking-${index}`), reference: `SBSMANY000${index}` }),
+  );
+  using _view = await renderWithRouter(
+    <OverviewView
+      bookings={[BEA_PAID, ...many]}
+      courseCount={3}
+      hasSeller
+      locale="sv"
+      openCourses={open}
+    />,
+  );
+
+  // Seven unpaid; the seller details are saved, so nothing is said about them.
+  expect(document.querySelector('[data-attention="unpaid"]')?.textContent).toContain(
+    m.admin_overview_unpaid({ count: 7 }),
+  );
+  expect(document.querySelector('[data-attention="seller"]')).toBeNull();
+  expect(hrefOf(m.admin_overview_unpaid_link())).toBe("/admin/bookings?status=booked");
+  const card = document.querySelector<HTMLElement>(`[data-open-course="${spring.slug}"]`);
+  expect(card?.textContent).toContain(m.course_spots_left({ left: 1, total: 8 }));
+  expect(rows()).toHaveLength(5);
+  expect(rows()[0]).toBe("SBSBEAB2222");
+  expect(hrefOf(m.admin_overview_all_bookings({ count: 8 }))).toBe("/admin/bookings");
+});
+
+test("with everything paid and the seller saved there is nothing to do, and courses that aren't open say so", async () => {
+  const unlimited: PublicCourse = {
+    ...(PLACEHOLDER_COURSES[1] ?? PLACEHOLDER_COURSES[0]!),
+    sessions: (PLACEHOLDER_COURSES[1]?.sessions ?? []).map((session) => ({
+      ...session,
+      spotsLeft: null,
+    })),
+    spotsPerSession: null,
+  };
+  {
+    using _view = await renderWithRouter(
+      <OverviewView bookings={[BEA_PAID]} courseCount={2} hasSeller locale="sv" openCourses={[]} />,
+    );
+    expect(screen.getByText(m.admin_overview_all_good())).toBeTruthy();
+    expect(screen.getByText(m.admin_overview_none_open())).toBeTruthy();
+  }
+  using _view = await renderWithRouter(
+    <OverviewView
+      bookings={[BEA_PAID]}
+      courseCount={2}
+      hasSeller
+      locale="sv"
+      openCourses={[unlimited]}
+    />,
+  );
+  expect(screen.getByText(m.admin_overview_no_limit())).toBeTruthy();
+});
+
+type BookingsProps = {
+  bookings: ReadonlyArray<BookingSummary>;
+  filter: BookingFilter;
+};
+
+async function renderBookings(props: BookingsProps) {
+  const onFilter = vi.fn<(filter: BookingFilter) => void>();
+  const onDownload = vi.fn<(bookings: ReadonlyArray<BookingSummary>) => void>();
+  const view = await renderWithRouter(
+    <AllBookingsView
+      bookings={props.bookings}
+      downloading={false}
+      filter={props.filter}
+      locale="sv"
+      onDownload={onDownload}
+      onFilter={onFilter}
+    />,
+  );
+  return Object.assign(view, { onDownload, onFilter });
+}
+
+const NO_FILTER: BookingFilter = { course: null, status: null };
+
+test("every booking is listed with its course, days, amount and reference, linking to its own card", async () => {
+  using _view = await renderBookings({ bookings: [BEA_PAID, ANNA, CIA_GONE], filter: NO_FILTER });
+
+  expect(rows()).toEqual(["SBSBEAB2222", "SBSANNA2222", "SBSCIAC2222"]);
+  const anna = document.querySelector<HTMLElement>('[data-booking-row="SBSANNA2222"]');
+  for (const expected of [
+    "Anna Andersson",
+    "Mammaträning vår",
+    "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
+    "SBSANNA2222",
+    m.admin_booking_status_booked(),
+  ]) {
+    expect(anna?.textContent).toContain(expected);
+  }
+  expect(anna?.querySelector("a")?.getAttribute("href")).toBe(
+    "/admin/courses/course-mamma/bookings#SBSANNA2222",
+  );
+  // A deleted course has no page to lead to.
+  const cia = document.querySelector('[data-booking-row="SBSCIAC2222"]');
+  expect(cia?.querySelector("a")).toBeNull();
+  expect(cia?.textContent).toContain(m.admin_bookings_course_deleted());
+  // No personnummer and no address anywhere in the list.
+  expect(document.body.textContent).not.toContain("9802");
+  expect(document.body.textContent).not.toContain("Exempelgatan");
+});
+
+test("the list filters by course and by status, and the download is what the filter shows", async () => {
+  const view = await renderBookings({
+    bookings: [BEA_PAID, ANNA, CIA_GONE],
+    filter: { course: TJEJ_COURSE.id, status: "paid" },
+  });
+  using _view = view;
+
+  expect(rows()).toEqual(["SBSBEAB2222"]);
+  expect(screen.getByText(m.admin_bookings_shown({ shown: 1, total: 3 }))).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
+  expect(view.onDownload.mock.calls[0]?.[0].map((booking) => booking.reference)).toEqual([
+    "SBSBEAB2222",
+  ]);
+
+  fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_status()), {
+    target: { value: "cancelled" },
+  });
+  expect(view.onFilter).toHaveBeenLastCalledWith({ course: TJEJ_COURSE.id, status: "cancelled" });
+  fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_status()), {
+    target: { value: "" },
+  });
+  expect(view.onFilter).toHaveBeenLastCalledWith({ course: TJEJ_COURSE.id, status: null });
+  fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_course()), {
+    target: { value: "course-mamma" },
+  });
+  expect(view.onFilter).toHaveBeenLastCalledWith({ course: "course-mamma", status: "paid" });
+  fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_course()), {
+    target: { value: "" },
+  });
+  expect(view.onFilter).toHaveBeenLastCalledWith({ course: null, status: "paid" });
+});
+
+test("a filter that matches nothing says so and offers the way back, with nothing to download", async () => {
+  const view = await renderBookings({
+    bookings: [ANNA],
+    filter: { course: null, status: "paid" },
+  });
+  using _view = view;
+
+  expect(rows()).toEqual([]);
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: m.admin_bookings_download_csv() })
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_clear_filter() }));
+  expect(view.onFilter).toHaveBeenCalledWith(NO_FILTER);
+});
+
+test("with no bookings at all, the page says when they appear and where to go", async () => {
+  using _view = await renderBookings({ bookings: [], filter: NO_FILTER });
+
+  expect(document.querySelector("[data-empty-state]")?.textContent).toContain(
+    m.admin_bookings_empty_body(),
+  );
+  expect(hrefOf(m.admin_bookings_empty_courses())).toBe("/admin/courses");
+  expect(screen.queryByRole("button", { name: m.admin_bookings_download_csv() })).toBeNull();
+});
+
+test("customers are one row per person, with their bookings inside, and no personnummer or address", async () => {
+  const again = bookingSummary({
+    course: TJEJ_COURSE,
+    createdAt: Date.parse("2027-01-15T08:00:00.000Z"),
+    id: bookingId("booking-anna-2"),
+    reference: "SBSANNA3333",
+  });
+  using _view = await renderWithRouter(
+    <CustomersView customers={customersFromBookings([again, BEA_PAID, ANNA])} locale="sv" />,
+  );
+
+  const customers = document.querySelectorAll<HTMLElement>("[data-customer]");
+  expect(Array.from(customers, (customer) => customer.dataset["customer"])).toEqual([
+    "anna@example.com",
+    "bea@example.com",
+  ]);
+  const anna = customers[0];
+  if (!anna) {
+    throw new Error("expected a customer");
+  }
+  const summary = anna.querySelector("summary")?.textContent ?? "";
+  expect(summary).toContain("Anna Andersson");
+  expect(summary).toContain("070-174 06 05");
+  expect(summary).toContain(m.admin_customers_bookings({ count: 2 }));
+  expect(summary).toContain("Tjejpasset vår, Mammaträning vår");
+  expect(
+    Array.from(anna.querySelectorAll("[data-booking-row]"), (row) =>
+      row.getAttribute("data-booking-row"),
+    ),
+  ).toEqual(["SBSANNA3333", "SBSANNA2222"]);
+  expect(document.body.textContent).not.toContain("9802");
+});
+
+test("with no customers, the page says who will be listed", async () => {
+  using _view = await renderWithRouter(<CustomersView customers={[]} locale="sv" />);
+
+  expect(document.querySelector("[data-empty-state]")?.textContent).toContain(
+    m.admin_customers_empty_body(),
+  );
 });
 
 test("a signed-in non-admin is told so and can sign out", async () => {

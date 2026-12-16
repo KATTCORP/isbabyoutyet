@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
-import { PLACEHOLDER_COURSES } from "../src/courses";
+import { DEMO_BOOKINGS, DEMO_COURSES } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import { api, internal } from "./_generated/api";
 import { createAuth } from "./auth";
@@ -14,17 +14,23 @@ function setup() {
   return t;
 }
 
-test("a reset empties the courses, so the seed that follows fills them again", async () => {
+test("a reset empties courses, bookings, receipts and seller, so the seeds fill them again", async () => {
   const t = setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
+  await t.mutation(internal.seed.seedDemoBookings, {});
 
-  expect(await t.mutation(internal.demoReset.resetDemoData, {})).toStrictEqual({
-    deleted: PLACEHOLDER_COURSES.length,
-  });
+  await t.mutation(internal.demoReset.resetDemoData, {});
+
   expect(await t.query(api.courses.listPublic, {})).toEqual([]);
-
+  for (const table of ["bookings", "receiptCounters", "settings"] as const) {
+    expect(await t.run(async (ctx) => await ctx.db.query(table).collect())).toEqual([]);
+  }
   expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toStrictEqual({
-    inserted: PLACEHOLDER_COURSES.length,
+    inserted: DEMO_COURSES.length,
+  });
+  expect(await t.mutation(internal.seed.seedDemoBookings, {})).toStrictEqual({
+    bookings: DEMO_BOOKINGS.length,
+    seller: true,
   });
 });
 
@@ -53,5 +59,5 @@ test("a reset refuses on production and deletes nothing", async () => {
 
   await expect(t.mutation(internal.demoReset.resetDemoData, {})).rejects.toThrow(/production/);
 
-  expect(await t.query(api.courses.listPublic, {})).toHaveLength(PLACEHOLDER_COURSES.length);
+  expect(await t.query(api.courses.listPublic, {})).toHaveLength(DEMO_COURSES.length);
 });

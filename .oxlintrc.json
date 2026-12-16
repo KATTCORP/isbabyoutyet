@@ -588,7 +588,10 @@
     },
     {
       // Automatic JSX runtime — same as projects/*/web.
-      "files": ["projects/isbabyoutyet/email/**/*.{ts,tsx}"],
+      "files": [
+        "projects/isbabyoutyet/email/**/*.{ts,tsx}",
+        "projects/strongbysofie/email/**/*.{ts,tsx}"
+      ],
       "rules": {
         "react/react-in-jsx-scope": "off"
       }

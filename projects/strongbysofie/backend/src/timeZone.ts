@@ -14,3 +14,16 @@ export function isValidTimeZone(timeZone: string): boolean {
 export function resolveTimeZone(timeZone: string | null | undefined): string {
   return timeZone && isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
 }
+
+/** The calendar day (`YYYY-MM-DD`) it is in Stockholm at `instant` (ms). */
+export function stockholmDate(instant: number) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: DEFAULT_TIME_ZONE,
+    year: "numeric",
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((candidate) => candidate.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}

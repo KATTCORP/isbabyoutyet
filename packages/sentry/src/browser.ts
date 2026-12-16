@@ -32,3 +32,5 @@ export function reportRouterError(cause: unknown, _errorInfo: ErrorInfo) {
   }
   captureException(cause);
 }
+
+export { redactEvents } from "./redact.js";

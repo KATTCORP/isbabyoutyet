@@ -1,0 +1,45 @@
+/**
+ * Which emails the admin's email preview (`/admin/emails`) has, and the
+ * made-up cases each can be shown in. Apart from `emailPreviews.ts`, which
+ * renders them, so the web app can list them without loading React Email.
+ */
+import type { RenderedEmail } from "@strongbysofie/email";
+import type { SupportedLocale } from "./i18n";
+
+export type { RenderedEmail };
+
+/** Every email the site sends, in the order a booking meets them. */
+export const EMAIL_PREVIEW_IDS = [
+  "booking-confirmation",
+  "booking-notification",
+  "receipt",
+  "password-reset",
+] as const;
+
+export type EmailPreviewId = (typeof EMAIL_PREVIEW_IDS)[number];
+
+/** The made-up cases each email can be previewed in; the first is the default. */
+export const EMAIL_PREVIEWS = {
+  "booking-confirmation": ["course-payment", "course-invoice", "single-payment", "single-invoice"],
+  "booking-notification": ["course", "single"],
+  "password-reset": ["default"],
+  receipt: ["course", "single-vat"],
+} as const satisfies Record<EmailPreviewId, ReadonlyArray<string>>;
+
+export type EmailPreviewVariant = (typeof EMAIL_PREVIEWS)[EmailPreviewId][number];
+
+/** Which email, in which made-up case and language. */
+export type EmailPreviewRequest = {
+  readonly email: EmailPreviewId;
+  readonly locale: SupportedLocale;
+  /** One of the email's own; anything else shows its first. */
+  readonly variant: string;
+};
+
+/** The variant `request` names when it is one of the email's, else the email's first. */
+export function previewVariant(
+  request: Pick<EmailPreviewRequest, "email" | "variant">,
+): EmailPreviewVariant {
+  const variants: ReadonlyArray<EmailPreviewVariant> = EMAIL_PREVIEWS[request.email];
+  return variants.find((variant) => variant === request.variant) ?? variants[0] ?? "default";
+}

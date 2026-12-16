@@ -1,12 +1,13 @@
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
 import { expect, test } from "vitest";
-import { PLACEHOLDER_COURSES } from "../src/courses";
+import type { PublicCourse } from "../src/courses";
+import { DEMO_COURSES } from "../src/demoData";
 import type { FunctionArgs } from "convex/server";
 import { api, internal } from "./_generated/api";
 import type { CourseRejection } from "./courses";
 import schema from "./schema";
-import { modules, registerComponents, signUpTestUser } from "./test.setup";
+import { modules, registerComponents, signedInUser } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -14,27 +15,8 @@ function setup() {
   return t;
 }
 
-type TestConvex = ReturnType<typeof setup>;
-
-/** Signs a user up and, when `isAdmin`, flips the flag as one would in the dashboard. */
-async function signedInUser(t: TestConvex, opts: { email: string; isAdmin: boolean }) {
-  const signedUp = await signUpTestUser(t, { email: opts.email, headers: null, name: "User" });
-  if (opts.isAdmin) {
-    await t.run(async (ctx) => {
-      const profile = await ctx.db
-        .query("userProfiles")
-        .withIndex("by_userId", (q) => q.eq("userId", signedUp.user.id))
-        .unique();
-      if (!profile) {
-        throw new Error("expected a sign-up profile");
-      }
-      await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
-    });
-  }
-  return t.withIdentity({ subject: signedUp.user.id });
-}
-
-type CourseArgs = FunctionArgs<typeof api.courses.create>["course"];
+/** A course to create under an address of its own (`slug: null` lets the backend make one). */
+type CourseArgs = FunctionArgs<typeof api.courses.create>["course"] & { slug: string };
 
 function fields(overrides: Partial<CourseArgs>): CourseArgs {
   return {
@@ -42,6 +24,7 @@ function fields(overrides: Partial<CourseArgs>): CourseArgs {
     prices: [{ amountSek: 1200, sessionsPerWeek: 1 }],
     sessions: [{ endTime: "19:00", id: "wed", note: null, startTime: "18:00", weekday: 3 }],
     slug: "tjejtraning-host-2027",
+    spotsPerSession: null,
     startDate: "2027-09-01",
     status: "open",
     summary: { en: "Pads and kicks.", sv: "Mittsar och sparkar." },
@@ -49,6 +32,17 @@ function fields(overrides: Partial<CourseArgs>): CourseArgs {
     venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
     weeks: 8,
     ...overrides,
+  };
+}
+
+/** `course` as the public site gets it when nobody has booked: every place still free. */
+function unbooked(course: CourseArgs): Omit<PublicCourse, "id" | "status"> {
+  return {
+    ...course,
+    sessions: course.sessions.map((session) => ({
+      ...session,
+      spotsLeft: course.spotsPerSession,
+    })),
   };
 }
 
@@ -85,7 +79,7 @@ test("the public list shows open, full and closed courses by start date, never d
     ["later", "full"],
   ]);
   expect(listed[1]).toEqual({
-    ...fields({ slug: "later", startDate: "2027-10-01" }),
+    ...unbooked(fields({ slug: "later", startDate: "2027-10-01" })),
     id: later,
     status: "full",
   });
@@ -102,7 +96,7 @@ test("anyone reads one public course by slug, but never a draft or a deleted one
   await admin.mutation(api.courses.create, { course: fields({ slug: "draft", status: "draft" }) });
 
   expect(await t.query(api.courses.getPublicBySlug, { slug: "reused" })).toEqual({
-    ...fields({ slug: "reused" }),
+    ...unbooked(fields({ slug: "reused" })),
     id: live,
     status: "closed",
   });
@@ -186,6 +180,42 @@ test("a removed course is gone for admins too, and can't be changed", async () =
   });
 });
 
+test("a new course without an address gets one from its title and start year, numbered when taken", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const course: FunctionArgs<typeof api.courses.create>["course"] = {
+    ...fields({
+      startDate: "2027-01-19",
+      title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+    }),
+    slug: null,
+  };
+
+  const first = await admin.mutation(api.courses.create, { course });
+  await admin.mutation(api.courses.create, { course });
+  const third = await admin.mutation(api.courses.create, { course });
+  const slugs = async () =>
+    (await admin.query(api.courses.listAll, {}))?.map((listed) => listed.slug).toSorted();
+  expect(await slugs()).toEqual([
+    "mammatraning-var-2027",
+    "mammatraning-var-2027-2",
+    "mammatraning-var-2027-3",
+  ]);
+
+  // Editing keeps the address, whatever the title becomes; a deleted course frees its own.
+  await admin.mutation(api.courses.update, {
+    id: third,
+    patch: { title: { en: "Renamed", sv: "Omdöpt" } },
+  });
+  await admin.mutation(api.courses.remove, { id: first });
+  await admin.mutation(api.courses.create, { course });
+  expect(await slugs()).toEqual([
+    "mammatraning-var-2027",
+    "mammatraning-var-2027-2",
+    "mammatraning-var-2027-3",
+  ]);
+});
+
 test("slugs are unique among live courses", async () => {
   const t = setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
@@ -231,17 +261,66 @@ test("courses need sessions with HH:MM times and at least one price", async () =
   expect(await admin.query(api.courses.listAll, {})).toEqual([]);
 });
 
+test("a course's places per session day are a positive whole number, or no limit", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+
+  for (const spotsPerSession of [0, -1, 2.5]) {
+    expect(
+      await rejectionOf(
+        admin.mutation(api.courses.create, { course: fields({ spotsPerSession }) }),
+      ),
+    ).toEqual({ code: "COURSE_REJECTED", problems: ["SPOTS_INVALID"] });
+  }
+  const id = await admin.mutation(api.courses.create, { course: fields({ spotsPerSession: 12 }) });
+  expect(await t.query(api.courses.listPublic, {})).toMatchObject([
+    { sessions: [{ id: "wed", spotsLeft: 12 }], spotsPerSession: 12 },
+  ]);
+
+  // A patch without the key keeps the limit; `null` removes it.
+  await admin.mutation(api.courses.update, { id, patch: { weeks: 9 } });
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({ spotsPerSession: 12 });
+  expect(
+    await rejectionOf(admin.mutation(api.courses.update, { id, patch: { spotsPerSession: 0 } })),
+  ).toEqual({ code: "COURSE_REJECTED", problems: ["SPOTS_INVALID"] });
+  await admin.mutation(api.courses.update, { id, patch: { spotsPerSession: null } });
+  expect(await t.query(api.courses.listPublic, {})).toMatchObject([
+    { sessions: [{ id: "wed", spotsLeft: null }], spotsPerSession: null },
+  ]);
+});
+
+test("a course saved before courses had a limit reads as having none", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const { spotsPerSession: _never, ...before } = fields({});
+  const id = await t.run(
+    async (ctx) => await ctx.db.insert("courses", { ...before, deletedAt: null, updatedAt: 1 }),
+  );
+
+  expect(await t.query(api.courses.listPublic, {})).toEqual([
+    { ...unbooked(fields({})), id, status: "open" },
+  ]);
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({ spotsPerSession: null });
+  expect(await admin.query(api.courses.listAll, {})).toMatchObject([{ spotsPerSession: null }]);
+
+  // Saving something else leaves it without a limit, and it can be given one.
+  await admin.mutation(api.courses.update, { id, patch: { weeks: 9 } });
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({ spotsPerSession: null });
+  await admin.mutation(api.courses.update, { id, patch: { spotsPerSession: 10 } });
+  expect(await admin.query(api.courses.get, { id })).toMatchObject({ spotsPerSession: 10 });
+});
+
 test("the placeholder seed fills an empty table once", async () => {
   const t = setup();
 
   expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({
-    inserted: PLACEHOLDER_COURSES.length,
+    inserted: DEMO_COURSES.length,
   });
   expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({ inserted: 0 });
 
   const listed = await t.query(api.courses.listPublic, {});
   expect(listed.map((course) => course.slug).toSorted()).toEqual(
-    PLACEHOLDER_COURSES.map((course) => course.slug).toSorted(),
+    DEMO_COURSES.map((course) => course.slug).toSorted(),
   );
 });
 

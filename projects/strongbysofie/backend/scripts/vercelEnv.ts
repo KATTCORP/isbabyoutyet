@@ -3,7 +3,8 @@
  * the environment. Each task works the plan out for itself, so neither has to
  * hand it to the other.
  */
-import { Config, Effect, Schema } from "effect";
+import { Config, Effect, Option, Redacted, Schema } from "effect";
+import { DEV_PERSONAL_DATA_KEY, personalDataKeyProblem } from "../src/personalDataCrypto";
 import { planConvexDeploy } from "../src/previewDeploy";
 import { PRODUCTION_SITE_URL } from "../src/site";
 
@@ -25,16 +26,61 @@ export const DeployConfig = Config.all({
   CONVEX_DEPLOY_KEY: secret("CONVEX_DEPLOY_KEY"),
 });
 
+const ConvexRuntimeConfig = Config.all({
+  BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
+  EMAIL_FROM: Config.NonEmptyString("EMAIL_FROM"),
+  RESEND_API_KEY: secret("RESEND_API_KEY"),
+});
+
+/**
+ * The Vercel project's `PERSONAL_DATA_KEY` can't be used for this deployment.
+ *
+ * @internal Exported for tests.
+ */
+export class PersonalDataKeyError extends Schema.TaggedError<PersonalDataKeyError>()(
+  "PersonalDataKeyError",
+  { message: Schema.String },
+) {}
+
+/**
+ * The key this deployment seals personnummer with (`personalDataCrypto.ts`).
+ * Production must have its own in the Vercel project's `PERSONAL_DATA_KEY`:
+ * a missing or malformed one, or the public development key, fails the build.
+ * A preview uses the Vercel project's Preview value when there is one and
+ * the development key otherwise, so previews work without any setup. Nothing
+ * here ever makes up a key: one that changed could no longer open what the
+ * old one sealed.
+ */
+const personalDataKey = Effect.fnUntraced(function* (isPreview: boolean) {
+  const configured = yield* Config.option(secret("PERSONAL_DATA_KEY"));
+  if (Option.isNone(configured)) {
+    return isPreview
+      ? Redacted.make(DEV_PERSONAL_DATA_KEY)
+      : yield* new PersonalDataKeyError({
+          message:
+            "PERSONAL_DATA_KEY is not set for Production in the Vercel project. Make one with `openssl rand -base64 32`, keep a copy somewhere safe, and never change it once bookings exist.",
+        });
+  }
+  const key = Redacted.value(configured.value);
+  const problem =
+    !isPreview && key.trim() === DEV_PERSONAL_DATA_KEY
+      ? "PERSONAL_DATA_KEY is the public development key; production needs its own"
+      : personalDataKeyProblem(key);
+  if (problem !== null) {
+    return yield* new PersonalDataKeyError({ message: problem });
+  }
+  return configured.value;
+});
+
 /**
  * Set on the Convex deployment from the Vercel project's variables by
  * `configureVercel.ts`. `deployVercel.ts` reads them too, so a missing one
  * fails the build before anything is pushed. `SITE_URL` and `VERCEL_ENV`
  * come from the deployment itself.
  */
-export const ConvexRuntimeConfig = Config.all({
-  BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
-  EMAIL_FROM: Config.NonEmptyString("EMAIL_FROM"),
-  RESEND_API_KEY: secret("RESEND_API_KEY"),
+export const convexRuntimeEnv = Effect.fnUntraced(function* (isPreview: boolean) {
+  const runtime = yield* ConvexRuntimeConfig;
+  return { ...runtime, PERSONAL_DATA_KEY: yield* personalDataKey(isPreview) };
 });
 
 /** Which Convex deployment this Vercel build targets, and the URL the site is served from. */

@@ -29,6 +29,7 @@ export default defineConfig({
       "packages/convex-query",
       "packages/form-guard",
       "projects/isbabyoutyet/email",
+      "projects/strongbysofie/email",
       webUnitProject,
     ],
   },

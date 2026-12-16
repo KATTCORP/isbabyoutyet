@@ -1,0 +1,92 @@
+import type { AdminBooking, BookingSummary } from "@/lib/admin-bookings";
+
+/**
+ * Made-up bookings for the admin tests. The personnummer is from
+ * Skatteverket's published test numbers; nobody's.
+ */
+
+/** Ids as Convex types them, for fixtures that never reach a backend. */
+function bookingId(id: string): AdminBooking["id"] {
+  // SAFETY: a Convex id is a string with a type-level brand; these never leave the tests.
+  return id as AdminBooking["id"];
+}
+
+function courseId(id: string): BookingSummary["course"]["id"] {
+  // SAFETY: a Convex id is a string with a type-level brand; these never leave the tests.
+  return id as BookingSummary["course"]["id"];
+}
+
+/** An unpaid booking of Tuesdays and Thursdays, as `bookings.listForCourse` answers it. */
+export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
+  return {
+    amountSek: 1650,
+    confirmationEmailedAt: null,
+    createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
+    details: {
+      babyAge: "4 månader",
+      experience: "some",
+      instagramHandle: "anna.tranar",
+      joinGroupChat: true,
+      note: "Lite ont i axeln",
+    },
+    id: bookingId("booking-anna"),
+    locale: "sv",
+    paidOn: null,
+    participant: {
+      address: { city: "Malmö", postalCode: "211 34", street: "Exempelgatan 1" },
+      email: "anna@example.com",
+      name: "Anna Andersson",
+      personalNumber: "189001019802",
+      phone: "+46701740605",
+    },
+    paymentMethod: null,
+    receiptEmailedAt: null,
+    receiptNumber: null,
+    reference: "SBSANNA2222",
+    sessionIds: ["tue", "thu"],
+    sessionsPerWeek: 2,
+    status: "booked",
+    updatedAt: Date.parse("2027-01-12T09:30:00.000Z"),
+    ...overrides,
+  };
+}
+
+/** The same booking in a list across courses (`bookings.listAll`). */
+export function bookingSummary(overrides: Partial<BookingSummary>): BookingSummary {
+  return {
+    amountSek: 1650,
+    course: {
+      deleted: false,
+      id: courseId("course-mamma"),
+      kind: "mammatraning",
+      startDate: "2027-01-19",
+      title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+      weeks: 6,
+    },
+    createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
+    id: bookingId("booking-anna"),
+    paidOn: null,
+    participant: { email: "anna@example.com", name: "Anna Andersson", phone: "+46701740605" },
+    paymentMethod: null,
+    receiptNumber: null,
+    reference: "SBSANNA2222",
+    sessions: [
+      { endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 },
+      { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
+    ],
+    status: "booked",
+    ...overrides,
+  };
+}
+
+/** The women's course, for a second course in a list. */
+export const TJEJ_COURSE: BookingSummary["course"] = {
+  deleted: false,
+  id: courseId("course-tjej"),
+  kind: "tjejtraning",
+  startDate: "2027-01-17",
+  title: { en: "Women's muay thai, spring", sv: "Tjejpasset vår" },
+  weeks: 12,
+};
+
+export { bookingId };

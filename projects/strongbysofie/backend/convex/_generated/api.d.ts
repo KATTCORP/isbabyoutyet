@@ -14,15 +14,22 @@ import type * as auth from "../auth.js";
 import type * as authConvexToken from "../authConvexToken.js";
 import type * as authEmail from "../authEmail.js";
 import type * as authIdentity from "../authIdentity.js";
+import type * as bookingEmail from "../bookingEmail.js";
+import type * as bookingValidators from "../bookingValidators.js";
+import type * as bookings from "../bookings.js";
+import type * as courseSpots from "../courseSpots.js";
 import type * as courseValidators from "../courseValidators.js";
 import type * as courses from "../courses.js";
 import type * as demoReset from "../demoReset.js";
+import type * as emailPreview from "../emailPreview.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
 import type * as i18n from "../i18n.js";
+import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
 import type * as seed from "../seed.js";
+import type * as settings from "../settings.js";
 
 import type {
   ApiFromModules,
@@ -37,15 +44,22 @@ declare const fullApi: ApiFromModules<{
   authConvexToken: typeof authConvexToken;
   authEmail: typeof authEmail;
   authIdentity: typeof authIdentity;
+  bookingEmail: typeof bookingEmail;
+  bookingValidators: typeof bookingValidators;
+  bookings: typeof bookings;
+  courseSpots: typeof courseSpots;
   courseValidators: typeof courseValidators;
   courses: typeof courses;
   demoReset: typeof demoReset;
+  emailPreview: typeof emailPreview;
   emailSender: typeof emailSender;
   http: typeof http;
   i18n: typeof i18n;
+  personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
   seed: typeof seed;
+  settings: typeof settings;
 }>;
 
 /**

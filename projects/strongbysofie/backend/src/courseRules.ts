@@ -2,7 +2,13 @@
  * What makes a course valid, shared by the Convex mutations (which enforce
  * it) and the admin form (which checks it before saving).
  */
-import type { CourseKind, PublicCourse, PublicCourseStatus, Weekday } from "./courses";
+import type {
+  CourseKind,
+  CourseSession,
+  PublicCourse,
+  PublicCourseStatus,
+  Weekday,
+} from "./courses";
 
 /** Every course status. Drafts are only seen by admins. */
 export type CourseStatus = "draft" | PublicCourseStatus;
@@ -21,11 +27,42 @@ export const COURSE_KINDS = [
 
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const satisfies ReadonlyArray<Weekday>;
 
-/** What an admin edits: a public course without its id, and any status. */
-export type CourseFields = Omit<PublicCourse, "id" | "status"> & { readonly status: CourseStatus };
+/**
+ * What an admin edits: a public course without its id and without the
+ * counted `spotsLeft` on its sessions, and any status.
+ */
+export type CourseFields = Omit<PublicCourse, "id" | "sessions" | "status"> & {
+  readonly sessions: ReadonlyArray<CourseSession>;
+  readonly status: CourseStatus;
+};
 
 /** Lowercase words joined by single dashes, e.g. `mammatraning-var-2027`. */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** What a new course's address is made from. */
+export type CourseSlugSource = Pick<CourseFields, "startDate" | "title">;
+
+/**
+ * The address of a new course, from its Swedish title and the year it
+ * starts: "Mammaträning vår" starting 2027-01-19 is `mammatraning-var-2027`.
+ * Letters lose their accents (å and ä become a, ö becomes o), anything that
+ * isn't a letter or a digit becomes a dash, and the year isn't added to a
+ * title that already names it. A title without a letter or digit gives
+ * `kurs`. Uniqueness needs the database: `courses.create` adds `-2`, `-3`, …
+ */
+export function courseSlug(source: CourseSlugSource) {
+  const words = source.title.sv
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0);
+  const year = /^\d{4}/.exec(source.startDate)?.[0];
+  if (year !== undefined && !words.includes(year)) {
+    words.push(year);
+  }
+  return words.length === 0 ? "kurs" : words.join("-");
+}
 
 /** 24-hour `HH:MM`. */
 export const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -51,6 +88,7 @@ export const COURSE_PROBLEMS = [
   "SESSIONS_EMPTY",
   "SLUG_INVALID",
   "SLUG_TAKEN",
+  "SPOTS_INVALID",
   "START_DATE_INVALID",
   "TEXT_MISSING",
   "VENUE_MISSING",
@@ -85,6 +123,9 @@ export function courseProblems(course: CourseFields): ReadonlyArray<CourseProble
   }
   if (!isPositiveInteger(course.weeks)) {
     problems.add("WEEKS_INVALID");
+  }
+  if (course.spotsPerSession !== null && !isPositiveInteger(course.spotsPerSession)) {
+    problems.add("SPOTS_INVALID");
   }
   const venue = [course.venue.name, course.venue.address, course.venue.city];
   if (venue.some((part) => part.trim().length === 0)) {

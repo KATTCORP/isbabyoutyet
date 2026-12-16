@@ -95,6 +95,7 @@
         "src/lib/build-env.ts!",
         "src/lib/host-redirects.ts!",
         "src/test/stubJsdomWindow.ts!",
+        "src/test/adminFixtures.ts!",
         "src/test/renderWithRouter.tsx!",
         "src/test/stubBetterAuthHost.ts!",
         "src/test/stubIntersectionObserver.ts!",
@@ -149,6 +150,9 @@
     "packages/form-guard": {},
     "projects/isbabyoutyet/email": {
       "entry": ["emails/**/*.{ts,tsx}!", "src/index.ts!"]
+    },
+    "projects/strongbysofie/email": {
+      "entry": ["emails/**/*.{ts,tsx}!", "src/index.ts!", "src/samples.ts!"]
     },
     "packages/convex-query": {
       "entry": ["src/test-cache.ts!"]

@@ -104,10 +104,11 @@ function FormDiscardDialog(props: DiscardPromptProps) {
 }
 
 /**
- * A form whose submit runs `handleSubmit` with the parsed values. A thrown
- * error shows as a toast, so flows throw a message a person can read. It
- * registers its state with the nearest `@workspace/form-guard` provider, if
- * any (none of the full-page auth forms needs one).
+ * A form whose submit runs `handleSubmit` with the parsed values, one submit
+ * at a time. A thrown error shows as a toast, so flows throw a message a
+ * person can read. It registers its state with the nearest
+ * `@workspace/form-guard` provider, if any (none of the full-page auth forms
+ * needs one).
  */
 export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
   children: ReactNode;
@@ -121,12 +122,20 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
     isSubmitting: formState.isSubmitting,
   });
   const { id, ...rest } = props.form;
+  // `isSubmitting` only disables the button on the next render. A second
+  // submit event before that (a double tap) would send the form twice.
+  const submittingRef = useRef(false);
   return (
     <FormProvider {...rest}>
       <form
         id={id}
         noValidate
         onSubmit={(event) => {
+          if (submittingRef.current) {
+            event.preventDefault();
+            return;
+          }
+          submittingRef.current = true;
           // Errors propagate through RHF's handleSubmit so `isSubmitSuccessful`
           // reflects the real outcome; the outer catch only reports them.
           return rest
@@ -135,6 +144,9 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
             })(event)
             .catch((error) => {
               toast.error(error instanceof Error ? error.message : m.auth_form_submit_failed());
+            })
+            .finally(() => {
+              submittingRef.current = false;
             });
         }}
       >
