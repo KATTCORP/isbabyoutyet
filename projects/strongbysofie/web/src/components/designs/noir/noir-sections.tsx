@@ -13,7 +13,7 @@ const MAILTO = `mailto:${CONTACT_EMAIL}`;
 const SECTION = "mx-auto max-w-[76rem] px-5 sm:px-8 lg:px-10";
 
 type Way = {
-  readonly cta: () => string;
+  readonly cta: string;
   readonly href: string;
   /** Where the crop centres, as a Tailwind `object-*` class. */
   readonly imageClassName: string;
@@ -22,35 +22,42 @@ type Way = {
   readonly title: () => string;
 };
 
-/** The three ways to train with Sofie. The classes lead to the courses, personal training to her inbox. */
-const ways = [
-  {
-    cta: m.design_noir_way_cta,
-    href: "#courses",
-    imageClassName: "object-[35%_62%]",
-    line: m.design_noir_way_mamma_line,
-    photo: photos.crawlTogether,
-    title: m.course_kind_mammatraning,
-  },
-  {
-    cta: m.design_noir_way_cta,
-    href: "#courses",
-    imageClassName: "object-[50%_58%]",
-    line: m.design_noir_way_tjej_line,
-    photo: photos.guardUp,
-    title: m.design_noir_way_tjej_title,
-  },
-  {
-    cta: m.pt_cta,
-    href: MAILTO,
-    imageClassName: "object-[70%_30%]",
-    line: m.design_noir_way_pt_line,
-    photo: photos.padsMural,
-    title: m.pt_title,
-  },
-] as const satisfies ReadonlyArray<Way>;
+/** Where a class card leads, and what its button says. */
+type ClassLink = {
+  readonly cta: string;
+  readonly href: string;
+};
 
-export function NoirWays() {
+type WaysProps = {
+  readonly classLink: ClassLink;
+};
+
+/** The three ways to train with Sofie. The two classes share a link; personal training goes to her inbox. */
+export function NoirWays(props: WaysProps) {
+  const ways: ReadonlyArray<Way> = [
+    {
+      ...props.classLink,
+      imageClassName: "object-[35%_62%]",
+      line: m.design_noir_way_mamma_line,
+      photo: photos.crawlTogether,
+      title: m.course_kind_mammatraning,
+    },
+    {
+      ...props.classLink,
+      imageClassName: "object-[50%_58%]",
+      line: m.design_noir_way_tjej_line,
+      photo: photos.guardUp,
+      title: m.design_noir_way_tjej_title,
+    },
+    {
+      cta: m.pt_cta(),
+      href: MAILTO,
+      imageClassName: "object-[70%_30%]",
+      line: m.design_noir_way_pt_line,
+      photo: photos.padsMural,
+      title: m.pt_title,
+    },
+  ];
   return (
     <section aria-label={m.design_noir_ways_label()}>
       <ul className="grid gap-0.5 bg-(--noir-bone) md:grid-cols-3">
@@ -66,7 +73,7 @@ export function NoirWays() {
               <h2 className="noir-way__title">{way.title()}</h2>
               <p className="mt-2 max-w-[15rem]">{way.line()}</p>
               <span className="noir-button mt-5">
-                {way.cta()}
+                {way.cta}
                 <NoirIcon className="size-4" name="arrow" />
               </span>
             </a>
@@ -127,12 +134,14 @@ const bring = [
   m.bring_gloves,
 ] as const satisfies ReadonlyArray<() => string>;
 
-type VenueProps = {
+type TrainingProps = {
+  /** What the page says about bringing a baby. */
+  readonly babies: string;
   readonly venue: CourseVenue;
 };
 
 /** What a class is, its four parts, and what coming with a baby looks like. */
-export function NoirTraining(props: VenueProps) {
+export function NoirTraining(props: TrainingProps) {
   return (
     <section className="noir-light" id="training">
       <div className={`${SECTION} py-20 sm:py-28`}>
@@ -163,7 +172,7 @@ export function NoirTraining(props: VenueProps) {
         <div className="mt-16 grid gap-x-16 gap-y-12 border-t border-(--noir-line) pt-10 lg:mt-24 lg:grid-cols-3">
           <div>
             <h3 className="noir-head text-[1.75rem]">{m.babies_title()}</h3>
-            <p className="noir-ash mt-3 text-base">{m.babies_body()}</p>
+            <p className="noir-ash mt-3 text-base">{props.babies}</p>
           </div>
           <div>
             <h3 className="noir-head text-[1.75rem]">{m.bring_title()}</h3>
@@ -329,6 +338,8 @@ type Step = {
 };
 
 type NextProps = {
+  /** Where "Boka din träning nu" leads: the courses, or an email to Sofie. */
+  readonly bookHref: string;
   /** How you book, as the second step says it: on the page, or by writing to Sofie. */
   readonly bookStep: string;
   readonly venue: CourseVenue;
@@ -354,7 +365,7 @@ export function NoirNext(props: NextProps) {
           <div className="max-w-[32rem]">
             <h2 className="noir-head noir-h2">{m.design_noir_next_title()}</h2>
             <p className="mt-5">{m.design_noir_next_body()}</p>
-            <a className="noir-button mt-7" href="#courses">
+            <a className="noir-button mt-7" href={props.bookHref}>
               {m.design_noir_next_cta()}
               <NoirIcon className="size-4" name="arrow" />
             </a>

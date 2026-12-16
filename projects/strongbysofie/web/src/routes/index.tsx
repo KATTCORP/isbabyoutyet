@@ -26,6 +26,6 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   // Subscribing to the context locale re-renders the page on an in-place
   // language switch, even when the URL is unchanged.
-  const locale = Route.useRouteContext({ select: (context) => context.locale });
-  return <HomeView locale={locale} />;
+  Route.useRouteContext({ select: (context) => context.locale });
+  return <HomeView />;
 }

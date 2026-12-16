@@ -16,6 +16,9 @@ import {
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
+/** The page's own courses section, where its "book" links lead. */
+const COURSES_HREF = "#courses";
+
 type NoirViewProps = {
   readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
@@ -35,16 +38,16 @@ export function NoirView(props: NoirViewProps) {
   const venue = props.courses[0]?.venue ?? MALMO_MUAY_THAI;
   return (
     <div className="noir min-h-dvh overflow-x-clip">
-      <NoirHeader />
+      <NoirHeader hasCourses />
       <main>
         <NoirHero courses={props.courses} locale={props.locale} />
-        <NoirWays />
+        <NoirWays classLink={{ cta: m.design_noir_way_cta(), href: COURSES_HREF }} />
         <NoirValues />
         <NoirCourses courses={props.courses} locale={props.locale} />
-        <NoirTraining venue={venue} />
+        <NoirTraining babies={m.babies_body()} venue={venue} />
         <NoirAbout isDraft />
         <NoirFaq />
-        <NoirNext bookStep={m.design_noir_step_book_body()} venue={venue} />
+        <NoirNext bookHref={COURSES_HREF} bookStep={m.design_noir_step_book_body()} venue={venue} />
       </main>
       <NoirFooter hasDesignsLink />
     </div>

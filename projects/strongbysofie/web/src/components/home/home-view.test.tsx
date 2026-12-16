@@ -10,8 +10,6 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { HomeView } from "@/components/home/home-view";
-import { COURSE_INFO } from "@/lib/course-info";
-import { courseKindLabel } from "@/lib/course-format";
 import { googleMapsUrl } from "@/lib/maps";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
@@ -20,7 +18,7 @@ async function renderHome(): Promise<Disposable> {
   const window = stubJsdomWindow();
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
-    routeTree: createRootRoute({ component: () => <HomeView locale="sv" /> }),
+    routeTree: createRootRoute({ component: () => <HomeView /> }),
   });
   await router.load();
   render(<RouterProvider router={router} />);
@@ -34,30 +32,25 @@ async function renderHome(): Promise<Disposable> {
 }
 
 function hrefs(selector: string) {
-  return Array.from(document.querySelectorAll(selector), (link) => link.getAttribute("href"));
+  return Array.from(document.querySelectorAll(selector), (link) => link.getAttribute("href") ?? "");
 }
 
 describe("home page", () => {
-  it("describes every kind of course under one headline", async () => {
+  it("has one headline, and under it the two ways to book: email and Instagram", async () => {
     using _view = await renderHome();
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    for (const info of COURSE_INFO) {
-      const course = document.querySelector(`#${info.kind}`);
-      expect(course?.querySelector("h3")?.textContent).toBe(courseKindLabel(info.kind));
-    }
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section");
+    expect(hero?.querySelector(`a[href="mailto:${CONTACT_EMAIL}"]`)).not.toBeNull();
+    expect(hero?.querySelector(`a[href="${INSTAGRAM_URL}"]`)).not.toBeNull();
   });
 
-  it("books each course by an email that names it, or on Instagram", async () => {
+  it("only links to parts of the page that exist", async () => {
     using _view = await renderHome();
 
-    for (const info of COURSE_INFO) {
-      const course = document.querySelector(`#${info.kind}`);
-      const mail = course?.querySelector('a[href^="mailto:"]')?.getAttribute("href") ?? "";
-      expect(mail.startsWith(`mailto:${CONTACT_EMAIL}?subject=`)).toBe(true);
-      expect(decodeURIComponent(mail)).toContain(courseKindLabel(info.kind));
-      expect(course?.querySelector(`a[href="${INSTAGRAM_URL}"]`)).not.toBeNull();
-    }
+    const anchors = hrefs('a[href^="#"]');
+    expect(anchors.length).toBeGreaterThan(0);
+    expect(anchors.filter((anchor) => document.querySelector(anchor) === null)).toEqual([]);
   });
 
   it("has no booking links into the page and none to the design proposals", async () => {
