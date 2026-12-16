@@ -4,5 +4,20 @@
   "buildCommand": "cd ../../.. && pnpm turbo run build:vercel configure:vercel --filter=@strongbysofie/web... --filter=@strongbysofie/backend --env-mode=loose",
   "installCommand": "cd ../../.. && pnpm install",
   "ignoreCommand": "(cd ../../.. && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile --ignore-scripts --filter @workspace/scripts) && node ../../../packages/scripts/src/vercelIgnoreBuild.ts || exit 1",
-  "trailingSlash": false
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/email/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    }
+  ]
 }

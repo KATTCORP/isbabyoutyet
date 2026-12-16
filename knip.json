@@ -151,6 +151,9 @@
     "projects/isbabyoutyet/email": {
       "entry": ["emails/**/*.{ts,tsx}!", "src/index.ts!"]
     },
+    "projects/strongbysofie/email": {
+      "entry": ["emails/**/*.{ts,tsx}!", "src/index.ts!", "src/samples.ts!"]
+    },
     "packages/convex-query": {
       "entry": ["src/test-cache.ts!"]
     },
