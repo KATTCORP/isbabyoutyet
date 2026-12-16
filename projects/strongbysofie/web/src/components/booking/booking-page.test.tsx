@@ -55,14 +55,13 @@ function day(name: RegExp) {
 /** Everything a booking needs apart from its days. */
 function fillRequired() {
   fill(m.book_name_label(), "  Anna   Andersson ");
-  fill(m.book_email_label(), " Anna@Example.com ");
-  fill(m.book_phone_label(), "070-123 45 67");
   fill(m.book_personal_number_label(), PERSONAL_NUMBER);
   fill(m.book_street_label(), "Exempelgatan 1");
   fill(m.book_postal_code_label(), "21134");
   fill(m.book_city_label(), "Malmö");
-  fireEvent.click(screen.getByLabelText(m.book_experience_some()));
-  fireEvent.click(screen.getByLabelText(m.book_accept_terms()));
+  fill(m.book_email_label(), " Anna@Example.com ");
+  fireEvent.click(screen.getByLabelText(m.book_ready_label()));
+  fireEvent.click(screen.getByLabelText(m.book_accept_terms_label()));
 }
 
 function submitButton() {
@@ -91,22 +90,20 @@ describe("what the form sends", () => {
     fillRequired();
     fill(m.book_baby_age_label(), " 4 months ");
     fill(m.book_instagram_label(), "@anna.tranar");
-    fill(m.book_note_label(), " Sore knee ");
-    fireEvent.click(screen.getByLabelText(m.book_group_chat_label()));
+    fill(m.book_health_label(), " Sore knee ");
     submit();
 
     await vi.waitFor(() => {
       expect(onBook).toHaveBeenCalledOnce();
     });
     expect(onBook.mock.calls[0]?.[0]).toStrictEqual({
+      acceptedResponsibility: true,
       acceptedTerms: true,
       courseId: MAMMA.id,
       details: {
         babyAge: "4 months",
-        experience: "some",
+        health: "Sore knee",
         instagramHandle: "@anna.tranar",
-        joinGroupChat: false,
-        note: "Sore knee",
       },
       locale: "en",
       participant: {
@@ -114,7 +111,6 @@ describe("what the form sends", () => {
         email: "Anna@Example.com",
         name: "Anna   Andersson",
         personalNumber: PERSONAL_NUMBER,
-        phone: "070-123 45 67",
       },
       sessionIds: ["tue", "thu"],
     } satisfies StartBookingArgs);
@@ -128,6 +124,9 @@ describe("what the form sends", () => {
 
     expect(screen.queryByLabelText(m.book_baby_age_label())).toBeNull();
     expect(screen.getByText(m.book_no_babies())).toBeTruthy();
+    expect(screen.getByText(m.book_health_hint_tjej())).toBeTruthy();
+    expect(screen.queryByText(m.book_health_hint_mamma())).toBeNull();
+    expect(screen.queryByText(m.book_info_title())).toBeNull();
     expect(screen.getByText(m.terms_tjej_refund())).toBeTruthy();
     expect(screen.queryByText(m.terms_binding())).toBeNull();
     fillRequired();
@@ -137,7 +136,7 @@ describe("what the form sends", () => {
       expect(onBook).toHaveBeenCalledOnce();
     });
     expect(onBook.mock.calls[0]?.[0]).toMatchObject({
-      details: { babyAge: null, instagramHandle: null, joinGroupChat: true, note: "" },
+      details: { babyAge: null, health: "", instagramHandle: null },
       locale: "sv",
       sessionIds: ["sun"],
     });
@@ -152,6 +151,71 @@ describe("what the form sends", () => {
     expect(screen.queryByText(m.terms_tjej_refund())).toBeNull();
     expect(screen.queryByText(m.book_no_babies())).toBeNull();
     expect(screen.getByText(m.book_privacy_note())).toBeTruthy();
+    expect(screen.getByText(m.book_health_hint_mamma())).toBeTruthy();
+  });
+
+  test("the questions come in the order of Sofie's own form, with her help texts", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+    using _view = view;
+
+    const form = view.container.querySelector("form");
+    const labels = Array.from(form?.querySelectorAll("input, textarea") ?? [], (input) => {
+      const label = input.closest("label") ?? form?.querySelector(`label[for="${input.id}"]`);
+      return label?.textContent ?? "";
+    });
+    expect(labels).toEqual([
+      m.book_name_label(),
+      m.book_personal_number_label(),
+      m.book_street_label(),
+      m.book_postal_code_label(),
+      m.book_city_label(),
+      m.book_email_label(),
+      expect.stringContaining("Tisdagar"),
+      expect.stringContaining("Torsdagar"),
+      m.book_instagram_label(),
+      m.book_health_label(),
+      m.book_baby_age_label(),
+      m.book_ready_label(),
+      m.book_accept_terms_label(),
+    ]);
+    expect(screen.getByText(m.book_instagram_hint())).toBeTruthy();
+    // What ticking each box means is read out with the box.
+    const ready = screen.getByLabelText(m.book_ready_label());
+    expect(ready.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(ready.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      m.book_ready_statement(),
+    );
+    expect(screen.getByText(m.book_terms_accept_intro())).toBeTruthy();
+  });
+
+  test("mammaträning says what is good to know, before the form", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+    using _view = view;
+
+    const info = view.container.querySelector("[data-book-info]");
+    for (const line of [
+      m.book_info_first_session(),
+      m.book_info_pram(),
+      m.book_info_baby_age(),
+      m.book_info_start(),
+    ]) {
+      expect(info?.textContent).toContain(line);
+    }
+    const form = view.container.querySelector("form");
+    expect(
+      info && form ? info.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING : 0,
+    ).toBeTruthy();
+  });
+
+  test("a full mammaträning shows no form, and nothing about it", async () => {
+    using _view = await renderWithRouter(
+      <BookingPageView course={FULL} locale="sv" onBook={bookingSpy(FULL)} testData={false} />,
+    );
+    expect(screen.queryByText(m.book_info_title())).toBeNull();
   });
 });
 
@@ -176,6 +240,38 @@ describe("days and price", () => {
     );
 
     fireEvent.click(day(/Torsdagar/));
+    fillRequired();
+    submit();
+    await vi.waitFor(() => {
+      expect(onBook).toHaveBeenCalledOnce();
+    });
+    expect(onBook.mock.calls[0]?.[0].sessionIds).toEqual(["thu"]);
+  });
+
+  test("a day can be unticked again, and a day without a limit or a note is just its name", async () => {
+    const plain: PublicCourse = {
+      ...MAMMA,
+      sessions: MAMMA.sessions.map((session) => ({ ...session, note: null, spotsLeft: null })),
+      spotsPerSession: null,
+    };
+    const onBook = bookingSpy(plain);
+    const view = await renderWithRouter(
+      <BookingPageView course={plain} locale="sv" onBook={onBook} testData={false} />,
+    );
+    using _view = view;
+
+    expect(
+      day(/Tisdagar/)
+        .closest("label")
+        ?.querySelectorAll("span span"),
+    ).toHaveLength(1);
+    fireEvent.click(day(/Tisdagar/));
+    fireEvent.click(day(/Torsdagar/));
+    fireEvent.click(day(/Tisdagar/));
+    expect(day(/Tisdagar/).checked).toBe(false);
+    expect(view.container.querySelector("[data-booking-total]")?.textContent).toBe(
+      m.book_total({ price: priceLabel(960, "sv") }),
+    );
     fillRequired();
     submit();
     await vi.waitFor(() => {
@@ -220,7 +316,6 @@ describe("checking before sending", () => {
       <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
     );
 
-    fill(m.book_phone_label(), "08-12");
     fill(m.book_personal_number_label(), "18900101-9803");
     fill(m.book_postal_code_label(), "2113");
     fill(m.book_instagram_label(), "not a handle!");
@@ -231,22 +326,38 @@ describe("checking before sending", () => {
       m.book_validation_days(),
       m.book_validation_name(),
       m.book_validation_email(),
-      m.book_validation_phone(),
       m.book_validation_personal_number(),
       m.book_validation_street(),
       m.book_validation_postal_code(),
       m.book_validation_city(),
-      m.book_validation_experience(),
       m.book_validation_instagram(),
+      m.book_validation_ready(),
     ]) {
       expect(screen.getByText(message)).toBeTruthy();
     }
     expect(invalid(m.book_personal_number_label())).toBe(true);
     expect(onBook).not.toHaveBeenCalled();
   });
+
+  test("health and injuries hold at most 2000 characters", async () => {
+    const onBook = bookingSpy(MAMMA);
+    using _view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+    );
+
+    fireEvent.click(day(/Torsdagar/));
+    fillRequired();
+    // The textarea stops at its limit; pasted text past it is still checked.
+    fill(m.book_health_label(), "x".repeat(2001));
+    submit();
+
+    expect(await screen.findByText(m.book_validation_too_long({ max: 2000 }))).toBeTruthy();
+    expect(invalid(m.book_health_label())).toBe(true);
+    expect(onBook).not.toHaveBeenCalled();
+  });
 });
 
-describe("personnummer and phone number, when the field is left", () => {
+describe("the personnummer, when the field is left", () => {
   function typeAndLeave(label: string, value: string) {
     const input = screen.getByLabelText<HTMLInputElement>(label);
     fireEvent.change(input, { target: { value } });
@@ -290,66 +401,19 @@ describe("personnummer and phone number, when the field is left", () => {
       "850709-98",
     );
   });
-
-  test.each([
-    "0701234567",
-    "070 123 45 67",
-    "+46 70 123 45 67",
-    "+46701234567",
-    "0046 70 123 45 67",
-  ])("the Swedish number %s is shown as 070-123 45 67", async (typed) => {
-    using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
-    );
-
-    expect(typeAndLeave(m.book_phone_label(), typed).value).toBe("070-123 45 67");
-  });
-
-  test("a number from another country is accepted with its country code, and sent", async () => {
-    const onBook = bookingSpy(TJEJ);
-    using _view = await renderWithRouter(
-      <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
-    );
-
-    fillRequired();
-    expect(typeAndLeave(m.book_phone_label(), "+44 7700 900123").value).toBe("+44 7700900123");
-    submit();
-    await vi.waitFor(() => {
-      expect(onBook).toHaveBeenCalledOnce();
-    });
-    expect(onBook.mock.calls[0]?.[0].participant.phone).toBe("+44 7700900123");
-  });
-
-  test.each(["070-123 45", "ring mig", "7700 900123"])(
-    "the phone number %s is refused and left as typed",
-    async (typed) => {
-      const onBook = bookingSpy(TJEJ);
-      using _view = await renderWithRouter(
-        <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
-      );
-
-      fillRequired();
-      expect(typeAndLeave(m.book_phone_label(), typed).value).toBe(typed);
-      submit();
-      expect(await screen.findByText(m.book_validation_phone())).toBeTruthy();
-      expect(screen.getByLabelText<HTMLInputElement>(m.book_phone_label()).value).toBe(typed);
-      expect(onBook).not.toHaveBeenCalled();
-    },
-  );
 });
 
 describe("what bookings.start says no to", () => {
   const fieldProblems: ReadonlyArray<[BookingProblem, () => string]> = [
     ["NAME_INVALID", m.book_name_label],
     ["EMAIL_INVALID", m.book_email_label],
-    ["PHONE_INVALID", m.book_phone_label],
     ["PERSONAL_NUMBER_INVALID", m.book_personal_number_label],
     ["ADDRESS_STREET_INVALID", m.book_street_label],
     ["ADDRESS_POSTAL_CODE_INVALID", m.book_postal_code_label],
     ["ADDRESS_CITY_INVALID", m.book_city_label],
     ["BABY_AGE_TOO_LONG", m.book_baby_age_label],
     ["INSTAGRAM_INVALID", m.book_instagram_label],
-    ["NOTE_TOO_LONG", m.book_note_label],
+    ["HEALTH_TOO_LONG", m.book_health_label],
   ];
 
   test.each(fieldProblems)("%s lands on its own field", async (problem, label) => {
@@ -435,6 +499,19 @@ describe("what bookings.start says no to", () => {
     expect(
       alert.compareDocumentPosition(submitButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  test("an error of another shape from the backend says the booking wasn't sent", async () => {
+    const onBook = vi.fn<OnBook>().mockRejectedValue(new ConvexError({ code: "SOMETHING_ELSE" }));
+    using _view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+    );
+
+    fireEvent.click(day(/Torsdagar/));
+    fillRequired();
+    submit();
+
+    expect((await screen.findByRole("alert")).textContent).toBe(m.book_failed());
   });
 
   test("any other failure says the booking wasn't sent, without repeating what was typed", async () => {
@@ -623,6 +700,9 @@ describe("the test data button", () => {
       ok: true,
     });
     expect(sent.details.babyAge).not.toBeNull();
+    expect(sent.details.health).not.toBe("");
+    expect(sent.details.instagramHandle).not.toBeNull();
+    expect(sent.acceptedResponsibility).toBe(true);
   });
 
   test("keeps an email address the tester already typed", async () => {

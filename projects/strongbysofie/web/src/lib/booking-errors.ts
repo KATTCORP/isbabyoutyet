@@ -1,7 +1,7 @@
 import {
   BABY_AGE_MAX_LENGTH,
   BOOKING_PROBLEMS,
-  NOTE_MAX_LENGTH,
+  HEALTH_MAX_LENGTH,
 } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingProblem, BookingRejection } from "@strongbysofie/backend/src/bookingRules";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
@@ -24,11 +24,10 @@ export type BookingErrorField =
   | "babyAge"
   | "city"
   | "email"
+  | "health"
   | "instagramHandle"
   | "name"
-  | "note"
   | "personalNumber"
-  | "phone"
   | "postalCode"
   | "root"
   | "sessionIds"
@@ -71,17 +70,16 @@ const problemErrors = {
   COURSE_NOT_FOUND: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   COURSE_NOT_OPEN: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   EMAIL_INVALID: () => ({ field: "email", message: m.book_validation_email() }),
+  HEALTH_TOO_LONG: () => ({
+    field: "health",
+    message: m.book_validation_too_long({ max: HEALTH_MAX_LENGTH }),
+  }),
   INSTAGRAM_INVALID: () => ({ field: "instagramHandle", message: m.book_validation_instagram() }),
   NAME_INVALID: () => ({ field: "name", message: m.book_validation_name() }),
-  NOTE_TOO_LONG: () => ({
-    field: "note",
-    message: m.book_validation_too_long({ max: NOTE_MAX_LENGTH }),
-  }),
   PERSONAL_NUMBER_INVALID: () => ({
     field: "personalNumber",
     message: m.book_validation_personal_number(),
   }),
-  PHONE_INVALID: () => ({ field: "phone", message: m.book_validation_phone() }),
   PRICE_MISSING: (context) => ({
     field: "sessionIds",
     message: m.book_total_unavailable({

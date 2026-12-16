@@ -30,10 +30,8 @@ const ANNA = adminBooking({});
 const BEA_PAID = adminBooking({
   details: {
     babyAge: null,
-    experience: "new",
+    health: "",
     instagramHandle: null,
-    joinGroupChat: false,
-    note: "",
   },
   id: bookingId("booking-bea"),
   paidOn: "2027-01-14",
@@ -111,16 +109,14 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "Anna Andersson",
     m.admin_booking_status_booked(),
     "anna@example.com",
-    "070-174 06 05",
     "18900101-9802",
     "Exempelgatan 1",
     "211 34 Malmö",
     "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
     "SBSANNA2222",
-    m.book_experience_some(),
     "4 månader",
     "@anna.tranar",
-    m.admin_bookings_group_chat_yes(),
+    m.admin_bookings_health(),
     "Lite ont i axeln",
   ]) {
     expect(anna).toContain(expected);
@@ -132,11 +128,13 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "14 januari 2027",
     m.admin_payment_swish(),
     m.admin_bookings_personal_number_unreadable(),
-    m.admin_bookings_group_chat_no(),
     "Torsdagar 10:00–11:00",
   ]) {
     expect(bea).toContain(expected);
   }
+  // Nothing written under health, and no baby age given: neither is shown.
+  expect(bea).not.toContain(m.admin_bookings_health());
+  expect(bea).not.toContain(m.admin_bookings_baby_age());
   expect(
     screen.getByText(m.admin_bookings_counts({ booked: 1, cancelled: 0, paid: 1 })),
   ).toBeTruthy();
@@ -310,7 +308,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
   expect(file?.mimeType).toBe("text/csv;charset=utf-8");
   const [, anna, bea, end] = (file?.text ?? "").slice(1).split("\r\n");
   expect(anna).toContain(
-    "Anna Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;070-174 06 05;",
+    "Anna Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
   );
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;SBSANNA2222");
   expect(bea).toContain("SBS-2027-0001;2027-01-14;Mammaträning vår");

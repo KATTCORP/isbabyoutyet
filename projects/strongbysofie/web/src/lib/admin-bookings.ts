@@ -1,6 +1,5 @@
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
-import type { BookingStatus, Experience, PaymentMethod } from "@strongbysofie/backend/src/bookings";
-import { formatPhone } from "@strongbysofie/backend/src/phone";
+import type { BookingStatus, PaymentMethod } from "@strongbysofie/backend/src/bookings";
 import type { FunctionReturnType } from "convex/server";
 
 import { sessionDayLabel } from "@/lib/course-format";
@@ -57,24 +56,9 @@ export const PAYMENT_METHODS = [
   "other",
 ] as const satisfies ReadonlyArray<PaymentMethod>;
 
-const experienceLabels = {
-  experienced: m.book_experience_experienced,
-  new: m.book_experience_new,
-  some: m.book_experience_some,
-} as const satisfies Record<Experience, () => string>;
-
-export function experienceLabel(experience: Experience) {
-  return experienceLabels[experience]();
-}
-
 /** A stored personnummer (twelve digits) as it is written: `YYYYMMDD-NNNN`. */
 export function personalNumberLabel(digits: string) {
   return digits.length === 12 ? `${digits.slice(0, 8)}-${digits.slice(8)}` : digits;
-}
-
-/** A stored phone number (E.164) as people read it: `070-123 45 67`, or `+44 7700900123`. */
-export function phoneLabel(phone: string) {
-  return formatPhone(phone);
 }
 
 /** When something happened, as Sofie reads it: "12 jan. 2027 10:30", in Swedish time. */

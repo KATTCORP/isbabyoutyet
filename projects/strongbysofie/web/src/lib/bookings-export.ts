@@ -37,7 +37,6 @@ export function bookingsExportFile(input: BookingsExport): TextFile {
       name: booking.participant.name,
       paidOn: booking.paidOn,
       personalNumber: personal?.personalNumber ?? null,
-      phone: booking.participant.phone,
       postalCode: personal?.address.postalCode ?? "",
       receiptNumber: booking.receiptNumber,
       reference: booking.reference,

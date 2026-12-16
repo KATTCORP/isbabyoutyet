@@ -1,16 +1,14 @@
 import {
   BABY_AGE_MAX_LENGTH,
   CITY_MAX_LENGTH,
+  HEALTH_MAX_LENGTH,
   NAME_MAX_LENGTH,
-  NOTE_MAX_LENGTH,
   STREET_MAX_LENGTH,
   checkBooking,
 } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingRequest } from "@strongbysofie/backend/src/bookingRules";
-import type { Experience } from "@strongbysofie/backend/src/bookings";
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
 import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
-import { formatPhone, normalizePhone } from "@strongbysofie/backend/src/phone";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import {
   FormControl,
@@ -40,22 +38,18 @@ import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
-const EXPERIENCES = ["new", "some", "experienced"] as const satisfies ReadonlyArray<Experience>;
-
-/** What the booking form edits, as the inputs hold it. */
+/** What the booking form edits, as the inputs hold it: Sofie's own form's questions. */
 export type BookingFormValues = {
+  /** "Jag är redo ✨": she listens to her body and trains on her own terms. */
+  acceptedResponsibility: boolean;
   acceptedTerms: boolean;
   babyAge: string;
   city: string;
   email: string;
-  /** Empty until the participant picks one. */
-  experience: Experience | "";
+  health: string;
   instagramHandle: string;
-  joinGroupChat: boolean;
   name: string;
-  note: string;
   personalNumber: string;
-  phone: string;
   postalCode: string;
   sessionIds: Array<string>;
   street: string;
@@ -66,27 +60,19 @@ type BookingFormControl = Control<BookingFormValues, unknown, StartBookingArgs>;
 /** What is being booked, and in which language the participant's emails should come. */
 type BookingTarget = { course: PublicCourse; locale: Locale };
 
-const experienceLabels = {
-  experienced: m.book_experience_experienced,
-  new: m.book_experience_new,
-  some: m.book_experience_some,
-} as const satisfies Record<Experience, () => string>;
-
 /** A blank form; a course with a single session day has it picked already, unless it is full. */
 function bookingFormValues(course: PublicCourse): BookingFormValues {
   const only = course.sessions.length === 1 ? course.sessions[0] : undefined;
   return {
+    acceptedResponsibility: false,
     acceptedTerms: false,
     babyAge: "",
     city: "",
     email: "",
-    experience: "",
+    health: "",
     instagramHandle: "",
-    joinGroupChat: true,
     name: "",
-    note: "",
     personalNumber: "",
-    phone: "",
     postalCode: "",
     sessionIds: only && !isSessionFull(only) ? [only.id] : [],
     street: "",
@@ -111,14 +97,11 @@ function pickedSessionIds(sessionIds: ReadonlyArray<string>, course: PublicCours
 
 /** The form's values as the request `checkBooking` reads and `bookings.start` takes. */
 function bookingRequest(values: BookingFormValues, course: PublicCourse) {
-  const experience: Experience = values.experience === "" ? "new" : values.experience;
   return {
     details: {
       babyAge: course.kind === "mammatraning" ? optionalText(values.babyAge) : null,
-      experience,
+      health: values.health.trim(),
       instagramHandle: optionalText(values.instagramHandle),
-      joinGroupChat: values.joinGroupChat,
-      note: values.note.trim(),
     },
     participant: {
       address: {
@@ -129,7 +112,6 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
       email: values.email.trim(),
       name: values.name.trim(),
       personalNumber: values.personalNumber.trim(),
-      phone: values.phone.trim(),
     },
     sessionIds: pickedSessionIds(values.sessionIds, course),
   } satisfies BookingRequest;
@@ -137,15 +119,15 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
 
 /** One message of the form, on the field it is about. */
 type FormIssue = {
-  field: Exclude<BookingErrorField, "root"> | "acceptedTerms" | "experience";
+  field: Exclude<BookingErrorField, "root"> | "acceptedResponsibility" | "acceptedTerms";
   message: string;
 };
 
 /**
  * Everything wrong with the form as it stands. The backend's own
  * `checkBooking` decides what a valid request is, so the form and
- * `bookings.start` never disagree; the form adds what only it knows (no
- * experience picked, terms not accepted).
+ * `bookings.start` never disagree; the form adds what only it knows (the
+ * two boxes to tick).
  */
 function formIssues(values: BookingFormValues, target: BookingTarget): ReadonlyArray<FormIssue> {
   const course = target.course;
@@ -165,8 +147,8 @@ function formIssues(values: BookingFormValues, target: BookingTarget): ReadonlyA
       });
     }
   }
-  if (values.experience === "") {
-    issues.push({ field: "experience", message: m.book_validation_experience() });
+  if (!values.acceptedResponsibility) {
+    issues.push({ field: "acceptedResponsibility", message: m.book_validation_ready() });
   }
   if (!values.acceptedTerms) {
     issues.push({ field: "acceptedTerms", message: m.book_validation_terms() });
@@ -178,17 +160,15 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
   const course = target.course;
   return z
     .object({
+      acceptedResponsibility: z.boolean(),
       acceptedTerms: z.boolean(),
       babyAge: z.string(),
       city: z.string(),
       email: z.string(),
-      experience: z.enum([...EXPERIENCES, ""]),
+      health: z.string(),
       instagramHandle: z.string(),
-      joinGroupChat: z.boolean(),
       name: z.string(),
-      note: z.string(),
       personalNumber: z.string(),
-      phone: z.string(),
       postalCode: z.string(),
       sessionIds: z.array(z.string()),
       street: z.string(),
@@ -202,6 +182,7 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
         return z.NEVER;
       }
       return {
+        acceptedResponsibility: true,
         acceptedTerms: true,
         courseId: course.id,
         locale: target.locale,
@@ -328,41 +309,6 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
   );
 }
 
-function ExperienceChoices(props: { control: BookingFormControl }) {
-  return (
-    <FormField
-      control={props.control}
-      name="experience"
-      render={(field) => (
-        <FormItem>
-          <fieldset>
-            <legend className="noir-book__label mb-2">{m.book_experience_legend()}</legend>
-            <div className="grid gap-2.5">
-              {EXPERIENCES.map((experience) => (
-                <label className="noir-choice" key={experience}>
-                  <input
-                    checked={field.field.value === experience}
-                    name={field.field.name}
-                    onBlur={field.field.onBlur}
-                    onChange={() => {
-                      field.field.onChange(experience);
-                    }}
-                    ref={experience === EXPERIENCES[0] ? field.field.ref : undefined}
-                    type="radio"
-                    value={experience}
-                  />
-                  <span>{experienceLabels[experience]()}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
 type TextFieldName =
   | "babyAge"
   | "city"
@@ -370,35 +316,29 @@ type TextFieldName =
   | "instagramHandle"
   | "name"
   | "personalNumber"
-  | "phone"
   | "postalCode"
   | "street";
 
 /** How an input helps the keyboard and the browser's autofill. */
 type TextFieldInput = {
   autoComplete: string;
-  inputMode: "email" | "numeric" | "tel" | "text";
+  inputMode: "email" | "numeric" | "text";
   maxLength: number;
   placeholder: string | undefined;
-  type: "email" | "tel" | "text";
+  type: "email" | "text";
 };
 
 /**
- * What a field's value becomes when it is left: a valid personnummer or
- * phone number in the one way it is written, or `null` to leave what was
- * typed alone (it isn't valid, and the field says so). Both are read by the
- * backend's own parsers, so the form and the server agree.
+ * What a field's value becomes when it is left: a valid personnummer in the
+ * one way it is written, or `null` to leave what was typed alone (it isn't
+ * valid, and the field says so). It is read by the backend's own parser, so
+ * the form and the server agree.
  */
 const tidiers = {
   /** `ÅÅÅÅMMDD-NNNN`. */
   personalNumber: (typed: string) => {
     const digits = normalizePersonalNumber({ input: typed, today: stockholmDate(Date.now()) });
     return digits === null ? null : `${digits.slice(0, 8)}-${digits.slice(8)}`;
-  },
-  /** `070-123 45 67`, or another country's number with its country code. */
-  phone: (typed: string) => {
-    const phone = normalizePhone(typed);
-    return phone === null ? null : formatPhone(phone);
   },
 } as const satisfies Record<string, (typed: string) => string | null>;
 
@@ -418,6 +358,7 @@ function TextField(props: {
       render={(field) => (
         <FormItem className="content-start">
           <FormLabel className="noir-book__label">{props.label}</FormLabel>
+          {props.hint === null ? null : <FormDescription>{props.hint}</FormDescription>}
           <FormControl>
             <Input
               className="noir-book__input"
@@ -432,7 +373,6 @@ function TextField(props: {
               }}
             />
           </FormControl>
-          {props.hint === null ? null : <FormDescription>{props.hint}</FormDescription>}
           <FormMessage />
         </FormItem>
       )}
@@ -440,10 +380,12 @@ function TextField(props: {
   );
 }
 
+/** A box that must be ticked, under what ticking it says (`statement`, read out with the box). */
 function CheckboxField(props: {
   control: BookingFormControl;
   label: string;
-  name: "acceptedTerms" | "joinGroupChat";
+  name: "acceptedResponsibility" | "acceptedTerms";
+  statement: string;
 }) {
   return (
     <FormField
@@ -451,6 +393,7 @@ function CheckboxField(props: {
       name={props.name}
       render={(field) => (
         <FormItem>
+          <FormDescription className="noir-book__statement">{props.statement}</FormDescription>
           <label className="noir-choice">
             <FormControl>
               <input
@@ -496,10 +439,11 @@ const TEXT = {
 } as const satisfies TextFieldInput;
 
 /**
- * The booking form: session days with the places left on each (full days
- * can't be picked) and the price for the days picked, who is booking, what
- * the invoice needs, their experience, mammaträning's baby age, Instagram
- * and the group chat, a note, and the course kind's terms.
+ * The booking form, asking what Sofie's own form asks, in its order: name,
+ * personnummer, address and email; the session days, with the places left
+ * on each (full days can't be picked) and the price for the days picked;
+ * Instagram (for the group chat), health and injuries, and mammaträning's
+ * baby age; then that she listens to her body, and the course kind's terms.
  *
  * It checks itself with the backend's `checkBooking`, then hands
  * `bookings.start` args to `onBook`. A
@@ -571,10 +515,10 @@ export function BookingFormView(props: {
                   {
                     ...typed,
                     ...test,
+                    acceptedResponsibility: true,
                     acceptedTerms: true,
                     // A tester who typed their own address gets the emails there.
                     email: typed.email.trim() === "" ? test.email : typed.email,
-                    experience: "some",
                     sessionIds: free ? [free.id] : [],
                   },
                   { keepDefaultValues: true },
@@ -583,14 +527,6 @@ export function BookingFormView(props: {
             }}
           />
         ) : null}
-        <Section
-          legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
-        >
-          <SessionChoices control={control} target={target} />
-          <BookingTotal control={control} target={target} />
-          {isMamma ? null : <p className="noir-book__aside">{m.book_no_babies()}</p>}
-        </Section>
-
         <Section legend={m.book_about_you()}>
           <TextField
             control={control}
@@ -600,27 +536,6 @@ export function BookingFormView(props: {
             name="name"
             tidy={null}
           />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              control={control}
-              hint={null}
-              input={{ ...TEXT, autoComplete: "email", inputMode: "email", type: "email" }}
-              label={m.book_email_label()}
-              name="email"
-              tidy={null}
-            />
-            <TextField
-              control={control}
-              hint={m.book_phone_hint()}
-              input={{ ...TEXT, autoComplete: "tel", inputMode: "tel", maxLength: 30, type: "tel" }}
-              label={m.book_phone_label()}
-              name="phone"
-              tidy="phone"
-            />
-          </div>
-        </Section>
-
-        <Section legend={m.book_invoice_legend()}>
           <p className="noir-book__aside">{m.book_privacy_note()}</p>
           <TextField
             control={control}
@@ -661,10 +576,54 @@ export function BookingFormView(props: {
               tidy={null}
             />
           </div>
+          <TextField
+            control={control}
+            hint={null}
+            input={{ ...TEXT, autoComplete: "email", inputMode: "email", type: "email" }}
+            label={m.book_email_label()}
+            name="email"
+            tidy={null}
+          />
+        </Section>
+
+        <Section
+          legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
+        >
+          <SessionChoices control={control} target={target} />
+          <BookingTotal control={control} target={target} />
+          {isMamma ? null : <p className="noir-book__aside">{m.book_no_babies()}</p>}
         </Section>
 
         <Section legend={m.book_training_legend()}>
-          <ExperienceChoices control={control} />
+          <TextField
+            control={control}
+            hint={m.book_instagram_hint()}
+            input={{ ...TEXT, maxLength: 40, placeholder: m.book_instagram_placeholder() }}
+            label={m.book_instagram_label()}
+            name="instagramHandle"
+            tidy={null}
+          />
+          <FormField
+            control={control}
+            name="health"
+            render={(field) => (
+              <FormItem>
+                <FormLabel className="noir-book__label">{m.book_health_label()}</FormLabel>
+                <FormDescription>
+                  {isMamma ? m.book_health_hint_mamma() : m.book_health_hint_tjej()}
+                </FormDescription>
+                <FormControl>
+                  <Textarea
+                    className="noir-book__input"
+                    maxLength={HEALTH_MAX_LENGTH}
+                    rows={3}
+                    {...field.field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
           {isMamma ? (
             <TextField
               control={control}
@@ -679,39 +638,22 @@ export function BookingFormView(props: {
               tidy={null}
             />
           ) : null}
-          <TextField
-            control={control}
-            hint={null}
-            input={{ ...TEXT, maxLength: 40, placeholder: m.book_instagram_placeholder() }}
-            label={m.book_instagram_label()}
-            name="instagramHandle"
-            tidy={null}
-          />
-          <CheckboxField control={control} label={m.book_group_chat_label()} name="joinGroupChat" />
-          <FormField
-            control={control}
-            name="note"
-            render={(field) => (
-              <FormItem>
-                <FormLabel className="noir-book__label">{m.book_note_label()}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    className="noir-book__input"
-                    maxLength={NOTE_MAX_LENGTH}
-                    placeholder={m.book_note_placeholder()}
-                    rows={3}
-                    {...field.field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
         </Section>
 
         <Section legend={m.book_terms_legend()}>
+          <CheckboxField
+            control={control}
+            label={m.book_ready_label()}
+            name="acceptedResponsibility"
+            statement={m.book_ready_statement()}
+          />
           <BookingTerms kind={props.course.kind} />
-          <CheckboxField control={control} label={m.book_accept_terms()} name="acceptedTerms" />
+          <CheckboxField
+            control={control}
+            label={m.book_accept_terms_label()}
+            name="acceptedTerms"
+            statement={m.book_terms_accept_intro()}
+          />
         </Section>
 
         <div className="grid gap-3">

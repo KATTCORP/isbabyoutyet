@@ -217,7 +217,7 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
  * costs, the reference, and where it stands, live: booked with the invoice
  * to come, paid with the receipt number and the day, or cancelled. `null`
  * is a link to no booking. It shows the name and the email, and never the
- * personnummer, the address or the phone number, which it doesn't have.
+ * personnummer or the address, which it doesn't have.
  *
  * @internal Exported for tests.
  */

@@ -8,13 +8,13 @@ const LATEST = bookingSummary({
   course: TJEJ_COURSE,
   createdAt: Date.parse("2027-01-14T08:00:00.000Z"),
   id: bookingId("booking-anna-2"),
-  participant: { email: "anna@example.com", name: "Anna Berg", phone: "+46701740699" },
+  participant: { email: "anna@example.com", name: "Anna Berg" },
   reference: "SBSANNA3333",
 });
 const BEA = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
-  participant: { email: "bea@example.com", name: "Bea Berg", phone: "+46701740606" },
+  participant: { email: "bea@example.com", name: "Bea Berg" },
   reference: "SBSBEAB2222",
 });
 const FIRST = bookingSummary({});
@@ -26,11 +26,10 @@ test("customers are the people who booked, one per email address, the latest fir
     "anna@example.com",
     "bea@example.com",
   ]);
-  // Name and phone as on her latest booking; her bookings newest first.
+  // Name as on her latest booking; her bookings newest first.
   expect(customers[0]).toMatchObject({
     lastBookedAt: LATEST.createdAt,
     name: "Anna Berg",
-    phone: "+46701740699",
   });
   expect(customers[0]?.bookings.map((booking) => booking.reference)).toEqual([
     "SBSANNA3333",
