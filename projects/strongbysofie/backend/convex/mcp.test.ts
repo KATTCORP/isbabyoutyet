@@ -390,7 +390,8 @@ test("a recorded past round is never shown to the public as bookable and takes n
     participant: {
       address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
       email: "anna@example.com",
-      name: "Anna Andersson",
+      firstName: "Anna",
+      lastName: "Andersson",
       personalNumber: "18900101-9802",
     },
     sessionIds: ["wed"],
@@ -509,7 +510,8 @@ async function bookedCourse(t: TestConvex, token: string) {
     participant: {
       address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
       email: "anna@example.com",
-      name: "Anna Andersson",
+      firstName: "Anna",
+      lastName: "Andersson",
       personalNumber: "18900101-9802",
     },
     sessionIds: ["wed"],

@@ -27,18 +27,34 @@ export const postalAddressValidator = v.object({
 export const participantInputValidator = v.object({
   address: postalAddressValidator,
   email: v.string(),
-  name: v.string(),
+  firstName: v.string(),
+  lastName: v.string(),
   personalNumber: v.string(),
 });
 
 /**
- * The participant as stored: email lowercased, and the personnummer only as
- * sealed text (`src/personalDataCrypto.ts`), which nobody reads in the
- * dashboard.
+ * The participant as stored: email lowercased, the full name ("First Last")
+ * next to its parts, and the personnummer only as sealed text
+ * (`src/personalDataCrypto.ts`), which nobody reads in the dashboard.
  */
 const storedParticipantValidator = v.object({
   address: postalAddressValidator,
   email: v.string(),
+  /**
+   * "Förnamn". Every new booking has it; rows made when the form asked for
+   * one "För- och efternamn" have only `name`. Read it through
+   * `participantNamePartsFromStored`.
+   *
+   * @todo Require once every row has it (README, Schema changes).
+   */
+  firstName: v.optional(v.string()),
+  /**
+   * "Efternamn", like `firstName`.
+   *
+   * @todo Require once every row has it (README, Schema changes).
+   */
+  lastName: v.optional(v.string()),
+  /** The full name, "First Last": what emails, receipts and admin show. */
   name: v.string(),
   personalNumberEncrypted: v.string(),
   /**

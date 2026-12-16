@@ -45,7 +45,7 @@ const BEA_PAID = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
   paidOn: "2027-01-14",
-  participant: { email: "bea@example.com", name: "Bea Berg" },
+  participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
   paymentMethod: "swish",
   receiptNumber: "SBS-2027-0001",
   reference: "SBSBEAB2222",
@@ -54,7 +54,7 @@ const BEA_PAID = bookingSummary({
 const CIA_GONE = bookingSummary({
   course: { ...TJEJ_COURSE, deleted: true },
   id: bookingId("booking-cia"),
-  participant: { email: "cia@example.com", name: "Cia Ceder" },
+  participant: { email: "cia@example.com", firstName: "Cia", lastName: "Ceder", name: "Cia Ceder" },
   reference: "SBSCIAC2222",
   status: "cancelled",
 });

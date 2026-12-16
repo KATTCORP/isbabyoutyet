@@ -53,6 +53,8 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
     createdAt: booking.createdAt,
     days: bookedDays(booking, opts),
     email: booking.participant.email,
+    firstName: booking.participant.firstName,
+    lastName: booking.participant.lastName,
     name: booking.participant.name,
     paidOn: booking.paidOn,
     personalNumber: booking.participant.personalNumber,

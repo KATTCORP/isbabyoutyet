@@ -32,7 +32,10 @@ export type PostalAddress = {
 export type BookingParticipant = {
   readonly address: PostalAddress;
   readonly email: string;
-  readonly name: string;
+  /** "Förnamn": 1–60 characters once trimmed; stored with single spaces. */
+  readonly firstName: string;
+  /** "Efternamn": 1–60 characters once trimmed; stored with single spaces. */
+  readonly lastName: string;
   /**
    * A Swedish personnummer as typed (`YYYYMMDD-NNNN`, `YYYYMMDDNNNN`,
    * `YYMMDD-NNNN`, `YYMMDDNNNN`), for the invoice. Stored encrypted, as
@@ -40,6 +43,34 @@ export type BookingParticipant = {
    */
   readonly personalNumber: string;
 };
+
+/**
+ * A participant's name in its two parts, as the admin API answers them:
+ * `null` for a row booked when the form asked for one "För- och efternamn"
+ * (it has only the full `name`). See the backend README's Schema changes.
+ */
+export type ParticipantNameParts = {
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+};
+
+/** A stored participant's name parts, which rows made before the form split the name lack. */
+export type StoredParticipantNameParts = {
+  readonly firstName?: string;
+  readonly lastName?: string;
+};
+
+/** A stored participant's first and last name, or `null` for each an old row lacks. */
+export function participantNamePartsFromStored(
+  stored: StoredParticipantNameParts,
+): ParticipantNameParts {
+  return { firstName: stored.firstName ?? null, lastName: stored.lastName ?? null };
+}
+
+/** The full name stored and shown everywhere: "First Last". */
+export function fullName(parts: { readonly firstName: string; readonly lastName: string }) {
+  return `${parts.firstName} ${parts.lastName}`;
+}
 
 /** The questions of Sofie's booking form after who is booking and which days. */
 export type BookingDetails = {
@@ -105,7 +136,7 @@ export type BookingConfirmation = {
     readonly venue: CourseVenue;
     readonly weeks: number;
   };
-  /** As stored: the name with single spaces, the email lowercased. */
+  /** As stored: the full name ("First Last") with single spaces, the email lowercased. */
   readonly participant: { readonly email: string; readonly name: string };
   /** `SBS` + 8 characters, e.g. `SBS7KQ2MXHP`: what to quote to Sofie. */
   readonly reference: string;

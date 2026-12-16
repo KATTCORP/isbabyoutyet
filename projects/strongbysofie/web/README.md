@@ -101,7 +101,8 @@ page is `noindex`.
 
 - **Sofie's questions, in her order.** The form asks exactly what her own
   Google Form asks, labels and help texts in her words (English
-  translated): name ("För- och efternamn"), personnummer, street, postal
+  translated): first and last name ("Förnamn" and "Efternamn", side by
+  side from `sm` up, stacked on a phone; Fortnox needs both), personnummer, street, postal
   code and city, email; the days; Instagram username (with her text about
   the round's group chat: a username given means she adds them), health and
   injuries (a help text per course kind), and for mammaträning the baby's
@@ -214,8 +215,9 @@ Seven sections, in the header of every admin page:
   or reaches the page. "Skicka test till mig" calls `emailPreview.sendTest`,
   which sends that email to the signed-in admin's own address only, through
   the usual delivery: logged locally, Resend's test inbox on previews.
-- **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name,
-  personnummer, street, postal code, city and email first (Fortnox's
+- **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
+  name, last name (empty for a booking made before the form asked for
+  them apart), personnummer, street, postal code, city and email first (Fortnox's
   customer import), then days, amount, reference, status, dates, receipt
   number and course. Health and injuries stay on the booking's card. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a

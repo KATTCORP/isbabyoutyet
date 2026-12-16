@@ -28,9 +28,10 @@ export type TestBooking = {
   readonly babyAge: string;
   readonly city: string;
   readonly email: string;
+  readonly firstName: string;
   readonly health: string;
   readonly instagramHandle: string;
-  readonly name: string;
+  readonly lastName: string;
   readonly personalNumber: string;
   readonly postalCode: string;
   readonly street: string;
@@ -46,9 +47,10 @@ export function testBooking(suffix: number): TestBooking {
     babyAge: "5 månader",
     city: "Malmö",
     email: `test.testsson.${suffix}@example.com`,
+    firstName: "Test",
     health: "Testbokning. Lite ont i ena axeln sedan förlossningen.",
     instagramHandle: "test.tranar",
-    name: `Test Testsson ${suffix}`,
+    lastName: `Testsson ${suffix}`,
     personalNumber: TEST_PERSONAL_NUMBER,
     postalCode: "211 00",
     street: `Exempelgatan ${suffix}`,

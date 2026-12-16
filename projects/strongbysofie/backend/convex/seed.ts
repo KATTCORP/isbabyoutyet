@@ -7,6 +7,7 @@
  */
 import { v } from "convex/values";
 import { hashAccessToken, newAccessToken } from "../src/accessToken";
+import { fullName } from "../src/bookings";
 import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
 import type { DemoBooking } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
@@ -105,8 +106,10 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     locale: demo.locale,
     participant: {
       address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
-      email: `${asciiSlug(demo.name)}@example.com`,
-      name: demo.name,
+      email: `${asciiSlug(fullName(demo))}@example.com`,
+      firstName: demo.firstName,
+      lastName: demo.lastName,
+      name: fullName(demo),
       personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
     },
     receipt: null,

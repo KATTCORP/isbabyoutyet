@@ -55,7 +55,8 @@ function day(name: RegExp) {
 
 /** Everything a booking needs apart from its days. */
 function fillRequired() {
-  fill(m.book_name_label(), "  Anna   Andersson ");
+  fill(m.book_first_name_label(), "  Anna   Maria ");
+  fill(m.book_last_name_label(), " Andersson ");
   fill(m.book_personal_number_label(), PERSONAL_NUMBER);
   fill(m.book_street_label(), "Exempelgatan 1");
   fill(m.book_postal_code_label(), "21134");
@@ -110,7 +111,8 @@ describe("what the form sends", () => {
       participant: {
         address: { city: "Malmö", postalCode: "21134", street: "Exempelgatan 1" },
         email: "Anna@Example.com",
-        name: "Anna   Andersson",
+        firstName: "Anna   Maria",
+        lastName: "Andersson",
         personalNumber: PERSONAL_NUMBER,
       },
       sessionIds: ["tue", "thu"],
@@ -167,7 +169,8 @@ describe("what the form sends", () => {
       return label?.textContent ?? "";
     });
     expect(labels).toEqual([
-      m.book_name_label(),
+      m.book_first_name_label(),
+      m.book_last_name_label(),
       m.book_personal_number_label(),
       m.book_street_label(),
       m.book_postal_code_label(),
@@ -325,7 +328,8 @@ describe("checking before sending", () => {
     expect(await screen.findByText(m.book_validation_terms())).toBeTruthy();
     for (const message of [
       m.book_validation_days(),
-      m.book_validation_name(),
+      m.book_validation_first_name(),
+      m.book_validation_last_name(),
       m.book_validation_email(),
       m.book_validation_personal_number(),
       m.book_validation_street(),
@@ -337,7 +341,46 @@ describe("checking before sending", () => {
       expect(screen.getByText(message)).toBeTruthy();
     }
     expect(invalid(m.book_personal_number_label())).toBe(true);
+    expect(invalid(m.book_first_name_label())).toBe(true);
+    expect(invalid(m.book_last_name_label())).toBe(true);
     expect(onBook).not.toHaveBeenCalled();
+  });
+
+  test("first and last name are each required, with their own message", async () => {
+    const onBook = bookingSpy(MAMMA);
+    using _view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+    );
+
+    fireEvent.click(day(/Torsdagar/));
+    fillRequired();
+    fill(m.book_last_name_label(), "   ");
+    submit();
+
+    expect(await screen.findByText(m.book_validation_last_name())).toBeTruthy();
+    expect(invalid(m.book_last_name_label())).toBe(true);
+    expect(invalid(m.book_first_name_label())).toBe(false);
+    expect(screen.queryByText(m.book_validation_first_name())).toBeNull();
+    expect(onBook).not.toHaveBeenCalled();
+
+    fill(m.book_last_name_label(), "Andersson");
+    fill(m.book_first_name_label(), "");
+    submit();
+
+    expect(await screen.findByText(m.book_validation_first_name())).toBeTruthy();
+    expect(invalid(m.book_first_name_label())).toBe(true);
+    expect(onBook).not.toHaveBeenCalled();
+  });
+
+  test("the name fields help autofill and stop at 60 characters", async () => {
+    using _view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+
+    const first = screen.getByLabelText<HTMLInputElement>(m.book_first_name_label());
+    const last = screen.getByLabelText<HTMLInputElement>(m.book_last_name_label());
+    expect([first.autocomplete, first.maxLength]).toEqual(["given-name", 60]);
+    expect([last.autocomplete, last.maxLength]).toEqual(["family-name", 60]);
   });
 
   test("health and injuries hold at most 2000 characters", async () => {
@@ -406,7 +449,8 @@ describe("the personnummer, when the field is left", () => {
 
 describe("what bookings.start says no to", () => {
   const fieldProblems: ReadonlyArray<[BookingProblem, () => string]> = [
-    ["NAME_INVALID", m.book_name_label],
+    ["FIRST_NAME_INVALID", m.book_first_name_label],
+    ["LAST_NAME_INVALID", m.book_last_name_label],
     ["EMAIL_INVALID", m.book_email_label],
     ["PERSONAL_NUMBER_INVALID", m.book_personal_number_label],
     ["ADDRESS_STREET_INVALID", m.book_street_label],
@@ -701,10 +745,11 @@ describe("the test data button", () => {
 
     fireEvent.click(screen.getByRole("button", { name: m.test_data_fill() }));
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>(m.book_name_label()).value).toMatch(
-        /^Test Testsson \d+$/,
+      expect(screen.getByLabelText<HTMLInputElement>(m.book_last_name_label()).value).toMatch(
+        /^Testsson \d+$/,
       );
     });
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_first_name_label()).value).toBe("Test");
     expect(onBook).not.toHaveBeenCalled();
     expect(screen.getByLabelText<HTMLInputElement>(m.book_email_label()).value).toMatch(
       /@example\.com$/,
@@ -736,7 +781,7 @@ describe("the test data button", () => {
     fill(m.book_email_label(), "jag@example.org");
     fireEvent.click(screen.getByRole("button", { name: m.test_data_fill() }));
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>(m.book_name_label()).value).not.toBe("");
+      expect(screen.getByLabelText<HTMLInputElement>(m.book_first_name_label()).value).not.toBe("");
     });
     expect(screen.getByLabelText<HTMLInputElement>(m.book_email_label()).value).toBe(
       "jag@example.org",

@@ -236,7 +236,7 @@ that deployment's address.
 
 A booking is one participant's place on a course. Nothing is paid online:
 the booking form asks what Sofie's own (Google) booking form asks, in its
-order: name, personnummer, address and email (what the invoice needs), the
+order: first and last name, personnummer, address and email (what the invoice needs), the
 days, an Instagram username for the round's group chat, health and
 injuries, and for mammaträning the baby's age; then two boxes to tick. She
 invoices from Fortnox, and marks the booking paid at `/admin` when the
@@ -265,7 +265,8 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
   courseId: string; // PublicCourse.id
   sessionIds: Array<string>; // which session days, in the order chosen
   participant: {
-    name: string; // "För- och efternamn", 2–100 characters
+    firstName: string; // "Förnamn", 1–60 characters once trimmed
+    lastName: string; // "Efternamn", 1–60 characters once trimmed
     email: string;
     personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"; a space or "+" may replace the dash
     address: {
@@ -302,7 +303,7 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
     weeks;
   }
   participant: {
-    name: string;
+    name: string; // the full name, "First Last"
     email: string;
   } // as stored: single spaces, lowercased
 }
@@ -313,7 +314,10 @@ transaction, so two people can't take the last place. The amount comes from
 the course's price for `sessionIds.length` days, never from the client. It
 stores the booking as `booked` and schedules the [emails](#emails).
 
-Stored normalized: the email lowercased, the postal code as `NNN NN`, the
+Stored normalized: the first and last name with single spaces, and the
+full name (`participant.name`, "First Last") next to them, which is what
+the emails, the receipt's buyer, the booking's page and admin show; the
+email lowercased, the postal code as `NNN NN`, the
 Instagram handle without `@`, the health text trimmed, and the personnummer
 as twelve digits, [sealed](#personal-data).
 
@@ -342,7 +346,8 @@ A request that can't be booked throws a `ConvexError` whose data is
 | `SESSION_DUPLICATE`           | The same session id twice                                                                 |
 | `SESSION_UNKNOWN`             | A session id the course doesn't have                                                      |
 | `PRICE_MISSING`               | The course has no price for that number of days                                           |
-| `NAME_INVALID`                | Name shorter than 2 or longer than 100 characters                                         |
+| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                              |
+| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                               |
 | `EMAIL_INVALID`               | Not an email address                                                                      |
 | `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit    |
 | `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                       |
@@ -355,7 +360,7 @@ A request that can't be booked throws a `ConvexError` whose data is
 | `BUSY`                        | 30 bookings site-wide in the last minute                                                  |
 | `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused |
 
-The first fifteen come together from `checkBooking`, which the form can run
+The first sixteen come together from `checkBooking`, which the form can run
 itself before sending (`checkBooking({ course, request, today })`, with
 `today` from `stockholmDate(Date.now())` in
 [`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
@@ -447,7 +452,9 @@ authenticated` / `Not authorized`, like `courses.create`.
     sessionIds: Array<string>;
     locale: "sv" | "en";
     participant: {
-      name: string;
+      name: string; // the full name, "First Last"
+      firstName: string | null; // null for a booking made before the form asked for it apart (Schema changes)
+      lastName: string | null;
       email: string;
       personalNumber: string | null; // twelve digits; null if it can't be opened (see Personal data)
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
@@ -481,7 +488,12 @@ authenticated` / `Not authorized`, like `courses.create`.
       deleted: boolean; // a deleted course keeps its bookings
     };
     sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
-    participant: { name: string; email: string };
+    participant: {
+      name: string; // the full name, "First Last"
+      firstName: string | null; // null for an old booking (Schema changes)
+      lastName: string | null;
+      email: string;
+    };
     receiptNumber: string | null; // null unless paid
     paidOn: string | null;
     paymentMethod: "bankgiro" | "swish" | "other" | null;
@@ -842,7 +854,24 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Three transients exist.
+Four transients exist.
+
+**First and last name.** Until the booking form asked for "Förnamn" and
+"Efternamn" apart, bookings stored only the full `participant.name` ("För-
+och efternamn"). Every booking still stores the full name ("First Last"),
+which everything that shows a name reads, and now `firstName` and
+`lastName` too. Production may hold rows with only `name`, so in the table
+(`storedParticipantValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) the two are
+optional. Every read goes through `participantNamePartsFromStored`
+([`src/bookings.ts`](src/bookings.ts)), which answers `null` for a part an
+old row lacks: the admin API says so, and the CSV leaves its "Förnamn" and
+"Efternamn" cells empty (the full name is never split by guessing).
+`bookings.start` takes and stores only the new shape. **Make them
+required once every row has them**: production's old rows need their
+parts typed in by hand or backfilled by a migration (see
+[`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)),
+shipped on its own, then a PR that tightens the schema.
 
 **The booking form's old questions.** Until the booking form asked exactly
 what Sofie's own form asks, bookings stored `participant.phone`,

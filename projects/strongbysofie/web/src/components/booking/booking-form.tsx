@@ -2,7 +2,7 @@ import {
   BABY_AGE_MAX_LENGTH,
   CITY_MAX_LENGTH,
   HEALTH_MAX_LENGTH,
-  NAME_MAX_LENGTH,
+  NAME_PART_MAX_LENGTH,
   STREET_MAX_LENGTH,
   checkBooking,
 } from "@strongbysofie/backend/src/bookingRules";
@@ -46,9 +46,10 @@ export type BookingFormValues = {
   babyAge: string;
   city: string;
   email: string;
+  firstName: string;
   health: string;
   instagramHandle: string;
-  name: string;
+  lastName: string;
   personalNumber: string;
   postalCode: string;
   sessionIds: Array<string>;
@@ -69,9 +70,10 @@ function bookingFormValues(course: PublicCourse): BookingFormValues {
     babyAge: "",
     city: "",
     email: "",
+    firstName: "",
     health: "",
     instagramHandle: "",
-    name: "",
+    lastName: "",
     personalNumber: "",
     postalCode: "",
     sessionIds: only && !isSessionFull(only) ? [only.id] : [],
@@ -110,7 +112,8 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
         street: values.street.trim(),
       },
       email: values.email.trim(),
-      name: values.name.trim(),
+      firstName: values.firstName.trim(),
+      lastName: values.lastName.trim(),
       personalNumber: values.personalNumber.trim(),
     },
     sessionIds: pickedSessionIds(values.sessionIds, course),
@@ -165,9 +168,10 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
       babyAge: z.string(),
       city: z.string(),
       email: z.string(),
+      firstName: z.string(),
       health: z.string(),
       instagramHandle: z.string(),
-      name: z.string(),
+      lastName: z.string(),
       personalNumber: z.string(),
       postalCode: z.string(),
       sessionIds: z.array(z.string()),
@@ -313,8 +317,9 @@ type TextFieldName =
   | "babyAge"
   | "city"
   | "email"
+  | "firstName"
   | "instagramHandle"
-  | "name"
+  | "lastName"
   | "personalNumber"
   | "postalCode"
   | "street";
@@ -439,7 +444,8 @@ const TEXT = {
 } as const satisfies TextFieldInput;
 
 /**
- * The booking form, asking what Sofie's own form asks, in its order: name,
+ * The booking form, asking what Sofie's own form asks, in its order: first
+ * and last name,
  * personnummer, address and email; the session days, with the places left
  * on each (full days can't be picked) and the price for the days picked;
  * Instagram (for the group chat), health and injuries, and mammaträning's
@@ -528,14 +534,24 @@ export function BookingFormView(props: {
           />
         ) : null}
         <Section legend={m.book_about_you()}>
-          <TextField
-            control={control}
-            hint={null}
-            input={{ ...TEXT, autoComplete: "name", maxLength: NAME_MAX_LENGTH }}
-            label={m.book_name_label()}
-            name="name"
-            tidy={null}
-          />
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <TextField
+              control={control}
+              hint={null}
+              input={{ ...TEXT, autoComplete: "given-name", maxLength: NAME_PART_MAX_LENGTH }}
+              label={m.book_first_name_label()}
+              name="firstName"
+              tidy={null}
+            />
+            <TextField
+              control={control}
+              hint={null}
+              input={{ ...TEXT, autoComplete: "family-name", maxLength: NAME_PART_MAX_LENGTH }}
+              label={m.book_last_name_label()}
+              name="lastName"
+              tidy={null}
+            />
+          </div>
           <p className="noir-book__aside">{m.book_privacy_note()}</p>
           <TextField
             control={control}
