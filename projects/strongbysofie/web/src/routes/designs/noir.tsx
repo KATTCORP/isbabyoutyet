@@ -7,18 +7,10 @@ import { designName } from "@/lib/designs";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { m } from "@/paraglide/messages";
 
-const GOOGLE_FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Jost:wght@400;500;600&family=Mr+Dafoe&display=swap";
-
 export const Route = createFileRoute("/designs/noir")({
   component: NoirPage,
   head: () => ({
-    links: [
-      { href: "https://fonts.googleapis.com", rel: "preconnect" },
-      { crossOrigin: "anonymous", href: "https://fonts.gstatic.com", rel: "preconnect" },
-      { href: GOOGLE_FONTS_CSS, rel: "stylesheet" },
-      { href: noirCss, rel: "stylesheet" },
-    ],
+    links: [{ href: noirCss, rel: "stylesheet" }],
     meta: [{ title: `${designName("noir")} · ${m.app_name()}` }],
   }),
   loader: async (opts) => {

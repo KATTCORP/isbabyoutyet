@@ -3,8 +3,9 @@
 Sofie's muay thai-based mammaträning and tjejträning in Malmö: one page
 that presents her training. For now you book by emailing her or writing to
 her on Instagram; the page only informs. Live at
-[strongbysofie.katt.dev](https://strongbysofie.katt.dev) until
-strongbysofie.se is pointed at it. A light, single-coach cousin of
+[strongbysofie.se](https://strongbysofie.se)
+([`backend/src/site.ts`](backend/src/site.ts) names that address; the old
+`strongbysofie.katt.dev` redirects to it). A light, single-coach cousin of
 [Marvetta](../marvetta/README.md).
 
 | Path | Package | Role |
@@ -74,7 +75,7 @@ catalogue marks as her.
 
 Vercel project `strongbysofie`, Root Directory
 `projects/strongbysofie/web` with files outside it included, functions in
-`dub1`, Git LFS on (the photos), domain `strongbysofie.katt.dev`. Convex project `strongbysofie`,
+`dub1`, Git LFS on (the photos), domains `strongbysofie.se` (the site's own) and `strongbysofie.katt.dev` (redirects). Convex project `strongbysofie`,
 production in `eu-west-1`. Sentry project
 `personal-strongbysofie`.
 
