@@ -276,6 +276,7 @@ const faqs = [
   { answer: m.faq_postpartum_a, question: m.faq_postpartum_q },
   { answer: m.faq_all_sessions_a, question: m.faq_all_sessions_q },
   { answer: m.faq_tjej_intensity_a, question: m.faq_tjej_intensity_q },
+  { answer: m.faq_tjej_baby_a, question: m.faq_tjej_baby_q },
   { answer: m.faq_gloves_a, question: m.faq_gloves_q },
   { answer: m.faq_missed_a, question: m.faq_missed_q },
   { answer: m.faq_receipt_a, question: m.faq_receipt_q },

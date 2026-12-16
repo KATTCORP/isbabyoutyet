@@ -25,8 +25,9 @@
   },
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
-    "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/jost": "catalog:",
+    "@fontsource/mr-dafoe": "catalog:",
     "@hookform/resolvers": "catalog:",
     "@raf-query/react": "catalog:",
     "@strongbysofie/backend": "workspace:*",

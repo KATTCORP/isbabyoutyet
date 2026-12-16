@@ -8,17 +8,21 @@ export function noIndexHeaders() {
 }
 
 /**
- * `/robots.txt`: the home page is for everyone, the sign-in, admin and API
- * paths for no crawler. The design proposals are not listed here: they say
- * `noindex` themselves, which a crawler only sees if it may fetch them.
+ * `/robots.txt`: crawlers may fetch the home page, the sitemap and the files
+ * the home page is drawn with (scripts, styles, photos, icons), and nothing
+ * else. It names no other page, so it doesn't advertise where sign-in, admin
+ * or the design proposals live. Those pages also say `noindex` themselves.
  */
 export function robotsTxt(origin: string) {
   return `User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /auth/
-Disallow: /api/
-Disallow: /calendar/
+Disallow: /
+Allow: /$
+Allow: /sitemap.xml
+Allow: /assets/
+Allow: /photos/
+Allow: /_vercel/image
+Allow: /favicon.svg
+Allow: /apple-touch-icon.png
 
 Sitemap: ${origin}/sitemap.xml
 `;

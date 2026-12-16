@@ -23,6 +23,13 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   photo), and schema.org JSON-LD with the address and contact details.
   `/robots.txt` and `/sitemap.xml` are routes built
   from `VITE_SITE_URL` ([`src/lib/robots.ts`](src/lib/robots.ts)).
+  `robots.txt` opens only the home page, the sitemap and the files the page
+  is drawn with, and names no other page; every other page also says
+  `noindex` itself.
+- **Theme:** Noir is the whole site's look. Its colours and fonts are the
+  shared tokens in [`src/styles/app.css`](src/styles/app.css), so sign-in,
+  admin and "page not found" match the home page; the fonts (Jost, Barlow
+  Condensed, Mr Dafoe) are self-hosted `@fontsource` packages.
 - The design proposals Sofie chose from stay under `/designs` for
   reference (`src/lib/designs.ts`); nothing public links to them and they
   ask search engines to leave them out (`noindex`). They list

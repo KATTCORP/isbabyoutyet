@@ -1,46 +1,49 @@
 @import "@workspace/ui/globals.css";
-@import "@fontsource/barlow/400.css";
-@import "@fontsource/barlow/500.css";
-@import "@fontsource/barlow/600.css";
-@import "@fontsource/barlow/700.css";
-@import "@fontsource/barlow-condensed/700-italic.css";
-@import "@fontsource/barlow-condensed/800-italic.css";
-@import "@fontsource/barlow-condensed/900-italic.css";
+@import "@fontsource/jost/400.css";
+@import "@fontsource/jost/500.css";
+@import "@fontsource/jost/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/mr-dafoe/400.css";
 
 /*
-  Strong by Sofie is dark-only: ink and plum like her Instagram, with a blush
-  accent (her 💕) and gold (her 💛). One palette, so no `.dark` block.
+  Strong by Sofie is the Noir design everywhere: near-black with bone type
+  and a warm blush for the things you press, as on the home page
+  (`components/designs/noir/noir.css` holds that page's own layout). These
+  are the same colours as tokens, so the pages built from shared components
+  (sign-in, admin, "page not found") match it. One palette, so no `.dark`
+  block.
 */
 :root {
   color-scheme: dark;
-  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue Condensed", sans-serif;
-  --font-sans: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Barlow Condensed", "Oswald", "Arial Narrow", sans-serif;
+  --font-sans: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
 
-  --ink: oklch(0.17 0.025 340);
-  --plum: oklch(0.32 0.09 345);
-  --blush: oklch(0.74 0.16 5);
-  --gold: oklch(0.84 0.14 85);
-  --bone: oklch(0.96 0.012 60);
+  --ink: #0d0b0a;
+  --coal: #171413;
+  --bone: #f4ece5;
+  --ash: #b9ada5;
+  --blush: #ecd2c2;
 
   --background: var(--ink);
   --foreground: var(--bone);
-  --card: oklch(0.22 0.04 342);
+  --card: var(--coal);
   --card-foreground: var(--bone);
-  --popover: oklch(0.22 0.04 342);
+  --popover: var(--coal);
   --popover-foreground: var(--bone);
   --primary: var(--blush);
-  --primary-foreground: var(--ink);
-  --secondary: var(--plum);
+  --primary-foreground: #14110f;
+  --secondary: #26211f;
   --secondary-foreground: var(--bone);
-  --muted: oklch(0.26 0.04 342);
-  --muted-foreground: oklch(0.78 0.02 350);
-  --accent: var(--gold);
-  --accent-foreground: var(--ink);
-  --destructive: oklch(0.62 0.21 25);
-  --border: oklch(0.34 0.05 345);
-  --input: oklch(0.34 0.05 345);
+  --muted: #26211f;
+  --muted-foreground: var(--ash);
+  --accent: var(--blush);
+  --accent-foreground: #14110f;
+  --destructive: oklch(0.66 0.2 25);
+  --border: rgb(255 255 255 / 0.16);
+  --input: rgb(255 255 255 / 0.24);
   --ring: var(--blush);
-  --radius: 0.5rem;
+  /* Noir's buttons and frames are square-cornered. */
+  --radius: 0.125rem;
 }
 
 html,
@@ -71,10 +74,9 @@ body {
   background: var(--background);
 }
 
-/* Her reel captions: heavy, italic, condensed caps. */
+/* Headings as on the home page: condensed, bold. Pages add `uppercase`. */
 .font-display {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: 0.005em;
 }

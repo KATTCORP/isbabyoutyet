@@ -22,7 +22,6 @@ const sharedEnv = {
   VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
-  VERCEL_PROJECT_PRODUCTION_URL: "strongbysofie.katt.dev",
 } satisfies Record<string, string>;
 
 const productionEnv = {
@@ -106,7 +105,7 @@ describe("deployVercel", () => {
               "VITE_CONVEX_SITE_URL=https://happy-otter-123.eu-west-1.convex.site",
               `VITE_CONVEX_URL=${CONVEX_URL}`,
               "VITE_HAS_DEMO_LOGIN=false",
-              "VITE_SITE_URL=https://strongbysofie.katt.dev",
+              "VITE_SITE_URL=https://strongbysofie.se",
               "",
             ].join("\n"),
           ],
@@ -208,7 +207,6 @@ describe("deployVercel", () => {
           VERCEL_BRANCH_URL: previewEnv.VERCEL_BRANCH_URL,
           VERCEL_ENV: "preview",
           VERCEL_GIT_COMMIT_REF: "gh-readonly-queue/main/pr-280-0a1b2c3d",
-          VERCEL_PROJECT_PRODUCTION_URL: previewEnv.VERCEL_PROJECT_PRODUCTION_URL,
         },
       });
 

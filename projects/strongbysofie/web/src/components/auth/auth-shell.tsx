@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card";
 
+import { NoirLogo } from "@/components/designs/noir/noir-ui";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { m } from "@/paraglide/messages";
 
@@ -17,8 +18,8 @@ export function AuthShell(props: { children: ReactNode; description: string; tit
     <main className="flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-between gap-4">
-          <Link className="font-display text-2xl uppercase tracking-tight" to="/">
-            {m.app_name()}
+          <Link aria-label={m.app_name()} to="/">
+            <NoirLogo className="w-32" />
           </Link>
           <LocaleSwitcher />
         </div>
