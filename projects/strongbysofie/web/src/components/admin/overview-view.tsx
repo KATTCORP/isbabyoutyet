@@ -4,7 +4,11 @@ import { buttonVariants } from "@workspace/ui/components/button";
 
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
+import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/publish-course";
+import type { PublishCourses } from "@/components/admin/publish-course";
 import type { BookingSummary } from "@/lib/admin-bookings";
+import { courseWhenLabel } from "@/lib/admin-courses";
+import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { localized, sessionDayLabel } from "@/lib/course-format";
 import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
@@ -15,13 +19,87 @@ const RECENT_BOOKINGS = 5;
 
 const CARD = "rounded-lg border border-border p-4 sm:p-5";
 
-/** What needs Sofie: seller details to fill in, and bookings waiting to be marked paid. */
-function NeedsAttention(props: { hasSeller: boolean; unpaid: number }) {
-  if (props.hasSeller && props.unpaid === 0) {
+/** As many drafts as the to-do shows open; more start folded, so they don't hide the rest. */
+const DRAFTS_SHOWN_OPEN = 3;
+
+/** The drafts waiting for Sofie, and how to publish them. */
+type DraftsTodo = {
+  readonly drafts: ReadonlyArray<AdminCourseSummary>;
+  readonly locale: Locale;
+  readonly onPublish: PublishCourses;
+};
+
+/**
+ * "Utkast att granska och publicera": every draft in one to-do, a compact
+ * line each (name, when, open it, publish it), folded when there are many,
+ * with "Publicera flera" for several at once.
+ */
+function DraftsAttention(props: { todo: DraftsTodo }) {
+  const drafts = props.todo.drafts;
+  return (
+    <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="drafts">
+      <details className="group" open={drafts.length <= DRAFTS_SHOWN_OPEN}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+          <span className="font-semibold">{m.admin_overview_drafts({ count: drafts.length })}</span>
+          <span className="text-sm font-semibold text-primary group-open:hidden">
+            {m.admin_overview_drafts_show()}
+          </span>
+        </summary>
+        <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_drafts_body()}</p>
+        <ul className="mt-3 divide-y divide-primary/30 rounded-md border border-primary/40 bg-background/60">
+          {drafts.map((draft) => (
+            <li
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
+              data-draft={draft.slug}
+              key={draft._id}
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold">
+                  {localized(draft.title, props.todo.locale)}
+                </span>
+                <span className="block text-sm text-muted-foreground">
+                  {courseWhenLabel(draft, props.todo.locale)}
+                </span>
+              </span>
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Link
+                  className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
+                  params={{ courseId: draft._id }}
+                  to="/admin/courses/$courseId"
+                >
+                  {m.admin_overview_draft_open()}
+                </Link>
+                <PublishCourseButton
+                  course={draft}
+                  locale={props.todo.locale}
+                  onPublish={props.todo.onPublish}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+        {drafts.length > 1 ? (
+          <div className="mt-3">
+            <PublishDraftsButton
+              drafts={drafts}
+              locale={props.todo.locale}
+              onPublish={props.todo.onPublish}
+            />
+          </div>
+        ) : null}
+      </details>
+    </li>
+  );
+}
+
+/** What needs Sofie: drafts to publish, seller details to fill in, and bookings waiting to be marked paid. */
+function NeedsAttention(props: { drafts: DraftsTodo; hasSeller: boolean; unpaid: number }) {
+  if (props.hasSeller && props.unpaid === 0 && props.drafts.drafts.length === 0) {
     return <p className="text-muted-foreground">{m.admin_overview_all_good()}</p>;
   }
   return (
     <ul className="space-y-3">
+      {props.drafts.drafts.length === 0 ? null : <DraftsAttention todo={props.drafts} />}
       {props.hasSeller ? null : (
         <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="seller">
           <p className="font-semibold">{m.admin_overview_seller_missing()}</p>
@@ -93,8 +171,8 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
 }
 
 /**
- * The admin's start page: what needs Sofie (bookings to mark paid, seller
- * details to fill in), what is open for booking with the places left on
+ * The admin's start page: what needs Sofie (drafts to review and publish,
+ * bookings to mark paid, seller details to fill in), what is open for booking with the places left on
  * each day, and the latest bookings. Before there is anything, each part
  * says what it is for and what to do next.
  *
@@ -105,9 +183,12 @@ export function OverviewView(props: {
   bookings: ReadonlyArray<BookingSummary>;
   /** How many courses there are in all, drafts included. */
   courseCount: number;
+  /** The drafts, in the admin's order (soonest first). */
+  drafts: ReadonlyArray<AdminCourseSummary>;
   /** Whether the seller details receipts need are saved. */
   hasSeller: boolean;
   locale: Locale;
+  onPublish: PublishCourses;
   /** The courses the site shows as open. */
   openCourses: ReadonlyArray<PublicCourse>;
 }) {
@@ -122,7 +203,11 @@ export function OverviewView(props: {
 
       <div className="space-y-4">
         <h2 className="font-display text-2xl uppercase">{m.admin_overview_attention()}</h2>
-        <NeedsAttention hasSeller={props.hasSeller} unpaid={unpaid} />
+        <NeedsAttention
+          drafts={{ drafts: props.drafts, locale: props.locale, onPublish: props.onPublish }}
+          hasSeller={props.hasSeller}
+          unpaid={unpaid}
+        />
       </div>
 
       <div className="space-y-4">

@@ -155,16 +155,35 @@ page is `noindex`.
 
 Seven sections, in the header of every admin page:
 
-| Route                                                                                             | What                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                          | Overview: what needs Sofie (bookings to mark paid, seller details missing), what is open with the places left, the latest bookings       |
-| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                            |
-| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference |
-| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                              |
-| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings              |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                  |
-| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give         |
+| Route                                                                                             | What                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`                                                                                          | Overview: what needs Sofie (drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                                         |
+| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference              |
+| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                           |
+| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                           |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                               |
+| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give                      |
 
+- **Course order** ([`admin-courses.ts`](src/lib/admin-courses.ts)): every
+  admin list of courses (the course list, the bookings page's course filter)
+  goes drafts first (soonest start first), then open courses by start date,
+  then full ones (marked `full`, or no place left on any day, counted by
+  `bookings.counts`), then past ones (`closed`, or the last class before
+  today in Stockholm), most recently ended first. A draft stays a draft
+  even once its date has passed. `/admin/courses` lists them under those
+  headings, with `?show=upcoming|draft|past` to narrow it; full and past
+  rows are greyed out with the reason as their badge, drafts are
+  highlighted. Each row shows when (a single class by its date, a round by
+  its start and weeks), each day's time and places left, and booked/paid.
+- **Publishing** ([`publish-course.tsx`](src/components/admin/publish-course.tsx)):
+  every draft is in one to-do on `/admin` (folded when there are more than
+  three) and highlighted in the course list, each with "Publicera", which
+  asks first and says what publishing does (shown on the site, bookable).
+  "Publicera flera" ticks several drafts (none ticked to begin with) and
+  publishes them together. Both call `courses.update` with `status: "open"`
+  per course (`publishCourses`); a refusal, such as a draft whose date has
+  passed, is said in the dialog.
 - **Empty states** say what a section is for and what to do next
   (`EmptyState` in [`admin-ui.tsx`](src/components/admin/admin-ui.tsx)): a
   new site starts with every section empty.

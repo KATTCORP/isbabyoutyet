@@ -498,7 +498,11 @@ authenticated` / `Not authorized`, like `courses.create`.
   for it when it exports a list from `listAll` as CSV, so a personnummer is
   only opened for a detail (`listForCourse`) or an export.
 - `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
-  paid: number }>` for every live course.
+  paid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
+  for every live course, drafts included: how many bookings are unpaid and
+  paid, and the places left on each session day as `PublicCourse` counts
+  them (`null` for no limit). The admin's course list shows a course as full
+  from it.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
   "bankgiro" | "swish" | "other" })` → `{ alreadyPaid: boolean;
   receiptNumber: string }`. `paidOn` is the day the money arrived,

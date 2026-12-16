@@ -33,7 +33,14 @@ import {
   receiptValidator,
   sellerPaymentValidator,
 } from "./bookingValidators";
-import { MAX_COURSE_BOOKINGS, spotsPerSession, spotsTakenBySession } from "./courseSpots";
+import {
+  MAX_COURSE_BOOKINGS,
+  sessionsWithSpotsLeft,
+  spotHoldingBookings,
+  spotsPerSession,
+  spotsTakenBySession,
+  takenBySession,
+} from "./courseSpots";
 import {
   courseKindValidator,
   courseSessionValidator,
@@ -546,22 +553,11 @@ export const personalData = query({
   ),
 });
 
-async function countBookings(
-  ctx: Pick<QueryCtx, "db">,
-  opts: { course: Doc<"courses">; status: Doc<"bookings">["status"] },
-) {
-  const bookings = await ctx.db
-    .query("bookings")
-    .withIndex("by_courseId_and_status", (q) =>
-      q.eq("courseId", opts.course._id).eq("status", opts.status),
-    )
-    .take(MAX_COURSE_BOOKINGS);
-  return bookings.length;
-}
-
 /**
  * Admins: for every live course, how many bookings are `booked` (invoice
- * unpaid) and how many are `paid`. `null` for anyone else.
+ * unpaid) and how many are `paid`, and the places left on each of its
+ * session days (`null` for no limit), as `courses.listPublic` counts them
+ * but for drafts too. `null` for anyone else.
  */
 export const counts = query({
   args: {},
@@ -571,15 +567,27 @@ export const counts = query({
     }
     const courses = await listLiveCourses(ctx);
     return await Promise.all(
-      courses.map(async (course) => ({
-        booked: await countBookings(ctx, { course, status: "booked" }),
-        courseId: course._id,
-        paid: await countBookings(ctx, { course, status: "paid" }),
-      })),
+      courses.map(async (course) => {
+        const held = await spotHoldingBookings(ctx, course._id);
+        const sessions = sessionsWithSpotsLeft({ course, taken: takenBySession(held) });
+        return {
+          booked: held.filter((booking) => booking.status === "booked").length,
+          courseId: course._id,
+          paid: held.filter((booking) => booking.status === "paid").length,
+          sessions: sessions.map((session) => ({ id: session.id, spotsLeft: session.spotsLeft })),
+        };
+      }),
     );
   },
   returns: v.union(
-    v.array(v.object({ booked: v.number(), courseId: v.id("courses"), paid: v.number() })),
+    v.array(
+      v.object({
+        booked: v.number(),
+        courseId: v.id("courses"),
+        paid: v.number(),
+        sessions: v.array(v.object({ id: v.string(), spotsLeft: v.union(v.number(), v.null()) })),
+      }),
+    ),
     v.null(),
   ),
 });

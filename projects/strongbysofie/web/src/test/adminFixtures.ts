@@ -1,4 +1,5 @@
 import type { AdminBooking, BookingSummary } from "@/lib/admin-bookings";
+import type { AdminCourseSummary } from "@/lib/admin-courses";
 
 /**
  * Made-up bookings for the admin tests. The personnummer is from
@@ -87,3 +88,23 @@ export const TJEJ_COURSE: BookingSummary["course"] = {
 };
 
 export { bookingId };
+
+/** A six-week round of mammaträning on Tuesdays, as the admin's course lists get it (`courses.listAll`). */
+export function adminCourse(overrides: Partial<AdminCourseSummary>): AdminCourseSummary {
+  return {
+    _id: courseId("course-mamma"),
+    kind: "mammatraning",
+    prices: [
+      { amountSek: 1650, sessionsPerWeek: 2 },
+      { amountSek: 960, sessionsPerWeek: 1 },
+    ],
+    sessions: [{ endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 }],
+    slug: "mammatraning-var-2027",
+    spotsPerSession: 8,
+    startDate: "2027-01-19",
+    status: "open",
+    title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+    weeks: 6,
+    ...overrides,
+  };
+}

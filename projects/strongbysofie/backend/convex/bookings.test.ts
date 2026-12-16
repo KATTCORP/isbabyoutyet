@@ -67,6 +67,12 @@ function mamma(overrides: Partial<CourseArgs> = {}): CourseArgs {
   };
 }
 
+/** `bookings.counts` for `mamma()`'s days, which have no limit. */
+const NO_LIMIT_DAYS = [
+  { id: "tue", spotsLeft: null },
+  { id: "thu", spotsLeft: null },
+];
+
 async function sofie(t: TestConvex) {
   return await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 }
@@ -720,8 +726,45 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
     bookingId: (await bookingRow(t, anna.reference))._id,
   });
   expect(await spotsLeft(t)).toEqual({ thu: 0, tue: 1 });
+  // The admin's counts say the same, per day, beside who has paid.
+  expect(await admin.query(api.bookings.counts, {})).toEqual([
+    {
+      booked: 1,
+      courseId,
+      paid: 1,
+      sessions: [
+        { id: "tue", spotsLeft: 1 },
+        { id: "thu", spotsLeft: 0 },
+      ],
+    },
+  ]);
   await book(t, { courseId, name: "Disa Dal", sessionIds: ["tue"] });
   expect(await spotsLeft(t)).toEqual({ thu: 0, tue: 0 });
+});
+
+test("the admin's counts include drafts, with their places all free", async () => {
+  await using env = setup();
+  const admin = await sofie(env.t);
+  const draftId = await admin.mutation(api.courses.create, {
+    course: mamma({
+      slug: "jul-2026",
+      spotsPerSession: 8,
+      startDate: "2027-12-28",
+      status: "draft",
+    }),
+  });
+
+  expect(await admin.query(api.bookings.counts, {})).toEqual([
+    {
+      booked: 0,
+      courseId: draftId,
+      paid: 0,
+      sessions: [
+        { id: "tue", spotsLeft: 8 },
+        { id: "thu", spotsLeft: 8 },
+      ],
+    },
+  ]);
 });
 
 test("a course without a limit takes any number, and lowering a limit never shows less than zero", async () => {
@@ -1115,7 +1158,9 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
     ["Cia Ceder", "paid", "SBS-2027-0002", "2027-01-12", "swish"],
     ["Disa Dal", "paid", "SBS-2026-0001", "2026-12-30", "other"],
   ]);
-  expect(await admin.query(api.bookings.counts, {})).toEqual([{ booked: 0, courseId, paid: 3 }]);
+  expect(await admin.query(api.bookings.counts, {})).toEqual([
+    { booked: 0, courseId, paid: 3, sessions: NO_LIMIT_DAYS },
+  ]);
 });
 
 test("each receipt is emailed once, with the seller's number readable and no personnummer", async () => {
@@ -1236,7 +1281,9 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
   await admin.mutation(api.bookings.cancel, { bookingId: beaId });
   expect(await bookingRow(t, bea.reference)).toEqual(cancelled);
   expect(cancelled.status).toBe("cancelled");
-  expect(await admin.query(api.bookings.counts, {})).toEqual([{ booked: 0, courseId, paid: 1 }]);
+  expect(await admin.query(api.bookings.counts, {})).toEqual([
+    { booked: 0, courseId, paid: 1, sessions: NO_LIMIT_DAYS },
+  ]);
 
   await t.run(async (ctx) => {
     await ctx.db.delete("bookings", beaId);
@@ -1284,5 +1331,7 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
     "Not authorized",
   );
   expect(await bookingRow(t, anna.reference)).toMatchObject({ receipt: null, status: "booked" });
-  expect(await admin.query(api.bookings.counts, {})).toEqual([{ booked: 1, courseId, paid: 0 }]);
+  expect(await admin.query(api.bookings.counts, {})).toEqual([
+    { booked: 1, courseId, paid: 0, sessions: NO_LIMIT_DAYS },
+  ]);
 });
