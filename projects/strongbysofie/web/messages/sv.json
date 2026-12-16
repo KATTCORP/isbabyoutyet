@@ -259,6 +259,7 @@
   "calendar__anchor": "",
   "calendar_add": "Lägg till i kalendern 📅",
   "calendar_ics": "Apple-, Outlook- eller annan kalender (.ics)",
+  "calendar_google": "Google Kalender",
   "calendar_google_session": "Google Kalender: {weekday}",
   "calendar_event_summary": "{course} – Strong by Sofie",
   "design_noir__anchor": "",

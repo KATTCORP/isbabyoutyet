@@ -15,6 +15,8 @@ import type {
   ReceiptEmailInput,
 } from "@strongbysofie/email";
 import type { BookingDetails } from "./bookings";
+import { bookedSessions, bookingCalendarLinks } from "./calendarLinks";
+import type { BookedCalendar } from "./calendarLinks";
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
 import type { SupportedLocale } from "./i18n";
 import { paymentInstructions } from "./payment";
@@ -43,6 +45,8 @@ export type BookingEmailContext = {
   readonly course: {
     readonly kind: CourseKind;
     readonly sessions: ReadonlyArray<CourseSession>;
+    /** Its calendar links are `/calendar/<slug>…`. */
+    readonly slug: string;
     readonly startDate: string;
     readonly title: Localized;
     readonly venue: CourseVenue;
@@ -56,6 +60,8 @@ export type BookingEmailContext = {
 export type ReceiptEmailContext = {
   /** The booking's own page, `<site>/booking/<token>`. */
   readonly bookingUrl: string;
+  /** The course and the days booked, for the calendar links; `null` when the course is no longer on the site. */
+  readonly calendar: BookedCalendar | null;
   readonly locale: SupportedLocale;
   readonly participant: { readonly email: string; readonly name: string };
   readonly receipt: Receipt;
@@ -67,9 +73,7 @@ export type ReceiptEmailContext = {
  */
 function chosenDays(context: BookingEmailContext, locale: SupportedLocale) {
   const { booking, course } = context;
-  const chosen = booking.sessionIds.flatMap(
-    (id) => course.sessions.find((candidate) => candidate.id === id) ?? [],
-  );
+  const chosen = bookedSessions(course.sessions, booking.sessionIds);
   const lines = sessionLines(locale, {
     sessions: chosen,
     startDate: course.startDate,
@@ -101,6 +105,10 @@ export function confirmationEmailInput(
   return {
     amount: formatPrice(locale, booking.amountSek),
     bookingUrl: context.bookingUrl,
+    calendar: bookingCalendarLinks(
+      { sessions: bookedSessions(course.sessions, booking.sessionIds), slug: course.slug },
+      { locale, siteUrl: envelope.siteUrl },
+    ),
     courseKind: course.kind,
     courseTitle: course.title[locale],
     days: chosenDays(context, locale),
@@ -161,6 +169,13 @@ export function receiptEmailInput(
 ): ReceiptEmailInput {
   return {
     bookingUrl: context.bookingUrl,
+    calendar:
+      context.calendar === null
+        ? null
+        : bookingCalendarLinks(context.calendar, {
+            locale: context.locale,
+            siteUrl: envelope.siteUrl,
+          }),
     firstName: firstName(context.participant.name),
     locale: context.locale,
     receipt: receiptView(context.receipt, context.locale),

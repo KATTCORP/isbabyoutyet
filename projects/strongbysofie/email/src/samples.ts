@@ -7,16 +7,29 @@
 import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
+  CalendarLinks,
   PasswordResetEmailInput,
   ReceiptEmailInput,
 } from "./emails";
 
 const SITE_URL = "http://localhost:3004";
 const BOOKING_URL = `${SITE_URL}/booking/preview-token`;
+/** The spring mammaträning's calendar links start here. */
+export const SAMPLE_CALENDAR_URL = `${SITE_URL}/calendar/mammatraning-var-2027`;
+
+/** Both days of the spring mammaträning, in Swedish. */
+const SAMPLE_CALENDAR: CalendarLinks = {
+  google: [
+    { day: "Tisdagar", url: `${SAMPLE_CALENDAR_URL}/google/tue?lang=sv` },
+    { day: "Torsdagar", url: `${SAMPLE_CALENDAR_URL}/google/thu?lang=sv` },
+  ],
+  ics: `${SAMPLE_CALENDAR_URL}.ics?sessions=tue,thu&lang=sv`,
+};
 
 export const SAMPLE_CONFIRMATION: BookingConfirmationEmailInput = {
   amount: "1 650,00 kr",
   bookingUrl: BOOKING_URL,
+  calendar: SAMPLE_CALENDAR,
   courseKind: "mammatraning",
   courseTitle: "Mammaträning vår",
   days: ["Tisdagar 10:00–11:00 (Bara mammor)", "Torsdagar 10:00–11:00"],
@@ -57,6 +70,7 @@ export const SAMPLE_NOTIFICATION: BookingNotificationEmailInput = {
 
 export const SAMPLE_RECEIPT: ReceiptEmailInput = {
   bookingUrl: BOOKING_URL,
+  calendar: SAMPLE_CALENDAR,
   firstName: "Anna",
   locale: "sv",
   receipt: {

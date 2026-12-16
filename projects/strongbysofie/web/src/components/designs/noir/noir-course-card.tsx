@@ -225,7 +225,12 @@ export function NoirCourse(props: NoirCourseProps) {
         )}
         {props.book === "preview" ? null : (
           <div className="flex flex-wrap items-start justify-center gap-x-6 sm:justify-start">
-            <AddToCalendar className="noir-calendar" course={course} locale={props.locale} />
+            <AddToCalendar
+              booked={false}
+              className="noir-calendar"
+              sessions={course.sessions}
+              slug={course.slug}
+            />
             {props.book === "form" ? (
               <a className="noir-course__more" href={FAQ_HREF}>
                 {m.course_faq_link()}

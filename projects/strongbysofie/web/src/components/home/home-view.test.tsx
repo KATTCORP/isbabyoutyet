@@ -15,6 +15,7 @@ import { googleMapsUrl } from "@/lib/maps";
 import { reels } from "@/lib/photos";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
+import { calendarPopovers } from "@/test/calendarPopover";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 
 async function renderHome(courses: ReadonlyArray<PublicCourse>): Promise<Disposable> {
@@ -235,6 +236,21 @@ describe("home page with courses", () => {
       name: m.design_noir_book_course({ course: SPRING.title.sv }),
     });
     expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}`);
+  });
+
+  it("puts each course's days in a calendar from a popover on its card, open or full", async () => {
+    using _view = await renderHome([SPRING, AUTUMN_FULL]);
+
+    for (const course of [SPRING, AUTUMN_FULL]) {
+      const [calendar, ...others] = calendarPopovers(card(course));
+      expect(others).toEqual([]);
+      expect(calendar?.hrefs).toEqual([
+        `/calendar/${course.slug}.ics`,
+        ...course.sessions.map((session) => `/calendar/${course.slug}/google/${session.id}`),
+      ]);
+    }
+    // Nothing links to Google directly: every link follows the course as it is now.
+    expect(document.querySelector('a[href^="https://calendar.google.com"]')).toBeNull();
   });
 
   it("lists the open course in the first screen as a jump to its card, not to the form", async () => {

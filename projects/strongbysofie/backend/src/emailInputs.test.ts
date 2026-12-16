@@ -48,6 +48,7 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
         },
         { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
       ],
+      slug: "mammatraning-var-2027",
       startDate: "2027-01-19",
       title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
       venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
@@ -82,6 +83,25 @@ test("the confirmation says the same in HTML and in plain text, days in the orde
     context({ details: { ...context().booking.details, instagramHandle: null } }),
   );
   expect(noHandle.text).not.toContain("gruppchatten");
+});
+
+test("the confirmation links exactly the days booked to a calendar, in the order chosen and their language", async () => {
+  const sv = await confirmation(context());
+  const site = "https://strongbysofie.se/calendar/mammatraning-var-2027";
+  const ics = `${site}.ics?sessions=thu,tue&lang=sv`;
+  expect(sv.text).toContain(`(.ics): ${ics}`);
+  expect(sv.html).toContain(`href="${ics.replace("&", "&amp;")}"`);
+  expect(sv.text.indexOf(`Google Kalender: Torsdagar: ${site}/google/thu?lang=sv`)).toBeLessThan(
+    sv.text.indexOf(`Google Kalender: Tisdagar: ${site}/google/tue?lang=sv`),
+  );
+  expect(sv.text.indexOf(`Google Kalender: Torsdagar`)).toBeGreaterThan(-1);
+
+  const tuesdayOnly = await confirmation(context({ locale: "en", sessionIds: ["tue"] }), PREVIEW);
+  expect(tuesdayOnly.text).toContain(
+    "Google Calendar: https://preview.example/calendar/mammatraning-var-2027/google/tue?lang=en",
+  );
+  expect(tuesdayOnly.text).toContain("mammatraning-var-2027.ics?sessions=tue&lang=en");
+  expect(tuesdayOnly.text).not.toContain("/google/thu");
 });
 
 test("with no bankgiro or Swish saved, the confirmation says the invoice comes by email", async () => {
@@ -174,12 +194,24 @@ test("the receipt email prints the receipt in the participant's language", async
   };
 
   const bookingUrl = BOOKING_URL;
+  const calendar: ReceiptEmailContext["calendar"] = {
+    sessions: [{ id: "tue", weekday: 2 }],
+    slug: "mammatraning-var-2027",
+  };
   const sv = await renderReceiptEmail(
-    receiptEmailInput({ bookingUrl, locale: "sv", participant, receipt }, PRODUCTION),
+    receiptEmailInput({ bookingUrl, calendar, locale: "sv", participant, receipt }, PRODUCTION),
   );
   const en = await renderReceiptEmail(
-    receiptEmailInput({ bookingUrl, locale: "en", participant, receipt }, PREVIEW),
+    receiptEmailInput({ bookingUrl, calendar: null, locale: "en", participant, receipt }, PREVIEW),
   );
+  // The day booked, in the participant's language; a course gone from the site gets no links.
+  expect(sv.text).toContain(
+    "Google Kalender: https://strongbysofie.se/calendar/mammatraning-var-2027/google/tue?lang=sv",
+  );
+  expect(sv.text).toContain(
+    "(.ics): https://strongbysofie.se/calendar/mammatraning-var-2027.ics?sessions=tue&lang=sv",
+  );
+  expect(en.text).not.toContain("/calendar/");
   // Both link to the booking's own page.
   for (const body of [sv.text, sv.html, en.text, en.html]) {
     expect(body).toContain(BOOKING_URL);

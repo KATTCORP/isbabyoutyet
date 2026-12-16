@@ -10,6 +10,12 @@ export type EmailLocale = "en" | "sv";
 /** A label and its value; the value may span lines (`\n`). */
 export type EmailRow = readonly [label: string, value: string];
 
+/** A link and what it says. */
+type EmailLink = {
+  readonly label: string;
+  readonly url: string;
+};
+
 /** A message ready to send: one subject, an HTML body and its plain-text twin. */
 export type RenderedEmail = {
   readonly html: string;
@@ -37,6 +43,12 @@ export type EmailBlock =
       readonly kind: "button";
       readonly label: string;
       readonly url: string;
+    }
+  /** A few smaller links under an intro: outlined buttons in HTML, `Label: address` lines in text. */
+  | {
+      readonly intro: string;
+      readonly kind: "links";
+      readonly links: ReadonlyArray<EmailLink>;
     }
   /** A boxed-off part that must not be missed: how to pay. */
   | {

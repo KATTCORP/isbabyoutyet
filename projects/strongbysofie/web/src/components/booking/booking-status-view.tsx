@@ -2,6 +2,7 @@ import type { BookingView } from "@strongbysofie/backend/src/bookings";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 
+import { AddToCalendar } from "@/components/add-to-calendar";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { MapsLink, NoirIcon } from "@/components/designs/noir/noir-ui";
 import { dayLabel } from "@/lib/admin-bookings";
@@ -192,6 +193,14 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
           {priceLabel(booking.amountSek, props.locale)}
         </dd>
       </dl>
+      {booking.status === "cancelled" ? null : (
+        <AddToCalendar
+          booked
+          className="noir-calendar mt-2"
+          sessions={booking.sessions}
+          slug={course.slug}
+        />
+      )}
 
       {booking.status === "booked" && booking.payment !== null ? (
         <HowToPay locale={props.locale} payment={booking.payment} />
@@ -214,7 +223,8 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
 /**
  * A booking's own page, `/booking/$token`, which whoever has the link can
  * come back to: what was booked (a single class by its date), what it
- * costs, the reference, and where it stands, live: booked with the invoice
+ * costs, the reference, the booked days for a calendar (unless cancelled),
+ * and where it stands, live: booked with the invoice
  * to come, paid with the receipt number and the day, or cancelled. `null`
  * is a link to no booking. It shows the name and the email, and never the
  * personnummer or the address, which it doesn't have.
