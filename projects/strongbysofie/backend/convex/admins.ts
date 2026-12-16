@@ -1,7 +1,28 @@
 import { v } from "convex/values";
+import { DEMO_ADMIN } from "../src/seedCredentials";
 import { components } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { authComponent } from "./auth";
+
+/** More admins than there will ever be; the list of them stops here. */
+const MAX_ADMINS = 20;
+
+/**
+ * Where a new booking's notification goes: the email address of every admin
+ * account. The demo admin is left out, since `test@example.com` receives
+ * nothing, so a preview with no other admin sends no notification.
+ */
+export async function adminNotificationEmails(ctx: QueryCtx) {
+  const admins = await ctx.db
+    .query("userProfiles")
+    .withIndex("by_isAdmin", (q) => q.eq("isAdmin", true))
+    .take(MAX_ADMINS);
+  const users = await Promise.all(
+    admins.map((admin) => authComponent.getAnyUserById(ctx, admin.userId)),
+  );
+  return users.flatMap((user) => (user && user.email !== DEMO_ADMIN.email ? [user.email] : []));
+}
 
 /**
  * Makes the account with `email` an admin, or takes that away. Internal, so

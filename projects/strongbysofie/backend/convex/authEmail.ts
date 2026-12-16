@@ -24,7 +24,7 @@ export type RenderedEmail = {
   readonly text: string;
 };
 
-function escapeHtml(value: string) {
+export function escapeHtml(value: string) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -122,7 +122,8 @@ export async function sendPasswordResetEmail(opts: {
   });
 }
 
-function defaultEmailDeliveryDeps(): EmailDeliveryDeps {
+/** Env-resolved delivery: logs on local backends, Resend on Vercel. */
+export function defaultEmailDeliveryDeps(): EmailDeliveryDeps {
   return {
     env: {
       EMAIL_FROM: env.EMAIL_FROM ?? LOCAL_FROM_PLACEHOLDER,

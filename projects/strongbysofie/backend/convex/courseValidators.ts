@@ -47,12 +47,16 @@ export const publicCourseStatusValidator = v.union(
 /** `CourseStatus`: drafts never reach the public site. */
 export const courseStatusValidator = v.union(v.literal("draft"), publicCourseStatusValidator);
 
+/** `spotsPerSession`: how many participants each session day takes; `null` is no limit. */
+export const spotsPerSessionValidator = v.union(v.number(), v.null());
+
 /** What an admin edits (`CourseFields`): a public course without its id, any status. */
 export const courseFieldsValidator = v.object({
   kind: courseKindValidator,
   prices: v.array(coursePriceValidator),
   sessions: v.array(courseSessionValidator),
   slug: v.string(),
+  spotsPerSession: spotsPerSessionValidator,
   startDate: v.string(),
   status: courseStatusValidator,
   summary: localizedValidator,
@@ -61,7 +65,27 @@ export const courseFieldsValidator = v.object({
   weeks: v.number(),
 });
 
+/** `PublicCourseSession`: a session day with the places left on it (`null` is no limit). */
+const publicCourseSessionValidator = courseSessionValidator.extend({
+  spotsLeft: v.union(v.number(), v.null()),
+});
+
 /** `PublicCourse`, what `courses.listPublic` answers. */
-export const publicCourseValidator = courseFieldsValidator
-  .omit("status")
-  .extend({ id: v.string(), status: publicCourseStatusValidator });
+export const publicCourseValidator = courseFieldsValidator.omit("sessions", "status").extend({
+  id: v.string(),
+  sessions: v.array(publicCourseSessionValidator),
+  status: publicCourseStatusValidator,
+});
+
+/**
+ * A `courses` row without its system fields: `courseFieldsValidator`, except
+ * that rows saved before courses had a limit have no `spotsPerSession`.
+ */
+export const storedCourseFieldsValidator = courseFieldsValidator.omit("spotsPerSession").extend({
+  /**
+   * @todo Rows written before this field existed lack it, and reads treat
+   * that as `null` (no limit). Backfill `null` into those rows, then replace
+   * this with `spotsPerSessionValidator`.
+   */
+  spotsPerSession: v.optional(spotsPerSessionValidator),
+});

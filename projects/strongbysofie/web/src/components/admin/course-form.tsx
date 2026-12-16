@@ -70,6 +70,8 @@ export type CourseFormValues = {
   prices: Array<PriceRow>;
   sessions: Array<SessionRow>;
   slug: string;
+  /** Not an input yet: the course's limit per session day is carried through a save unchanged. */
+  spotsPerSession: number | null;
   startDate: string;
   status: CourseStatus;
   summaryEn: string;
@@ -106,6 +108,7 @@ export function courseFormValues(course: CourseFields | null): CourseFormValues 
       prices: [{ amountSek: "", sessionsPerWeek: "1" }],
       sessions: [newSessionRow()],
       slug: "",
+      spotsPerSession: null,
       startDate: "",
       status: "draft",
       summaryEn: "",
@@ -133,6 +136,7 @@ export function courseFormValues(course: CourseFields | null): CourseFormValues 
       weekday: session.weekday,
     })),
     slug: course.slug,
+    spotsPerSession: course.spotsPerSession,
     startDate: course.startDate,
     status: course.status,
     summaryEn: course.summary.en,
@@ -191,6 +195,7 @@ function courseFormSchema() {
       prices: z.array(price).min(1, m.admin_problem_prices_empty()),
       sessions: z.array(session).min(1, m.admin_problem_sessions_empty()),
       slug: z.string().trim().regex(SLUG_PATTERN, m.admin_problem_slug_invalid()),
+      spotsPerSession: z.number().nullable(),
       startDate: z.string().refine(isIsoDate, m.admin_problem_start_date_invalid()),
       status: z.enum(COURSE_STATUSES),
       summaryEn: requiredText(),
@@ -213,6 +218,7 @@ function courseFormSchema() {
         weekday: row.weekday,
       })),
       slug: values.slug,
+      spotsPerSession: values.spotsPerSession,
       startDate: values.startDate,
       status: values.status,
       summary: { en: values.summaryEn, sv: values.summarySv },

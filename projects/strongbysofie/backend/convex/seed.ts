@@ -1,58 +1,183 @@
+/**
+ * Demo data for local backends and Vercel previews: courses, seller details,
+ * bookings and an admin to sign in as. `pnpm setup-dev` / `pnpm seed` run
+ * these locally and `configureVercel.ts` runs them on every preview deploy.
+ * Each is safe to run again. Production is never seeded, and each refuses
+ * to run there.
+ */
 import { v } from "convex/values";
-import { PLACEHOLDER_COURSES } from "../src/courses";
+import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
+import type { DemoBooking } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import { components } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { internalMutation } from "./_generated/server";
+import { env, internalMutation } from "./_generated/server";
 import { setAdminForUser } from "./admins";
 import { createAuth } from "./auth";
+import { issueReceipt } from "./bookings";
 import { insertCourse } from "./courses";
+import { sealWithDeploymentKey } from "./personalData";
 import { ensureUserProfileForAuthUser } from "./profileBootstrap";
+import { getStoredSeller, saveCheckedSeller } from "./settings";
+
+/** Demo data, a known password among it, must never reach production. */
+function refuseOnProduction() {
+  if (env.VERCEL_ENV === "production") {
+    throw new Error("Production is never seeded");
+  }
+}
 
 /**
- * Fills an empty `courses` table with `PLACEHOLDER_COURSES`, so a fresh local
- * or preview backend has something to show. Does nothing once any course
- * exists (deleted ones included), so it is safe to run on every deploy.
- * Run by `pnpm setup-dev` and by `configureVercel.ts` on previews, never on
- * production.
+ * Fills an empty `courses` table with `DEMO_COURSES` (the placeholder
+ * courses and a single class), so a fresh local or preview backend has
+ * something to show. Does nothing once any course exists (deleted ones
+ * included), so it is safe to run on every deploy.
  */
 export const seedPlaceholderCourses = internalMutation({
   args: {},
   handler: async (ctx) => {
+    refuseOnProduction();
     const existing = await ctx.db.query("courses").first();
     if (existing) {
       return { inserted: 0 };
     }
-    for (const course of PLACEHOLDER_COURSES) {
+    for (const course of DEMO_COURSES) {
       await insertCourse(ctx, {
-        kind: course.kind,
+        ...course,
         prices: [...course.prices],
         sessions: [...course.sessions],
-        slug: course.slug,
-        startDate: course.startDate,
-        status: course.status,
-        summary: course.summary,
-        title: course.title,
-        venue: course.venue,
-        weeks: course.weeks,
       });
     }
-    return { inserted: PLACEHOLDER_COURSES.length };
+    return { inserted: DEMO_COURSES.length };
   },
   returns: v.object({ inserted: v.number() }),
+});
+
+/** Midday in Sweden on `isoDate`, as the moment a demo booking was made or paid. */
+function middayOn(isoDate: string) {
+  return Date.parse(`${isoDate}T11:00:00Z`);
+}
+
+function asciiSlug(name: string) {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replaceAll(/[^a-z ]/g, "")
+    .replaceAll(" ", ".");
+}
+
+/** Letters a booking reference may hold (no I or O). */
+const DEMO_REFERENCE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+/** A demo booking, where it comes in `DEMO_BOOKINGS`, and the course it is for. */
+type DemoInsert = {
+  readonly course: Doc<"courses">;
+  readonly demo: DemoBooking;
+  readonly index: number;
+};
+
+/**
+ * Inserts one demo booking as `start`, `markPaid` and `cancel` would have
+ * left it, without sending anything: the price from the course, the
+ * personnummer sealed, and a receipt from the real number series when paid.
+ */
+async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
+  const { course, demo, index } = insert;
+  const sessionsPerWeek = demo.sessionIds.length;
+  const price = course.prices.find((candidate) => candidate.sessionsPerWeek === sessionsPerWeek);
+  const seller = await getStoredSeller(ctx);
+  if (!price || !seller) {
+    throw new Error(`Demo booking ${index} has no price or no seller to be made with`);
+  }
+  const createdAt = middayOn(demo.bookedOn);
+  const booking = {
+    amountSek: price.amountSek,
+    courseId: course._id,
+    createdAt,
+    details: demo.details,
+    emails: { confirmationSentAt: null, receiptSentAt: null },
+    locale: demo.locale,
+    participant: {
+      address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
+      email: `${asciiSlug(demo.name)}@example.com`,
+      name: demo.name,
+      personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
+      // 070-174 06 05 and up: numbers PTS keeps for fiction.
+      phone: `4670174${String(605 + index).padStart(4, "0")}`,
+    },
+    receipt: null,
+    reference:
+      `SBSDEM${DEMO_REFERENCE_LETTERS.charAt(index % DEMO_REFERENCE_LETTERS.length)}${String(index).padStart(2, "2")}`.padEnd(
+        11,
+        "2",
+      ),
+    sessionIds: [...demo.sessionIds],
+    sessionsPerWeek,
+    status: demo.state.kind,
+    updatedAt: createdAt,
+  } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
+  if (demo.state.kind !== "paid") {
+    await ctx.db.insert("bookings", booking);
+    return;
+  }
+  const issuedAt = middayOn(demo.state.paidOn);
+  const receipt = await issueReceipt(ctx, {
+    booking,
+    course,
+    issuedAt,
+    payment: { method: demo.state.method, paidOn: demo.state.paidOn },
+    seller,
+  });
+  await ctx.db.insert("bookings", { ...booking, receipt, updatedAt: issuedAt });
+}
+
+/**
+ * Makes previews and local backends ready to click through: saves the demo
+ * seller details when none are saved (so "mark as paid" issues a receipt
+ * straight away), and fills an empty `bookings` table with `DEMO_BOOKINGS`
+ * for the demo courses that exist: paid ones with receipts, unpaid ones and
+ * a cancelled one, with one session day nearly full. Sends no email. Does
+ * nothing to bookings once any exists, so it is safe to run on every deploy.
+ * Run it after `seedPlaceholderCourses`.
+ */
+export const seedDemoBookings = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    refuseOnProduction();
+    const seller = (await getStoredSeller(ctx)) === null;
+    if (seller) {
+      await saveCheckedSeller(ctx, DEMO_SELLER);
+    }
+    if (await ctx.db.query("bookings").first()) {
+      return { bookings: 0, seller };
+    }
+    let bookings = 0;
+    for (const [index, demo] of DEMO_BOOKINGS.entries()) {
+      const course = await ctx.db
+        .query("courses")
+        .withIndex("by_slug", (q) => q.eq("slug", demo.courseSlug))
+        .first();
+      if (course && course.deletedAt === null) {
+        await insertDemoBooking(ctx, { course, demo, index });
+        bookings += 1;
+      }
+    }
+    return { bookings, seller };
+  },
+  returns: v.object({ bookings: v.number(), seller: v.boolean() }),
 });
 
 /**
  * Makes sure the demo admin (`DEMO_ADMIN`, test@example.com / password)
  * exists and is an admin: signs it up through Better Auth if the email is
  * free, makes its profile if it has none, and sets `isAdmin`. A password
- * changed since is left alone. Safe to run on every deploy. Run by
- * `pnpm setup-dev` (or `pnpm seed`) and by `configureVercel.ts` on previews,
- * never on production.
+ * changed since is left alone. Safe to run on every deploy.
  */
 export const seedDemoAdmin = internalMutation({
   args: {},
   handler: async (ctx) => {
+    refuseOnProduction();
     const existing = await ctx.runQuery(components.betterAuth.adapter.findOne, {
       model: "user",
       where: [{ field: "email", value: DEMO_ADMIN.email }],

@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
-import type { convexTest } from "convex-test";
+import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { createAuth } from "./auth";
+import type schema from "./schema";
 
 /**
  * Imports eagerly while the test file loads, then hands convex-test the lazy
@@ -75,3 +76,27 @@ export async function signUpTestUser(
 
 /** The password {@link signUpTestUser} gives every user. */
 export const TEST_PASSWORD = "password123";
+
+/**
+ * Signs a user up and, when `isAdmin`, flips the flag as one would in the
+ * dashboard. Returns the backend as that user calls it.
+ */
+export async function signedInUser(
+  t: TestConvexOf<typeof schema>,
+  opts: { email: string; isAdmin: boolean },
+) {
+  const signedUp = await signUpTestUser(t, { email: opts.email, headers: null, name: "User" });
+  if (opts.isAdmin) {
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", signedUp.user.id))
+        .unique();
+      if (!profile) {
+        throw new Error("expected a sign-up profile");
+      }
+      await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
+    });
+  }
+  return t.withIdentity({ subject: signedUp.user.id });
+}

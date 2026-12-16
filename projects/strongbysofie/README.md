@@ -10,7 +10,7 @@ strongbysofie.se is pointed at it. A light, single-coach cousin of
 | Path | Package | Role |
 | --- | --- | --- |
 | [`web/`](web/README.md) | `@strongbysofie/web` | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy |
-| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses (the home page doesn't read them yet; the design proposals do); deploy scripts |
+| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses (the home page doesn't read them yet; the design proposals do), bookings without online payment, receipts; deploy scripts |
 
 From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
@@ -26,17 +26,42 @@ gets `VITE_HAS_DEMO_LOGIN=false`, so the form starts empty.
 
 `pnpm --filter @strongbysofie/backend seed` re-seeds (idempotent: it also
 makes the account an admin again). `pnpm reset-dev` wipes the local backend.
+The same backends get [demo data](backend/README.md#demo-data): courses with
+a limited number of spots, made-up bookings in every state and seller
+details, so receipts can be issued straight away.
 
 ## Domain language
 
 - **Course:** a round of training (about six weeks) on one or more weekdays,
   e.g. mammaträning on Tuesdays and Thursdays. Courses live in Convex and
   admins edit them at `/admin`; a draft is never shown publicly. _Avoid:_
-  class, event.
+  event.
+- **Single class:** a course of one week with one session day, e.g. a class
+  between Christmas and New Year. Nothing else sets it apart; emails and
+  receipts name it by its date.
 - **Session day:** one weekday a course meets. A participant books one or
   more of them, and the price follows how many.
-- **Booking:** one participant's paid place on a course. _Avoid:_ order,
-  registration.
+- **Spots:** how many participants each session day of a course takes
+  (`spotsPerSession`), counted per day: "8 on Tuesdays, 8 on Thursdays". A
+  course without the number has no limit. **Spots left** on a day is that
+  minus its booked and paid bookings.
+- **Booking:** one participant's place on a course, on the session days
+  they chose. Nothing is paid online. It is **booked** (the place is held;
+  Sofie invoices the participant herself), then **paid** (she marked it so
+  at `/admin` when the money arrived) or **cancelled** (she cancelled it,
+  which frees its spots). The person who booked has no account and no way
+  back to the booking: the confirmation email is their record. _Avoid:_
+  order, registration.
+- **Receipt:** what a booking gets when it is marked paid: a number in the
+  year's series (`SBS-2027-0001`) and a fixed copy of who sold what to whom,
+  emailed to the participant, also for friskvårdsbidrag. Not the invoice,
+  which Sofie sends from Fortnox.
+- **Seller details:** Sofie's business as receipts print it (name,
+  organisation number, address, F-skatt, VAT). She saves them at `/admin`;
+  they are not in this repo.
+- **Personnummer:** collected at booking for the invoice. Stored encrypted
+  and shown only to admins; never in an email. See
+  [Personal data](backend/README.md#personal-data).
 - **Admin:** an account whose `userProfiles.isAdmin` is set by hand (see
   [the backend README](backend/README.md#admins)). Admins sign in at
   `/auth/login` and manage courses at `/admin`.
@@ -83,12 +108,14 @@ Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then
 `build:vercel` and `configure:vercel` run side by side. Previews get a Convex
 preview deployment per branch.
 
-**Every variable is required.** A build with one missing fails before it
-pushes or bundles anything, and names it:
+**Every variable is required** (but `PERSONAL_DATA_KEY` on previews). A
+build with one missing fails before it pushes or bundles anything, and names
+it:
 
 | Variable | Set on | Checked by |
 | --- | --- | --- |
 | `CONVEX_DEPLOY_KEY` (prod key / preview key) | Vercel, Production / Preview | `backend/scripts/vercelEnv.ts` |
 | `BETTER_AUTH_SECRET`, `EMAIL_FROM`, `RESEND_API_KEY` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
+| `PERSONAL_DATA_KEY` (`openssl rand -base64 32`; [never change it](backend/README.md#personal-data) once bookings exist) | Vercel, Production. Optional for Preview, which otherwise uses a public development key (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
 | `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |

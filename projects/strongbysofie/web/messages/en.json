@@ -379,6 +379,7 @@
   "admin_problem_slug_taken": "Another course already uses that address.",
   "admin_problem_text_missing": "Title and summary are needed in both languages.",
   "admin_problem_start_date_invalid": "Pick a valid start date.",
+  "admin_problem_spots_invalid": "The number of spots per session day must be a whole number above zero, or left empty.",
   "admin_problem_weeks_invalid": "The number of weeks must be a whole number above zero.",
   "admin_problem_venue_missing": "Fill in the venue, address and city.",
   "admin_problem_sessions_empty": "The course needs at least one session day.",

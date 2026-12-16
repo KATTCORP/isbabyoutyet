@@ -1,0 +1,251 @@
+/**
+ * What makes a booking request valid, shared by `bookings.start` (which
+ * enforces it) and the booking form (which can check it before sending).
+ * The price always comes from the course, never from the request.
+ */
+import type { BookingDetails, BookingParticipant, PostalAddress } from "./bookings";
+import type { CourseFields } from "./courseRules";
+import { normalizePersonalNumber } from "./personalNumber";
+
+/**
+ * Why a booking can't be made. The booking form shows each as a message.
+ * `bookings.start` adds the three that need the database: `SESSION_FULL`,
+ * `TOO_MANY_ATTEMPTS` and `BUSY`.
+ */
+export const BOOKING_PROBLEMS = [
+  "ADDRESS_CITY_INVALID",
+  "ADDRESS_POSTAL_CODE_INVALID",
+  "ADDRESS_STREET_INVALID",
+  "BABY_AGE_TOO_LONG",
+  "BUSY",
+  "COURSE_NOT_FOUND",
+  "COURSE_NOT_OPEN",
+  "EMAIL_INVALID",
+  "INSTAGRAM_INVALID",
+  "NAME_INVALID",
+  "NOTE_TOO_LONG",
+  "PERSONAL_NUMBER_INVALID",
+  "PHONE_INVALID",
+  "PRICE_MISSING",
+  "SESSION_DUPLICATE",
+  "SESSION_FULL",
+  "SESSION_UNKNOWN",
+  "SESSIONS_EMPTY",
+  "TOO_MANY_ATTEMPTS",
+] as const;
+
+export type BookingProblem = (typeof BOOKING_PROBLEMS)[number];
+
+/** What a rejected `bookings.start` throws, as `ConvexError` data. */
+export type BookingRejection = {
+  code: "BOOKING_REJECTED";
+  /** The chosen session days with no place left; empty unless `problems` has `SESSION_FULL`. */
+  fullSessionIds: Array<string>;
+  problems: Array<BookingProblem>;
+};
+
+export const NAME_MAX_LENGTH = 100;
+export const NOTE_MAX_LENGTH = 2000;
+export const BABY_AGE_MAX_LENGTH = 60;
+export const STREET_MAX_LENGTH = 100;
+export const CITY_MAX_LENGTH = 60;
+const EMAIL_MAX_LENGTH = 254;
+
+/** The part of a course a booking is checked against. */
+export type BookableCourse = Pick<CourseFields, "kind" | "prices" | "sessions" | "status">;
+
+/** What the booking form sends (`bookings.start` args, minus course and locale). */
+export type BookingRequest = {
+  readonly details: BookingDetails;
+  readonly participant: BookingParticipant;
+  readonly sessionIds: ReadonlyArray<string>;
+};
+
+/** A request that passed: normalized participant and details, and the course's price. */
+export type AcceptedBooking = {
+  readonly amountSek: number;
+  readonly details: BookingDetails;
+  /** `personalNumber` is twelve digits here, not yet encrypted. */
+  readonly participant: BookingParticipant;
+  readonly sessionIds: ReadonlyArray<string>;
+  readonly sessionsPerWeek: number;
+};
+
+export type BookingCheck =
+  | { readonly booking: AcceptedBooking; readonly ok: true }
+  | { readonly ok: false; readonly problems: ReadonlyArray<BookingProblem> };
+
+const SWEDISH_MOBILE = /^(?:(?:\+|00)?460?|0)(7\d{8})$/;
+
+/**
+ * A Swedish mobile number as digits with the country code (`46701234567`),
+ * or `null`. Accepts `070-123 45 67`, `+46 70 123 45 67`, `0046701234567`.
+ */
+export function normalizeSwedishMobile(input: string) {
+  const compact = input.replaceAll(/[\s\-().]/g, "");
+  const match = SWEDISH_MOBILE.exec(compact);
+  return match ? `46${match[1]}` : null;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Trimmed and lowercased, or `null` when it can't be an address. */
+export function normalizeEmail(input: string) {
+  const email = input.trim().toLowerCase();
+  return email.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(email) ? email : null;
+}
+
+const INSTAGRAM_PATTERN = /^[A-Za-z0-9._]{1,30}$/;
+
+/** The handle without `@`; `null` for an empty field; `undefined` when it can't be a handle. */
+export function normalizeInstagramHandle(input: string | null) {
+  const handle = (input ?? "").trim().replace(/^@/, "");
+  if (handle.length === 0) {
+    return null;
+  }
+  return INSTAGRAM_PATTERN.test(handle) ? handle : undefined;
+}
+
+const POSTAL_CODE = /^([1-9]\d{2})(\d{2})$/;
+
+/** A Swedish postal code as `NNN NN`, or `null`. Accepts `21134` and `211 34`. */
+export function normalizePostalCode(input: string) {
+  const match = POSTAL_CODE.exec(input.replaceAll(/\s/g, ""));
+  return match ? `${match[1]} ${match[2]}` : null;
+}
+
+function collapseWhitespace(value: string) {
+  return value.trim().replaceAll(/\s+/g, " ");
+}
+
+type AddressCheck = {
+  readonly address: PostalAddress | null;
+  readonly problems: ReadonlyArray<BookingProblem>;
+};
+
+function checkAddress(input: PostalAddress): AddressCheck {
+  const problems: Array<BookingProblem> = [];
+  const street = collapseWhitespace(input.street);
+  if (street.length < 2 || street.length > STREET_MAX_LENGTH) {
+    problems.push("ADDRESS_STREET_INVALID");
+  }
+  const postalCode = normalizePostalCode(input.postalCode);
+  if (postalCode === null) {
+    problems.push("ADDRESS_POSTAL_CODE_INVALID");
+  }
+  const city = collapseWhitespace(input.city);
+  if (city.length === 0 || city.length > CITY_MAX_LENGTH) {
+    problems.push("ADDRESS_CITY_INVALID");
+  }
+  const address = postalCode === null ? null : { city, postalCode, street };
+  return { address: problems.length === 0 ? address : null, problems };
+}
+
+function sessionProblems(course: BookableCourse, sessionIds: ReadonlyArray<string>) {
+  const problems: Array<BookingProblem> = [];
+  if (sessionIds.length === 0) {
+    problems.push("SESSIONS_EMPTY");
+  }
+  if (new Set(sessionIds).size !== sessionIds.length) {
+    problems.push("SESSION_DUPLICATE");
+  }
+  const known = new Set(course.sessions.map((session) => session.id));
+  if (sessionIds.some((id) => !known.has(id))) {
+    problems.push("SESSION_UNKNOWN");
+  }
+  return problems;
+}
+
+/** A booking request, the course it is for, and the day it is made. */
+export type BookingCheckInput = {
+  /** `null` when the course doesn't exist or was deleted. */
+  readonly course: BookableCourse | null;
+  readonly request: BookingRequest;
+  /** `YYYY-MM-DD` in Stockholm, for reading the personnummer. */
+  readonly today: string;
+};
+
+/**
+ * Checks a request against its course. Problems come in a stable order.
+ * Places left and rate limits need the database, so `bookings.start` adds
+ * `SESSION_FULL`, `TOO_MANY_ATTEMPTS` and `BUSY` itself.
+ */
+export function checkBooking(input: BookingCheckInput): BookingCheck {
+  const { course, request } = input;
+  if (course === null) {
+    return { ok: false, problems: ["COURSE_NOT_FOUND"] };
+  }
+  const problems: Array<BookingProblem> = [];
+  if (course.status !== "open") {
+    problems.push("COURSE_NOT_OPEN");
+  }
+  problems.push(...sessionProblems(course, request.sessionIds));
+  const sessionsPerWeek = request.sessionIds.length;
+  const price = course.prices.find((candidate) => candidate.sessionsPerWeek === sessionsPerWeek);
+  if (sessionsPerWeek > 0 && price === undefined) {
+    problems.push("PRICE_MISSING");
+  }
+
+  const name = collapseWhitespace(request.participant.name);
+  if (name.length < 2 || name.length > NAME_MAX_LENGTH) {
+    problems.push("NAME_INVALID");
+  }
+  const email = normalizeEmail(request.participant.email);
+  if (email === null) {
+    problems.push("EMAIL_INVALID");
+  }
+  const phone = normalizeSwedishMobile(request.participant.phone);
+  if (phone === null) {
+    problems.push("PHONE_INVALID");
+  }
+  const personalNumber = normalizePersonalNumber({
+    input: request.participant.personalNumber,
+    today: input.today,
+  });
+  if (personalNumber === null) {
+    problems.push("PERSONAL_NUMBER_INVALID");
+  }
+  const addressCheck = checkAddress(request.participant.address);
+  problems.push(...addressCheck.problems);
+
+  const note = request.details.note.trim();
+  if (note.length > NOTE_MAX_LENGTH) {
+    problems.push("NOTE_TOO_LONG");
+  }
+  const babyAgeInput = course.kind === "mammatraning" ? (request.details.babyAge ?? "").trim() : "";
+  if (babyAgeInput.length > BABY_AGE_MAX_LENGTH) {
+    problems.push("BABY_AGE_TOO_LONG");
+  }
+  const instagramHandle = normalizeInstagramHandle(request.details.instagramHandle);
+  if (instagramHandle === undefined) {
+    problems.push("INSTAGRAM_INVALID");
+  }
+
+  if (
+    problems.length > 0 ||
+    price === undefined ||
+    email === null ||
+    phone === null ||
+    personalNumber === null ||
+    addressCheck.address === null ||
+    instagramHandle === undefined
+  ) {
+    return { ok: false, problems };
+  }
+  return {
+    booking: {
+      amountSek: price.amountSek,
+      details: {
+        babyAge: babyAgeInput.length > 0 ? babyAgeInput : null,
+        experience: request.details.experience,
+        instagramHandle,
+        joinGroupChat: request.details.joinGroupChat,
+        note,
+      },
+      participant: { address: addressCheck.address, email, name, personalNumber, phone },
+      sessionIds: [...request.sessionIds],
+      sessionsPerWeek,
+    },
+    ok: true,
+  };
+}

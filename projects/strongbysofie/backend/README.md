@@ -1,8 +1,9 @@
 # `@strongbysofie/backend`
 
 Convex backend for [Strong by Sofie](../README.md): Better Auth (email +
-password, password reset by email), user profiles with an admin flag, and the
-courses the site shows. Bookings and the Swish integration come next.
+password, password reset by email), user profiles with an admin flag, the
+courses the site shows, bookings of them (no online payment: Sofie invoices
+by hand), and the receipts she issues from `/admin` when an invoice is paid.
 
 The auth layout is ported from [Marvetta](../../marvetta/README.md), which
 copied it from [Is Baby Out Yet?](../../isbabyoutyet/backend/README.md).
@@ -10,46 +11,462 @@ Before writing Convex code, read
 `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` (this backend
 doesn't install its own copy; `aiFiles` is off in `convex.json`).
 
-| Path                                                                                                 | What                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                     |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                 |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts) | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                          |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)             | `requireAdmin` / `isAdminCaller`, and `admins:setAdmin` for the CLI                                                    |
-| [`convex/courses.ts`](convex/courses.ts)                                                             | `courses.listPublic`, `courses.getPublicBySlug` and the admin course functions                                         |
-| [`convex/seed.ts`](convex/seed.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)               | `seed:seedPlaceholderCourses`, `seed:seedDemoAdmin` and the demo admin's login (`DEMO_ADMIN`), local and previews only |
-| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app  |
-| [`scripts/`](scripts/)                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                           |
+| Path                                                                                                                                 | What                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [`convex/auth.ts`](convex/auth.ts)                                                                                                   | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                       |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                       | Email port (log locally, Resend on Vercel) and the password-reset email in `sv` / `en`                                                   |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                 | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                            |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                             | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                           |
+| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts)                                           | `courses.listPublic`, `courses.getPublicBySlug`, the admin course functions, and the count of places left per session day                |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                             | `bookings.start` (public) and the admin functions `listForCourse`, `counts`, `markPaid`, `cancel`                                        |
+| [`convex/bookingEmail.ts`](convex/bookingEmail.ts)                                                                                   | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`)         |
+| [`convex/settings.ts`](convex/settings.ts)                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print                                                          |
+| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                         | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                 |
+| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)         | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                              |
+| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                       | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                    |
+| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts) | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer |
+| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                               | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                               |
+| [`scripts/`](scripts/)                                                                                                               | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                             |
 
 ## Courses
 
 Courses live in the `courses` table: everything in `PublicCourse` except its
-id (the row's `_id`), plus `status` (`draft`, `open`, `full`, `closed`),
-`updatedAt` and `deletedAt`. Sessions and prices are small arrays on the row.
-Deleting is soft: `courses.remove` sets `deletedAt`, and every list skips the
-row (bookings will point at it).
+id (the row's `_id`) and the counted `spotsLeft`, plus `status` (`draft`,
+`open`, `full`, `closed`), `updatedAt` and `deletedAt`. Sessions and prices
+are small arrays on the row. Deleting is soft: `courses.remove` sets
+`deletedAt`, and every list skips the row (bookings point at it).
 
-- `courses.listPublic` (no sign-in): live courses that aren't drafts, as
-  `PublicCourse`, earliest start first, prices cheapest first.
-- `courses.getPublicBySlug({ slug })` (no sign-in): the same shape for one
-  course, `null` for drafts, deleted courses and unknown slugs. The web
-  app's `/calendar/<slug>.ics` reads it.
-- Admin reads `courses.listAll` (drafts included) and `courses.get` answer
-  `null` to anyone who isn't an admin, so the web app's `/admin` loaders
-  never throw for a visitor the layout turns away.
-- Admin writes `courses.create`, `courses.update` (`{ id, patch }`, an
-  omitted key stays as it is) and `courses.remove` throw `Not authenticated`
-  / `Not authorized` for anyone else. A course that breaks a rule
+A single class (for example one between Christmas and New Year) is a course
+with `weeks: 1` and one session. Emails and receipts name it by its date
+("Tisdag 29 december 2026 18:00–19:15") instead of "Tisdagar" and a length.
+
+```ts
+// src/courses.ts
+type PublicCourse = {
+  id: string;
+  kind: "mammatraning" | "tjejtraning";
+  prices: Array<{ amountSek: number; sessionsPerWeek: number }>; // cheapest first
+  sessions: Array<{
+    id: string;
+    weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7; // ISO, 1 = Monday
+    startTime: string; // "HH:MM", Europe/Stockholm
+    endTime: string;
+    note: { sv: string; en: string } | null;
+    spotsLeft: number | null; // places still free on this day; null = no limit
+  }>;
+  slug: string;
+  spotsPerSession: number | null; // places on each session day; null = no limit
+  startDate: string; // "YYYY-MM-DD", the first session
+  status: "open" | "full" | "closed";
+  summary: { sv: string; en: string };
+  title: { sv: string; en: string };
+  venue: { name: string; address: string; city: string };
+  weeks: number;
+};
+```
+
+**Places.** `spotsPerSession` applies to each session day on its own: "8 on
+Tuesdays, 8 on Thursdays". A booking takes a place on every day it chose
+while it is `booked` or `paid`, and gives them back when it is cancelled.
+`spotsLeft` is `spotsPerSession` minus those, never below zero (an admin may
+lower the limit under what is already booked). `status` stays what the admin
+set: a course whose days all have `spotsLeft: 0` is still `open` until she
+marks it `full`, so show a day with `spotsLeft === 0` as full.
+
+- `courses.listPublic({})` (no sign-in) → `Array<PublicCourse>`: live courses
+  that aren't drafts, earliest start first, prices cheapest first. **Empty
+  until Sofie has added a course that isn't a draft**, which is the normal
+  state of a new production backend.
+- `courses.getPublicBySlug({ slug })` (no sign-in) → `PublicCourse | null`:
+  `null` for drafts, deleted courses and unknown slugs. The booking page and
+  the web app's `/calendar/<slug>.ics` read it.
+- Admin reads `courses.listAll({})` (drafts included) and `courses.get({ id })`
+  answer the stored row (`_id`, `_creationTime`, `deletedAt`, `updatedAt`,
+  `status` and the course fields, always with `spotsPerSession: number |
+  null`, without `spotsLeft`), and `null` to anyone who isn't an admin, so
+  the web app's `/admin` loaders never throw for a visitor the layout turns
+  away.
+- Admin writes `courses.create({ course })` (every field, `spotsPerSession:
+  number | null` included), `courses.update({ id, patch })` (an omitted key
+  stays as it is; `spotsPerSession: null` removes the limit) and
+  `courses.remove({ id })` throw `Not authenticated` / `Not authorized` for
+  anyone else. A course that breaks a rule
   ([`courseRules.ts`](src/courseRules.ts): slug format and uniqueness among
   live courses, both languages' texts, a real start date, at least one
-  session with `HH:MM` times, at least one price, …) is rejected with a
-  `ConvexError` `{ code: "COURSE_REJECTED", problems }`, which the admin form
-  shows as messages.
+  session with `HH:MM` times, at least one price, `spotsPerSession` a whole
+  number above zero or `null`, …) is rejected with a `ConvexError`
+  `{ code: "COURSE_REJECTED", problems }` (`COURSE_PROBLEMS`, now with
+  `SPOTS_INVALID`), which the admin form shows as messages.
 
-**Seed.** `seed:seedPlaceholderCourses` inserts `PLACEHOLDER_COURSES` when the
-table has no rows at all (deleted ones count), so it is safe to run on every
-deploy. `pnpm setup-dev` runs it locally (or `pnpm seed`), and
-`configureVercel.ts` runs it on previews. Production is never seeded.
+## Bookings
+
+A booking is one participant's place on a course. Nothing is paid online:
+the booking form collects what Sofie needs for the invoice (personnummer and
+address), she invoices from Fortnox, and marks the booking paid at `/admin`
+when the money has arrived. Rows live in the `bookings` table and are never
+deleted.
+
+People who book get no account and **no way back to their booking**: there
+is no access token and no public query that reads one. `bookings.start`
+answers everything the confirmation view shows, once, and the confirmation
+email is the participant's lasting record.
+
+```text
+start ──► booked ──markPaid──► paid       (final: receipt issued and emailed)
+             │
+             └────cancel─────► cancelled  (final: its places are free again)
+```
+
+### `bookings.start` (public, no sign-in)
+
+```ts
+// args
+{
+  courseId: string; // PublicCourse.id
+  sessionIds: Array<string>; // which session days, in the order chosen
+  participant: {
+    name: string; // 2–100 characters
+    email: string;
+    phone: string; // Swedish mobile: "070-123 45 67", "+46 70 123 45 67", …
+    personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"
+    address: {
+      street: string;
+      postalCode: string;
+      city: string;
+    } // postal code: 5 digits
+  }
+  details: {
+    babyAge: string | null; // mammaträning only (≤ 60 characters); dropped for tjejträning
+    experience: "new" | "some" | "experienced";
+    instagramHandle: string | null; // with or without "@"
+    joinGroupChat: boolean;
+    note: string; // ≤ 2000 characters, may be empty
+  }
+  locale: "sv" | "en"; // the language of their emails
+  acceptedTerms: true;
+}
+
+// returns BookingConfirmation (src/bookings.ts): never the personnummer or address
+{
+  reference: string; // "SBS" + 8 characters, e.g. "SBS7KQ2MXHP"
+  status: "booked";
+  amountSek: number; // the course's price for sessionsPerWeek days
+  sessionsPerWeek: number; // sessionIds.length
+  sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
+  course: {
+    id;
+    kind;
+    slug;
+    startDate;
+    title;
+    venue;
+    weeks;
+  }
+  participant: {
+    name: string;
+    email: string;
+  } // as stored: single spaces, lowercased
+}
+```
+
+It checks the request, the rate limits and the places left in one
+transaction, so two people can't take the last place. The amount comes from
+the course's price for `sessionIds.length` days, never from the client. It
+stores the booking as `booked` and schedules the [emails](#emails).
+
+Stored normalized: the email lowercased, the phone as `467…` digits, the
+postal code as `NNN NN`, the Instagram handle without `@`, and the
+personnummer as twelve digits, [sealed](#personal-data).
+
+A request that can't be booked throws a `ConvexError` whose data is
+`BookingRejection` ([`bookingRules.ts`](src/bookingRules.ts)):
+
+```ts
+{
+  code: "BOOKING_REJECTED";
+  problems: Array<BookingProblem>; // every reason, in a stable order
+  fullSessionIds: Array<string>; // the chosen days that are full; [] unless SESSION_FULL
+}
+```
+
+| `BookingProblem`              | When                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                           |
+| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                  |
+| `SESSIONS_EMPTY`              | No session day chosen                                                                     |
+| `SESSION_DUPLICATE`           | The same session id twice                                                                 |
+| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                      |
+| `PRICE_MISSING`               | The course has no price for that number of days                                           |
+| `NAME_INVALID`                | Name shorter than 2 or longer than 100 characters                                         |
+| `EMAIL_INVALID`               | Not an email address                                                                      |
+| `PHONE_INVALID`               | Not a Swedish mobile number                                                               |
+| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit    |
+| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                       |
+| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                      |
+| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                   |
+| `NOTE_TOO_LONG`               | Note over 2000 characters                                                                 |
+| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                |
+| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                        |
+| `TOO_MANY_ATTEMPTS`           | This email address made three bookings in the last ten minutes                            |
+| `BUSY`                        | 30 bookings site-wide in the last minute                                                  |
+| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused |
+
+The first sixteen come together from `checkBooking`, which the form can run
+itself before sending (`checkBooking({ course, request, today })`, with
+`today` from `stockholmDate(Date.now())` in
+[`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
+request that passes those, and the places only for one that passes the rate
+limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
+together), and `SESSION_FULL` always alone.
+
+A personnummer must be a real date that isn't in the future with the right
+(Luhn) check digit; a ten-digit one is read as the latest such birthday.
+Coordination numbers (samordningsnummer, the day plus 60) pass. Someone
+without either can't book online.
+
+### Admin API
+
+`bookings.listForCourse` and `bookings.counts` answer `null` to anyone who
+isn't an admin, like `courses.listAll`. `bookings.markPaid` and
+`bookings.cancel` throw `Not authenticated` / `Not authorized`, like
+`courses.create`.
+
+- `bookings.listForCourse({ courseId: string })` → every booking of the
+  course, any status, newest first; `[]` for an unknown course id:
+
+  ```ts
+  Array<{
+    id: Id<"bookings">;
+    status: "booked" | "paid" | "cancelled";
+    reference: string;
+    createdAt: number; // ms
+    updatedAt: number;
+    amountSek: number;
+    sessionsPerWeek: number;
+    sessionIds: Array<string>;
+    locale: "sv" | "en";
+    participant: {
+      name: string;
+      email: string;
+      phone: string; // "46701234567"
+      personalNumber: string | null; // twelve digits; null if it can't be opened (see Personal data)
+      address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
+    };
+    details: { babyAge; experience; instagramHandle; joinGroupChat; note };
+    receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
+    paidOn: string | null; // "YYYY-MM-DD"; null unless paid
+    paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
+    confirmationEmailedAt: number | null; // null: the confirmation hasn't gone out
+    receiptEmailedAt: number | null; // null: the receipt hasn't gone out
+  }>;
+  ```
+
+- `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
+  paid: number }>` for every live course.
+- `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
+  "bankgiro" | "swish" | "other" })` → `{ alreadyPaid: boolean;
+  receiptNumber: string }`. `paidOn` is the day the money arrived,
+  `YYYY-MM-DD`, today (in Stockholm) at the latest. It issues the
+  [receipt](#receipts), stores its fixed copy on the booking, sets the booking
+  `paid` and schedules the receipt email, in one transaction. Marking a paid
+  booking again changes nothing and answers its receipt number with
+  `alreadyPaid: true`.
+- `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`: `booked` →
+  `cancelled`, which frees its places. Cancelling a cancelled booking changes
+  nothing. Nothing is emailed.
+
+What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
+[`bookings.ts`](convex/bookings.ts)):
+
+| `code`              | From       | When                                                                                                     |
+| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| `BOOKING_NOT_FOUND` | both       | No booking has that id                                                                                   |
+| `SELLER_MISSING`    | `markPaid` | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
+| `PAID_ON_INVALID`   | `markPaid` | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
+| `BOOKING_CANCELLED` | `markPaid` | A cancelled booking can't be paid                                                                        |
+| `BOOKING_PAID`      | `cancel`   | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
+
+### Emails
+
+Sent through the same `EmailSender` as the password reset (logged on local
+backends, Resend on Vercel), each once; `bookings.emails` on the row records
+when.
+
+- **When a booking is made:** the participant's confirmation, in the
+  language they booked in. It is their only lasting record, so it says
+  everything: course, the chosen days and times, start date, length, place,
+  price, booking reference, that the invoice comes separately from Sofie
+  (and a receipt once it is paid), what to bring, and that she adds them to
+  the Instagram group chat if they ticked it. For tjejträning it also says,
+  kindly, that the class is without babies.
+- **Also then:** a notification, in Swedish, to every admin account's email
+  address ([`adminNotificationEmails`](convex/admins.ts)): name, email,
+  phone, days, experience, baby age, Instagram, group chat, note, amount and
+  reference, and a link to `/admin` for the rest. The demo admin is skipped
+  (`test@example.com` receives nothing), so a preview whose only admin is
+  the demo one sends no notification. One that fails is logged
+  (`booking.notification_failed`, with the reference) and doesn't stop the
+  rest.
+- **When a booking is marked paid:** the [receipt](#receipts) to the
+  participant.
+
+**No email carries a personnummer or the participant's address.**
+
+## Receipts
+
+A paid booking gets a receipt from us, in an email of its own. There is no
+PDF and no receipt page: the email is the receipt, as HTML (one plain table,
+inline styles, dark on white, so it prints) and as plain text. It works for
+friskvårdsbidrag, and the email says so.
+
+**What it says:** the receipt number, the receipt date, the seller (name,
+address, organisation number, "Godkänd för F-skatt"), the buyer's name, what
+was bought (course type and title, start date, weeks, the chosen days and
+times, the number of sessions; for a single class its date instead), the
+amount, the VAT in it (rate, VAT and the amount without it) or "Ingen moms
+debiteras", the payment date and method, and the booking reference.
+
+**The number** is `SBS-<year>-<sequence>`, e.g. `SBS-2027-0001`: one series
+per year, counting up from 1 with no gaps, at least four digits. The year is
+`paidOn`'s. The `receiptCounters` table holds one row per year with the next
+sequence; `markPaid` reads and bumps it in the mutation that marks the
+booking paid, and Convex mutations are serializable transactions, so two
+receipts never share a number and a number is only taken by a booking that
+becomes paid. Numbers follow the order bookings are marked paid in, which
+need not be the order of their payment dates.
+
+**The fixed copy.** `bookings.receipt` (`StoredReceipt` in
+[`receipts.ts`](src/receipts.ts), `null` until paid) stores everything the
+receipt prints: number, `kind`, `issuedAt`, the seller as she was, the
+buyer's name, the payment (`method`, `paidOn`), the item (course kind and
+title in both languages, start date, weeks, sessions, sessions per week,
+session count), the amount, the VAT and the booking reference. The email is
+built from that copy, so editing the course or the seller details later
+never changes a receipt that was issued. Nothing edits it.
+
+**VAT** is included in the price: `amount × rate / (100 + rate)`, rounded to
+the öre (93,40 kr of 1 650 kr at 6 %). Whether any is charged is the seller's
+`vat` setting.
+
+**Refunds** have no flow yet, which is why a paid booking can't be
+cancelled. The data leaves room for one: a credit receipt would be
+`kind: "credit"` (today only `"sale"` exists) with the next number of the
+same series and the original's number in `creditsNumber` (`null` on every
+sale).
+
+### Seller details
+
+Who sells, as every receipt prints it. They live in the one row of the
+`settings` table, not in this public repo: a sole trader's organisation
+number is her personnummer. **Sofie must save them at `/admin` before the
+first booking can be marked paid** (`SELLER_MISSING` until then).
+
+```ts
+// src/seller.ts
+type Seller = {
+  name: string; // the legal name: hers for a sole trader, or the company's
+  organisationNumber: string; // "NNNNNN-NNNN"; 10 or 12 digits accepted, with or without "-"
+  addressLines: Array<string>; // one to four lines: street, then postcode and town
+  approvedForFSkatt: boolean; // false leaves the "Godkänd för F-skatt" line out
+  vat: { registered: false } | { registered: true; ratePercent: number }; // e.g. 6
+};
+```
+
+- `settings.getSeller({})` → `{ seller: Seller | null } | null`: `{ seller:
+  null }` until they are saved, and `null` for anyone who isn't an admin.
+- `settings.saveSeller({ seller: Seller })` → `null`, replacing what was
+  there; receipts already issued keep theirs. Throws `Not authenticated` /
+  `Not authorized` for anyone else, and a `ConvexError` `{ code:
+  "SELLER_REJECTED", problems }` (`SellerRejection`) with every reason:
+
+| `SellerProblem`               | When                                                            |
+| ----------------------------- | --------------------------------------------------------------- |
+| `NAME_MISSING`                | Name empty or over 100 characters                               |
+| `ADDRESS_MISSING`             | No address line, more than four, or one over 100 characters     |
+| `ORGANISATION_NUMBER_INVALID` | Not 10 (or 12) digits with the right check digit                |
+| `VAT_RATE_INVALID`            | Registered for VAT with a rate that isn't above 0 and below 100 |
+
+## Personal data
+
+A participant's **personnummer** and the seller's **organisation number**
+(a sole trader's is her personnummer) are encrypted before they are stored,
+so nobody can read them in the Convex dashboard, in an export or in a
+backup. The address, name, email and phone are stored as they are.
+
+| Value                        | Stored as                                             | Read by                                               |
+| ---------------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
+| Participant's personnummer   | `bookings.participant.personalNumberEncrypted`        | `bookings.listForCourse` (admins)                     |
+| Seller's organisation number | `settings.seller.organisationNumberEncrypted`         | `settings.getSeller` (admins)                         |
+| Its copy on each receipt     | `bookings.receipt.seller.organisationNumberEncrypted` | `bookingEmail.sendReceiptEmail`, to print the receipt |
+
+**How** ([`personalDataCrypto.ts`](src/personalDataCrypto.ts)): AES-256-GCM
+through WebCrypto. Each value gets a fresh random 96-bit IV, and GCM's tag
+makes a changed or truncated value fail to open. The stored text is
+`v1.<iv>.<ciphertext and tag>`, both base64url; the version names the scheme
+and the key, so a later key or scheme can be added as `v2` while `v1` values
+still open. The same personnummer sealed twice gives different text, so two
+bookings by one person can't be matched in the dashboard either (and
+nothing looks a booking up by personnummer).
+
+The plaintext exists only inside the function that needs it. It is never an
+argument of a scheduled function (those show in the dashboard), never in an
+email other than the organisation number on a receipt, never logged, and
+never in an error. The address is admin-only too: `bookings.start` doesn't
+echo it and no email carries it.
+
+**The key** is the Convex environment variable `PERSONAL_DATA_KEY`: 32
+random bytes as base64.
+
+| Where                        | How it gets the key                                                                                                                                                                                                                          |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local (`pnpm dev`) and tests | The public development key (`DEV_PERSONAL_DATA_KEY`), set by `ensureLocalEnv.ts`. A valid key already set is kept                                                                                                                            |
+| Vercel previews              | The Vercel project's `PERSONAL_DATA_KEY` for Preview if there is one, else the development key. `configure:vercel` sets it before it seeds                                                                                                   |
+| Production                   | The Vercel project's `PERSONAL_DATA_KEY` for Production, **set by hand** (below). `deploy:vercel` fails before pushing anything when it is missing, malformed or the development key, and the functions refuse the development key there too |
+
+Nothing ever generates a key. To set production's, once:
+
+1. `openssl rand -base64 32`
+2. Vercel → project `strongbysofie` → Settings → Environment Variables: add
+   `PERSONAL_DATA_KEY` with that value for **Production** only, marked
+   Sensitive.
+3. Keep a copy in a password manager.
+
+**Never change it once bookings exist.** Values sealed with the old key no
+longer open: `bookings.listForCourse` then answers `personalNumber: null`
+for those bookings, `settings.getSeller` an empty `organisationNumber` (save
+it again), and their receipt emails fail; each logs
+`personal_data.unreadable` with the field's name. Putting the old key back
+restores them. The same happens to a preview's existing data if a Preview
+key is added to the Vercel project later.
+
+The development key protects nothing (this repo is public), which is fine
+for demo data. A preview where real details are typed should get its own
+Preview key first.
+
+## Demo data
+
+Local backends and previews are seeded so every feature has something to
+show; production never is, and each seed refuses to run there. All of it is
+made up ([`demoData.ts`](src/demoData.ts)): the personnummer are from
+Skatteverket's published test numbers, the phone numbers from the range PTS
+reserves for fiction, the emails at example.com.
+
+| Function                      | What it does                                                                                                                                                                                                                                                               | Safe to run again because                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                          | It does nothing once any course exists, deleted ones included                                         |
+| `seed:seedDemoBookings`       | Saves the demo seller details, so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin)                                                                                                                                                                                                                                              | It keeps an existing account                                                                          |
+
+Seeded bookings send no email. **On previews** `configure:vercel`
+([`configureVercel.ts`](scripts/configureVercel.ts)) runs all three, in that
+order, on every deploy, right after it has set the env (the bookings seed
+needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and
+`pnpm seed` runs them again (`pnpm seed:courses`, `pnpm seed:bookings`,
+`pnpm seed:demo-admin` one at a time).
+
+A preview backend that already had courses from before a change to the demo
+data keeps them as they were; `pnpm reset-dev` (local) or a recreated
+preview starts over.
 
 ## Admins
 
@@ -87,13 +504,14 @@ app) runs an anonymous local Convex backend on ports **3230** (API) and
 **3231** (HTTP actions). State lives in `.convex/` here. The first run calls
 `pnpm setup-dev`, which provisions the backend, sets the local env
 ([`ensureLocalEnv.ts`](scripts/ensureLocalEnv.ts), placeholders in
-[`localDevEnv.ts`](src/localDevEnv.ts)) and seeds the placeholder courses
-and the [demo admin](#demo-admin) (`pnpm seed` runs both again); every later
+[`localDevEnv.ts`](src/localDevEnv.ts), the development
+[`PERSONAL_DATA_KEY`](#personal-data) among them) and seeds the
+[demo data](#demo-data) (`pnpm seed` runs the seeds again); every later
 `pnpm dev` fills in anything missing from the env.
 
-- Local backends never send email. The password-reset email is logged in the
-  `pnpm dev` output (`email.skipped_local_delivery`), with the reset link on
-  its own line.
+- Local backends never send email. The password-reset, booking and receipt
+  emails are logged in the `pnpm dev` output
+  (`email.skipped_local_delivery`), with links on their own lines.
 - `pnpm reset-dev` deletes the local backend's data.
 
 ## Deploy (Vercel)
@@ -109,11 +527,14 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   production and in the merge queue).
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
-  `RESEND_API_KEY` from the Vercel project, plus `SITE_URL` and `VERCEL_ENV`
-  from the deployment. On previews it then seeds the placeholder courses and the
-  [demo admin](#demo-admin).
+  `RESEND_API_KEY` and `PERSONAL_DATA_KEY` from the Vercel project, plus
+  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then runs
+  the three [demo data](#demo-data) seeds.
 - Every variable in [`vercelEnv.ts`](scripts/vercelEnv.ts) is required: a
-  missing one fails `deploy:vercel` before anything is pushed.
+  missing one fails `deploy:vercel` before anything is pushed. The one
+  exception is `PERSONAL_DATA_KEY` on previews, which falls back to the
+  development key (see [Personal data](#personal-data)); production must
+  have its own.
 - Preview backends send real email through Resend, with `[Preview]` in the
   subject and sender name.
 - Env vars the deployment reads are declared in `convex/convex.config.ts` and
@@ -124,6 +545,16 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 `v.optional()` is allowed only as a migration transient
 (`workspace/no-undocumented-optional`), as in Is Baby Out Yet?. The permanent
 exception is sparse-patch RPCs named `update` / `patch*` that take
-`{ id, patch }` (`courses.update`). Once production has data, read
+`{ id, patch }` (`courses.update`).
+
+One transient exists: `courses.spotsPerSession` is optional in the table
+(`storedCourseFieldsValidator`), because course rows saved before courses
+had a limit lack it and Convex refuses a deploy whose schema stored rows
+don't fit. Every read treats a missing value as `null` (no limit), and the
+API never shows the difference. To finish it: backfill `null` into rows
+without the field (a migration step in `configureVercel.ts`, as its header
+says), ship that, then make the field required in a later PR.
+
+Once production has data, read
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)
 before changing `schema.ts`.

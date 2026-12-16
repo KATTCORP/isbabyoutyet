@@ -3,11 +3,13 @@
  * `configure:vercel`: runs on Vercel once `deploy:vercel` has pushed the
  * backend, while the web app builds. It sets the runtime environment
  * variables in one `convex env set` (stdin, so secrets never reach argv or
- * the build log), then, on previews only, seeds the placeholder courses into
- * an empty `courses` table and the demo admin (test@example.com / password,
- * which the preview's login form fills in). Every step is idempotent, so
- * each deploy runs all of them. Production is never seeded: Sofie enters
- * real courses there, and a known password must never open its `/admin`.
+ * the build log), then, on previews only, seeds the demo courses into an
+ * empty `courses` table, the demo seller details and bookings, and the demo
+ * admin (test@example.com / password, which the preview's login form fills
+ * in). The env goes first: the bookings seed seals personnummer with
+ * `PERSONAL_DATA_KEY`. Every step is idempotent, so each deploy runs all of
+ * them. Production is never seeded: Sofie enters real courses there, and a
+ * known password must never open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
  * Is Baby Out Yet?'s version also runs migrations; add that step here with
@@ -17,7 +19,7 @@ import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { ConvexCli, ConvexPreviewName, runFunction, setEnv } from "@workspace/convex-cli";
 import { Console, Effect, Layer, Option, Schema } from "effect";
-import { ConvexRuntimeConfig, vercelDeployment } from "./vercelEnv";
+import { convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
@@ -33,6 +35,26 @@ const seedPlaceholderCourses = Effect.gen(function* () {
       ? `Seeded ${seeded.inserted} placeholder courses`
       : "Courses already exist — skipping the placeholder seed",
   );
+});
+
+/**
+ * `seed:seedDemoBookings`, which saves the demo seller details when none are
+ * saved and fills an empty `bookings` table.
+ */
+const seedDemoBookings = Effect.gen(function* () {
+  const seeded = yield* runFunction({
+    args: {},
+    functionName: "seed:seedDemoBookings",
+    returns: Schema.Struct({ bookings: Schema.Number, seller: Schema.Boolean }),
+  });
+  yield* Console.log(
+    seeded.bookings > 0
+      ? `Seeded ${seeded.bookings} demo bookings`
+      : "Bookings already exist, or the demo courses don't — skipping the demo bookings",
+  );
+  if (seeded.seller) {
+    yield* Console.log("Saved the demo seller details");
+  }
 });
 
 /** `seed:seedDemoAdmin`, which creates the demo admin once and keeps it an admin. */
@@ -55,7 +77,7 @@ export const configureVercel = Effect.gen(function* () {
   if (plan.kind === "merge-queue") {
     return yield* Console.log("GitHub merge queue — no Convex backend to configure");
   }
-  const runtime = yield* ConvexRuntimeConfig;
+  const runtime = yield* convexRuntimeEnv(deployment.isPreview);
 
   yield* Effect.gen(function* () {
     yield* setEnv({
@@ -65,6 +87,7 @@ export const configureVercel = Effect.gen(function* () {
     });
     if (deployment.isPreview) {
       yield* seedPlaceholderCourses;
+      yield* seedDemoBookings;
       yield* seedDemoAdmin;
     }
   }).pipe(

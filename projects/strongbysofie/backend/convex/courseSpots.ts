@@ -1,0 +1,56 @@
+/**
+ * Places on a course's session days. A course with `spotsPerSession` takes
+ * that many participants on each of its session days, counted per day; a
+ * booking holds a place on every day it chose while it is `booked` or
+ * `paid`, and gives them back when it is cancelled.
+ */
+import type { CourseSession, PublicCourseSession } from "../src/courses";
+import type { Doc } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
+
+/** More bookings than one course will ever have; reads of a course's bookings stop here. */
+export const MAX_COURSE_BOOKINGS = 1000;
+
+/** The statuses whose bookings hold a place; a cancelled booking holds none. */
+const SPOT_HOLDING_STATUSES = ["booked", "paid"] as const;
+
+/** A course's limit per session day; `null` (also for rows from before the field) is no limit. */
+export function spotsPerSession(course: Pick<Doc<"courses">, "spotsPerSession">) {
+  return course.spotsPerSession ?? null;
+}
+
+/**
+ * How many places are taken on each session day of `course`, by session id.
+ * Empty, without reading any booking, for a course with no limit.
+ */
+export async function spotsTakenBySession(ctx: Pick<QueryCtx, "db">, course: Doc<"courses">) {
+  const taken = new Map<string, number>();
+  if (spotsPerSession(course) === null) {
+    return taken;
+  }
+  for (const status of SPOT_HOLDING_STATUSES) {
+    const bookings = await ctx.db
+      .query("bookings")
+      .withIndex("by_courseId_and_status", (q) => q.eq("courseId", course._id).eq("status", status))
+      .take(MAX_COURSE_BOOKINGS);
+    for (const sessionId of bookings.flatMap((booking) => booking.sessionIds)) {
+      taken.set(sessionId, (taken.get(sessionId) ?? 0) + 1);
+    }
+  }
+  return taken;
+}
+
+/** A course's sessions and limit, and the places taken on each (`spotsTakenBySession`). */
+export type SpotsInput = {
+  readonly course: Pick<Doc<"courses">, "sessions" | "spotsPerSession">;
+  readonly taken: ReadonlyMap<string, number>;
+};
+
+/** Each session with the places left on it: never below zero, `null` for no limit. */
+export function sessionsWithSpotsLeft(input: SpotsInput): Array<PublicCourseSession> {
+  const limit = spotsPerSession(input.course);
+  return input.course.sessions.map((session: CourseSession) => ({
+    ...session,
+    spotsLeft: limit === null ? null : Math.max(0, limit - (input.taken.get(session.id) ?? 0)),
+  }));
+}

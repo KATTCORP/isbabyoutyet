@@ -7,6 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
+import { sessionsWithSpotsLeft, spotsPerSession, spotsTakenBySession } from "./courseSpots";
 import {
   courseFieldsValidator,
   courseKindValidator,
@@ -16,6 +17,7 @@ import {
   courseVenueValidator,
   localizedValidator,
   publicCourseValidator,
+  spotsPerSessionValidator,
 } from "./courseValidators";
 import schema from "./schema";
 
@@ -36,7 +38,7 @@ function isPublicStatus(status: CourseStatus): status is PublicCourseStatus {
 }
 
 /** Live (not deleted) courses, earliest start first. */
-async function listLiveCourses(ctx: Pick<QueryCtx, "db">) {
+export async function listLiveCourses(ctx: Pick<QueryCtx, "db">) {
   return await ctx.db
     .query("courses")
     .withIndex("by_deletedAt_and_startDate", (q) => q.eq("deletedAt", null))
@@ -44,21 +46,26 @@ async function listLiveCourses(ctx: Pick<QueryCtx, "db">) {
 }
 
 /**
- * A stored course as the public site sees it (`PublicCourse`), `null` for
- * drafts.
+ * A stored course as the public site sees it (`PublicCourse`), with the
+ * places left on each session day; `null` for drafts.
  */
-function toPublicCourse(course: Doc<"courses">): Infer<typeof publicCourseValidator> | null {
+async function toPublicCourse(
+  ctx: Pick<QueryCtx, "db">,
+  course: Doc<"courses">,
+): Promise<Infer<typeof publicCourseValidator> | null> {
   const status = course.status;
   if (!isPublicStatus(status)) {
     return null;
   }
+  const taken = await spotsTakenBySession(ctx, course);
   return {
     id: course._id,
     kind: course.kind,
     // Cheapest first, as `PublicCourse` promises.
     prices: course.prices.toSorted((a, b) => a.amountSek - b.amountSek),
-    sessions: course.sessions,
+    sessions: sessionsWithSpotsLeft({ course, taken }),
     slug: course.slug,
+    spotsPerSession: spotsPerSession(course),
     startDate: course.startDate,
     status,
     summary: course.summary,
@@ -68,20 +75,25 @@ function toPublicCourse(course: Doc<"courses">): Infer<typeof publicCourseValida
   };
 }
 
-/** Every bookable, full or finished course, earliest start first. No sign-in needed. */
+/**
+ * Every bookable, full or finished course, earliest start first, each
+ * session day with its places left. Empty until Sofie has added a course
+ * that isn't a draft. No sign-in needed.
+ */
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
     const courses = await listLiveCourses(ctx);
-    return courses.flatMap((course) => toPublicCourse(course) ?? []);
+    const listed = await Promise.all(courses.map((course) => toPublicCourse(ctx, course)));
+    return listed.flatMap((course) => course ?? []);
   },
   returns: v.array(publicCourseValidator),
 });
 
 /**
- * One bookable, full or finished course by its slug (the course's calendar
- * file, `/calendar/<slug>.ics`). `null` for drafts, deleted courses and
- * unknown slugs. No sign-in needed.
+ * One bookable, full or finished course by its slug (the booking page and
+ * the course's calendar file, `/calendar/<slug>.ics`), as `PublicCourse`.
+ * `null` for drafts, deleted courses and unknown slugs. No sign-in needed.
  */
 export const getPublicBySlug = query({
   args: { slug: v.string() },
@@ -91,12 +103,27 @@ export const getPublicBySlug = query({
       .withIndex("by_slug", (q) => q.eq("slug", args.slug))
       .take(MAX_LISTED_COURSES);
     const live = matches.find((course) => course.deletedAt === null);
-    return live ? toPublicCourse(live) : null;
+    return live ? await toPublicCourse(ctx, live) : null;
   },
   returns: v.union(publicCourseValidator, v.null()),
 });
 
-const adminCourseValidator = schema.doc("courses");
+/** A live (not deleted) course by an id from a client, or `null`. */
+export async function getLiveCourse(ctx: Pick<QueryCtx, "db">, id: string) {
+  const courseId = ctx.db.normalizeId("courses", id);
+  const course = courseId ? await ctx.db.get("courses", courseId) : null;
+  return course && course.deletedAt === null ? course : null;
+}
+
+/** A course as admins see it: the row, always with `spotsPerSession` (`null` is no limit). */
+const adminCourseValidator = schema
+  .doc("courses")
+  .omit("spotsPerSession")
+  .extend({ spotsPerSession: spotsPerSessionValidator });
+
+function toAdminCourse(course: Doc<"courses">): Infer<typeof adminCourseValidator> {
+  return { ...course, spotsPerSession: spotsPerSession(course) };
+}
 
 /** Admins: every live course, drafts included. `null` for anyone else. */
 export const listAll = query({
@@ -105,7 +132,8 @@ export const listAll = query({
     if (!(await isAdminCaller(ctx))) {
       return null;
     }
-    return await listLiveCourses(ctx);
+    const courses = await listLiveCourses(ctx);
+    return courses.map((course) => toAdminCourse(course));
   },
   returns: v.union(v.array(adminCourseValidator), v.null()),
 });
@@ -121,9 +149,8 @@ export const get = query({
     if (!(await isAdminCaller(ctx))) {
       return null;
     }
-    const id = ctx.db.normalizeId("courses", args.id);
-    const course = id ? await ctx.db.get("courses", id) : null;
-    return course && course.deletedAt === null ? course : null;
+    const course = await getLiveCourse(ctx, args.id);
+    return course ? toAdminCourse(course) : null;
   },
   returns: v.union(adminCourseValidator, v.null()),
 });
@@ -188,6 +215,7 @@ export const update = mutation({
       prices: v.optional(v.array(coursePriceValidator)),
       sessions: v.optional(v.array(courseSessionValidator)),
       slug: v.optional(v.string()),
+      spotsPerSession: v.optional(spotsPerSessionValidator),
       startDate: v.optional(v.string()),
       status: v.optional(courseStatusValidator),
       summary: v.optional(localizedValidator),
@@ -204,6 +232,11 @@ export const update = mutation({
       prices: args.patch.prices ?? current.prices,
       sessions: args.patch.sessions ?? current.sessions,
       slug: args.patch.slug ?? current.slug,
+      // `null` in the patch removes the limit; only a missing key keeps it.
+      spotsPerSession:
+        args.patch.spotsPerSession === undefined
+          ? spotsPerSession(current)
+          : args.patch.spotsPerSession,
       startDate: args.patch.startDate ?? current.startDate,
       status: args.patch.status ?? current.status,
       summary: args.patch.summary ?? current.summary,

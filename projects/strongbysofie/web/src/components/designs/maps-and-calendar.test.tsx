@@ -51,8 +51,11 @@ const COURSES: ReadonlyArray<PublicCourse> = [
     id: "elsewhere",
     kind: "tjejtraning",
     prices: [{ amountSek: 1000, sessionsPerWeek: 1 }],
-    sessions: [{ endTime: "19:00", id: "wed", note: null, startTime: "18:00", weekday: 3 }],
+    sessions: [
+      { endTime: "19:00", id: "wed", note: null, spotsLeft: null, startTime: "18:00", weekday: 3 },
+    ],
     slug: "tjejtraning-lund-2027",
+    spotsPerSession: null,
     startDate: "2027-02-03",
     status: "open",
     summary: { en: "In Lund.", sv: "I Lund." },

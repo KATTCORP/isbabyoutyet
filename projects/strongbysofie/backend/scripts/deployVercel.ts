@@ -38,7 +38,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { ConvexCli, deploy } from "@workspace/convex-cli";
 import { Console, Effect, FileSystem, Layer, Match } from "effect";
 import { MERGE_QUEUE_PLACEHOLDER_CONVEX_URL, describeConvexDeployPlan } from "../src/previewDeploy";
-import { ConvexRuntimeConfig, DeployConfig, vercelDeployment } from "./vercelEnv";
+import { DeployConfig, convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
@@ -105,9 +105,10 @@ export const deployVercel = Effect.gen(function* () {
 
   if (plan.kind !== "merge-queue") {
     // Fail before pushing anything if a variable is missing, including the
-    // ones `configure:vercel` copies to Convex afterwards.
+    // ones `configure:vercel` copies to Convex afterwards (production's
+    // `PERSONAL_DATA_KEY` among them).
     yield* DeployConfig;
-    yield* ConvexRuntimeConfig;
+    yield* convexRuntimeEnv(deployment.isPreview);
   }
   const convexUrl = yield* Match.value(plan).pipe(
     Match.discriminatorsExhaustive("kind")({

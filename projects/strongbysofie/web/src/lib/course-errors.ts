@@ -14,6 +14,7 @@ const problemMessages = {
   SESSIONS_EMPTY: m.admin_problem_sessions_empty,
   SLUG_INVALID: m.admin_problem_slug_invalid,
   SLUG_TAKEN: m.admin_problem_slug_taken,
+  SPOTS_INVALID: m.admin_problem_spots_invalid,
   START_DATE_INVALID: m.admin_problem_start_date_invalid,
   TEXT_MISSING: m.admin_problem_text_missing,
   VENUE_MISSING: m.admin_problem_venue_missing,

@@ -2,7 +2,13 @@
  * What makes a course valid, shared by the Convex mutations (which enforce
  * it) and the admin form (which checks it before saving).
  */
-import type { CourseKind, PublicCourse, PublicCourseStatus, Weekday } from "./courses";
+import type {
+  CourseKind,
+  CourseSession,
+  PublicCourse,
+  PublicCourseStatus,
+  Weekday,
+} from "./courses";
 
 /** Every course status. Drafts are only seen by admins. */
 export type CourseStatus = "draft" | PublicCourseStatus;
@@ -21,8 +27,14 @@ export const COURSE_KINDS = [
 
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const satisfies ReadonlyArray<Weekday>;
 
-/** What an admin edits: a public course without its id, and any status. */
-export type CourseFields = Omit<PublicCourse, "id" | "status"> & { readonly status: CourseStatus };
+/**
+ * What an admin edits: a public course without its id and without the
+ * counted `spotsLeft` on its sessions, and any status.
+ */
+export type CourseFields = Omit<PublicCourse, "id" | "sessions" | "status"> & {
+  readonly sessions: ReadonlyArray<CourseSession>;
+  readonly status: CourseStatus;
+};
 
 /** Lowercase words joined by single dashes, e.g. `mammatraning-var-2027`. */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -51,6 +63,7 @@ export const COURSE_PROBLEMS = [
   "SESSIONS_EMPTY",
   "SLUG_INVALID",
   "SLUG_TAKEN",
+  "SPOTS_INVALID",
   "START_DATE_INVALID",
   "TEXT_MISSING",
   "VENUE_MISSING",
@@ -85,6 +98,9 @@ export function courseProblems(course: CourseFields): ReadonlyArray<CourseProble
   }
   if (!isPositiveInteger(course.weeks)) {
     problems.add("WEEKS_INVALID");
+  }
+  if (course.spotsPerSession !== null && !isPositiveInteger(course.spotsPerSession)) {
+    problems.add("SPOTS_INVALID");
   }
   const venue = [course.venue.name, course.venue.address, course.venue.city];
   if (venue.some((part) => part.trim().length === 0)) {

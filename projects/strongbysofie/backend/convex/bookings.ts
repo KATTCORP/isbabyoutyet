@@ -1,0 +1,616 @@
+/**
+ * Bookings: the public `start`, the admin reads (`listForCourse`, `counts`)
+ * and writes (`markPaid`, `cancel`), and the internal steps the emails
+ * (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
+ * a booking back. The backend README's Bookings section describes the flow.
+ */
+import { ConvexError, v } from "convex/values";
+import type { Infer } from "convex/values";
+import { bookingReferenceFromBytes } from "../src/bookings";
+import type { BookingConfirmation, PaymentMethod } from "../src/bookings";
+import { checkBooking } from "../src/bookingRules";
+import type { BookingProblem, BookingRejection } from "../src/bookingRules";
+import { isIsoDate } from "../src/courseRules";
+import { buildReceipt, formatReceiptNumber, receiptYear } from "../src/receipts";
+import type { StoredReceipt } from "../src/receipts";
+import type { StoredSeller } from "../src/seller";
+import { stockholmDate } from "../src/timeZone";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { isAdminCaller, requireAdmin } from "./adminAccess";
+import { adminNotificationEmails } from "./admins";
+import {
+  bookingDetailsValidator,
+  bookingStatusValidator,
+  participantInputValidator,
+  paymentMethodValidator,
+  postalAddressValidator,
+  receiptValidator,
+} from "./bookingValidators";
+import { MAX_COURSE_BOOKINGS, spotsPerSession, spotsTakenBySession } from "./courseSpots";
+import {
+  courseKindValidator,
+  courseSessionValidator,
+  courseVenueValidator,
+  localizedValidator,
+} from "./courseValidators";
+import { getLiveCourse, listLiveCourses } from "./courses";
+import { supportedLocaleValidator } from "./i18n";
+import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
+import { getStoredSeller } from "./settings";
+
+/** Bookings one email address may make per {@link EMAIL_WINDOW_MS}, whatever became of them. */
+const MAX_BOOKINGS_PER_EMAIL = 3;
+const EMAIL_WINDOW_MS = 10 * 60_000;
+
+/** Bookings the whole site may take per minute before answering `BUSY`. */
+const MAX_BOOKINGS_PER_MINUTE = 30;
+
+/**
+ * What `bookings.markPaid` and `bookings.cancel` throw, as `ConvexError`
+ * data, when they can't do what was asked.
+ *
+ * - `BOOKING_NOT_FOUND`: no booking has that id.
+ * - `BOOKING_CANCELLED` (`markPaid`): a cancelled booking can't be paid.
+ * - `BOOKING_PAID` (`cancel`): a paid booking can't be cancelled; there are
+ *   no refunds or credit receipts yet.
+ * - `PAID_ON_INVALID` (`markPaid`): `paidOn` isn't a real `YYYY-MM-DD` date,
+ *   or it is after today in Stockholm.
+ * - `SELLER_MISSING` (`markPaid`): no seller details are saved, so no
+ *   receipt can be issued; save them with `settings.saveSeller` first.
+ */
+export type BookingAdminError = {
+  code:
+    | "BOOKING_CANCELLED"
+    | "BOOKING_NOT_FOUND"
+    | "BOOKING_PAID"
+    | "PAID_ON_INVALID"
+    | "SELLER_MISSING";
+};
+
+function throwRejection(rejection: Omit<BookingRejection, "code">): never {
+  const data: BookingRejection = { code: "BOOKING_REJECTED", ...rejection };
+  throw new ConvexError(data);
+}
+
+function throwAdminError(code: BookingAdminError["code"]): never {
+  const data: BookingAdminError = { code };
+  throw new ConvexError(data);
+}
+
+async function uniqueReference(ctx: Pick<QueryCtx, "db">) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const reference = bookingReferenceFromBytes(crypto.getRandomValues(new Uint8Array(8)));
+    const taken = await ctx.db
+      .query("bookings")
+      .withIndex("by_reference", (q) => q.eq("reference", reference))
+      .first();
+    if (!taken) {
+      return reference;
+    }
+  }
+  throw new Error("Could not find a free booking reference");
+}
+
+async function rateLimitProblems(ctx: Pick<QueryCtx, "db">, email: string) {
+  const now = Date.now();
+  const problems: Array<BookingProblem> = [];
+  const recent = await ctx.db
+    .query("bookings")
+    .withIndex("by_participant_email_and_createdAt", (q) =>
+      q.eq("participant.email", email).gte("createdAt", now - EMAIL_WINDOW_MS),
+    )
+    .take(MAX_BOOKINGS_PER_EMAIL);
+  if (recent.length >= MAX_BOOKINGS_PER_EMAIL) {
+    problems.push("TOO_MANY_ATTEMPTS");
+  }
+  const lastMinute = await ctx.db
+    .query("bookings")
+    .withIndex("by_creation_time", (q) => q.gte("_creationTime", now - 60_000))
+    .take(MAX_BOOKINGS_PER_MINUTE);
+  if (lastMinute.length >= MAX_BOOKINGS_PER_MINUTE) {
+    problems.push("BUSY");
+  }
+  return problems;
+}
+
+/** The chosen session days with no place left on them. */
+async function fullSessionIds(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { course: Doc<"courses">; sessionIds: ReadonlyArray<string> },
+) {
+  const limit = spotsPerSession(opts.course);
+  if (limit === null) {
+    return [];
+  }
+  const taken = await spotsTakenBySession(ctx, opts.course);
+  return opts.sessionIds.filter((id) => (taken.get(id) ?? 0) >= limit);
+}
+
+/** `BookingConfirmation` (`src/bookings.ts`): what `start` answers. */
+const bookingConfirmationValidator = v.object({
+  amountSek: v.number(),
+  course: v.object({
+    id: v.string(),
+    kind: courseKindValidator,
+    slug: v.string(),
+    startDate: v.string(),
+    title: localizedValidator,
+    venue: courseVenueValidator,
+    weeks: v.number(),
+  }),
+  participant: v.object({ email: v.string(), name: v.string() }),
+  reference: v.string(),
+  sessions: v.array(courseSessionValidator),
+  sessionsPerWeek: v.number(),
+  status: v.literal("booked"),
+});
+
+/**
+ * Books a place. Checks the request against the course (`checkBooking`),
+ * the rate limits and the places left on each chosen session day, all in
+ * this one transaction, so two people can't take the last place. Saves the
+ * booking as `booked` (the personnummer sealed) and schedules the
+ * confirmation email and the notification to the admins. Nothing is paid
+ * here: the invoice comes from Sofie.
+ *
+ * Answers the confirmation the browser shows (`BookingConfirmation`), once:
+ * nothing public reads a booking afterwards. Throws `ConvexError`
+ * `{ code: "BOOKING_REJECTED", problems, fullSessionIds }`
+ * (`BookingRejection`).
+ */
+export const start = mutation({
+  args: {
+    acceptedTerms: v.literal(true),
+    courseId: v.string(),
+    details: bookingDetailsValidator,
+    locale: supportedLocaleValidator,
+    participant: participantInputValidator,
+    sessionIds: v.array(v.string()),
+  },
+  handler: async (ctx, args): Promise<BookingConfirmation> => {
+    const now = Date.now();
+    const course = await getLiveCourse(ctx, args.courseId);
+    const check = checkBooking({ course, request: args, today: stockholmDate(now) });
+    if (!check.ok) {
+      return throwRejection({ fullSessionIds: [], problems: [...check.problems] });
+    }
+    if (course === null) {
+      return throwRejection({ fullSessionIds: [], problems: ["COURSE_NOT_FOUND"] });
+    }
+    const accepted = check.booking;
+    const limited = await rateLimitProblems(ctx, accepted.participant.email);
+    if (limited.length > 0) {
+      return throwRejection({ fullSessionIds: [], problems: limited });
+    }
+    const full = await fullSessionIds(ctx, { course, sessionIds: accepted.sessionIds });
+    if (full.length > 0) {
+      return throwRejection({ fullSessionIds: full, problems: ["SESSION_FULL"] });
+    }
+
+    const reference = await uniqueReference(ctx);
+    const bookingId = await ctx.db.insert("bookings", {
+      amountSek: accepted.amountSek,
+      courseId: course._id,
+      createdAt: now,
+      details: accepted.details,
+      emails: { confirmationSentAt: null, receiptSentAt: null },
+      locale: args.locale,
+      participant: {
+        address: accepted.participant.address,
+        email: accepted.participant.email,
+        name: accepted.participant.name,
+        personalNumberEncrypted: await sealWithDeploymentKey(accepted.participant.personalNumber),
+        phone: accepted.participant.phone,
+      },
+      receipt: null,
+      reference,
+      sessionIds: [...accepted.sessionIds],
+      sessionsPerWeek: accepted.sessionsPerWeek,
+      status: "booked",
+      updatedAt: now,
+    });
+    await ctx.scheduler.runAfter(0, internal.bookingEmail.sendBookingEmails, { bookingId });
+    return {
+      amountSek: accepted.amountSek,
+      course: {
+        id: course._id,
+        kind: course.kind,
+        slug: course.slug,
+        startDate: course.startDate,
+        title: course.title,
+        venue: course.venue,
+        weeks: course.weeks,
+      },
+      participant: { email: accepted.participant.email, name: accepted.participant.name },
+      reference,
+      sessions: accepted.sessionIds.flatMap(
+        (id) => course.sessions.find((session) => session.id === id) ?? [],
+      ),
+      sessionsPerWeek: accepted.sessionsPerWeek,
+      status: "booked",
+    };
+  },
+  returns: bookingConfirmationValidator,
+});
+
+/** A booking as admins see it in `listForCourse`. */
+const adminBookingValidator = v.object({
+  amountSek: v.number(),
+  /** When the confirmation email went out; `null` if it hasn't (or for seeded demo bookings). */
+  confirmationEmailedAt: v.union(v.number(), v.null()),
+  createdAt: v.number(),
+  details: bookingDetailsValidator,
+  id: v.id("bookings"),
+  locale: supportedLocaleValidator,
+  /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
+  paidOn: v.union(v.string(), v.null()),
+  participant: v.object({
+    address: postalAddressValidator,
+    email: v.string(),
+    name: v.string(),
+    /** Twelve digits, `YYYYMMDDNNNN`; `null` if it can't be opened with this deployment's key. */
+    personalNumber: v.union(v.string(), v.null()),
+    /** Digits with the country code, `46701234567`. */
+    phone: v.string(),
+  }),
+  /** `null` unless `paid`. */
+  paymentMethod: v.union(paymentMethodValidator, v.null()),
+  /** When the receipt email went out; `null` if it hasn't. */
+  receiptEmailedAt: v.union(v.number(), v.null()),
+  /** The receipt's number, e.g. `SBS-2027-0001`; `null` unless `paid`. */
+  receiptNumber: v.union(v.string(), v.null()),
+  reference: v.string(),
+  sessionIds: v.array(v.string()),
+  sessionsPerWeek: v.number(),
+  status: bookingStatusValidator,
+  updatedAt: v.number(),
+});
+
+/**
+ * Admins: every booking of a course, any status, newest first, with the
+ * personnummer opened and the address. `null` for anyone else, and `[]` for
+ * an unknown course id.
+ */
+export const listForCourse = query({
+  args: { courseId: v.string() },
+  handler: async (ctx, args) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const courseId = ctx.db.normalizeId("courses", args.courseId);
+    if (!courseId) {
+      return [];
+    }
+    const stored = await ctx.db
+      .query("bookings")
+      .withIndex("by_courseId_and_status", (q) => q.eq("courseId", courseId))
+      .take(MAX_COURSE_BOOKINGS);
+    const bookings = stored.toSorted(
+      (a, b) => b.createdAt - a.createdAt || b._creationTime - a._creationTime,
+    );
+    const personalNumbers = await openWithDeploymentKey(
+      bookings.map((booking) => ({
+        sealed: booking.participant.personalNumberEncrypted,
+        what: `bookings.participant.personalNumber of ${booking.reference}`,
+      })),
+    );
+    return bookings.map((booking, index): Infer<typeof adminBookingValidator> => ({
+      amountSek: booking.amountSek,
+      confirmationEmailedAt: booking.emails.confirmationSentAt,
+      createdAt: booking.createdAt,
+      details: booking.details,
+      id: booking._id,
+      locale: booking.locale,
+      paidOn: booking.receipt?.payment.paidOn ?? null,
+      participant: {
+        address: booking.participant.address,
+        email: booking.participant.email,
+        name: booking.participant.name,
+        personalNumber: personalNumbers[index] ?? null,
+        phone: booking.participant.phone,
+      },
+      paymentMethod: booking.receipt?.payment.method ?? null,
+      receiptEmailedAt: booking.emails.receiptSentAt,
+      receiptNumber: booking.receipt?.number ?? null,
+      reference: booking.reference,
+      sessionIds: booking.sessionIds,
+      sessionsPerWeek: booking.sessionsPerWeek,
+      status: booking.status,
+      updatedAt: booking.updatedAt,
+    }));
+  },
+  returns: v.union(v.array(adminBookingValidator), v.null()),
+});
+
+async function countBookings(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { course: Doc<"courses">; status: Doc<"bookings">["status"] },
+) {
+  const bookings = await ctx.db
+    .query("bookings")
+    .withIndex("by_courseId_and_status", (q) =>
+      q.eq("courseId", opts.course._id).eq("status", opts.status),
+    )
+    .take(MAX_COURSE_BOOKINGS);
+  return bookings.length;
+}
+
+/**
+ * Admins: for every live course, how many bookings are `booked` (invoice
+ * unpaid) and how many are `paid`. `null` for anyone else.
+ */
+export const counts = query({
+  args: {},
+  handler: async (ctx) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const courses = await listLiveCourses(ctx);
+    return await Promise.all(
+      courses.map(async (course) => ({
+        booked: await countBookings(ctx, { course, status: "booked" }),
+        courseId: course._id,
+        paid: await countBookings(ctx, { course, status: "paid" }),
+      })),
+    );
+  },
+  returns: v.union(
+    v.array(v.object({ booked: v.number(), courseId: v.id("courses"), paid: v.number() })),
+    v.null(),
+  ),
+});
+
+/**
+ * The next number of `year`'s receipt series, e.g. `SBS-2027-0001`. The read,
+ * the bump and the booking's patch are one transaction, so two receipts never
+ * get the same number and a number is never skipped.
+ */
+async function takeReceiptNumber(ctx: MutationCtx, year: number) {
+  const counter = await ctx.db
+    .query("receiptCounters")
+    .withIndex("by_year", (q) => q.eq("year", year))
+    .unique();
+  const sequence = counter?.next ?? 1;
+  if (counter) {
+    await ctx.db.patch("receiptCounters", counter._id, { next: sequence + 1 });
+  } else {
+    await ctx.db.insert("receiptCounters", { next: sequence + 1, year });
+  }
+  return formatReceiptNumber({ sequence, year });
+}
+
+/** A booking being paid, and what its receipt copies. */
+export type ReceiptIssue = {
+  readonly booking: Pick<
+    Doc<"bookings">,
+    "amountSek" | "participant" | "reference" | "sessionIds" | "sessionsPerWeek"
+  >;
+  readonly course: Doc<"courses">;
+  readonly issuedAt: number;
+  readonly payment: { readonly method: PaymentMethod; readonly paidOn: string };
+  readonly seller: StoredSeller;
+};
+
+/**
+ * Issues the receipt of a booking that is being marked paid: takes the next
+ * number of the series of `paidOn`'s year, and copies the course, the buyer
+ * and the seller as they are now. The caller stores it on the booking in the
+ * same transaction. Shared by `markPaid` and the demo seed.
+ */
+export async function issueReceipt(ctx: MutationCtx, issue: ReceiptIssue): Promise<StoredReceipt> {
+  return buildReceipt({
+    amountSek: issue.booking.amountSek,
+    bookingReference: issue.booking.reference,
+    buyerName: issue.booking.participant.name,
+    course: issue.course,
+    issuedAt: issue.issuedAt,
+    number: await takeReceiptNumber(ctx, receiptYear(issue.payment.paidOn)),
+    payment: issue.payment,
+    seller: issue.seller,
+    sessionIds: issue.booking.sessionIds,
+    sessionsPerWeek: issue.booking.sessionsPerWeek,
+  });
+}
+
+/**
+ * Admins: the money for a booking has arrived. `paidOn` is the day it did
+ * (`YYYY-MM-DD`, not after today in Stockholm) and `method` how. Issues the
+ * receipt (the next number of the series of `paidOn`'s year), stores its
+ * fixed copy on the booking, sets the booking `paid` and schedules the
+ * receipt email, all in one transaction.
+ *
+ * Marking a paid booking again changes nothing and answers its receipt
+ * number with `alreadyPaid: true`. Throws `Not authenticated` / `Not
+ * authorized` for anyone who isn't an admin, and a `ConvexError`
+ * `BookingAdminError` (`BOOKING_NOT_FOUND`, `BOOKING_CANCELLED`,
+ * `PAID_ON_INVALID`, `SELLER_MISSING`) otherwise.
+ */
+export const markPaid = mutation({
+  args: { bookingId: v.id("bookings"), method: paymentMethodValidator, paidOn: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking) {
+      return throwAdminError("BOOKING_NOT_FOUND");
+    }
+    if (booking.receipt !== null) {
+      return { alreadyPaid: true, receiptNumber: booking.receipt.number };
+    }
+    if (booking.status === "cancelled") {
+      return throwAdminError("BOOKING_CANCELLED");
+    }
+    const now = Date.now();
+    if (!isIsoDate(args.paidOn) || args.paidOn > stockholmDate(now)) {
+      return throwAdminError("PAID_ON_INVALID");
+    }
+    const seller = await getStoredSeller(ctx);
+    if (!seller) {
+      return throwAdminError("SELLER_MISSING");
+    }
+    const course = await ctx.db.get("courses", booking.courseId);
+    if (!course) {
+      // Courses are only ever soft-deleted, so a booking's course row exists.
+      throw new Error("The booking's course is gone");
+    }
+    const receipt = await issueReceipt(ctx, {
+      booking,
+      course,
+      issuedAt: now,
+      payment: { method: args.method, paidOn: args.paidOn },
+      seller,
+    });
+    await ctx.db.patch("bookings", booking._id, { receipt, status: "paid", updatedAt: now });
+    await ctx.scheduler.runAfter(0, internal.bookingEmail.sendReceiptEmail, {
+      bookingId: booking._id,
+    });
+    return { alreadyPaid: false, receiptNumber: receipt.number };
+  },
+  returns: v.object({ alreadyPaid: v.boolean(), receiptNumber: v.string() }),
+});
+
+/**
+ * Admins: cancel a booking that isn't paid, which frees its places.
+ * Cancelling a cancelled booking changes nothing. Throws `Not
+ * authenticated` / `Not authorized` for anyone who isn't an admin, and a
+ * `ConvexError` `BookingAdminError`: `BOOKING_NOT_FOUND`, or `BOOKING_PAID`
+ * for a paid booking (no refunds or credit receipts yet).
+ */
+export const cancel = mutation({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking) {
+      return throwAdminError("BOOKING_NOT_FOUND");
+    }
+    if (booking.status === "paid") {
+      return throwAdminError("BOOKING_PAID");
+    }
+    if (booking.status === "booked") {
+      await ctx.db.patch("bookings", booking._id, { status: "cancelled", updatedAt: Date.now() });
+    }
+    return null;
+  },
+  returns: v.null(),
+});
+
+// ---------------------------------------------------------------------------
+// Internal steps for `bookingEmail.ts`. They hand the actions only what an
+// email prints: never the personnummer, sealed or not, and never the address.
+
+const emailParticipantValidator = v.object({ email: v.string(), name: v.string() });
+
+/**
+ * What the confirmation and the admins' notification are written from.
+ * `null` for a booking that doesn't exist or was already emailed.
+ */
+export const bookingEmailContext = internalQuery({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    const course = booking ? await ctx.db.get("courses", booking.courseId) : null;
+    if (!booking || !course || booking.emails.confirmationSentAt !== null) {
+      return null;
+    }
+    return {
+      booking: {
+        amountSek: booking.amountSek,
+        details: booking.details,
+        locale: booking.locale,
+        participant: {
+          email: booking.participant.email,
+          name: booking.participant.name,
+          phone: booking.participant.phone,
+        },
+        reference: booking.reference,
+        sessionIds: booking.sessionIds,
+      },
+      course: {
+        kind: course.kind,
+        sessions: course.sessions,
+        startDate: course.startDate,
+        title: course.title,
+        venue: course.venue,
+        weeks: course.weeks,
+      },
+      notifyEmails: await adminNotificationEmails(ctx),
+    };
+  },
+  returns: v.union(
+    v.object({
+      booking: v.object({
+        amountSek: v.number(),
+        details: bookingDetailsValidator,
+        locale: supportedLocaleValidator,
+        participant: emailParticipantValidator.extend({ phone: v.string() }),
+        reference: v.string(),
+        sessionIds: v.array(v.string()),
+      }),
+      course: v.object({
+        kind: courseKindValidator,
+        sessions: v.array(courseSessionValidator),
+        startDate: v.string(),
+        title: localizedValidator,
+        venue: courseVenueValidator,
+        weeks: v.number(),
+      }),
+      notifyEmails: v.array(v.string()),
+    }),
+    v.null(),
+  ),
+});
+
+/**
+ * What the receipt email is written from: the receipt as stored, its
+ * seller's organisation number still sealed (the action opens it). `null`
+ * for a booking with no receipt, or whose receipt was already emailed.
+ */
+export const receiptEmailContext = internalQuery({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking || booking.receipt === null || booking.emails.receiptSentAt !== null) {
+      return null;
+    }
+    return {
+      locale: booking.locale,
+      participant: { email: booking.participant.email, name: booking.participant.name },
+      receipt: booking.receipt,
+    };
+  },
+  returns: v.union(
+    v.object({
+      locale: supportedLocaleValidator,
+      participant: emailParticipantValidator,
+      receipt: receiptValidator,
+    }),
+    v.null(),
+  ),
+});
+
+/** One of a booking's emails went out. */
+export const markEmailed = internalMutation({
+  args: {
+    bookingId: v.id("bookings"),
+    email: v.union(v.literal("confirmation"), v.literal("receipt")),
+  },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking) {
+      return null;
+    }
+    const emails = booking.emails;
+    const now = Date.now();
+    await ctx.db.patch("bookings", booking._id, {
+      emails:
+        args.email === "confirmation"
+          ? { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now }
+          : { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
+    });
+    return null;
+  },
+  returns: v.null(),
+});

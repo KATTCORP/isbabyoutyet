@@ -379,6 +379,7 @@
   "admin_problem_slug_taken": "Adressen används redan av en annan kurs.",
   "admin_problem_text_missing": "Titel och beskrivning behövs på båda språken.",
   "admin_problem_start_date_invalid": "Välj ett giltigt startdatum.",
+  "admin_problem_spots_invalid": "Antal platser per passdag måste vara ett heltal över noll, eller lämnas tomt.",
   "admin_problem_weeks_invalid": "Antal veckor måste vara ett heltal över noll.",
   "admin_problem_venue_missing": "Fyll i lokal, adress och stad.",
   "admin_problem_sessions_empty": "Kursen behöver minst en passdag.",

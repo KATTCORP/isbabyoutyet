@@ -41,6 +41,8 @@ test("editing a course saves every field back in the shape Convex takes", async 
   const { id: _id, ...fields } = SPRING;
   expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
     ...fields,
+    // The places left on each day are counted by the backend, never saved.
+    sessions: SPRING.sessions.map(({ spotsLeft: _spotsLeft, ...session }) => session),
     status: "full",
     title: { en: SPRING.title.en, sv: "Mammaträning våren 2027" },
   });
