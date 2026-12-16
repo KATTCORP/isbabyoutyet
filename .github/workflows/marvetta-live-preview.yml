@@ -13,8 +13,11 @@
 name: marvetta-live-preview
 
 on:
+  # Only when Marvetta itself changed; other projects' merges leave the
+  # preview as it is (run it by hand to pick up a shared-package change).
   push:
     branches: [main]
+    paths: ["projects/marvetta/**"]
   workflow_dispatch:
 
 # The newest `main` wins: a sync still running for an older one is moot.
