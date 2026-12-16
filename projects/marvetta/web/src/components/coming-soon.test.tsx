@@ -11,18 +11,20 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 /** The rendered view's locale handler spy; disposing unmounts it. */
 type RenderedView = Disposable & { onLocaleChange: Mock<(locale: Locale) => void> };
 
-async function renderView(
-  locale: Locale,
-  opts: { coachSignIn: boolean } = { coachSignIn: false },
-): Promise<RenderedView> {
+async function renderView(locale: Locale): Promise<RenderedView> {
   const onLocaleChange = vi.fn<(locale: Locale) => void>();
   const view = await renderWithRouter(
     <ComingSoonView
-      coachSignIn={opts.coachSignIn}
       contactEmail="hello@marvetta.com"
       locale={locale}
       onLocaleChange={onLocaleChange}
-      waitlist={{ onSubmit: () => {}, pending: false, status: null }}
+      waitlist={{
+        action: "/",
+        defaultRole: "coach",
+        onSubmit: () => {},
+        pending: false,
+        status: null,
+      }}
     />,
   );
   return {
@@ -91,17 +93,6 @@ describe("ComingSoonView", () => {
     expect(screen.getByRole("region", { name: m.waitlist_title() }).getAttribute("id")).toBe(
       "waitlist",
     );
-  });
-
-  it("has a discreet coach sign-in link in the footer, unless the site is gated", async () => {
-    {
-      using _view = await renderView("en-GB", { coachSignIn: true });
-      const link = screen.getByRole("link", { name: m.coach_sign_in() });
-      expect(screen.getByRole("contentinfo").contains(link)).toBe(true);
-      expect(link.getAttribute("href")).toBe("/auth/login");
-    }
-    using _view = await renderView("en-GB");
-    expect(screen.queryByRole("link", { name: m.coach_sign_in() })).toBeNull();
   });
 
   it("marks the current language and switches only to another one", async () => {

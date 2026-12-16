@@ -91,45 +91,121 @@ export function BookingDialogView(props: {
   target: BookingTarget | null;
 }) {
   const locale = props.locale;
-  const studio = props.studio;
-  const action: BookAction =
-    props.target === null
-      ? "closed"
-      : props.target.kind === "course"
-        ? courseAction({ course: props.target.course, studio })
-        : sessionAction({ session: props.target.session, studio });
-  const waitlist = action === "waitlist";
-  const eyebrow =
-    props.place !== null || waitlist
-      ? m.site_book_eyebrow_waitlist({}, { locale })
-      : props.target?.kind === "course"
-        ? m.site_book_eyebrow_course({}, { locale })
-        : m.site_book_eyebrow_session({}, { locale });
+  const action = targetAction({ studio: props.studio, target: props.target });
 
   return (
     <Dialog {...props.overlay.rootProps}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[var(--site-radius)] p-0 sm:max-w-md">
-        <div className="flex flex-col gap-3 bg-site-accent-soft px-6 pt-7 pb-6">
-          <span className="site-label text-site-accent-ink">{eyebrow}</span>
-          <DialogTitle className="site-display text-3xl leading-tight">
-            {localizedIn(props.offering.title, locale)}
-          </DialogTitle>
-          <DialogDescription className="flex flex-col gap-1 text-sm text-site-ink" render={<div />}>
-            {props.target ? (
-              <TargetSummary
-                locale={locale}
-                offering={props.offering}
-                studio={studio}
-                target={props.target}
-              />
-            ) : null}
-          </DialogDescription>
-        </div>
+        <BookingStepTop
+          description={
+            <DialogDescription className={SUMMARY_CLASS} render={<div />}>
+              {props.target ? (
+                <TargetSummary
+                  locale={locale}
+                  offering={props.offering}
+                  studio={props.studio}
+                  target={props.target}
+                />
+              ) : null}
+            </DialogDescription>
+          }
+          eyebrow={bookingEyebrow({
+            locale,
+            queued: props.place !== null || action === "waitlist",
+            target: props.target,
+          })}
+          title={
+            <DialogTitle className={TITLE_CLASS}>
+              {localizedIn(props.offering.title, locale)}
+            </DialogTitle>
+          }
+        />
         <div className="px-6 pt-5 pb-6">
           <Body {...props} action={action} />
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The booking step for a bookable target as a static panel instead of a
+ * dialog: the marketing site shows it, with the same form, in its product
+ * shots.
+ */
+export function BookingStepPreview(props: {
+  locale: Locale;
+  offering: PublicOffering;
+  studio: PublicStudio;
+  target: BookingTarget;
+}) {
+  const locale = props.locale;
+  const action = targetAction({ studio: props.studio, target: props.target });
+  return (
+    <div className="flex flex-col overflow-hidden bg-site-surface text-site-ink">
+      <BookingStepTop
+        description={
+          <div className={SUMMARY_CLASS}>
+            <TargetSummary
+              locale={locale}
+              offering={props.offering}
+              studio={props.studio}
+              target={props.target}
+            />
+          </div>
+        }
+        eyebrow={bookingEyebrow({ locale, queued: action === "waitlist", target: props.target })}
+        title={<h3 className={TITLE_CLASS}>{localizedIn(props.offering.title, locale)}</h3>}
+      />
+      <div className="px-6 pt-5 pb-6">
+        <DetailsForm
+          locale={locale}
+          offering={props.offering}
+          onSubmit={async () => {}}
+          studio={props.studio}
+          target={props.target}
+          waitlist={action === "waitlist"}
+        />
+      </div>
+    </div>
+  );
+}
+
+const TITLE_CLASS = "site-display text-3xl leading-tight";
+const SUMMARY_CLASS = "flex flex-col gap-1 text-sm text-site-ink";
+
+function targetAction(opts: { studio: PublicStudio; target: BookingTarget | null }): BookAction {
+  const target = opts.target;
+  if (target === null) {
+    return "closed";
+  }
+  return target.kind === "course"
+    ? courseAction({ course: target.course, studio: opts.studio })
+    : sessionAction({ session: target.session, studio: opts.studio });
+}
+
+function bookingEyebrow(opts: {
+  locale: Locale;
+  queued: boolean;
+  target: BookingTarget | null;
+}): string {
+  const locale = opts.locale;
+  if (opts.queued) {
+    return m.site_book_eyebrow_waitlist({}, { locale });
+  }
+  return opts.target?.kind === "course"
+    ? m.site_book_eyebrow_course({}, { locale })
+    : m.site_book_eyebrow_session({}, { locale });
+}
+
+/** The step's tinted top: what kind of booking, the offering's title, and when. */
+function BookingStepTop(props: { description: ReactNode; eyebrow: string; title: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 bg-site-accent-soft px-6 pt-7 pb-6">
+      <span className="site-label text-site-accent-ink">{props.eyebrow}</span>
+      {props.title}
+      {props.description}
+    </div>
   );
 }
 
@@ -181,7 +257,14 @@ function Body(props: DialogProps & { action: BookAction }) {
   return <DetailsForm {...props} target={props.target} waitlist={props.action === "waitlist"} />;
 }
 
-function DetailsForm(props: DialogProps & { target: BookingTarget; waitlist: boolean }) {
+function DetailsForm(props: {
+  locale: Locale;
+  offering: PublicOffering;
+  onSubmit: DialogProps["onSubmit"];
+  studio: PublicStudio;
+  target: BookingTarget;
+  waitlist: boolean;
+}) {
   const locale = props.locale;
   const studio = props.studio;
   const form = useZodForm({

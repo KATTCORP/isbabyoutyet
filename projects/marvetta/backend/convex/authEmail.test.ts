@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { makeResource } from "./test.resource";
 import { renderPasswordResetEmail, sendPasswordResetEmail } from "./authEmail";
 import {
+  callbackUrlsFromEmailText,
   LOCAL_FROM_PLACEHOLDER,
   PREVIEW_SUBJECT_PREFIX,
   PRODUCTION_FROM_NAME,
@@ -270,4 +271,11 @@ test("preview logs a reset for a seeded @example.com coach instead of calling Re
     "email.skipped_reserved_address",
     expect.objectContaining({ to: "elin.andersson@example.com" }),
   );
+});
+
+test("callback links are pulled out of an email's text, without trailing punctuation", () => {
+  expect(callbackUrlsFromEmailText("Reset it at https://marvetta.com/reset?token=abc.")).toEqual([
+    "https://marvetta.com/reset?token=abc",
+  ]);
+  expect(callbackUrlsFromEmailText("No links here.")).toEqual([]);
 });

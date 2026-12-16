@@ -1,5 +1,3 @@
-import { Link } from "@tanstack/react-router";
-
 import { Logo } from "@/components/logo";
 import { LocaleButtons } from "@/components/locale-buttons";
 import {
@@ -133,8 +131,6 @@ function SplitsBoard() {
 }
 
 type ComingSoonViewProps = {
-  /** Show the footer's coach sign-in link: not to gated visitors, for whom it would 404. */
-  coachSignIn: boolean;
   contactEmail: string;
   locale: Locale;
   onLocaleChange: (locale: Locale) => void;
@@ -226,16 +222,9 @@ export function ComingSoonView(props: ComingSoonViewProps) {
       <footer className="site-footer">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-5 py-6 font-mono text-sm sm:flex-row sm:justify-between sm:px-8">
           <span>{m.footer_copyright()}</span>
-          <span className="flex flex-col gap-1 sm:flex-row sm:gap-5">
-            <a className="underline-offset-4 hover:underline" href={mailtoHref(props.contactEmail)}>
-              {props.contactEmail}
-            </a>
-            {props.coachSignIn ? (
-              <Link className="underline-offset-4 hover:underline" to="/auth/login">
-                {m.coach_sign_in()}
-              </Link>
-            ) : null}
-          </span>
+          <a className="underline-offset-4 hover:underline" href={mailtoHref(props.contactEmail)}>
+            {props.contactEmail}
+          </a>
         </div>
       </footer>
     </div>

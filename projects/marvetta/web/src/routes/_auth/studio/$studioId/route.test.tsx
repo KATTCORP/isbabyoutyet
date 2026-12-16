@@ -29,7 +29,12 @@ test("signing out waits for Convex to drop the identity, then goes home", async 
   await openAccountMenu();
   fireEvent.click(screen.getByRole("menuitem", { name: m.sign_out_button() }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: m.pitch() })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: `${m.mk_hero_title_start()} ${m.mk_hero_title_em()}${m.mk_hero_title_end()}`,
+    }),
+  ).toBeTruthy();
   expect(app.router.state.location.pathname).toBe("/");
   expect(server.requests.map((request) => request.path)).toEqual(["/sign-out"]);
   expect(session.clearAuth).toHaveBeenCalledOnce();

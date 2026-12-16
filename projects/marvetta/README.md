@@ -5,9 +5,15 @@ in minutes, and their clients book classes, courses and personal training and
 pay with Swish or card in under 30 seconds. Operated by KATTCORP AB
 ([hello@marvetta.com](mailto:hello@marvetta.com)).
 
-For now [marvetta.com](https://marvetta.com) is a coming-soon page with a
-waitlist, behind a **launch gate**: every other page answers 404 unless the
-browser has early access (see below). Coaches sign up with an invite code, sign in,
+[marvetta.com](https://marvetta.com) is the marketing site: the landing
+page, features, pricing, a guided demo, FAQ, a help centre, about, contact
+and the legal drafts, with **Join the start list** (the waitlist) as the
+main call to action and **Coach sign in** in the nav; see
+[the web README](web/README.md#marketing-site). Until launch it sits behind
+a **launch gate** (below): visitors without early access see only the
+coming-soon page with the waitlist at `/`. Waitlist entries land in the
+`waitlist` table (see [the backend README](backend/README.md#waitlist)).
+Coaches sign up with an invite code, sign in,
 create their studio and run it from the manage app at `/studio` (schedule,
 rosters, offerings, clients, settings). Each studio's public site lives at
 `marvetta.com/{slug}` (try [`/kraftmuaythai`](http://localhost:3003/kraftmuaythai)
@@ -15,12 +21,12 @@ or the demo at [`/norrsken-studio`](http://localhost:3003/norrsken-studio)):
 its schedule, offerings and booking, in the coach's theme; see
 [the web README](web/README.md#studio-site). The booking domain (studios,
 offerings, sessions, bookings, waiting lists, refunds) is in
-[the backend](backend/README.md); the marketing site is next. Payments come
-later: until then clients pay at the studio.
+[the backend](backend/README.md). Payments come later: until then clients
+pay at the studio, and the site says so.
 
 | Path | Package | Role |
 | --- | --- | --- |
-| [`web/`](web/README.md) | `@marvetta/web` | TanStack Start app: coming-soon page and waitlist, launch gate, `/early-access`, auth pages, the coach's manage app at `/studio`, each studio's public site at `/{slug}`, Vercel deploy |
+| [`web/`](web/README.md) | `@marvetta/web` | TanStack Start app: coming-soon page and waitlist, launch gate, `/early-access`, marketing site, auth pages, the coach's manage app at `/studio`, each studio's public site at `/{slug}`, Vercel deploy |
 | [`backend/`](backend/README.md) | `@marvetta/backend` | Convex: Better Auth, invite-only coach sign-up, profiles, studios and bookings, the waitlist |
 
 Run `pnpm dev-marvetta` from the repo root to start both: the web app at
@@ -97,7 +103,8 @@ table in sync. Every password is `password`.
 ### The demo studio
 
 **Norrsken Studio** at `/norrsken-studio` is the public demo the marketing
-site links to (`publicStudio.demo`). Unlike the test accounts it exists in
+site links to (`publicStudio.demo`), and its product shots draw its seed
+content (`DEMO_STUDIO`) too. Unlike the test accounts it exists in
 **every** environment, production included: `configureVercel.ts` runs the
 idempotent `seed:seedDemoStudio` on each deploy, which creates it once and
 refreshes its copy. Nobody can sign in as its owner, booking shows a "this

@@ -31,3 +31,17 @@ export function launchFromDocument(): LaunchState | null {
   }
   return { gated: data["gated"] === "true", unlocked: data["unlocked"] === "true" };
 }
+
+/**
+ * Whether this visitor gets the coming-soon page instead of the site: the
+ * gate is up and they have no early access. Without a verdict (tests, a
+ * page rendered before the gate existed) they get the site.
+ */
+export function isComingSoon(launch: LaunchState | null) {
+  return launch !== null && launch.gated && !launch.unlocked;
+}
+
+/** Whether to show the "early access, not public yet" bar: the gate is up and they're in. */
+export function isEarlyAccessPreview(launch: LaunchState | null) {
+  return launch !== null && launch.gated && launch.unlocked;
+}

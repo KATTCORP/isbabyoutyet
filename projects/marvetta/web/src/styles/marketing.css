@@ -1,0 +1,316 @@
+/*
+ * The marketing site (`/`, `/features`, `/pricing`, …): Marvetta's own
+ * brand, on everything under `[data-marketing]`.
+ *
+ * BRAND TOKENS. Every colour, font and radius the marketing site uses is a
+ * variable in the two blocks below (light, then dark), and nothing else in
+ * the marketing components names a colour or a font. To try another brand
+ * direction, replace these blocks (and the font imports in `app.css` if the
+ * fonts change). Components use them through Tailwind as `bg-mk-paper`,
+ * `text-mk-ink`, `font-mk-display`, `rounded-mk-lg` and so on (the
+ * `@theme inline` block maps them).
+ */
+@import "@fontsource-variable/source-serif-4/wght-italic.css";
+
+[data-marketing] {
+  /* Surfaces */
+  --mk-paper: oklch(0.977 0.011 65);
+  --mk-paper-raised: oklch(0.993 0.005 65);
+  --mk-paper-sunken: oklch(0.952 0.016 55);
+  --mk-line: oklch(0.88 0.022 340);
+  /* Ink */
+  --mk-ink: oklch(0.2 0.035 330);
+  --mk-ink-muted: oklch(0.46 0.03 330);
+  /* Brand */
+  --mk-plum: oklch(0.42 0.12 340);
+  --mk-plum-strong: oklch(0.35 0.11 338);
+  --mk-plum-soft: oklch(0.93 0.035 340);
+  --mk-plum-ink: oklch(0.36 0.1 340);
+  --mk-on-plum: oklch(0.98 0.01 60);
+  /* The deep band behind the demo and the closing call to action */
+  --mk-night: oklch(0.24 0.06 335);
+  --mk-night-raised: oklch(0.3 0.07 335);
+  --mk-on-night: oklch(0.96 0.015 60);
+  --mk-on-night-muted: oklch(0.8 0.035 340);
+  /* Warm highlights */
+  --mk-glow: oklch(0.8 0.1 25);
+  --mk-blush: oklch(0.9 0.05 10);
+  --mk-sun: oklch(0.86 0.12 80);
+  --mk-success: oklch(0.55 0.12 155);
+  /* Type */
+  --mk-font-display: "Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", serif;
+  --mk-font-body: "Source Sans 3 Variable", "Avenir Next", "Segoe UI", sans-serif;
+  /* Shape */
+  --mk-radius-sm: 0.625rem;
+  --mk-radius: 1rem;
+  --mk-radius-lg: 1.5rem;
+  --mk-radius-xl: 2.25rem;
+  --mk-shadow-soft:
+    0 1px 2px oklch(0.25 0.04 330 / 0.05), 0 12px 32px -16px oklch(0.3 0.06 330 / 0.25);
+  --mk-shadow-device:
+    0 1px 1px oklch(0.25 0.04 330 / 0.06), 0 30px 60px -24px oklch(0.28 0.08 335 / 0.38),
+    0 60px 120px -60px oklch(0.28 0.08 335 / 0.35);
+  --mk-device-chrome: oklch(0.95 0.012 60);
+  --mk-device-bezel: oklch(0.18 0.02 330);
+}
+
+.dark [data-marketing],
+.dark[data-marketing] {
+  --mk-paper: oklch(0.17 0.02 330);
+  --mk-paper-raised: oklch(0.21 0.025 330);
+  --mk-paper-sunken: oklch(0.14 0.018 330);
+  --mk-line: oklch(0.32 0.03 330);
+  --mk-ink: oklch(0.95 0.012 60);
+  --mk-ink-muted: oklch(0.75 0.03 340);
+  --mk-plum: oklch(0.78 0.11 345);
+  --mk-plum-strong: oklch(0.84 0.09 345);
+  --mk-plum-soft: oklch(0.3 0.05 340);
+  --mk-plum-ink: oklch(0.85 0.08 345);
+  --mk-on-plum: oklch(0.2 0.04 340);
+  --mk-night: oklch(0.12 0.03 335);
+  --mk-night-raised: oklch(0.2 0.045 335);
+  --mk-glow: oklch(0.45 0.12 345);
+  --mk-blush: oklch(0.35 0.07 10);
+  --mk-device-chrome: oklch(0.25 0.02 330);
+  --mk-device-bezel: oklch(0.08 0.01 330);
+}
+
+@theme inline {
+  --color-mk-paper: var(--mk-paper);
+  --color-mk-paper-raised: var(--mk-paper-raised);
+  --color-mk-paper-sunken: var(--mk-paper-sunken);
+  --color-mk-line: var(--mk-line);
+  --color-mk-ink: var(--mk-ink);
+  --color-mk-ink-muted: var(--mk-ink-muted);
+  --color-mk-plum: var(--mk-plum);
+  --color-mk-plum-strong: var(--mk-plum-strong);
+  --color-mk-plum-soft: var(--mk-plum-soft);
+  --color-mk-plum-ink: var(--mk-plum-ink);
+  --color-mk-on-plum: var(--mk-on-plum);
+  --color-mk-night: var(--mk-night);
+  --color-mk-night-raised: var(--mk-night-raised);
+  --color-mk-on-night: var(--mk-on-night);
+  --color-mk-on-night-muted: var(--mk-on-night-muted);
+  --color-mk-glow: var(--mk-glow);
+  --color-mk-blush: var(--mk-blush);
+  --color-mk-sun: var(--mk-sun);
+  --color-mk-success: var(--mk-success);
+  --font-mk-display: var(--mk-font-display);
+  --font-mk-body: var(--mk-font-body);
+  --radius-mk-sm: var(--mk-radius-sm);
+  --radius-mk: var(--mk-radius);
+  --radius-mk-lg: var(--mk-radius-lg);
+  --radius-mk-xl: var(--mk-radius-xl);
+  --shadow-mk-soft: var(--mk-shadow-soft);
+  --shadow-mk-device: var(--mk-shadow-device);
+}
+
+/* Components sit in a layer, so Tailwind utilities on the same element win. */
+@layer components {
+  /* ------------------------------------------------------------- page */
+
+  [data-marketing] {
+    background: var(--mk-paper);
+    color: var(--mk-ink);
+    font-family: var(--mk-font-body);
+  }
+
+  /* Big serif headlines: optical sizing on, tight but not cramped. */
+  .mk-display {
+    font-family: var(--mk-font-display);
+    font-optical-sizing: auto;
+    font-weight: 560;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .mk-display em {
+    font-style: italic;
+    font-weight: 480;
+    color: var(--mk-plum);
+  }
+  .mk-eyebrow {
+    font-family: var(--mk-font-body);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  /* The hero's warm wash: two soft glows over the paper. */
+  .mk-wash {
+    background:
+      radial-gradient(
+        60rem 30rem at 80% -10%,
+        color-mix(in oklab, var(--mk-glow) 38%, transparent),
+        transparent 65%
+      ),
+      radial-gradient(
+        50rem 28rem at -5% 30%,
+        color-mix(in oklab, var(--mk-plum) 14%, transparent),
+        transparent 60%
+      ),
+      var(--mk-paper);
+  }
+
+  /* A faint dotted grid behind the product stage. */
+  .mk-grid {
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--mk-ink) 14%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  .mk-night {
+    background:
+      radial-gradient(
+        50rem 26rem at 85% 0%,
+        color-mix(in oklab, var(--mk-plum) 45%, transparent),
+        transparent 65%
+      ),
+      radial-gradient(
+        40rem 24rem at 0% 100%,
+        color-mix(in oklab, var(--mk-glow) 22%, transparent),
+        transparent 60%
+      ),
+      var(--mk-night);
+    color: var(--mk-on-night);
+  }
+
+  /* ------------------------------------------------------ device frames */
+
+  /*
+   * A browser window or a phone around real components. Inside a browser
+   * frame on a wide screen the page is laid out wider than the frame and
+   * zoomed down to fit (`--mk-zoom`), so it looks like a desktop page and its
+   * own breakpoints still match the viewport. On a phone the frame is the
+   * screen's width and shows the component's phone layout unzoomed.
+   */
+  .mk-device {
+    position: relative;
+    overflow: hidden;
+    background: var(--mk-paper-raised);
+    box-shadow: var(--mk-shadow-device);
+    isolation: isolate;
+  }
+  .mk-browser {
+    border: 1px solid color-mix(in oklab, var(--mk-line) 80%, transparent);
+    border-radius: var(--mk-radius-lg);
+  }
+  .mk-browser-bar {
+    background: var(--mk-device-chrome);
+    border-bottom: 1px solid color-mix(in oklab, var(--mk-line) 70%, transparent);
+  }
+  .mk-browser-canvas {
+    width: 100%;
+  }
+  @media (min-width: 48rem) {
+    .mk-browser-canvas {
+      /* Zoomed, a block's auto width already fills the frame in its own (larger) pixels. */
+      zoom: var(--mk-zoom, 0.58);
+    }
+  }
+  .mk-phone {
+    border: 9px solid var(--mk-device-bezel);
+    border-radius: 2.6rem;
+  }
+  .mk-phone::before {
+    /* The camera island. */
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    z-index: 2;
+    width: 30%;
+    height: 1.35rem;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: var(--mk-device-bezel);
+  }
+  /* A frame shows a top slice of a long page, fading out at the bottom. */
+  .mk-fade {
+    mask-image: linear-gradient(to bottom, black 78%, transparent);
+  }
+
+  /*
+   * Studio pages size their type to the viewport (`vw`); inside a frame that
+   * would be the marketing page's width, so pin it to what a phone shows.
+   */
+  .mk-phone [data-studio-theme],
+  .mk-phone[data-studio-theme] {
+    --site-hero-size: 2.6rem;
+    --site-heading-size: 1.6rem;
+    --site-section-gap: 2.5rem;
+  }
+
+  /* ------------------------------------------------------------- motion */
+
+  @keyframes mk-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  .mk-rise {
+    animation: mk-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .mk-rise-2 {
+    animation-delay: 0.08s;
+  }
+  .mk-rise-3 {
+    animation-delay: 0.16s;
+  }
+  .mk-rise-4 {
+    animation-delay: 0.28s;
+  }
+  @keyframes mk-float {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  .mk-float {
+    animation: mk-float 7s ease-in-out infinite;
+  }
+  .mk-float-slow {
+    animation: mk-float 9s ease-in-out 1s infinite;
+  }
+  @keyframes mk-marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  .mk-marquee {
+    animation: mk-marquee 40s linear infinite;
+  }
+  /* Sections fade up as they scroll in, where the browser can tie it to scroll. */
+  @supports (animation-timeline: view()) {
+    .mk-reveal {
+      animation: mk-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mk-rise,
+    .mk-float,
+    .mk-float-slow,
+    .mk-marquee,
+    .mk-reveal {
+      animation: none;
+    }
+  }
+
+  /* The mobile menu and FAQ disclosures: native <details>, no markers. */
+  .mk-details > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .mk-details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .mk-details[open] .mk-details-icon {
+    transform: rotate(45deg);
+  }
+}

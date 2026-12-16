@@ -134,3 +134,21 @@ test("only test coaches can be seeded one by one", async () => {
     t.mutation(internal.seed.seedDemoCoach, { email: "someone@example.com" }),
   ).rejects.toThrow("isn't a test coach");
 });
+
+test("re-seeding gives a coach whose profile went missing a new one", async () => {
+  const t = setup();
+  await t.action(internal.seed.seedDemoCoaches, {});
+  const coach = DEMO_COACHES[1];
+  const profile = await profileFor(t, coach.email);
+  await t.run(async (ctx) => {
+    await ctx.db.delete(profile!._id);
+  });
+  expect(await profileFor(t, coach.email)).toBeNull();
+
+  await t.action(internal.seed.seedDemoCoaches, {});
+
+  expect(await profileFor(t, coach.email)).toMatchObject({
+    locale: coach.locale,
+    timeZone: coach.timeZone,
+  });
+});

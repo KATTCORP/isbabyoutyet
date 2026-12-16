@@ -1,11 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import type { WaitlistStatus } from "@/lib/waitlist-form";
+import type { WaitlistPath, WaitlistStatus } from "@/lib/waitlist-form";
 import { WAITLIST_LIMITS } from "@marvetta/backend/src/waitlist";
+import type { WaitlistRole } from "@marvetta/backend/src/waitlist";
 import { m } from "@/paraglide/messages";
 
 export type WaitlistFormProps = {
+  /** The page the form posts to (its own). */
+  action: WaitlistPath;
+  /** The lane picked to begin with. */
+  defaultRole: WaitlistRole;
   /** Called with the form's fields instead of the browser's own post. */
   onSubmit: (form: FormData) => void;
   /** A submit from the enhanced form is on its way. */
@@ -17,7 +22,7 @@ export type WaitlistFormProps = {
 type Lane = {
   hint: () => string;
   label: () => string;
-  value: "coach" | "client";
+  value: WaitlistRole;
 };
 
 const lanes = [
@@ -47,7 +52,7 @@ function WaitlistForm(props: WaitlistFormProps) {
   const cityInvalid = props.status === "invalidCity";
   return (
     <form
-      action="/"
+      action={props.action}
       className="start-card__form"
       method="post"
       noValidate
@@ -62,7 +67,7 @@ function WaitlistForm(props: WaitlistFormProps) {
           <label className="start-lane" key={lane.value}>
             <input
               className="sr-only"
-              defaultChecked={index === 0}
+              defaultChecked={lane.value === props.defaultRole}
               name="role"
               type="radio"
               value={lane.value}
@@ -158,7 +163,7 @@ function WaitlistForm(props: WaitlistFormProps) {
 }
 
 /** After a join: the entry, stamped onto the start list. */
-function WaitlistJoined(props: { status: "joined" | "alreadyJoined" }) {
+function WaitlistJoined(props: { action: WaitlistPath; status: "joined" | "alreadyJoined" }) {
   const joined = props.status === "joined";
   return (
     <div className="start-card__done" role="status">
@@ -169,15 +174,28 @@ function WaitlistJoined(props: { status: "joined" | "alreadyJoined" }) {
       <p className="max-w-md text-lg/relaxed">
         {joined ? m.waitlist_joined_body() : m.waitlist_already_body()}
       </p>
-      <Link className="start-card__again" hash="waitlist" resetScroll={false} to="/">
+      <Link className="start-card__again" hash="waitlist" resetScroll={false} to={props.action}>
         {m.waitlist_again()}
       </Link>
     </div>
   );
 }
 
+/** The race bib: the entry form, or the stamped entry once joined. */
+export function WaitlistCard(props: WaitlistFormProps) {
+  return (
+    <div className="start-card">
+      {props.status === "joined" || props.status === "alreadyJoined" ? (
+        <WaitlistJoined action={props.action} status={props.status} />
+      ) : (
+        <WaitlistForm {...props} />
+      )}
+    </div>
+  );
+}
+
 /**
- * The start list: the coming-soon page's waitlist, as a race entry. A dark
+ * The start list: the waitlist, as a race entry. A dark
  * starting straight with chalk lines and starting blocks, the form on a
  * pinned race bib. The form posts to `/` natively, so it works before (or
  * without) JavaScript; once hydrated the page posts it itself.
@@ -202,13 +220,7 @@ export function WaitlistSection(props: WaitlistFormProps) {
             <span />
           </div>
         </div>
-        <div className="start-card">
-          {props.status === "joined" || props.status === "alreadyJoined" ? (
-            <WaitlistJoined status={props.status} />
-          ) : (
-            <WaitlistForm {...props} />
-          )}
-        </div>
+        <WaitlistCard {...props} />
       </div>
     </section>
   );

@@ -119,6 +119,7 @@ describe("waitlistPostResponse", () => {
     const response = await waitlistPostResponse(post({}), {
       join: joinAnswering("joined"),
       locale: "en-GB",
+      path: "/",
     });
 
     expect(response.status).toBe(303);
@@ -129,6 +130,7 @@ describe("waitlistPostResponse", () => {
     const response = await waitlistPostResponse(post({ [ENHANCED_SUBMIT_HEADER]: "1" }), {
       join: joinAnswering("alreadyJoined"),
       locale: "en-GB",
+      path: "/invite",
     });
 
     expect(response.status).toBe(200);
@@ -138,7 +140,7 @@ describe("waitlistPostResponse", () => {
   it("treats a body that isn't a form as a bad email", async () => {
     const response = await waitlistPostResponse(
       new Request("https://marvetta.com/", { body: "{}", method: "POST" }),
-      { join: joinAnswering("joined"), locale: "en-GB" },
+      { join: joinAnswering("joined"), locale: "en-GB", path: "/" },
     );
 
     expect(response.headers.get("Location")).toBe("/?waitlist=invalidEmail#waitlist");

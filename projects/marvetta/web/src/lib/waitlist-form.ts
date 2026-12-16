@@ -1,8 +1,9 @@
 /**
- * The coming-soon page's waitlist form, posted to `/` (`routes/index.tsx`).
- * Without JavaScript the browser posts it and follows a 303 back to
- * `/?waitlist=<status>#waitlist`; with JavaScript the page posts the same
- * form with `fetch` and gets the status as JSON, so nothing reloads.
+ * The waitlist form, on the coming-soon page and the marketing landing (both
+ * `/`) and on `/invite`, posted to the page it is on. Without JavaScript the
+ * browser posts it and follows a 303 back to `<page>?waitlist=<status>#waitlist`;
+ * with JavaScript the page posts the same form with `fetch` and gets the
+ * status as JSON, so nothing reloads.
  */
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { WaitlistErrorData, WaitlistJoinResult } from "@marvetta/backend/convex/waitlist";
@@ -85,17 +86,20 @@ export async function submitWaitlist(
 }
 
 /** Where a form post lands: back on the form, scrolled to it. */
-function waitlistRedirectUrl(status: WaitlistStatus) {
-  return `/?waitlist=${status}#waitlist`;
+function waitlistRedirectUrl(status: WaitlistStatus, path: WaitlistPath) {
+  return `${path}?waitlist=${status}#waitlist`;
 }
 
+/** The pages with the waitlist form; each takes its own posts. */
+export type WaitlistPath = "/" | "/invite";
+
 /**
- * The `POST /` response: JSON for the enhanced form, otherwise a 303 back to
- * the page, so a reload doesn't post again.
+ * The response to a waitlist post on `path`: JSON for the enhanced form,
+ * otherwise a 303 back to the form there, so a reload doesn't post again.
  */
 export async function waitlistPostResponse(
   request: Request,
-  opts: { join: JoinWaitlist; locale: Locale },
+  opts: { join: JoinWaitlist; locale: Locale; path: WaitlistPath },
 ) {
   const form = await request.formData().catch(() => new FormData());
   const status = await submitWaitlist(form, opts);
@@ -103,7 +107,7 @@ export async function waitlistPostResponse(
     return Response.json({ status });
   }
   return new Response(null, {
-    headers: { "Cache-Control": "no-store", Location: waitlistRedirectUrl(status) },
+    headers: { "Cache-Control": "no-store", Location: waitlistRedirectUrl(status, opts.path) },
     status: 303,
   });
 }

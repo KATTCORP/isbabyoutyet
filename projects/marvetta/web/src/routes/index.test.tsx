@@ -4,11 +4,22 @@ import { expect, test, vi } from "vitest";
 
 import { api } from "@marvetta/backend/convex/_generated/api";
 
+import type { LaunchState } from "@/lib/launch-gate";
+import { launchAttributes } from "@/lib/launch-state";
 import { ENHANCED_SUBMIT_HEADER } from "@/lib/waitlist-form";
 import { m } from "@/paraglide/messages";
 import { cookieName } from "@/paraglide/runtime";
 import { fakeConvexSessionResource, SOPHIE } from "@/test/fakeConvexSession";
 import { localeCookieResource, renderApp } from "@/test/renderApp";
+
+/** What the server would have rendered onto `<html>` (renderApp clears it). */
+function serverRendered(launch: LaunchState) {
+  for (const [name, value] of Object.entries(launchAttributes(launch))) {
+    document.documentElement.setAttribute(name, value);
+  }
+}
+
+const GATED: LaunchState = { gated: true, unlocked: false };
 
 function robotsMeta() {
   return document.querySelector('meta[name="robots"]')?.getAttribute("content");
@@ -27,7 +38,8 @@ function fetchResource(status: string) {
   });
 }
 
-test("the front page is the coming-soon page with the start list, and the only indexable page", async () => {
+test("behind the gate, the front page is the coming-soon page with the start list, and indexable", async () => {
+  serverRendered(GATED);
   await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
   await using _app = await renderApp({ initialEntry: "/", session });
 
@@ -57,18 +69,31 @@ test("the head carries the page's language and its canonical address", async () 
   );
 });
 
-test("gated visitors get no coach sign-in link; unlocked ones do", async () => {
-  for (const unlocked of [false, true]) {
-    document.documentElement.setAttribute("data-gated", "true");
-    document.documentElement.setAttribute("data-unlocked", String(unlocked));
-    await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
-    await using _app = await renderApp({ initialEntry: "/", session });
+test("past the gate, the front page is the marketing landing, ending in the start list", async () => {
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using _app = await renderApp({ initialEntry: "/", session });
 
-    expect(screen.queryByRole("link", { name: m.coach_sign_in() }) !== null).toBe(unlocked);
-  }
+  expect(screen.getAllByRole("navigation", { name: m.mk_nav_label() }).length).toBeGreaterThan(0);
+  expect(screen.queryByText(m.early_access_bar())).toBeNull();
+  expect(screen.getByRole("region", { name: m.waitlist_title() })).toBeTruthy();
+  await vi.waitFor(() => {
+    expect(robotsMeta()).toBe("index, follow");
+  });
+});
+
+test("with early access while gated, the site says it isn't public yet", async () => {
+  serverRendered({ gated: true, unlocked: true });
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using _app = await renderApp({ initialEntry: "/", session });
+
+  expect(screen.queryByText(m.early_access_bar())).not.toBeNull();
+  expect(document.querySelector('a[href="/early-access"]')?.textContent).toBe(
+    m.early_access_bar_manage(),
+  );
 });
 
 test("joining from the page posts with fetch and shows the result in place", async () => {
+  serverRendered(GATED);
   using fetch = fetchResource("joined");
   await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
   await using app = await renderApp({ initialEntry: "/", session });
@@ -91,11 +116,13 @@ test("joining from the page posts with fetch and shows the result in place", asy
 
 test("a form post's redirect shows its outcome; a stale status is ignored", async () => {
   {
+    serverRendered(GATED);
     await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
     await using _app = await renderApp({ initialEntry: "/?waitlist=invalidCity", session });
     expect(screen.getByRole("alert").textContent).toBe(m.waitlist_error_city());
   }
   await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  serverRendered(GATED);
   await using _app = await renderApp({ initialEntry: "/?waitlist=bogus", session });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("button", { name: m.waitlist_submit() })).toBeTruthy();
@@ -103,6 +130,7 @@ test("a form post's redirect shows its outcome; a stale status is ignored", asyn
 
 test("switching to Swedish re-renders the page in place and remembers the choice", async () => {
   using _locale = localeCookieResource("en-GB");
+  serverRendered(GATED);
   await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
   await using app = await renderApp({ initialEntry: "/", session });
 

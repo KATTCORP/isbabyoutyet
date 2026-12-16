@@ -51,13 +51,16 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,
   head: (ctx) => {
     const locale = ctx.match.context.locale;
-    // Studio pages name their own canonical address and Open Graph URL.
-    const studioPage = ctx.matches.some((match) => match.routeId.startsWith("/$handle"));
+    // Studio and marketing pages name their own canonical address and Open
+    // Graph URL (links aren't deduplicated, so the root leaves its out).
+    const ownCanonical = ctx.matches.some(
+      (match) => match.routeId.startsWith("/$handle") || match.routeId.startsWith("/_marketing"),
+    );
     return {
       links: [
         { href: appCss, rel: "stylesheet" },
         { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
-        ...(studioPage ? [] : [{ href: siteUrl, rel: "canonical" }]),
+        ...(ownCanonical ? [] : [{ href: siteUrl, rel: "canonical" }]),
       ],
       meta: [
         { charSet: "utf8" },
