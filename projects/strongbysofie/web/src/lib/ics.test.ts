@@ -233,3 +233,11 @@ test("a booking's file has only the days it booked, in its order, and a day the 
   const unknown = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["tue", "sat"] });
   expect(unknown.status).toBe(404);
 });
+
+test("a single class's event has no RRULE", () => {
+  const single: PublicCourse = { ...MAMMA, sessions: MAMMA.sessions.slice(0, 1), weeks: 1 };
+  const ics = courseIcs(options(single));
+
+  expect(events(ics)).toHaveLength(1);
+  expect(events(ics)[0]?.has("RRULE")).toBe(false);
+});

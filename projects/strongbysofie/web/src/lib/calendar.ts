@@ -79,8 +79,12 @@ export function sessionEvent(course: PublicCourse, opts: SessionEventOptions): S
 }
 
 /** The weekly repeat rule for a session day's event. */
+/**
+ * The weekly repeat of a session day over the course, or `null` for a single
+ * class: one occurrence is a plain event, not one that "repeats weekly once".
+ */
 export function sessionRecurrence(event: SessionEvent) {
-  return `RRULE:FREQ=WEEKLY;COUNT=${event.count}`;
+  return event.count > 1 ? `RRULE:FREQ=WEEKLY;COUNT=${event.count}` : null;
 }
 
 /**
@@ -98,9 +102,12 @@ export function googleCalendarSessionUrl(course: PublicCourse, opts: SessionEven
     dates: `${event.start}/${event.end}`,
     details: event.description,
     location: event.location,
-    recur: sessionRecurrence(event),
     text: event.summary,
   });
+  const recurrence = sessionRecurrence(event);
+  if (recurrence !== null) {
+    params.set("recur", recurrence);
+  }
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
