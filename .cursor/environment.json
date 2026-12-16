@@ -8,6 +8,8 @@
     { "name": "marvetta-web", "port": 3003 },
     { "name": "strongbysofie-web", "port": 3004 },
     { "name": "convex-api", "port": 3210 },
-    { "name": "convex-site", "port": 3211 }
+    { "name": "convex-site", "port": 3211 },
+    { "name": "marvetta-convex-api", "port": 3220 },
+    { "name": "marvetta-convex-site", "port": 3221 }
   ]
 }

@@ -9,13 +9,16 @@ import {
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { ThemeProvider } from "next-themes";
 
+import type { AuthConvexClient } from "@/lib/auth-client";
 import { launchAttributes, launchFromDocument } from "@/lib/launch-state";
+import type { AppQueryClient } from "@/lib/query-client";
 import { siteUrl } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { getLocale, locales } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
 import appCss from "@/styles/app.css?url";
 import { buttonVariants } from "@workspace/ui/components/button";
+import { Toaster } from "@workspace/ui/components/sonner";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
 
 const ogLocales = {
@@ -23,7 +26,15 @@ const ogLocales = {
   sv: "sv_SE",
 } as const satisfies Record<Locale, string>;
 
-export const Route = createRootRouteWithContext<{ locale: Locale }>()({
+/** What the router gives every route (`getRouter`). */
+export type RouterContext = {
+  /** The browser's live client (`ConvexReactClient`), as the auth flows use it. */
+  convexClient: AuthConvexClient;
+  locale: Locale;
+  queryClient: AppQueryClient;
+};
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   // Synchronous, so no loader waits on it. Locale is ALS-scoped by
   // paraglideMiddleware + custom Accept-Language strategy.
   beforeLoad: () => ({ locale: getLocale() }),
@@ -83,6 +94,7 @@ function RootComponent() {
           </head>
           <body className="min-h-dvh antialiased">
             <Outlet />
+            <Toaster />
             <Scripts />
           </body>
         </html>

@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { ENHANCED_SUBMIT_HEADER } from "@/lib/waitlist-form";
 import { m } from "@/paraglide/messages";
 import { cookieName } from "@/paraglide/runtime";
+import { fakeConvexSessionResource, SOPHIE } from "@/test/fakeConvexSession";
 import { localeCookieResource, renderApp } from "@/test/renderApp";
 
 function robotsMeta() {
@@ -25,7 +26,8 @@ function fetchResource(status: string) {
 }
 
 test("the front page is the coming-soon page with the start list, and the only indexable page", async () => {
-  await using _app = await renderApp("/");
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using _app = await renderApp({ initialEntry: "/", session });
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.pitch());
   expect(screen.getByRole("region", { name: m.waitlist_title() })).toBeTruthy();
@@ -34,9 +36,40 @@ test("the front page is the coming-soon page with the start list, and the only i
   });
 });
 
+function metaContent(selector: string) {
+  return document.querySelector(`meta[${selector}]`)?.getAttribute("content");
+}
+
+test("the head carries the page's language and its canonical address", async () => {
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using _app = await renderApp({ initialEntry: "/", session });
+
+  expect(document.documentElement.getAttribute("lang")).toBe("en-GB");
+  await vi.waitFor(() => {
+    expect(document.title).toBe(m.meta_title());
+  });
+  expect(metaContent('property="og:locale"')).toBe("en_GB");
+  expect(metaContent('property="og:locale:alternate"')).toBe("sv_SE");
+  expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+    "https://marvetta.com",
+  );
+});
+
+test("gated visitors get no coach sign-in link; unlocked ones do", async () => {
+  for (const unlocked of [false, true]) {
+    document.documentElement.setAttribute("data-gated", "true");
+    document.documentElement.setAttribute("data-unlocked", String(unlocked));
+    await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+    await using _app = await renderApp({ initialEntry: "/", session });
+
+    expect(screen.queryByRole("link", { name: m.coach_sign_in() }) !== null).toBe(unlocked);
+  }
+});
+
 test("joining from the page posts with fetch and shows the result in place", async () => {
   using fetch = fetchResource("joined");
-  await using app = await renderApp("/");
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using app = await renderApp({ initialEntry: "/", session });
 
   fireEvent.change(screen.getByLabelText(m.waitlist_email_label()), {
     target: { value: "ada@example.com" },
@@ -56,17 +89,20 @@ test("joining from the page posts with fetch and shows the result in place", asy
 
 test("a form post's redirect shows its outcome; a stale status is ignored", async () => {
   {
-    await using _app = await renderApp("/?waitlist=invalidCity");
+    await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+    await using _app = await renderApp({ initialEntry: "/?waitlist=invalidCity", session });
     expect(screen.getByRole("alert").textContent).toBe(m.waitlist_error_city());
   }
-  await using _app = await renderApp("/?waitlist=bogus");
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using _app = await renderApp({ initialEntry: "/?waitlist=bogus", session });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("button", { name: m.waitlist_submit() })).toBeTruthy();
 });
 
 test("switching to Swedish re-renders the page in place and remembers the choice", async () => {
   using _locale = localeCookieResource("en-GB");
-  await using app = await renderApp("/");
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using app = await renderApp({ initialEntry: "/", session });
 
   fireEvent.click(screen.getByRole("button", { name: "Svenska" }));
 
@@ -79,7 +115,8 @@ test("switching to Swedish re-renders the page in place and remembers the choice
 });
 
 test("every other page, the not-found page included, is noindex", async () => {
-  await using _app = await renderApp("/no-such-page");
+  await using session = fakeConvexSessionResource({ profile: SOPHIE, signedIn: false });
+  await using _app = await renderApp({ initialEntry: "/no-such-page", session });
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.not_found_title());
   await vi.waitFor(() => {

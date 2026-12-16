@@ -7,7 +7,7 @@ any). Code shared by more than one project goes in `packages/`.
 | --- | --- |
 | [Is Baby Out Yet?](isbabyoutyet/README.md) | `web/`, `backend/` (Convex), `email/` |
 | [Sous Vide Guide](sous-vide-guide/README.md) | `web/` |
-| [Marvetta](marvetta/README.md) | `web/` |
+| [Marvetta](marvetta/README.md) | `web/`, `backend/` (Convex) |
 | [Strong by Sofie](strongbysofie/README.md) | `web/`, `backend/` (Convex) |
 
 ## Sentry

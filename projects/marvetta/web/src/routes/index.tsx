@@ -11,6 +11,7 @@ import { contactEmail } from "@/lib/site";
 import { WAITLIST_STATUSES, postWaitlist, waitlistPostResponse } from "@/lib/waitlist-form";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
+import { Route as rootRoute } from "@/routes/__root";
 
 export const Route = createFileRoute("/")({
   validateSearch: z.object({ waitlist: lenient(z.enum(WAITLIST_STATUSES)) }),
@@ -38,12 +39,17 @@ function HomePage() {
   // language switch, even though the URL is unchanged.
   const locale = Route.useRouteContext({ select: (context) => context.locale });
   const status = Route.useSearch({ select: (search) => search.waitlist ?? null });
+  // Gated visitors would only get a 404 behind the sign-in link.
+  const coachSignIn = rootRoute.useLoaderData({
+    select: (data) => !data.launch?.gated || data.launch.unlocked,
+  });
   const router = useRouter();
   const navigate = useNavigate();
   const [pending, startTransition] = useTransition();
 
   return (
     <ComingSoonView
+      coachSignIn={coachSignIn}
       contactEmail={contactEmail}
       locale={locale}
       onLocaleChange={(next) => {

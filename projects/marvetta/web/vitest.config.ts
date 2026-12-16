@@ -8,7 +8,15 @@ export default defineConfig({
   test: {
     coverage: workspaceCoverage(["src/**/*.{ts,tsx}"]),
     environment: "node",
+    // Keep the auth and Convex clients off real backends, so unit tests never
+    // dial a running `pnpm dev` (ports 3003 / 3220).
+    env: {
+      VITE_CONVEX_SITE_URL: "https://example.invalid",
+      VITE_CONVEX_URL: "https://example.invalid",
+      VITE_SITE_URL: "https://example.test",
+    },
     include: ["src/**/*.test.{ts,tsx}"],
     name: "marvetta-web",
+    setupFiles: ["./src/test/stubBetterAuthHost.ts"],
   },
 });

@@ -1,14 +1,18 @@
+import { QueryClientProvider } from "@raf-query/react";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { cleanup, render } from "@testing-library/react";
 import { expect, vi } from "vitest";
+import { makeAsyncResource, makeResource } from "@marvetta/backend/convex/test.resource";
 
 import { baseLocale, cookieName } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
 import { routeTree } from "@/routeTree.gen";
+import type { RouterContext } from "@/routes/__root";
+import type { FakeConvexSession } from "@/test/fakeConvexSession";
 
 /**
  * jsdom has no `matchMedia`, which `next-themes` (through the legacy
- * `addListener`) reads for the system theme: always light here.
+ * `addListener`) and `sonner` read for the system theme: always light here.
  */
 class MediaQueryListStub {
   matches = false;
@@ -54,54 +58,53 @@ function isDocumentShellWarning(args: Array<unknown>) {
   return DOCUMENT_SHELL_WARNINGS.some((warning) => message.includes(warning));
 }
 
-type RenderedApp = AsyncDisposable & {
-  router: ReturnType<typeof createRouter<typeof routeTree>>;
-};
-
 /**
  * Renders the whole app (the generated route tree, root document included)
- * under a memory router at `initialEntry`, like `getRouter` in the browser.
+ * under a memory router at `initialEntry`, with `session`'s in-memory Convex
+ * client and query client as route context, like `getRouter` in the browser.
  * Await it, then dispose it with `await using`.
  */
-export async function renderApp(initialEntry: string): Promise<RenderedApp> {
+export async function renderApp(opts: { initialEntry: string; session: FakeConvexSession }) {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   // The router scrolls on navigation, which jsdom only logs as not implemented.
   const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", matchMediaStub);
   // A navigation to `#waitlist` scrolls it into view, which jsdom lacks.
-  const scrollIntoView = vi.fn<() => void>();
-  Element.prototype.scrollIntoView = scrollIntoView;
+  Element.prototype.scrollIntoView = vi.fn<() => void>();
 
+  const context: RouterContext = {
+    convexClient: opts.session.convexClient,
+    locale: baseLocale,
+    queryClient: opts.session.queryClient,
+  };
   const router = createRouter({
-    context: { locale: baseLocale },
-    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    context,
+    history: createMemoryHistory({ initialEntries: [opts.initialEntry] }),
     routeTree,
+    Wrap: (props) => (
+      <QueryClientProvider client={opts.session.queryClient}>{props.children}</QueryClientProvider>
+    ),
   });
   await router.load();
-  render(<RouterProvider router={router} />);
+  const view = render(<RouterProvider router={router} />);
 
-  return {
-    router,
-    async [Symbol.asyncDispose]() {
-      cleanup();
-      scrollTo.mockRestore();
-      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
-      vi.unstubAllGlobals();
-      document.documentElement.removeAttribute("data-gated");
-      document.documentElement.removeAttribute("data-unlocked");
-      const unexpected = consoleError.mock.calls.filter((args) => !isDocumentShellWarning(args));
-      consoleError.mockRestore();
-      expect(unexpected.map((args) => String(args[0]).slice(0, 300))).toEqual([]);
-    },
-  };
+  return makeAsyncResource({ router, view }, async () => {
+    cleanup();
+    scrollTo.mockRestore();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    vi.unstubAllGlobals();
+    document.documentElement.removeAttribute("data-gated");
+    document.documentElement.removeAttribute("data-unlocked");
+    const unexpected = consoleError.mock.calls.filter((args) => !isDocumentShellWarning(args));
+    consoleError.mockRestore();
+    expect(unexpected).toEqual([]);
+  });
 }
 
 /** Picks `locale` the way the language buttons do (the Paraglide cookie), until disposed. */
-export function localeCookieResource(locale: Locale): Disposable {
+export function localeCookieResource(locale: Locale) {
   document.cookie = `${cookieName}=${locale}; path=/`;
-  return {
-    [Symbol.dispose]() {
-      document.cookie = `${cookieName}=; path=/; max-age=0`;
-    },
-  };
+  return makeResource({}, () => {
+    document.cookie = `${cookieName}=; path=/; max-age=0`;
+  });
 }

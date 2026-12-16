@@ -27,14 +27,15 @@
  *    Every deployment, production included, is reached on its own
  *    `.convex.cloud` and `.convex.site` URLs (no custom domains yet).
  *
- * Turbo then runs `build:vercel` (the web app).
+ * Turbo then runs `build:vercel` (the web app) and `configure:vercel`
+ * (`configureVercel.ts`) side by side.
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { ConvexCli, deploy } from "@workspace/convex-cli";
 import { Console, Effect, FileSystem, Layer, Match } from "effect";
 import { MERGE_QUEUE_PLACEHOLDER_CONVEX_URL, describeConvexDeployPlan } from "../src/previewDeploy";
-import { vercelDeployment } from "./vercelEnv";
+import { ConvexRuntimeConfig, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
@@ -98,6 +99,10 @@ export const deployVercel = Effect.gen(function* () {
   const plan = deployment.plan;
   yield* Console.log(describeConvexDeployPlan(plan));
 
+  if (plan.kind !== "merge-queue") {
+    // `configure:vercel` needs these; fail before pushing anything if one is missing.
+    yield* ConvexRuntimeConfig;
+  }
   const convexUrl = yield* Match.value(plan).pipe(
     Match.discriminatorsExhaustive("kind")({
       "merge-queue": () => Effect.succeed(MERGE_QUEUE_PLACEHOLDER_CONVEX_URL),
