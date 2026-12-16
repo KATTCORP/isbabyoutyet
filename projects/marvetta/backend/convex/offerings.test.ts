@@ -1,3 +1,4 @@
+import { currentTheme } from "../src/studioOptions";
 import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -339,7 +340,7 @@ describe("courses and PT", () => {
         location: settings.location,
         name: settings.name,
         tagline: settings.tagline,
-        theme: settings.theme,
+        theme: currentTheme(settings.theme),
         timeZone: settings.timeZone,
       },
       studioId,

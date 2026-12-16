@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { currentTheme } from "@marvetta/backend/src/studioOptions";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { Doc } from "@marvetta/backend/convex/_generated/dataModel";
@@ -186,7 +187,7 @@ export function DashboardView(props: DashboardViewProps) {
                 compact={false}
                 name={studio.name}
                 tagline={localized(studio.tagline)}
-                theme={studio.theme}
+                theme={currentTheme(studio.theme)}
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium">
