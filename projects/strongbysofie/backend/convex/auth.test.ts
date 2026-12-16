@@ -1,10 +1,10 @@
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { createAuth, resolveAuthBaseUrl, sendAuthResetPassword } from "./auth";
-import { components } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signUpTestUser } from "./test.setup";
+import { modules, registerComponents, signUpTestUser, signedInUser } from "./test.setup";
 
 async function setup() {
   const t = convexTest(schema, modules);
@@ -125,6 +125,30 @@ async function findAuthUser(t: Awaited<ReturnType<typeof setup>>, userId: string
   });
 }
 
+/** What Better Auth runs once someone has set a new password from the reset email. */
+async function completePasswordReset(
+  t: Awaited<ReturnType<typeof setup>>,
+  user: { email: string; userId: string },
+) {
+  await t.action(async (ctx) => {
+    const auth = createAuth(ctx);
+    const onPasswordReset = auth.options.emailAndPassword?.onPasswordReset;
+    if (onPasswordReset === undefined) {
+      throw new Error("expected onPasswordReset");
+    }
+    await onPasswordReset({
+      user: {
+        createdAt: new Date(0),
+        email: user.email,
+        emailVerified: false,
+        id: user.userId,
+        name: "Ada",
+        updatedAt: new Date(0),
+      },
+    });
+  });
+}
+
 test("completing a password reset marks the account email verified", async () => {
   const t = await setup();
   const signedUp = await signUpTestUser(t, {
@@ -143,26 +167,63 @@ test("completing a password reset marks the account email verified", async () =>
     });
   });
 
-  await t.action(async (ctx) => {
-    const auth = createAuth(ctx);
-    const onPasswordReset = auth.options.emailAndPassword?.onPasswordReset;
-    if (onPasswordReset === undefined) {
-      throw new Error("expected onPasswordReset");
-    }
-    await onPasswordReset({
-      user: {
-        createdAt: new Date(0),
-        email: "ada@example.com",
-        emailVerified: false,
-        id: userId,
-        name: "Ada",
-        updatedAt: new Date(0),
-      },
-    });
-  });
+  await completePasswordReset(t, { email: "ada@example.com", userId });
 
   expect(await findAuthUser(t, userId)).toMatchObject({
     email: "ada@example.com",
     emailVerified: true,
   });
+});
+
+test("completing a password reset revokes the account's MCP API keys, and only its own", async () => {
+  const t = await setup();
+  const signedUp = await signUpTestUser(t, {
+    email: "sofie@example.com",
+    headers: null,
+    name: "Sofie",
+  });
+  const userId = signedUp.user.id;
+  await t.run(async (ctx) => {
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    if (!profile) {
+      throw new Error("expected a sign-up profile");
+    }
+    await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
+  });
+  const sofie = t.withIdentity({ subject: userId });
+  const forever = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: null, name: "Okänd" });
+  const monthly = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: 30, name: "Claude" });
+  const retired = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: 90, name: "Gammal" });
+  await sofie.mutation(api.mcpTokens.revoke, { id: retired.id });
+  const retiredAt = (await t.run(async (ctx) => await ctx.db.get("mcpTokens", retired.id)))
+    ?.revokedAt;
+  const other = await signedInUser(t, { email: "alex@example.com", isAdmin: true });
+  const othersKey = await other.mutation(api.mcpTokens.create, { lifetimeDays: 90, name: "Alex" });
+
+  await completePasswordReset(t, { email: "sofie@example.com", userId });
+
+  for (const made of [forever, monthly]) {
+    expect(await t.mutation(api.mcp.authenticate, { token: made.token })).toEqual({
+      status: "unauthorized",
+    });
+  }
+  const listed = await sofie.query(api.mcpTokens.list, {});
+  expect(listed?.map((token) => token.revokedAt)).toEqual([
+    retiredAt,
+    expect.any(Number),
+    expect.any(Number),
+  ]);
+  expect(await t.mutation(api.mcp.authenticate, { token: othersKey.token })).toEqual({
+    status: "ok",
+  });
+});
+
+test("a password reset of an account without a profile revokes nothing", async () => {
+  const t = await setup();
+  expect(
+    await t.mutation(internal.mcpTokens.revokeAllForAuthUser, { userId: "no-such-user" }),
+  ).toBe(0);
 });
