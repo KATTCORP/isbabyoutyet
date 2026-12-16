@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
 import noirCss from "@/components/designs/noir/noir.css?url";
+import { hasDemoLogin } from "@/lib/has-demo-login";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { noIndexMeta } from "@/lib/robots";
 import { m } from "@/paraglide/messages";
@@ -36,5 +37,12 @@ function BookingPage() {
 
   // The answer goes straight to the view, which keeps it in memory only:
   // nothing about a booking is put in the URL, the history or storage.
-  return <BookingPageView course={course} locale={locale} onBook={(args) => startBooking(args)} />;
+  return (
+    <BookingPageView
+      course={course}
+      locale={locale}
+      onBook={(args) => startBooking(args)}
+      testData={hasDemoLogin}
+    />
+  );
 }
