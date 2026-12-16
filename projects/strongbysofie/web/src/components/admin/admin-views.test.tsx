@@ -9,22 +9,25 @@ import type { SignOutControl } from "@/components/admin/admin-shell";
 import { AllBookingsView } from "@/components/admin/all-bookings-view";
 import type { BookingFilter } from "@/components/admin/all-bookings-view";
 import { AdminCourseListView } from "@/components/admin/course-list-view";
-import type { AdminCourseSummary } from "@/components/admin/course-list-view";
 import { CustomersView } from "@/components/admin/customers-view";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
 import { OverviewView } from "@/components/admin/overview-view";
+import type { PublishCourses } from "@/components/admin/publish-course";
 import type { BookingSummary } from "@/lib/admin-bookings";
+import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { customersFromBookings } from "@/lib/customers";
 import { m } from "@/paraglide/messages";
-import { TJEJ_COURSE, bookingId, bookingSummary } from "@/test/adminFixtures";
+import { TJEJ_COURSE, bookingId, bookingSummary, courseId } from "@/test/adminFixtures";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 function course(overrides: Partial<AdminCourseSummary>): AdminCourseSummary {
   return {
-    _id: "course-1",
+    _id: courseId("course-1"),
     kind: "mammatraning",
+    prices: [{ amountSek: 960, sessionsPerWeek: 1 }],
     sessions: [{ endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 }],
     slug: "mammatraning-var-2027",
+    spotsPerSession: null,
     startDate: "2027-01-19",
     status: "open",
     title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
@@ -32,6 +35,9 @@ function course(overrides: Partial<AdminCourseSummary>): AdminCourseSummary {
     ...overrides,
   };
 }
+
+/** The day the course list is looked at, before every course here starts. */
+const TODAY = "2027-01-01";
 
 const ANNA = bookingSummary({});
 const BEA_PAID = bookingSummary({
@@ -86,18 +92,30 @@ test("the admin header leads to every section", async () => {
 test("the course list shows every course with its status and bookings, linking to its editor and a copy", async () => {
   using _view = await renderWithRouter(
     <AdminCourseListView
-      counts={new Map([["course-1", { booked: 3, paid: 2 }]])}
+      counts={new Map([["course-1", { booked: 3, paid: 2, sessions: [] }]])}
       courses={[
         course({}),
-        course({ _id: "course-2", status: "draft", title: { en: "Draft", sv: "Utkast-kurs" } }),
+        course({
+          _id: courseId("course-2"),
+          slug: "utkast-kurs-2027",
+          status: "draft",
+          title: { en: "Draft", sv: "Utkast-kurs" },
+        }),
       ]}
+      filter="all"
       locale="sv"
+      onPublish={vi.fn<PublishCourses>()}
+      today={TODAY}
     />,
   );
 
   expect(hrefOf(/Mammaträning vår/)).toBe("/admin/courses/course-1");
-  expect(screen.getByText(m.admin_status_open())).toBeTruthy();
-  expect(screen.getByText(m.admin_status_draft())).toBeTruthy();
+  expect(document.querySelector('[data-course="mammatraning-var-2027"]')?.textContent).toContain(
+    m.admin_status_open(),
+  );
+  expect(document.querySelector('[data-course="utkast-kurs-2027"]')?.textContent).toContain(
+    m.admin_status_draft(),
+  );
   // Booked counts everyone holding a place: the unpaid and the paid.
   expect(hrefOf(m.admin_course_booking_counts({ booked: 5, paid: 2 }))).toBe(
     "/admin/courses/course-1/bookings",
@@ -109,7 +127,7 @@ test("the course list shows every course with its status and bookings, linking t
     screen
       .getAllByRole("link", { name: m.admin_course_copy() })
       .map((link) => link.getAttribute("href")),
-  ).toEqual(["/admin/courses/new?copy=course-1", "/admin/courses/new?copy=course-2"]);
+  ).toEqual(["/admin/courses/new?copy=course-2", "/admin/courses/new?copy=course-1"]);
   expect(hrefOf(m.admin_new_course())).toBe("/admin/courses/new");
   expect(hrefOf(m.admin_new_single_class())).toBe("/admin/courses/new?single=true");
 });
@@ -119,7 +137,10 @@ test("a single class is listed by its date, not as a start and a number of weeks
     <AdminCourseListView
       counts={new Map()}
       courses={[course({ startDate: "2026-12-29", weeks: 1 })]}
+      filter="all"
       locale="sv"
+      onPublish={vi.fn<PublishCourses>()}
+      today="2026-12-16"
     />,
   );
 
@@ -130,7 +151,14 @@ test("a single class is listed by its date, not as a start and a number of weeks
 
 test("with no courses, the list says what a course is and offers the first one", async () => {
   using _view = await renderWithRouter(
-    <AdminCourseListView counts={new Map()} courses={[]} locale="sv" />,
+    <AdminCourseListView
+      counts={new Map()}
+      courses={[]}
+      filter="all"
+      locale="sv"
+      onPublish={vi.fn<PublishCourses>()}
+      today={TODAY}
+    />,
   );
 
   expect(document.querySelector("[data-empty-state]")).not.toBeNull();
@@ -139,7 +167,15 @@ test("with no courses, the list says what a course is and offers the first one",
 
 test("a brand new site's overview says what each part is for and what to do first", async () => {
   using _view = await renderWithRouter(
-    <OverviewView bookings={[]} courseCount={0} hasSeller={false} locale="sv" openCourses={[]} />,
+    <OverviewView
+      bookings={[]}
+      courseCount={0}
+      drafts={[]}
+      hasSeller={false}
+      locale="sv"
+      onPublish={vi.fn<PublishCourses>()}
+      openCourses={[]}
+    />,
   );
 
   expect(document.querySelectorAll("[data-empty-state]")).toHaveLength(2);
@@ -162,8 +198,10 @@ test("the overview shows what needs Sofie, what is open with the places left, an
     <OverviewView
       bookings={[BEA_PAID, ...many]}
       courseCount={3}
+      drafts={[]}
       hasSeller
       locale="sv"
+      onPublish={vi.fn<PublishCourses>()}
       openCourses={open}
     />,
   );
@@ -192,7 +230,15 @@ test("with everything paid and the seller saved there is nothing to do, and cour
   };
   {
     using _view = await renderWithRouter(
-      <OverviewView bookings={[BEA_PAID]} courseCount={2} hasSeller locale="sv" openCourses={[]} />,
+      <OverviewView
+        bookings={[BEA_PAID]}
+        courseCount={2}
+        drafts={[]}
+        hasSeller
+        locale="sv"
+        onPublish={vi.fn<PublishCourses>()}
+        openCourses={[]}
+      />,
     );
     expect(screen.getByText(m.admin_overview_all_good())).toBeTruthy();
     expect(screen.getByText(m.admin_overview_none_open())).toBeTruthy();
@@ -201,8 +247,10 @@ test("with everything paid and the seller saved there is nothing to do, and cour
     <OverviewView
       bookings={[BEA_PAID]}
       courseCount={2}
+      drafts={[]}
       hasSeller
       locale="sv"
+      onPublish={vi.fn<PublishCourses>()}
       openCourses={[unlimited]}
     />,
   );
@@ -211,6 +259,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
 
 type BookingsProps = {
   bookings: ReadonlyArray<BookingSummary>;
+  courseOrder: ReadonlyArray<string>;
   filter: BookingFilter;
 };
 
@@ -220,6 +269,7 @@ async function renderBookings(props: BookingsProps) {
   const view = await renderWithRouter(
     <AllBookingsView
       bookings={props.bookings}
+      courseOrder={props.courseOrder}
       downloading={false}
       filter={props.filter}
       locale="sv"
@@ -233,7 +283,11 @@ async function renderBookings(props: BookingsProps) {
 const NO_FILTER: BookingFilter = { course: null, status: null };
 
 test("every booking is listed with its course, days, amount and reference, linking to its own card", async () => {
-  using _view = await renderBookings({ bookings: [BEA_PAID, ANNA, CIA_GONE], filter: NO_FILTER });
+  using _view = await renderBookings({
+    bookings: [BEA_PAID, ANNA, CIA_GONE],
+    courseOrder: [],
+    filter: NO_FILTER,
+  });
 
   expect(rows()).toEqual(["SBSBEAB2222", "SBSANNA2222", "SBSCIAC2222"]);
   const anna = document.querySelector<HTMLElement>('[data-booking-row="SBSANNA2222"]');
@@ -261,6 +315,7 @@ test("every booking is listed with its course, days, amount and reference, linki
 test("the list filters by course and by status, and the download is what the filter shows", async () => {
   const view = await renderBookings({
     bookings: [BEA_PAID, ANNA, CIA_GONE],
+    courseOrder: [],
     filter: { course: TJEJ_COURSE.id, status: "paid" },
   });
   using _view = view;
@@ -290,9 +345,31 @@ test("the list filters by course and by status, and the download is what the fil
   expect(view.onFilter).toHaveBeenLastCalledWith({ course: null, status: "paid" });
 });
 
+test("the course filter lists courses in the course list's order, deleted ones last", async () => {
+  const gone = bookingSummary({
+    course: { ...TJEJ_COURSE, deleted: true, id: courseId("course-gone") },
+    id: bookingId("booking-gone"),
+    reference: "SBSGONE2222",
+  });
+  using _view = await renderBookings({
+    bookings: [gone, BEA_PAID, ANNA],
+    courseOrder: [ANNA.course.id, TJEJ_COURSE.id],
+    filter: NO_FILTER,
+  });
+
+  const select = screen.getByLabelText<HTMLSelectElement>(m.admin_bookings_filter_course());
+  expect(Array.from(select.options, (option) => option.value)).toEqual([
+    "",
+    "course-mamma",
+    "course-tjej",
+    "course-gone",
+  ]);
+});
+
 test("a filter that matches nothing says so and offers the way back, with nothing to download", async () => {
   const view = await renderBookings({
     bookings: [ANNA],
+    courseOrder: [],
     filter: { course: null, status: "paid" },
   });
   using _view = view;
@@ -307,7 +384,7 @@ test("a filter that matches nothing says so and offers the way back, with nothin
 });
 
 test("with no bookings at all, the page says when they appear and where to go", async () => {
-  using _view = await renderBookings({ bookings: [], filter: NO_FILTER });
+  using _view = await renderBookings({ bookings: [], courseOrder: [], filter: NO_FILTER });
 
   expect(document.querySelector("[data-empty-state]")?.textContent).toContain(
     m.admin_bookings_empty_body(),
