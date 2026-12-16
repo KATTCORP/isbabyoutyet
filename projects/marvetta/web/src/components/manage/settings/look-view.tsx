@@ -1,5 +1,4 @@
 import { ACCENT_KEYS, THEME_KEYS } from "@marvetta/backend/src/studioOptions";
-import type { AccentKey, ThemeKey } from "@marvetta/backend/src/studioOptions";
 import { FormField } from "@workspace/ui/components/form";
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
@@ -11,29 +10,8 @@ import { SaveBar, SettingsCard, settingsInput } from "@/components/manage/settin
 import type { SettingsInput, StudioSettings } from "@/components/manage/settings/settings-ui";
 import { StudioPreviewCard } from "@/components/manage/studio-preview";
 import { localized } from "@/lib/format";
+import { ACCENT_NAMES, THEME_DESCRIPTIONS, THEME_NAMES } from "@/lib/theme-labels";
 import { m } from "@/paraglide/messages";
-
-const themes = {
-  botanical: { description: m.theme_botanical_description, name: m.theme_botanical },
-  chalkboard: { description: m.theme_chalkboard_description, name: m.theme_chalkboard },
-  fightnight: { description: m.theme_fightnight_description, name: m.theme_fightnight },
-  pool: { description: m.theme_pool_description, name: m.theme_pool },
-  riso: { description: m.theme_riso_description, name: m.theme_riso },
-  stage: { description: m.theme_stage_description, name: m.theme_stage },
-  sunrise: { description: m.theme_sunrise_description, name: m.theme_sunrise },
-} satisfies Record<ThemeKey, { description: () => string; name: () => string }>;
-
-const accents = {
-  clay: m.accent_clay,
-  coral: m.accent_coral,
-  forest: m.accent_forest,
-  ink: m.accent_ink,
-  ocean: m.accent_ocean,
-  ochre: m.accent_ochre,
-  plum: m.accent_plum,
-  rose: m.accent_rose,
-  teal: m.accent_teal,
-} satisfies Record<AccentKey, () => string>;
 
 const lookSchema = z.object({ accent: z.enum(ACCENT_KEYS), theme: z.enum(THEME_KEYS) });
 
@@ -107,9 +85,9 @@ export function LookView(props: {
                           />
                           <span className="flex items-start gap-2 px-1.5">
                             <span className="flex min-w-0 flex-col gap-0.5">
-                              <span className="text-sm font-semibold">{themes[key].name()}</span>
+                              <span className="text-sm font-semibold">{THEME_NAMES[key]()}</span>
                               <span className="text-xs leading-snug text-muted-foreground">
-                                {themes[key].description()}
+                                {THEME_DESCRIPTIONS[key]()}
                               </span>
                             </span>
                             {selected ? (
@@ -143,7 +121,7 @@ export function LookView(props: {
                       return (
                         <button
                           aria-checked={selected}
-                          aria-label={accents[key]()}
+                          aria-label={ACCENT_NAMES[key]()}
                           className="group flex flex-col items-center gap-1.5"
                           data-accent={key}
                           key={key}
@@ -151,7 +129,7 @@ export function LookView(props: {
                             field.field.onChange(key);
                           }}
                           role="radio"
-                          title={accents[key]()}
+                          title={ACCENT_NAMES[key]()}
                           type="button"
                         >
                           <span
@@ -168,7 +146,7 @@ export function LookView(props: {
                               selected ? "font-semibold" : "text-muted-foreground",
                             )}
                           >
-                            {accents[key]()}
+                            {ACCENT_NAMES[key]()}
                           </span>
                         </button>
                       );

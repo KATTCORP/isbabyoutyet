@@ -7,7 +7,7 @@
 import { slugifyHandle } from "@marvetta/backend/src/handles";
 import type { AccentKey, ThemeKey } from "@marvetta/backend/src/studioOptions";
 import { cn } from "cn";
-import { CheckIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ClientsView } from "@/components/manage/clients/clients-view";
@@ -48,6 +48,8 @@ import {
 import type { ThemeShowcase } from "@/content/showcase";
 import { studioPageAddress } from "@/lib/site";
 import { studioThemeAttributes } from "@/lib/studio-theme";
+import { THEME_DESCRIPTIONS, THEME_NAMES } from "@/lib/theme-labels";
+import { demoStudioHref } from "@/lib/theme-preview";
 import { m } from "@/paraglide/messages";
 import { locales } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
@@ -367,7 +369,10 @@ function ThemeFrame(props: { className: string; entry: ThemeShowcase; locale: Lo
   );
 }
 
-/** A card of the theme gallery: the theme on a studio, its name and what it suits. */
+/**
+ * A card of the theme gallery: the theme on a studio, its name and what it
+ * suits, and a link to the live demo studio wearing it (`?theme=`).
+ */
 function ThemeCard(props: { entry: ThemeShowcase; locale: Locale }) {
   const entry = props.entry;
   return (
@@ -377,36 +382,24 @@ function ThemeCard(props: { entry: ThemeShowcase; locale: Locale }) {
       <span className="-mt-2 px-1 text-sm leading-snug text-mk-ink-muted">
         {themeBlurb(entry.theme)}
       </span>
+      <a
+        aria-label={m.mk_theme_try_demo_label({ theme: themeName(entry.theme) })}
+        className="inline-flex items-center gap-1 self-start px-1 text-sm font-semibold text-mk-plum-ink underline-offset-4 hover:underline"
+        href={demoStudioHref({ accent: entry.accent, theme: entry.theme })}
+      >
+        {m.mk_theme_try_demo()}
+        <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+      </a>
     </li>
   );
 }
 
-const themeNames = {
-  botanical: () => m.theme_botanical(),
-  chalkboard: () => m.theme_chalkboard(),
-  fightnight: () => m.theme_fightnight(),
-  pool: () => m.theme_pool(),
-  riso: () => m.theme_riso(),
-  stage: () => m.theme_stage(),
-  sunrise: () => m.theme_sunrise(),
-} satisfies Record<ThemeKey, () => string>;
-
-const themeBlurbs = {
-  botanical: () => m.theme_botanical_description(),
-  chalkboard: () => m.theme_chalkboard_description(),
-  fightnight: () => m.theme_fightnight_description(),
-  pool: () => m.theme_pool_description(),
-  riso: () => m.theme_riso_description(),
-  stage: () => m.theme_stage_description(),
-  sunrise: () => m.theme_sunrise_description(),
-} satisfies Record<ThemeKey, () => string>;
-
 function themeName(theme: ThemeKey): string {
-  return themeNames[theme]();
+  return THEME_NAMES[theme]();
 }
 
 function themeBlurb(theme: ThemeKey): string {
-  return themeBlurbs[theme]();
+  return THEME_DESCRIPTIONS[theme]();
 }
 
 /**

@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { ArrowUpRightIcon, CalendarDaysIcon, InfoIcon, PauseCircleIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ThemeSwitcherView } from "@/components/site/theme-switcher";
 import { siteUrl } from "@/lib/site";
 import { studioThemeAttributes } from "@/lib/studio-theme";
 import { m } from "@/paraglide/messages";
@@ -22,7 +23,8 @@ const LANGUAGES = [
  * The studio's own site around every public page: its name as a wordmark,
  * the schedule, a language switch (for a studio written in both languages), the booking state, a footer with how to
  * reach the studio, and on phones a "Book" bar that stays at the bottom.
- * Colours, type and shapes come from the theme on `<body>`.
+ * Colours, type and shapes come from the theme on `<body>`. A seeded demo
+ * or showcase studio adds the floating "Try a theme" switcher.
  *
  * @internal
  */
@@ -38,6 +40,7 @@ export function StudioSiteView(props: {
   const locale = props.locale;
   const studio = props.studio;
   const handle = studio.slug;
+  const bookBar = props.page !== "schedule" && props.page !== "booking";
   return (
     <div className="flex min-h-dvh flex-col" {...studioThemeAttributes(props.look)} lang={locale}>
       <header className="site-header bg-site-header text-site-header-ink">
@@ -121,14 +124,24 @@ export function StudioSiteView(props: {
         </div>
       </footer>
 
-      {props.page === "schedule" || props.page === "booking" ? null : (
+      {bookBar ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-site-line bg-site-bg/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
           <Link className={cn("site-button w-full")} params={{ handle }} to="/$handle/schedule">
             <CalendarDaysIcon aria-hidden="true" className="size-4" />
             {m.site_book_cta({}, { locale })}
           </Link>
         </div>
-      )}
+      ) : null}
+
+      {studio.showcase ? (
+        <ThemeSwitcherView
+          locale={locale}
+          look={props.look}
+          own={{ accent: studio.accent, theme: studio.theme }}
+          raised={bookBar}
+          studioName={studio.name}
+        />
+      ) : null}
     </div>
   );
 }

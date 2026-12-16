@@ -112,7 +112,10 @@ refreshes its copy. Nobody can sign in as its owner, booking shows a "this
 is a demo" state (`booking: "demo"`, and booking mutations refuse with
 `DEMO_STUDIO`), and its sessions show plausible spots left without any
 client data. The cron keeps its classes 12 weeks ahead and re-dates its
-course before it starts. Its handle is reserved for it.
+course before it starts. Its handle is reserved for it. Like the test coaches' studios it is a
+showcase studio (`studios.isShowcase`): its page takes `?theme=` and
+`?accent=` and floats a **Try a theme** switcher, so visitors can see it in
+every look (see [the web README](web/README.md#themes)).
 
 `@example.com` can never receive mail, so a password reset for a test coach
 is logged instead of sent: in the `pnpm dev` output locally, and in the

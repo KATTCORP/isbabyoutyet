@@ -346,6 +346,22 @@ theme shows live in the studio's accent), so they can't drift from the real
 pages. Every animation sits behind `prefers-reduced-motion: no-preference`;
 without it the page is complete and still.
 
+**Trying a theme on a demo.** A seeded demo or showcase studio
+(`publicStudio.showcase`: the Norrsken demo everywhere, Kraft and Hannah on
+previews and locally) takes `?theme=` and `?accent=`
+([`theme-preview.ts`](src/lib/theme-preview.ts)): the `/$handle` loader
+renders that view in the asked-for look, server-side, so there's no flash,
+and saves nothing. Unknown keys are ignored, and so are both params on a
+coach's own studio. `retainSearchParams` keeps them on every link and
+navigation inside the site (home, schedule, offering, booking step,
+booking link). Such a studio also floats a **Try a theme** pill
+([`theme-switcher.tsx`](src/components/site/theme-switcher.tsx), in
+Marvetta's own brand): a popover from `sm` up, a sheet on phones, hidden in
+print. Its themes and swatches are links that set the params, so a look can
+be shared and back and forward step through the tries. The `/features`
+theme gallery links each theme to the demo in it, e.g.
+[`/norrsken-studio?theme=riso&accent=teal`](http://localhost:3003/norrsken-studio?theme=riso&accent=teal).
+
 ## Tests
 
 Vitest runs in Node; files that render opt into jsdom

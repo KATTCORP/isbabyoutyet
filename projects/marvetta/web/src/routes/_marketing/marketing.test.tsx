@@ -156,6 +156,16 @@ describe("every marketing page", () => {
     expect(canonicals()).toEqual([`https://marvetta.com${page.path}`]);
   });
 
+  test("each theme in the gallery opens the demo studio wearing it", async () => {
+    await using session = signedOut();
+    await using _app = await renderApp({ initialEntry: "/features", session });
+
+    // By label, not role: the features page is long, and role queries walk all of it.
+    const riso = screen.getByLabelText(m.mk_theme_try_demo_label({ theme: m.theme_riso() }));
+    expect(riso.getAttribute("href")).toBe("/norrsken-studio?theme=riso&accent=coral");
+    expect(document.querySelectorAll('a[href^="/norrsken-studio?theme="]')).toHaveLength(7);
+  });
+
   test("the legal pages say they are drafts", async () => {
     await using session = signedOut();
     await using _app = await renderApp({ initialEntry: "/terms", session });
