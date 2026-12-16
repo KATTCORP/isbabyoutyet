@@ -19,7 +19,6 @@ import type { CourseKind, CourseSession, CourseVenue, Localized } from "./course
 import type { SupportedLocale } from "./i18n";
 import { paymentInstructions } from "./payment";
 import type { SellerPayment } from "./payment";
-import { formatPhone } from "./phone";
 import { formatDay, formatPrice, receiptView, sessionLines } from "./receipts";
 import type { Receipt } from "./receipts";
 import { stockholmDate } from "./timeZone";
@@ -35,7 +34,7 @@ export type BookingEmailContext = {
     readonly createdAt: number;
     readonly details: BookingDetails;
     readonly locale: SupportedLocale;
-    readonly participant: { readonly email: string; readonly name: string; readonly phone: string };
+    readonly participant: { readonly email: string; readonly name: string };
     readonly reference: string;
     readonly sessionIds: ReadonlyArray<string>;
   };
@@ -106,9 +105,7 @@ export function confirmationEmailInput(
     courseTitle: course.title[locale],
     days: chosenDays(context, locale),
     firstName: firstName(booking.participant.name),
-    groupChat: booking.details.joinGroupChat
-      ? { instagramHandle: booking.details.instagramHandle }
-      : null,
+    instagramHandle: booking.details.instagramHandle,
     locale,
     payment:
       payment === null
@@ -147,12 +144,9 @@ export function notificationEmailInput(
     courseTitle: course.title.sv,
     days: chosenDays(input.context, "sv"),
     email: booking.participant.email,
-    experience: details.experience,
+    health: details.health,
     instagramHandle: details.instagramHandle,
-    joinGroupChat: details.joinGroupChat,
     name: booking.participant.name,
-    note: details.note,
-    phone: formatPhone(booking.participant.phone),
     reference: booking.reference,
     singleClass: course.weeks === 1,
     siteUrl: envelope.siteUrl,

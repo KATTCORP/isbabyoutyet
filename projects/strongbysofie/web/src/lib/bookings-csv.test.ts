@@ -14,7 +14,6 @@ function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
     name: "Anna Andersson",
     paidOn: null,
     personalNumber: "189001019802",
-    phone: "+46701740605",
     postalCode: "211 34",
     receiptNumber: null,
     reference: "SBSANNA2222",
@@ -35,13 +34,28 @@ test("the file starts with a byte order mark and a header, and has one line per 
   expect(csv.charCodeAt(0)).toBe(0xfe_ff);
   expect(csv.endsWith("\r\n")).toBe(true);
   const [header, first, second, rest] = lines(csv);
-  expect(header?.split(";")).toHaveLength(15);
-  expect(first?.split(";")).toHaveLength(15);
+  expect(header?.split(";")).toEqual([
+    "Namn",
+    "Personnummer",
+    "Gatuadress",
+    "Postnummer",
+    "Ort",
+    "E-post",
+    "Dagar",
+    "Belopp (kr)",
+    "Bokningsnummer",
+    "Status",
+    "Bokad",
+    "Kvittonummer",
+    "Betald",
+    "Kurs",
+  ]);
+  expect(first?.split(";")).toHaveLength(14);
   expect(second).toContain("Bea Berg");
   expect(rest).toBe("");
 });
 
-test("a row is semicolon-separated, with the personnummer, phone and dates as they are written", () => {
+test("a row is semicolon-separated, Fortnox's customer columns first, with the personnummer and dates as they are written", () => {
   const [, line] = lines(
     bookingsCsv([row({ paidOn: "2027-01-14", receiptNumber: "SBS-2027-0001", status: "paid" })]),
   );
@@ -54,7 +68,6 @@ test("a row is semicolon-separated, with the personnummer, phone and dates as th
       "211 34",
       "Malmö",
       "anna@example.com",
-      "070-174 06 05",
       "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
       "1650",
       "SBSANNA2222",
@@ -71,7 +84,7 @@ test("a personnummer that couldn't be opened, and an unpaid booking, leave their
   const [, line] = lines(bookingsCsv([row({ personalNumber: null })]));
 
   expect(line?.split(";")[1]).toBe("");
-  expect(line?.split(";").slice(12, 14)).toEqual(["", ""]);
+  expect(line?.split(";").slice(11, 13)).toEqual(["", ""]);
 });
 
 test("a semicolon, a quote and a line break are quoted, with quotes doubled", () => {
@@ -97,12 +110,6 @@ test.each(["=1+1", "+cmd", "-2+3", "@SUM(A1)", "\tTab", "\rReturn"])(
     expect(cell.startsWith(`'${name}`) || cell.startsWith(`"'${name}`)).toBe(true);
   },
 );
-
-test("a number from another country keeps its plus, as text", () => {
-  const [, line] = lines(bookingsCsv([row({ phone: "+447700900123" })]));
-
-  expect(line?.split(";")[6]).toBe("'+44 7700900123");
-});
 
 test("the file is named after what it lists", () => {
   expect(bookingsCsvFilename("mammatraning-var-2027")).toBe("bokningar-mammatraning-var-2027.csv");

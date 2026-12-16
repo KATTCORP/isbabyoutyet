@@ -27,8 +27,8 @@ export type BookingConfirmationEmailInput = EmailEnvelope & {
   /** Each chosen day with its time and note, in the order chosen: `Tisdagar 10:00–11:00 (Bara mammor)`, or a single class's date. */
   readonly days: ReadonlyArray<string>;
   readonly firstName: string;
-  /** `null` when they didn't ask to join the Instagram group chat. */
-  readonly groupChat: { readonly instagramHandle: string | null } | null;
+  /** Without `@`: given means Sofie adds them to the Instagram group chat. `null` when not given. */
+  readonly instagramHandle: string | null;
   readonly locale: EmailLocale;
   /** How to pay; `null` when Sofie has no bankgiro or Swish saved, and the invoice comes by email. */
   readonly payment: PaymentDetails | null;
@@ -65,7 +65,8 @@ function paymentBlock(locale: EmailLocale, payment: PaymentDetails): EmailBlock 
  * The participant's confirmation, in the language they booked in: what
  * they booked in full, how to pay (or that the invoice comes by email), the
  * link to the booking's own page, what to bring (for tjejträning also that
- * the class is without babies) and the Instagram group chat if they asked.
+ * the class is without babies) and the Instagram group chat if they gave
+ * their handle.
  */
 export function bookingConfirmationContent(input: BookingConfirmationEmailInput): EmailContent {
   const copy = CONFIRMATION_COPY[input.locale];
@@ -79,11 +80,7 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
           [labels.weeks, copy.weeks(input.schedule.weeks)],
         ];
   const groupChat =
-    input.groupChat === null
-      ? null
-      : input.groupChat.instagramHandle === null
-        ? copy.groupChatLater
-        : copy.groupChatWithHandle(input.groupChat.instagramHandle);
+    input.instagramHandle === null ? null : copy.groupChatWithHandle(input.instagramHandle);
   const blocks: Array<EmailBlock> = [
     { kind: "heading", text: copy.heading },
     { kind: "paragraph", text: `${copy.greeting(input.firstName)}\n${copy.intro}` },
@@ -135,15 +132,11 @@ export type BookingNotificationEmailInput = EmailEnvelope & {
   readonly courseTitle: string;
   readonly days: ReadonlyArray<string>;
   readonly email: string;
-  readonly experience: keyof typeof NOTIFICATION_COPY.experience;
-  /** Without `@`; `null` when not given. */
+  /** "Hälsa och skador": earlier injuries, complications, anything to know. May be empty. */
+  readonly health: string;
+  /** Without `@`; `null` when not given. Given means she adds them to the group chat. */
   readonly instagramHandle: string | null;
-  readonly joinGroupChat: boolean;
   readonly name: string;
-  /** May be empty. */
-  readonly note: string;
-  /** As it is written: `070-123 45 67`. */
-  readonly phone: string;
   readonly reference: string;
   /** A single class is named by its date: one "Dag". */
   readonly singleClass: boolean;
@@ -155,7 +148,7 @@ function orDash(value: string | null) {
 
 /**
  * The notification to the admins, always in Swedish: who booked what, how
- * to reach them and what they wrote. Never the personnummer or the
+ * to reach them and what they answered, in the order of the form. Never the personnummer or the
  * address: those are only at `/admin`, which it links to.
  */
 export function bookingNotificationContent(input: BookingNotificationEmailInput): EmailContent {
@@ -166,14 +159,11 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
     [input.singleClass ? labels.day : labels.days, input.days.join("\n")],
     [labels.name, input.name],
     [labels.email, input.email],
-    [labels.phone, input.phone],
-    [labels.experience, copy.experience[input.experience]],
+    [labels.instagram, input.instagramHandle === null ? "–" : `@${input.instagramHandle}`],
+    [labels.health, orDash(input.health)],
     ...(input.courseKind === "mammatraning"
       ? [[labels.babyAge, orDash(input.babyAge)] as const]
       : []),
-    [labels.instagram, input.instagramHandle === null ? "–" : `@${input.instagramHandle}`],
-    [labels.groupChat, input.joinGroupChat ? copy.groupChat.yes : copy.groupChat.no],
-    [labels.note, orDash(input.note)],
     [labels.language, copy.languages[input.bookingLocale]],
     [labels.amount, input.amount],
     [labels.reference, input.reference],

@@ -46,7 +46,6 @@ type ConfirmationCopy = {
   readonly bookingIntro: string;
   readonly bring: Record<"mammatraning" | "tjejtraning", string>;
   readonly greeting: (name: string) => string;
-  readonly groupChatLater: string;
   readonly groupChatWithHandle: (handle: string) => string;
   readonly heading: string;
   readonly intro: string;
@@ -87,7 +86,6 @@ export const CONFIRMATION_COPY = {
         "This is proper muay thai at a higher pace, so expect to get sweaty! Bring workout clothes, a water bottle and a towel. No gloves of your own? You can borrow a pair. 🔥\n\nThis class is your own time, so you come to it without your baby. 💛",
     },
     greeting: (name: string) => `Hi ${name}!`,
-    groupChatLater: "I'll be in touch about the Instagram group chat before we start.",
     groupChatWithHandle: (handle: string) =>
       `I'll add you (@${handle}) to the Instagram group chat before we start.`,
     heading: "You're booked! 🥊",
@@ -133,7 +131,6 @@ export const CONFIRMATION_COPY = {
         "Det här är vanlig thaiboxning i högre tempo, så räkna med att bli svettig! Ta med träningskläder, en vattenflaska och en handduk. Har du inga egna handskar finns det att låna. 🔥\n\nTjejpasset är din egen stund, så dit kommer du utan bebis. 💛",
     },
     greeting: (name: string) => `Hej ${name}!`,
-    groupChatLater: "Jag hör av mig om gruppchatten på Instagram innan vi börjar.",
     groupChatWithHandle: (handle: string) =>
       `Jag lägger till dig (@${handle}) i gruppchatten på Instagram innan vi börjar.`,
     heading: "Du är bokad! 🥊",
@@ -174,8 +171,6 @@ export const CONFIRMATION_COPY = {
 type NotificationCopy = {
   readonly adminButton: string;
   readonly adminIntro: string;
-  readonly experience: Record<"experienced" | "new" | "some", string>;
-  readonly groupChat: Record<"no" | "yes", string>;
   readonly heading: string;
   readonly intro: (title: string) => string;
   readonly labels: Record<
@@ -185,13 +180,10 @@ type NotificationCopy = {
     | "day"
     | "days"
     | "email"
-    | "experience"
-    | "groupChat"
+    | "health"
     | "instagram"
     | "language"
     | "name"
-    | "note"
-    | "phone"
     | "reference",
     string
   >;
@@ -204,12 +196,6 @@ type NotificationCopy = {
 export const NOTIFICATION_COPY = {
   adminButton: "Öppna admin",
   adminIntro: "Personnummer och adress till fakturan hittar du i admin:",
-  experience: {
-    experienced: "Har tränat en hel del",
-    new: "Helt ny",
-    some: "Har provat lite",
-  },
-  groupChat: { no: "Nej tack", yes: "Ja, lägg till" },
   heading: "Ny bokning! 🎉",
   intro: (title: string) => `Ny bokning till ${title}! 🎉`,
   labels: {
@@ -219,13 +205,10 @@ export const NOTIFICATION_COPY = {
     day: "Dag",
     days: "Dagar",
     email: "E-post",
-    experience: "Erfarenhet",
-    groupChat: "Gruppchatten",
+    health: "Hälsa och skador",
     instagram: "Instagram",
     language: "Språk",
     name: "Namn",
-    note: "Meddelande",
-    phone: "Telefon",
     reference: "Bokningsnummer",
   },
   languages: { en: "Engelska", sv: "Svenska" },

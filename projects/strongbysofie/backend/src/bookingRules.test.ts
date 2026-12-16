@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bookingReferenceFromBytes } from "./bookings";
+import { bookingDetailsFromStored, bookingReferenceFromBytes } from "./bookings";
 import type { BookableCourse, BookingProblem, BookingRequest } from "./bookingRules";
 import { checkBooking, normalizeEmail, normalizePostalCode } from "./bookingRules";
 import { PLACEHOLDER_COURSES } from "./courses";
@@ -21,7 +21,6 @@ function participant(overrides: Partial<Participant> = {}): Participant {
     name: "  Anna   Andersson ",
     // From Skatteverket's published test numbers.
     personalNumber: "18900101-9802",
-    phone: "070-123 45 67",
     ...overrides,
   };
 }
@@ -30,10 +29,8 @@ function request(overrides: Partial<BookingRequest> = {}): BookingRequest {
   return {
     details: {
       babyAge: " 4 månader ",
-      experience: "new",
+      health: "  Lite ont i axeln ",
       instagramHandle: "@anna.tranar",
-      joinGroupChat: true,
-      note: "  Lite ont i axeln ",
     },
     participant: participant(),
     sessionIds: ["tue"],
@@ -56,17 +53,14 @@ test("an accepted booking is normalized and priced from the course", () => {
       amountSek: 1650,
       details: {
         babyAge: "4 månader",
-        experience: "new",
+        health: "Lite ont i axeln",
         instagramHandle: "anna.tranar",
-        joinGroupChat: true,
-        note: "Lite ont i axeln",
       },
       participant: {
         address: { city: "Malmö", postalCode: "211 34", street: "Storgatan 1" },
         email: "anna@example.com",
         name: "Anna Andersson",
         personalNumber: "189001019802",
-        phone: "+46701234567",
       },
       sessionIds: ["thu", "tue"],
       sessionsPerWeek: 2,
@@ -82,6 +76,34 @@ test("the price is the course's for the number of days chosen", () => {
   expect(twoDays.ok && twoDays.booking.amountSek).toBe(1650);
   // The women's course has no price for two days a week (and one session).
   expect(problemsOf({ ...TJEJ, prices: [] }, { sessionIds: ["sun"] })).toEqual(["PRICE_MISSING"]);
+});
+
+test("health may be empty and holds up to 2000 characters", () => {
+  const base = request();
+  const empty = check(MAMMA, { details: { ...base.details, health: "  " } });
+  expect(empty.ok && empty.booking.details.health).toBe("");
+  const longest = check(MAMMA, { details: { ...base.details, health: "x".repeat(2000) } });
+  expect(longest.ok).toBe(true);
+});
+
+test("a stored row's details read as health, an old row's note as its health", () => {
+  expect(
+    bookingDetailsFromStored({ babyAge: null, health: "Diastas", instagramHandle: "anna" }),
+  ).toEqual({ babyAge: null, health: "Diastas", instagramHandle: "anna" });
+  expect(
+    bookingDetailsFromStored({
+      babyAge: "4 månader",
+      experience: "new",
+      instagramHandle: null,
+      joinGroupChat: true,
+      note: "Ont i axeln",
+    }),
+  ).toEqual({ babyAge: "4 månader", health: "Ont i axeln", instagramHandle: null });
+  expect(bookingDetailsFromStored({ babyAge: null, instagramHandle: null })).toEqual({
+    babyAge: null,
+    health: "",
+    instagramHandle: null,
+  });
 });
 
 test("baby age is only kept for mammaträning", () => {
@@ -151,15 +173,14 @@ test("every broken rule is reported, in a stable order", () => {
         details: {
           ...base.details,
           babyAge: "x".repeat(61),
+          health: "x".repeat(2001),
           instagramHandle: "not a handle!",
-          note: "x".repeat(2001),
         },
         participant: {
           address: { city: "", postalCode: "", street: "" },
           email: "nope",
           name: "A",
           personalNumber: "1",
-          phone: "08-12",
         },
         sessionIds: ["tue", "tue", "fri"],
       },
@@ -171,12 +192,11 @@ test("every broken rule is reported, in a stable order", () => {
     "PRICE_MISSING",
     "NAME_INVALID",
     "EMAIL_INVALID",
-    "PHONE_INVALID",
     "PERSONAL_NUMBER_INVALID",
     "ADDRESS_STREET_INVALID",
     "ADDRESS_POSTAL_CODE_INVALID",
     "ADDRESS_CITY_INVALID",
-    "NOTE_TOO_LONG",
+    "HEALTH_TOO_LONG",
     "BABY_AGE_TOO_LONG",
     "INSTAGRAM_INVALID",
   ]);

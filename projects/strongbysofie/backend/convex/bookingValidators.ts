@@ -16,9 +16,6 @@ export const paymentMethodValidator = v.union(
   v.literal("other"),
 );
 
-/** `Experience`. */
-const experienceValidator = v.union(v.literal("new"), v.literal("some"), v.literal("experienced"));
-
 /** `PostalAddress`. Stored with the postal code as `NNN NN`. */
 export const postalAddressValidator = v.object({
   city: v.string(),
@@ -32,29 +29,67 @@ export const participantInputValidator = v.object({
   email: v.string(),
   name: v.string(),
   personalNumber: v.string(),
-  phone: v.string(),
 });
 
 /**
- * The participant as stored: email lowercased, phone as E.164, and
- * the personnummer only as sealed text (`src/personalDataCrypto.ts`), which
- * nobody reads in the dashboard.
+ * The participant as stored: email lowercased, and the personnummer only as
+ * sealed text (`src/personalDataCrypto.ts`), which nobody reads in the
+ * dashboard.
  */
 const storedParticipantValidator = v.object({
   address: postalAddressValidator,
   email: v.string(),
   name: v.string(),
   personalNumberEncrypted: v.string(),
-  phone: v.string(),
+  /**
+   * E.164. The form no longer asks for a phone number; nothing writes or
+   * reads this.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  phone: v.optional(v.string()),
 });
 
-/** `BookingDetails`. */
+/** `BookingDetails`: what `bookings.start` takes and the admin API answers. */
 export const bookingDetailsValidator = v.object({
   babyAge: v.union(v.string(), v.null()),
-  experience: experienceValidator,
+  health: v.string(),
   instagramHandle: v.union(v.string(), v.null()),
-  joinGroupChat: v.boolean(),
-  note: v.string(),
+});
+
+/**
+ * `StoredBookingDetails` (`src/bookings.ts`): the details as a row holds
+ * them. Read them through `bookingDetailsFromStored`, which turns an old
+ * row's `note` into its health.
+ */
+const storedBookingDetailsValidator = v.object({
+  babyAge: v.union(v.string(), v.null()),
+  /**
+   * "Har du tränat thaiboxning förut?", which the form no longer asks; nothing
+   * writes or reads it.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  experience: v.optional(v.union(v.literal("new"), v.literal("some"), v.literal("experienced"))),
+  /**
+   * Every new booking has it; rows made before it existed have `note` instead.
+   *
+   * @todo Require once production has no rows without it (README, Schema changes).
+   */
+  health: v.optional(v.string()),
+  instagramHandle: v.union(v.string(), v.null()),
+  /**
+   * The old "add me to the group chat" box; a handle given now means yes.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  joinGroupChat: v.optional(v.boolean()),
+  /**
+   * The old free-text note, read as `health`.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  note: v.optional(v.string()),
 });
 
 /** `SellerVat` (`src/seller.ts`). */
@@ -150,7 +185,7 @@ export const bookingFieldsValidator = v.object({
   amountSek: v.number(),
   courseId: v.id("courses"),
   createdAt: v.number(),
-  details: bookingDetailsValidator,
+  details: storedBookingDetailsValidator,
   /** When each email went out; `null` until then, and on seeded demo bookings. */
   emails: v.object({
     confirmationSentAt: v.union(v.number(), v.null()),

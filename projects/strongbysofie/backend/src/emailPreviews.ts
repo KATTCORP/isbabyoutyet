@@ -5,9 +5,8 @@
  * real message: a context like the one `convex/bookings.ts` hands over,
  * `emailInputs.ts`, and the `render*` function from `@strongbysofie/email`
  * the backend sends with. Nothing here is real: the people are made up, the
- * course and seller are the demo ones (`demoData.ts`), the phone number is
- * from the range PTS reserves for fiction, and the booking link leads to no
- * booking.
+ * course and seller are the demo ones (`demoData.ts`), and the booking
+ * link leads to no booking.
  */
 import {
   renderBookingConfirmationEmail,
@@ -53,16 +52,13 @@ function bookingContext(opts: {
       createdAt: opts.single ? Date.UTC(2026, 11, 16, 9, 30) : BOOKED_AT,
       details: {
         babyAge: opts.single ? null : "4 månader",
-        experience: opts.single ? "some" : "new",
-        instagramHandle: "anna.tranar",
-        joinGroupChat: !opts.single,
-        note: opts.single ? "" : "Lite ont i ena axeln sedan förlossningen.",
+        health: opts.single ? "" : "Lite ont i ena axeln sedan förlossningen.",
+        instagramHandle: opts.single ? null : "anna.tranar",
       },
       locale: opts.locale,
       participant: {
         email: "anna.andersson@example.com",
         name: "Anna Andersson",
-        phone: "+46701740605",
       },
       reference: "SBS7KQ2MXHP",
       sessionIds,

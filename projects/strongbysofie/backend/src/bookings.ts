@@ -20,9 +20,6 @@ export type BookingStatus = "booked" | "paid" | "cancelled";
 /** How the money reached Sofie, as she picks it when marking a booking paid. */
 export type PaymentMethod = "bankgiro" | "swish" | "other";
 
-/** How much muay thai the participant has done. */
-export type Experience = "new" | "some" | "experienced";
-
 /** Where the invoice goes. Admin-only once stored. */
 export type PostalAddress = {
   readonly city: string;
@@ -42,24 +39,46 @@ export type BookingParticipant = {
    * twelve digits, and only admins read it back.
    */
   readonly personalNumber: string;
-  /**
-   * As typed in the form (`070-123 45 67`, `+46 70 123 45 67`, `+44 7700
-   * 900123`, …); stored as E.164, `+46701234567` (`phone.ts`).
-   */
-  readonly phone: string;
 };
 
+/** The questions of Sofie's booking form after who is booking and which days. */
 export type BookingDetails = {
-  /** Mammaträning only; dropped for other kinds. */
+  /** "Hur gammal är bebis vid kursstart?": mammaträning only; dropped for other kinds. */
   readonly babyAge: string | null;
-  readonly experience: Experience;
-  /** Without the `@`. */
+  /**
+   * "Hälsa och skador": earlier injuries, complications from pregnancy or
+   * birth, anything Sofie should know. May be empty.
+   */
+  readonly health: string;
+  /**
+   * Without the `@`. Given means Sofie adds them to the round's Instagram
+   * group chat; `null` means they have no handle or didn't give one.
+   */
   readonly instagramHandle: string | null;
-  /** Whether Sofie should add them to the course's Instagram group chat. */
-  readonly joinGroupChat: boolean;
-  /** Anything Sofie should know (injuries, questions); may be empty. */
-  readonly note: string;
 };
+
+/**
+ * `BookingDetails` as a stored row may hold them: rows made before the form
+ * followed Sofie's own have `note` (what is now `health`), `experience` and
+ * `joinGroupChat`, and no `health`. See the backend README's Schema changes.
+ */
+export type StoredBookingDetails = {
+  readonly babyAge: string | null;
+  readonly experience?: string;
+  readonly health?: string;
+  readonly instagramHandle: string | null;
+  readonly joinGroupChat?: boolean;
+  readonly note?: string;
+};
+
+/** A stored row's details as the API answers them: an old row's note is its health. */
+export function bookingDetailsFromStored(stored: StoredBookingDetails): BookingDetails {
+  return {
+    babyAge: stored.babyAge,
+    health: stored.health ?? stored.note ?? "",
+    instagramHandle: stored.instagramHandle,
+  };
+}
 
 /**
  * What `bookings.start` answers, once: everything the confirmation view
@@ -117,8 +136,8 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
 
 /**
  * A booking as its own page shows it (`bookings.byToken`): what was booked
- * and where it stands. Name and email, but never the personnummer, the
- * address or the phone number.
+ * and where it stands. Name and email, but never the personnummer or the
+ * address.
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */

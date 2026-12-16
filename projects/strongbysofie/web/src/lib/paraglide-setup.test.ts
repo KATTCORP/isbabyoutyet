@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import "@/lib/paraglide-setup";
+import { setLocaleInPlace } from "@/lib/paraglide-setup";
 import { cookieName, getLocale, setLocale } from "@/paraglide/runtime";
 
 function clearLocaleCookie() {
@@ -36,5 +36,12 @@ describe("paraglide cookie stamp guard", () => {
       });
       clearLocaleCookie();
     }
+  });
+
+  it("keeps an explicit choice without reloading the page", async () => {
+    clearLocaleCookie();
+    await setLocaleInPlace("en");
+    expect(document.cookie).toContain(`${cookieName}=en`);
+    clearLocaleCookie();
   });
 });

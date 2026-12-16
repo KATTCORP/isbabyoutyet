@@ -113,7 +113,7 @@ test("a single class is named by its date, and the women's class says it is with
     ...SAMPLE_CONFIRMATION,
     courseKind: "tjejtraning",
     days: ["Tisdag 29 december 2026 18:00–19:15"],
-    groupChat: null,
+    instagramHandle: null,
     schedule: null,
   });
 
@@ -121,24 +121,30 @@ test("a single class is named by its date, and the women's class says it is with
   expect(email.text).not.toMatch(/Längd|Start:|veckor/);
   expect(email.text).toContain("utan bebis");
   expect(email.text).not.toContain("gruppchatten");
+  // Two dates without a schedule are "Dagar", one per line.
+  const twoDates = await renderBookingConfirmationEmail({
+    ...SAMPLE_CONFIRMATION,
+    days: ["Tisdag 29 december 2026 18:00–19:15", "Onsdag 30 december 2026 18:00–19:15"],
+    schedule: null,
+  });
+  expect(twoDates.text).toContain("Dagar: Tisdag 29 december 2026 18:00–19:15");
 
   const english = await renderBookingConfirmationEmail({
     ...SAMPLE_CONFIRMATION,
     courseKind: "tjejtraning",
-    groupChat: { instagramHandle: null },
     locale: "en",
   });
   expect(english.subject).toBe("You're booked: Mammaträning vår 🥊");
   expect(english.text).toContain("without your baby");
-  expect(english.text).toContain("I'll be in touch about the Instagram group chat");
+  expect(english.text).toContain("I'll add you (@anna.tranar) to the Instagram group chat");
   expect(english.html).toContain('lang="en"');
 });
 
 test("the admins' notification says who booked what, escaped, and links to admin", async () => {
   const email = await renderBookingNotificationEmail({
     ...SAMPLE_NOTIFICATION,
+    health: "Hej <b>Sofie</b> & co",
     name: "Anna <Andersson>",
-    note: "Hej <b>Sofie</b> & co",
   });
 
   expect(email.subject).toBe("Ny bokning: Anna <Andersson>, Mammaträning vår");
@@ -148,11 +154,9 @@ test("the admins' notification says who booked what, escaped, and links to admin
     for (const expected of [
       "Hej <b>Sofie</b> & co",
       "anna.andersson@example.com",
-      "070-174 06 05",
-      "Helt ny",
+      "Hälsa och skador",
       "4 månader",
       "@anna.tranar",
-      "Ja, lägg till",
       "Svenska",
       "1 650,00 kr",
       "SBS7KQ2MXHP",
@@ -171,17 +175,16 @@ test("the notification of a women's class or a single class leaves out what does
     bookingLocale: "en",
     courseKind: "tjejtraning",
     days: ["Tisdag 29 december 2026 18:00–19:15"],
+    health: "",
     instagramHandle: null,
-    joinGroupChat: false,
-    note: "",
     singleClass: true,
   });
 
   expect(email.text).not.toContain("Bebisens ålder");
   expect(email.text).toContain("Dag: Tisdag 29 december 2026");
   expect(email.text).toContain("Instagram: –");
-  expect(email.text).toContain("Meddelande: –");
-  expect(email.text).toContain("Gruppchatten: Nej tack");
+  expect(email.text).toContain("Hälsa och skador: –");
+  expect(email.text).not.toMatch(/Telefon|Erfarenhet|Gruppchatten|Meddelande/);
   expect(email.text).toContain("Språk: Engelska");
 
   const noAge = await renderBookingNotificationEmail({ ...SAMPLE_NOTIFICATION, babyAge: null });

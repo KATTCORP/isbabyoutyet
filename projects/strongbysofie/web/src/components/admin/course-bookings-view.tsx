@@ -13,11 +13,9 @@ import { CancelBookingButton, MarkPaidForm } from "@/components/admin/booking-ac
 import type { BookingActions } from "@/components/admin/booking-actions";
 import {
   dayLabel,
-  experienceLabel,
   momentLabel,
   paymentMethodLabel,
   personalNumberLabel,
-  phoneLabel,
 } from "@/lib/admin-bookings";
 import type { AdminBooking } from "@/lib/admin-bookings";
 import { bookingsCsv, bookingsCsvFilename } from "@/lib/bookings-csv";
@@ -58,7 +56,6 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
     name: booking.participant.name,
     paidOn: booking.paidOn,
     personalNumber: booking.participant.personalNumber,
-    phone: booking.participant.phone,
     postalCode: booking.participant.address.postalCode,
     receiptNumber: booking.receiptNumber,
     reference: booking.reference,
@@ -95,11 +92,6 @@ function BookingCard(props: {
         <Fact label={m.admin_bookings_email()}>
           <a className="underline underline-offset-4" href={`mailto:${participant.email}`}>
             {participant.email}
-          </a>
-        </Fact>
-        <Fact label={m.admin_bookings_phone()}>
-          <a className="underline underline-offset-4" href={`tel:${participant.phone}`}>
-            {phoneLabel(participant.phone)}
           </a>
         </Fact>
         <Fact label={m.admin_bookings_personal_number()}>
@@ -141,12 +133,6 @@ function BookingCard(props: {
               : m.admin_bookings_paid_by({ method: paymentMethodLabel(booking.paymentMethod) })}
           </Fact>
         )}
-        <Fact label={m.admin_bookings_experience()}>
-          {experienceLabel(booking.details.experience)}
-        </Fact>
-        {booking.details.babyAge === null ? null : (
-          <Fact label={m.admin_bookings_baby_age()}>{booking.details.babyAge}</Fact>
-        )}
         <Fact label={m.admin_bookings_instagram()}>
           {booking.details.instagramHandle === null ? (
             none
@@ -161,18 +147,16 @@ function BookingCard(props: {
             </a>
           )}
         </Fact>
-        <Fact label={m.admin_bookings_group_chat()}>
-          {booking.details.joinGroupChat
-            ? m.admin_bookings_group_chat_yes()
-            : m.admin_bookings_group_chat_no()}
-        </Fact>
+        {booking.details.babyAge === null ? null : (
+          <Fact label={m.admin_bookings_baby_age()}>{booking.details.babyAge}</Fact>
+        )}
       </dl>
-      {booking.details.note === "" ? null : (
+      {booking.details.health === "" ? null : (
         <div className="text-sm">
           <p className="text-xs font-semibold tracking-[0.15em] text-accent uppercase">
-            {m.admin_bookings_note()}
+            {m.admin_bookings_health()}
           </p>
-          <p className="mt-1 whitespace-pre-line">{booking.details.note}</p>
+          <p className="mt-1 whitespace-pre-line">{booking.details.health}</p>
         </div>
       )}
       {booking.status === "booked" ? (

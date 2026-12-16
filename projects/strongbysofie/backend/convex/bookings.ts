@@ -7,7 +7,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { hashAccessToken, isAccessToken, newAccessToken } from "../src/accessToken";
-import { bookingReferenceFromBytes } from "../src/bookings";
+import { bookingDetailsFromStored, bookingReferenceFromBytes } from "../src/bookings";
 import type { BookingConfirmation, BookingView, PaymentMethod } from "../src/bookings";
 import { checkBooking } from "../src/bookingRules";
 import type { BookingProblem, BookingRejection } from "../src/bookingRules";
@@ -167,6 +167,12 @@ const bookingConfirmationValidator = v.object({
  */
 export const start = mutation({
   args: {
+    /**
+     * "Jag ansvarar själv för att lyssna på min kropp…": the box the form
+     * requires before it books. Like `acceptedTerms`, only required, never
+     * stored: every booking has accepted it.
+     */
+    acceptedResponsibility: v.literal(true),
     acceptedTerms: v.literal(true),
     courseId: v.string(),
     details: bookingDetailsValidator,
@@ -210,7 +216,6 @@ export const start = mutation({
         email: accepted.participant.email,
         name: accepted.participant.name,
         personalNumberEncrypted: await sealWithDeploymentKey(accepted.participant.personalNumber),
-        phone: accepted.participant.phone,
       },
       receipt: null,
       reference,
@@ -267,7 +272,7 @@ const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "s
  * receipt number and the day) or cancelled, and while it is booked how to
  * pay for it when Sofie has saved a bankgiro or Swish number. No sign-in:
  * the token is the key. It is hashed and looked up by the hash; `null` for anything that
- * isn't a booking's token. Never the personnummer, address or phone.
+ * isn't a booking's token. Never the personnummer or the address.
  */
 export const byToken = query({
   args: { token: v.string() },
@@ -336,8 +341,6 @@ const adminBookingValidator = v.object({
     name: v.string(),
     /** Twelve digits, `YYYYMMDDNNNN`; `null` if it can't be opened with this deployment's key. */
     personalNumber: v.union(v.string(), v.null()),
-    /** E.164, `+46701234567`. */
-    phone: v.string(),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -384,7 +387,7 @@ export const listForCourse = query({
       amountSek: booking.amountSek,
       confirmationEmailedAt: booking.emails.confirmationSentAt,
       createdAt: booking.createdAt,
-      details: booking.details,
+      details: bookingDetailsFromStored(booking.details),
       id: booking._id,
       locale: booking.locale,
       paidOn: booking.receipt?.payment.paidOn ?? null,
@@ -393,7 +396,6 @@ export const listForCourse = query({
         email: booking.participant.email,
         name: booking.participant.name,
         personalNumber: personalNumbers[index] ?? null,
-        phone: booking.participant.phone,
       },
       paymentMethod: booking.receipt?.payment.method ?? null,
       receiptEmailedAt: booking.emails.receiptSentAt,
@@ -433,8 +435,6 @@ const bookingSummaryValidator = v.object({
   participant: v.object({
     email: v.string(),
     name: v.string(),
-    /** E.164, `+46701234567`. */
-    phone: v.string(),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -490,7 +490,6 @@ export const listAll = query({
           participant: {
             email: booking.participant.email,
             name: booking.participant.name,
-            phone: booking.participant.phone,
           },
           paymentMethod: booking.receipt?.payment.method ?? null,
           receiptNumber: booking.receipt?.number ?? null,
@@ -740,12 +739,11 @@ export const bookingEmailContext = internalQuery({
       booking: {
         amountSek: booking.amountSek,
         createdAt: booking.createdAt,
-        details: booking.details,
+        details: bookingDetailsFromStored(booking.details),
         locale: booking.locale,
         participant: {
           email: booking.participant.email,
           name: booking.participant.name,
-          phone: booking.participant.phone,
         },
         reference: booking.reference,
         sessionIds: booking.sessionIds,
@@ -770,7 +768,7 @@ export const bookingEmailContext = internalQuery({
         createdAt: v.number(),
         details: bookingDetailsValidator,
         locale: supportedLocaleValidator,
-        participant: emailParticipantValidator.extend({ phone: v.string() }),
+        participant: emailParticipantValidator,
         reference: v.string(),
         sessionIds: v.array(v.string()),
       }),

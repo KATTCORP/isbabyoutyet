@@ -10,8 +10,8 @@ import type { CourseFormValues } from "@/lib/course-form";
  * fetches it.
  *
  * Nobody here is real: the personnummer is a test number (see
- * `TEST_PERSONAL_NUMBER`), the phone number from the range PTS keeps for fiction, and
- * the email address is at example.com, which delivers to no one.
+ * `TEST_PERSONAL_NUMBER`) and the email address is at example.com, which
+ * delivers to no one.
  */
 
 /**
@@ -28,11 +28,10 @@ export type TestBooking = {
   readonly babyAge: string;
   readonly city: string;
   readonly email: string;
+  readonly health: string;
   readonly instagramHandle: string;
   readonly name: string;
-  readonly note: string;
   readonly personalNumber: string;
-  readonly phone: string;
   readonly postalCode: string;
   readonly street: string;
 };
@@ -47,11 +46,10 @@ export function testBooking(suffix: number): TestBooking {
     babyAge: "5 månader",
     city: "Malmö",
     email: `test.testsson.${suffix}@example.com`,
+    health: "Testbokning. Lite ont i ena axeln sedan förlossningen.",
     instagramHandle: "test.tranar",
     name: `Test Testsson ${suffix}`,
-    note: "Testbokning. Lite ont i ena axeln.",
     personalNumber: TEST_PERSONAL_NUMBER,
-    phone: "070-174 06 55",
     postalCode: "211 00",
     street: `Exempelgatan ${suffix}`,
   };

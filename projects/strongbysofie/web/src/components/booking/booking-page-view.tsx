@@ -39,8 +39,35 @@ function NotBookable(props: { course: PublicCourse; locale: Locale }) {
 }
 
 /**
- * The `/book/$slug` page: the course in brief, then the booking form while
- * it takes bookings, or a friendly way to reach Sofie once it is full or
+ * What Sofie's mammaträning form says before its questions, apart from what
+ * the page already shows: when to be there for the first session, prams,
+ * the babies' age and when to start after giving birth.
+ */
+const MAMMA_INFO = [
+  m.book_info_first_session,
+  m.book_info_pram,
+  m.book_info_baby_age,
+  m.book_info_start,
+] as const satisfies ReadonlyArray<() => string>;
+
+function MammaInfo() {
+  return (
+    <section aria-labelledby="book-info-title" className="noir-book__aside" data-book-info="">
+      <h2 className="font-semibold" id="book-info-title">
+        {m.book_info_title()}
+      </h2>
+      <ul className="mt-2 grid list-disc gap-1.5 pl-5">
+        {MAMMA_INFO.map((line) => (
+          <li key={line()}>{line()}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * The `/book/$slug` page: the course in brief, then (for mammaträning) what
+ * is good to know before booking and the booking form while it takes bookings, or a friendly way to reach Sofie once it is full or
  * over. A booking that is made moves on to its own page (`/booking/$token`),
  * which is `onBook`'s to do.
  *
@@ -63,7 +90,8 @@ export function BookingPageView(props: {
           {m.book_faq_link()}
         </Link>
       </p>
-      <div className="mt-8">
+      <div className="mt-8 grid gap-8">
+        {isBookable(course) && course.kind === "mammatraning" ? <MammaInfo /> : null}
         {isBookable(course) ? (
           <BookingFormView
             course={course}

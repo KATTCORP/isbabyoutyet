@@ -26,13 +26,11 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
       createdAt: Date.UTC(2027, 0, 12, 9, 30),
       details: {
         babyAge: "4 månader",
-        experience: "new",
-        instagramHandle: null,
-        joinGroupChat: true,
-        note: "Hej <b>Sofie</b> & co",
+        health: "Hej <b>Sofie</b> & co",
+        instagramHandle: "anna.tranar",
       },
       locale: "sv",
-      participant: { email: "anna@example.com", name: "Anna <Andersson>", phone: "+46701234567" },
+      participant: { email: "anna@example.com", name: "Anna <Andersson>" },
       reference: "SBS7KQ2MXHP",
       sessionIds: ["thu", "tue"],
       ...overrides,
@@ -78,16 +76,12 @@ test("the confirmation says the same in HTML and in plain text, days in the orde
       expect(body).toContain(expected);
     }
   }
-  // Without a handle, the group chat is promised without naming one.
-  expect(email.text).toContain("gruppchatten");
-  expect(email.text).not.toContain("@anna");
-  expect(
-    (
-      await confirmation(
-        context({ details: { ...context().booking.details, joinGroupChat: false } }),
-      )
-    ).text,
-  ).not.toContain("gruppchatten");
+  // A handle given means Sofie adds them to the group chat; none, and it isn't mentioned.
+  expect(email.text).toContain("Jag lägger till dig (@anna.tranar) i gruppchatten");
+  const noHandle = await confirmation(
+    context({ details: { ...context().booking.details, instagramHandle: null } }),
+  );
+  expect(noHandle.text).not.toContain("gruppchatten");
 });
 
 test("with no bankgiro or Swish saved, the confirmation says the invoice comes by email", async () => {
@@ -148,7 +142,9 @@ test("what a participant typed is escaped in HTML", async () => {
   expect(notification.html).toContain("Anna &lt;Andersson&gt;");
   expect(notification.html).toContain("Hej &lt;b&gt;Sofie&lt;/b&gt; &amp; co");
   expect(notification.html).not.toContain("<b>Sofie</b>");
-  expect(notification.text).toContain("Hej <b>Sofie</b> & co");
+  expect(notification.text).toContain("Hälsa och skador: Hej <b>Sofie</b> & co");
+  expect(notification.text).toContain("Instagram: @anna.tranar");
+  expect(notification.text).toContain("Bebisens ålder: 4 månader");
   expect(notification.text).toContain("https://strongbysofie.se/admin");
 });
 

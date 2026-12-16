@@ -39,7 +39,7 @@ const BEA_PAID = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
   paidOn: "2027-01-14",
-  participant: { email: "bea@example.com", name: "Bea Berg", phone: "+46701740606" },
+  participant: { email: "bea@example.com", name: "Bea Berg" },
   paymentMethod: "swish",
   receiptNumber: "SBS-2027-0001",
   reference: "SBSBEAB2222",
@@ -48,7 +48,7 @@ const BEA_PAID = bookingSummary({
 const CIA_GONE = bookingSummary({
   course: { ...TJEJ_COURSE, deleted: true },
   id: bookingId("booking-cia"),
-  participant: { email: "cia@example.com", name: "Cia Ceder", phone: "+46701740607" },
+  participant: { email: "cia@example.com", name: "Cia Ceder" },
   reference: "SBSCIAC2222",
   status: "cancelled",
 });
@@ -337,7 +337,7 @@ test("customers are one row per person, with their bookings inside, and no perso
   }
   const summary = anna.querySelector("summary")?.textContent ?? "";
   expect(summary).toContain("Anna Andersson");
-  expect(summary).toContain("070-174 06 05");
+  expect(summary).toContain("anna@example.com");
   expect(summary).toContain(m.admin_customers_bookings({ count: 2 }));
   expect(summary).toContain("Tjejpasset vår, Mammaträning vår");
   expect(

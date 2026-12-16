@@ -671,6 +671,12 @@
   font-weight: 500;
 }
 
+/* What a box to tick says, in full: read as part of the form, not as a hint. */
+.noir-book .noir-book__statement {
+  color: var(--noir-ink);
+  font-size: 1rem;
+}
+
 /* A tick box or a radio with its words: the whole row is the target. */
 .noir-choice {
   display: flex;

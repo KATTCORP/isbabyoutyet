@@ -1,10 +1,9 @@
 /**
- * Reading a phone number someone typed, shared by the booking form and
- * `bookings.start` so the browser and the server agree. A number without a
+ * Reading a phone number someone typed. Only `normalizeSwish`
+ * (`payment.ts`) uses it now, for a Swish number that is a mobile; the
+ * booking form no longer asks for a phone number. A number without a
  * country code is read as Swedish; one that starts with `+` or `00` may be
- * from anywhere. Stored as E.164 (`+46701234567`), shown the way it is
- * written in Sweden (`070-123 45 67`) or, for other countries, with its
- * country code (`+44 7700900123`).
+ * from anywhere. The answer is E.164 (`+46701234567`).
  *
  * Swedish numbers are checked against the Swedish numbering plan's shape
  * (a mobile is 07x and seven more digits, a landline an area code and five
@@ -13,30 +12,6 @@
  */
 
 const SWEDEN = "46";
-
-/** Swedish area codes of two digits (after the 0); Stockholm's is the only one of one, the rest have three. */
-const TWO_DIGIT_AREA_CODES = new Set([
-  "11",
-  "13",
-  "16",
-  "18",
-  "19",
-  "21",
-  "23",
-  "26",
-  "31",
-  "33",
-  "35",
-  "36",
-  "40",
-  "42",
-  "44",
-  "46",
-  "54",
-  "60",
-  "63",
-  "90",
-]);
 
 /** Country calling codes of one and two digits; every other one has three. */
 const SHORT_COUNTRY_CODES = new Set([
@@ -125,41 +100,4 @@ export function normalizePhone(input: string): string | null {
     subscriber.length >= 6 &&
     subscriber.length <= 14;
   return valid ? `+${international}` : null;
-}
-
-/** A Swedish subscriber number in the groups it is read out in: `123 45 67`, `12 34 56`. */
-function grouped(digits: string) {
-  const first = digits.length % 2 === 0 ? 2 : 3;
-  const rest = digits.slice(first).match(/\d{2}/g) ?? [];
-  return [digits.slice(0, first), ...rest].join(" ");
-}
-
-function swedishAreaCodeLength(national: string) {
-  if (national.startsWith("7")) {
-    return 2;
-  }
-  if (national.startsWith("8")) {
-    return 1;
-  }
-  return TWO_DIGIT_AREA_CODES.has(national.slice(0, 2)) ? 2 : 3;
-}
-
-/**
- * A stored number (`normalizePhone`'s E.164) as people read it: a Swedish
- * one the Swedish way (`070-123 45 67`, `040-12 34 56`), another country's
- * with its country code apart (`+44 7700900123`). Anything else comes back
- * as it is.
- */
-export function formatPhone(e164: string) {
-  const digits = /^\+(\d+)$/.exec(e164)?.[1];
-  if (digits === undefined) {
-    return e164;
-  }
-  if (digits.startsWith(SWEDEN)) {
-    const national = digits.slice(SWEDEN.length);
-    const area = swedishAreaCodeLength(national);
-    return `0${national.slice(0, area)}-${grouped(national.slice(area))}`;
-  }
-  const code = countryCodeOf(digits);
-  return `+${code} ${digits.slice(code.length)}`;
 }

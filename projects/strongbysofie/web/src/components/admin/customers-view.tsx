@@ -3,7 +3,7 @@ import { buttonVariants } from "@workspace/ui/components/button";
 
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
-import { momentLabel, phoneLabel } from "@/lib/admin-bookings";
+import { momentLabel } from "@/lib/admin-bookings";
 import { localized } from "@/lib/course-format";
 import type { Customer } from "@/lib/customers";
 import { m } from "@/paraglide/messages";
@@ -27,12 +27,7 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
               {m.admin_customers_bookings({ count: customer.bookings.length })}
             </span>
           </span>
-          <span className="mt-1 block text-sm break-words">
-            {m.admin_customers_contact({
-              email: customer.email,
-              phone: phoneLabel(customer.phone),
-            })}
-          </span>
+          <span className="mt-1 block text-sm break-words">{customer.email}</span>
           <span className="block text-sm text-muted-foreground">
             {coursesBooked(customer, props.locale)}
           </span>
@@ -46,9 +41,6 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <a className={TEXT_LINK} href={`mailto:${customer.email}`}>
               {m.admin_customers_email()}
-            </a>
-            <a className={TEXT_LINK} href={`tel:${customer.phone}`}>
-              {m.admin_customers_call()}
             </a>
           </p>
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
@@ -64,7 +56,7 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
 
 /**
  * Everyone who has booked, one row per email address, the latest first:
- * name, email, phone, how many bookings and which courses, and when they
+ * name, email, how many bookings and which courses, and when they
  * last booked. Opening one shows their bookings, each leading to its card
  * on the course's page. No personnummer and no address here.
  *

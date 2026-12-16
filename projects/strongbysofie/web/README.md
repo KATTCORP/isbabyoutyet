@@ -88,6 +88,21 @@ draft or unknown slug is not found; a course that is full (or whose every
 day is) or over says so, with how to reach Sofie, instead of the form. The
 page is `noindex`.
 
+- **Sofie's questions, in her order.** The form asks exactly what her own
+  Google Form asks, labels and help texts in her words (English
+  translated): name ("För- och efternamn"), personnummer, street, postal
+  code and city, email; the days; Instagram username (with her text about
+  the round's group chat: a username given means she adds them), health and
+  injuries (a help text per course kind), and for mammaträning the baby's
+  age at the start; then "Jag är redo ✨" under her statement about
+  listening to your body, and "Jag godkänner" under the course kind's
+  terms. Both boxes must be ticked. No phone number, no experience
+  question, no separate group chat box.
+- **Good to know.** Above a mammaträning form, a short list from her form's
+  description: be there at 9.45 for a round's first session, prams fit in
+  the venue, the babies' age, and when to start after giving birth
+  (`MammaInfo` in
+  [`booking-page-view.tsx`](src/components/booking/booking-page-view.tsx)).
 - **One set of rules.** The form checks itself with the backend's own
   `checkBooking`, then calls `bookings.start`. Every `BookingProblem`,
   whoever found it, is placed by
@@ -95,10 +110,9 @@ page is `noindex`.
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
   `BUSY`). `SESSION_FULL` unticks the day and names it; the live course
   then shows it as full.
-- **Personnummer and phone** are rewritten when the field is left, never
-  while typing, by the backend's own parsers (`normalizePersonalNumber`,
-  `normalizePhone` / `formatPhone`): `ÅÅÅÅMMDD-NNNN` and `070-123 45 67`.
-  Invalid input is left as typed.
+- **The personnummer** is rewritten when the field is left, never while
+  typing, by the backend's own parser (`normalizePersonalNumber`):
+  `ÅÅÅÅMMDD-NNNN`. Invalid input is left as typed.
 - **After booking** the form moves on (replacing itself in the history) to
   the booking's own page, `/booking/$token`
   ([`src/routes/booking/$token.tsx`](src/routes/booking/$token.tsx),
@@ -170,7 +184,10 @@ Six sections, in the header of every admin page:
   or reaches the page. "Skicka test till mig" calls `emailPreview.sendTest`,
   which sends that email to the signed-in admin's own address only, through
   the usual delivery: logged locally, Resend's test inbox on previews.
-- **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): semicolons, a
+- **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name,
+  personnummer, street, postal code, city and email first (Fortnox's
+  customer import), then days, amount, reference, status, dates, receipt
+  number and course. Health and injuries stay on the booking's card. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
