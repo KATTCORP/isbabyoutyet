@@ -5,6 +5,7 @@ import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
 
 import type { AppQueryClient } from "@/lib/query-client";
+import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { NoirLogo } from "@/components/designs/noir/noir-ui";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
@@ -64,6 +65,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootComponent() {
   const { locale } = Route.useRouteContext();
+  useSmoothScrollAfterMount();
 
   return (
     <html lang={locale}>
