@@ -78,6 +78,8 @@ function notesSchema() {
 }
 
 export type ClientSheetProps = {
+  /** The nested dialog's outlet (cancel an order), rendered inside the panel so it stacks on it. */
+  children: ReactNode;
   currency: string;
   detail: ClientDetail;
   now: number;
@@ -102,11 +104,13 @@ export function ClientSheetView(props: ClientSheetProps) {
     .filter((row) => row.session.startsAt >= props.now)
     .toReversed();
   const past = props.detail.history.filter((row) => row.session.startsAt < props.now);
+  const toGo = sessionsToGo({ history: props.detail.history, now: props.now });
 
   return (
     <Sheet {...props.overlay.rootProps}>
       <SheetContent
         className="w-full gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+        closeLabel={m.close()}
         side="right"
       >
         <header className="flex flex-col gap-4 border-b border-border/70 px-6 pt-8 pb-6">
@@ -224,6 +228,30 @@ export function ClientSheetView(props: ClientSheetProps) {
                           })}
                         </span>
                       ) : null}
+                      {(toGo.get(order._id) ?? 0) > 0 ? (
+                        <span className="mt-1 flex items-center gap-2 text-xs">
+                          <span className="text-muted-foreground">
+                            {m.client_order_left({ count: toGo.get(order._id) ?? 0 })}
+                          </span>
+                          <Link
+                            aria-label={m.client_order_cancel_label({
+                              title: localized(order.offeringTitle),
+                            })}
+                            className="font-semibold text-destructive underline-offset-4 outline-none hover:underline focus-visible:underline"
+                            params={{
+                              customerId: customer._id,
+                              orderId: order._id,
+                              studioId: props.studioId,
+                            }}
+                            resetScroll={false}
+                            search={true}
+                            state={{ overlay: true }}
+                            to="/studio/$studioId/clients/$customerId/orders/$orderId/cancel"
+                          >
+                            {m.client_order_cancel()}
+                          </Link>
+                        </span>
+                      ) : null}
                     </span>
                   </li>
                 ))}
@@ -256,12 +284,28 @@ export function ClientSheetView(props: ClientSheetProps) {
             </Section>
           ) : null}
         </div>
+        {props.children}
       </SheetContent>
     </Sheet>
   );
 }
 
 type HistoryRow = ClientDetail["history"][number];
+
+/** Per order, how many of its booked sessions are still to come (what "cancel the rest" takes). */
+function sessionsToGo(opts: {
+  history: Array<HistoryRow>;
+  now: number;
+}): Map<Id<"orders">, number> {
+  const counts = new Map<Id<"orders">, number>();
+  for (const row of opts.history) {
+    const booked = row.booking.status === "confirmed" || row.booking.status === "held";
+    if (booked && row.session.status === "scheduled" && row.session.startsAt > opts.now) {
+      counts.set(row.booking.orderId, (counts.get(row.booking.orderId) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
 
 function HistoryList(props: { now: number; rows: Array<HistoryRow>; studioId: Id<"studios"> }) {
   return (

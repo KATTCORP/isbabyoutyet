@@ -202,12 +202,16 @@ export async function settleOrder(
 /** More bookings or orders than one client could make in years; keeps the read bounded. */
 const MAX_CUSTOMER_ROWS = 5000;
 
-/** Recomputes a customer's booking count, lifetime value and last visit. */
+/**
+ * Recomputes a customer's booking count, lifetime value (paid minus
+ * refunded, in the studio's current currency) and last visit.
+ */
 export async function refreshCustomerTotals(
   db: DatabaseWriter,
   customer: Pick<Doc<"customers">, "_id" | "studioId">,
 ): Promise<void> {
-  const [bookings, orders] = await Promise.all([
+  const [studio, bookings, orders] = await Promise.all([
+    db.get("studios", customer.studioId),
     db
       .query("bookings")
       .withIndex("by_studioId_and_customerId_and_startsAt", (q) =>
@@ -224,8 +228,9 @@ export async function refreshCustomerTotals(
   const bookingCount = bookings.filter((booking) => takesSeat(booking.status)).length;
   const lastVisitAt =
     bookings.findLast((booking) => booking.status === "attended")?.startsAt ?? null;
+  // In the studio's currency: orders paid before a currency change aren't added in.
   const lifetimeValueOre = orders
-    .filter((order) => order.paidAt !== null)
+    .filter((order) => order.paidAt !== null && order.currency === studio?.currency)
     .reduce((sum, order) => sum + order.totalOre - order.refundedOre, 0);
   await db.patch("customers", customer._id, { bookingCount, lastVisitAt, lifetimeValueOre });
 }

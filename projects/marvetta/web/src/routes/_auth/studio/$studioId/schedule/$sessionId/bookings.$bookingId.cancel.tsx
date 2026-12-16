@@ -34,7 +34,6 @@ export const Route = createFileRoute(
         sessionId: opts.params.sessionId,
         studioId,
       }),
-      settings: swr(convexQuery(api.studios.settings), { studioId }),
     }).catch(notFoundIfMissing);
     if (!data.detail.roster.some((entry) => entry.booking._id === opts.params.bookingId)) {
       throw notFound();
@@ -58,8 +57,6 @@ function CancelBookingPage() {
     },
   });
   const [detailThenable] = useQuery(convexQuery(api.schedule.session), handles.detail);
-  const [settingsThenable] = useQuery(convexQuery(api.studios.settings), handles.settings);
-  const currency = use(settingsThenable).studio.currency;
   // The loader checked the booking is on this roster (cancelled ones stay
   // on it), so this is exactly one entry.
   const entries = use(detailThenable).roster.filter(
@@ -69,7 +66,6 @@ function CancelBookingPage() {
 
   return entries.map((entry) => (
     <CancelBookingDialogView
-      currency={currency}
       entry={entry}
       key={entry.booking._id}
       onSubmit={async (refund) => {
@@ -79,7 +75,7 @@ function CancelBookingPage() {
         toast.success(
           result.refundedOre > 0
             ? m.roster_booking_cancelled_refund({
-                amount: formatMoney({ currency, ore: result.refundedOre }),
+                amount: formatMoney({ currency: entry.order.currency, ore: result.refundedOre }),
               })
             : m.roster_booking_cancelled(),
         );

@@ -31,13 +31,14 @@ import { OfferingStatusPill } from "@/components/manage/offerings/offerings-view
 import { KindBadge, kindLabel } from "@/components/manage/ui";
 import { localized } from "@/lib/format";
 import type { OverlayControl } from "@/lib/overlay-nav";
+import type { Side } from "@/lib/studio-languages";
 import { m } from "@/paraglide/messages";
 
 /** The studio facts the editor needs. */
 export type EditorStudio = {
   currency: string;
-  /** The language the coach writes first: its tab comes first. */
-  primary: "en" | "sv";
+  /** The languages the studio writes in, its main one first (its tab comes first). */
+  sides: ReadonlyArray<Side>;
   timeZone: string;
 };
 
@@ -51,7 +52,10 @@ function EditorSheet(props: {
 }) {
   return (
     <Sheet {...props.overlay.rootProps}>
-      <SheetContent className="w-full gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
+      <SheetContent
+        className="w-full gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
+        closeLabel={m.close()}
+      >
         <SheetHeader className="gap-2 border-b border-border/70 px-6 pt-6 pb-5">
           {props.top}
           <SheetTitle className="font-display text-[1.7rem] leading-tight font-semibold tracking-tight">
@@ -102,7 +106,7 @@ export function NewOfferingView(props: {
         defaults={offeringFormDefaults({ kind: props.kind, offering: null })}
         kind={props.kind}
         onSubmit={props.onCreate}
-        primary={props.studio.primary}
+        sides={props.studio.sides}
         submitLabel={m.offering_create_draft()}
       />
     </EditorSheet>
@@ -164,7 +168,7 @@ export function EditOfferingView(props: EditOfferingViewProps) {
         defaults={offeringFormDefaults({ kind: offering.kind, offering })}
         kind={offering.kind}
         onSubmit={props.onSave}
-        primary={props.studio.primary}
+        sides={props.studio.sides}
         submitLabel={m.offering_save()}
       />
       <OfferingSessions

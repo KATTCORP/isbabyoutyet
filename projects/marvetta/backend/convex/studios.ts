@@ -5,7 +5,12 @@
  */
 import { v } from "convex/values";
 import { DEFAULT_CANCELLATION_WINDOW_HOURS, DEFAULT_FEE_BASIS_POINTS } from "../src/studioOptions";
+import { isStudioLanguages } from "../src/i18n";
+import type { SupportedLocale } from "../src/i18n";
 import { isValidTimeZone } from "../src/timeZone";
+import { internal } from "./_generated/api";
+import { internalMutation } from "./_generated/server";
+import { refreshCustomerTotals } from "./bookingCore";
 import { supportedLocaleValidator } from "./i18n";
 import schema from "./schema";
 import {
@@ -54,6 +59,18 @@ function requireTimeZone(timeZone: string): void {
   }
 }
 
+function requireLanguages(opts: {
+  defaultLocale: SupportedLocale;
+  languages: ReadonlyArray<SupportedLocale>;
+}): void {
+  if (!isStudioLanguages(opts)) {
+    throw studioError(
+      "INVALID_INPUT",
+      "Pick one or both languages, with the main language among them.",
+    );
+  }
+}
+
 const studioDocValidator = schema.doc("studios");
 
 /** The signed-in coach's studios, oldest first. */
@@ -87,12 +104,15 @@ export const create = coachMutation({
   args: {
     currency: currencyValidator,
     defaultLocale: supportedLocaleValidator,
+    /** The page's languages: by default just the coach's own. */
+    languages: v.array(supportedLocaleValidator),
     name: v.string(),
     timeZone: v.string(),
   },
   handler: async (ctx, args) => {
     const name = cleanName(args.name);
     requireTimeZone(args.timeZone);
+    requireLanguages(args);
     const now = Date.now();
     const placeholderId = await uniquePlaceholderId(ctx.db, Math.random);
     const empty: LocalizedText = { en: "", sv: "" };
@@ -108,6 +128,7 @@ export const create = coachMutation({
       feeBasisPoints: DEFAULT_FEE_BASIS_POINTS,
       handle: null,
       isDemo: false,
+      languages: args.languages,
       live: false,
       location: null,
       name,
@@ -204,7 +225,10 @@ export const updateSettings = studioMutation({
       accent: accentValidator,
       cancellationWindowHours: v.number(),
       contact: contactValidator,
+      /** Prices aren't converted; past orders keep the currency they were paid in. */
+      currency: currencyValidator,
       defaultLocale: supportedLocaleValidator,
+      languages: v.array(supportedLocaleValidator),
       location: v.union(locationValidator, v.null()),
       name: v.string(),
       tagline: localizedTextValidator,
@@ -215,6 +239,7 @@ export const updateSettings = studioMutation({
   handler: async (ctx, args) => {
     const form = args.settings;
     requireTimeZone(form.timeZone);
+    requireLanguages(form);
     const hours = form.cancellationWindowHours;
     if (!Number.isInteger(hours) || hours < 0 || hours > MAX_CANCELLATION_WINDOW_HOURS) {
       throw studioError(
@@ -228,6 +253,38 @@ export const updateSettings = studioMutation({
       contact: { ...form.contact, instagram },
       name: cleanName(form.name),
     });
+    if (form.currency !== ctx.studio.currency) {
+      // Lifetime values count the studio's currency: recount them in the new one.
+      await ctx.scheduler.runAfter(0, internal.studios.refreshTotalsPage, {
+        cursor: null,
+        studioId: ctx.studio._id,
+      });
+    }
+    return null;
+  },
+  returns: v.null(),
+});
+
+/**
+ * Recounts the clients' totals a page at a time, after a currency change:
+ * a client's lifetime value only adds up orders in the studio's currency.
+ */
+export const refreshTotalsPage = internalMutation({
+  args: { cursor: v.union(v.string(), v.null()), studioId: v.id("studios") },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("customers")
+      .withIndex("by_studioId_and_createdAt", (q) => q.eq("studioId", args.studioId))
+      .paginate({ cursor: args.cursor, numItems: 50 });
+    for (const customer of page.page) {
+      await refreshCustomerTotals(ctx.db, customer);
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.studios.refreshTotalsPage, {
+        cursor: page.continueCursor,
+        studioId: args.studioId,
+      });
+    }
     return null;
   },
   returns: v.null(),

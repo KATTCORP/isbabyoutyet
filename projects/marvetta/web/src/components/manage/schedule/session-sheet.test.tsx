@@ -11,6 +11,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 import {
   CUSTOMERS,
   customerId,
+  fakeId,
   FIXTURE_NOW,
   OFFERINGS,
   rosterEntry,
@@ -39,7 +40,6 @@ function sheetProps(detail: SessionDetail): Props {
   return {
     accent: "rose",
     children: null,
-    currency: "SEK",
     detail,
     location: null,
     now: FIXTURE_NOW,
@@ -132,7 +132,8 @@ test("payment states, and attendance toggling back to booked", async () => {
     session,
     waitlist: [],
   };
-  const base = sheetProps(detail);
+  // Attendance shows once the session has started.
+  const base: Props = { ...sheetProps(detail), now: session.startsAt + 60_000 };
   using _view = await renderWithRouter(<OpenSheet {...base} />);
 
   const sheet = await screen.findByRole("dialog");
@@ -150,4 +151,32 @@ test("payment states, and attendance toggling back to booked", async () => {
     bookingId: detail.roster[0]!.booking._id,
     status: "confirmed",
   });
+});
+
+test("the waiting list reads in queue order, offered places included", async () => {
+  const detail = sessionDetailFixture();
+  const ida = detail.waitlist[0]!;
+  const queue: SessionDetail = {
+    ...detail,
+    waitlist: [
+      {
+        customer: { ...ida.customer, name: "Second in line" },
+        entry: { ...ida.entry, _id: fakeId("entry-second"), position: 2, status: "offered" },
+      },
+      ida,
+      {
+        customer: { ...ida.customer, name: "Already in" },
+        entry: { ...ida.entry, _id: fakeId("entry-promoted"), position: 3, status: "promoted" },
+      },
+    ],
+  };
+  using _view = await renderWithRouter(<OpenSheet {...sheetProps(queue)} />);
+
+  const sheet = await screen.findByRole("dialog");
+  expect(within(sheet).getByText(m.roster_waitlist_title({ count: 2 }))).toBeTruthy();
+  const names = within(sheet)
+    .getAllByRole("button", { name: m.roster_promote() })
+    .map((button) => button.closest("li")?.textContent ?? "");
+  expect(names[0]).toContain("Ida Nilsson");
+  expect(names[1]).toContain("Second in line");
 });

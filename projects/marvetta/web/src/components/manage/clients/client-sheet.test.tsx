@@ -156,7 +156,9 @@ async function renderSheet(overrides: Partial<Omit<ClientSheetProps, "overlay">>
           studioId={STUDIO_ID}
           timeZone={STOCKHOLM}
           {...overrides}
-        />
+        >
+          {null}
+        </ClientSheetView>
       )}
     </OpenOverlay>,
   );
@@ -254,4 +256,33 @@ test("the notes save as written, and too long a note never leaves", async () => 
   await vi.waitFor(() => {
     expect(notes).toHaveProperty("value", "Knee is fine now.");
   });
+});
+
+test("an order with sessions still to come can be cancelled from the panel", async () => {
+  const detail = majaDetail();
+  const women = detail.history.find((row) => row.session._id === SESSIONS.womenThursday._id)!;
+  using _sheet = await renderSheet({
+    detail: {
+      ...detail,
+      orders: [
+        order({
+          _id: women.booking.orderId,
+          offeringId: OFFERINGS.women._id,
+          offeringTitle: OFFERINGS.women.title,
+        }),
+        ...detail.orders,
+      ],
+    },
+  });
+
+  const orders = within(section(m.client_orders_title()));
+  // Only the order with a session ahead: the others' sessions have been.
+  expect(orders.getAllByText(m.client_order_left({ count: 1 }))).toHaveLength(1);
+  expect(
+    orders
+      .getByRole("link", { name: m.client_order_cancel_label({ title: "Women's training" }) })
+      .getAttribute("href"),
+  ).toBe(
+    `/studio/${STUDIO_ID}/clients/${CUSTOMERS.maja._id}/orders/${women.booking.orderId}/cancel`,
+  );
 });

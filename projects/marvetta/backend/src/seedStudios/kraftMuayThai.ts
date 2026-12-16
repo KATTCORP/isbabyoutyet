@@ -295,6 +295,7 @@ export const KRAFT_MUAY_THAI: SeedStudio = {
   feeBasisPoints: 0,
   handle: "kraftmuaythai",
   historyWeeks: 10,
+  languages: ["sv", "en-GB"],
   location: {
     city: "Stockholm",
     directions: {

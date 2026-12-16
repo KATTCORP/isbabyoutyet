@@ -14,6 +14,7 @@ import type { AuthConvexClient } from "@/lib/auth-client";
 import { launchAttributes, launchFromDocument } from "@/lib/launch-state";
 import type { AppQueryClient } from "@/lib/query-client";
 import { siteUrl } from "@/lib/site";
+import { studioColorScheme } from "@/lib/studio-site";
 import { m } from "@/paraglide/messages";
 import { getLocale, locales } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
@@ -104,9 +105,22 @@ function RootComponent() {
   });
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      // A studio page wears the coach's theme, which has its own light or
+      // dark palette: the visitor's OS colour mode doesn't repaint it.
+      forcedTheme={studio ? studioColorScheme(studio.look.theme) : undefined}
+    >
       <TooltipProvider>
-        <html lang={studio?.locale ?? appLocale} {...launchAttributes(launch)}>
+        {/* next-themes sets the class and color-scheme on <html> before React
+            loads, so those attributes legitimately differ from the server's. */}
+        <html
+          lang={studio?.locale ?? appLocale}
+          suppressHydrationWarning
+          {...launchAttributes(launch)}
+        >
           <head>
             <HeadContent />
           </head>

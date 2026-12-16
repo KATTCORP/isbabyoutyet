@@ -8,6 +8,7 @@ import type { LocalizedText, OfferingKind } from "@marvetta/backend/convex/valid
 import type { OfferingLevel } from "@marvetta/backend/src/studioOptions";
 
 import { formatMoney } from "@/lib/format";
+import type { Side } from "@/lib/studio-languages";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 
@@ -55,15 +56,19 @@ export function priceLabel(opts: { currency: string; kind: OfferingKind; priceOr
     : m.offering_price_session({ price });
 }
 
-/** The language a coach hasn't written the title in yet, or null when both are. */
-export function missingLanguage(title: LocalizedText): "en" | "sv" | null {
-  if (title.en.trim() && !title.sv.trim()) {
-    return "sv";
+/**
+ * One of the studio's languages the title isn't written in yet (while
+ * another is), or null: always null for a studio writing in one language.
+ */
+export function missingLanguage(opts: {
+  sides: ReadonlyArray<Side>;
+  title: LocalizedText;
+}): Side | null {
+  const written = opts.sides.filter((side) => opts.title[side].trim());
+  if (written.length === 0) {
+    return null;
   }
-  if (title.sv.trim() && !title.en.trim()) {
-    return "en";
-  }
-  return null;
+  return opts.sides.find((side) => !opts.title[side].trim()) ?? null;
 }
 
 /** Öre as the editor shows it: "200", "199.50". */

@@ -22,15 +22,21 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
-import { CheckCircle2Icon, CircleAlertIcon, Clock3Icon, SparklesIcon } from "lucide-react";
+import {
+  CheckCircle2Icon,
+  CircleAlertIcon,
+  Clock3Icon,
+  HourglassIcon,
+  SparklesIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SiteSubmitButton, useZodForm } from "@/components/Form";
 import { studioMoney } from "@/components/site/site-text";
 import { formatLocalDateIn, formatTimeIn, localizedIn } from "@/lib/format";
 import type { OverlayControl } from "@/lib/overlay-nav";
-import { courseAction, sessionAction } from "@/lib/studio-site";
+import { courseAction, isLateBooking, sessionAction } from "@/lib/studio-site";
 import type { BookAction } from "@/lib/studio-site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -80,6 +86,8 @@ function detailsSchema(locale: Locale) {
  */
 export function BookingDialogView(props: {
   locale: Locale;
+  /** The minute the page loaded: whether booking now is already too late to cancel. */
+  now: number;
   offering: PublicOffering;
   /** Only ever called with a target: the form shows only for one that can be booked or queued. */
   onSubmit: (submitted: { details: BookingDetails; target: BookingTarget }) => Promise<void>;
@@ -95,7 +103,10 @@ export function BookingDialogView(props: {
 
   return (
     <Dialog {...props.overlay.rootProps}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[var(--site-radius)] p-0 sm:max-w-md">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[var(--site-radius)] p-0 sm:max-w-md"
+        closeLabel={m.site_close({}, { locale })}
+      >
         <BookingStepTop
           description={
             <DialogDescription className={SUMMARY_CLASS} render={<div />}>
@@ -159,6 +170,7 @@ export function BookingStepPreview(props: {
       />
       <div className="px-6 pt-5 pb-6">
         <DetailsForm
+          late={false}
           locale={locale}
           offering={props.offering}
           onSubmit={async () => {}}
@@ -254,10 +266,40 @@ function Body(props: DialogProps & { action: BookAction }) {
       </Outcome>
     );
   }
-  return <DetailsForm {...props} target={props.target} waitlist={props.action === "waitlist"} />;
+  const waitlist = props.action === "waitlist";
+  return (
+    <DetailsForm
+      {...props}
+      late={!waitlist && lateBooking({ now: props.now, studio, target: props.target })}
+      target={props.target}
+      waitlist={waitlist}
+    />
+  );
 }
 
+/** Whether the target's first session is already inside the cancellation window. */
+function lateBooking(opts: { now: number; studio: PublicStudio; target: BookingTarget }): boolean {
+  const target = opts.target;
+  const first =
+    target.kind === "session"
+      ? target.session
+      : target.sessions.find((session) => session.availability !== "cancelled");
+  return first
+    ? isLateBooking({
+        firstStartsAt: first.startsAt,
+        now: opts.now,
+        windowHours: opts.studio.cancellationWindowHours,
+      })
+    : false;
+}
+
+/** The theme's shape on the app's inputs: its corner radius, border weight and surface. */
+const SITE_INPUT_CLASS =
+  "h-11 rounded-[var(--site-radius-sm)] border-[length:var(--site-border)] bg-site-surface text-base";
+
 function DetailsForm(props: {
+  /** Booking now lands inside the cancellation window: say so before the button. */
+  late: boolean;
   locale: Locale;
   offering: PublicOffering;
   onSubmit: DialogProps["onSubmit"];
@@ -296,7 +338,7 @@ function DetailsForm(props: {
             <FormItem>
               <FormLabel>{m.site_book_name({}, { locale })}</FormLabel>
               <FormControl>
-                <Input autoComplete="name" className="h-11 text-base" {...field.field} />
+                <Input autoComplete="name" className={SITE_INPUT_CLASS} {...field.field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -311,7 +353,7 @@ function DetailsForm(props: {
               <FormControl>
                 <Input
                   autoComplete="email"
-                  className="h-11 text-base"
+                  className={SITE_INPUT_CLASS}
                   inputMode="email"
                   type="email"
                   {...field.field}
@@ -330,7 +372,7 @@ function DetailsForm(props: {
               <FormControl>
                 <Checkbox
                   checked={field.field.value}
-                  className="mt-0.5"
+                  className="mt-0.5 size-[1.125rem] rounded-[min(var(--site-radius-sm),0.3rem)] border-[length:var(--site-border)] bg-site-surface"
                   onCheckedChange={(checked) => {
                     field.field.onChange(checked);
                   }}
@@ -342,15 +384,35 @@ function DetailsForm(props: {
             </FormItem>
           )}
         />
-        <SubmitButton className="mt-2 h-12 w-full rounded-[var(--site-button-radius)] text-base font-bold">
+        {props.late ? (
+          <p
+            className="flex items-start gap-2 rounded-[var(--site-radius-sm)] border-[length:var(--site-border)] border-site-line bg-site-sunken px-3 py-2.5 text-sm"
+            data-testid="late-booking"
+          >
+            <HourglassIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-site-accent-ink"
+            />
+            <span>
+              <strong className="font-semibold">{m.site_book_late_title({}, { locale })}</strong>{" "}
+              {m.site_book_late_body(
+                { hours: studio.cancellationWindowHours, studio: studio.name },
+                { locale },
+              )}
+            </span>
+          </p>
+        ) : null}
+        <SiteSubmitButton className="mt-2 min-h-12 w-full text-base" tone="accent">
           {props.waitlist
             ? m.site_book_submit_waitlist({}, { locale })
             : m.site_book_submit({ price }, { locale })}
-        </SubmitButton>
+        </SiteSubmitButton>
         <p className="text-center text-xs leading-relaxed text-site-muted">
           {props.waitlist
             ? m.site_book_waitlist_note({ studio: studio.name }, { locale })
-            : m.site_book_pay_note({ hours: studio.cancellationWindowHours }, { locale })}
+            : props.late
+              ? m.site_book_pay_note_late({}, { locale })
+              : m.site_book_pay_note({ hours: studio.cancellationWindowHours }, { locale })}
         </p>
       </div>
     </Form>

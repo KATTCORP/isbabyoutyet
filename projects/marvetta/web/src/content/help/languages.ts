@@ -12,13 +12,14 @@ export const languages: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
-              text: "Marvetta speaks English and Swedish, everywhere: the manage app, your page, the booking step and the booking link. Every text you write has an English and a Swedish side.",
+              text: "Marvetta itself speaks English and Swedish: the manage app, the booking step and the booking link. Your page is in the languages you choose: just yours, or both.",
             },
             {
               items: [
-                "Your main language is the one your page opens in. Set it under Settings → Studio.",
-                "Visitors switch language with the EN / SV switch at the top of your page. Their choice is remembered.",
-                "Each client's language is saved with their booking, for the messages and calendar entries they get.",
+                "Pick your page's languages under Settings → Studio → Languages. A new studio starts with the language you write in.",
+                "With one language, your whole page is in it, buttons and dates included, and there is no language switch.",
+                "With both, your page opens in your main language and visitors switch with the EN / SV buttons at the top. Their choice is remembered.",
+                "Booking links and calendar files follow the client's language when your page has it, and your main language otherwise.",
               ],
               kind: "list",
             },
@@ -30,7 +31,7 @@ export const languages: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
-              text: "Write both sides, or just one. A side you leave empty shows the other language, so a Swedish-only studio still has a complete page in English mode. A small dot in the editor tells you which side is still empty.",
+              text: "With one language, every text has one field. With both, each text has an English and a Swedish side. Write both sides, or just one: a side you leave empty shows the other language. A small dot in the offering editor tells you which side is still empty.",
             },
             {
               kind: "tip",
@@ -44,6 +45,20 @@ export const languages: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
+              text: "Turning a language off hides it from your page and from the editors. Nothing you wrote in it is deleted: turn it back on and it's all there again.",
+            },
+            {
+              kind: "note",
+              text: "A class, course or PT needs its name in one of your page's languages to be published. A name written only in a language you've turned off doesn't count.",
+            },
+          ],
+          heading: "Turning a language off",
+          id: "off",
+        },
+        {
+          blocks: [
+            {
+              kind: "paragraph",
               text: "Your own language in the manage app follows the switch in your account menu. It doesn't change your page.",
             },
           ],
@@ -52,8 +67,8 @@ export const languages: HelpArticle = {
         },
       ],
       summary:
-        "English and Swedish on your page and in the app, and what happens to a side you leave empty.",
-      title: "Languages: English and Swedish",
+        "Your page in one language or both, what visitors see, and what happens when you turn one off.",
+      title: "Languages: one or both",
     },
     sv: {
       sections: [
@@ -61,13 +76,14 @@ export const languages: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
-              text: "Marvetta pratar svenska och engelska överallt: i appen, på din sida, i bokningssteget och i bokningslänken. All text du skriver har en svensk och en engelsk sida.",
+              text: "Marvetta pratar själv svenska och engelska: i appen, i bokningssteget och i bokningslänken. Din sida är på de språk du väljer: bara ditt, eller båda.",
             },
             {
               items: [
-                "Huvudspråket är det som sidan öppnas på. Du ställer in det under Inställningar → Studio.",
-                "Besökare byter språk med SV / EN högst upp på din sida. Valet sparas.",
-                "Varje kunds språk sparas med bokningen, för meddelanden och kalenderposter.",
+                "Välj sidans språk under Inställningar → Studio → Språk. En ny studio börjar med språket du skriver på.",
+                "Med ett språk är hela sidan på det, knappar och datum också, och det finns ingen språkknapp.",
+                "Med båda öppnas sidan på ditt huvudspråk, och besökarna byter med SV / EN högst upp. Valet sparas.",
+                "Bokningslänkar och kalenderfiler följer kundens språk om din sida har det, och annars ditt huvudspråk.",
               ],
               kind: "list",
             },
@@ -79,7 +95,7 @@ export const languages: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
-              text: "Skriv båda sidorna, eller bara en. En sida du lämnar tom visar det andra språket, så en studio som bara skriver svenska har ändå en hel sida på engelska. En liten prick i redigeraren visar vilken sida som är tom.",
+              text: "Med ett språk har varje text ett fält. Med båda har varje text en svensk och en engelsk sida. Skriv båda sidorna, eller bara en: en sida du lämnar tom visar det andra språket. En liten prick i redigeraren för pass visar vilken sida som är tom.",
             },
             {
               kind: "tip",
@@ -93,6 +109,20 @@ export const languages: HelpArticle = {
           blocks: [
             {
               kind: "paragraph",
+              text: "Stänger du av ett språk döljs det på din sida och i redigeringen. Inget du skrivit på det raderas: slå på det igen så finns allt kvar.",
+            },
+            {
+              kind: "note",
+              text: "En klass, kurs eller PT behöver ett namn på ett av sidans språk för att publiceras. Ett namn som bara finns på ett avstängt språk räknas inte.",
+            },
+          ],
+          heading: "Stänga av ett språk",
+          id: "av",
+        },
+        {
+          blocks: [
+            {
+              kind: "paragraph",
               text: "Ditt eget språk i appen följer valet i kontomenyn. Det ändrar inte din sida.",
             },
           ],
@@ -101,8 +131,8 @@ export const languages: HelpArticle = {
         },
       ],
       summary:
-        "Svenska och engelska på din sida och i appen, och vad som händer med en sida du lämnar tom.",
-      title: "Språk: svenska och engelska",
+        "Din sida på ett språk eller båda, vad besökarna ser, och vad som händer när du stänger av ett.",
+      title: "Språk: ett eller båda",
     },
   },
   updated: "2026-12-15",

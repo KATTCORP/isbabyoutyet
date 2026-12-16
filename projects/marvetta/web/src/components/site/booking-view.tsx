@@ -19,7 +19,7 @@ import {
 import type { ReactNode } from "react";
 import { z } from "zod";
 
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SiteSubmitButton, useZodForm } from "@/components/Form";
 import { kindName, studioMoney } from "@/components/site/site-text";
 import { SessionClock } from "@/components/site/site-ui";
 import { bookingEvents, googleCalendarUrl, mapUrl } from "@/lib/booking-calendar";
@@ -34,7 +34,8 @@ function isCancelledBooking(view: BookingView): boolean {
 }
 
 function paymentLine(view: BookingView, locale: Locale): string {
-  const amount = studioMoney({ locale, ore: view.order.totalOre, studio: view.studio });
+  // In the currency it was paid in, even if the studio has changed since.
+  const amount = studioMoney({ locale, ore: view.order.totalOre, studio: view.order });
   if (view.order.paidAt === null) {
     return m.site_booking_pay_on_site({ amount }, { locale });
   }
@@ -239,7 +240,9 @@ export function BookingLinkView(props: {
           {view.order.refundedOre > 0 ? (
             <p className="mt-1 text-sm text-site-muted">
               {m.site_booking_refunded(
-                { amount: studioMoney({ locale, ore: view.order.refundedOre, studio }) },
+                {
+                  amount: studioMoney({ locale, ore: view.order.refundedOre, studio: view.order }),
+                },
                 { locale },
               )}
             </p>
@@ -361,7 +364,10 @@ export function CancelBookingDialogView(props: {
   const seats = view.sessions.filter((session) => session.bookingStatus !== "cancelled").length;
   return (
     <Dialog {...props.overlay.rootProps}>
-      <DialogContent className="gap-5 rounded-[var(--site-radius)] p-6 sm:max-w-md">
+      <DialogContent
+        className="gap-5 rounded-[var(--site-radius)] p-6 sm:max-w-md"
+        closeLabel={m.site_close({}, { locale })}
+      >
         <DialogTitle className="site-display text-2xl">
           {props.problem
             ? m.site_problem_window_title({}, { locale })
@@ -389,7 +395,7 @@ export function CancelBookingDialogView(props: {
               <p>
                 {paidOre > 0
                   ? m.site_cancel_paid(
-                      { amount: studioMoney({ locale, ore: paidOre, studio }) },
+                      { amount: studioMoney({ locale, ore: paidOre, studio: view.order }) },
                       { locale },
                     )
                   : m.site_cancel_unpaid({}, { locale })}
@@ -407,9 +413,9 @@ export function CancelBookingDialogView(props: {
               <button className="site-ghost" onClick={props.overlay.close} type="button">
                 {m.site_cancel_keep({}, { locale })}
               </button>
-              <SubmitButton className="min-h-11 rounded-[var(--site-button-radius)] bg-destructive px-5 font-bold text-white hover:bg-destructive/90">
+              <SiteSubmitButton className="min-h-11" tone="danger">
                 {m.site_cancel_confirm({}, { locale })}
-              </SubmitButton>
+              </SiteSubmitButton>
             </div>
           </Form>
         )}

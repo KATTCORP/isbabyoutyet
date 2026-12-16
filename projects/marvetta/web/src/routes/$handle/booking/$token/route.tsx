@@ -1,3 +1,4 @@
+import { studioLocale } from "@marvetta/backend/src/i18n";
 import { load, swr, useQuery } from "@raf-query/react";
 import { createFileRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
 import { convexQuery } from "@workspace/convex-query";
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/$handle/booking/$token")({
         replace: true,
       });
     }
-    const locale = opts.context.localeChoice() ?? page.studio.defaultLocale;
+    const locale = studioLocale({ studio: page.studio, wanted: opts.context.localeChoice() });
     return {
       booking: handles.booking,
       title: m.site_booking_meta_title({ studio: page.studio.name }, { locale }),

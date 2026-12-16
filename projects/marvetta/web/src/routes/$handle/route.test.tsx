@@ -153,3 +153,27 @@ test("the demo studio says it's a demo", async () => {
   expect(screen.getByText(m.site_banner_demo_title({}, sv))).toBeTruthy();
   expect(screen.getAllByRole("link", { name: m.site_book({}, sv) }).length).toBeGreaterThan(0);
 });
+
+test("an English-only studio stays in English, chrome included, with no language switch", async () => {
+  using _clock = fixedClockResource();
+  // A visitor who picked Swedish elsewhere on the site.
+  using _swedish = localeCookieResource("sv");
+  await using session = visitorSession(hannahWorld());
+  await using _app = await renderApp({ initialEntry: "/c-h4nn4p", session });
+
+  expect(document.documentElement.lang).toBe("en-GB");
+  expect(screen.getAllByText(/£18 per session/).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("group", { name: m.site_language_label({}, en) })).toBeNull();
+  expect(screen.queryByRole("button", { name: m.site_language_sv({}, en) })).toBeNull();
+});
+
+test("a bilingual studio offers the switch, and a studio page is never in OS dark mode", async () => {
+  using _clock = fixedClockResource();
+  using _english = localeCookieResource("en-GB");
+  await using session = visitorSession();
+  await using _app = await renderApp({ initialEntry: "/kraftmuaythai", session });
+
+  expect(screen.getByRole("group", { name: m.site_language_label({}, en) })).toBeTruthy();
+  // Kraft's bold theme paints light whatever the visitor's system prefers.
+  expect(document.documentElement.classList.contains("dark")).toBe(false);
+});

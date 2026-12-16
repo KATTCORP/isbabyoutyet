@@ -22,6 +22,7 @@ function renderOfferings(opts: { rows: Array<OfferingRow>; show: OfferingsShow }
       now={FIXTURE_NOW}
       rows={opts.rows}
       show={opts.show}
+      sides={["sv", "en"]}
       studioId={STUDIO_ID}
       timeZone={STOCKHOLM}
     />,

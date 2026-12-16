@@ -58,8 +58,16 @@ test("booking a class: name and email, then the confirmation on the booking link
 
   const dialog = await fillDetails();
   expect(within(dialog).getByText(/tisdag 15 december · 18:30 · 200 kr/)).toBeTruthy();
+  // Tonight is inside the 24-hour window: said before booking, not after.
+  expect(within(dialog).getByTestId("late-booking").textContent).toContain(
+    m.site_book_late_title({}, sv),
+  );
+  expect(within(dialog).getByText(m.site_book_pay_note_late({}, sv))).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("checkbox"));
-  fireEvent.click(within(dialog).getByRole("button", { name: /^Boka · 200/ }));
+  const submit = within(dialog).getByRole("button", { name: /^Boka · 200/ });
+  // The theme's own button, not the app's.
+  expect(submit.classList.contains("site-button")).toBe(true);
+  fireEvent.click(submit);
 
   await vi.waitFor(() => {
     expect(app.router.state.location.pathname).toBe(`/kraftmuaythai/booking/${TOKEN}`);
@@ -76,12 +84,28 @@ test("booking a class: name and email, then the confirmation on the booking link
     },
   ]);
   expect(await screen.findByText(m.site_booking_new_title({}, sv))).toBeTruthy();
+  // Just booked: the phone's sticky "Book" bar stays away (the header keeps its link).
+  expect(screen.getAllByRole("link", { name: m.site_book_cta({}, sv) })).toHaveLength(1);
   expect(
     screen.getByRole("link", { name: m.site_booking_add_calendar({}, sv) }).getAttribute("href"),
   ).toBe(`/api/bookings/${TOKEN}/calendar`);
   expect(screen.getByRole("link", { name: /Google Kalender/ }).getAttribute("href")).toContain(
     "calendar.google.com",
   );
+});
+
+test("a session a week away can be cancelled later, so no late-booking note", async () => {
+  using _clock = fixedClockResource();
+  await using session = visitorSession();
+  await using _app = await renderApp({
+    initialEntry: bookUrl(OFFERINGS.beginners._id, SESSIONS.beginnersNextWeek._id),
+    session,
+  });
+
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).queryByTestId("late-booking")).toBeNull();
+  expect(within(dialog).getByText(m.site_book_pay_note({ hours: 24 }, sv))).toBeTruthy();
+  expect(within(dialog).getByRole("button", { name: m.site_close({}, sv) })).toBeTruthy();
 });
 
 test("an empty form says what's missing, in the page's language", async () => {
@@ -291,6 +315,20 @@ test("a cancelled booking says so, with what was refunded", async () => {
   expect(screen.getByText(/200 kr återbetalt/)).toBeTruthy();
   expect(screen.queryByRole("link", { name: m.site_booking_cancel_button({}, sv) })).toBeNull();
   expect(screen.queryByRole("link", { name: m.site_booking_add_calendar({}, sv) })).toBeNull();
+});
+
+test("a booking keeps the currency it was paid in after the studio changes its own", async () => {
+  using _clock = fixedClockResource();
+  const world = publicWorld();
+  const view = world.bookings.get(TOKEN)!;
+  world.bookings.set(TOKEN, {
+    ...view,
+    order: { ...view.order, currency: "EUR", paidAt: 1, paymentMethod: "card", totalOre: 1800 },
+  });
+  await using session = visitorSession(world);
+  await using _app = await renderApp({ initialEntry: `/kraftmuaythai/booking/${TOKEN}`, session });
+
+  expect(screen.getByText(/18\s€, betalt med kort/)).toBeTruthy();
 });
 
 test("an unknown booking link is a 404 inside the studio's site", async () => {

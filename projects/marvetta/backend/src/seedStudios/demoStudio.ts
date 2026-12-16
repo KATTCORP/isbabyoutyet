@@ -29,6 +29,7 @@ export const DEMO_STUDIO: SeedStudio = {
   feeBasisPoints: 0,
   handle: DEMO_STUDIO_HANDLE,
   historyWeeks: 0,
+  languages: ["sv", "en-GB"],
   location: {
     city: "Göteborg",
     directions: {

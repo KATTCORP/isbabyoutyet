@@ -23,7 +23,7 @@ import { DEMO_STUDIO, DEMO_STUDIO_HANDLE } from "@marvetta/backend/src/seedStudi
 import type { AccentKey, ThemeKey } from "@marvetta/backend/src/studioOptions";
 import { MINUTE_MS, zonedToUtc } from "@marvetta/backend/src/zonedTime";
 
-import { isConvexId } from "@/lib/ids";
+import { exampleId } from "@/lib/ids";
 
 const STOCKHOLM = "Europe/Stockholm";
 
@@ -33,10 +33,7 @@ export const SHOWCASE_TODAY = "2026-12-15";
 
 /** A made-up document id: the shots never reach the backend. */
 function showcaseId<Table extends TableNames>(value: string): Id<Table> {
-  if (isConvexId<Table>(value)) {
-    return value;
-  }
-  throw new TypeError(value);
+  return exampleId<Table>(value);
 }
 
 /** The showcase Tuesday + `days`, as a local date. */
@@ -80,7 +77,8 @@ const KRAFT_STUDIO_DOC: Doc<"studios"> = {
   feeBasisPoints: 0,
   handle: "kraftmuaythai",
   isDemo: false,
-  live: true,
+  languages: ["sv", "en-GB"],
+  live: false,
   location: kraftLocation,
   name: "Kraft Muay Thai",
   placeholderId: "c-k7m2qp",
@@ -102,6 +100,7 @@ export const KRAFT_STUDIO: PublicStudio = {
   currency: "SEK",
   defaultLocale: "sv",
   handle: "kraftmuaythai",
+  languages: ["sv", "en-GB"],
   location: kraftLocation,
   name: "Kraft Muay Thai",
   placeholderId: "c-k7m2qp",
@@ -397,7 +396,7 @@ export const KRAFT_STATS: FunctionReturnType<typeof api.dashboard.stats> = {
   currency: "SEK",
   fillRate: 0.86,
   newClientsThisMonth: 9,
-  revenue: { lastMonthOre: 2_840_000, thisMonthOre: 3_215_000 },
+  revenue: { lastMonthOre: 2_840_000, otherCurrencies: [], thisMonthOre: 3_215_000 },
   today: kraftWeek.filter((session) => session.days === 0).map(scheduleRowOf),
 };
 
@@ -576,6 +575,7 @@ export const DEMO_PUBLIC_STUDIO: PublicStudio = {
   currency: DEMO_STUDIO.currency,
   defaultLocale: DEMO_STUDIO.defaultLocale,
   handle: DEMO_STUDIO_HANDLE,
+  languages: [...DEMO_STUDIO.languages],
   location: DEMO_STUDIO.location,
   name: DEMO_STUDIO.name,
   placeholderId: "c-n0rrsk",

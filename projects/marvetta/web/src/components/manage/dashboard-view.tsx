@@ -245,10 +245,11 @@ function PausedBanner(props: { onResume: () => void; resuming: boolean }) {
 function StatTile(props: { caption: ReactNode; label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-border/70 bg-card px-3.5 py-3 sm:gap-2 sm:px-5 sm:py-4">
-      <span className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
+      {/* Two lines on a phone rather than "Bookings this …"; the tiles stay one height. */}
+      <span className="line-clamp-2 min-h-[2lh] text-xs leading-snug font-medium text-muted-foreground sm:line-clamp-1 sm:min-h-0 sm:text-sm">
         {props.label}
       </span>
-      <span className="font-display text-[1.5rem] leading-none font-semibold tracking-tight tabular-nums sm:text-[2rem]">
+      <span className="mt-auto font-display text-[1.5rem] leading-none font-semibold tracking-tight tabular-nums sm:text-[2rem]">
         {props.value}
       </span>
       <span className="hidden text-xs text-muted-foreground sm:block">{props.caption}</span>
@@ -299,6 +300,16 @@ function StatsRow(props: { stats: Stats }) {
         <span className="text-xs opacity-80 [&_.text-emerald-700]:text-emerald-300 [&_.text-rose-700]:text-rose-300">
           <RevenueChange stats={stats} />
         </span>
+        {stats.revenue.otherCurrencies.length > 0 ? (
+          // Paid before a currency change: named apart, never added in.
+          <span className="text-xs opacity-80">
+            {m.dashboard_revenue_other({
+              amounts: stats.revenue.otherCurrencies
+                .map((other) => formatMoney({ currency: other.currency, ore: other.thisMonthOre }))
+                .join(", "),
+            })}
+          </span>
+        ) : null}
       </div>
       <StatTile
         caption={m.dashboard_week_caption()}

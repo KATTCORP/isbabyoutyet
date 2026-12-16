@@ -22,7 +22,14 @@ export const ACCENT_KEYS = [
 ] as const;
 export type AccentKey = (typeof ACCENT_KEYS)[number];
 
-export const CURRENCIES = ["SEK", "GBP"] as const;
+/**
+ * What a studio can price in: the Nordics, the euro and the other
+ * currencies a European coach is likely to charge in. Every one has two
+ * minor units (öre, cents, pence, rappen, grosze), which is how prices are
+ * stored. Changing a studio's currency doesn't convert anything: prices
+ * stay the same numbers, and every order keeps the currency it was paid in.
+ */
+export const CURRENCIES = ["SEK", "NOK", "DKK", "EUR", "GBP", "USD", "CHF", "PLN"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const OFFERING_LEVELS = ["allLevels", "beginner", "intermediate", "advanced"] as const;

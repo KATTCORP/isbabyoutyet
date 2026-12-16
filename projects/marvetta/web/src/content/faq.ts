@@ -158,14 +158,14 @@ export const FAQ: Bilingual<ReadonlyArray<FaqGroup>> = {
       items: [
         {
           answer:
-            "English and Swedish, everywhere: your page, the booking step, booking links and the coach's app.",
+            "The coach's app and the booking speak English and Swedish. Your page is in the language you write in, or both if you turn both on.",
           help: "languages",
           id: "which",
           question: "Which languages does Marvetta speak?",
         },
         {
           answer:
-            "No. Write in one language, or both. An empty side shows the other, so your page is always complete.",
+            "No. Your page can be in just one language: then there's one field for everything and no language switch. Turn the second language on under Settings → Studio when you want it.",
           help: "languages",
           id: "one",
           question: "Do I have to write everything twice?",
@@ -316,14 +316,14 @@ export const FAQ: Bilingual<ReadonlyArray<FaqGroup>> = {
       items: [
         {
           answer:
-            "Svenska och engelska överallt: din sida, bokningssteget, bokningslänkarna och coachens app.",
+            "Coachens app och bokningen pratar svenska och engelska. Din sida är på språket du skriver på, eller på båda om du slår på båda.",
           help: "languages",
           id: "vilka",
           question: "Vilka språk pratar Marvetta?",
         },
         {
           answer:
-            "Nej. Skriv på ett språk eller båda. En tom sida visar det andra språket, så din sida är alltid komplett.",
+            "Nej. Din sida kan vara på bara ett språk: då finns ett fält för allt och ingen språkknapp. Slå på det andra språket under Inställningar → Studio när du vill.",
           help: "languages",
           id: "en-gang",
           question: "Måste jag skriva allt två gånger?",

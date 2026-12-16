@@ -63,7 +63,9 @@ import { Route as AuthStudioStudioIdSettingsWebsiteRouteImport } from './routes/
 import { Route as AuthStudioStudioIdOfferingsNewKindRouteImport } from './routes/_auth/studio/$studioId/offerings/new.$kind'
 import { Route as AuthStudioStudioIdScheduleSessionIdIndexRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/index'
 import { Route as AuthStudioStudioIdScheduleSessionIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/cancel'
+import { Route as AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRouteImport } from './routes/_auth/studio/$studioId/clients/$customerId.orders.$orderId.cancel'
 import { Route as AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/bookings.$bookingId.cancel'
+import { Route as AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRouteImport } from './routes/_auth/studio/$studioId/schedule/$sessionId/orders.$orderId.cancel'
 
 const HandleRouteRoute = HandleRouteRouteImport.update({
   id: '/$handle',
@@ -355,10 +357,22 @@ const AuthStudioStudioIdScheduleSessionIdCancelRoute =
     path: '/cancel',
     getParentRoute: () => AuthStudioStudioIdScheduleSessionIdRouteRoute,
   } as any)
+const AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute =
+  AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRouteImport.update({
+    id: '/orders/$orderId/cancel',
+    path: '/orders/$orderId/cancel',
+    getParentRoute: () => AuthStudioStudioIdClientsCustomerIdRoute,
+  } as any)
 const AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute =
   AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport.update({
     id: '/bookings/$bookingId/cancel',
     path: '/bookings/$bookingId/cancel',
+    getParentRoute: () => AuthStudioStudioIdScheduleSessionIdRouteRoute,
+  } as any)
+const AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute =
+  AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRouteImport.update({
+    id: '/orders/$orderId/cancel',
+    path: '/orders/$orderId/cancel',
     getParentRoute: () => AuthStudioStudioIdScheduleSessionIdRouteRoute,
   } as any)
 
@@ -400,7 +414,7 @@ export interface FileRoutesByFullPath {
   '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
   '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
-  '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
+  '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRouteWithChildren
   '/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
   '/studio/$studioId/settings/address': typeof AuthStudioStudioIdSettingsAddressRoute
   '/studio/$studioId/settings/booking': typeof AuthStudioStudioIdSettingsBookingRoute
@@ -414,7 +428,9 @@ export interface FileRoutesByFullPath {
   '/studio/$studioId/offerings/new/$kind': typeof AuthStudioStudioIdOfferingsNewKindRoute
   '/studio/$studioId/schedule/$sessionId/cancel': typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
   '/studio/$studioId/schedule/$sessionId/': typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  '/studio/$studioId/clients/$customerId/orders/$orderId/cancel': typeof AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute
   '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
+  '/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel': typeof AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute
 }
 export interface FileRoutesByTo {
   '/': typeof MarketingIndexRoute
@@ -448,7 +464,7 @@ export interface FileRoutesByTo {
   '/$handle/booking/$token/cancel': typeof HandleBookingTokenCancelRoute
   '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/studio/$studioId/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
-  '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
+  '/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRouteWithChildren
   '/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
   '/studio/$studioId/settings/address': typeof AuthStudioStudioIdSettingsAddressRoute
   '/studio/$studioId/settings/booking': typeof AuthStudioStudioIdSettingsBookingRoute
@@ -461,7 +477,9 @@ export interface FileRoutesByTo {
   '/studio/$studioId/offerings/new/$kind': typeof AuthStudioStudioIdOfferingsNewKindRoute
   '/studio/$studioId/schedule/$sessionId/cancel': typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
   '/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  '/studio/$studioId/clients/$customerId/orders/$orderId/cancel': typeof AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute
   '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
+  '/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel': typeof AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -505,7 +523,7 @@ export interface FileRoutesById {
   '/api/bookings/$token/calendar': typeof ApiBookingsTokenCalendarRoute
   '/_auth/studio/$studioId/schedule/$sessionId': typeof AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren
   '/_auth/studio/$studioId/_overview/welcome': typeof AuthStudioStudioIdOverviewWelcomeRoute
-  '/_auth/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRoute
+  '/_auth/studio/$studioId/clients/$customerId': typeof AuthStudioStudioIdClientsCustomerIdRouteWithChildren
   '/_auth/studio/$studioId/offerings/$offeringId': typeof AuthStudioStudioIdOfferingsOfferingIdRoute
   '/_auth/studio/$studioId/settings/address': typeof AuthStudioStudioIdSettingsAddressRoute
   '/_auth/studio/$studioId/settings/booking': typeof AuthStudioStudioIdSettingsBookingRoute
@@ -519,7 +537,9 @@ export interface FileRoutesById {
   '/_auth/studio/$studioId/offerings/new/$kind': typeof AuthStudioStudioIdOfferingsNewKindRoute
   '/_auth/studio/$studioId/schedule/$sessionId/cancel': typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
   '/_auth/studio/$studioId/schedule/$sessionId/': typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
+  '/_auth/studio/$studioId/clients/$customerId/orders/$orderId/cancel': typeof AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute
   '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
+  '/_auth/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel': typeof AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -575,7 +595,9 @@ export interface FileRouteTypes {
     | '/studio/$studioId/offerings/new/$kind'
     | '/studio/$studioId/schedule/$sessionId/cancel'
     | '/studio/$studioId/schedule/$sessionId/'
+    | '/studio/$studioId/clients/$customerId/orders/$orderId/cancel'
     | '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
+    | '/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -622,7 +644,9 @@ export interface FileRouteTypes {
     | '/studio/$studioId/offerings/new/$kind'
     | '/studio/$studioId/schedule/$sessionId/cancel'
     | '/studio/$studioId/schedule/$sessionId'
+    | '/studio/$studioId/clients/$customerId/orders/$orderId/cancel'
     | '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
+    | '/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel'
   id:
     | '__root__'
     | '/$handle'
@@ -679,7 +703,9 @@ export interface FileRouteTypes {
     | '/_auth/studio/$studioId/offerings/new/$kind'
     | '/_auth/studio/$studioId/schedule/$sessionId/cancel'
     | '/_auth/studio/$studioId/schedule/$sessionId/'
+    | '/_auth/studio/$studioId/clients/$customerId/orders/$orderId/cancel'
     | '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
+    | '/_auth/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1077,11 +1103,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdCancelRouteImport
       parentRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRoute
     }
+    '/_auth/studio/$studioId/clients/$customerId/orders/$orderId/cancel': {
+      id: '/_auth/studio/$studioId/clients/$customerId/orders/$orderId/cancel'
+      path: '/orders/$orderId/cancel'
+      fullPath: '/studio/$studioId/clients/$customerId/orders/$orderId/cancel'
+      preLoaderRoute: typeof AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRouteImport
+      parentRoute: typeof AuthStudioStudioIdClientsCustomerIdRoute
+    }
     '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel': {
       id: '/_auth/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
       path: '/bookings/$bookingId/cancel'
       fullPath: '/studio/$studioId/schedule/$sessionId/bookings/$bookingId/cancel'
       preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRouteImport
+      parentRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRoute
+    }
+    '/_auth/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel': {
+      id: '/_auth/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel'
+      path: '/orders/$orderId/cancel'
+      fullPath: '/studio/$studioId/schedule/$sessionId/orders/$orderId/cancel'
+      preLoaderRoute: typeof AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRouteImport
       parentRoute: typeof AuthStudioStudioIdScheduleSessionIdRouteRoute
     }
   }
@@ -1132,15 +1172,30 @@ const HandleRouteRouteWithChildren = HandleRouteRoute._addFileChildren(
   HandleRouteRouteChildren,
 )
 
+interface AuthStudioStudioIdClientsCustomerIdRouteChildren {
+  AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute: typeof AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute
+}
+
+const AuthStudioStudioIdClientsCustomerIdRouteChildren: AuthStudioStudioIdClientsCustomerIdRouteChildren =
+  {
+    AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute:
+      AuthStudioStudioIdClientsCustomerIdOrdersOrderIdCancelRoute,
+  }
+
+const AuthStudioStudioIdClientsCustomerIdRouteWithChildren =
+  AuthStudioStudioIdClientsCustomerIdRoute._addFileChildren(
+    AuthStudioStudioIdClientsCustomerIdRouteChildren,
+  )
+
 interface AuthStudioStudioIdClientsRouteRouteChildren {
-  AuthStudioStudioIdClientsCustomerIdRoute: typeof AuthStudioStudioIdClientsCustomerIdRoute
+  AuthStudioStudioIdClientsCustomerIdRoute: typeof AuthStudioStudioIdClientsCustomerIdRouteWithChildren
   AuthStudioStudioIdClientsIndexRoute: typeof AuthStudioStudioIdClientsIndexRoute
 }
 
 const AuthStudioStudioIdClientsRouteRouteChildren: AuthStudioStudioIdClientsRouteRouteChildren =
   {
     AuthStudioStudioIdClientsCustomerIdRoute:
-      AuthStudioStudioIdClientsCustomerIdRoute,
+      AuthStudioStudioIdClientsCustomerIdRouteWithChildren,
     AuthStudioStudioIdClientsIndexRoute: AuthStudioStudioIdClientsIndexRoute,
   }
 
@@ -1174,6 +1229,7 @@ interface AuthStudioStudioIdScheduleSessionIdRouteRouteChildren {
   AuthStudioStudioIdScheduleSessionIdCancelRoute: typeof AuthStudioStudioIdScheduleSessionIdCancelRoute
   AuthStudioStudioIdScheduleSessionIdIndexRoute: typeof AuthStudioStudioIdScheduleSessionIdIndexRoute
   AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute: typeof AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute
+  AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute: typeof AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute
 }
 
 const AuthStudioStudioIdScheduleSessionIdRouteRouteChildren: AuthStudioStudioIdScheduleSessionIdRouteRouteChildren =
@@ -1184,6 +1240,8 @@ const AuthStudioStudioIdScheduleSessionIdRouteRouteChildren: AuthStudioStudioIdS
       AuthStudioStudioIdScheduleSessionIdIndexRoute,
     AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute:
       AuthStudioStudioIdScheduleSessionIdBookingsBookingIdCancelRoute,
+    AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute:
+      AuthStudioStudioIdScheduleSessionIdOrdersOrderIdCancelRoute,
   }
 
 const AuthStudioStudioIdScheduleSessionIdRouteRouteWithChildren =

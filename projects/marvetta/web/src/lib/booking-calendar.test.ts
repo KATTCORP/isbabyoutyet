@@ -68,6 +68,19 @@ test("the .ics download: the file for a booking, a 404 for anything else, never 
   expect(missing.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
 });
 
+test("the .ics is in the studio's language when it doesn't write in the client's", async () => {
+  const english = await bookingCalendarResponse({
+    now: FIXTURE_NOW,
+    read: async () => ({
+      ...view,
+      studio: { ...view.studio, defaultLocale: "en-GB", languages: ["en-GB"] },
+    }),
+    token: TOKEN,
+  });
+  // Maja booked in Swedish, but the studio has stopped writing Swedish.
+  expect(await english.text()).toContain("SUMMARY:Women's training · Kraft Muay Thai");
+});
+
 test("the route reads the booking link from Convex at the current minute", async () => {
   using _clock = fixedClockResource();
   const query = vi.spyOn(ConvexHttpClient.prototype, "query").mockResolvedValue(view);

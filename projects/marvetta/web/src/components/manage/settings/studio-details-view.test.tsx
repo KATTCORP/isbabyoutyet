@@ -63,7 +63,9 @@ test("the studio page shows the saved details and saves edits as a whole setting
     accent: "clay",
     cancellationWindowHours: 24,
     contact: { email: null, instagram: "kraft.sthlm", phone: "08-123 45 67" },
+    currency: "SEK",
     defaultLocale: "en-GB",
+    languages: ["en-GB", "sv"],
     location: studio.location,
     name: "Kraft Thaiboxning",
     tagline: { en: "Thai boxing for everyone", sv: "Thaiboxning på Södermalm" },
@@ -139,5 +141,65 @@ test("a studio without a place starts with the toggle off; turning it on asks fo
       street: "Hornsgatan 1",
       venueName: "Studio 3",
     },
+  });
+});
+
+test("a studio in one language edits plain fields; turning a language on adds its side", async () => {
+  const onSave = vi.fn<(settings: SettingsInput) => Promise<void>>().mockResolvedValue(undefined);
+  const settings = settingsFixture();
+  using _view = await renderWithRouter(
+    <StudioDetailsView
+      onSave={onSave}
+      settings={{
+        ...settings,
+        studio: { ...settings.studio, defaultLocale: "sv", languages: ["sv"] },
+      }}
+    />,
+  );
+
+  // One language: the tagline is just "Tagline", no language tags, no main-language pick.
+  expect(screen.getByLabelText<HTMLInputElement>(m.settings_tagline_label()).value).toBe(
+    "Thaiboxning på Södermalm",
+  );
+  expect(screen.queryByLabelText(inLanguage(m.settings_tagline_label(), "en"))).toBeNull();
+  expect(screen.queryByLabelText(m.settings_locale_label())).toBeNull();
+
+  // English on: both sides show, the English text kept from before.
+  fireEvent.click(screen.getByRole("checkbox", { name: m.locale_en_gb() }));
+  expect(
+    screen.getByLabelText<HTMLInputElement>(inLanguage(m.settings_tagline_label(), "en")).value,
+  ).toBe("Thai boxing on Södermalm");
+  expect(screen.getByLabelText(m.settings_locale_label())).toBeTruthy();
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultLocale: "sv", languages: ["en-GB", "sv"] }),
+    );
+  });
+});
+
+test("no language at all can't be saved, and a new currency warns that nothing converts", async () => {
+  const onSave = vi.fn<(settings: SettingsInput) => Promise<void>>().mockResolvedValue(undefined);
+  using _view = await renderWithRouter(
+    <StudioDetailsView onSave={onSave} settings={settingsFixture()} />,
+  );
+
+  fireEvent.click(screen.getByRole("checkbox", { name: m.locale_en_gb() }));
+  fireEvent.click(screen.getByRole("checkbox", { name: m.locale_sv() }));
+  save();
+  expect(await screen.findByText(m.settings_languages_required())).toBeTruthy();
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox", { name: m.locale_sv() }));
+
+  expect(screen.getByText(m.settings_currency_description())).toBeTruthy();
+  fill(m.settings_currency_label(), "EUR");
+  expect(screen.getByRole("status").textContent).toBe(
+    m.settings_currency_warning({ from: "SEK", to: "EUR" }),
+  );
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "EUR", defaultLocale: "sv", languages: ["sv"] }),
+    );
   });
 });

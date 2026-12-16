@@ -55,11 +55,11 @@ test("the shell frames the page with the studio, its sections and its public add
         .getAllByRole("link")
         .map((link) => link.getAttribute("href")),
     ).toEqual([
-      "/studio/kraft",
-      "/studio/kraft/schedule",
-      "/studio/kraft/offerings",
-      "/studio/kraft/clients",
-      "/studio/kraft/settings",
+      `/studio/${KRAFT._id}`,
+      `/studio/${KRAFT._id}/schedule`,
+      `/studio/${KRAFT._id}/offerings`,
+      `/studio/${KRAFT._id}/clients`,
+      `/studio/${KRAFT._id}/settings`,
     ]);
   }
   const publicPage = screen.getByRole("link", { name: /marvetta\.com\/kraftmuaythai/ });
@@ -78,7 +78,7 @@ test("the switcher lists the coach's studios and a way to start another", async 
     within(menu)
       .getByRole("menuitem", { name: /Hannah Price Pilates/ })
       .getAttribute("href"),
-  ).toBe("/studio/pilates");
+  ).toBe(`/studio/${PILATES._id}`);
   expect(
     within(menu).getByRole("menuitem", { name: m.shell_new_studio() }).getAttribute("href"),
   ).toBe("/studio/new");

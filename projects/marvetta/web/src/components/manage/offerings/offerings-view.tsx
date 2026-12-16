@@ -30,6 +30,7 @@ import {
 } from "@/components/manage/offerings/offering-text";
 import { EmptyState, PageHeader } from "@/components/manage/ui";
 import { formatDay, formatTime, localized } from "@/lib/format";
+import type { Side } from "@/lib/studio-languages";
 import { m } from "@/paraglide/messages";
 
 /** @internal exported for tests */
@@ -73,6 +74,8 @@ type OfferingsViewProps = {
   now: number;
   rows: Array<OfferingRow>;
   show: OfferingsShow;
+  /** The studio's languages: a card notes a title missing in one of them. */
+  sides: ReadonlyArray<Side>;
   studioId: Id<"studios">;
   timeZone: string;
 };
@@ -158,6 +161,7 @@ export function OfferingsView(props: OfferingsViewProps) {
                       key={row.offering._id}
                       now={props.now}
                       row={row}
+                      sides={props.sides}
                       studioId={props.studioId}
                       timeZone={props.timeZone}
                     />
@@ -300,11 +304,12 @@ function OfferingCard(props: {
   currency: string;
   now: number;
   row: OfferingRow;
+  sides: ReadonlyArray<Side>;
   studioId: Id<"studios">;
   timeZone: string;
 }) {
   const offering = props.row.offering;
-  const missing = missingLanguage(offering.title);
+  const missing = missingLanguage({ sides: props.sides, title: offering.title });
   const summary = localized(offering.summary);
   return (
     <Link

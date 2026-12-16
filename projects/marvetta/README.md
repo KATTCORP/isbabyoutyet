@@ -96,14 +96,14 @@ table in sync. Every password is `password`.
 
 | Coach | Email | Account | Studio state |
 | --- | --- | --- | --- |
-| Elin Andersson | `elin.andersson@example.com` | Swedish (`sv`), Europe/Stockholm, verified email | **Kraft Muay Thai** at `/kraftmuaythai` (`/elin-muaythai` redirects): a busy Södermalm studio, Swedish first with English throughout, platform fee 0. Five weekly classes from 10 weeks back to 12 ahead, a mums-with-baby course running now and the next one booking, a sold-out intro course with 3 queueing, PT slots, a draft and an archived offering; ~46 clients (some English-speaking, with notes and marketing consent), attended / no-show / client-cancelled bookings, full and partial refunds, a coach's sick day with everyone refunded, this week's women's class full with 3 on the waiting list, card, Swish and pay-at-studio orders |
-| Hannah Price | `hannah.price@example.com` | English (`en-GB`), Europe/London, unverified email (a fresh sign-up) | **Hannah Price Pilates**, London, priced in GBP, still on its placeholder id (no handle claimed): English-only copy (Swedish blank), no testimonials, one weekly class, a course starting in three weeks, a draft, four clients and a handful of bookings. The early state |
+| Elin Andersson | `elin.andersson@example.com` | Swedish (`sv`), Europe/Stockholm, verified email | **Kraft Muay Thai** at `/kraftmuaythai` (`/elin-muaythai` redirects): a busy Södermalm studio in SEK, bilingual (`languages: ["sv", "en-GB"]`, Swedish first, so the page has a language switch), platform fee 0. Five weekly classes from 10 weeks back to 12 ahead, a mums-with-baby course running now and the next one booking, a sold-out intro course with 3 queueing, PT slots, a draft and an archived offering; ~46 clients (some English-speaking, with notes and marketing consent), attended / no-show / client-cancelled bookings, full and partial refunds, a coach's sick day with everyone refunded, this week's women's class full with 3 on the waiting list, card, Swish and pay-at-studio orders |
+| Hannah Price | `hannah.price@example.com` | English (`en-GB`), Europe/London, unverified email (a fresh sign-up) | **Hannah Price Pilates**, London, priced in GBP, still on its placeholder id (no handle claimed): an English-only page (`languages: ["en-GB"]`: single fields in the editors, no language switch, the whole page in English), no testimonials, one weekly class, a course starting in three weeks, a draft, four clients and a handful of bookings. The early state |
 | Åsa Lindqvist-Öberg | `asa.lindqvist-oberg@example.com` | English with a Stockholm time zone, verified email, a long name with Swedish letters | No studio: the onboarding state |
 
 ### The demo studio
 
-**Norrsken Studio** at `/norrsken-studio` is the public demo the marketing
-site links to (`publicStudio.demo`), and its product shots draw its seed
+**Norrsken Studio** at `/norrsken-studio` (SEK, bilingual, Swedish first) is
+the public demo the marketing site links to (`publicStudio.demo`), and its product shots draw its seed
 content (`DEMO_STUDIO`) too. Unlike the test accounts it exists in
 **every** environment, production included: `configureVercel.ts` runs the
 idempotent `seed:seedDemoStudio` on each deploy, which creates it once and
@@ -144,6 +144,14 @@ client data. Add new test accounts to the table above.
   (`COACH_INVITE_CODE`). _Avoid:_ access code, password.
 - **Studio:** the tenant: a coach's business and its branded booking page
   at `marvetta.com/{slug}`. _Avoid:_ shop, profile.
+- **Languages:** the languages a studio writes its page in: one (`["sv"]`,
+  `["en-GB"]`) or both, with the main one (`defaultLocale`) among them. The
+  app and booking always speak both; a single-language studio's page is all
+  in its language, chrome included, with no switch. Text in a language
+  turned off stays stored. _Avoid:_ locale (in UI copy).
+- **Currency:** what a studio prices in (SEK, NOK, DKK, EUR, GBP, USD, CHF,
+  PLN). Changing it converts nothing; every order keeps the currency it was
+  paid in, and revenue is never added across currencies.
 - **Handle:** the name a studio claims (`kraftmuaythai`), 3–30 of
   `[a-z0-9-]`, not starting `c-`, not a reserved word
   (`RESERVED_HANDLES` in [`backend/src/handles.ts`](backend/src/handles.ts),

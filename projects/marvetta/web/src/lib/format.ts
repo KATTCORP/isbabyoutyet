@@ -27,6 +27,13 @@ export function formatMoney(opts: { currency: string; ore: number }): string {
   return formatMoneyIn({ ...opts, locale: getLocale() });
 }
 
+/** A currency by name in the UI's language, with its code: "Swedish krona (SEK)". */
+export function currencyLabel(currency: string): string {
+  // Falls back to the code itself for one it has no name for.
+  const name = String(new Intl.DisplayNames(getLocale(), { type: "currency" }).of(currency));
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} (${currency})`;
+}
+
 /** A share in 0–1 as a whole percentage ("82 %"). */
 export function formatPercent(share: number): string {
   return new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0, style: "percent" }).format(

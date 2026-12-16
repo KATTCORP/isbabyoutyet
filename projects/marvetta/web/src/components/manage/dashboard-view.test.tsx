@@ -4,6 +4,7 @@ import type { Doc } from "@marvetta/backend/convex/_generated/dataModel";
 import { expect, test, vi } from "vitest";
 
 import { DashboardView } from "@/components/manage/dashboard-view";
+import { formatMoney } from "@/lib/format";
 import type { DashboardViewProps } from "@/components/manage/dashboard-view";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
@@ -15,6 +16,7 @@ import {
   groupRows,
   rowOf,
   SESSIONS,
+  STUDIO_ID,
   settingsFixture,
   statsFixture,
   studioDoc,
@@ -72,7 +74,7 @@ test("a busy day: greeting, summary, today's sessions, numbers and the week ahea
   expect(queues.getByText("Women's training")).toBeTruthy();
   expect(queues.getByText(m.session_full())).toBeTruthy();
   expect(queues.getByRole("link").getAttribute("href")).toBe(
-    `/studio/kraft-studio/schedule/${SESSIONS.womenThursday._id}?view=week&week=2026-12-14`,
+    `/studio/${STUDIO_ID}/schedule/${SESSIONS.womenThursday._id}?view=week&week=2026-12-14`,
   );
 
   const clients = section(m.dashboard_new_clients());
@@ -121,7 +123,7 @@ test("a young studio: no handle yet, nothing today, first month and no history",
       currency: "GBP",
       fillRate: null,
       newClientsThisMonth: 0,
-      revenue: { lastMonthOre: 0, thisMonthOre: 1800 },
+      revenue: { lastMonthOre: 0, otherCurrencies: [], thisMonthOre: 1800 },
       today: [],
     }),
     upcoming: [],
@@ -146,7 +148,7 @@ test("a young studio: no handle yet, nothing today, first month and no history",
     name: m.dashboard_claim_cta({ handle: "kraft-muay-thai" }),
   });
   expect(claim.getAttribute("href")).toBe(
-    "/studio/kraft-studio/settings/address?handle=kraft-muay-thai",
+    `/studio/${STUDIO_ID}/settings/address?handle=kraft-muay-thai`,
   );
   expect(screen.getByText("marvetta.com/c-k7m2qp")).toBeTruthy();
 });
@@ -156,7 +158,10 @@ test("a free day points at the days ahead, and a queue with room asks for a prom
   const view = props({
     now: fixtureAt({ days: 0, time: "13:00" }),
     settings: settingsFixture({ studio: studioDoc({ handle: null }), suggestedHandle: null }),
-    stats: statsFixture({ revenue: { lastMonthOre: 100_000, thisMonthOre: 150_000 }, today: [] }),
+    stats: statsFixture({
+      revenue: { lastMonthOre: 100_000, otherCurrencies: [], thisMonthOre: 150_000 },
+      today: [],
+    }),
     upcoming: groupRows({ from: 0, rows: [rowOf(freed)], to: Number.MAX_SAFE_INTEGER }),
   });
   using _view = await renderWithRouter(<DashboardView {...view} />);
@@ -175,7 +180,9 @@ test("a free day points at the days ahead, and a queue with room asks for a prom
 
 test("growth from a tiny month shows last month's amount, not a silly percentage", async () => {
   const view = props({
-    stats: statsFixture({ revenue: { lastMonthOre: 1800, thisMonthOre: 16_800 } }),
+    stats: statsFixture({
+      revenue: { lastMonthOre: 1800, otherCurrencies: [], thisMonthOre: 16_800 },
+    }),
   });
   using _view = await renderWithRouter(<DashboardView {...view} />);
 
@@ -188,4 +195,27 @@ test("one session today reads in the singular", async () => {
   using _view = await renderWithRouter(<DashboardView {...view} />);
 
   expect(screen.getByText(m.dashboard_today_one({ booked: 11 }))).toBeTruthy();
+});
+
+test("revenue in a previous currency is named apart, never added in", async () => {
+  const view = props({
+    stats: statsFixture({
+      currency: "EUR",
+      revenue: {
+        lastMonthOre: 0,
+        otherCurrencies: [{ currency: "SEK", lastMonthOre: 900_000, thisMonthOre: 120_000 }],
+        thisMonthOre: 45_000,
+      },
+    }),
+  });
+  using _view = await renderWithRouter(<DashboardView {...view} />);
+
+  expect(screen.getByText(formatMoney({ currency: "EUR", ore: 45_000 }))).toBeTruthy();
+  expect(
+    screen.getByText(
+      m
+        .dashboard_revenue_other({ amounts: formatMoney({ currency: "SEK", ore: 120_000 }) })
+        .replaceAll(/\s/g, " "),
+    ),
+  ).toBeTruthy();
 });

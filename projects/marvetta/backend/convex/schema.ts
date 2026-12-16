@@ -68,6 +68,12 @@ export default defineSchema({
     createdAt: v.number(),
     currency: currencyValidator,
     defaultLocale: supportedLocaleValidator,
+    /**
+     * The languages the coach writes the page in (one or both), with
+     * `defaultLocale` among them. Text in a language turned off stays stored,
+     * hidden, so turning it back on restores it.
+     */
+    languages: v.array(supportedLocaleValidator),
     /** Platform fee in basis points (100 = 1 %); 0 for the first coach. */
     feeBasisPoints: v.number(),
     /** The claimed name (`marvetta.com/{handle}`), or null until claimed. */

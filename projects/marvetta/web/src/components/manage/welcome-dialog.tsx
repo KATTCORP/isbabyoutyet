@@ -35,7 +35,11 @@ export function WelcomeDialogView(props: {
 }) {
   return (
     <Dialog {...props.overlay.rootProps}>
-      <DialogContent className="gap-6 p-6 sm:max-w-lg" data-accent={props.settings.studio.accent}>
+      <DialogContent
+        className="gap-6 p-6 sm:max-w-lg"
+        closeLabel={m.close()}
+        data-accent={props.settings.studio.accent}
+      >
         <DialogHeader className="gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-studio-soft text-studio-ink">
             <PartyPopperIcon className="size-5" />

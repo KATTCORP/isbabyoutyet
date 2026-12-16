@@ -14,6 +14,7 @@ import type { Doc, Id, TableNames } from "@marvetta/backend/convex/_generated/da
 import { makeResource } from "@marvetta/backend/convex/test.resource";
 import { MINUTE_MS, zonedToUtc } from "@marvetta/backend/src/zonedTime";
 
+import { exampleId } from "@/lib/ids";
 import type { FakeConvexSession } from "@/test/fakeConvexSession";
 
 /** Tuesday 15 December 2026, 10:00 in Stockholm. */
@@ -29,10 +30,9 @@ export function fixedClockResource(at: number = FIXTURE_NOW) {
   });
 }
 
-/** A made-up document id; the fake backend never checks its shape. */
+/** A made-up document id in Convex's shape (routes 404 anything else); see `exampleId`. */
 export function fakeId<Table extends TableNames>(value: string): Id<Table> {
-  // SAFETY: ids are opaque strings to the app; the fake backend keys rows by them.
-  return value as Id<Table>;
+  return exampleId<Table>(value);
 }
 
 export const STUDIO_ID = fakeId<"studios">("kraft-studio");
@@ -56,6 +56,7 @@ export function studioDoc(overrides: Partial<Doc<"studios">> = {}): Doc<"studios
     feeBasisPoints: 0,
     handle: "kraftmuaythai",
     isDemo: false,
+    languages: ["sv", "en-GB"],
     live: false,
     location: {
       city: "Stockholm",
@@ -450,7 +451,7 @@ export function statsFixture(overrides: Partial<DashboardStats> = {}): Dashboard
     currency: "SEK",
     fillRate: 0.81,
     newClientsThisMonth: 4,
-    revenue: { lastMonthOre: 4_120_000, thisMonthOre: 3_480_000 },
+    revenue: { lastMonthOre: 4_120_000, otherCurrencies: [], thisMonthOre: 3_480_000 },
     today: [rowOf(SESSIONS.ptToday), rowOf(SESSIONS.beginnersToday)],
     ...overrides,
   };
@@ -502,6 +503,7 @@ export function rosterEntry(opts: {
     },
     order: {
       _id: orderId(key),
+      currency: "SEK",
       paidAt: Date.UTC(2026, 11, 1),
       paymentMethod: "card",
       refundedOre: 0,
