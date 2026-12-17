@@ -4,37 +4,45 @@ import { isJsonObjectValue } from "@workspace/runtime/json";
 import { CONVEX_TOKEN_RESPONSE_KEY } from "../src/convexToken";
 
 /**
- * The Convex Better Auth plugin mints a JWT on `/sign-in/*` and `/sign-up/*`
- * and stores it in an httpOnly `…convex_jwt` cookie for SSR. JWTs are
- * base64url segments joined by dots, so a single match on the joined
- * `Set-Cookie` header is unambiguous regardless of cookie prefix or how the
- * runtime combines multiple `Set-Cookie` values.
+ * The `Cookie` header a browser would send back after a response with these
+ * `Set-Cookie` headers: each cookie's `name=value`, without its attributes.
+ * Cookies the response expires (an empty value) are left out.
  */
-export function readConvexJwtFromSetCookie(headers: Headers | undefined) {
-  const setCookie = headers?.get("set-cookie") ?? "";
-  const match = /convex_jwt=([\w.-]+)/.exec(setCookie);
-  return match?.[1] ?? null;
+export function cookieHeaderFromSetCookie(headers: Headers | undefined) {
+  const cookies = (headers?.getSetCookie() ?? [])
+    .map((setCookie) => setCookie.split(";", 1)[0]?.trim() ?? "")
+    .filter((pair) => pair.includes("=") && !pair.endsWith("="));
+  return cookies.length > 0 ? cookies.join("; ") : null;
 }
 
 /**
- * Better Auth plugin: after email sign-in / sign-up, copy the JWT the Convex
- * plugin just set as a cookie into the JSON body as `convexToken`.
+ * Better Auth plugin: after email sign-in / sign-up, put a Convex JWT for the
+ * new session in the JSON body as `convexToken`.
  *
  * Without this the browser needs two more sequential round trips before it can
  * authenticate Convex (`/get-session` so the provider notices the session, then
- * `/convex/token` to mint a second JWT). Must be listed AFTER `convex()` in
- * `plugins` — plugin after-hooks run in plugin order and this one reads the
- * `Set-Cookie` header the Convex hook appended.
+ * `/convex/token` to mint the JWT). The Convex plugin no longer signs a JWT on
+ * sign-in itself (a later plugin's hook could still cancel the new session), so
+ * this asks its `/convex/token` endpoint with the session cookie the response
+ * sets. Must be listed AFTER every other plugin: after-hooks run in plugin
+ * order, and by then the session is final.
  */
-export function convexTokenInAuthResponse() {
+export function convexTokenInAuthResponse(opts: {
+  /** `auth.api.getConvexToken` with these headers: the token, or `null` without a session. */
+  mintToken: (headers: Headers) => Promise<string | null>;
+}) {
   return {
     hooks: {
       after: [
         {
           handler: createAuthMiddleware(async (ctx) => {
-            const token = readConvexJwtFromSetCookie(ctx.context.responseHeaders);
             const returned = ctx.context.returned;
-            if (token === null || !isJsonObjectValue(returned)) {
+            const cookie = cookieHeaderFromSetCookie(ctx.context.responseHeaders);
+            if (cookie === null || !isJsonObjectValue(returned)) {
+              return;
+            }
+            const token = await opts.mintToken(new Headers({ cookie })).catch(() => null);
+            if (token === null) {
               return;
             }
             return ctx.json({ ...returned, [CONVEX_TOKEN_RESPONSE_KEY]: token });

@@ -79,7 +79,7 @@ function authUserIdFromReturned<TReturned>(returned: TReturned) {
 }
 
 export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
-  return betterAuth({
+  const auth = betterAuth({
     // A fresh preview serves functions before configureVercel.ts sets its
     // branch URL. The Convex site URL is a safe bootstrap origin;
     // subsequent requests use the synced web preview URL.
@@ -122,8 +122,11 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
     plugins: [
       // The Convex plugin is required for Convex compatibility
       convex({ authConfig }),
-      // Order matters: reads the `convex_jwt` cookie the plugin above sets.
-      convexTokenInAuthResponse(),
+      // Order matters: last, so the session it signs a JWT for is final.
+      convexTokenInAuthResponse({
+        mintToken: async (headers): Promise<string | null> =>
+          (await auth.api.getConvexToken({ headers })).token,
+      }),
     ],
     // Convex better-auth already exposes a rateLimit table; enable it on
     // preview too (Better Auth defaults to production-only). Its built-ins cap
@@ -149,4 +152,5 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
       },
     },
   });
+  return auth;
 };

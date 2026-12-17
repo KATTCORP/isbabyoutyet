@@ -1,26 +1,26 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { createAuth } from "./auth";
-import { readConvexJwtFromSetCookie } from "./authConvexToken";
+import { cookieHeaderFromSetCookie } from "./authConvexToken";
 import { parseConvexTokenFromAuthResponse } from "../src/convexToken";
 import schema from "./schema";
 import { TEST_PASSWORD, modules, registerComponents, signUpTestUser } from "./test.setup";
 
 const COMPACT_JWT = /^[\w-]+\.[\w-]+\.[\w-]+$/;
 
-test("readConvexJwtFromSetCookie finds the JWT regardless of cookie prefix or header joining", () => {
+test("cookieHeaderFromSetCookie echoes each cookie's name=value and skips expired ones", () => {
   const headers = new Headers();
   headers.append(
     "set-cookie",
     "__Secure-better-auth.session_token=abc.def; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax",
   );
-  headers.append(
-    "set-cookie",
-    "__Secure-better-auth.convex_jwt=eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiIxIn0.c2ln; Max-Age=900; Path=/; HttpOnly; Secure; SameSite=Lax",
+  headers.append("set-cookie", "__Secure-better-auth.convex_jwt=; Max-Age=0; Path=/");
+  headers.append("set-cookie", "theme=dark");
+  expect(cookieHeaderFromSetCookie(headers)).toBe(
+    "__Secure-better-auth.session_token=abc.def; theme=dark",
   );
-  expect(readConvexJwtFromSetCookie(headers)).toBe("eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiIxIn0.c2ln");
-  expect(readConvexJwtFromSetCookie(new Headers())).toBeNull();
-  expect(readConvexJwtFromSetCookie(undefined)).toBeNull();
+  expect(cookieHeaderFromSetCookie(new Headers())).toBeNull();
+  expect(cookieHeaderFromSetCookie(undefined)).toBeNull();
 });
 
 test("parseConvexTokenFromAuthResponse only accepts a string token", () => {

@@ -561,7 +561,9 @@ describe("the booking link", () => {
     });
     const consentAt = (await t.run(async (ctx) => await ctx.db.query("customers").first()))!
       .marketingConsentAt;
-    expect(consentAt).toBe(clock.now);
+    // At or just after the frozen clock: convex-test runs each transaction at
+    // least 1 ms after the last.
+    expect(consentAt).toBeCloseTo(clock.now, -3);
     await t.mutation(api.booking.bookSession, {
       customer: bookingCustomer({ email: "sara@example.com", marketingConsent: false }),
       sessionId: studio.classSessions[2]!._id,

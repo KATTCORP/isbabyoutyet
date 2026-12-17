@@ -33,8 +33,8 @@ test("Better Auth requests go to the Convex deployment's site, as the app's host
   const init = server.fetchMock.mock.calls[0]?.[1];
   const headers = new Headers(init?.headers);
   expect(headers.get("cookie")).toBe("better-auth.session_token=abc");
-  expect(headers.get("x-forwarded-host")).toBe("example.test");
-  expect(headers.get("x-forwarded-proto")).toBe("https");
+  expect(headers.get("x-better-auth-forwarded-host")).toBe("example.test");
+  expect(headers.get("x-better-auth-forwarded-proto")).toBe("https");
 });
 
 test("a sign-in is forwarded with its body, and redirects are left to the browser", async () => {

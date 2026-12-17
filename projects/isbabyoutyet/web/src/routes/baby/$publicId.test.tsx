@@ -72,6 +72,10 @@ test("shares a baby's page until its data changes or its day ends, and nothing w
 function useFakeTimersResource(now: Date) {
   vi.useFakeTimers({ now });
   return makeResource({}, () => {
+    // Run the frames the unmount asked for: Base UI shares one animation-frame
+    // scheduler across tests, and a frame requested under fake timers that never
+    // runs would leave it waiting, so later dialogs never open.
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 }
