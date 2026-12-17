@@ -129,7 +129,11 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
     <>
       <h2 className={`${HEADING} mt-10 text-[1.75rem]`}>{m.book_done_next()}</h2>
       <ul className="mt-3 grid gap-3">
-        <li>{m.book_done_email({ email: booking.participant.email })}</li>
+        <li data-confirmation-emailed={booking.confirmationEmailed}>
+          {booking.confirmationEmailed
+            ? m.book_done_email({ email: booking.participant.email })
+            : m.book_done_email_pending({ email: booking.participant.email })}
+        </li>
         <li>
           {booking.payment === null
             ? m.book_done_invoice()

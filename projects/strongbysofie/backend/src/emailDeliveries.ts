@@ -12,18 +12,26 @@ export const BOOKING_EMAIL_KINDS = ["confirmation", "notification", "receipt"] a
 export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
 
 /**
+ * - `sending`: written down, its first attempt not yet made.
+ * - `retrying`: an attempt failed for a reason that may pass (Resend busy
+ *   or down, our API key or domain); the next is scheduled
+ *   ({@link afterFailure}).
  * - `logged`: a local backend printed it; nothing was sent.
- * - `rejected`: Resend refused it when it was sent (only admin
- *   notifications and receipts are kept like this: a refused confirmation
- *   undoes its booking).
+ * - `rejected`: Resend refused it for good (the address, or a bug of ours),
+ *   so it isn't tried again. A confirmation whose address `bookings.start`
+ *   found refused undoes its booking instead.
+ * - `gave_up`: every one of its {@link EMAIL_MAX_ATTEMPTS} attempts failed.
  * - `accepted`: Resend took it; nothing heard since (previews and
  *   deployments without a webhook stay here).
  * - The rest are Resend's webhook events: `sent`, `delivery_delayed`,
  *   `delivered`, `bounced`, `complained`, `failed`, `suppressed`.
  */
 export const EMAIL_DELIVERY_STATUSES = [
+  "sending",
+  "retrying",
   "logged",
   "rejected",
+  "gave_up",
   "accepted",
   "sent",
   "delivery_delayed",
@@ -41,6 +49,7 @@ export const EMAIL_PROBLEM_STATUSES = [
   "bounced",
   "complained",
   "failed",
+  "gave_up",
   "rejected",
   "suppressed",
 ] as const satisfies ReadonlyArray<EmailDeliveryStatus>;
@@ -81,8 +90,11 @@ const RANK = {
   delivered: 3,
   delivery_delayed: 2,
   failed: 4,
+  gave_up: 0,
   logged: 0,
   rejected: 0,
+  retrying: 0,
+  sending: 0,
   sent: 1,
   suppressed: 4,
 } as const satisfies Record<EmailDeliveryStatus, number>;
@@ -98,6 +110,74 @@ export type DeliveryState = {
 export function supersedes(next: DeliveryState, current: DeliveryState) {
   const rank = RANK[next.status] - RANK[current.status];
   return rank > 0 || (rank === 0 && next.statusAt > current.statusAt);
+}
+
+/** The statuses of an email still being tried: the ones an attempt may move along. */
+export function isPendingDelivery(status: EmailDeliveryStatus) {
+  return status === "sending" || status === "retrying";
+}
+
+/** How many times an email is tried before it is given up on: about a day of trying. */
+export const EMAIL_MAX_ATTEMPTS = 8;
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
+/**
+ * The wait after each failed attempt (the first entry after the first
+ * attempt) while Resend is busy, down or unreachable: about 22 hours in all.
+ */
+export const RETRY_DELAYS_MS = [
+  30 * SECOND,
+  2 * MINUTE,
+  10 * MINUTE,
+  HOUR,
+  3 * HOUR,
+  6 * HOUR,
+  12 * HOUR,
+] as const;
+
+/**
+ * The same after a failure of our setup (API key, domain): slower, because
+ * someone has to fix it first, but still about a day, so the email goes once
+ * they have.
+ */
+export const CONFIG_RETRY_DELAYS_MS = [
+  10 * MINUTE,
+  30 * MINUTE,
+  HOUR,
+  2 * HOUR,
+  4 * HOUR,
+  8 * HOUR,
+  8 * HOUR,
+] as const;
+
+/** Why an attempt failed (`SendFailureKind` in `convex/emailSender.ts`). */
+export type FailureKind = "config" | "payload" | "recipient" | "transient";
+
+/** What becomes of an email after a failed attempt. */
+export type AfterFailure =
+  | { readonly retryInMs: number; readonly status: "retrying" }
+  | { readonly status: "gave_up" }
+  | { readonly status: "rejected" };
+
+/**
+ * What becomes of an email whose attempt number `attempts` failed: tried
+ * again after the next wait of its schedule, given up on after
+ * {@link EMAIL_MAX_ATTEMPTS}, or refused for good when trying again
+ * can't help (the address, or a bug of ours).
+ */
+export function afterFailure(opts: { attempts: number; kind: FailureKind }): AfterFailure {
+  if (opts.kind === "recipient" || opts.kind === "payload") {
+    return { status: "rejected" };
+  }
+  const delays = opts.kind === "config" ? CONFIG_RETRY_DELAYS_MS : RETRY_DELAYS_MS;
+  const delay = delays[opts.attempts - 1];
+  if (opts.attempts >= EMAIL_MAX_ATTEMPTS || delay === undefined) {
+    return { status: "gave_up" };
+  }
+  return { retryInMs: delay, status: "retrying" };
 }
 
 /** The most characters of Resend's explanation kept with a delivery. */

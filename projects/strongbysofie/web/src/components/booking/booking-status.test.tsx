@@ -13,6 +13,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 function booking(overrides: Partial<BookingView>): BookingView {
   return {
     amountSek: 1650,
+    confirmationEmailed: true,
     course: {
       id: "course-mamma",
       kind: "mammatraning",
@@ -65,6 +66,23 @@ test("a booking's page says what was booked, what it costs and that the invoice 
     expect(text).toContain(expected);
   }
   expect(screen.getByRole("link", { name: m.book_done_home() }).getAttribute("href")).toBe("/");
+});
+
+test("while the confirmation is still being tried, the page says it comes shortly and to keep the link", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView booking={booking({ confirmationEmailed: false })} locale="sv" />,
+  );
+
+  expect(page().dataset["bookingStatus"]).toBe("booked");
+  const text = page().textContent ?? "";
+  expect(text).toContain(m.book_done_title());
+  expect(text).toContain("Bekräftelsen kommer strax till anna@example.com");
+  expect(text).not.toContain(m.book_done_email({ email: "anna@example.com" }));
+  expect(
+    document
+      .querySelector("[data-confirmation-emailed]")
+      ?.getAttribute("data-confirmation-emailed"),
+  ).toBe("false");
 });
 
 test("a booking's page has the site's header, leading back to the home page and its courses", async () => {

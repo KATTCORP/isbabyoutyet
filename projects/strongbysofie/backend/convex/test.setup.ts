@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
+import { register as registerResend } from "@convex-dev/resend/test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { createAuth } from "./auth";
 import type schema from "./schema";
@@ -56,6 +57,8 @@ type ComponentSchema = Parameters<TestConvex["registerComponent"]>[1];
 export function registerComponents(t: TestConvex) {
   // SAFETY: Test fixture is a subset of the production type.
   t.registerComponent("betterAuth", betterAuthSchema as ComponentSchema, betterAuthModules);
+  // The Resend component (`resendComponent.ts`) and the components it uses.
+  registerResend(t, "resend");
 }
 
 /**

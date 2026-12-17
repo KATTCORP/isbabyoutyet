@@ -686,8 +686,6 @@ describe("what bookings.start says no to", () => {
     ["BUSY", m.book_problem_busy],
     ["COURSE_NOT_OPEN", m.book_problem_course_not_open],
     ["COURSE_NOT_FOUND", m.book_problem_course_not_open],
-    // Resend refused the confirmation, so the booking was undone: try again or write to Sofie.
-    ["CONFIRMATION_NOT_SENT", () => m.book_problem_confirmation_not_sent({ email: CONTACT_EMAIL })],
   ];
 
   test.each(wholeBookingProblems)("%s shows above the button", async (problem, message) => {

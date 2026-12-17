@@ -31,20 +31,17 @@ import type { StoredReceipt } from "../src/receipts";
 import type { StoredSeller } from "../src/seller";
 import { stockholmDate } from "../src/timeZone";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
-import { adminNotificationEmails } from "./admins";
-import { sendConfirmation } from "./bookingEmail";
-import type { SentConfirmation } from "./bookingEmail";
-import { EmailRefusedError } from "./emailSender";
+import { attemptDelivery } from "./bookingEmail";
+import { attemptsOf, bookingEmailStatuses, insertDelivery, queueDelivery } from "./emailDeliveries";
 import {
   bookingEmailKindValidator,
   bookingEmailStatusValidator,
-  bookingEmailStatuses,
   emailDeliveryProblemStatusValidator,
-} from "./emailDeliveries";
+} from "./emailDeliveryValidators";
 import {
   bookingDetailsValidator,
   bookingStatusValidator,
@@ -215,56 +212,31 @@ const startArgsValidator = {
 } satisfies PropertyValidators;
 
 /**
- * How long a booking may wait for its confirmation to be accepted before
- * `dropUnconfirmed` removes it: only reached when `start` died between
- * saving the booking and hearing from Resend.
+ * How long a booking may wait for `start` to record its confirmation's first
+ * attempt before `dropUnconfirmed` removes it: only reached when `start`
+ * died between saving the booking and hearing from Resend.
  */
 export const CONFIRMATION_DEADLINE_MS = 10 * 60_000;
 
 /**
- * How sending the confirmation went, instead of throwing: sent, or why
- * not, and whether it was the participant's address Resend wouldn't take
- * (`undeliverable`) rather than a failure of ours.
- */
-type ConfirmationOutcome =
-  | SentConfirmation
-  | { readonly error: string; readonly undeliverable: boolean };
-
-async function confirmationOutcome(
-  ctx: ActionCtx,
-  bookingId: Id<"bookings">,
-): Promise<ConfirmationOutcome> {
-  try {
-    return await sendConfirmation(ctx, bookingId);
-  } catch (error) {
-    return {
-      error: error instanceof Error ? error.message : String(error),
-      undeliverable: error instanceof EmailRefusedError && error.recipientRefused,
-    };
-  }
-}
-
-/**
- * Books a place, and answers only once the participant's confirmation is
- * on its way. An action, because it waits for Resend:
+ * Books a place, and answers once its confirmation has had a first try. An
+ * action, because it waits for Resend:
  *
  * 1. `insertBooking` checks the request against the course (`checkBooking`),
  *    the rate limits and the places left on each chosen session day, and
- *    saves the booking as `booked` (the personnummer sealed), all in one
- *    transaction, so two people can't take the last place. Its places are
- *    held from here on.
- * 2. The confirmation is sent (`sendConfirmation`) and this waits for
- *    Resend to accept it (a local backend logs it). Resend's id is kept
- *    (`confirmationAccepted`), and the admins' notifications are scheduled.
- * 3. If it can't be sent, the booking is removed again (`dropUnconfirmed`),
- *    which frees its places. When Resend wouldn't take the participant's
- *    address, that is a typo, not an incident: it is logged as a warning
- *    (`booking.confirmation_undeliverable`) and answered as
- *    `EMAIL_UNDELIVERABLE`, which the form shows on the email field.
- *    Anything else is ours to fix: it is logged (`booking.confirmation_failed`),
- *    `reportUnsentConfirmation` is scheduled to fail with Resend's reason
- *    (so it reaches Sentry), and it is answered as `CONFIRMATION_NOT_SENT`:
- *    the form says to try again or write to Sofie.
+ *    saves the booking as `booked` (the personnummer sealed) with its
+ *    confirmation written down, all in one transaction, so two people
+ *    can't take the last place. Its places are held from here on.
+ * 2. The confirmation's first attempt is made here (`attemptDelivery`), so
+ *    an address Resend won't take is caught while the person is still on
+ *    the form: the booking is removed again (`dropUnconfirmed`), logged as
+ *    a warning (`booking.confirmation_undeliverable`, not an incident) and
+ *    answered as `EMAIL_UNDELIVERABLE`, which the form shows on the email
+ *    field.
+ * 3. Anything else stands: accepted, or a failure that is retried in the
+ *    background or reported (`emailDeliveries.recordAttempt`, which also
+ *    queues the admins' notifications). The person sees their booking; its
+ *    page says the confirmation comes shortly until it has gone.
  *
  * Nothing is paid here: the invoice comes from Sofie. Answers
  * `BookingStartResult`: the confirmation the browser shows
@@ -281,56 +253,28 @@ export const start = action({
     if (inserted.outcome === "rejected") {
       return inserted;
     }
-    const bookingId = inserted.bookingId;
-    const reference = inserted.booking.reference;
-    const confirmation = await confirmationOutcome(ctx, bookingId);
-    if ("error" in confirmation) {
-      const reason = confirmation.error;
-      if (confirmation.undeliverable) {
-        console.warn("booking.confirmation_undeliverable", { reason, reference });
-      } else {
-        console.error("booking.confirmation_failed", { reason, reference });
-        await ctx.scheduler.runAfter(0, internal.bookings.reportUnsentConfirmation, {
-          reason,
-          reference,
-        });
-      }
+    const { bookingId, confirmationId } = inserted;
+    const outcome = await attemptDelivery(ctx, confirmationId);
+    if (outcome?.result === "failed" && outcome.failure === "recipient") {
+      console.warn("booking.confirmation_undeliverable", {
+        reason: outcome.reason,
+        reference: inserted.booking.reference,
+      });
       await ctx.runMutation(internal.bookings.dropUnconfirmed, { bookingId });
-      return rejected({
-        fullSessionIds: [],
-        problems: [confirmation.undeliverable ? "EMAIL_UNDELIVERABLE" : "CONFIRMATION_NOT_SENT"],
+      return rejected({ fullSessionIds: [], problems: ["EMAIL_UNDELIVERABLE"] });
+    }
+    if (outcome !== null) {
+      await ctx.runMutation(internal.emailDeliveries.recordAttempt, {
+        deliveryId: confirmationId,
+        outcome,
       });
     }
-    await ctx.runMutation(internal.bookings.confirmationAccepted, {
-      bookingId,
-      resendId: confirmation.sent.resendId,
-      status: confirmation.sent.via === "log" ? "logged" : "accepted",
-      to: confirmation.to,
-    });
     return { booking: inserted.booking, outcome: "booked" };
   },
   returns: v.union(
     v.object({ booking: bookingConfirmationValidator, outcome: v.literal("booked") }),
     bookingRejectedValidator,
   ),
-});
-
-/**
- * Scheduled by `start` when a confirmation couldn't be sent for a reason of
- * ours (the domain not verified, a rate limit or quota, Resend down, no
- * `RESEND_API_KEY`, a booking link that can't be made). It only fails, with
- * the booking's reference and the reason in its message: Convex reports a
- * failed function to Sentry, so the incident arrives there saying why,
- * while the person who booked gets `CONFIRMATION_NOT_SENT` as an answer.
- * The reason never holds an address (`EmailRefusedError` cuts them out),
- * a token or a personnummer.
- */
-export const reportUnsentConfirmation = internalMutation({
-  args: { reason: v.string(), reference: v.string() },
-  handler: async (_ctx, args) => {
-    throw new Error(`Confirmation not sent for booking ${args.reference}: ${args.reason}`);
-  },
-  returns: v.null(),
 });
 
 /**
@@ -387,6 +331,11 @@ export const insertBooking = internalMutation({
       status: "booked",
       updatedAt: now,
     });
+    const confirmationId = await insertDelivery(ctx, {
+      bookingId,
+      kind: "confirmation",
+      to: accepted.participant.email,
+    });
     await ctx.scheduler.runAfter(CONFIRMATION_DEADLINE_MS, internal.bookings.dropUnconfirmed, {
       bookingId,
     });
@@ -410,12 +359,13 @@ export const insertBooking = internalMutation({
       sessionsPerWeek: accepted.sessionsPerWeek,
       status: "booked",
     };
-    return { booking: confirmation, bookingId, outcome: "booked" as const };
+    return { booking: confirmation, bookingId, confirmationId, outcome: "booked" as const };
   },
   returns: v.union(
     v.object({
       booking: bookingConfirmationValidator,
       bookingId: v.id("bookings"),
+      confirmationId: v.id("emailDeliveries"),
       outcome: v.literal("booked"),
     }),
     bookingRejectedValidator,
@@ -423,53 +373,15 @@ export const insertBooking = internalMutation({
 });
 
 /**
- * Step 2 of `start`: the confirmation was accepted (or logged). Marks it
- * sent, records its delivery and schedules the admins' notifications.
- */
-export const confirmationAccepted = internalMutation({
-  args: {
-    bookingId: v.id("bookings"),
-    resendId: v.union(v.string(), v.null()),
-    status: v.union(v.literal("accepted"), v.literal("logged")),
-    to: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const booking = await ctx.db.get("bookings", args.bookingId);
-    if (!booking) {
-      return null;
-    }
-    const now = Date.now();
-    await ctx.db.patch("bookings", booking._id, {
-      emails: { ...booking.emails, confirmationSentAt: booking.emails.confirmationSentAt ?? now },
-    });
-    await ctx.db.insert("emailDeliveries", {
-      bookingId: booking._id,
-      dismissedAt: null,
-      kind: "confirmation",
-      problem: null,
-      resendId: args.resendId,
-      status: args.status,
-      statusAt: now,
-      to: args.to,
-    });
-    await ctx.scheduler.runAfter(0, internal.bookingEmail.sendAdminNotifications, {
-      bookingId: booking._id,
-    });
-    return null;
-  },
-  returns: v.null(),
-});
-
-/**
- * Removes a booking whose confirmation was never accepted: `start` calls it
- * when the send failed, and `insertBooking` schedules it as a safety net for
- * a `start` that died midway. The participant was never told about such a
- * booking, so it is deleted (freeing its places and dropping their details)
- * rather than kept. Does nothing to a booking whose confirmation went out,
- * or that an admin already handled. Logged as a warning
- * (`booking.unconfirmed_dropped`): what made it necessary is reported where
- * it happened (a failed `start`, or `reportUnsentConfirmation`), and a
- * mistyped address isn't an error at all.
+ * Removes a booking whose confirmation never had a recorded attempt:
+ * `start` calls it when Resend won't take the address, and `insertBooking`
+ * schedules it as a safety net for a `start` that died midway. The
+ * participant was shown no booking, so it is deleted (freeing its places
+ * and dropping their details) rather than kept. Does nothing to a booking
+ * whose confirmation went out or is being retried, or that an admin
+ * already handled. Logged as a warning (`booking.unconfirmed_dropped`): a
+ * mistyped address isn't an error, and a `start` that died is reported as
+ * itself.
  */
 export const dropUnconfirmed = internalMutation({
   args: { bookingId: v.id("bookings") },
@@ -482,6 +394,10 @@ export const dropUnconfirmed = internalMutation({
       .query("emailDeliveries")
       .withIndex("by_bookingId_and_kind", (q) => q.eq("bookingId", booking._id))
       .take(20);
+    const confirmation = deliveries.find((delivery) => delivery.kind === "confirmation");
+    if (confirmation && attemptsOf(confirmation) > 0) {
+      return null;
+    }
     for (const delivery of deliveries) {
       await ctx.db.delete("emailDeliveries", delivery._id);
     }
@@ -503,6 +419,7 @@ export const paymentInstructionsValidator = v.object({
 
 /** `BookingView` (`src/bookings.ts`): what `byToken` answers. */
 const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "status").extend({
+  confirmationEmailed: v.boolean(),
   paidOn: v.union(v.string(), v.null()),
   payment: v.union(paymentInstructionsValidator, v.null()),
   receiptNumber: v.union(v.string(), v.null()),
@@ -543,6 +460,7 @@ export const byToken = query({
         : null;
     return {
       amountSek: booking.amountSek,
+      confirmationEmailed: booking.emails.confirmationSentAt !== null,
       course: {
         id: course._id,
         kind: course.kind,
@@ -857,6 +775,8 @@ const MAX_LISTED_EMAIL_PROBLEMS = 50;
 
 /** An email of a booking that didn't reach its reader, as the admin's overview lists it. */
 const emailProblemValidator = v.object({
+  /** Attempts made: "gav upp efter 8 försök". */
+  attempts: v.number(),
   bookingId: v.id("bookings"),
   course: v.object({ deleted: v.boolean(), id: v.id("courses"), title: localizedValidator }),
   id: v.id("emailDeliveries"),
@@ -872,7 +792,7 @@ const emailProblemValidator = v.object({
 
 /**
  * Admins: the bookings' emails that didn't arrive (bounced, marked as spam,
- * failed, suppressed, or refused when sent) and that nobody has marked as
+ * failed, suppressed, refused when sent, or given up on after every retry) and that nobody has marked as
  * handled, newest first: Sofie should reach those people another way.
  * `null` for anyone else.
  */
@@ -903,6 +823,7 @@ export const emailProblems = query({
           return [];
         }
         const problem: Infer<typeof emailProblemValidator> = {
+          attempts: attemptsOf(delivery),
           bookingId: booking._id,
           course: { deleted: course.deletedAt !== null, id: course._id, title: course.title },
           id: delivery._id,
@@ -1041,8 +962,10 @@ export const markPaid = mutation({
       seller,
     });
     await ctx.db.patch("bookings", booking._id, { receipt, status: "paid", updatedAt: now });
-    await ctx.scheduler.runAfter(0, internal.bookingEmail.sendReceiptEmail, {
+    await queueDelivery(ctx, {
       bookingId: booking._id,
+      kind: "receipt",
+      to: booking.participant.email,
     });
     return { alreadyPaid: false, receiptNumber: receipt.number };
   },
@@ -1082,9 +1005,8 @@ export const cancel = mutation({
 const emailParticipantValidator = v.object({ email: v.string(), name: v.string() });
 
 /**
- * What the confirmation and the admins' notification are written from, and
- * whether the admins were already notified. `null` for a booking that
- * doesn't exist.
+ * What the confirmation and the admins' notification are written from.
+ * `null` for a booking that doesn't exist.
  */
 export const bookingEmailContext = internalQuery({
   args: { bookingId: v.id("bookings") },
@@ -1094,12 +1016,6 @@ export const bookingEmailContext = internalQuery({
     if (!booking || !course) {
       return null;
     }
-    const notification = await ctx.db
-      .query("emailDeliveries")
-      .withIndex("by_bookingId_and_kind", (q) =>
-        q.eq("bookingId", booking._id).eq("kind", "notification"),
-      )
-      .first();
     return {
       accessTokenEncrypted: booking.accessTokenEncrypted,
       booking: {
@@ -1123,8 +1039,6 @@ export const bookingEmailContext = internalQuery({
         venue: course.venue,
         weeks: course.weeks,
       },
-      notified: notification !== null,
-      notifyEmails: await adminNotificationEmails(ctx),
       payment: await getSellerPayment(ctx),
     };
   },
@@ -1149,8 +1063,6 @@ export const bookingEmailContext = internalQuery({
         venue: courseVenueValidator,
         weeks: v.number(),
       }),
-      notified: v.boolean(),
-      notifyEmails: v.array(v.string()),
       payment: v.union(sellerPaymentValidator, v.null()),
     }),
     v.null(),
@@ -1180,13 +1092,13 @@ async function bookedCalendar(ctx: Pick<QueryCtx, "db">, booking: Doc<"bookings"
 /**
  * What the receipt email is written from: the receipt as stored, its
  * seller's organisation number still sealed (the action opens it). `null`
- * for a booking with no receipt, or whose receipt was already emailed.
+ * for a booking with no receipt.
  */
 export const receiptEmailContext = internalQuery({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
     const booking = await ctx.db.get("bookings", args.bookingId);
-    if (!booking || booking.receipt === null || booking.emails.receiptSentAt !== null) {
+    if (!booking || booking.receipt === null) {
       return null;
     }
     return {
@@ -1213,28 +1125,4 @@ export const receiptEmailContext = internalQuery({
     }),
     v.null(),
   ),
-});
-
-/** One of a booking's emails went out. */
-export const markEmailed = internalMutation({
-  args: {
-    bookingId: v.id("bookings"),
-    email: v.union(v.literal("confirmation"), v.literal("receipt")),
-  },
-  handler: async (ctx, args) => {
-    const booking = await ctx.db.get("bookings", args.bookingId);
-    if (!booking) {
-      return null;
-    }
-    const emails = booking.emails;
-    const now = Date.now();
-    await ctx.db.patch("bookings", booking._id, {
-      emails:
-        args.email === "confirmation"
-          ? { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now }
-          : { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
-    });
-    return null;
-  },
-  returns: v.null(),
 });

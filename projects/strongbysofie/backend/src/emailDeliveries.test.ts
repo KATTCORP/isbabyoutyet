@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { isEmailProblem, supersedes, webhookBody } from "./emailDeliveries";
+import {
+  CONFIG_RETRY_DELAYS_MS,
+  EMAIL_DELIVERY_STATUSES,
+  EMAIL_MAX_ATTEMPTS,
+  RETRY_DELAYS_MS,
+  afterFailure,
+  isEmailProblem,
+  isPendingDelivery,
+  supersedes,
+  webhookBody,
+} from "./emailDeliveries";
 import type { DeliveryState } from "./emailDeliveries";
 
 test("a webhook body gives the email's id, status, time and Resend's reason, and nothing else", () => {
@@ -82,4 +92,44 @@ test("bounces, complaints, failures, suppressions and refusals are problems", ()
   expect(isEmailProblem("rejected")).toBe(true);
   expect(isEmailProblem("delivered")).toBe(false);
   expect(isEmailProblem("delivery_delayed")).toBe(false);
+});
+
+test("a failure that may pass is retried on its schedule, about a day in all, then given up", () => {
+  const schedule = RETRY_DELAYS_MS.map((_, index) =>
+    afterFailure({ attempts: index + 1, kind: "transient" }),
+  );
+  expect(schedule.map((next) => (next.status === "retrying" ? next.retryInMs : null))).toEqual([
+    ...RETRY_DELAYS_MS,
+  ]);
+  expect(afterFailure({ attempts: EMAIL_MAX_ATTEMPTS, kind: "transient" })).toEqual({
+    status: "gave_up",
+  });
+  const day = 24 * 60 * 60_000;
+  for (const delays of [RETRY_DELAYS_MS, CONFIG_RETRY_DELAYS_MS]) {
+    const total = delays.reduce((sum, delay) => sum + delay, 0);
+    expect(total).toBeGreaterThan(day * 0.9);
+    expect(total).toBeLessThanOrEqual(day);
+    expect(delays).toHaveLength(EMAIL_MAX_ATTEMPTS - 1);
+  }
+});
+
+test("our setup is retried slowly; an address or a bug of ours not at all", () => {
+  expect(afterFailure({ attempts: 1, kind: "config" })).toEqual({
+    retryInMs: CONFIG_RETRY_DELAYS_MS[0],
+    status: "retrying",
+  });
+  expect(afterFailure({ attempts: EMAIL_MAX_ATTEMPTS, kind: "config" })).toEqual({
+    status: "gave_up",
+  });
+  expect(afterFailure({ attempts: 1, kind: "recipient" })).toEqual({ status: "rejected" });
+  expect(afterFailure({ attempts: 1, kind: "payload" })).toEqual({ status: "rejected" });
+});
+
+test("only an email still being tried is pending, and giving up is a problem", () => {
+  expect(EMAIL_DELIVERY_STATUSES.filter((status) => isPendingDelivery(status))).toEqual([
+    "sending",
+    "retrying",
+  ]);
+  expect(isEmailProblem("gave_up")).toBe(true);
+  expect(isEmailProblem("retrying")).toBe(false);
 });

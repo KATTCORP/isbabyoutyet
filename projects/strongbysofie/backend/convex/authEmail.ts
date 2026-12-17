@@ -5,11 +5,13 @@ import {
   defaultEmailLog,
   resolveEmailIdentity,
   resolveEmailSender,
+  type EmailMessage,
   type EmailSender,
   type EmailSenderEnv,
   type SentEmail,
 } from "./emailSender";
 import { env } from "./_generated/server";
+import type { EmailTracker } from "./resendComponent";
 import type { SupportedLocale } from "../src/i18n";
 
 export type EmailDeliveryDeps = {
@@ -23,9 +25,13 @@ export type EmailDeliveryDeps = {
 /** A message, who it goes to, and how it is delivered. */
 export type EmailDelivery = {
   readonly deps: EmailDeliveryDeps;
+  /** Resend's idempotency key (`EmailMessage.idempotencyKey`); `null` for none. */
+  readonly idempotencyKey: string | null;
   /** Renders the message for where it is sent from: the site's address and the subject's prefix. */
   readonly render: (envelope: EmailEnvelope) => Promise<RenderedEmail>;
   readonly to: string;
+  /** Records a send through Resend in the Resend component (`componentTracker`); `null` doesn't. */
+  readonly track: EmailTracker | null;
 };
 
 /**
@@ -42,13 +48,18 @@ export async function deliverEmail(delivery: EmailDelivery): Promise<SentEmail> 
     siteUrl: emailSiteUrl(),
     subjectPrefix: identity.subjectPrefix,
   });
-  return await sender.send({
+  const message: EmailMessage = {
     from: { address: identity.address, name: identity.name },
     html: rendered.html,
+    idempotencyKey: delivery.idempotencyKey,
     subject: rendered.subject,
     text: rendered.text,
     to: delivery.to,
-  });
+  };
+  if (delivery.track === null || sender.kind === "log") {
+    return await sender.send(message);
+  }
+  return await delivery.track(message, async () => await sender.send(message));
 }
 
 /** The site the emails link to and take their logo and fonts from: the deployment's `SITE_URL`. */
@@ -69,9 +80,11 @@ export async function sendPasswordResetEmail(opts: {
 }) {
   await deliverEmail({
     deps: opts.deps ?? defaultEmailDeliveryDeps(),
+    idempotencyKey: null,
     render: async (envelope) =>
       await renderPasswordResetEmail({ ...envelope, locale: opts.locale, resetUrl: opts.resetUrl }),
     to: opts.recipient,
+    track: null,
   });
 }
 

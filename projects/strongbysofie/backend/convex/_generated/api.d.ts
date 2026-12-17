@@ -25,6 +25,7 @@ import type * as courses from "../courses.js";
 import type * as crons from "../crons.js";
 import type * as demoReset from "../demoReset.js";
 import type * as emailDeliveries from "../emailDeliveries.js";
+import type * as emailDeliveryValidators from "../emailDeliveryValidators.js";
 import type * as emailPreview from "../emailPreview.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
@@ -35,6 +36,7 @@ import type * as mcpValidators from "../mcpValidators.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
+import type * as resendComponent from "../resendComponent.js";
 import type * as resendWebhook from "../resendWebhook.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
@@ -63,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   demoReset: typeof demoReset;
   emailDeliveries: typeof emailDeliveries;
+  emailDeliveryValidators: typeof emailDeliveryValidators;
   emailPreview: typeof emailPreview;
   emailSender: typeof emailSender;
   http: typeof http;
@@ -73,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
+  resendComponent: typeof resendComponent;
   resendWebhook: typeof resendWebhook;
   seed: typeof seed;
   settings: typeof settings;
@@ -106,4 +110,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
 };

@@ -97,9 +97,13 @@ type DemoDelivery = {
 async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
   const trouble = delivery.trouble;
   await ctx.db.insert("emailDeliveries", {
+    attempts: trouble?.attempts ?? 1,
     bookingId: delivery.bookingId,
     dismissedAt: null,
+    emailId: null,
     kind: delivery.kind,
+    // Never tried again: a seeded email is never sent.
+    nextAttemptAt: null,
     problem: trouble?.problem ?? null,
     // Made up: no webhook will ever name them.
     resendId: null,
@@ -133,7 +137,12 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     courseId: course._id,
     createdAt,
     details: demo.details,
-    emails: { confirmationSentAt: createdAt, receiptSentAt: null },
+    emails: {
+      // One still being retried hasn't gone out: its page says it comes shortly.
+      confirmationSentAt:
+        DEMO_CONFIRMATION_TROUBLE.get(index)?.status === "retrying" ? null : createdAt,
+      receiptSentAt: null,
+    },
     locale: demo.locale,
     participant: {
       address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },

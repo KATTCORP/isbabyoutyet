@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
+    "@convex-dev/resend": "catalog:",
     "@effect/platform-node": "catalog:",
     "@strongbysofie/email": "workspace:*",
     "@workspace/cdn-purge": "workspace:*",
@@ -44,6 +45,7 @@
     "@workspace/runtime": "workspace:*",
     "better-auth": "catalog:",
     "convex": "catalog:",
+    "convex-helpers": "catalog:",
     "effect": "catalog:",
     "zod": "catalog:"
   },

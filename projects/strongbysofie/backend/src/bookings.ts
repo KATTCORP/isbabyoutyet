@@ -172,6 +172,11 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
  * address.
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
+  /**
+   * Whether the confirmation email has gone out (Resend accepted it).
+   * `false` while it is still being tried: the page says it comes shortly.
+   */
+  readonly confirmationEmailed: boolean;
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   readonly paidOn: string | null;
   /**

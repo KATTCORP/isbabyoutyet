@@ -25,6 +25,13 @@ export type EmailAddress = {
 export type EmailMessage = {
   readonly from: EmailAddress;
   readonly html: string;
+  /**
+   * Resend's `Idempotency-Key` (`<bookingId>:<kind>`, …): Resend answers a
+   * repeated send with the same key (within 24 hours) as it did the first
+   * time instead of sending again, so a retry after a timeout never sends
+   * twice. `null` sends without one.
+   */
+  readonly idempotencyKey: string | null;
   readonly subject: string;
   readonly text: string;
   readonly to: string;
@@ -37,13 +44,18 @@ export type EmailMessage = {
  * had none).
  */
 export type SentEmail = {
+  /** The Resend component's id of it (`resendComponent.ts`); `null` when it wasn't tracked there. */
+  readonly emailId: string | null;
   readonly resendId: string | null;
   readonly via: "log" | "resend";
 };
 
 export type EmailSender = {
   readonly kind: "log" | "resend";
-  /** Resolves once the message is logged, or accepted by Resend; rejects when Resend refuses it. */
+  /**
+   * Resolves once the message is logged, or accepted by Resend. Rejects when
+   * it wasn't: {@link sendFailure} says why and whether to try again.
+   */
   send(message: EmailMessage): Promise<SentEmail>;
 };
 
@@ -71,7 +83,7 @@ export function createLogEmailSender(
     kind: "log",
     async send(message) {
       log("email.skipped_local_delivery", message);
-      return { resendId: null, via: "log" };
+      return { emailId: null, resendId: null, via: "log" };
     },
   };
 }
@@ -80,29 +92,62 @@ function formatResendFrom(from: EmailAddress) {
   return `${from.name} <${from.address}>`;
 }
 
+/**
+ * How long a send waits for Resend before giving up on it. `bookings.start`
+ * waits for the first one while the person looks at the form; a timed-out
+ * send is tried again later with the same idempotency key.
+ */
+export const RESEND_TIMEOUT_MS = 15_000;
+
+/** Resend couldn't be reached, or didn't answer in time: worth trying again. */
+export class EmailUnreachableError extends Error {
+  constructor(cause: unknown) {
+    const why = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+    super(`Resend couldn't be reached (${why.replaceAll(ADDRESS_IN_TEXT, "<address>")})`);
+    this.name = "EmailUnreachableError";
+  }
+}
+
+/** No `RESEND_API_KEY` on a deployment that sends: ours to fix, then it goes. */
+export class EmailNotConfiguredError extends Error {
+  constructor() {
+    super("Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).");
+    this.name = "EmailNotConfiguredError";
+  }
+}
+
 export function createResendEmailSender(opts: ResendEmailSenderOptions): EmailSender {
   return {
     kind: "resend",
     async send(message) {
-      const response = await opts.fetchImpl(RESEND_EMAILS_URL, {
-        body: JSON.stringify({
-          from: formatResendFrom(message.from),
-          html: message.html,
-          subject: message.subject,
-          text: message.text,
-          to: [message.to],
-        }),
-        headers: {
-          Authorization: `Bearer ${opts.apiKey}`,
-          "Content-Type": "application/json",
-        },
-        method: "POST",
+      const headers = new Headers({
+        Authorization: `Bearer ${opts.apiKey}`,
+        "Content-Type": "application/json",
       });
+      if (message.idempotencyKey !== null) {
+        headers.set("Idempotency-Key", message.idempotencyKey);
+      }
+      const response = await opts
+        .fetchImpl(RESEND_EMAILS_URL, {
+          body: JSON.stringify({
+            from: formatResendFrom(message.from),
+            html: message.html,
+            subject: message.subject,
+            text: message.text,
+            to: [message.to],
+          }),
+          headers,
+          method: "POST",
+          signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+        })
+        .catch((error: Error) => {
+          throw new EmailUnreachableError(error);
+        });
 
       if (!response.ok) {
         throw await resendRefusal(response);
       }
-      return { resendId: await resendIdFrom(response), via: "resend" };
+      return { emailId: null, resendId: await resendIdFrom(response), via: "resend" };
     },
   };
 }
@@ -190,6 +235,55 @@ async function resendRefusal(response: Response) {
   });
 }
 
+/**
+ * Why a send didn't go, and so what happens next (backend README, Emails):
+ *
+ * - `recipient`: Resend won't take the address (a typo). Not retried, and
+ *   not an incident: `bookings.start` asks for the address again.
+ * - `transient`: a rate limit (429), Resend down (5xx), a timeout or the
+ *   network. Retried with backoff.
+ * - `config`: ours to fix outside the code: a bad API key (401), the domain
+ *   not verified (403), no `RESEND_API_KEY`. Retried slowly, so the email
+ *   goes once it is fixed, and reported to Sentry at once.
+ * - `payload`: anything else Resend refused (another 4xx), or an email we
+ *   couldn't even write. A bug of ours: not retried, reported to Sentry.
+ */
+export type SendFailureKind = "config" | "payload" | "recipient" | "transient";
+
+/** A failed send: what kind of failure, and why, with addresses cut out. */
+export type SendFailure = {
+  readonly kind: SendFailureKind;
+  readonly reason: string;
+};
+
+function refusalKind(error: EmailRefusedError): SendFailureKind {
+  if (error.recipientRefused) {
+    return "recipient";
+  }
+  if (error.status === 401 || error.status === 403) {
+    return "config";
+  }
+  // 409: Resend still working on an earlier request with the same idempotency key.
+  if (error.status === 408 || error.status === 409 || error.status === 429 || error.status >= 500) {
+    return "transient";
+  }
+  return "payload";
+}
+
+/** What a send's error means for the email ({@link SendFailureKind}). */
+export function sendFailure(error: Error): SendFailure {
+  if (error instanceof EmailRefusedError) {
+    return { kind: refusalKind(error), reason: error.message };
+  }
+  if (error instanceof EmailUnreachableError) {
+    return { kind: "transient", reason: error.message };
+  }
+  if (error instanceof EmailNotConfiguredError) {
+    return { kind: "config", reason: error.message };
+  }
+  return { kind: "payload", reason: error.message.replaceAll(ADDRESS_IN_TEXT, "<address>") };
+}
+
 export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
   readonly subjectPrefix: string;
 } {
@@ -268,9 +362,7 @@ export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender
     return {
       kind: "resend",
       async send() {
-        throw new Error(
-          "Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).",
-        );
+        throw new EmailNotConfiguredError();
       },
     };
   }

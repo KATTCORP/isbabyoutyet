@@ -96,12 +96,12 @@ function BookingEmails(props: { emails: ReadonlyArray<BookingEmail>; locale: Loc
           >
             {m.admin_sent_email_line({
               email: sentEmailLabel(email),
-              status: emailStatusLabel(email.status),
+              status: emailStatusLabel(email),
             })}
             <span className="block text-xs font-normal text-muted-foreground">
               {momentLabel(email.statusAt, props.locale)}
             </span>
-            {problem && email.problem !== null ? (
+            {(problem || email.status === "retrying") && email.problem !== null ? (
               <span className="block text-xs font-normal">{email.problem}</span>
             ) : null}
           </li>

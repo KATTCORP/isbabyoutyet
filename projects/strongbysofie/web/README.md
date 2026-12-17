@@ -233,11 +233,11 @@ over says so, with how to reach Sofie, instead of the form. The page is
   whoever found it, is placed by
   [`src/lib/booking-errors.ts`](src/lib/booking-errors.ts): on its field,
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
-  `BUSY`, and `CONFIRMATION_NOT_SENT`: the confirmation couldn't be sent,
-  so the booking was undone; try again, or email Sofie at the address in
-  `site.ts`). `EMAIL_UNDELIVERABLE` (Resend wouldn't send to that
-  address, so the booking was undone) shows on the email field: check the
-  spelling. `SESSION_FULL` unticks the day and names it; the live course
+  `BUSY`). `EMAIL_UNDELIVERABLE` (Resend wouldn't send to that address,
+  so the booking was undone) shows on the email field: check the
+  spelling. Any other trouble with the confirmation doesn't stop the
+  booking: the backend retries it in the background
+  ([backend Emails](../backend/README.md#emails)). `SESSION_FULL` unticks the day and names it; the live course
   then shows it as full. `bookings.start` answers a rejection rather than
   throwing it, so the route's `onBook` hands it back to the form
   (`OnBook` in [`src/lib/bookings.ts`](src/lib/bookings.ts)); only a call
@@ -252,8 +252,10 @@ over says so, with how to reach Sofie, instead of the form. The page is
   what was booked and where it stands, live from `bookings.byToken`:
   booked (with how to pay, by when, when Sofie has a bankgiro or Swish
   number saved; otherwise that the invoice comes by email), paid (receipt
-  number and day) or cancelled. The emails link to
-  it. The address is the key to the booking, so the page is `noindex`,
+  number and day) or cancelled. While the confirmation email is still
+  being tried (`confirmationEmailed: false`) it says "Bekräftelsen kommer
+  strax till …" and to keep the link, instead of "Du får strax ett mejl".
+  The emails link to it. The address is the key to the booking, so the page is `noindex`,
   `Cache-Control: private, no-store`, sends no referrer, and its token is
   cut out of everything sent to Sentry
   ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in

@@ -1,44 +1,56 @@
 import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
+import { z } from "zod";
 import { DEMO_SELLER } from "../src/demoData";
-import { api, internal } from "./_generated/api";
+import { EMAIL_MAX_ATTEMPTS, RETRY_DELAYS_MS } from "../src/emailDeliveries";
+import { api, components, internal } from "./_generated/api";
+import { STALLED_AFTER_MS } from "./emailDeliveries";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { bookedOf, modules, registerComponents, rejectionOf, signedInUser } from "./test.setup";
+import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
 
 /**
- * `bookings.start` waits for the confirmation: on Vercel, Resend must accept
- * it before the booking is answered, and one Resend refuses undoes the
- * booking. Resend is a stubbed `fetch`: nothing is sent.
+ * A booking's emails, from the first attempt `bookings.start` makes itself
+ * to the retries in the background: one test per way the first attempt can
+ * end (backend README, Emails). Resend is a stubbed `fetch`: nothing is sent.
  */
 
 type StartArgs = FunctionArgs<typeof api.bookings.start>;
+
+/** One call to Resend: who it was for, and its idempotency key. */
+type Send = { key: string | null; to: string };
 
 /**
  * A production backend on 12 January 2027 whose Resend answers `reply` for
  * each send (`fetch` stubbed), with fake timers and the logs captured
  * (`errors`: `console.error`, which convex-test also writes a failed
- * scheduled function to; `warnings`: `console.warn`).
+ * scheduled function to, i.e. what reaches Sentry; `warnings`: `console.warn`).
  */
 function setup(reply: (to: string) => Response) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-12T09:30:00.000Z"));
   vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("RESEND_API_KEY", "re_test_key");
   // Production refuses the development key; any other 32 bytes will do.
   vi.stubEnv("PERSONAL_DATA_KEY", btoa("p".repeat(32)));
+  const log: Array<Send> = [];
   const sends = vi.fn<typeof fetch>(async (_url, init) => {
     const body: { to: Array<string> } = JSON.parse(String(init?.body));
-    return reply(body.to[0] ?? "");
+    const to = body.to[0] ?? "";
+    log.push({ key: new Headers(init?.headers).get("Idempotency-Key"), to });
+    return reply(to);
   });
   vi.stubGlobal("fetch", sends);
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const infos = vi.spyOn(console, "log").mockImplementation(() => {});
   const t = convexTest(schema, modules);
   registerComponents(t);
-  return makeResource({ errors, sends, t, warnings }, () => {
+  return makeResource({ errors, log, sends, t, warnings }, () => {
     errors.mockRestore();
     warnings.mockRestore();
+    infos.mockRestore();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.useRealTimers();
@@ -69,6 +81,13 @@ function domainNotVerified() {
   return Response.json(
     { message: "The strongbysofie.se domain is not verified.", name: "validation_error" },
     { status: 403 },
+  );
+}
+
+function unavailable() {
+  return Response.json(
+    { message: "Service unavailable", name: "internal_server_error" },
+    { status: 503 },
   );
 }
 
@@ -120,6 +139,14 @@ async function rows(t: TestConvex) {
   }));
 }
 
+async function confirmationRow(t: TestConvex) {
+  const row = (await rows(t)).deliveries.find((delivery) => delivery.kind === "confirmation");
+  if (!row) {
+    throw new Error("expected the confirmation");
+  }
+  return row;
+}
+
 /** Step 1 of `start` alone, as if the action stopped right after it. */
 async function inserted(t: TestConvex, args: StartArgs) {
   const half = await t.mutation(internal.bookings.insertBooking, args);
@@ -129,95 +156,83 @@ async function inserted(t: TestConvex, args: StartArgs) {
   return half;
 }
 
-test("a booking is answered once Resend has accepted its confirmation, and keeps Resend's id", async () => {
+/** What reached Sentry: the messages of the scheduled functions that failed. */
+function reported(errors: ReturnType<typeof setup>["errors"]) {
+  return errors.mock.calls.flatMap(([, error]) => (error instanceof Error ? [error.message] : []));
+}
+
+/** What `booking.email_retrying` logs about the wait. */
+const retryingLog = z.object({ retryInMs: z.number() });
+
+/** The waits before each retry, as `booking.email_retrying` logged them. */
+function retryWaits(warnings: ReturnType<typeof setup>["warnings"]) {
+  return warnings.mock.calls.flatMap(([message, details]) =>
+    message === "booking.email_retrying" ? [retryingLog.parse(details).retryInMs] : [],
+  );
+}
+
+/** Runs what is due now (zero-delay jobs and what they schedule at once), but no retry. */
+async function runDueNow(t: TestConvex) {
+  for (let round = 0; round < 3; round += 1) {
+    vi.advanceTimersByTime(1000);
+    await t.finishInProgressScheduledFunctions();
+  }
+}
+
+/** Everything logged and reported, to check no address, personnummer or link is in it. */
+function everythingLogged(env: ReturnType<typeof setup>) {
+  return JSON.stringify([
+    env.errors.mock.calls.map((call) =>
+      call.map((part) => (part instanceof Error ? part.message : part)),
+    ),
+    env.warnings.mock.calls,
+  ]);
+}
+
+test("accepted: the booking is answered, Resend's id kept, once, under the booking's idempotency key", async () => {
   await using env = setup((to) => accepted(to === "anna@example.com" ? "re_anna" : "re_sofie"));
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
 
-  const before = Date.now();
   const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
 
-  // The confirmation went out before the answer; Sofie's notification is scheduled.
-  expect(env.sends).toHaveBeenCalledOnce();
-  const stored = await rows(t);
-  // Marked sent while `start` ran, at the moment its delivery was recorded.
-  const sentAt = stored.bookings[0]?.emails.confirmationSentAt ?? 0;
-  expect(sentAt).toBeGreaterThanOrEqual(before);
-  expect(stored.deliveries[0]?.statusAt).toBe(sentAt);
-  expect(stored.deliveries).toMatchObject([
-    { kind: "confirmation", resendId: "re_anna", status: "accepted", to: "anna@example.com" },
-  ]);
+  // The confirmation went out before the answer.
+  const [booking] = (await rows(t)).bookings;
+  expect(env.log).toEqual([{ key: `${booking?._id}:confirmation`, to: "anna@example.com" }]);
+  const confirmation = await confirmationRow(t);
+  expect(confirmation).toMatchObject({
+    attempts: 1,
+    emailId: expect.any(String),
+    nextAttemptAt: null,
+    resendId: "re_anna",
+    status: "accepted",
+  });
+  expect(booking?.emails.confirmationSentAt).toBe(confirmation.statusAt);
+  const page = await t.query(api.bookings.byToken, { token: booked.accessToken });
+  expect(page?.confirmationEmailed).toBe(true);
 
+  // The Resend component has it too, sent, under Resend's id.
+  const ledger = await t.query(components.resend.lib.get, { emailId: confirmation.emailId ?? "" });
+  expect(ledger).toMatchObject({ resendId: "re_anna", status: "sent", to: ["anna@example.com"] });
+
+  // Sofie's notification was queued, and goes once, under its own key.
   await t.finishAllScheduledFunctions(vi.runAllTimers);
-  const listed = await admin.query(api.bookings.listForCourse, { courseId });
-  expect(listed?.[0]?.reference).toBe(booked.reference);
-  expect(listed?.[0]?.emails.map((email) => [email.kind, email.status])).toEqual([
-    ["confirmation", "accepted"],
-    ["notification", "accepted"],
+  const notification = (await rows(t)).deliveries.find((row) => row.kind === "notification");
+  expect(env.log.map((send) => send.key)).toEqual([
+    `${booking?._id}:confirmation`,
+    `${booking?._id}:notification:${notification?._id}`,
   ]);
-  expect((await rows(t)).deliveries.map((delivery) => delivery.resendId)).toEqual([
-    "re_anna",
-    "re_sofie",
+  const [card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
+  expect(card?.emails.map((email) => [email.kind, email.status, email.attempts])).toEqual([
+    ["confirmation", "accepted", 1],
+    ["notification", "accepted", 1],
   ]);
   // The safety net found a confirmed booking and left it alone.
   expect((await rows(t)).bookings).toHaveLength(1);
   expect(env.errors).not.toHaveBeenCalled();
 });
 
-test("a confirmation Resend refuses undoes the booking, frees its place, and is reported with Resend's reason", async () => {
-  await using env = setup(() => domainNotVerified());
-  const t = env.t;
-  const { courseId } = await openCourse(t, 1);
-
-  expect(await t.action(api.bookings.start, startArgs(courseId))).toEqual({
-    outcome: "rejected",
-    rejection: {
-      code: "BOOKING_REJECTED",
-      fullSessionIds: [],
-      problems: ["CONFIRMATION_NOT_SENT"],
-    },
-  });
-
-  expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
-  const [course] = await t.query(api.courses.listPublic, {});
-  expect(course?.sessions[0]?.spotsLeft).toBe(1);
-  expect(env.warnings.mock.calls.map(([message]) => message)).toEqual([
-    "booking.unconfirmed_dropped",
-  ]);
-  // No notification was sent for a booking that doesn't exist; the report fails, for Sentry.
-  await t.finishAllScheduledFunctions(vi.runAllTimers);
-  expect(env.sends).toHaveBeenCalledOnce();
-  expect(env.errors.mock.calls).toEqual([
-    [
-      "booking.confirmation_failed",
-      {
-        reason:
-          "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.",
-        reference: expect.stringMatching(/^[A-Z0-9]{6}$/),
-      },
-    ],
-    [
-      "Error when running scheduled function bookings:reportUnsentConfirmation",
-      expect.objectContaining({
-        message: expect.stringMatching(
-          /^Confirmation not sent for booking [A-Z0-9]{6}: Resend rejected the message \(403\): validation_error: The strongbysofie\.se domain is not verified\.$/,
-        ),
-      }),
-    ],
-  ]);
-  // Everything logged and reported names the booking by reference and says why, never who it was for.
-  const failure = JSON.stringify([
-    env.errors.mock.calls.map((call) =>
-      call.map((part) => (part instanceof Error ? part.message : part)),
-    ),
-    env.warnings.mock.calls,
-  ]);
-  expect(failure).not.toContain("anna@example.com");
-  expect(failure).not.toContain("9802");
-  expect(failure).not.toContain("/booking/");
-});
-
-test("an address Resend won't send to is the person's to fix: no error, and the booking is undone", async () => {
+test("refused address: no retry, no error, and the booking is undone so the form can ask again", async () => {
   await using env = setup((to) =>
     to === "anna..andersson@example.com" ? invalidTo() : accepted("re_anna"),
   );
@@ -232,6 +247,7 @@ test("an address Resend won't send to is the person's to fix: no error, and the 
   });
   expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(env.sends).toHaveBeenCalledOnce();
   // Nothing failed, so nothing reaches Sentry: a warning says why, without the address.
   expect(env.errors).not.toHaveBeenCalled();
   expect(env.warnings.mock.calls).toEqual([
@@ -245,26 +261,57 @@ test("an address Resend won't send to is the person's to fix: no error, and the 
     ],
     ["booking.unconfirmed_dropped", { reference: expect.stringMatching(/^[A-Z0-9]{6}$/) }],
   ]);
-  expect(JSON.stringify(env.warnings.mock.calls)).not.toContain("anna..andersson@example.com");
+  expect(everythingLogged(env)).not.toContain("anna..andersson@example.com");
 
   // The place was freed: with the address fixed, the same person books it.
   const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   expect(booked.status).toBe("booked");
 });
 
-test("the report of a confirmation not sent fails with the reference and the reason", async () => {
-  await using env = setup(() => accepted("re_unused"));
-  await expect(
-    env.t.mutation(internal.bookings.reportUnsentConfirmation, {
-      reason: "Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).",
-      reference: "K7QXMP",
-    }),
-  ).rejects.toThrow(
-    "Confirmation not sent for booking K7QXMP: Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).",
+test("Resend down: the booking stands, its page says the confirmation comes shortly, and it goes on a retry", async () => {
+  let up = false;
+  await using env = setup((to) =>
+    up || to !== "anna@example.com" ? accepted("re_anna") : unavailable(),
   );
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, 1);
+
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+
+  const before = await confirmationRow(t);
+  expect(before).toMatchObject({
+    attempts: 1,
+    nextAttemptAt: expect.closeTo(Date.now() + RETRY_DELAYS_MS[0], -1),
+    problem: "Resend rejected the message (503): internal_server_error: Service unavailable",
+    status: "retrying",
+  });
+  expect(
+    (await t.query(api.bookings.byToken, { token: booked.accessToken }))?.confirmationEmailed,
+  ).toBe(false);
+  const [card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
+  expect(card?.emails[0]).toMatchObject({ attempts: 1, kind: "confirmation", status: "retrying" });
+  // Retrying isn't a problem yet: no to-do, and nothing for Sentry.
+  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([]);
+
+  up = true;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(await confirmationRow(t)).toMatchObject({ attempts: 2, status: "accepted" });
+  // Both attempts carried the same key: had the first one gone after all, Resend wouldn't send it twice.
+  const toAnna = env.log.filter((send) => send.to === "anna@example.com");
+  expect(toAnna).toHaveLength(2);
+  expect(new Set(toAnna.map((send) => send.key)).size).toBe(1);
+  expect(retryWaits(env.warnings)).toEqual([RETRY_DELAYS_MS[0]]);
+  expect(
+    (await t.query(api.bookings.byToken, { token: booked.accessToken }))?.confirmationEmailed,
+  ).toBe(true);
+  // The booking held its place throughout; the notification went too.
+  expect((await rows(t)).bookings).toHaveLength(1);
+  expect(env.errors).not.toHaveBeenCalled();
+  expect(env.warnings.mock.calls.map(([message]) => message)).toEqual(["booking.email_retrying"]);
 });
 
-test("Resend being down is the same as refusing: the person can book again once it is back", async () => {
+test("unreachable or timed out is retried the same way", async () => {
   let up = false;
   await using env = setup(() => {
     if (!up) {
@@ -275,32 +322,179 @@ test("Resend being down is the same as refusing: the person can book again once 
   const t = env.t;
   const { courseId } = await openCourse(t, 1);
 
-  expect(await rejectionOf(t.action(api.bookings.start, startArgs(courseId)))).toMatchObject({
-    problems: ["CONFIRMATION_NOT_SENT"],
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  expect(await confirmationRow(t)).toMatchObject({
+    problem: "Resend couldn't be reached (TypeError: fetch failed)",
+    status: "retrying",
   });
-  // Unreachable isn't the person's fault: reported like any failure of ours.
-  await t.finishAllScheduledFunctions(vi.runAllTimers);
-  expect(env.errors.mock.calls.map(([message]) => message)).toEqual([
-    "booking.confirmation_failed",
-    "Error when running scheduled function bookings:reportUnsentConfirmation",
-  ]);
   up = true;
-  // The undone booking doesn't count against the place or the rate limit.
-  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
-  expect(booked.status).toBe("booked");
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await confirmationRow(t)).toMatchObject({ attempts: 2, status: "accepted" });
+  expect(env.errors).not.toHaveBeenCalled();
 });
 
-test("a booking whose start died before the confirmation was accepted is removed after ten minutes", async () => {
+test("our setup (403): the booking stands, Sentry hears at once, and it is retried slowly until fixed", async () => {
+  let fixed = false;
+  await using env = setup(() => (fixed ? accepted("re_anna") : domainNotVerified()));
+  const t = env.t;
+  const { courseId } = await openCourse(t, null);
+
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  expect(await confirmationRow(t)).toMatchObject({
+    attempts: 1,
+    nextAttemptAt: expect.closeTo(Date.now() + 10 * 60_000, -1),
+    status: "retrying",
+  });
+  // Run what is due now (the report, the notification's first try), not the retry.
+  await runDueNow(t);
+  expect(reported(env.errors)[0]).toBe(
+    `Booking ${booked.reference}: confirmation not sent (attempt 1 of ${EMAIL_MAX_ATTEMPTS}, trying again in 10 minutes): Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.`,
+  );
+
+  fixed = true;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await confirmationRow(t)).toMatchObject({ attempts: 2, status: "accepted" });
+  expect(everythingLogged(env)).not.toContain("anna@example.com");
+});
+
+test("our payload (another 400): the booking stands, not retried, Sentry and a to-do", async () => {
+  await using env = setup((to) =>
+    to === "anna@example.com"
+      ? Response.json(
+          { message: "Invalid `subject` field.", name: "validation_error" },
+          { status: 422 },
+        )
+      : accepted("re_sofie"),
+  );
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
+
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(env.log.filter((send) => send.to === "anna@example.com")).toHaveLength(1);
+  const reason = "Resend rejected the message (422): validation_error: Invalid `subject` field.";
+  expect(await confirmationRow(t)).toMatchObject({
+    attempts: 1,
+    problem: reason,
+    status: "rejected",
+  });
+  expect(reported(env.errors)).toEqual([
+    `Booking ${booked.reference}: confirmation not sent, and not tried again: ${reason}`,
+  ]);
+  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([
+    expect.objectContaining({
+      attempts: 1,
+      kind: "confirmation",
+      problem: reason,
+      reference: booked.reference,
+      status: "rejected",
+    }),
+  ]);
+  // The admins heard of the booking all the same.
+  expect((await rows(t)).deliveries.map((row) => [row.kind, row.status])).toEqual([
+    ["confirmation", "rejected"],
+    ["notification", "accepted"],
+  ]);
+});
+
+test("retries run out after about a day: given up, Sentry, and a to-do", async () => {
+  await using env = setup((to) =>
+    to === "anna@example.com" ? unavailable() : accepted("re_sofie"),
+  );
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
+
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  const toAnna = env.log.filter((send) => send.to === "anna@example.com");
+  expect(toAnna).toHaveLength(EMAIL_MAX_ATTEMPTS);
+  expect(retryWaits(env.warnings)).toEqual([...RETRY_DELAYS_MS]);
+  const reason = "Resend rejected the message (503): internal_server_error: Service unavailable";
+  expect(await confirmationRow(t)).toMatchObject({
+    attempts: EMAIL_MAX_ATTEMPTS,
+    nextAttemptAt: null,
+    problem: `Gave up after ${EMAIL_MAX_ATTEMPTS} attempts: ${reason}`,
+    status: "gave_up",
+  });
+  expect(reported(env.errors)).toEqual([
+    `Booking ${booked.reference}: confirmation never sent, gave up after ${EMAIL_MAX_ATTEMPTS} attempts: ${reason}`,
+  ]);
+  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([
+    expect.objectContaining({
+      attempts: EMAIL_MAX_ATTEMPTS,
+      kind: "confirmation",
+      status: "gave_up",
+    }),
+  ]);
+  // The booking stands: Sofie gets in touch another way.
+  expect((await rows(t)).bookings.map((booking) => booking.status)).toEqual(["booked"]);
+});
+
+test("an attempt for an email no longer being tried sends nothing and changes nothing", async () => {
+  await using env = setup(() => accepted("re_anna"));
+  const t = env.t;
+  const { courseId } = await openCourse(t, null);
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const confirmation = await confirmationRow(t);
+  env.sends.mockClear();
+
+  await t.action(internal.bookingEmail.attempt, { deliveryId: confirmation._id });
+  await t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: confirmation._id,
+    outcome: { failure: "transient", reason: "late", result: "failed" },
+  });
+
+  expect(env.sends).not.toHaveBeenCalled();
+  expect(await confirmationRow(t)).toEqual(confirmation);
+});
+
+test("a stalled attempt is started again by the sweep", async () => {
+  await using env = setup(() => accepted("re_sofie"));
+  const t = env.t;
+  const { courseId } = await openCourse(t, null);
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  // The notification's scheduled attempt is lost (its action died without a word).
+  await t.run(async (ctx) => {
+    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
+      if (job.state.kind === "pending" && job.name.startsWith("bookingEmail")) {
+        await ctx.scheduler.cancel(job._id);
+      }
+    }
+  });
+  await t.mutation(internal.emailDeliveries.resumeStalled, {});
+  const waiting = (await rows(t)).deliveries.find((row) => row.kind === "notification");
+  expect(waiting?.status).toBe("sending");
+
+  vi.advanceTimersByTime(STALLED_AFTER_MS + 1);
+  await t.mutation(internal.emailDeliveries.resumeStalled, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const notification = (await rows(t)).deliveries.find((row) => row.kind === "notification");
+  expect(notification).toMatchObject({ attempts: 1, status: "accepted" });
+  expect(env.warnings).toHaveBeenCalledWith("email.resumed_stalled", { resumed: 1 });
+});
+
+test("the report of an email not sent fails with its message", async () => {
+  await using env = setup(() => accepted("re_unused"));
+  await expect(
+    env.t.mutation(internal.emailDeliveries.reportEmailFailure, { message: "Booking K7QXMP: …" }),
+  ).rejects.toThrow("Booking K7QXMP: …");
+});
+
+test("a booking whose start died before the confirmation's first attempt is removed after ten minutes", async () => {
   await using env = setup(() => accepted("re_unused"));
   const t = env.t;
   const { courseId } = await openCourse(t, 1);
 
-  // Step 1 alone, as if the action stopped right after it.
   const half = await inserted(t, startArgs(courseId));
-  expect((await rows(t)).bookings).toHaveLength(1);
+  expect((await rows(t)).deliveries).toMatchObject([
+    { attempts: 0, kind: "confirmation", nextAttemptAt: null, status: "sending" },
+  ]);
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-  expect((await rows(t)).bookings).toEqual([]);
+  expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
   expect(env.warnings).toHaveBeenCalledWith("booking.unconfirmed_dropped", {
     reference: half.booking.reference,
   });
@@ -318,10 +512,8 @@ test("a booking an admin already cancelled is never removed", async () => {
   expect((await rows(t)).bookings.map((booking) => booking.status)).toEqual(["cancelled"]);
 });
 
-test("a notification Resend refuses is listed for admins until one marks it handled", async () => {
-  await using env = setup((to) =>
-    to === "sofie@example.com" ? domainNotVerified() : accepted("re_anna"),
-  );
+test("a notification Resend won't address is listed for admins until one marks it handled", async () => {
+  await using env = setup((to) => (to === "sofie@example.com" ? invalidTo() : accepted("re_anna")));
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
@@ -332,12 +524,12 @@ test("a notification Resend refuses is listed for admins until one marks it hand
   );
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-  const reason =
-    "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.";
-  expect(env.errors).toHaveBeenCalledWith("booking.notification_failed", {
-    reason,
-    reference: booked.reference,
-  });
+  // An address, not an incident: a warning, nothing for Sentry.
+  expect(reported(env.errors)).toEqual([]);
+  expect(env.warnings).toHaveBeenCalledWith(
+    "booking.email_undeliverable",
+    expect.objectContaining({ email: "notification", reference: booked.reference }),
+  );
   const problems = await admin.query(api.bookings.emailProblems, {});
   // Newest first.
   expect(problems?.map((listed) => listed.reference)).toEqual([later.reference, booked.reference]);
@@ -345,7 +537,6 @@ test("a notification Resend refuses is listed for admins until one marks it hand
     expect.objectContaining({
       kind: "notification",
       participantName: "Anna Andersson",
-      problem: reason,
       reference: booked.reference,
       status: "rejected",
       to: "sofie@example.com",
@@ -370,51 +561,46 @@ test("a notification Resend refuses is listed for admins until one marks it hand
   expect(card?.emails.map((email) => email.status)).toEqual(["accepted", "rejected"]);
 });
 
-test("a receipt Resend refuses is recorded with Resend's answer, and its action fails to be run again", async () => {
-  await using env = setup((to) =>
-    to === "anna@example.com" ? accepted("re_anna") : accepted("re_sofie"),
-  );
+test("a receipt goes through the same retries, once, however often it is marked paid", async () => {
+  let down = false;
+  await using env = setup(() => (down ? unavailable() : accepted("re_any")));
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   const [row] = (await rows(t)).bookings;
   if (!row) {
     throw new Error("expected the booking");
   }
-  env.sends.mockImplementation(async () => domainNotVerified());
-  await admin.mutation(api.bookings.markPaid, {
+
+  down = true;
+  const paid: FunctionArgs<typeof api.bookings.markPaid> = {
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
-  });
-  await t.run(async (ctx) => {
-    // Run the receipt by hand below, to see it fail.
-    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
-      if (job.state.kind === "pending") {
-        await ctx.scheduler.cancel(job._id);
-      }
-    }
-  });
-
-  await expect(
-    t.action(internal.bookingEmail.sendReceiptEmail, { bookingId: row._id }),
-  ).rejects.toThrow("wasn't sent: Resend rejected the message (403)");
-  const receipt = (await rows(t)).deliveries.find((delivery) => delivery.kind === "receipt");
-  expect(receipt).toMatchObject({ resendId: null, status: "rejected", to: "anna@example.com" });
+  };
+  await admin.mutation(api.bookings.markPaid, paid);
+  await admin.mutation(api.bookings.markPaid, paid);
+  await runDueNow(t);
+  const receipt = () => rows(t).then((all) => all.deliveries.filter((d) => d.kind === "receipt"));
+  expect(await receipt()).toMatchObject([{ attempts: 1, status: "retrying" }]);
   expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toBeNull();
-  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([
-    expect.objectContaining({ kind: "receipt", reference: booked.reference }),
-  ]);
+
+  down = false;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await receipt()).toMatchObject([{ attempts: 2, status: "accepted" }]);
+  expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toEqual(expect.any(Number));
+  const receiptKeys = env.log.filter((send) => send.key === `${row._id}:receipt`);
+  expect(receiptKeys).toHaveLength(2);
 });
 
-test("a receipt whose booking link can't be made isn't sent", async () => {
+test("a receipt whose booking link can't be made isn't sent: a bug of ours, reported", async () => {
   await using env = setup(() => accepted("re_any"));
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   const [row] = (await rows(t)).bookings;
   if (!row) {
@@ -425,23 +611,22 @@ test("a receipt whose booking link can't be made isn't sent", async () => {
       accessTokenEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
     });
   });
+  env.sends.mockClear();
   await admin.mutation(api.bookings.markPaid, {
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
   });
-  env.sends.mockClear();
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-  await expect(
-    t.action(internal.bookingEmail.sendReceiptEmail, { bookingId: row._id }),
-  ).rejects.toThrow("access token is unreadable");
   expect(env.sends).not.toHaveBeenCalled();
+  expect(reported(env.errors)).toEqual([
+    `Booking ${booked.reference}: receipt not sent, and not tried again: A booking's access token is unreadable`,
+  ]);
 });
 
-test("the steps do nothing for a booking that is gone, and its email problems aren't listed", async () => {
-  await using env = setup((to) =>
-    to === "sofie@example.com" ? domainNotVerified() : accepted("re_anna"),
-  );
+test("a webhook event about a booking that is gone is still recorded, without a reference", async () => {
+  await using env = setup((to) => accepted(to === "anna@example.com" ? "re_anna" : "re_sofie"));
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
@@ -455,19 +640,7 @@ test("the steps do nothing for a booking that is gone, and its email problems ar
     await ctx.db.delete("bookings", row._id);
   });
 
-  expect(
-    await t.mutation(internal.bookings.confirmationAccepted, {
-      bookingId: row._id,
-      resendId: "re_late",
-      status: "accepted",
-      to: "anna@example.com",
-    }),
-  ).toBeNull();
-  expect(
-    await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id }),
-  ).toBeNull();
   expect(await admin.query(api.bookings.emailProblems, {})).toEqual([]);
-  // A webhook event about one of its emails is still recorded, without a reference.
   const arrived = Date.now();
   expect(
     await t.mutation(internal.emailDeliveries.recordEvent, {
@@ -477,25 +650,132 @@ test("the steps do nothing for a booking that is gone, and its email problems ar
       statusAt: 0,
     }),
   ).toEqual({ changed: true, kind: "confirmation", reference: null });
-  const delivered = (await rows(t)).deliveries.find((delivery) => delivery.resendId === "re_anna");
+  const delivered = (await rows(t)).deliveries.find((delivery) => delivery.kind === "confirmation");
   // No time in the event: the time it arrived (Convex's clock, never the event's 0).
   expect(delivered?.statusAt).toBeGreaterThanOrEqual(arrived);
 });
 
-test("an unconfirmed booking is removed with whatever emails it recorded", async () => {
-  await using env = setup(() => accepted("re_unused"));
+test("an email whose booking is gone, or whose receipt can't be printed, isn't sent: reported, not retried", async () => {
+  await using env = setup((to) => accepted(to === "anna@example.com" ? "re_anna" : "re_sofie"));
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const anna = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const [row] = (await rows(t)).bookings;
+  if (!row) {
+    throw new Error("expected the booking");
+  }
+
+  // The seller's number on the receipt can't be opened (the key changed).
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: row._id,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  await t.run(async (ctx) => {
+    const booking = await ctx.db.get("bookings", row._id);
+    if (booking?.receipt) {
+      await ctx.db.patch("bookings", row._id, {
+        receipt: {
+          ...booking.receipt,
+          seller: { ...booking.receipt.seller, organisationNumberEncrypted: "v1.AAAA.AAAA" },
+        },
+      });
+    }
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  // A receipt for a booking without one, and a notification for a booking that is gone.
+  const bea = await bookedOf(t.action(api.bookings.start, startArgs(courseId, "bea@example.com")));
+  const beaRow = (await rows(t)).bookings.find((booking) => booking.reference === bea.reference);
+  if (!beaRow) {
+    throw new Error("expected Bea's booking");
+  }
+  const strayReceipt = await t.run(
+    async (ctx) =>
+      await ctx.db.insert("emailDeliveries", {
+        attempts: 0,
+        bookingId: beaRow._id,
+        dismissedAt: null,
+        emailId: null,
+        kind: "receipt",
+        nextAttemptAt: null,
+        problem: null,
+        resendId: null,
+        status: "sending",
+        statusAt: Date.now(),
+        to: "bea@example.com",
+      }),
+  );
+  await t.action(internal.bookingEmail.attempt, { deliveryId: strayReceipt });
+  await t.run(async (ctx) => {
+    await ctx.db.delete("bookings", beaRow._id);
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(reported(env.errors)).toEqual([
+    `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt SBS-2027-0001 can't be printed: its seller is unreadable`,
+    `Booking ${bea.reference}: receipt not sent, and not tried again: The booking has no receipt to email`,
+    "Booking (gone): notification not sent, and not tried again: The booking to email is gone",
+  ]);
+  expect(env.log.filter((send) => send.key?.endsWith(":receipt"))).toEqual([]);
+});
+
+test("the Resend component's copies of old emails are pruned daily; the booking's own record stays", async () => {
+  await using env = setup(() => accepted("re_anna"));
   const t = env.t;
   const { courseId } = await openCourse(t, null);
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  const confirmation = await confirmationRow(t);
+  const emailId = confirmation.emailId ?? "";
+  expect(await t.query(components.resend.lib.get, { emailId })).not.toBeNull();
+
+  // Never finished by a webhook (as on a preview): kept for 60 days.
+  vi.advanceTimersByTime(59 * 24 * 60 * 60_000);
+  await t.mutation(internal.resendComponent.pruneOldEmails, {});
+  await t.finishInProgressScheduledFunctions();
+  vi.advanceTimersByTime(1000);
+  await t.finishInProgressScheduledFunctions();
+  expect(await t.query(components.resend.lib.get, { emailId })).not.toBeNull();
+
+  vi.advanceTimersByTime(2 * 24 * 60 * 60_000);
+  await t.mutation(internal.resendComponent.pruneOldEmails, {});
+  await t.finishInProgressScheduledFunctions();
+  vi.advanceTimersByTime(1000);
+  await t.finishInProgressScheduledFunctions();
+  expect(await t.query(components.resend.lib.get, { emailId })).toBeNull();
+  expect(await confirmationRow(t)).toMatchObject({ emailId, status: "accepted" });
+});
+
+test("an email row from before retries reads as tried once, and still takes an attempt", async () => {
+  await using env = setup(() => accepted("re_anna"));
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
   const half = await inserted(t, startArgs(courseId));
-  await t.mutation(internal.emailDeliveries.recordSent, {
-    bookingId: half.bookingId,
-    kind: "notification",
-    problem: null,
-    resendId: null,
-    status: "logged",
-    to: "sofie@example.com",
+  // As production's rows from before: no attempts, nextAttemptAt or emailId.
+  const old = await t.run(async (ctx) => {
+    await ctx.db.delete("emailDeliveries", half.confirmationId);
+    return await ctx.db.insert("emailDeliveries", {
+      bookingId: half.bookingId,
+      dismissedAt: null,
+      kind: "notification",
+      problem: null,
+      resendId: null,
+      status: "sending",
+      statusAt: Date.now(),
+      to: "sofie@example.com",
+    });
   });
 
+  const [card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
+  expect(card?.emails).toMatchObject([{ attempts: 1, kind: "notification" }]);
+  await t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: old,
+    outcome: { emailId: null, resendId: "re_old", result: "accepted" },
+  });
+  expect((await rows(t)).deliveries).toMatchObject([{ attempts: 1, status: "accepted" }]);
+  // Without a confirmation row, the safety net goes by the booking's own record, as before.
   await t.mutation(internal.bookings.dropUnconfirmed, { bookingId: half.bookingId });
-  expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
+  expect((await rows(t)).bookings).toEqual([]);
 });

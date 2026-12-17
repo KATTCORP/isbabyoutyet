@@ -350,6 +350,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
     details: startArgs(courseId).details,
     emails: [
       {
+        attempts: 1,
         kind: "confirmation",
         problem: null,
         status: "logged",
@@ -357,6 +358,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
         to: "anna.andersson@example.com",
       },
       {
+        attempts: 1,
         kind: "notification",
         problem: null,
         status: "logged",
@@ -410,6 +412,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   // While it waits to be paid, it says how: the seller's bankgiro and Swish, ten days from booking.
   expect(page).toEqual({
     ...confirmed,
+    confirmationEmailed: true,
     paidOn: null,
     payment: {
       amountSek: 1650,
@@ -602,7 +605,8 @@ test("the admins are told even when the booking's link can't be made: their emai
   });
   env.log.mockClear();
 
-  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id });
+  // The notification was queued by start, and runs now.
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(emailsSent(env.log).map((email) => email.to)).toEqual(["sofie@example.com"]);
 });
 
@@ -952,21 +956,28 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
   expect(await bookingRows(t)).toHaveLength(31);
 });
 
-test("marking an email sent for a booking that is gone changes nothing", async () => {
+test("an attempt recorded for a booking that is gone changes no booking", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
-  const row = await bookingRow(t, booked.reference);
+  const half = await t.mutation(internal.bookings.insertBooking, startArgs(courseId));
+  if (half.outcome !== "booked") {
+    throw new Error("expected a booking");
+  }
   await t.run(async (ctx) => {
-    await ctx.db.delete("bookings", row._id);
+    await ctx.db.delete("bookings", half.bookingId);
   });
 
-  expect(
-    await t.mutation(internal.bookings.markEmailed, { bookingId: row._id, email: "confirmation" }),
-  ).toBeNull();
+  await t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: half.confirmationId,
+    outcome: { result: "logged" },
+  });
   expect(await bookingRows(t)).toEqual([]);
+  // Nobody to notify: the admins hear of no booking that isn't there.
+  expect(await deliveries(t)).toEqual([
+    { kind: "confirmation", resendId: null, status: "logged", to: "anna.andersson@example.com" },
+  ]);
 });
 
 test("a booking sends one confirmation and tells the admins, with no personnummer or address", async () => {
@@ -1025,12 +1036,15 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
     { kind: "confirmation", resendId: null, status: "logged", to: "anna.andersson@example.com" },
     { kind: "notification", resendId: null, status: "logged", to: "sofie@example.com" },
   ]);
-  // Running the notifications again, as a retry would, sends nothing more.
-  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id });
+  // Running an attempt again, as a repeated job would, sends nothing more.
+  const ids = await t.run(async (ctx) => await ctx.db.query("emailDeliveries").collect());
+  for (const delivery of ids) {
+    await t.action(internal.bookingEmail.attempt, { deliveryId: delivery._id });
+  }
   expect(emailsSent(env.log)).toHaveLength(2);
 });
 
-test("a notification that can't be sent is logged by reference, doesn't stop the others, and fails the run", async () => {
+test("a notification that can't be written is logged by reference, doesn't stop the others, and is reported", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -1045,76 +1059,66 @@ test("a notification that can't be sent is logged by reference, doesn't stop the
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
   const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
-  const row = await bookingRow(t, booked.reference);
-  await t.run(async (ctx) => {
-    // Run the step by hand below, to see it fail.
-    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
-      await ctx.scheduler.cancel(job._id);
-    }
-  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-  await expect(
-    t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id }),
-  ).rejects.toThrow(
-    `Booking ${booked.reference}: couldn't send notification 1 of 2: mailbox unavailable`,
-  );
-  expect(failures.mock.calls).toEqual([
-    ["booking.notification_failed", { reason: "mailbox unavailable", reference: booked.reference }],
+  expect(failures.mock.calls.map(([message]) => message)).toEqual([
+    "booking.email_not_sent",
+    "Error when running scheduled function emailDeliveries:reportEmailFailure",
   ]);
+  expect(failures.mock.calls[0]?.[1]).toEqual({
+    attempt: 1,
+    email: "notification",
+    failure: "payload",
+    reason: "mailbox unavailable",
+    reference: booked.reference,
+    status: "rejected",
+  });
   expect(await deliveries(t)).toContainEqual({
     kind: "notification",
     resendId: null,
     status: "rejected",
     to: "sofie@example.com",
   });
-  expect(emailsSent(env.log).map((email) => email.to)).toEqual([
-    "anna.andersson@example.com",
-    "sofie@example.com",
-    "kollega@example.com",
-  ]);
+  expect(
+    emailsSent(env.log)
+      .map((email) => email.to)
+      .toSorted(),
+  ).toEqual(["anna.andersson@example.com", "kollega@example.com", "sofie@example.com"]);
   expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).not.toBeNull();
 });
 
-test("a confirmation that can't be sent undoes the booking, with Resend's reason in the log", async () => {
+test("a confirmation that can't be written keeps the booking: Sofie gets a to-do, Sentry the reason", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   env.log.mockImplementation((_message, details) => {
     if (details?.to === "anna.andersson@example.com") {
-      throw new Error("Resend rejected the message (403): validation_error: domain not verified");
+      throw new Error("template broke");
     }
   });
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  expect(await rejectionOf(t.action(api.bookings.start, startArgs(courseId)))).toEqual({
-    code: "BOOKING_REJECTED",
-    fullSessionIds: [],
-    problems: ["CONFIRMATION_NOT_SENT"],
-  });
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-  expect(failures.mock.calls).toEqual([
-    [
-      "booking.confirmation_failed",
-      {
-        reason: "Resend rejected the message (403): validation_error: domain not verified",
-        reference: expect.stringMatching(/^[A-Z0-9]{6}$/),
-      },
-    ],
-    [
-      "Error when running scheduled function bookings:reportUnsentConfirmation",
-      expect.objectContaining({
-        message: expect.stringMatching(
-          /^Confirmation not sent for booking [A-Z0-9]{6}: Resend rejected the message \(403\): validation_error: domain not verified$/,
-        ),
-      }),
-    ],
+  expect(failures.mock.calls.map(([message]) => message)).toEqual([
+    "booking.email_not_sent",
+    "Error when running scheduled function emailDeliveries:reportEmailFailure",
   ]);
-  // Nobody is told about a booking that isn't there.
-  expect(emailsSent(env.log).map((email) => email.to)).toEqual(["anna.andersson@example.com"]);
-  expect(await bookingRows(t)).toEqual([]);
-  expect(await deliveries(t)).toEqual([]);
+  // The admins are told about the booking all the same.
+  expect(emailsSent(env.log).map((email) => email.to)).toEqual([
+    "anna.andersson@example.com",
+    "sofie@example.com",
+  ]);
+  expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).toBeNull();
+  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([
+    expect.objectContaining({
+      kind: "confirmation",
+      problem: "template broke",
+      status: "rejected",
+    }),
+  ]);
 });
 
 test("the confirmation is written in the language the participant booked in", async () => {
@@ -1328,7 +1332,6 @@ test("each receipt is emailed once, with the seller's number readable and no per
     paidOn: "2027-01-11",
   });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
-  await t.action(internal.bookingEmail.sendReceiptEmail, { bookingId });
 
   const sent = emailsSent(env.log);
   expect(sent.map((email) => email.to)).toEqual(["anna.andersson@example.com"]);

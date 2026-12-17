@@ -387,23 +387,35 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
 
 /** How a demo booking's confirmation fared, when not simply delivered. */
 export type DemoConfirmationTrouble = {
+  /** Attempts made: 3 shows "försöker igen (3/8)". */
+  readonly attempts: number;
   readonly problem: string | null;
-  readonly status: "bounced" | "delivery_delayed";
+  readonly status: "bounced" | "delivery_delayed" | "retrying";
 };
 
 /**
  * The demo bookings (by their place in `DEMO_BOOKINGS`) whose confirmation
- * didn't simply arrive, so the admin shows a bounce to deal with and a
- * delay. Every other demo booking's confirmation, and each paid one's
+ * didn't simply arrive, so the admin shows a bounce to deal with, a delay,
+ * and one Resend is still being asked to take (no next attempt is
+ * scheduled for it: it stays at 3 of 8). Every other demo booking's confirmation, and each paid one's
  * receipt, reads as delivered; Sofie's notifications too.
  */
 export const DEMO_CONFIRMATION_TROUBLE: ReadonlyMap<number, DemoConfirmationTrouble> = new Map([
   [
     15,
     {
+      attempts: 1,
       problem: "Permanent/General: The email account that you tried to reach does not exist.",
       status: "bounced",
     },
   ],
-  [20, { problem: null, status: "delivery_delayed" }],
+  [
+    17,
+    {
+      attempts: 3,
+      problem: "Resend rejected the message (503): internal_server_error: Service unavailable",
+      status: "retrying",
+    },
+  ],
+  [20, { attempts: 1, problem: null, status: "delivery_delayed" }],
 ]);

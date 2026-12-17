@@ -8,11 +8,13 @@ import {
   createLogEmailSender,
   createResendEmailSender,
   defaultEmailLog,
-  EmailRefusedError,
+  EmailNotConfiguredError,
   PREVIEW_TEST_INBOX,
+  RESEND_TIMEOUT_MS,
   deliveredMessage,
   resolveEmailIdentity,
   resolveEmailSender,
+  sendFailure,
   type EmailMessage,
   type EmailSenderEnv,
 } from "./emailSender";
@@ -50,6 +52,7 @@ test("production identity uses EMAIL_FROM", () => {
 const MESSAGE: EmailMessage = {
   from: { address: PRODUCTION_FROM, name: "Strong by Sofie" },
   html: "<p>Hej!</p>",
+  idempotencyKey: null,
   subject: "Din bokning",
   text: "Hej!",
   to: "anna@example.com",
@@ -126,8 +129,8 @@ test("a send answers Resend's id, and a local one none", async () => {
   });
   const local = createLogEmailSender(vi.fn());
 
-  expect(await resend.send(MESSAGE)).toEqual({ resendId: "re_123", via: "resend" });
-  expect(await local.send(MESSAGE)).toEqual({ resendId: null, via: "log" });
+  expect(await resend.send(MESSAGE)).toEqual({ emailId: null, resendId: "re_123", via: "resend" });
+  expect(await local.send(MESSAGE)).toEqual({ emailId: null, resendId: null, via: "log" });
 });
 
 test("a local backend logs the message and sends nothing", async () => {
@@ -176,9 +179,9 @@ test("sends password reset email through Resend", async () => {
   expect(fetchMock).toHaveBeenCalledOnce();
   const [url, init] = fetchMock.mock.calls[0] ?? [];
   expect(url).toBe("https://api.resend.com/emails");
-  expect(init?.headers).toEqual({
-    Authorization: "Bearer re_test_key",
-    "Content-Type": "application/json",
+  expect(Object.fromEntries(new Headers(init?.headers))).toEqual({
+    authorization: "Bearer re_test_key",
+    "content-type": "application/json",
   });
   expect(JSON.parse(String(init?.body))).toMatchObject({
     from: "Strong by Sofie <noreply@strongbysofie.se>",
@@ -259,7 +262,7 @@ test("says why Resend rejected the email when it answers a reason", async () => 
 
 type ResendErrorBody = { message: string; name: string };
 
-type Refusal = { message: string; recipientRefused: boolean };
+type Refusal = { kind: string; message: string };
 
 /** What the Resend sender throws when Resend answers `status` with `body` (`null`: not JSON). */
 async function refusal(status: number, body: ResendErrorBody | null): Promise<Refusal> {
@@ -272,6 +275,7 @@ async function refusal(status: number, body: ResendErrorBody | null): Promise<Re
     .send({
       from: { address: PRODUCTION_FROM, name: PRODUCTION_FROM_NAME },
       html: "<p>Hej</p>",
+      idempotencyKey: null,
       subject: "Hej",
       text: "Hej",
       to: "anna@example.com",
@@ -280,10 +284,11 @@ async function refusal(status: number, body: ResendErrorBody | null): Promise<Re
       () => null,
       (error: Error) => error,
     );
-  if (!(caught instanceof EmailRefusedError)) {
-    throw new TypeError(`expected an EmailRefusedError, got ${String(caught)}`);
+  if (caught === null) {
+    throw new TypeError("expected the send to fail");
   }
-  const refused: Refusal = { message: caught.message, recipientRefused: caught.recipientRefused };
+  const failure = sendFailure(caught);
+  const refused: Refusal = { kind: failure.kind, message: failure.reason };
   return refused;
 }
 
@@ -292,31 +297,36 @@ test("tells an address Resend won't take from a failure of the sending", async (
     "Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format.";
   // The recipient's address: a typo for the person to fix.
   expect(await refusal(422, { message: invalidTo, name: "validation_error" })).toEqual({
+    kind: "recipient",
     message: `Resend rejected the message (422): validation_error: ${invalidTo.replaceAll("email@example.com", "<address>")}`,
-    recipientRefused: true,
   });
   expect(
     await refusal(400, { message: "Invalid `to` field.", name: "validation_error" }),
-  ).toMatchObject({ recipientRefused: true });
-  // Ours to fix: another field, the domain, the account, a limit, Resend itself.
+  ).toMatchObject({ kind: "recipient" });
+  // Ours to fix in the code: another field, a payload Resend won't take. Not retried.
   expect(
     await refusal(422, { message: "Invalid `subject` field.", name: "validation_error" }),
-  ).toMatchObject({ recipientRefused: false });
+  ).toMatchObject({ kind: "payload" });
   expect(
     await refusal(422, { message: "Missing `to` field.", name: "missing_required_field" }),
-  ).toMatchObject({ recipientRefused: false });
+  ).toMatchObject({ kind: "payload" });
+  // Ours to fix in the setup: the domain, the key. Retried slowly.
   expect(
     await refusal(403, {
       message: "The strongbysofie.se domain is not verified.",
       name: "validation_error",
     }),
-  ).toMatchObject({ recipientRefused: false });
+  ).toMatchObject({ kind: "config" });
+  expect(
+    await refusal(401, { message: "API key is invalid", name: "validation_error" }),
+  ).toMatchObject({ kind: "config" });
+  // Passing: a limit, Resend itself. Retried with backoff.
   expect(
     await refusal(429, { message: "Too many requests.", name: "rate_limit_exceeded" }),
-  ).toMatchObject({ recipientRefused: false });
+  ).toMatchObject({ kind: "transient" });
   expect(await refusal(502, null)).toEqual({
+    kind: "transient",
     message: "Resend rejected the message (502)",
-    recipientRefused: false,
   });
 });
 
@@ -328,10 +338,52 @@ test("never puts an address in the reason, not even the one Resend names", async
       name: "validation_error",
     }),
   ).toEqual({
+    kind: "config",
     message:
       "Resend rejected the message (403): validation_error: You can only send testing emails to your own email address (<address>). To send emails to other recipients, please verify a domain.",
-    recipientRefused: false,
   });
+});
+
+test("sends the idempotency key, and gives up waiting after RESEND_TIMEOUT_MS", async () => {
+  const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ id: "re_1" }));
+  const sender = createResendEmailSender({ apiKey: "re_test_key", fetchImpl: fetchMock });
+
+  await sender.send({ ...MESSAGE, idempotencyKey: "booking1:confirmation" });
+  await sender.send(MESSAGE);
+
+  const [first, second] = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers));
+  expect(first?.get("Idempotency-Key")).toBe("booking1:confirmation");
+  expect(second?.has("Idempotency-Key")).toBe(false);
+  expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  expect(RESEND_TIMEOUT_MS).toBe(15_000);
+});
+
+test("a network failure or a timeout is worth trying again, and names no address", async () => {
+  const sender = createResendEmailSender({
+    apiKey: "re_test_key",
+    fetchImpl: async () => {
+      throw new DOMException("The operation timed out for anna@example.com", "TimeoutError");
+    },
+  });
+
+  const failure = await sender.send(MESSAGE).then(
+    () => null,
+    (error: Error) => sendFailure(error),
+  );
+
+  expect(failure).toEqual({
+    kind: "transient",
+    reason: "Resend couldn't be reached (TimeoutError: The operation timed out for <address>)",
+  });
+});
+
+test("an email that can't even be written is a bug of ours", () => {
+  expect(sendFailure(new Error("A booking's access token is unreadable"))).toEqual({
+    kind: "payload",
+    reason: "A booking's access token is unreadable",
+  });
+  // No key: ours to set up, then it goes.
+  expect(sendFailure(new EmailNotConfiguredError())).toMatchObject({ kind: "config" });
 });
 
 test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {
@@ -388,6 +440,7 @@ test("defaultEmailLog writes a structured console line", async () => {
   defaultEmailLog("email.skipped_local_delivery", {
     from: { address: LOCAL_FROM_PLACEHOLDER, name: PRODUCTION_FROM_NAME },
     html: "<p>Reset</p>",
+    idempotencyKey: null,
     subject: "Återställ ditt lösenord till Strong by Sofie",
     text: "Reset your password: http://localhost:3004/auth/reset-password?token=secret",
     to: "sofie@example.com",
