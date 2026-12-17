@@ -20,13 +20,16 @@ import {
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 import { useFormState, useWatch } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import { z } from "zod";
 
 import { BookingTerms } from "@/components/booking/booking-terms";
+import { SPOTS } from "@/components/course-card";
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { ASIDE, HEADING, SECTION_RULE } from "@/components/site-ui";
 import { TestDataButton } from "@/components/test-data-button";
 import { bookingFieldErrors, bookingRejection } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
@@ -195,10 +198,23 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
     });
 }
 
+const LABEL = "text-[0.9375rem] leading-[1.3] font-medium";
+
+/** Big enough to tap, and 16px type so a phone doesn't zoom in on focus. */
+const INPUT = "min-h-12 rounded-none bg-white px-[0.8rem] text-base md:text-base";
+
+const DESCRIPTION = "text-[0.9375rem] leading-[1.4]";
+
+const MESSAGE = "text-[0.9375rem] leading-[1.4] font-medium";
+
+/** A tick box or a radio with its words: the whole row is the target. */
+const CHOICE =
+  "flex min-h-12 cursor-pointer items-start gap-[0.8rem] border border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] has-checked:border-ink has-checked:bg-cream has-disabled:cursor-not-allowed has-disabled:bg-transparent has-disabled:text-ink-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:accent-ink";
+
 function Section(props: { children: ReactNode; legend: string }) {
   return (
-    <fieldset className="noir-book__section">
-      <legend className="noir-head text-[1.75rem]">{props.legend}</legend>
+    <fieldset className={SECTION_RULE}>
+      <legend className={`${HEADING} text-[1.75rem]`}>{props.legend}</legend>
       <div className="mt-4 grid gap-5">{props.children}</div>
     </fieldset>
   );
@@ -220,7 +236,7 @@ function BookingTotal(props: { control: BookingFormControl; target: BookingTarge
   return (
     <p
       aria-live="polite"
-      className={price === null ? "noir-ash text-base" : "noir-head text-[2rem]"}
+      className={price === null ? "text-base text-muted-foreground" : `${HEADING} text-[2rem]`}
       data-booking-total=""
     >
       {text}
@@ -240,9 +256,11 @@ function SessionAside(props: { session: PublicCourseSession; target: BookingTarg
   }
   return (
     <>
-      {spots === null ? null : <span className="noir-course__spots block">{spots}</span>}
+      {spots === null ? null : <span className={SPOTS}>{spots}</span>}
       {note === null ? null : (
-        <span className="noir-ash block text-base">{localized(note, props.target.locale)}</span>
+        <span className="block text-base text-muted-foreground">
+          {localized(note, props.target.locale)}
+        </span>
       )}
     </>
   );
@@ -254,7 +272,7 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
   // One day is nothing to choose between: it is what the booking is for.
   if (course.sessions.length === 1 && only) {
     return (
-      <div className="noir-choice noir-choice--fixed" data-fixed-day="">
+      <div className={cn(CHOICE, "cursor-default border-ink bg-cream")} data-fixed-day="">
         <span>
           <span className="block font-semibold">
             {sessionDayLabel(course, { locale: props.target.locale, session: only })}
@@ -270,12 +288,12 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
       name="sessionIds"
       render={(field) => (
         <FormItem>
-          <p className="noir-ash text-base">{m.book_days_hint()}</p>
+          <p className="text-base text-muted-foreground">{m.book_days_hint()}</p>
           <div className="grid gap-2.5">
             {course.sessions.map((session) => {
               const full = isSessionFull(session);
               return (
-                <label className="noir-choice" key={session.id}>
+                <label className={CHOICE} key={session.id}>
                   <input
                     checked={field.field.value.includes(session.id) && !full}
                     disabled={full}
@@ -306,7 +324,7 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
               );
             })}
           </div>
-          <FormMessage />
+          <FormMessage className={MESSAGE} />
         </FormItem>
       )}
     />
@@ -362,11 +380,13 @@ function TextField(props: {
       name={props.name}
       render={(field) => (
         <FormItem className="content-start">
-          <FormLabel className="noir-book__label">{props.label}</FormLabel>
-          {props.hint === null ? null : <FormDescription>{props.hint}</FormDescription>}
+          <FormLabel className={LABEL}>{props.label}</FormLabel>
+          {props.hint === null ? null : (
+            <FormDescription className={DESCRIPTION}>{props.hint}</FormDescription>
+          )}
           <FormControl>
             <Input
-              className="noir-book__input"
+              className={INPUT}
               {...props.input}
               {...field.field}
               onBlur={(event) => {
@@ -378,7 +398,7 @@ function TextField(props: {
               }}
             />
           </FormControl>
-          <FormMessage />
+          <FormMessage className={MESSAGE} />
         </FormItem>
       )}
     />
@@ -398,8 +418,10 @@ function CheckboxField(props: {
       name={props.name}
       render={(field) => (
         <FormItem>
-          <FormDescription className="noir-book__statement">{props.statement}</FormDescription>
-          <label className="noir-choice">
+          <FormDescription className="text-base leading-[1.4] text-foreground">
+            {props.statement}
+          </FormDescription>
+          <label className={CHOICE}>
             <FormControl>
               <input
                 checked={field.field.value}
@@ -414,7 +436,7 @@ function CheckboxField(props: {
             </FormControl>
             <span>{props.label}</span>
           </label>
-          <FormMessage />
+          <FormMessage className={MESSAGE} />
         </FormItem>
       )}
     />
@@ -429,7 +451,10 @@ function FormProblem(props: { control: BookingFormControl }) {
     return null;
   }
   return (
-    <p className="noir-book__problem" role="alert">
+    <p
+      className="border-[1.5px] border-destructive px-4 py-[0.8rem] leading-[1.45] font-medium text-destructive"
+      role="alert"
+    >
       {message}
     </p>
   );
@@ -552,7 +577,7 @@ export function BookingFormView(props: {
               tidy={null}
             />
           </div>
-          <p className="noir-book__aside">{m.book_privacy_note()}</p>
+          <p className={ASIDE}>{m.book_privacy_note()}</p>
           <TextField
             control={control}
             hint={m.book_personal_number_hint()}
@@ -607,7 +632,7 @@ export function BookingFormView(props: {
         >
           <SessionChoices control={control} target={target} />
           <BookingTotal control={control} target={target} />
-          {isMamma ? null : <p className="noir-book__aside">{m.book_no_babies()}</p>}
+          {isMamma ? null : <p className={ASIDE}>{m.book_no_babies()}</p>}
         </Section>
 
         <Section legend={m.book_training_legend()}>
@@ -624,19 +649,19 @@ export function BookingFormView(props: {
             name="health"
             render={(field) => (
               <FormItem>
-                <FormLabel className="noir-book__label">{m.book_health_label()}</FormLabel>
-                <FormDescription>
+                <FormLabel className={LABEL}>{m.book_health_label()}</FormLabel>
+                <FormDescription className={DESCRIPTION}>
                   {isMamma ? m.book_health_hint_mamma() : m.book_health_hint_tjej()}
                 </FormDescription>
                 <FormControl>
                   <Textarea
-                    className="noir-book__input"
+                    className={INPUT}
                     maxLength={HEALTH_MAX_LENGTH}
                     rows={3}
                     {...field.field}
                   />
                 </FormControl>
-                <FormMessage />
+                <FormMessage className={MESSAGE} />
               </FormItem>
             )}
           />
@@ -674,10 +699,13 @@ export function BookingFormView(props: {
 
         <div className="grid gap-3">
           <FormProblem control={control} />
-          <SubmitButton className="noir-book__submit" size="lg">
+          <SubmitButton
+            className="min-h-14 w-full rounded-none text-sm font-semibold tracking-[0.16em] uppercase"
+            size="lg"
+          >
             {m.book_submit()}
           </SubmitButton>
-          <p className="noir-ash text-center text-base">{m.book_invoice_note()}</p>
+          <p className="text-center text-base text-muted-foreground">{m.book_invoice_note()}</p>
         </div>
       </div>
     </Form>

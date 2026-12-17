@@ -103,11 +103,14 @@ describe("the first screen", () => {
     ).toBeNull();
     expect(within(firstScreen()).getAllByRole("img", { name: m.app_name() })).toHaveLength(1);
     // The header's copy, which only shrinks into the bar where CSS can animate it, is never read out.
-    const copy = screen.getByRole("banner").querySelector(".noir-header__logo");
-    expect(copy?.getAttribute("aria-hidden")).toBe("true");
+    const [copy] = within(screen.getByRole("banner")).getAllByRole("img", {
+      hidden: true,
+      name: m.app_name(),
+    });
+    expect(copy?.closest("[aria-hidden='true']")).not.toBeNull();
     // The header keeps its "Boka nu" and the language switch.
     expect(
-      within(screen.getByRole("banner")).getByRole("link", { name: m.design_noir_book_now() }),
+      within(screen.getByRole("banner")).getByRole("link", { name: m.home_book_now() }),
     ).toBeTruthy();
   });
 
@@ -236,7 +239,7 @@ describe("home page with courses", () => {
 
     expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
     const bookLink = within(card(SPRING)).getByRole("link", {
-      name: m.design_noir_book_course({ course: SPRING.title.sv }),
+      name: m.course_book_label({ course: SPRING.title.sv }),
     });
     expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}`);
   });
@@ -270,7 +273,7 @@ describe("home page with courses", () => {
   it("leads every other 'book' on the page to the courses section, which the header names", async () => {
     using _view = await renderHome([SPRING]);
 
-    expect(screen.getByRole("link", { name: m.design_noir_book_now() }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: m.home_book_now() }).getAttribute("href")).toBe(
       "#courses",
     );
     expect(screen.getByRole("link", { name: m.nav_courses() }).getAttribute("href")).toBe(
@@ -298,7 +301,7 @@ describe("home page with courses", () => {
     expect(
       full
         .getByRole("link", {
-          name: m.design_noir_waitlist_course({ course: AUTUMN_FULL.title.sv }),
+          name: m.course_waitlist_label({ course: AUTUMN_FULL.title.sv }),
         })
         .getAttribute("href"),
     ).toMatch(/^mailto:/);
@@ -316,7 +319,7 @@ describe("home page with courses", () => {
     expect(hrefs('a[href^="#book-"]')).toEqual([]);
     expect(
       within(card(soldOut))
-        .getByRole("link", { name: m.design_noir_waitlist_course({ course: soldOut.title.sv }) })
+        .getByRole("link", { name: m.course_waitlist_label({ course: soldOut.title.sv }) })
         .getAttribute("href"),
     ).toMatch(/^mailto:/);
   });

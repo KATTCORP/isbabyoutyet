@@ -5,7 +5,15 @@ import { AddToCalendar } from "@/components/add-to-calendar";
 import { BookingFormView } from "@/components/booking/booking-form";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { CourseBrief } from "@/components/booking/course-brief";
-import { NoirIcon } from "@/components/designs/noir/noir-ui";
+import {
+  ASIDE,
+  BUTTON,
+  HEADING,
+  LINE_BUTTON,
+  LineIcon,
+  QUIET_LINK,
+  SECTION_RULE,
+} from "@/components/site-ui";
 import type { StartBookingArgs } from "@/lib/bookings";
 import { localized } from "@/lib/course-format";
 import { isBookable } from "@/lib/course-spots";
@@ -21,17 +29,17 @@ function NotBookable(props: { course: PublicCourse; locale: Locale }) {
   const isOver = props.course.status === "closed";
   const subject = encodeURIComponent(localized(props.course.title, props.locale));
   return (
-    <section className="noir-book__section" data-not-bookable="">
-      <h2 className="noir-head text-[2rem]">
+    <section className={SECTION_RULE} data-not-bookable="">
+      <h2 className={`${HEADING} text-[2rem]`}>
         {isOver ? m.book_closed_title() : m.book_full_title()}
       </h2>
       <p className="mt-3">{isOver ? m.book_closed_body() : m.book_full_body()}</p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <a className="noir-button" href={`mailto:${CONTACT_EMAIL}?subject=${subject}`}>
+        <a className={BUTTON} href={`mailto:${CONTACT_EMAIL}?subject=${subject}`}>
           {m.book_contact_cta()}
-          <NoirIcon className="size-4" name="arrow" />
+          <LineIcon className="size-4" name="arrow" />
         </a>
-        <a className="noir-button noir-button--line" href={INSTAGRAM_URL}>
+        <a className={LINE_BUTTON} href={INSTAGRAM_URL}>
           {m.home_cta_instagram()}
         </a>
       </div>
@@ -53,7 +61,7 @@ const MAMMA_INFO = [
 
 function MammaInfo() {
   return (
-    <section aria-labelledby="book-info-title" className="noir-book__aside" data-book-info="">
+    <section aria-labelledby="book-info-title" className={ASIDE} data-book-info="">
       <h2 className="font-semibold" id="book-info-title">
         {m.book_info_title()}
       </h2>
@@ -89,11 +97,11 @@ export function BookingPageView(props: {
       <div className="mt-3 flex flex-wrap items-start gap-x-6">
         <AddToCalendar
           booked={false}
-          className="noir-calendar"
+          className={undefined}
           sessions={course.sessions}
           slug={course.slug}
         />
-        <Link className="noir-course__more" hash={FAQ_HASH} to="/">
+        <Link className={QUIET_LINK} hash={FAQ_HASH} to="/">
           {m.book_faq_link()}
         </Link>
       </div>

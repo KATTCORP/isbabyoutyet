@@ -8,7 +8,6 @@ import { use } from "react";
 import { z } from "zod";
 
 import { CourseFormView } from "@/components/admin/course-form";
-import noirCss from "@/components/designs/noir/noir.css?url";
 import { courseErrorMessage } from "@/lib/course-errors";
 import { blankCourseFormValues, copiedCourseFormValues } from "@/lib/course-form";
 import { hasDemoLogin } from "@/lib/has-demo-login";
@@ -35,8 +34,6 @@ export const Route = createFileRoute("/admin/courses/new")({
     return handles;
   },
   head: () => ({
-    // The form previews the course's card as the home page draws it.
-    links: [{ href: noirCss, rel: "stylesheet" }],
     meta: [{ title: `${m.admin_new_course()} · ${m.app_name()}` }],
   }),
   component: NewCoursePage,

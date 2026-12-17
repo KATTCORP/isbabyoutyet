@@ -3,7 +3,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
 import type { ReactNode } from "react";
 
-import { NoirLogo } from "@/components/designs/noir/noir-ui";
+import { Logo } from "@/components/site-ui";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { m } from "@/paraglide/messages";
 
@@ -122,7 +122,7 @@ export function AdminShell(props: { children: ReactNode; email: string; signOut:
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div className="flex items-center gap-4">
             <Link className="flex items-center gap-3" to="/admin">
-              <NoirLogo className="w-24" />
+              <Logo className="w-24" />
               <span className="font-display text-2xl uppercase">{m.admin_title()}</span>
             </Link>
             <Link

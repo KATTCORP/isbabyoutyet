@@ -1,0 +1,189 @@
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { ReactNode } from "react";
+
+import { cn } from "@workspace/ui/lib/utils";
+
+import { BookLink } from "@/components/book-link";
+import { ReelVideo } from "@/components/reel-video";
+import { BUTTON, CAPS, LineIcon, Logo, TEXT_LINK } from "@/components/site-ui";
+import {
+  courseDaysShort,
+  courseStartShort,
+  isSingleClass,
+  localized,
+  lowestPrice,
+  priceLabel,
+  singleClassDaysShort,
+} from "@/lib/course-format";
+import { reels } from "@/lib/photos";
+import type { QuickBook } from "@/lib/quick-book";
+import { m } from "@/paraglide/messages";
+import type { Locale } from "@/paraglide/runtime";
+
+/**
+ * What a row of the first screen's list is for: booking (a row where
+ * "Boka" is all there is), or showing the course further down the page,
+ * where its one "Boka" is (the home page).
+ */
+type QuickRowGo = "book" | "show";
+
+type HeroProps = {
+  readonly go: QuickRowGo;
+  readonly listed: QuickBook;
+  readonly locale: Locale;
+};
+
+type QuickRowProps = {
+  readonly course: PublicCourse;
+  readonly go: QuickRowGo;
+  readonly locale: Locale;
+};
+
+/** When it runs and what it costs, on one line: a round by its days and start, a single class by its date. */
+function quickRowMeta(course: PublicCourse, locale: Locale) {
+  const price = lowestPrice(course);
+  const from = price === null ? null : priceLabel(price, locale);
+  if (isSingleClass(course)) {
+    return [singleClassDaysShort(course, locale), from].filter((part) => part !== null).join(" · ");
+  }
+  return [
+    courseDaysShort(course, locale),
+    m.course_starts({ date: courseStartShort(course, locale) }),
+    from === null ? null : m.quick_book_from_price({ price: from }),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+}
+
+/** The mark at the end of a row, darker while the row is pointed at. */
+const GO =
+  "inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] bg-primary px-[0.85rem] text-[0.75rem] font-semibold tracking-[0.16em] text-primary-foreground uppercase transition-colors duration-150 ease-[ease] group-hover:bg-primary-hover";
+
+/**
+ * One open round: its name, when it runs and what it costs, and a blush
+ * mark at the end of the line: "Boka", or just an arrow down the page where
+ * the course's card has the one "Boka". The row leads to the course's card.
+ */
+function QuickRow(props: QuickRowProps) {
+  return (
+    <BookLink
+      ariaLabel={null}
+      // Rules only between the rows: the card is the frame.
+      className="group flex min-h-[3.875rem] items-center justify-between gap-[0.9rem] py-[0.45rem] max-sm:min-h-[3.25rem] max-sm:py-[0.4rem] [li+li>&]:border-t [li+li>&]:border-border"
+      course={props.course}
+    >
+      <span className="min-w-0">
+        <span
+          className={cn(
+            "block text-[0.9375rem] leading-[1.3] font-semibold tracking-[0.12em] uppercase max-sm:text-[0.875rem] max-sm:tracking-[0.1em]",
+            // On the narrowest phones a long course name still gets one line.
+            props.go === "show" && "max-[23.5rem]:text-[0.8125rem] max-[23.5rem]:tracking-[0.09em]",
+          )}
+        >
+          {localized(props.course.title, props.locale)}
+        </span>
+        <span className="mt-[0.1rem] block text-[0.9375rem] leading-[1.35] text-muted-foreground max-sm:text-[0.875rem]">
+          {quickRowMeta(props.course, props.locale)}
+        </span>
+      </span>
+      {props.go === "book" ? (
+        <span className={GO}>
+          {m.course_book()}
+          <LineIcon className="size-4" name="arrow" />
+        </span>
+      ) : (
+        // Only an arrow: the row shows the course further down, it doesn't book it.
+        <span className={cn(GO, "w-9 justify-center p-0")}>
+          <LineIcon className="size-4 rotate-90" name="arrow" />
+        </span>
+      )}
+    </BookLink>
+  );
+}
+
+function QuickBookList(props: HeroProps) {
+  return (
+    <nav aria-label={m.quick_book_label()}>
+      {/* "Öppet för bokning" as a blush tab stuck on the card's top edge. */}
+      <p
+        aria-hidden="true"
+        className={cn(
+          CAPS,
+          "-mt-8 mb-1 -ml-[0.4rem] w-fit -rotate-2 border-2 border-ink bg-blush px-[0.65rem] py-[0.2rem] font-semibold text-ink",
+        )}
+      >
+        {m.quick_book_label()}
+      </p>
+      <ul>
+        {props.listed.courses.map((course) => (
+          <li key={course.id}>
+            <QuickRow course={course} go={props.go} locale={props.locale} />
+          </li>
+        ))}
+      </ul>
+      {props.listed.hasMore ? (
+        <a
+          className={cn(CAPS, TEXT_LINK, "mt-3 inline-flex min-h-11 items-center")}
+          href="#courses"
+        >
+          {m.quick_book_more()}
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
+type HeroFrameProps = {
+  /** What goes under the line: the way to book. */
+  readonly children: ReactNode;
+};
+
+/**
+ * The first screen: Sofie's clip from a mammaträning class fills it, bright
+ * and nearly as shot, and over it the logo (the page's only one up here: the
+ * header has none), one line in wide capitals on a blush strip, and the way
+ * to book on a cream card. Only the strip of clip behind the logo is shaded.
+ */
+export function HeroFrame(props: HeroFrameProps) {
+  return (
+    <section
+      // Room for the header row above, and a strip of the mat below.
+      className="hero relative isolate flex min-h-svh flex-col overflow-clip px-5 pt-[3.75rem] pb-10 sm:px-8 sm:pt-20 sm:pb-14 lg:min-h-[min(100svh,60rem)] lg:justify-center lg:px-10 lg:pt-[5.5rem] lg:pb-[4.5rem]"
+      id="top"
+    >
+      <ReelVideo
+        className="hero-reel absolute inset-0 -z-1 bg-blush [&_img]:object-[50%_55%] [&_video]:object-[50%_55%] [&_video]:filter-[saturate(1.08)_sepia(0.07)_brightness(1.03)] lg:[&_video]:object-[50%_52%]"
+        reel={reels.mammatraning}
+      />
+      <div className="hero-copy flex w-full flex-1 flex-col lg:mx-auto lg:max-w-[76rem] lg:flex-[0_1_auto]">
+        <Logo className="hero-logo block w-full max-w-[24rem] drop-shadow-[0_2px_10px_rgb(32_19_17/0.45)] lg:max-w-[29rem]" />
+        {/* The line on a blush strip, set a little askew like tape: legible over any frame. */}
+        <h1 className="mt-4 max-w-[21rem] origin-left -rotate-[1.5deg] text-[0.9375rem] leading-[1.95] font-semibold tracking-[0.13em] uppercase sm:max-w-[30rem] sm:text-[1.125rem] lg:mt-[1.4rem]">
+          <span className="bg-blush px-[0.55em] py-[0.3em] text-ink box-decoration-clone">
+            {m.home_hero_title()}
+          </span>
+        </h1>
+        {/* The way to book: a cream card at the bottom of the screen, under the group. */}
+        <div className="surface-cream mt-auto mr-[0.3125rem] max-w-[27rem] border-2 border-ink px-4 pt-[1.1rem] pb-[0.85rem] shadow-[0.3125rem_0.3125rem_0_var(--color-ink)] sm:px-[1.4rem] sm:pt-5 sm:pb-4 lg:mt-8">
+          {props.children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The first screen with courses from the backend: every round you can book, each a link. */
+export function Hero(props: HeroProps) {
+  return (
+    <HeroFrame>
+      {props.listed.courses.length === 0 ? (
+        <a className={BUTTON} href="#courses">
+          {m.home_hero_cta()}
+          <LineIcon className="size-4" name="arrow" />
+        </a>
+      ) : (
+        <QuickBookList go={props.go} listed={props.listed} locale={props.locale} />
+      )}
+    </HeroFrame>
+  );
+}

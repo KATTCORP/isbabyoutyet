@@ -137,7 +137,7 @@ function CheckboxField(props: {
             <FormControl>
               <input
                 checked={field.field.value}
-                className="mt-1 size-5 shrink-0 accent-(--blush)"
+                className="mt-1 size-5 shrink-0 accent-blush"
                 name={field.field.name}
                 onBlur={field.field.onBlur}
                 onChange={(event) => {

@@ -1,7 +1,22 @@
 import type { CourseKind, CourseVenue } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
-import { MapsLink, NoirIcon, NoirLogo, NoirPhoto } from "@/components/designs/noir/noir-ui";
+import { cn } from "@workspace/ui/lib/utils";
+
+import {
+  BUTTON,
+  CAPS,
+  FOLD,
+  FOLD_SUMMARY,
+  FoldSign,
+  HEADING,
+  LINE_BUTTON,
+  LineIcon,
+  MapsLink,
+  PhotoFrame,
+  SECTION_HEADING,
+  TEXT_LINK,
+} from "@/components/site-ui";
 import { bookingTerms } from "@/lib/booking-terms";
 import { photos } from "@/lib/photos";
 import type { Photo } from "@/lib/photos";
@@ -33,48 +48,56 @@ type WaysProps = {
 };
 
 /** The three ways to train with Sofie. The two classes share a link; personal training goes to her inbox. */
-export function NoirWays(props: WaysProps) {
+export function Ways(props: WaysProps) {
   const ways: ReadonlyArray<Way> = [
     {
       ...props.classLink,
       imageClassName: "object-[35%_62%]",
-      line: m.design_noir_way_mamma_line,
+      line: m.home_way_mamma_line,
       photo: photos.crawlTogether,
       title: m.course_kind_mammatraning,
     },
     {
       ...props.classLink,
       imageClassName: "object-[50%_58%]",
-      line: m.design_noir_way_tjej_line,
+      line: m.home_way_tjej_line,
       photo: photos.guardUp,
-      title: m.design_noir_way_tjej_title,
+      title: m.home_way_tjej_title,
     },
     {
       cta: m.pt_cta(),
       href: MAILTO,
       imageClassName: "object-[70%_30%]",
-      line: m.design_noir_way_pt_line,
+      line: m.home_way_pt_line,
       photo: photos.padsMural,
       title: m.pt_title,
     },
   ];
   return (
-    <section aria-label={m.design_noir_ways_label()}>
-      <ul className="grid gap-0.5 bg-(--noir-bone) md:grid-cols-3">
+    <section aria-label={m.home_ways_label()}>
+      <ul className="grid gap-0.5 bg-bone md:grid-cols-3">
         {ways.map((way) => (
-          <li className="bg-(--noir-black)" key={way.title()}>
-            <a className="noir-way" href={way.href}>
-              <NoirPhoto
-                className=""
+          <li className="bg-background" key={way.title()}>
+            <a
+              className="group relative isolate flex min-h-[19rem] flex-col items-center justify-end overflow-hidden px-5 py-7 text-center md:min-h-[26rem] md:px-6 md:py-9"
+              href={way.href}
+            >
+              <PhotoFrame
+                className="way-photo-shade absolute inset-0 -z-1"
                 eager={false}
-                imageClassName={way.imageClassName}
+                imageClassName={cn(
+                  "transition-transform duration-500 ease-[ease] motion-safe:group-hover:scale-[1.03]",
+                  way.imageClassName,
+                )}
                 photo={way.photo}
               />
-              <h2 className="noir-way__title">{way.title()}</h2>
+              <h2 className="text-[1.375rem] leading-[1.2] font-semibold tracking-[0.08em] uppercase">
+                {way.title()}
+              </h2>
               <p className="mt-2 max-w-[15rem]">{way.line()}</p>
-              <span className="noir-button mt-5">
+              <span className={cn(BUTTON, "mt-5 group-hover:bg-primary-hover")}>
                 {way.cta}
-                <NoirIcon className="size-4" name="arrow" />
+                <LineIcon className="size-4" name="arrow" />
               </span>
             </a>
           </li>
@@ -90,24 +113,24 @@ type Value = {
 };
 
 const values = [
-  { icon: "people", label: m.design_noir_value_community },
-  { icon: "heart", label: m.design_noir_value_confidence },
-  { icon: "weight", label: m.design_noir_value_levels },
-  { icon: "growth", label: m.design_noir_value_growth },
+  { icon: "people", label: m.home_value_community },
+  { icon: "heart", label: m.home_value_confidence },
+  { icon: "weight", label: m.home_value_levels },
+  { icon: "growth", label: m.home_value_growth },
 ] as const satisfies ReadonlyArray<Value>;
 
 /** What you get out of it, as four signs in a row. */
-export function NoirValues() {
+export function Values() {
   return (
-    <section className="noir-light noir-light--blush">
+    <section className="surface-blush">
       <ul className={`${SECTION} grid grid-cols-2 gap-y-8 py-9 lg:grid-cols-4 lg:py-7`}>
         {values.map((value) => (
           <li
-            className="flex flex-col items-center gap-2.5 px-3 text-center lg:border-l lg:border-(--noir-line) lg:first:border-l-0"
+            className="flex flex-col items-center gap-2.5 px-3 text-center lg:border-l lg:border-border lg:first:border-l-0"
             key={value.icon}
           >
-            <NoirIcon className="size-9" name={value.icon} />
-            <span className="noir-caps max-w-[11rem] text-[0.75rem]">{value.label()}</span>
+            <LineIcon className="size-9" name={value.icon} />
+            <span className={cn(CAPS, "max-w-[11rem]")}>{value.label()}</span>
           </li>
         ))}
       </ul>
@@ -186,28 +209,28 @@ function TrainingClassBlock(props: TrainingClassProps) {
   const [first, ...rest] = props.training.paragraphs;
   return (
     <article aria-labelledby={`training-${props.training.kind}`}>
-      <NoirPhoto
+      <PhotoFrame
         className="aspect-[4/3] w-full"
         eager={false}
         imageClassName={props.training.imageClassName}
         photo={props.training.photo}
       />
       <h3
-        className="noir-head mt-6 text-[2rem] sm:text-[2.25rem]"
+        className={`${HEADING} mt-6 text-[2rem] sm:text-[2.25rem]`}
         id={`training-${props.training.kind}`}
       >
         {props.training.title()}
       </h3>
       {first === undefined ? null : <p className="mt-4">{first()}</p>}
       {rest.map((paragraph) => (
-        <p className="noir-ash mt-3" key={paragraph()}>
+        <p className="mt-3 text-muted-foreground" key={paragraph()}>
           {paragraph()}
         </p>
       ))}
       {props.courseHref === null ? null : (
-        <a className="noir-button noir-button--line mt-6" href={props.courseHref}>
+        <a className={cn(LINE_BUTTON, "mt-6")} href={props.courseHref}>
           {m.training_course_cta()}
-          <NoirIcon className="size-4" name="arrow" />
+          <LineIcon className="size-4" name="arrow" />
         </a>
       )}
     </article>
@@ -215,12 +238,12 @@ function TrainingClassBlock(props: TrainingClassProps) {
 }
 
 /** How each class trains, side by side, then their four parts, and what coming with a baby looks like. */
-export function NoirTraining(props: TrainingProps) {
+export function Training(props: TrainingProps) {
   return (
-    <section className="noir-light" id="training">
+    <section className="surface-cream" id="training">
       <div className={`${SECTION} py-20 sm:py-28`}>
-        <p className="noir-caps">{m.nav_training()}</p>
-        <h2 className="noir-head noir-h2 mt-3">{m.design_noir_training_title()}</h2>
+        <p className={CAPS}>{m.nav_training()}</p>
+        <h2 className={`${HEADING} ${SECTION_HEADING} mt-3`}>{m.home_training_title()}</h2>
         <div className="mt-10 grid gap-14 md:grid-cols-2 lg:mt-14 lg:gap-20">
           {trainingClasses.map((training) => (
             <TrainingClassBlock
@@ -231,34 +254,34 @@ export function NoirTraining(props: TrainingProps) {
           ))}
         </div>
 
-        <dl className="mt-16 grid gap-x-10 gap-y-8 border-t border-(--noir-line) pt-10 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4">
+        <dl className="mt-16 grid gap-x-10 gap-y-8 border-t border-border pt-10 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4">
           {pillars.map((pillar) => (
             <div key={pillar.title()}>
-              <dt className="noir-head text-[1.75rem]">{pillar.title()}</dt>
-              <dd className="noir-ash mt-2 text-base">{pillar.body()}</dd>
+              <dt className={`${HEADING} text-[1.75rem]`}>{pillar.title()}</dt>
+              <dd className="mt-2 text-base text-muted-foreground">{pillar.body()}</dd>
             </div>
           ))}
         </dl>
 
-        <div className="mt-16 grid gap-x-16 gap-y-12 border-t border-(--noir-line) pt-10 lg:mt-24 lg:grid-cols-3">
+        <div className="mt-16 grid gap-x-16 gap-y-12 border-t border-border pt-10 lg:mt-24 lg:grid-cols-3">
           <div>
-            <h3 className="noir-head text-[1.75rem]">{m.babies_title()}</h3>
-            <p className="noir-ash mt-3 text-base">{props.babies}</p>
+            <h3 className={`${HEADING} text-[1.75rem]`}>{m.babies_title()}</h3>
+            <p className="mt-3 text-base text-muted-foreground">{props.babies}</p>
           </div>
           <div>
-            <h3 className="noir-head text-[1.75rem]">{m.bring_title()}</h3>
-            <p className="noir-ash mt-3 text-base">{m.bring_intro()}</p>
+            <h3 className={`${HEADING} text-[1.75rem]`}>{m.bring_title()}</h3>
+            <p className="mt-3 text-base text-muted-foreground">{m.bring_intro()}</p>
             <ul className="mt-3 text-base">
               {bring.map((item) => (
-                <li className="border-t border-(--noir-line) py-2" key={item()}>
+                <li className="border-t border-border py-2" key={item()}>
                   {item()}
                 </li>
               ))}
             </ul>
           </div>
           <div>
-            <h3 className="noir-head text-[1.75rem]">{m.venue_title()}</h3>
-            <p className="noir-ash mt-3 text-base">{m.venue_body()}</p>
+            <h3 className={`${HEADING} text-[1.75rem]`}>{m.venue_title()}</h3>
+            <p className="mt-3 text-base text-muted-foreground">{m.venue_body()}</p>
             <MapsLink className="mt-4 inline-block text-base" venue={props.venue} />
           </div>
         </div>
@@ -268,39 +291,39 @@ export function NoirTraining(props: TrainingProps) {
 }
 
 const words = [
-  m.design_noir_word_training,
-  m.design_noir_word_community,
-  m.design_noir_word_confidence,
-  m.design_noir_word_strength,
-  m.design_noir_word_balance,
+  m.home_word_training,
+  m.home_word_community,
+  m.home_word_confidence,
+  m.home_word_strength,
+  m.home_word_balance,
 ] as const satisfies ReadonlyArray<() => string>;
 
 /**
  * "Mer än bara träning": Sofie in her own words on paper, her portrait in
  * the middle, and the handwritten line on blush with the five words under it.
  */
-export function NoirAbout() {
+export function About() {
   return (
-    <section className="noir-light noir-light--paper" id="about">
+    <section className="surface-paper" id="about">
       <div className="grid lg:grid-cols-[1.25fr_1fr_0.75fr]">
         <div className="px-5 py-16 sm:px-8 sm:py-20 lg:py-24 lg:pr-12 lg:pl-[max(2.5rem,calc((100vw-76rem)/2+2.5rem))]">
-          <p className="noir-caps">{m.design_noir_about_kicker()}</p>
-          <h2 className="noir-head noir-h2 mt-3">{m.design_noir_about_title()}</h2>
+          <p className={CAPS}>{m.home_about_kicker()}</p>
+          <h2 className={`${HEADING} ${SECTION_HEADING} mt-3`}>{m.home_about_title()}</h2>
           <p className="mt-6 font-medium">{m.about_title()}</p>
           <p className="mt-2 max-w-[34rem]">{m.about_body()}</p>
         </div>
-        <NoirPhoto
+        <PhotoFrame
           className="aspect-[4/3] lg:aspect-auto lg:min-h-[30rem]"
           eager={false}
           imageClassName="object-[22%_38%]"
           photo={photos.sofieSelfie}
         />
-        <div className="flex flex-col items-center justify-center bg-(--noir-blush) px-6 py-14 text-center lg:py-10">
-          <p className="noir-script max-w-[14rem] -rotate-6 text-[2.35rem]">
-            {m.design_noir_quote()}
+        <div className="flex flex-col items-center justify-center bg-blush px-6 py-14 text-center lg:py-10">
+          <p className="max-w-[14rem] -rotate-6 font-script text-[2.35rem] leading-[1.05] font-normal">
+            {m.home_quote()}
           </p>
-          <NoirIcon className="mt-5 size-8" name="heart" />
-          <ul className="noir-caps mt-7 grid gap-1.5 border-t border-(--noir-line) pt-7">
+          <LineIcon className="mt-5 size-8" name="heart" />
+          <ul className={cn(CAPS, "mt-7 grid gap-1.5 border-t border-border pt-7")}>
             {words.map((word) => (
               <li key={word()}>{word()}</li>
             ))}
@@ -309,19 +332,19 @@ export function NoirAbout() {
       </div>
       <div className={`${SECTION} grid gap-x-20 gap-y-10 py-14 lg:grid-cols-2 lg:py-20`}>
         <div className="max-w-[32rem]">
-          <h3 className="noir-head text-[1.75rem]">{m.pt_title()}</h3>
-          <p className="noir-ash mt-3 text-base">{m.pt_body()}</p>
-          <a className="noir-button noir-button--line mt-5" href={MAILTO}>
+          <h3 className={`${HEADING} text-[1.75rem]`}>{m.pt_title()}</h3>
+          <p className="mt-3 text-base text-muted-foreground">{m.pt_body()}</p>
+          <a className={cn(LINE_BUTTON, "mt-5")} href={MAILTO}>
             {m.pt_cta()}
-            <NoirIcon className="size-4" name="arrow" />
+            <LineIcon className="size-4" name="arrow" />
           </a>
         </div>
         <div className="max-w-[32rem]">
-          <h3 className="noir-head text-[1.75rem]">{m.community_title()}</h3>
-          <p className="noir-ash mt-3 text-base">{m.community_body()}</p>
-          <a className="noir-button noir-button--line mt-5" href={INSTAGRAM_URL}>
-            {m.design_noir_instagram({ handle: INSTAGRAM_HANDLE })}
-            <NoirIcon className="size-4" name="arrow" />
+          <h3 className={`${HEADING} text-[1.75rem]`}>{m.community_title()}</h3>
+          <p className="mt-3 text-base text-muted-foreground">{m.community_body()}</p>
+          <a className={cn(LINE_BUTTON, "mt-5")} href={INSTAGRAM_URL}>
+            {m.instagram_follow({ handle: INSTAGRAM_HANDLE })}
+            <LineIcon className="size-4" name="arrow" />
           </a>
         </div>
       </div>
@@ -352,23 +375,23 @@ type FoldProps = {
 
 function Fold(props: FoldProps) {
   return (
-    <details className="noir-fold">
-      <summary>
+    <details className={FOLD}>
+      <summary className={FOLD_SUMMARY}>
         <span>{props.title}</span>
-        <span aria-hidden="true" className="noir-fold__sign" />
+        <FoldSign />
       </summary>
-      <div className="noir-ash pr-8 pb-6">{props.children}</div>
+      <div className="pr-8 pb-6 text-muted-foreground">{props.children}</div>
     </details>
   );
 }
 
 /** The questions, with the booking terms as the last one. */
-export function NoirFaq() {
+export function Faq() {
   return (
-    <section className="noir-light" id="faq">
+    <section className="surface-cream" id="faq">
       <div className={`${SECTION} grid gap-10 py-20 sm:py-28 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20`}>
-        <h2 className="noir-head noir-h2">{m.faq_title()}</h2>
-        <div className="border-t border-(--noir-line)">
+        <h2 className={`${HEADING} ${SECTION_HEADING}`}>{m.faq_title()}</h2>
+        <div className="border-t border-border">
           {faqs.map((faq) => (
             <Fold key={faq.question()} title={faq.question()}>
               <p>{faq.answer()}</p>
@@ -401,38 +424,42 @@ type NextProps = {
 };
 
 /** The last push: three steps over the pads and the baby toys, then how to reach Sofie. */
-export function NoirNext(props: NextProps) {
+export function NextStep(props: NextProps) {
   const steps: ReadonlyArray<Step> = [
-    { body: m.design_noir_step_choose_body(), title: m.design_noir_step_choose() },
-    { body: props.bookStep, title: m.design_noir_step_book() },
-    { body: m.design_noir_step_come_body(), title: m.design_noir_step_come() },
+    { body: m.home_step_choose_body(), title: m.home_step_choose() },
+    { body: props.bookStep, title: m.home_step_book() },
+    { body: m.home_step_come_body(), title: m.home_step_come() },
   ];
   return (
-    <section className="noir-next" id="contact">
-      <NoirPhoto
-        className="noir-photo--toned"
+    <section className="relative isolate overflow-clip" id="contact">
+      {/* Only this still life is toned and darkened, so the words on it read. */}
+      <PhotoFrame
+        className="absolute inset-0 -z-1 after:absolute after:inset-0 after:bg-night/66"
         eager={false}
-        imageClassName="object-[50%_45%]"
+        imageClassName="object-[50%_45%] filter-[grayscale(0.82)_sepia(0.32)_saturate(1.25)_contrast(1.1)_brightness(0.84)]"
         photo={photos.padsAndToys}
       />
       <div className={`${SECTION} py-20 sm:py-28`}>
         <div className="grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-20">
           <div className="max-w-[32rem]">
-            <h2 className="noir-head noir-h2">{m.design_noir_next_title()}</h2>
-            <p className="mt-5">{m.design_noir_next_body()}</p>
-            <a className="noir-button mt-7" href={props.bookHref}>
-              {m.design_noir_next_cta()}
-              <NoirIcon className="size-4" name="arrow" />
+            <h2 className={`${HEADING} ${SECTION_HEADING}`}>{m.home_next_title()}</h2>
+            <p className="mt-5">{m.home_next_body()}</p>
+            <a className={cn(BUTTON, "mt-7")} href={props.bookHref}>
+              {m.home_next_cta()}
+              <LineIcon className="size-4" name="arrow" />
             </a>
           </div>
           <ol className="grid gap-7">
             {steps.map((step, index) => (
               <li className="flex items-center gap-5" key={step.title}>
-                <span aria-hidden="true" className="noir-step__number">
+                <span
+                  aria-hidden="true"
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-bone text-[1.125rem] leading-none"
+                >
                   {index + 1}
                 </span>
                 <span>
-                  <span className="noir-caps block font-semibold">{step.title}</span>
+                  <span className={cn(CAPS, "block")}>{step.title}</span>
                   <span className="block text-base">{step.body}</span>
                 </span>
               </li>
@@ -440,44 +467,31 @@ export function NoirNext(props: NextProps) {
           </ol>
         </div>
 
-        <div className="mt-16 grid gap-x-16 gap-y-8 border-t border-(--noir-line) pt-10 sm:grid-cols-3 lg:mt-24">
+        <div className="mt-16 grid gap-x-16 gap-y-8 border-t border-border pt-10 sm:grid-cols-3 lg:mt-24">
           <div>
-            <h3 className="noir-caps text-(--noir-blush)">{m.contact_email_label()}</h3>
-            <a className="noir-link mt-1 inline-flex min-h-11 items-center text-lg" href={MAILTO}>
+            <h3 className={cn(CAPS, "text-blush")}>{m.contact_email_label()}</h3>
+            <a
+              className={cn(TEXT_LINK, "mt-1 inline-flex min-h-11 items-center text-lg")}
+              href={MAILTO}
+            >
               {CONTACT_EMAIL}
             </a>
           </div>
           <div>
-            <h3 className="noir-caps text-(--noir-blush)">{m.contact_instagram_label()}</h3>
+            <h3 className={cn(CAPS, "text-blush")}>{m.contact_instagram_label()}</h3>
             <a
-              className="noir-link mt-1 inline-flex min-h-11 items-center text-lg"
+              className={cn(TEXT_LINK, "mt-1 inline-flex min-h-11 items-center text-lg")}
               href={INSTAGRAM_URL}
             >
-              {m.design_noir_handle({ handle: INSTAGRAM_HANDLE })}
+              {m.instagram_handle_label({ handle: INSTAGRAM_HANDLE })}
             </a>
           </div>
           <div>
-            <h3 className="noir-caps text-(--noir-blush)">{m.course_where()}</h3>
+            <h3 className={cn(CAPS, "text-blush")}>{m.course_where()}</h3>
             <MapsLink className="mt-3 inline-block text-lg" venue={props.venue} />
           </div>
         </div>
       </div>
     </section>
-  );
-}
-
-export function NoirFooter() {
-  return (
-    <footer className="border-t border-(--noir-line)">
-      <div
-        className={`${SECTION} flex flex-col items-center gap-6 py-12 text-center md:flex-row md:justify-between md:text-left`}
-      >
-        <NoirLogo className="w-[13rem]" />
-        <div className="noir-ash space-y-1 text-[0.9375rem] md:text-right">
-          <p>{m.footer_made_with()}</p>
-          <p>{m.photos_note()}</p>
-        </div>
-      </div>
-    </footer>
   );
 }

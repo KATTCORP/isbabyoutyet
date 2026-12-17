@@ -1,7 +1,9 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
-import { NoirPrices } from "@/components/designs/noir/noir-course-card";
-import { MapsLink } from "@/components/designs/noir/noir-ui";
+import { cn } from "@workspace/ui/lib/utils";
+
+import { CoursePrices, FACTS } from "@/components/course-card";
+import { CAPS, DOT_BEFORE, HEADING, MapsLink } from "@/components/site-ui";
 import {
   courseKindLabel,
   courseStartDate,
@@ -20,17 +22,17 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
   const course = props.course;
   return (
     <section aria-labelledby="course-title">
-      <p className="noir-caps noir-ash">
+      <p className={cn(CAPS, "text-muted-foreground")}>
         {m.book_kicker()}
-        <span className="noir-dot">{courseKindLabel(course.kind)}</span>
+        <span className={DOT_BEFORE}>{courseKindLabel(course.kind)}</span>
       </p>
-      <h1 className="noir-head mt-2 text-[clamp(2.4rem,10vw,3.5rem)]" id="course-title">
+      <h1 className={`${HEADING} mt-2 text-[clamp(2.4rem,10vw,3.5rem)]`} id="course-title">
         {localized(course.title, props.locale)}
       </h1>
-      <p className="noir-ash mt-3 text-base leading-normal sm:text-[1.0625rem]">
+      <p className="mt-3 text-base text-muted-foreground leading-normal sm:text-[1.0625rem]">
         {localized(course.summary, props.locale)}
       </p>
-      <dl className="noir-course__facts mt-4 border-b border-(--noir-line)">
+      <dl className={cn(FACTS, "mt-4 border-b border-border")}>
         <dt>{m.course_when()}</dt>
         <dd>
           <ul>
@@ -41,9 +43,9 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
             ))}
           </ul>
           {isSingleClass(course) ? null : (
-            <p className="noir-ash mt-1">
+            <p className="mt-1 text-muted-foreground">
               <span>{m.course_starts({ date: courseStartDate(course, props.locale) })}</span>
-              <span className="noir-dot">{m.course_weeks({ weeks: course.weeks })}</span>
+              <span className={DOT_BEFORE}>{m.course_weeks({ weeks: course.weeks })}</span>
             </p>
           )}
         </dd>
@@ -53,7 +55,7 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
         </dd>
         <dt>{m.course_price_label()}</dt>
         <dd>
-          <NoirPrices course={course} locale={props.locale} />
+          <CoursePrices course={course} locale={props.locale} />
         </dd>
       </dl>
     </section>
