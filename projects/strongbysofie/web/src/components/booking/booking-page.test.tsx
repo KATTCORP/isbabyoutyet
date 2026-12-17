@@ -157,7 +157,7 @@ describe("what the form sends", () => {
     expect(screen.getByText(m.book_health_hint_mamma())).toBeTruthy();
   });
 
-  test("the questions come in the order of Sofie's own form, with her help texts", async () => {
+  test("the days come first, then Sofie's own questions in her order, with her help texts", async () => {
     const view = await renderWithRouter(
       <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
     );
@@ -169,6 +169,8 @@ describe("what the form sends", () => {
       return label?.textContent ?? "";
     });
     expect(labels).toEqual([
+      expect.stringContaining("Tisdagar"),
+      expect.stringContaining("Torsdagar"),
       m.book_first_name_label(),
       m.book_last_name_label(),
       m.book_personal_number_label(),
@@ -176,8 +178,6 @@ describe("what the form sends", () => {
       m.book_postal_code_label(),
       m.book_city_label(),
       m.book_email_label(),
-      expect.stringContaining("Tisdagar"),
-      expect.stringContaining("Torsdagar"),
       m.book_instagram_label(),
       m.book_health_label(),
       m.book_baby_age_label(),
@@ -344,6 +344,23 @@ describe("checking before sending", () => {
     expect(invalid(m.book_first_name_label())).toBe(true);
     expect(invalid(m.book_last_name_label())).toBe(true);
     expect(onBook).not.toHaveBeenCalled();
+  });
+
+  test("the first problem from the top gets the focus: the days, then the name", async () => {
+    using _view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+
+    submit();
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(day(/Tisdagar/));
+    });
+
+    fireEvent.click(day(/Torsdagar/));
+    submit();
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText(m.book_first_name_label()));
+    });
   });
 
   test("first and last name are each required, with their own message", async () => {
