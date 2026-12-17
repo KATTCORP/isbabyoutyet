@@ -2,7 +2,7 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { bookingHash } from "@/lib/booking-days";
+import { hasDaysToPick } from "@/lib/booking-days";
 
 type BookLinkProps = {
   /** For a link whose visible text doesn't name the course. */
@@ -17,8 +17,8 @@ type BookLinkProps = {
  * booking lives changes in one place. While the form loads the link carries
  * `data-pending` (and `aria-busy`), so it can stay pressed and turn its
  * arrow into a spinner (`PendingArrow`). With days to choose between it
- * lands on them (`#days`, `booking-days.ts`), where the form focuses the
- * first day.
+ * lands on them (history state, not the address: `booking-days.ts`), and
+ * leaves the scrolling to the form.
  */
 export function BookLink(props: BookLinkProps) {
   const matchRoute = useMatchRoute();
@@ -30,8 +30,9 @@ export function BookLink(props: BookLinkProps) {
       aria-label={props.ariaLabel ?? undefined}
       className={props.className}
       data-pending={isPending ? "" : undefined}
-      hash={bookingHash(props.course)}
       params={{ slug: props.course.slug }}
+      resetScroll={!hasDaysToPick(props.course)}
+      state={{ bookDays: hasDaysToPick(props.course) }}
       to="/book/$slug"
     >
       {props.children}

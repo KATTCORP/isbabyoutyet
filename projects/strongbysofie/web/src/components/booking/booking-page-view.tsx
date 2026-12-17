@@ -84,7 +84,7 @@ function MammaInfo() {
  */
 export function BookingPageView(props: {
   course: PublicCourse;
-  /** Arrived from a "Boka" with days to pick (`#days`): the form focuses the first day. */
+  /** Arrived from a "Boka" with days to pick (`booking-days.ts`): the form focuses the first day. */
   focusDays: boolean;
   locale: Locale;
   /** Makes the booking and moves on to its page; rejects with what `bookings.start` threw. */

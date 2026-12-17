@@ -534,7 +534,12 @@ describe("arriving from a Boka", () => {
     using _view = view;
 
     expect(document.activeElement).toBe(day(/Torsdagar/));
-    expect(view.container.querySelector("#days")?.contains(day(/Torsdagar/))).toBe(true);
+    // The day picker glows for a moment.
+    expect(
+      day(/Torsdagar/)
+        .closest("fieldset")
+        ?.hasAttribute("data-arrived"),
+    ).toBe(true);
   });
 
   test("without the hash, nothing takes the focus", async () => {

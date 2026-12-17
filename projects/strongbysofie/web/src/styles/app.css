@@ -162,8 +162,13 @@ body {
   scroll-margin: calc(var(--header-height) + 4.5rem) 0 9rem;
 }
 
-/* Arrived from a "Boka" to pick a day (`#days`): the day picker glows blush for a moment. */
-[data-booking-form] fieldset:target {
+/* A section brought into view stops below the sticky header. */
+[data-booking-form] fieldset {
+  scroll-margin-top: calc(var(--header-height) + 1rem);
+}
+
+/* Arrived from a "Boka" to pick a day (`booking-days.ts`): the day picker glows blush for a moment. */
+[data-booking-form] fieldset[data-arrived] {
   animation: days-arrive 1.8s ease-out;
 }
 
@@ -180,7 +185,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-booking-form] fieldset:target {
+  [data-booking-form] fieldset[data-arrived] {
     animation: none;
   }
 }

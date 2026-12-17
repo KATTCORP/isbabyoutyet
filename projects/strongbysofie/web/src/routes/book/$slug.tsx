@@ -10,7 +10,6 @@ import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
-import { DAYS_HASH } from "@/lib/booking-days";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
@@ -51,8 +50,9 @@ function BookingPage() {
   // Live in the browser: the places left count down while the form is open.
   const course = usePublicCourse(Route.useLoaderData().course);
   const startBooking = useMutation(api.bookings.start);
-  // Never on the server (a hash isn't sent), and it changes no markup.
-  const hash = useLocation({ select: (location) => location.hash });
+  // Came from a "Boka" with days to pick (`booking-days.ts`). History
+  // state never reaches the server, and it changes no markup.
+  const bookDays = useLocation({ select: (location) => location.state.bookDays === true });
 
   // Gone since the page loaded (an admin deleted or unpublished it).
   if (!course) {
@@ -61,7 +61,7 @@ function BookingPage() {
   return (
     <BookingPageView
       course={course}
-      focusDays={hash === DAYS_HASH}
+      focusDays={bookDays}
       locale={locale}
       onBook={async (args) => {
         const booked = await startBooking(args);
