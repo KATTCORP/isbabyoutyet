@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { expect, test, vi } from "vitest";
+import type { CourseVenue } from "../src/courses";
 import { DEMO_BOOKINGS } from "../src/demoData";
 import { MCP_RATE_LIMIT, newMcpToken } from "../src/mcpTokens";
 import { api, internal } from "./_generated/api";
@@ -333,6 +334,49 @@ test("create_course adds the course with a slug made from its title and year", a
     slug: "tjejtraning-host-2027",
     title: { sv: "Tjejträning höst" },
   });
+});
+
+const LUND: CourseVenue = { address: "Gatan 1", city: "Lund", name: "Annan klubb" };
+
+test("create_course without a venue starts at the last added course's; one given is kept", async () => {
+  await using backend = setup();
+  const t = backend.t;
+  const { token } = await adminWithToken(t);
+
+  const first = await created(t, { course: course({ venue: null }), token });
+  const lund = await created(t, { course: course({ venue: LUND }), token });
+  const next = await created(t, { course: course({ venue: null }), token });
+
+  expect(first.venue).toEqual({ address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" });
+  expect(lund.venue).toEqual(LUND);
+  expect(next.venue).toEqual(LUND);
+});
+
+test("create_courses gives every course without a venue the one added last before the batch", async () => {
+  await using backend = setup();
+  const t = backend.t;
+  const { token } = await adminWithToken(t);
+  await created(t, { course: course({ venue: LUND }), token });
+  const elsewhere: CourseVenue = { address: "Vägen 2", city: "Malmö", name: "Ny lokal" };
+
+  const answer = await value(t, {
+    call: {
+      courses: [
+        pastRound({ venue: null }),
+        pastRound({ startDate: "2025-10-21", venue: elsewhere }),
+        pastRound({ startDate: "2025-11-25", venue: null }),
+      ],
+      tool: "create_courses",
+    },
+    token,
+  });
+
+  if (!("results" in answer)) {
+    throw new Error("expected results");
+  }
+  expect(
+    answer.results.map((item) => (item.status === "created" ? item.course.venue : null)),
+  ).toEqual([LUND, elsewhere, LUND]);
 });
 
 test("create_course refuses a course that breaks the admin form's rules, with its problem codes", async () => {

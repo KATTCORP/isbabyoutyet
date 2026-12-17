@@ -1,9 +1,9 @@
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
 import { TIME_PATTERN, WEEKDAYS, isIsoDate } from "@strongbysofie/backend/src/courseRules";
 import type { CourseFields, CourseStatus } from "@strongbysofie/backend/src/courseRules";
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type {
   CourseKind,
+  CourseVenue,
   Localized,
   PublicCourse,
   Weekday,
@@ -89,13 +89,16 @@ function emptyPrices() {
 }
 
 /**
- * A new course to fill in: a draft at Malmö Muay Thai, six weeks of
- * Tuesdays at ten, or a single class. Nothing is on the site until its
- * status says so.
+ * A new course to fill in: a draft at `venue` (where the course added last
+ * is, `courses.newCourseVenue`), six weeks of Tuesdays at ten, or a single
+ * class. Nothing is on the site until its status says so.
  */
-export function blankCourseFormValues(format: CourseFormat): CourseFormValues {
+export function blankCourseFormValues(opts: {
+  format: CourseFormat;
+  venue: CourseVenue;
+}): CourseFormValues {
   return {
-    format,
+    format: opts.format,
     kind: "mammatraning",
     prices: emptyPrices(),
     sessions: [newSessionRow(2)],
@@ -106,9 +109,9 @@ export function blankCourseFormValues(format: CourseFormat): CourseFormValues {
     summarySv: "",
     titleEn: "",
     titleSv: "",
-    venueAddress: MALMO_MUAY_THAI.address,
-    venueCity: MALMO_MUAY_THAI.city,
-    venueName: MALMO_MUAY_THAI.name,
+    venueAddress: opts.venue.address,
+    venueCity: opts.venue.city,
+    venueName: opts.venue.name,
     weeks: "6",
   };
 }

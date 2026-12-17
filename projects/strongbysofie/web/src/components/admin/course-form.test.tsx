@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
@@ -88,7 +88,7 @@ test("a new course needs only Swedish: a name, a description, a date and a price
   const onSave = saving();
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("round"),
+    defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
     onSave,
     testData: false,
   });
@@ -124,7 +124,7 @@ test("picking a start date sets the weekday of a course with one class day", asy
   const onSave = saving();
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("round"),
+    defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
     onSave,
     testData: false,
   });
@@ -139,7 +139,7 @@ test("picking a start date sets the weekday of a course with one class day", asy
 test("a start date that isn't a class day is said plainly, with the fix one press away", async () => {
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("round"),
+    defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
     onSave: saving(),
     testData: false,
   });
@@ -202,7 +202,7 @@ test("with several class days the start must be one of them, and saving says so 
 test("the end time follows the start time, and class days ask for a price per number of days a week", async () => {
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("round"),
+    defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
     onSave: saving(),
     testData: false,
   });
@@ -230,7 +230,7 @@ test("a single class asks for a date, a time and one price, and is saved as one 
   const onSave = saving();
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("single"),
+    defaultValues: blankCourseFormValues({ format: "single", venue: MALMO_MUAY_THAI }),
     onSave,
     testData: false,
   });
@@ -266,7 +266,7 @@ test("a single class asks for a date, a time and one price, and is saved as one 
 test("the preview shows the course as visitors will see it, as it is typed", async () => {
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("round"),
+    defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
     onSave: saving(),
     testData: false,
   });
@@ -292,7 +292,7 @@ test("English is optional and tucked away, open when the course already has some
   {
     using _view = await renderForm({
       bookingCount: 0,
-      defaultValues: blankCourseFormValues("round"),
+      defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
       onSave: saving(),
       testData: false,
     });
@@ -341,7 +341,7 @@ test("the test data button fills in a course that can be saved, without saving i
   {
     using _view = await renderForm({
       bookingCount: 0,
-      defaultValues: blankCourseFormValues("round"),
+      defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
       onSave,
       testData: false,
     });
@@ -349,7 +349,7 @@ test("the test data button fills in a course that can be saved, without saving i
   }
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: blankCourseFormValues("round"),
+    defaultValues: blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI }),
     onSave,
     testData: true,
   });

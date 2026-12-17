@@ -394,7 +394,7 @@ describe("tools", () => {
     });
   });
 
-  test("create_course fills in what the admin form does: draft, the venue, English, a day's id", async () => {
+  test("create_course fills in what the admin form does: draft, English, a day's id; the backend fills in the venue", async () => {
     const call = await callFor({
       args: {
         course: {
@@ -429,7 +429,7 @@ describe("tools", () => {
         status: "draft",
         summary: { en: "Tolv svettiga onsdagar.", sv: "Tolv svettiga onsdagar." },
         title: { en: "Tjejträning höst", sv: "Tjejträning höst" },
-        venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+        venue: null,
         weeks: 12,
       },
       tool: "create_course",

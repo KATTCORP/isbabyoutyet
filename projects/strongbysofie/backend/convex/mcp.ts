@@ -36,11 +36,13 @@ import {
   coursePatchProblems,
   createCourse,
   getLiveCourse,
+  latestVenue,
   listLiveCourses,
   newCourseProblems,
   patchCourse,
   removeCourse,
 } from "./courses";
+import type { NewCourse } from "./courses";
 import {
   sessionsWithSpotsLeft,
   spotHoldingBookings,
@@ -91,11 +93,23 @@ const mcpCourseValidator = v.object({
 
 export type McpCourse = Infer<typeof mcpCourseValidator>;
 
-/** A new course from an agent: every field but the slug, which is always made. */
-const mcpNewCourseValidator = courseFieldsValidator.omit("slug");
+/**
+ * A new course from an agent: every field but the slug, which is always
+ * made. `venue: null` is the venue of the course added last (`latestVenue`).
+ */
+const mcpNewCourseValidator = courseFieldsValidator
+  .omit("slug", "venue")
+  .extend({ venue: v.union(courseVenueValidator, v.null()) });
 
 /** Some of a course's fields from an agent; an omitted key stays as it is. */
-const mcpCoursePatchValidator = mcpNewCourseValidator.partial();
+const mcpCoursePatchValidator = courseFieldsValidator.omit("slug").partial();
+
+type McpNewCourse = Infer<typeof mcpNewCourseValidator>;
+
+/** `course` as `createCourse` takes it: a made slug, and its venue filled in. */
+async function newCourse(ctx: MutationCtx, course: McpNewCourse): Promise<NewCourse> {
+  return { ...course, slug: null, venue: course.venue ?? (await latestVenue(ctx)) };
+}
 
 /** Which courses `list_courses` answers: over (`past`), not over yet (`upcoming`), or all. */
 const listWhenValidator = v.union(v.literal("all"), v.literal("past"), v.literal("upcoming"));
@@ -293,15 +307,13 @@ async function getCourse(ctx: MutationCtx, id: string): Promise<ToolOutcome> {
   return succeeded({ courseIds: [course._id], value: { course: await toMcpCourse(ctx, course) } });
 }
 
-async function createOne(
-  ctx: MutationCtx,
-  course: Infer<typeof mcpNewCourseValidator>,
-): Promise<ToolOutcome> {
-  const problems = await newCourseProblems(ctx, { ...course, slug: null });
+async function createOne(ctx: MutationCtx, sent: McpNewCourse): Promise<ToolOutcome> {
+  const course = await newCourse(ctx, sent);
+  const problems = await newCourseProblems(ctx, course);
   if (problems.length > 0) {
     return courseRejected({ courseId: null, problems });
   }
-  const id = await createCourse(ctx, { ...course, slug: null });
+  const id = await createCourse(ctx, course);
   return succeeded({ courseIds: [id], value: { course: await createdCourse(ctx, id) } });
 }
 
@@ -319,11 +331,8 @@ async function createdCourse(ctx: MutationCtx, id: Id<"courses">) {
  * created or none is, with a result per course either way. A batch an
  * agent sends again after fixing one course never creates the rest twice.
  */
-async function createMany(
-  ctx: MutationCtx,
-  courses: Array<Infer<typeof mcpNewCourseValidator>>,
-): Promise<ToolOutcome> {
-  if (courses.length === 0 || courses.length > MAX_MCP_BATCH) {
+async function createMany(ctx: MutationCtx, sent: Array<McpNewCourse>): Promise<ToolOutcome> {
+  if (sent.length === 0 || sent.length > MAX_MCP_BATCH) {
     return {
       courseIds: [],
       outcome: "rejected",
@@ -331,9 +340,9 @@ async function createMany(
       result: { error: { code: "BATCH_SIZE_INVALID", max: MAX_MCP_BATCH }, ok: false },
     };
   }
-  const checked = await Promise.all(
-    courses.map((course) => newCourseProblems(ctx, { ...course, slug: null })),
-  );
+  // Those without a venue all get the one before the batch, not each other's.
+  const courses = await Promise.all(sent.map((course) => newCourse(ctx, course)));
+  const checked = await Promise.all(courses.map((course) => newCourseProblems(ctx, course)));
   if (checked.some((problems) => problems.length > 0)) {
     const results = checked.map((problems, index) =>
       problems.length > 0
@@ -351,7 +360,7 @@ async function createMany(
   // One after the other, so each published course's slug sees the ones
   // before it (`-2`, `-3`, …). Drafts share theirs until published.
   for (const course of courses) {
-    ids.push(await createCourse(ctx, { ...course, slug: null }));
+    ids.push(await createCourse(ctx, course));
   }
   const results = await Promise.all(
     ids.map(async (id, index) => ({

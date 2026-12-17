@@ -1,7 +1,8 @@
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
 import { expect, test } from "vitest";
-import type { PublicCourse } from "../src/courses";
+import { MALMO_MUAY_THAI } from "../src/courses";
+import type { CourseVenue, PublicCourse } from "../src/courses";
 import { DEMO_COURSES } from "../src/demoData";
 import type { FunctionArgs } from "convex/server";
 import { api, internal } from "./_generated/api";
@@ -127,6 +128,43 @@ test("anonymous callers and non-admins get nothing from admin reads", async () =
   for (const caller of [t, participant]) {
     expect(await caller.query(api.courses.listAll, {})).toBeNull();
     expect(await caller.query(api.courses.get, { id })).toBeNull();
+  }
+});
+
+const LUND: CourseVenue = { address: "Gatan 1", city: "Lund", name: "Annan klubb" };
+
+test("a new course starts at Malmö Muay Thai before there is any course", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+
+  expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(MALMO_MUAY_THAI);
+});
+
+test("a new course starts at the venue of the course added last, deleted ones skipped", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  // Added first, though it starts last: the order added decides, not the dates.
+  await admin.mutation(api.courses.create, {
+    course: fields({ slug: "lund", startDate: "2027-12-01", venue: LUND }),
+  });
+  expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(LUND);
+
+  const elsewhere: CourseVenue = { address: "Vägen 2", city: "Malmö", name: "Ny lokal" };
+  const removed = await admin.mutation(api.courses.create, {
+    course: fields({ slug: "elsewhere", startDate: "2027-02-01", venue: elsewhere }),
+  });
+  expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(elsewhere);
+
+  await admin.mutation(api.courses.remove, { id: removed });
+  expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(LUND);
+});
+
+test("anonymous callers and non-admins get no venue for a new course", async () => {
+  const t = setup();
+  const participant = await signedInUser(t, { email: "deltagare@example.com", isAdmin: false });
+
+  for (const caller of [t, participant]) {
+    expect(await caller.query(api.courses.newCourseVenue, {})).toBeNull();
   }
 });
 

@@ -1,4 +1,4 @@
-import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { courseProblems } from "@strongbysofie/backend/src/courseRules";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
@@ -37,7 +37,7 @@ function paths(values: CourseFormValues) {
 
 /** A round that can be saved: Tuesdays from Tuesday 19 January 2027. */
 function round(overrides: Partial<CourseFormValues>): CourseFormValues {
-  const blank = blankCourseFormValues("round");
+  const blank = blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI });
   return {
     ...blank,
     prices: blank.prices.map((price, index) => (index === 0 ? "960" : price)),
@@ -49,7 +49,7 @@ function round(overrides: Partial<CourseFormValues>): CourseFormValues {
 }
 
 test("a new course is a draft at Malmö Muay Thai: six weeks of Tuesdays at ten", () => {
-  const blank = blankCourseFormValues("round");
+  const blank = blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI });
 
   expect(blank).toMatchObject({
     format: "round",
@@ -60,7 +60,20 @@ test("a new course is a draft at Malmö Muay Thai: six weeks of Tuesdays at ten"
     weeks: "6",
   });
   expect(blank.sessions).toMatchObject([{ endTime: "11:00", startTime: "10:00", weekday: 2 }]);
-  expect(blankCourseFormValues("single").format).toBe("single");
+  expect(blankCourseFormValues({ format: "single", venue: MALMO_MUAY_THAI }).format).toBe("single");
+});
+
+test("a new course starts at the venue it is given: the last added course's", () => {
+  const blank = blankCourseFormValues({
+    format: "round",
+    venue: { address: "Gatan 1", city: "Lund", name: "Annan klubb" },
+  });
+
+  expect(blank).toMatchObject({
+    venueAddress: "Gatan 1",
+    venueCity: "Lund",
+    venueName: "Annan klubb",
+  });
 });
 
 test("an existing course comes back out of the form as it went in", () => {
@@ -95,7 +108,7 @@ test("English left empty repeats the Swedish, and shows as empty again when edit
 });
 
 test("a single class is one week on the weekday of its date, with one price", () => {
-  const blank = blankCourseFormValues("single");
+  const blank = blankCourseFormValues({ format: "single", venue: MALMO_MUAY_THAI });
   const single: CourseFormValues = {
     ...blank,
     prices: blank.prices.map((_price, index) => (index === 0 ? "150" : "999")),
@@ -134,7 +147,7 @@ test("prices are kept for the day counts the class days allow, and one is requir
 });
 
 test("every problem is named on its own input, in the order of the form", () => {
-  const blank = blankCourseFormValues("round");
+  const blank = blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI });
   const broken: CourseFormValues = {
     ...blank,
     sessions: [
