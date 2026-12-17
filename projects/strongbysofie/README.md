@@ -64,6 +64,11 @@ details, so receipts can be issued straight away.
 - **Single class:** a course of one week with one session day, e.g. a class
   between Christmas and New Year. Nothing else sets it apart; emails and
   receipts name it by its date.
+- **Venue:** where a course is, e.g. Malmö Muay Thai, Barkgatan 9. Entered
+  once at `/admin/venues` ("Platser") and shared: every course points at
+  one, so changing an address there changes it on every course, booking
+  page, calendar file and email sent from then on. One is the default,
+  which new courses get. _Avoid:_ location.
 - **Session day:** one weekday a course meets. A participant books one or
   more of them, and the price follows how many.
 - **Spots:** how many participants each session day of a course takes
@@ -94,8 +99,8 @@ details, so receipts can be issued straight away.
   [Personal data](backend/README.md#personal-data).
 - **Admin:** an account whose `userProfiles.isAdmin` is set by hand (see
   [the backend README](backend/README.md#admins)). Admins sign in at
-  `/auth/login` and run everything at `/admin`: courses, bookings, customers
-  and the seller details.
+  `/auth/login` and run everything at `/admin`: courses, venues, bookings,
+  customers and the seller details.
 - **Customer:** everyone who booked with one email address. Not stored:
   the admin reads customers off the bookings.
 
@@ -111,7 +116,8 @@ Claude Code:
 claude mcp add --transport http strongbysofie https://strongbysofie.se/api/mcp --header "Authorization: Bearer <key>"
 ```
 
-The agent can only manage courses (new ones start as drafts), never
+The agent can only manage courses (new ones start as drafts, at the
+default venue unless it names another from `list_venues`), never
 bookings or anyone's details; every call is listed on that page under
 "Senaste API-anrop". Revoke a key there, or remove someone's admin flag,
 and it stops working at once; resetting the password revokes all of that

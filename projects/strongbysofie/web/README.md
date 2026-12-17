@@ -13,7 +13,10 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 
 - The home page, `/` ([`src/routes/index.tsx`](src/routes/index.tsx),
   [`HomeView`](src/components/home/home-view.tsx)), in the Noir design. It
-  loads the public courses. With a course that is `open` or `full` it lists
+  loads the public courses and the default venue (`venues.getDefault`,
+  which its Google Maps links and the structured data name; Malmö Muay
+  Thai while a deployment has none). The venue blurb's prose ("Vi tränar
+  på Malmö Muay Thai, Barkgatan 9") is fixed copy in the message files. With a course that is `open` or `full` it lists
   the bookable ones in its first screen (each row a jump to the course's
   card), shows every open or full course once with the places left on each
   day, and has **one "Boka" per course**, which leads to the booking form.
@@ -38,7 +41,9 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   [`src/lib/seo.ts`](src/lib/seo.ts): title and description per language,
   a canonical link, Open Graph and Twitter tags with the share image
   (`public/photos/og.jpg`, 1200 by 630: the logo, the line and the group
-  photo), and schema.org JSON-LD with the address and contact details.
+  photo), and schema.org JSON-LD with the default venue's address (from
+  the loader, so cached with the page like the courses) and contact
+  details.
   `/robots.txt` and `/sitemap.xml` are routes built
   from `VITE_SITE_URL` ([`src/lib/robots.ts`](src/lib/robots.ts)).
   `robots.txt` opens only the home page, the sitemap and the files the page
@@ -168,17 +173,18 @@ over says so, with how to reach Sofie, instead of the form. The page is
 
 ### Admin
 
-Seven sections, in the header of every admin page:
+Eight sections, in the header of every admin page:
 
-| Route                                                                                             | What                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                          | Overview: what needs Sofie (drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings |
-| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                                         |
-| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference              |
-| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                           |
-| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                           |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                               |
-| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give                      |
+| Route                                                                                             | What                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`                                                                                          | Overview: what needs Sofie (drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings                                                                                                       |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                                                                                                                                               |
+| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                    |
+| `/admin/venues`, `/admin/venues/new`, `/admin/venues/$venueId`                                    | "Platser": the venues courses share ([the backend's venues](../backend/README.md#venues)), the default first with how many courses are at each; add, edit (every course there follows), make default, and delete one no course is at (the default can't be) |
+| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                 |
+| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                 |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                     |
+| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give                                                                                                                            |
 
 - **Course order** ([`admin-courses.ts`](src/lib/admin-courses.ts)): every
   admin list of courses (the course list, the bookings page's course filter)
@@ -209,7 +215,9 @@ Seven sections, in the header of every admin page:
   start date sets the weekday of a course with one class day, and a start
   that isn't a class day is said plainly with the fix one press away; the
   end time follows the start time; one price per number of days a week the
-  class days allow; each status says what it does; a warning once the
+  class days allow; no venue to type (with one venue it is shown as
+  text and used, with several a select starts at the course's venue, the
+  default for a new course); each status says what it does; a warning once the
   course has bookings; and the course's card as visitors will see it,
   beside the form. The slug is never typed: `courses.create` gets `slug:
   null` and an edit never sends one. The backend makes it from the title

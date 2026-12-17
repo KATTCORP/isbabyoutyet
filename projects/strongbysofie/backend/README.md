@@ -18,6 +18,7 @@ doesn't install its own copy; `aiFiles` is off in `convex.json`).
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                         | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                     | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                                                    |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts) | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
+| [`convex/venues.ts`](convex/venues.ts), [`src/venues.ts`](src/venues.ts), [`convex/migrations.ts`](convex/migrations.ts)                     | The [venues](#venues) courses share (`venues.getDefault`, the admin functions, `courseVenue`), their rules, and the migration that linked courses to them                                                         |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                                     | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`                                                               |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                               | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                               | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs (by course id) for its emails |
@@ -35,7 +36,9 @@ doesn't install its own copy; `aiFiles` is off in `convex.json`).
 
 Courses live in the `courses` table: everything in `PublicCourse` except its
 id (the row's `_id`) and the counted `spotsLeft`, plus `status` (`draft`,
-`open`, `full`, `closed`), `updatedAt` and `deletedAt`. Sessions and prices
+`open`, `full`, `closed`), `updatedAt` and `deletedAt`. Instead of the
+venue itself a row holds `venueId`, the [venue](#venues) it is at; every
+read that answers a course resolves it into `venue`, as the venue is now. Sessions and prices
 are small arrays on the row. Deleting is soft: `courses.remove` sets
 `deletedAt`, and every list skips the row (bookings point at it).
 
@@ -63,7 +66,7 @@ type PublicCourse = {
   status: "open" | "full" | "closed";
   summary: { sv: string; en: string };
   title: { sv: string; en: string };
-  venue: { name: string; address: string; city: string };
+  venue: { name: string; address: string; city: string }; // its venue row, as it is now
   weeks: number;
 };
 ```
@@ -89,20 +92,22 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
 - Admin reads `courses.listAll({})` (drafts included) and `courses.get({ id })`
   answer the stored row (`_id`, `_creationTime`, `deletedAt`, `updatedAt`,
   `status` and the course fields, always with `spotsPerSession: number |
-  null`, without `spotsLeft`), and `null` to anyone who isn't an admin, so
-  the web app's `/admin` loaders never throw for a visitor the layout turns
-  away.
+  null`, without `spotsLeft`) with `venueId` and the resolved `venue`, and
+  `null` to anyone who isn't an admin, so the web app's `/admin` loaders
+  never throw for a visitor the layout turns away.
 - Admin writes `courses.create({ course })` (every field, `spotsPerSession:
-  number | null` and `slug: string | null` included), `courses.update({ id,
-  patch })` (an omitted key stays as it is; `spotsPerSession: null` removes
-  the limit) and `courses.remove({ id })` throw `Not authenticated` / `Not
-  authorized` for anyone else. A course that breaks a rule
+  number | null`, `slug: string | null` and `venueId: Id<"venues"> | null`
+  included; `null` is the default venue), `courses.update({ id, patch })`
+  (an omitted key stays as it is; `spotsPerSession: null` removes the
+  limit, `venueId: null` moves it to the default venue) and
+  `courses.remove({ id })` throw `Not authenticated` / `Not authorized` for
+  anyone else. A course that breaks a rule
   ([`courseRules.ts`](src/courseRules.ts): slug format, a named slug
   another course holds, both languages' texts, a real start date, at least one
   session with `HH:MM` times, at least one price, `spotsPerSession` a whole
-  number above zero or `null`, …) is rejected with a `ConvexError`
-  `{ code: "COURSE_REJECTED", problems }` (`COURSE_PROBLEMS`, now with
-  `SPOTS_INVALID`), which the admin form shows as messages.
+  number above zero or `null`, a venue that exists (`VENUE_MISSING`), …) is
+  rejected with a `ConvexError` `{ code: "COURSE_REJECTED", problems }`
+  (`COURSE_PROBLEMS`), which the admin form shows as messages.
 - **Past rounds.** A course that is already over (its last class,
   [`lastSessionDate`](src/courseRules.ts), is before today in Stockholm)
   can only be saved as `closed`: that is how Sofie's past rounds are
@@ -114,6 +119,41 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   skip this rule. A closed course is never bookable (`COURSE_NOT_OPEN`),
   is not on the home page, its booking page says it is finished, and its
   calendar file still downloads.
+
+### Venues
+
+All of Sofie's classes are at one place, so the venue is entered once and
+shared: the `venues` table (`name`, `address`, `city`, `isDefault`,
+`updatedAt`, [`convex/venues.ts`](convex/venues.ts)) and a `venueId` on
+each course. **Editing a venue moves every course at it**: the public
+course list, the booking page, a booking's own page, the emails sent from
+then on and the calendar files all read it through `courseVenue`, which
+answers `{ name, address, city }`, so they never knew the difference.
+Receipts print no venue.
+
+- **The default.** Exactly one venue is the default once there is any:
+  the first one added is, and `venues.setDefault` moves it. A course
+  created with `venueId: null` (the admin form with one venue, the MCP
+  tools without a `venueId`) gets it. It can't be deleted.
+- `venues.getDefault({})` (no sign-in) → `{ name, address, city } | null`:
+  the home page's venue links and its structured data.
+- Admins: `venues.list({})` → every venue, the default first, each with
+  `courses` (how many live courses are at it), or `null` for anyone
+  else; `venues.create({ venue })` → the new id; `venues.update({ id,
+  venue })`; `venues.setDefault({ id })`; `venues.remove({ id })`. They
+  throw `Not authenticated` / `Not authorized` for anyone else.
+- A venue with an empty (or over 100 characters) name, address or city is
+  refused with `{ code: "VENUE_REJECTED", problems }` (`NAME_MISSING`,
+  `ADDRESS_MISSING`, `CITY_MISSING`, [`src/venues.ts`](src/venues.ts));
+  texts are stored trimmed.
+- `venues.remove` refuses (`VenueAdminError`) a venue a live course is at
+  (`{ code: "VENUE_IN_USE", courses }`), the default (`VENUE_IS_DEFAULT`)
+  and an unknown id (`VENUE_NOT_FOUND`). A deleted course still pointing
+  at a removed venue shows the default.
+- **Every deployment has one**: production got Malmö Muay Thai, Barkgatan
+  9, Malmö from the [migration](#schema-changes); local and preview
+  backends from the seed, plus Pildammsparken so the course form's
+  select has something to choose between.
 
 ### The slug
 
@@ -211,9 +251,10 @@ ten that work. Every request needs `Authorization: Bearer <token>`:
 - The web function holds no Convex deploy or admin key: it calls these
   functions with an unauthenticated `ConvexHttpClient`.
 
-**Tools: courses only.** Nothing about bookings, participants, customers,
-settings or emails, and no result carries anyone's details: a course
-answers its fields, `spotsLeft` per session day, `activeBookings` (a
+**Tools: courses only** (and, to read, the venues a course can be at).
+Nothing about bookings, participants, customers, settings or emails, and
+no result carries anyone's details: a course answers its fields (its
+`venueId` and the resolved `venue` among them), `spotsLeft` per session day, `activeBookings` (a
 count), `endDate` (its last class) and `updatedAt`, plus `adminUrl` and
 `bookingUrl` (by course id, which redirects to the current slug; `null`
 for a draft) added by the web route. Arguments are
@@ -223,15 +264,16 @@ what to fix. Courses are checked by the same code as the admin form
 (`createCourse`, `patchCourse`, `courseRules.ts`), so rejections carry the
 same `CourseProblem` codes, each explained to the agent.
 
-| Tool                | Arguments                                               | What it does                                                                                                                                                                                                                                                                                                                                     |
-| ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list_courses`      | `when?: "all" \| "past" \| "upcoming"`                  | Every live course, drafts included, earliest start first. `past`: its last class has been                                                                                                                                                                                                                                                        |
-| `get_course`        | `id`                                                    | One live course, or `COURSE_NOT_FOUND`                                                                                                                                                                                                                                                                                                           |
-| `create_course`     | `course`                                                | Adds a course; the slug is made from the title and start year ([numbered](#the-slug) once published). Status `draft` unless given, so a person reviews it first. English left out repeats the Swedish; the venue defaults to Malmö Muay Thai; new session days get ids. A past round is recorded with status `closed`                            |
-| `create_courses`    | `courses` (1–50)                                        | **All or nothing:** every course is checked first; if any is rejected, none is created and the answer is `BATCH_REJECTED` with a result per course (`rejected` with its problems, or `not_created`). So an agent that fixes one and sends the batch again never makes the others twice. Same titles in one year get `-2`, `-3`, … once published |
-| `update_course`     | `id`, `patch` (any of the course's fields but the slug) | Changes only the keys given; arrays are replaced whole. A new title or start year moves a published course's slug (the old one redirects). Also refuses dropping a session day that a booking holds (`SESSION_HAS_BOOKINGS`)                                                                                                                     |
-| `set_course_status` | `id`, `status`                                          | `draft`, `open`, `full` or `closed`; a course that is over can only be `closed`                                                                                                                                                                                                                                                                  |
-| `delete_course`     | `id`                                                    | The soft delete `courses.remove` does, but a course with bookings that hold a place (booked or paid) is only deleted once it is `closed` (`COURSE_HAS_BOOKINGS`)                                                                                                                                                                                 |
+| Tool                | Arguments                                               | What it does                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_courses`      | `when?: "all" \| "past" \| "upcoming"`                  | Every live course, drafts included, earliest start first. `past`: its last class has been                                                                                                                                                                                                                                                                                   |
+| `get_course`        | `id`                                                    | One live course, or `COURSE_NOT_FOUND`                                                                                                                                                                                                                                                                                                                                      |
+| `create_course`     | `course`                                                | Adds a course; the slug is made from the title and start year ([numbered](#the-slug) once published). Status `draft` unless given, so a person reviews it first. English left out repeats the Swedish; without a `venueId` it is at the default venue (one that is no venue's id: `VENUE_MISSING`); new session days get ids. A past round is recorded with status `closed` |
+| `create_courses`    | `courses` (1–50)                                        | **All or nothing:** every course is checked first; if any is rejected, none is created and the answer is `BATCH_REJECTED` with a result per course (`rejected` with its problems, or `not_created`). So an agent that fixes one and sends the batch again never makes the others twice. Same titles in one year get `-2`, `-3`, … once published                            |
+| `update_course`     | `id`, `patch` (any of the course's fields but the slug) | Changes only the keys given; arrays are replaced whole. A new title or start year moves a published course's slug (the old one redirects). Also refuses dropping a session day that a booking holds (`SESSION_HAS_BOOKINGS`)                                                                                                                                                |
+| `set_course_status` | `id`, `status`                                          | `draft`, `open`, `full` or `closed`; a course that is over can only be `closed`                                                                                                                                                                                                                                                                                             |
+| `delete_course`     | `id`                                                    | The soft delete `courses.remove` does, but a course with bookings that hold a place (booked or paid) is only deleted once it is `closed` (`COURSE_HAS_BOOKINGS`)                                                                                                                                                                                                            |
+| `list_venues`       | none                                                    | Read-only: every [venue](#venues), the default first, with its id (a course's `venueId`), name, address, city, `isDefault` and how many courses are at it. Venues are added and edited by an admin at `/admin/venues` only                                                                                                                                                  |
 
 **Audit.** Every tool call is logged in `mcpAuditLog`: the token, its
 admin, the tool, the course ids it touched or was refused for, the
@@ -798,7 +840,7 @@ Skatteverket's published test numbers, the emails at example.com.
 
 | Function                      | What it does                                                                                                                                                                                                                                                                                                                           | Safe to run again because                                                                             |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                      | It does nothing once any course exists, deleted ones included                                         |
+| `seed:seedPlaceholderCourses` | Adds the `DEMO_VENUES` (Malmö Muay Thai, the default, and Pildammsparken), then inserts `DEMO_COURSES`, all at Malmö Muay Thai: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                              | It adds only missing venues, and no course once any exists, deleted ones included                     |
 | `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
 | `seed:seedDemoAdmin`          | The [demo admin](#demo-admin)                                                                                                                                                                                                                                                                                                          | It keeps an existing account                                                                          |
 
@@ -807,7 +849,9 @@ Seeded bookings send no email. **On previews** `configure:vercel`
 order, on every deploy, right after it has set the env (the bookings seed
 needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and
 `pnpm seed` runs them again (`pnpm seed:courses`, `pnpm seed:bookings`,
-`pnpm seed:demo-admin` one at a time).
+`pnpm seed:demo-admin` one at a time), after `pnpm migrate` (the
+[migrations](#schema-changes), which bring an older local backend up to
+date).
 
 A preview backend that already had courses from before a change to the demo
 data keeps them as they were; `pnpm reset-dev` (local) or a recreated
@@ -873,7 +917,9 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
   `RESEND_API_KEY` and `PERSONAL_DATA_KEY` from the Vercel project, plus
-  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then empties
+  `SITE_URL` and `VERCEL_ENV` from the deployment, then runs the data
+  migrations ([`migrations.ts`](convex/migrations.ts), production too;
+  each is idempotent). On previews it then empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
   accounts, and never on production) and runs the three
   [demo data](#demo-data) seeds again, so each push shows the seed its own
@@ -895,7 +941,25 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Four transients exist.
+Five transients exist.
+
+**Shared venues.** Until venues were shared, each course row stored its
+own copy, `venue: { name, address, city }`. Production had only drafts
+then, all at Malmö Muay Thai, but Convex refuses a deploy whose schema
+stored rows don't fit, so in the table (`storedCourseFieldsValidator` in
+[`courseValidators.ts`](convex/courseValidators.ts)) `venue` stays
+optional and `venueId` is optional too. **How production moved over:**
+the deploy pushes that permissive schema, then `configure:vercel` runs
+`migrations:linkCourseVenues`, which adds Malmö Muay Thai as the default
+venue when the deployment has none, points every course without a
+`venueId` at the venue row with the same name, address and city (adding
+it when there is none) and removes its copy. It runs on every deploy and
+changes nothing once done (`pnpm migrate` locally). Until it has run (the
+seconds after a deploy), reads show a row's own copy, or the default
+venue (`courseVenue`, `courseVenueId`), and the next save of such a
+course writes `venueId` and drops the copy. **To finish it**, once a
+deploy has run the migration on production: a PR that drops `venue` and
+makes `venueId` required, with nothing else.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-
