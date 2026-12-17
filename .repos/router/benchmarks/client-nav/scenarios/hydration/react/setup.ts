@@ -5,18 +5,31 @@ import { Script } from 'node:vm'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { clientUrl, hashLinkCount, ordinaryLinkCount } from './fixture'
 import { settleHydration } from './settle'
+import type { DOMWindow } from 'jsdom'
 import type { FixtureArtifact } from './fixture'
 import type * as Client from './src/client'
 
 type ClientApp = typeof Client
-type TaskHooks = {
-  opts: {
-    beforeEach?: () => void | Promise<void>
-    afterEach?: () => void | Promise<void>
-  }
-}
-
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve))
+// jsdom queues DOMContentLoaded and load as separate tasks after parsing.
+const documentLoaded = (window: DOMWindow) =>
+  new Promise<void>((resolve) => {
+    if (window.document.readyState === 'complete') {
+      resolve()
+      return
+    }
+    window.addEventListener('load', () => resolve(), { once: true })
+  })
+
+// React's scheduler ends a time slice once performance.now() has advanced 5 ms.
+// Under CodSpeed's CPU simulation the wall clock advances much further per
+// instruction, by a runner-dependent factor, so real time turned identical
+// samples into different numbers of yields, scheduler tasks and event-loop
+// turns. With a frozen clock React yields only to paint after a commit, as on
+// a fast host. 1 s is past React's initial 300 ms fallback throttle. Only the
+// window's performance clock is pinned: Date.now(), which the Router uses for
+// match timestamps, is unchanged.
+const schedulerTime = 1_000
 
 export function setup({ countRenders = false } = {}) {
   // Compile once, outside measurement. Evaluation below creates fresh objects
@@ -49,6 +62,7 @@ export function setup({ countRenders = false } = {}) {
       virtualConsole,
     })
     const immediates = new Set<NodeJS.Immediate>()
+    const scheduler = { tasks: 0 }
     try {
       Object.assign(dom.window, {
         TextEncoder,
@@ -62,6 +76,7 @@ export function setup({ countRenders = false } = {}) {
           callback: (...args: Array<unknown>) => void,
           ...args: Array<unknown>
         ) {
+          scheduler.tasks++
           const handle = setImmediate(() => {
             immediates.delete(handle)
             callback(...args)
@@ -78,6 +93,7 @@ export function setup({ countRenders = false } = {}) {
         },
         scrollTo() {},
       })
+      dom.window.performance.now = () => schedulerTime
       const context = dom.getInternalVMContext()
       // jsdom has no layout/scroll implementation; only hydration CPU is measured.
       dom.window.HTMLElement.prototype.scrollIntoView = () => {}
@@ -98,7 +114,7 @@ export function setup({ countRenders = false } = {}) {
       const content = dom.window.document.getElementById('hydration-content')
       assert.ok(content)
       // Finish jsdom's initial document lifecycle before opening the measure.
-      await turn()
+      await documentLoaded(dom.window)
       assert.equal(dom.window.document.readyState, 'complete')
       assert.equal(app.ready(), false)
       return {
@@ -110,6 +126,7 @@ export function setup({ countRenders = false } = {}) {
         scriptElements,
         executingScript,
         immediates,
+        scheduler,
         errors,
         started: false,
         completed: false,
@@ -184,6 +201,13 @@ export function setup({ countRenders = false } = {}) {
     return JSON.parse(JSON.stringify(current.app.snapshot())) as ReturnType<
       ClientApp['snapshot']
     >
+  }
+
+  function schedulerTasks() {
+    if (!current) {
+      throw new Error('No hydration sample')
+    }
+    return current.scheduler.tasks
   }
 
   function validate() {
@@ -297,11 +321,6 @@ export function setup({ countRenders = false } = {}) {
     run,
     after,
     snapshot,
-    // Vitest passes setup to the Tinybench Bench, where it runs once per
-    // warmup/run stage. Install the Task's public per-iteration hooks there.
-    installIterationHooks(task: TaskHooks) {
-      task.opts.beforeEach = before
-      task.opts.afterEach = after
-    },
+    schedulerTasks,
   }
 }
