@@ -1,5 +1,5 @@
 import { load, swr } from "@raf-query/react";
-import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 
@@ -12,14 +12,24 @@ import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/book/$slug")({
-  // A draft, deleted or unknown course is a 404, decided here in the loader
-  // (never an awaited `beforeLoad`).
+  // `$slug` is the course's id, its slug or an old one (`getPublicByRef`).
+  // A draft, deleted or unknown course is a 404, and anything but the
+  // current slug a permanent redirect to it with the query kept, both
+  // decided here in the loader (never an awaited `beforeLoad`).
   loader: async (opts) => {
     const [handles, data] = await load(opts.context.queryClient, {
-      course: swr(publicCourseQuery, { slug: opts.params.slug }),
+      course: swr(publicCourseQuery, { ref: opts.params.slug }),
     });
     if (!data.course) {
       throw notFound();
+    }
+    if (data.course.slug !== opts.params.slug) {
+      throw redirect({
+        // Not kept by browsers: a slug renamed back would loop.
+        headers: { "Cache-Control": "no-store" },
+        href: `/book/${encodeURIComponent(data.course.slug)}${opts.location.searchStr}`,
+        statusCode: 308,
+      });
     }
     return handles;
   },

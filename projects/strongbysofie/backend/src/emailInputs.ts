@@ -43,10 +43,10 @@ export type BookingEmailContext = {
   /** The booking's own page, `<site>/booking/<token>`; the notification to admins never has it. */
   readonly bookingUrl: string;
   readonly course: {
+    /** Its calendar links are `/calendar/<id>…`: by id, so they outlive renames. */
+    readonly id: string;
     readonly kind: CourseKind;
     readonly sessions: ReadonlyArray<CourseSession>;
-    /** Its calendar links are `/calendar/<slug>…`. */
-    readonly slug: string;
     readonly startDate: string;
     readonly title: Localized;
     readonly venue: CourseVenue;
@@ -106,7 +106,7 @@ export function confirmationEmailInput(
     amount: formatPrice(locale, booking.amountSek),
     bookingUrl: context.bookingUrl,
     calendar: bookingCalendarLinks(
-      { sessions: bookedSessions(course.sessions, booking.sessionIds), slug: course.slug },
+      { courseRef: course.id, sessions: bookedSessions(course.sessions, booking.sessionIds) },
       { locale, siteUrl: envelope.siteUrl },
     ),
     courseKind: course.kind,

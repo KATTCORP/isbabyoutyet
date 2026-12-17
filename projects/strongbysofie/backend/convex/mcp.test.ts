@@ -320,9 +320,14 @@ test("create_course adds the course with a slug made from its title and year", a
 
   const first = await created(t, { course: course({}), token });
   const second = await created(t, { course: course({}), token });
+  const open = await created(t, { course: course({ status: "open" }), token });
+  const openToo = await created(t, { course: course({ status: "open" }), token });
 
+  // Drafts hold no address, so they share one; published courses are numbered.
   expect(first).toMatchObject({ slug: "tjejtraning-host-2027", status: "draft" });
-  expect(second.slug).toBe("tjejtraning-host-2027-2");
+  expect(second.slug).toBe("tjejtraning-host-2027");
+  expect(open.slug).toBe("tjejtraning-host-2027");
+  expect(openToo.slug).toBe("tjejtraning-host-2027-2");
   // The admin sees what the agent made.
   expect(await admin.query(api.courses.get, { id: first.id })).toMatchObject({
     slug: "tjejtraning-host-2027",

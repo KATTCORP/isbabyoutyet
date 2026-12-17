@@ -115,7 +115,8 @@ export function courseIcs(opts: CourseIcsOptions) {
     const recurrence = sessionRecurrence(event);
     return [
       "BEGIN:VEVENT",
-      `UID:${course.slug}-${session.id}@strongbysofie`,
+      // By id: the same event after a rename, so importing again updates it.
+      `UID:${course.id}-${session.id}@strongbysofie`,
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=${COURSE_TIME_ZONE}:${event.start}`,
       `DTEND;TZID=${COURSE_TIME_ZONE}:${event.end}`,

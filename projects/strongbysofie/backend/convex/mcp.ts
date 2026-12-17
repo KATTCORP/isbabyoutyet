@@ -348,7 +348,8 @@ async function createMany(
     };
   }
   const ids: Array<Id<"courses">> = [];
-  // One after the other, so each made slug sees the ones before it (`-2`, `-3`, …).
+  // One after the other, so each published course's slug sees the ones
+  // before it (`-2`, `-3`, …). Drafts share theirs until published.
   for (const course of courses) {
     ids.push(await createCourse(ctx, { ...course, slug: null }));
   }

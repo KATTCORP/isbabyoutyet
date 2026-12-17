@@ -383,7 +383,7 @@ describe("tools", () => {
         {
           ...COURSE,
           adminUrl: `${SITE}/admin/courses/course-1`,
-          bookingUrl: `${SITE}/book/mammatraning-var-2027`,
+          bookingUrl: `${SITE}/book/course-1`,
         },
       ],
     });
@@ -615,7 +615,7 @@ describe("tool errors", () => {
     });
     const one = await errorFor({ ok: true, value: { course: COURSE } });
     expect(one.structuredContent).toMatchObject({
-      course: { bookingUrl: `${SITE}/book/mammatraning-var-2027` },
+      course: { bookingUrl: `${SITE}/book/course-1` },
     });
     const rejectedItem = await errorFor({
       ok: true,

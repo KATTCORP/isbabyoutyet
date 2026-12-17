@@ -3,7 +3,8 @@
 Sofie's muay thai-based mammaträning and tjejträning in Malmö. The home page
 presents her training and, once she has opened a course for booking, lists
 the courses with the places left; each course is booked through a form at
-`/book/<slug>`. Nothing is paid online: she invoices by hand and marks
+`/book/<slug>` (the slug follows the course's title and year; old ones
+and the course's id redirect to it). Nothing is paid online: she invoices by hand and marks
 bookings paid at `/admin`, which sends the receipt. Live at
 [strongbysofie.se](https://strongbysofie.se)
 ([`backend/src/site.ts`](backend/src/site.ts) names that address; the old

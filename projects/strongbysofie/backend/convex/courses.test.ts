@@ -85,7 +85,7 @@ test("the public list shows open, full and closed courses by start date, never d
   });
 });
 
-test("anyone reads one public course by slug, but never a draft or a deleted one", async () => {
+test("anyone reads one public course by slug or id, but never a draft or a deleted one", async () => {
   const t = setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const removed = await admin.mutation(api.courses.create, { course: fields({ slug: "reused" }) });
@@ -95,13 +95,16 @@ test("anyone reads one public course by slug, but never a draft or a deleted one
   });
   await admin.mutation(api.courses.create, { course: fields({ slug: "draft", status: "draft" }) });
 
-  expect(await t.query(api.courses.getPublicBySlug, { slug: "reused" })).toEqual({
+  const expected: PublicCourse = {
     ...unbooked(fields({ slug: "reused" })),
     id: live,
     status: "closed",
-  });
-  expect(await t.query(api.courses.getPublicBySlug, { slug: "draft" })).toBeNull();
-  expect(await t.query(api.courses.getPublicBySlug, { slug: "missing" })).toBeNull();
+  };
+  expect(await t.query(api.courses.getPublicByRef, { ref: "reused" })).toEqual(expected);
+  expect(await t.query(api.courses.getPublicByRef, { ref: live })).toEqual(expected);
+  expect(await t.query(api.courses.getPublicByRef, { ref: "draft" })).toBeNull();
+  expect(await t.query(api.courses.getPublicByRef, { ref: removed })).toBeNull();
+  expect(await t.query(api.courses.getPublicByRef, { ref: "missing" })).toBeNull();
 });
 
 test("admins list every live course, drafts included", async () => {
@@ -156,8 +159,9 @@ test("an admin updates only the fields in the patch", async () => {
     patch: { status: "full", title: { en: "Full", sv: "Fullt" } },
   });
 
+  // The new title moves the address (`courseSlugs.test.ts`).
   expect(await admin.query(api.courses.get, { id })).toMatchObject({
-    ...fields({ status: "full", title: { en: "Full", sv: "Fullt" } }),
+    ...fields({ slug: "fullt-2027", status: "full", title: { en: "Full", sv: "Fullt" } }),
     deletedAt: null,
   });
 });
@@ -202,7 +206,8 @@ test("a new course without an address gets one from its title and start year, nu
     "mammatraning-var-2027-3",
   ]);
 
-  // Editing keeps the address, whatever the title becomes; a deleted course frees its own.
+  // A new title moves the address, and the old one still leads to the
+  // course; a deleted course frees its own.
   await admin.mutation(api.courses.update, {
     id: third,
     patch: { title: { en: "Renamed", sv: "Omdöpt" } },
@@ -212,8 +217,11 @@ test("a new course without an address gets one from its title and start year, nu
   expect(await slugs()).toEqual([
     "mammatraning-var-2027",
     "mammatraning-var-2027-2",
-    "mammatraning-var-2027-3",
+    "omdopt-2027",
   ]);
+  expect(
+    await t.query(api.courses.getPublicByRef, { ref: "mammatraning-var-2027-3" }),
+  ).toMatchObject({ id: third, slug: "omdopt-2027" });
 });
 
 test("slugs are unique among live courses", async () => {

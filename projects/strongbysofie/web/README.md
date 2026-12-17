@@ -101,11 +101,17 @@ password reset.
 
 ### Booking
 
-`/book/$slug` reads `courses.getPublicBySlug` (`src/lib/bookings.ts`), live
-in the browser, so the places left count down while the form is open. A
-draft or unknown slug is not found; a course that is full (or whose every
-day is) or over says so, with how to reach Sofie, instead of the form. The
-page is `noindex`.
+`/book/$slug` reads `courses.getPublicByRef` (`src/lib/bookings.ts`), live
+in the browser, so the places left count down while the form is open.
+`$slug` may be the course's slug, its id or a slug it had before
+([the backend's slug rules](../backend/README.md#the-slug)): the loader
+answers anything but the current slug with a permanent redirect (`308`,
+`Cache-Control: no-store` so a slug renamed back can't loop in a browser
+cache) to `/book/<current slug>` with the query kept, so the address bar
+always shows the readable slug. A draft, deleted or unknown course is not
+found by any of them; a course that is full (or whose every day is) or
+over says so, with how to reach Sofie, instead of the form. The page is
+`noindex`.
 
 - **Sofie's questions, in her order.** The form asks exactly what her own
   Google Form asks, labels and help texts in her words (English
@@ -206,7 +212,9 @@ Seven sections, in the header of every admin page:
   class days allow; each status says what it does; a warning once the
   course has bookings; and the course's card as visitors will see it,
   beside the form. The slug is never typed: `courses.create` gets `slug:
-  null` and the backend makes it, and an edit never sends one.
+  null` and an edit never sends one. The backend makes it from the title
+  and start year, holds it once the course is published, and redirects
+  the old one when a published course is renamed.
 - **Personnummer and addresses** are shown on a booking's own card and
   written to CSV files, nowhere else. The lists across courses come from
   `bookings.listAll`, which has neither; exporting such a list fetches them
@@ -280,11 +288,18 @@ function Page() {
   only name the gym in prose add a "Hitta hit på Google Maps" link instead.
 - **Calendar links** all go through the site's own routes, whose
   addresses [`backend/src/calendarLinks.ts`](../backend/src/calendarLinks.ts)
-  builds (the emails use the same, as whole URLs). Both read
-  `courses.getPublicBySlug` on every request, so a link in an old email
-  follows an edited time or venue; both work for open, full and closed
-  courses, answer `404` for a draft, an unknown slug or a day the course
-  doesn't have, and say `X-Robots-Tag: noindex`. `?lang=sv|en` sets the
+  builds (the emails use the same, as whole URLs, naming the course by id
+  so they outlive a rename; the site's own pages name the slug). Both read
+  `courses.getPublicByRef` on every request
+  ([`src/lib/calendar-routes.ts`](src/lib/calendar-routes.ts), the read
+  injected so its tests stub it), so a link in an old email follows an
+  edited time or venue; an id or an old slug answers `308` (`no-store`)
+  to the same address with the current slug and the query kept. Both work
+  for open, full and closed courses, answer `404` for a draft, an unknown
+  course or a day the course doesn't have, and say `X-Robots-Tag:
+  noindex`. Each event's `URL:` and description link `/book/<course id>`,
+  and its `UID` is the course id and the day, so the same event survives
+  a rename. `?lang=sv|en` sets the
   events' language (the emails pass the participant's); without it, the
   visitor's.
   - `/calendar/<slug>.ics`

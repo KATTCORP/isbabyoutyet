@@ -487,7 +487,8 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
   const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue", "thu"] });
   const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
-  const calendar = "http://localhost:3004/calendar/mammatraning-var-2027";
+  // By id, not slug: an email is kept, and the id outlives a rename.
+  const calendar = `http://localhost:3004/calendar/${courseId}`;
 
   const paid = async (reference: string) => {
     env.log.mockClear();

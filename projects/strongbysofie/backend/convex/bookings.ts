@@ -780,9 +780,9 @@ export const bookingEmailContext = internalQuery({
         sessionIds: booking.sessionIds,
       },
       course: {
+        id: course._id,
         kind: course.kind,
         sessions: course.sessions,
-        slug: course.slug,
         startDate: course.startDate,
         title: course.title,
         venue: course.venue,
@@ -805,9 +805,9 @@ export const bookingEmailContext = internalQuery({
         sessionIds: v.array(v.string()),
       }),
       course: v.object({
+        id: v.string(),
         kind: courseKindValidator,
         sessions: v.array(courseSessionValidator),
-        slug: v.string(),
         startDate: v.string(),
         title: localizedValidator,
         venue: courseVenueValidator,
@@ -834,8 +834,9 @@ async function bookedCalendar(ctx: Pick<QueryCtx, "db">, booking: Doc<"bookings"
   return sessions.length === 0
     ? null
     : {
+        // By id, the link that outlives a rename (`calendarLinks.ts`).
+        courseRef: course._id,
         sessions: sessions.map((session) => ({ id: session.id, weekday: session.weekday })),
-        slug: course.slug,
       };
 }
 
@@ -864,8 +865,8 @@ export const receiptEmailContext = internalQuery({
       accessTokenEncrypted: v.string(),
       calendar: v.union(
         v.object({
+          courseRef: v.string(),
           sessions: v.array(v.object({ id: v.string(), weekday: weekdayValidator })),
-          slug: v.string(),
         }),
         v.null(),
       ),
