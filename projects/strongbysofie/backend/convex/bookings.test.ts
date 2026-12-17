@@ -543,7 +543,7 @@ test("a receipt whose booked days the course no longer has links no calendar", a
   expect(emailsSent(env.log)[0]?.text).not.toContain("/calendar/");
 });
 
-test("an email whose link can't be made isn't sent", async () => {
+test("a confirmation whose link can't be made isn't sent, the admins are still told, and the run fails", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -559,8 +559,11 @@ test("an email whose link can't be made isn't sent", async () => {
 
   await expect(
     t.action(internal.bookingEmail.sendBookingEmails, { bookingId: row._id }),
-  ).rejects.toThrow("access token is unreadable");
-  expect(emailsSent(env.log)).toEqual([]);
+  ).rejects.toThrow(
+    `Booking ${anna.reference}: couldn't send the confirmation: A booking's access token is unreadable`,
+  );
+  expect(emailsSent(env.log).map((email) => email.to)).toEqual(["sofie@example.com"]);
+  expect((await bookingRow(t, anna.reference)).emails.confirmationSentAt).toBeNull();
 });
 
 test("admins list every booking across courses, newest first, without personnummer or address", async () => {
@@ -978,7 +981,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   expect(emailsSent(env.log)).toHaveLength(2);
 });
 
-test("a notification that can't be sent is logged by reference and doesn't stop the others", async () => {
+test("a notification that can't be sent is logged by reference, doesn't stop the others, and fails the run", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -993,10 +996,21 @@ test("a notification that can't be sent is logged by reference and doesn't stop 
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
   const booked = await t.mutation(api.bookings.start, startArgs(courseId));
-  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const row = await bookingRow(t, booked.reference);
+  await t.run(async (ctx) => {
+    // Run the step by hand below, to see it fail.
+    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
+      await ctx.scheduler.cancel(job._id);
+    }
+  });
 
+  await expect(
+    t.action(internal.bookingEmail.sendBookingEmails, { bookingId: row._id }),
+  ).rejects.toThrow(
+    `Booking ${booked.reference}: couldn't send notification 1 of 2: mailbox unavailable`,
+  );
   expect(failures.mock.calls).toEqual([
-    ["booking.notification_failed", { reference: booked.reference }],
+    ["booking.notification_failed", { reason: "mailbox unavailable", reference: booked.reference }],
   ]);
   expect(emailsSent(env.log).map((email) => email.to)).toEqual([
     "anna.andersson@example.com",
@@ -1004,6 +1018,47 @@ test("a notification that can't be sent is logged by reference and doesn't stop 
     "kollega@example.com",
   ]);
   expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).not.toBeNull();
+});
+
+test("a confirmation Resend refuses still lets the admins be told, and the run fails with Resend's reason", async () => {
+  await using env = setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  env.log.mockImplementation((_message, details) => {
+    if (details?.to === "anna.andersson@example.com") {
+      throw new Error("Resend rejected the message (403): validation_error: domain not verified");
+    }
+  });
+  using failures = vi.spyOn(console, "error").mockImplementation(() => {});
+  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const row = await bookingRow(t, booked.reference);
+  await t.run(async (ctx) => {
+    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
+      await ctx.scheduler.cancel(job._id);
+    }
+  });
+
+  await expect(
+    t.action(internal.bookingEmail.sendBookingEmails, { bookingId: row._id }),
+  ).rejects.toThrow(
+    `Booking ${booked.reference}: couldn't send the confirmation: Resend rejected the message (403): validation_error: domain not verified`,
+  );
+  expect(failures.mock.calls).toEqual([
+    [
+      "booking.confirmation_failed",
+      {
+        reason: "Resend rejected the message (403): validation_error: domain not verified",
+        reference: booked.reference,
+      },
+    ],
+  ]);
+  expect(emailsSent(env.log).map((email) => email.to)).toEqual([
+    "anna.andersson@example.com",
+    "sofie@example.com",
+  ]);
+  // Not marked sent, so a run again sends the confirmation.
+  expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).toBeNull();
 });
 
 test("the confirmation is written in the language the participant booked in", async () => {

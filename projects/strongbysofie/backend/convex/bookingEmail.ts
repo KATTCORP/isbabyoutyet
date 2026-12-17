@@ -23,7 +23,11 @@ import {
   notificationEmailInput,
   receiptEmailInput,
 } from "../src/emailInputs";
-import type { BookingEmailContext, ReceiptEmailContext } from "../src/emailInputs";
+import type {
+  BookingEmailContext,
+  BookingNotificationContext,
+  ReceiptEmailContext,
+} from "../src/emailInputs";
 import { openedReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
@@ -43,11 +47,25 @@ async function bookingUrlFrom(sealed: string) {
   return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
 }
 
+/** Runs one send: `null` when it went out, otherwise what its error says. */
+async function failureOf(send: () => Promise<void>) {
+  try {
+    await send();
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 /**
  * Scheduled by `bookings.start`. Sends the participant's confirmation and
- * marks it sent, then notifies each admin. A notification that fails is
- * logged by booking reference and doesn't undo the rest. Does nothing for a
- * booking that was already emailed.
+ * marks it sent, then notifies each admin. Every email is tried, whatever
+ * happened to the others: a failure is logged (`booking.confirmation_failed`
+ * / `booking.notification_failed`, with the reference and the reason), and
+ * once all are tried the action fails with each of them in its message, so
+ * the failure shows in the Convex logs and in Sentry (README, Deploy).
+ * Does nothing for a booking whose confirmation already went out; a run
+ * again after a failed confirmation notifies the admins again.
  */
 export const sendBookingEmails = internalAction({
   args: { bookingId: v.id("bookings") },
@@ -56,33 +74,54 @@ export const sendBookingEmails = internalAction({
     if (!found) {
       return null;
     }
-    const context: BookingEmailContext = {
+    const facts: BookingNotificationContext = {
       booking: found.booking,
-      bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
       course: found.course,
       payment: found.payment,
     };
+    const reference = facts.booking.reference;
     const deps = defaultEmailDeliveryDeps();
-    await deliverEmail({
-      deps,
-      render: async (envelope) =>
-        await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope)),
-      to: context.booking.participant.email,
-    });
-    await ctx.runMutation(internal.bookings.markEmailed, { ...args, email: "confirmation" });
+    const failures: Array<string> = [];
 
-    const adminUrl = `${emailSiteUrl()}/admin`;
-    for (const to of found.notifyEmails) {
+    const confirmationFailure = await failureOf(async () => {
+      const context: BookingEmailContext = {
+        ...facts,
+        bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
+      };
       await deliverEmail({
         deps,
         render: async (envelope) =>
-          await renderBookingNotificationEmail(
-            notificationEmailInput({ adminUrl, context }, envelope),
-          ),
-        to,
-      }).catch(() => {
-        console.error("booking.notification_failed", { reference: context.booking.reference });
+          await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope)),
+        to: context.booking.participant.email,
       });
+      await ctx.runMutation(internal.bookings.markEmailed, { ...args, email: "confirmation" });
+    });
+    if (confirmationFailure !== null) {
+      console.error("booking.confirmation_failed", { reason: confirmationFailure, reference });
+      failures.push(`the confirmation: ${confirmationFailure}`);
+    }
+
+    const adminUrl = `${emailSiteUrl()}/admin`;
+    const admins = found.notifyEmails.length;
+    for (const [index, to] of found.notifyEmails.entries()) {
+      const failure = await failureOf(async () => {
+        await deliverEmail({
+          deps,
+          render: async (envelope) =>
+            await renderBookingNotificationEmail(
+              notificationEmailInput({ adminUrl, context: facts }, envelope),
+            ),
+          to,
+        });
+      });
+      if (failure !== null) {
+        console.error("booking.notification_failed", { reason: failure, reference });
+        failures.push(`notification ${index + 1} of ${admins}: ${failure}`);
+      }
+    }
+
+    if (failures.length > 0) {
+      throw new Error(`Booking ${reference}: couldn't send ${failures.join("; ")}`);
     }
     return null;
   },

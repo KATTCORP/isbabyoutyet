@@ -56,6 +56,9 @@ export type BookingEmailContext = {
   readonly payment: SellerPayment | null;
 };
 
+/** A booking's facts without the link to its page: what the admins' notification is written from. */
+export type BookingNotificationContext = Omit<BookingEmailContext, "bookingUrl">;
+
 /** A paid booking's receipt, opened, and who it goes to. */
 export type ReceiptEmailContext = {
   /** The booking's own page, `<site>/booking/<token>`. */
@@ -71,7 +74,7 @@ export type ReceiptEmailContext = {
  * Each chosen session day with its note, e.g. `Tisdagar 10:00–11:00 (Bara
  * mammor)`, or with its date for a single class.
  */
-function chosenDays(context: BookingEmailContext, locale: SupportedLocale) {
+function chosenDays(context: BookingNotificationContext, locale: SupportedLocale) {
   const { booking, course } = context;
   const chosen = bookedSessions(course.sessions, booking.sessionIds);
   const lines = sessionLines(locale, {
@@ -138,7 +141,7 @@ export function confirmationEmailInput(
 
 /** The admins' notification, always in Swedish. `adminUrl` is `<SITE_URL>/admin`. */
 export function notificationEmailInput(
-  input: { readonly adminUrl: string; readonly context: BookingEmailContext },
+  input: { readonly adminUrl: string; readonly context: BookingNotificationContext },
   envelope: EmailEnvelope,
 ): BookingNotificationEmailInput {
   const { booking, course } = input.context;
