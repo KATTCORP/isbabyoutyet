@@ -115,7 +115,6 @@ function pinnedAt(iso: string) {
   return expect.closeTo(Date.parse(iso), -3);
 }
 
-
 /** Books `name` onto `sessionIds` of the course. */
 async function book(
   t: TestConvex,

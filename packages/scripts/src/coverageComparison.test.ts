@@ -1,5 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option, Path, PathFilter, Result } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  PathFilter,
+  Result,
+} from "effect";
 import { TestConsole } from "effect/testing";
 import {
   compareCoverage,
