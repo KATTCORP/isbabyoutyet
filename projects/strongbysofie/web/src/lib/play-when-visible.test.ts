@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from "vitest";
 
-import { PAUSED_BY_VISITOR, playWhenVisible } from "@/lib/play-when-visible";
+import { playWhenVisible } from "@/lib/play-when-visible";
 
 type Watched = Disposable & {
   readonly pause: ReturnType<typeof vi.fn>;
@@ -55,13 +55,4 @@ test("a clip plays when it scrolls into view and pauses when it leaves", () => {
   expect(clip.play).toHaveBeenCalledOnce();
   clip.scroll(false);
   expect(clip.pause).toHaveBeenCalledOnce();
-});
-
-test("a clip the visitor paused stays paused when it scrolls back into view", () => {
-  using clip = watchClip();
-  clip.video.dataset[PAUSED_BY_VISITOR] = "";
-
-  clip.scroll(true);
-
-  expect(clip.play).not.toHaveBeenCalled();
 });

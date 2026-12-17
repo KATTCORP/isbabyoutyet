@@ -111,13 +111,16 @@ describe("the first screen", () => {
     ).toBeTruthy();
   });
 
-  it("plays the clip behind the logo, showing its still first and fetching nothing early", async () => {
+  it("plays the clip behind the logo, its still and blurred colours under it, with nothing to press", async () => {
     using _view = await renderHome([]);
 
     const video = firstScreen().querySelector("video");
     expect(video?.getAttribute("poster")).toBe(reels.mammatraning.poster.src);
-    expect(video?.getAttribute("preload")).toBe("none");
-    expect(within(firstScreen()).getByRole("button", { name: m.reel_toggle() })).toBeTruthy();
+    expect(video?.autoplay).toBe(true);
+    expect(firstScreen().querySelector("img")?.getAttribute("src")).toBe(
+      reels.mammatraning.placeholder,
+    );
+    expect(within(firstScreen()).queryByRole("button")).toBeNull();
   });
 
   it("has the clip and the open courses together when there are courses", async () => {

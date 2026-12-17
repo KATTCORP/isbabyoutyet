@@ -1,6 +1,5 @@
 import type { Reel } from "@/lib/photos";
-import { PAUSED_BY_VISITOR, playWhenVisible } from "@/lib/play-when-visible";
-import { m } from "@/paraglide/messages";
+import { watchClip } from "@/lib/watch-clip";
 
 type ReelVideoProps = {
   /** Sizes and shapes the frame; the clip fills it, cropped to fit. */
@@ -8,38 +7,34 @@ type ReelVideoProps = {
   readonly reel: Reel;
 };
 
-function togglePlayback(frame: Element | null) {
-  const video = frame?.querySelector("video");
-  if (!video) {
-    return;
-  }
-  if (video.paused) {
-    delete video.dataset[PAUSED_BY_VISITOR];
-    video.play().catch(() => undefined);
-    return;
-  }
-  video.dataset[PAUSED_BY_VISITOR] = "";
-  video.pause();
-}
-
 /**
- * One of Sofie's clips, looping silently in a frame while it is on screen and
- * not downloaded before it first scrolls into view. The clip is only offered
- * to visitors who haven't asked for reduced motion; they get the first frame
- * as a still, and no pause button since nothing moves.
+ * One of Sofie's clips filling a frame on the first screen, looping silently
+ * with no controls. It starts loading and playing from the server's HTML,
+ * before the page is interactive, and pauses while scrolled away. Under it
+ * the poster's colours, inlined and blurred, fill the frame on first paint;
+ * the video fades in over them once it has a frame (`data-ready`, styled in
+ * `noir.css`). Visitors who asked for reduced motion get no clip at all, just
+ * the poster as a still, shown at once.
  */
 export function ReelVideo(props: ReelVideoProps) {
   return (
-    <div className={`relative isolate overflow-hidden ${props.className}`}>
+    <div className={`reel-video relative isolate overflow-hidden ${props.className}`}>
+      <img
+        alt=""
+        aria-hidden="true"
+        className="reel-video__placeholder"
+        src={props.reel.placeholder}
+      />
       <video
         aria-label={props.reel.label()}
-        className="absolute inset-0 size-full object-cover"
+        autoPlay
+        className="reel-video__clip absolute inset-0 size-full object-cover"
         loop
         muted
         playsInline
         poster={props.reel.poster.src}
-        preload="none"
-        ref={playWhenVisible}
+        preload="auto"
+        ref={watchClip}
       >
         <source
           media="(prefers-reduced-motion: no-preference)"
@@ -47,18 +42,6 @@ export function ReelVideo(props: ReelVideoProps) {
           type="video/mp4"
         />
       </video>
-      <button
-        aria-label={m.reel_toggle()}
-        className="absolute right-2 bottom-2 grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75 motion-reduce:hidden"
-        onClick={(event) => {
-          togglePlayback(event.currentTarget.parentElement);
-        }}
-        type="button"
-      >
-        <svg aria-hidden="true" className="size-5" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M3 5v14l8-7zM14 5h3v14h-3zM19 5h3v14h-3z" />
-        </svg>
-      </button>
     </div>
   );
 }

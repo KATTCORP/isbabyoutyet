@@ -232,8 +232,8 @@
   min-height: 100svh;
   flex-direction: column;
   overflow: clip;
-  /* Room for the header row above, and for the pause button below. */
-  padding: 3.75rem 1.25rem 4.5rem;
+  /* Room for the header row above, and a strip of the mat below. */
+  padding: 3.75rem 1.25rem 2.5rem;
 }
 
 .noir-hero__reel {
@@ -243,9 +243,47 @@
   background: var(--noir-blush);
 }
 
-.noir-hero__reel video {
+.noir-hero__reel video,
+.noir-hero__reel img {
   object-position: 50% 55%;
+}
+
+.noir-hero__reel video {
   filter: saturate(1.08) sepia(0.07) brightness(1.03);
+}
+
+/*
+  The clip's frame (ReelVideo). Under the video, the poster's colours from
+  the 18 by 32 pixel copy inlined in the HTML, blurred (scaled up so the
+  blur's soft edge stays outside the frame): something warm on first paint,
+  before any request. The video, poster included, fades in over it once it
+  has a frame; with reduced motion there is no clip to wait for, so the
+  poster shows as soon as it arrives.
+*/
+.reel-video__placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.08) sepia(0.07) brightness(1.03);
+  transform: scale(1.12);
+}
+
+.reel-video__clip {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.reel-video__clip[data-ready] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-video__clip {
+    opacity: 1;
+    transition: none;
+  }
 }
 
 /* Shade only at the top, behind the header and the logo; it is gone before the first faces. */
@@ -261,13 +299,6 @@
   );
   pointer-events: none;
   content: "";
-}
-
-/* The pause button stays above the shade, in the corner the card leaves free. */
-.noir-hero__reel > button {
-  z-index: 1;
-  right: 1rem;
-  bottom: 1rem;
 }
 
 .noir-hero__copy {
@@ -326,7 +357,7 @@
 
 @media (min-width: 40rem) {
   .noir-hero {
-    padding: 5rem 2rem 5rem;
+    padding: 5rem 2rem 3.5rem;
   }
 
   .noir-hero__title {

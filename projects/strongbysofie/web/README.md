@@ -23,7 +23,12 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   The first screen is Sofie's mammaträning clip, full width and bright
   (nearly as shot, a touch warmer): only a short warm shade behind the
   header and the big logo, the line on a blush strip, and the way to book
-  on a cream card with an ink edge, so the group stays clear. The header
+  on a cream card with an ink edge, so the group stays clear. The clip
+  ([`ReelVideo`](src/components/reel-video.tsx)) has no controls and starts
+  loading from the HTML; until its first frame is in, the poster's colours
+  (an 18 by 32 pixel WebP inlined in [`photos.ts`](src/lib/photos.ts))
+  fill the frame, blurred, and the clip fades in over them. Reduced motion
+  gets the sharp poster and no clip. The header
   laid over its top shows no logo of its own, so there is one logo up there.
   Where CSS can tie an animation to scrolling (Chrome and Edge 115+,
   Safari 26+) and motion is welcome, the header stays at the top and a

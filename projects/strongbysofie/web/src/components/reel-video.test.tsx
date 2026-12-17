@@ -1,73 +1,79 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { ReelVideo } from "@/components/reel-video";
 import { reels } from "@/lib/photos";
-import { PAUSED_BY_VISITOR } from "@/lib/play-when-visible";
-import { m } from "@/paraglide/messages";
 
-type Playback = Disposable & {
-  readonly pause: ReturnType<typeof vi.spyOn>;
-  readonly play: ReturnType<typeof vi.spyOn>;
+type Rendered = Disposable & {
+  readonly frame: HTMLElement;
+  readonly video: HTMLVideoElement;
 };
 
-/** jsdom has no media playback, so the two calls the button makes are stood in for. */
-function renderReel(paused: boolean): Playback {
+/** jsdom has neither IntersectionObserver nor media playback, so both are stood in for. */
+function renderReel(): Rendered {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      disconnect() {}
+      observe() {}
+    },
+  );
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue();
-  const state = vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockReturnValue(paused);
-  render(<ReelVideo className="aspect-[9/16]" reel={reels.mammatraning} />);
+  const view = render(<ReelVideo className="aspect-[9/16]" reel={reels.mammatraning} />);
+  const video = view.container.querySelector("video");
+  if (video === null) {
+    throw new Error("no video");
+  }
   return {
-    pause,
-    play,
+    frame: view.container,
     [Symbol.dispose]: () => {
       cleanup();
       play.mockRestore();
-      pause.mockRestore();
-      state.mockRestore();
+      vi.unstubAllGlobals();
     },
+    video,
   };
 }
 
-test("the button pauses a clip that is playing", () => {
-  using reel = renderReel(false);
+test("the clip starts loading and playing from the HTML, without waiting for scripts", () => {
+  using reel = renderReel();
 
-  fireEvent.click(screen.getByRole("button", { name: m.reel_toggle() }));
-
-  expect(reel.pause).toHaveBeenCalledOnce();
-  expect(reel.play).not.toHaveBeenCalled();
+  expect(reel.video.autoplay).toBe(true);
+  expect(reel.video.getAttribute("preload")).toBe("auto");
+  expect(reel.video.getAttribute("poster")).toBe(reels.mammatraning.poster.src);
 });
 
-test("the button starts a clip that is paused", () => {
-  using reel = renderReel(true);
+test("the clip has no controls of its own: nothing to press over the first screen", () => {
+  using _reel = renderReel();
 
-  fireEvent.click(screen.getByRole("button", { name: m.reel_toggle() }));
-
-  expect(reel.play).toHaveBeenCalledOnce();
-  expect(reel.pause).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
-test("pausing marks the clip as paused by the visitor, and playing clears it", () => {
-  using _reel = renderReel(false);
-  const video = document.querySelector("video");
+test("the poster's colours are inlined under the clip, hidden from screen readers", () => {
+  using reel = renderReel();
 
-  fireEvent.click(screen.getByRole("button", { name: m.reel_toggle() }));
+  const placeholder = reel.frame.querySelector("img");
 
-  expect(video?.dataset[PAUSED_BY_VISITOR]).toBe("");
+  expect(placeholder?.getAttribute("src")).toBe(reels.mammatraning.placeholder);
+  expect(placeholder?.getAttribute("src")).toMatch(/^data:image\/webp;base64,/);
+  expect(placeholder?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.queryByRole("img")).toBeNull();
 });
 
-test("nothing is downloaded before the clip is on screen", () => {
-  using _reel = renderReel(true);
+test("the clip fades in once it has a frame", () => {
+  using reel = renderReel();
+  expect(reel.video.dataset.ready).toBeUndefined();
 
-  expect(document.querySelector("video")?.getAttribute("preload")).toBe("none");
-  expect(document.querySelector("video")?.autoplay).toBe(false);
+  reel.video.dispatchEvent(new Event("loadeddata"));
+
+  expect(reel.video.dataset.ready).toBe("");
 });
 
 test("the clip is only offered to visitors who haven't asked for less motion", () => {
-  using _reel = renderReel(true);
+  using reel = renderReel();
 
-  const source = document.querySelector("video source");
+  const source = reel.video.querySelector("source");
 
   expect(source?.getAttribute("media")).toBe("(prefers-reduced-motion: no-preference)");
 });

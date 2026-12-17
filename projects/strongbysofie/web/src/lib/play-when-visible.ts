@@ -1,11 +1,7 @@
-/** Set on a clip while its visitor has paused it, so scrolling back doesn't restart it. */
-export const PAUSED_BY_VISITOR = "pausedByVisitor";
-
 /**
- * A ref callback for a muted, looping `<video preload="none">`: it plays while
- * at least a quarter of it is on screen and pauses when it leaves. Nothing is
- * downloaded until it first comes into view, so a clip far down the page costs
- * nothing until someone scrolls to it. A clip the visitor paused stays paused.
+ * A ref callback for a muted, looping `<video>`: it plays while at least a
+ * quarter of it is on screen and pauses when it leaves, so a clip scrolled
+ * past doesn't keep decoding. The external system is an IntersectionObserver.
  */
 export function playWhenVisible(video: HTMLVideoElement | null): (() => void) | undefined {
   if (video === null) {
@@ -18,10 +14,8 @@ export function playWhenVisible(video: HTMLVideoElement | null): (() => void) | 
         video.pause();
         return;
       }
-      if (video.dataset[PAUSED_BY_VISITOR] === undefined) {
-        // Rejects when nothing is playable (reduced motion leaves no source).
-        video.play().catch(() => undefined);
-      }
+      // Rejects when nothing is playable (reduced motion leaves no source).
+      video.play().catch(() => undefined);
     },
     { threshold: 0.25 },
   );
