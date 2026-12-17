@@ -438,7 +438,7 @@
   "admin_course_format_single": "Enstaka pass",
   "admin_course_format_single_hint": "Ett pass på ett visst datum, till exempel i mellandagarna.",
   "admin_course_title": "Namn",
-  "admin_course_title_hint": "Till exempel ”Mammaträning vår”. Länken till kursen skapas av sig själv från namnet.",
+  "admin_course_title_hint": "Till exempel ”Mammaträning vår”. Länken till kursen skapas av sig själv från namnet och startåret, och blir klar när kursen publiceras. Byter du namn efter det leder den gamla länken fortfarande hit.",
   "admin_course_summary": "Beskrivning",
   "admin_course_summary_hint": "Några meningar med dina egna ord. Visas på startsidan och på bokningssidan.",
   "admin_course_kind_hint": "Styr vilka bokningsvillkor som visas, och om formuläret frågar efter bebisens ålder.",
