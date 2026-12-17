@@ -11,14 +11,12 @@ import { z } from "zod";
  * then sends each `console` event to Sentry Logs, run through the app's
  * `redact` first. Convex reports failing functions to Sentry itself
  * (its exception integration), so the stream only subscribes to `console`
- * and `verification` ({@link CONVEX_LOG_STREAM_TOPICS}); anything else
- * that arrives is counted and dropped.
+ * (`LOG_STREAM_TOPICS` in `@workspace/convex-cli`); the `verification`
+ * event Convex sends a new stream is logged too, and anything else that
+ * arrives is counted and dropped.
  *
  * Event schema: https://docs.convex.dev/production/integrations/log-streams
  */
-
-/** The topics the log stream subscribes to (`setupConvexLogStream` in `@workspace/convex-cli`). */
-export const CONVEX_LOG_STREAM_TOPICS = ["console", "verification"] as const;
 
 /** A Sentry Logs severity. */
 export type SentryLogLevel = "debug" | "error" | "info" | "warn";

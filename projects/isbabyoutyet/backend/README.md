@@ -50,7 +50,7 @@ CONVEX_DEPLOY_KEY=<production deploy key> SENTRY_DSN=<VITE_SENTRY_DSN> \
 
 It turns on the exception integration if it is off (with `SENTRY_DSN`;
 an existing one is left alone), creates or updates the webhook stream
-(topics `console` and `verification`, to `https://isbabyoutyet.com/api/logs/convex`)
+(topic `console`, to `https://isbabyoutyet.com/api/logs/convex`)
 and upserts its secret, which Convex makes, as `CONVEX_LOG_STREAM_SECRET`
 (Sensitive) for Vercel Production. Then redeploy production, and run it
 once more in case the stream gave up on the `503`s meanwhile. Nothing

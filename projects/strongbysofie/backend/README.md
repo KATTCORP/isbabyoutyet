@@ -1144,8 +1144,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
     pnpm setup:log-stream --deployment-url https://<prod>.<region>.convex.cloud
   ```
 
-  It creates the deployment's webhook stream (JSON, topics `console` and
-  `verification`) pointing at `https://strongbysofie.se/api/logs/convex`,
+  It creates the deployment's webhook stream (JSON, topic `console`) pointing at `https://strongbysofie.se/api/logs/convex`,
   or updates one that points elsewhere or that Convex marked failed, and
   upserts its signing secret, which Convex makes, as
   `CONVEX_LOG_STREAM_SECRET` (Sensitive) for Vercel Production. Then

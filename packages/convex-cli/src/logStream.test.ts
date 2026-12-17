@@ -140,7 +140,7 @@ describe("setupConvexLogStream", () => {
           hmacSecret: HMAC_SECRET,
           id: "wh",
           status: { type: "active" },
-          topics: ["verification", "console"],
+          topics: ["console"],
         },
       ]);
 
