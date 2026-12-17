@@ -167,21 +167,12 @@ over says so, with how to reach Sofie, instead of the form. The page is
   press, stops under its label and clear of the bar (`scroll-margin`, in
   `styles/app.css`). While sending, the button says so and can't be
   pressed again.
-- **Landing on the days.** Every "Boka" for a course
-  ([`BookLink`](src/components/book-link.tsx): the first screen's rows and
-  the course cards) links to plain `/book/<slug>`. For a course with days
-  to choose between it also carries `bookDays` in the history state
-  ([`booking-days.ts`](src/lib/booking-days.ts)), never in the address, and
-  leaves the scrolling to the form: the route reads it (never on the
-  server, and it changes no markup), and the form brings the days into
-  view below the header, focuses the first day that can be picked, and
-  lets the section glow blush for a moment (`data-arrived`). A shared or
-  pasted `/book/<slug>` has no state and starts at the top, with the course
-  in brief. A course with one day has it picked already, so its links don't
-  ask and the page starts at the top. The day cards and the
-  two consent boxes are whole `<label>`s: every part of the card ticks the
-  box, and on a pointer device a hovered card gets a small ink edge
-  (`[data-choice]` in `styles/app.css`).
+- **Whole-card choices.** The day cards and the two consent boxes are
+  whole `<label>`s: every part of the card ticks the box, and on a pointer
+  device a hovered card gets a small ink edge (`[data-choice]` in
+  `styles/app.css`). `/book/<slug>` opens at the top like any page; a day
+  not picked is a problem like any other, shown on the days when the
+  button is pressed (the first problem gets the focus).
 - **Good to know.** Above a mammaträning form, a short list from her form's
   description: be there at 9.45 for a round's first session, prams fit in
   the venue, the babies' age, and when to start after giving birth
