@@ -120,12 +120,16 @@ test("a booking is answered once Resend has accepted its confirmation, and keeps
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
 
+  const before = Date.now();
   const booked = await t.action(api.bookings.start, startArgs(courseId));
 
   // The confirmation went out before the answer; Sofie's notification is scheduled.
   expect(env.sends).toHaveBeenCalledOnce();
   const stored = await rows(t);
-  expect(stored.bookings[0]?.emails.confirmationSentAt).toBe(Date.now());
+  // Marked sent while `start` ran, at the moment its delivery was recorded.
+  const sentAt = stored.bookings[0]?.emails.confirmationSentAt ?? 0;
+  expect(sentAt).toBeGreaterThanOrEqual(before);
+  expect(stored.deliveries[0]?.statusAt).toBe(sentAt);
   expect(stored.deliveries).toMatchObject([
     { kind: "confirmation", resendId: "re_anna", status: "accepted", to: "anna@example.com" },
   ]);
@@ -368,6 +372,7 @@ test("the steps do nothing for a booking that is gone, and its email problems ar
   ).toBeNull();
   expect(await admin.query(api.bookings.emailProblems, {})).toEqual([]);
   // A webhook event about one of its emails is still recorded, without a reference.
+  const arrived = Date.now();
   expect(
     await t.mutation(internal.emailDeliveries.recordEvent, {
       problem: null,
@@ -377,8 +382,8 @@ test("the steps do nothing for a booking that is gone, and its email problems ar
     }),
   ).toEqual({ changed: true, kind: "confirmation", reference: null });
   const delivered = (await rows(t)).deliveries.find((delivery) => delivery.resendId === "re_anna");
-  // No time in the event: the time it arrived.
-  expect(delivered?.statusAt).toBe(Date.now());
+  // No time in the event: the time it arrived (Convex's clock, never the event's 0).
+  expect(delivered?.statusAt).toBeGreaterThanOrEqual(arrived);
 });
 
 test("an unconfirmed booking is removed with whatever emails it recorded", async () => {
