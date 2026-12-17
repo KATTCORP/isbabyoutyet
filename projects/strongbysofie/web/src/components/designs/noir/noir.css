@@ -195,11 +195,13 @@
 /* ---------- The first screen ---------- */
 
 /*
-  Sofie's clip fills the whole first screen, darkened, with the header laid
-  over its top. Phone: the logo and the line at the top, the way to book at
-  the bottom, the group in between. Wide screens: logo, line and booking in
-  a column on the left, over the darkest part; the clip (a 9:16 phone video)
-  is cropped to the width, centred on the group.
+  Nothing is darkened: the logo and the line stand on black, and Sofie's
+  clip is a big window of its own, in its own colours, with rounded
+  corners, a blush offset shadow and a blush sticker on its corner. Phone:
+  logo and line at the top, then the window nearly edge to edge in a tall
+  4:5 crop, then the way to book. Wide screens: logo, line and booking in a
+  column on the left, a tall window on the right. The header is laid over
+  the top.
 */
 .noir-header {
   position: absolute;
@@ -217,51 +219,23 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: 100svh;
   flex-direction: column;
   overflow: clip;
-  /* Room for the header row above, and for the pause button below. */
-  padding: 3.75rem 1.25rem 4.5rem;
+  /* Room for the header row above. */
+  padding: 3.75rem 1.25rem 3rem;
 }
 
-.noir-hero__reel {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--noir-coal);
-}
-
-.noir-hero__reel video {
-  object-position: 50% 55%;
-}
-
-/* Dark where the words are: the top and the bottom on a phone. */
-.noir-hero__reel::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgb(13 11 10 / 0.82) 0%,
-    rgb(13 11 10 / 0.5) 34%,
-    rgb(13 11 10 / 0.45) 48%,
-    rgb(13 11 10 / 0.88) 72%,
-    var(--noir-black) 100%
-  );
-  content: "";
-}
-
-/* The pause button stays above the shade, in the corner the words leave free. */
-.noir-hero__reel > button {
-  z-index: 1;
-  right: 1rem;
-  bottom: 1rem;
-}
-
-.noir-hero__copy {
-  display: flex;
+.noir-hero__grid {
+  display: grid;
   width: 100%;
-  flex: 1;
-  flex-direction: column;
+  grid-template-areas:
+    "intro"
+    "window"
+    "book";
+}
+
+.noir-hero__intro {
+  grid-area: intro;
 }
 
 .noir-hero__logo {
@@ -279,23 +253,86 @@
   line-height: 1.4;
   text-transform: uppercase;
   text-wrap: balance;
-  text-shadow: 0 1px 12px rgb(13 11 10 / 0.6);
 }
 
-/* The way to book sits at the bottom of the screen, under the group. */
+/* The window: nearly the phone's whole width, its shadow taking the right-hand margin. */
+.noir-hero__window {
+  position: relative;
+  grid-area: window;
+  max-width: 34rem;
+  margin: 1.9rem 0 0 -0.5rem;
+}
+
+.noir-hero__reel {
+  aspect-ratio: 4 / 5;
+  /* A short phone still sees the window's bottom edge; the crop gets less tall instead. */
+  max-height: max(22rem, 100svh - 17rem);
+  width: 100%;
+  border-radius: 1.75rem;
+  background: var(--noir-coal);
+  box-shadow: 0.5rem 0.5rem 0 var(--noir-blush);
+}
+
+.noir-hero__reel video {
+  object-position: 50% 45%;
+}
+
+.noir-hero__reel > button {
+  right: 0.75rem;
+  bottom: 0.75rem;
+}
+
+/* A sticker slapped on the window's top corner. */
+.noir-hero__sticker {
+  position: absolute;
+  top: -0.95rem;
+  left: 1rem;
+  z-index: 1;
+  max-width: calc(100% - 2rem);
+  border: 3px solid var(--noir-black);
+  border-radius: 999px;
+  background: var(--noir-blush);
+  padding: 0.3rem 0.85rem;
+  color: var(--noir-ink);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+
+/* One line from an ordinary phone up; the narrowest may wrap it. */
+@media (min-width: 23.5rem) {
+  .noir-hero__sticker {
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
 .noir-hero__book {
-  margin-top: auto;
-  padding-top: 1rem;
+  grid-area: book;
+  padding-top: 0.6rem;
 }
 
 @media (min-width: 40rem) {
   .noir-hero {
-    padding: 5rem 2rem 5rem;
+    padding: 5rem 2rem 4rem;
   }
 
   .noir-hero__title {
     max-width: 30rem;
     font-size: 1.3rem;
+  }
+
+  .noir-hero__window {
+    max-width: 30rem;
+    margin-left: 0;
+  }
+
+  .noir-hero__reel {
+    border-radius: 2rem;
+    box-shadow: 0.75rem 0.75rem 0 var(--noir-blush);
   }
 }
 
@@ -306,27 +343,16 @@
     padding: 5.5rem 2.5rem 4.5rem;
   }
 
-  /* Dark on the left, under the words; the group shows on the right. */
-  .noir-hero__reel::after {
-    background:
-      linear-gradient(to top, var(--noir-black) 0%, transparent 22%),
-      linear-gradient(
-        to right,
-        rgb(13 11 10 / 0.9) 0%,
-        rgb(13 11 10 / 0.78) 38%,
-        rgb(13 11 10 / 0.3) 72%,
-        rgb(13 11 10 / 0.25) 100%
-      );
-  }
-
-  .noir-hero__reel video {
-    object-position: 50% 52%;
-  }
-
-  .noir-hero__copy {
+  /* Words and booking on the left, the window standing tall on the right. */
+  .noir-hero__grid {
     max-width: 76rem;
-    flex: 0 1 auto;
     margin: 0 auto;
+    column-gap: clamp(3rem, 6vw, 6rem);
+    grid-template-columns: minmax(29rem, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "intro window"
+      "book window";
   }
 
   .noir-hero__logo {
@@ -338,8 +364,31 @@
     margin-top: 1.25rem;
   }
 
+  .noir-hero__window {
+    max-width: none;
+    align-self: start;
+    margin: 0 0.75rem 0.75rem 0;
+  }
+
+  .noir-hero__reel {
+    width: auto;
+    height: min(40rem, 100svh - 9rem, 48vw);
+    max-height: none;
+    border-radius: 2.25rem;
+  }
+
+  /* On a wide screen the sticker hangs off the window's left edge, low down. */
+  .noir-hero__sticker {
+    top: auto;
+    bottom: 2.25rem;
+    left: -1.75rem;
+    padding: 0.45rem 1.1rem;
+    font-size: 0.8125rem;
+    letter-spacing: 0.14em;
+    transform: rotate(-5deg);
+  }
+
   .noir-hero__book {
-    margin-top: 0;
     padding-top: 0;
   }
 }
@@ -429,8 +478,12 @@
         padding-inline: 0;
       }
 
-      .noir-hero__copy {
+      .noir-hero__grid {
         padding-inline: 2.5rem;
+      }
+
+      .noir-hero__reel {
+        height: min(40rem, 100svh - var(--logo-y0) - 3.5rem, 48vw);
       }
 
       /* Room for the logo at the bar's left end. */

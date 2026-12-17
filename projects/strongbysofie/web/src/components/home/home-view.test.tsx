@@ -95,7 +95,7 @@ function card(course: PublicCourse) {
 }
 
 describe("the first screen", () => {
-  it("has one logo at the top: the big one over the clip, none in the header", async () => {
+  it("has one logo at the top: the big one above the clip, none in the header", async () => {
     using _view = await renderHome([SPRING]);
 
     expect(
@@ -111,13 +111,17 @@ describe("the first screen", () => {
     ).toBeTruthy();
   });
 
-  it("plays the clip behind the logo, showing its still first and fetching nothing early", async () => {
+  it("plays the clip in its window, showing its still first and fetching nothing early", async () => {
     using _view = await renderHome([]);
 
     const video = firstScreen().querySelector("video");
     expect(video?.getAttribute("poster")).toBe(reels.mammatraning.poster.src);
     expect(video?.getAttribute("preload")).toBe("none");
     expect(within(firstScreen()).getByRole("button", { name: m.reel_toggle() })).toBeTruthy();
+    // The window is a captioned figure, its sticker naming what it shows.
+    const window = within(firstScreen()).getByRole("figure");
+    expect(window.contains(video ?? null)).toBe(true);
+    expect(within(window).getByText(m.design_noir_hero_window())).toBeTruthy();
   });
 
   it("has the clip and the open courses together when there are courses", async () => {

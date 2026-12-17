@@ -20,9 +20,12 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   With none (production's state until Sofie opens a course) it is the page
   that says what the training is and that booking is an email or an
   Instagram message to her.
-  The first screen is Sofie's mammaträning clip, full width and darkened,
-  with the big logo, the line and the way to book over it; the header laid
-  over its top shows no logo of its own, so there is one logo up there.
+  The first screen is the big logo and the line on black, then Sofie's
+  mammaträning clip in a big window of its own, undarkened (rounded, with a
+  blush offset shadow and a sticker naming it), then the way to book: on a
+  phone the window is nearly full width in a tall 4:5 crop, on a wide
+  screen it stands on the right of the words. The header laid over the top
+  shows no logo of its own, so there is one logo up there.
   Where CSS can tie an animation to scrolling (Chrome and Edge 115+,
   Safari 26+) and motion is welcome, the header stays at the top and a
   drawn copy of the big logo, laid exactly over it, shrinks into the bar as

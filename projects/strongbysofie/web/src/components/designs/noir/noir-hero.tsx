@@ -110,17 +110,24 @@ type NoirHeroFrameProps = {
 };
 
 /**
- * The first screen: Sofie's clip from a mammaträning class fills it, darkened,
- * and over it the logo (the page's only one up here: the header has none),
- * one line in wide capitals, and the way to book.
+ * The first screen: the logo (the page's only one up here: the header has
+ * none) and one line in wide capitals, then a big window onto Sofie's clip
+ * from a mammaträning class, in its own colours with a blush sticker on its
+ * corner, then the way to book. On a wide screen the words and the booking
+ * stand on the left and the window on the right.
  */
 export function NoirHeroFrame(props: NoirHeroFrameProps) {
   return (
     <section className="noir-hero" id="top">
-      <ReelVideo className="noir-hero__reel" reel={reels.mammatraning} />
-      <div className="noir-hero__copy">
-        <NoirLogo className="noir-hero__logo" />
-        <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
+      <div className="noir-hero__grid">
+        <div className="noir-hero__intro">
+          <NoirLogo className="noir-hero__logo" />
+          <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
+        </div>
+        <figure className="noir-hero__window">
+          <ReelVideo className="noir-hero__reel" reel={reels.mammatraning} />
+          <figcaption className="noir-hero__sticker">{m.design_noir_hero_window()}</figcaption>
+        </figure>
         <div className="noir-hero__book">{props.children}</div>
       </div>
     </section>
