@@ -106,8 +106,15 @@ catalog:
 
 catalogMode: prefer
 
-onlyBuiltDependencies:
-  - esbuild
+allowBuilds:
+  core-js: false
+  esbuild: true
 
 overrides:
   next: ^16.3.8
+
+permissions:
+  '@tanstack/devtools-vite':
+    skills: false
+  '@tanstack/react-start':
+    skills: false
