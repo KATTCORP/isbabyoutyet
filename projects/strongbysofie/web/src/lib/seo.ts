@@ -1,4 +1,4 @@
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { absoluteUrl } from "@/lib/site-url";
@@ -70,9 +70,10 @@ type HeadLink = {
 
 /**
  * The home page as search engines read it (schema.org): the site, and
- * Strong by Sofie as a place to train, where it is and how to reach Sofie.
+ * Strong by Sofie as a place to train, where it is (the default venue) and
+ * how to reach Sofie.
  */
-function homeStructuredData(origin: string): StructuredData {
+function homeStructuredData(origin: string, venue: CourseVenue): StructuredData {
   const home = absoluteUrl("/", origin);
   return {
     "@context": "https://schema.org",
@@ -89,10 +90,10 @@ function homeStructuredData(origin: string): StructuredData {
         address: {
           "@type": "PostalAddress",
           addressCountry: "SE",
-          addressLocality: MALMO_MUAY_THAI.city,
-          streetAddress: MALMO_MUAY_THAI.address,
+          addressLocality: venue.city,
+          streetAddress: venue.address,
         },
-        containedInPlace: { "@type": "SportsActivityLocation", name: MALMO_MUAY_THAI.name },
+        containedInPlace: { "@type": "SportsActivityLocation", name: venue.name },
         description: m.home_meta_description(),
         email: CONTACT_EMAIL,
         image: absoluteUrl(SHARE_IMAGE.path, origin),
@@ -129,12 +130,18 @@ export function homeMeta(origin: string): ReadonlyArray<HeadMeta> {
   ];
 }
 
-/** The structured data as the JSON-LD script tag search engines look for. */
-export function homeScripts(origin: string): ReadonlyArray<HeadScript> {
+/**
+ * The structured data as the JSON-LD script tag search engines look for,
+ * at `venue`: the default venue (`venues.getDefault`).
+ */
+export function homeScripts(origin: string, venue: CourseVenue): ReadonlyArray<HeadScript> {
   return [
     {
       // "<" is escaped so no text in the data can ever close the script tag.
-      children: JSON.stringify(homeStructuredData(origin)).replaceAll("<", String.raw`\u003c`),
+      children: JSON.stringify(homeStructuredData(origin, venue)).replaceAll(
+        "<",
+        String.raw`\u003c`,
+      ),
       type: "application/ld+json",
     },
   ];

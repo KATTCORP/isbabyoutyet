@@ -42,7 +42,8 @@ const PROBLEM_HELP = {
   SPOTS_INVALID: "spotsPerSession isn't a whole number above zero (or null for no limit).",
   START_DATE_INVALID: 'startDate isn\'t a real date written "YYYY-MM-DD".',
   TEXT_MISSING: "The Swedish (or English) title or summary is empty.",
-  VENUE_MISSING: "The venue's name, address or city is empty.",
+  VENUE_MISSING:
+    "venueId isn't the id of a venue: use one from list_venues, or leave it out for the default venue.",
   WEEKS_INVALID: "weeks isn't a whole number above zero.",
 } as const satisfies Record<McpCourseProblem, string>;
 
@@ -84,7 +85,8 @@ export type LinkedValue =
         | (Omit<Extract<BatchItem, { status: "created" }>, "course"> & { course: LinkedCourse })
       >;
     }
-  | Extract<McpValue, { deleted: unknown }>;
+  | Extract<McpValue, { deleted: unknown }>
+  | Extract<McpValue, { venues: unknown }>;
 
 /**
  * Why a call didn't go through, as `structuredContent`.

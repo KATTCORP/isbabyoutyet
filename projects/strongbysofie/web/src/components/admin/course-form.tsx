@@ -19,6 +19,7 @@ import { useFieldArray, useFormState, useWatch } from "react-hook-form";
 import type { Control, UseFormGetValues, UseFormSetValue } from "react-hook-form";
 import { z } from "zod";
 
+import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CoursePreview } from "@/components/admin/course-preview";
 import { courseStatusAdminLabel } from "@/components/admin/course-status-badge";
 import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
@@ -26,6 +27,7 @@ import { TestDataButton } from "@/components/test-data-button";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
   activeSessions,
+  chosenVenue,
   courseFormIssues,
   courseInput,
   endTimeFollowing,
@@ -33,7 +35,7 @@ import {
   startDayMismatch,
   weekdayOfDate,
 } from "@/lib/course-form";
-import type { CourseFormValues, CourseFormat, CourseInput } from "@/lib/course-form";
+import type { CourseFormValues, CourseFormat, CourseInput, VenueOption } from "@/lib/course-form";
 import { courseKindLabel, weekdayPlural } from "@/lib/course-format";
 import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
@@ -74,14 +76,7 @@ function courseFormSchema(): z.ZodType<CourseInput, CourseFormValues> {
   });
 }
 
-type TextFieldName =
-  | "summaryEn"
-  | "summarySv"
-  | "titleEn"
-  | "titleSv"
-  | "venueAddress"
-  | "venueCity"
-  | "venueName";
+type TextFieldName = "summaryEn" | "summarySv" | "titleEn" | "titleSv";
 
 function TextField(props: {
   control: CourseFormControl;
@@ -620,6 +615,84 @@ function EnglishFields(props: { control: CourseFormControl; startsOpen: boolean 
   );
 }
 
+/** A venue as one line: "Malmö Muay Thai, Barkgatan 9, Malmö". */
+function venueLabel(venue: VenueOption) {
+  return m.admin_course_venue_line({ address: venue.address, city: venue.city, name: venue.name });
+}
+
+/**
+ * Where the course is. Venues are entered once under "Platser" and shared,
+ * so there is nothing to type here: with one venue it is shown as text and
+ * used, with several a select starts at the course's venue (the default for
+ * a new course), and with none the form says to add one first.
+ */
+function VenueField(props: { control: CourseFormControl; venues: ReadonlyArray<VenueOption> }) {
+  const only = props.venues.length === 1 ? props.venues[0] : undefined;
+  if (props.venues.length === 0) {
+    return (
+      <p className="text-sm" data-venue-missing="" role="note">
+        {m.admin_course_venue_none()}{" "}
+        <Link className={TEXT_LINK} to="/admin/venues">
+          {m.admin_course_venue_manage()}
+        </Link>
+      </p>
+    );
+  }
+  if (only !== undefined) {
+    return (
+      <div className="space-y-1" data-venue-only="">
+        <p className="font-semibold">{only.name}</p>
+        <p>{m.admin_course_venue_address_line({ address: only.address, city: only.city })}</p>
+        <p className="pt-1 text-sm text-muted-foreground">
+          {m.admin_course_venue_only_hint()}{" "}
+          <Link className={TEXT_LINK} to="/admin/venues">
+            {m.admin_course_venue_manage()}
+          </Link>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <FormField
+      control={props.control}
+      name="venueId"
+      render={(field) => (
+        <FormItem>
+          <FormLabel>{m.admin_course_venue_select()}</FormLabel>
+          <FormControl>
+            <NativeSelect
+              className={SELECT}
+              name={field.field.name}
+              onBlur={field.field.onBlur}
+              onChange={(event) => {
+                const picked = props.venues.find((venue) => venue._id === event.target.value);
+                field.field.onChange(picked?._id ?? null);
+              }}
+              ref={field.field.ref}
+              value={chosenVenue(field.field.value, props.venues)?._id ?? ""}
+            >
+              {props.venues.map((venue) => (
+                <NativeSelectOption key={venue._id} value={venue._id}>
+                  {venue.isDefault
+                    ? m.admin_course_venue_default_option({ venue: venueLabel(venue) })
+                    : venueLabel(venue)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </FormControl>
+          <FormDescription>
+            {m.admin_course_venue_select_hint()}{" "}
+            <Link className={TEXT_LINK} to="/admin/venues">
+              {m.admin_course_venue_manage()}
+            </Link>
+          </FormDescription>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
 /** Why the course wasn't saved, when the reason isn't one input's. */
 function SaveProblem(props: { control: CourseFormControl }) {
   const formState = useFormState({ control: props.control });
@@ -671,6 +744,8 @@ export function CourseFormView(props: {
   submitLabel: string;
   /** Offer the "fill in test data" button: a new course on local dev and previews only. */
   testData: boolean;
+  /** Every venue (`venues.list`), the default first. */
+  venues: ReadonlyArray<VenueOption>;
 }) {
   const guard = useFormGuard(null);
   const form = useZodForm({ defaultValues: props.defaultValues, schema: courseFormSchema() });
@@ -749,29 +824,7 @@ export function CourseFormView(props: {
             <WhenFields form={handle} locale={props.locale} />
             <SpotsAndPrices bookingCount={props.bookingCount} control={control} />
             <Fieldset legend={m.admin_course_venue()}>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <TextField
-                  control={control}
-                  hint={null}
-                  label={m.admin_course_venue_name()}
-                  multiline={false}
-                  name="venueName"
-                />
-                <TextField
-                  control={control}
-                  hint={null}
-                  label={m.admin_course_venue_address()}
-                  multiline={false}
-                  name="venueAddress"
-                />
-                <TextField
-                  control={control}
-                  hint={null}
-                  label={m.admin_course_venue_city()}
-                  multiline={false}
-                  name="venueCity"
-                />
-              </div>
+              <VenueField control={control} venues={props.venues} />
             </Fieldset>
             <EnglishFields control={control} startsOpen={hasEnglish(props.defaultValues)} />
             <Fieldset legend={m.admin_course_status()}>
@@ -781,7 +834,7 @@ export function CourseFormView(props: {
           <aside className="space-y-3 lg:sticky lg:top-6">
             <h2 className="font-display text-xl uppercase">{m.admin_course_preview()}</h2>
             <p className="text-sm text-muted-foreground">{m.admin_course_preview_hint()}</p>
-            <CoursePreview control={control} locale={props.locale} />
+            <CoursePreview control={control} locale={props.locale} venues={props.venues} />
           </aside>
         </div>
         <div className="mt-6 space-y-4">

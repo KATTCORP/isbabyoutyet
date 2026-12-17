@@ -81,6 +81,7 @@ test("the admin header leads to every section", async () => {
   expect(nav.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
     "/admin",
     "/admin/courses",
+    "/admin/venues",
     "/admin/bookings",
     "/admin/customers",
     "/admin/emails",

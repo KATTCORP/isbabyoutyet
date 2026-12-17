@@ -22,7 +22,9 @@ async function renderHome(courses: ReadonlyArray<PublicCourse>): Promise<Disposa
   const window = stubJsdomWindow();
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
-    routeTree: createRootRoute({ component: () => <HomeView courses={courses} locale="sv" /> }),
+    routeTree: createRootRoute({
+      component: () => <HomeView courses={courses} locale="sv" venue={MALMO_MUAY_THAI} />,
+    }),
   });
   await router.load();
   render(<RouterProvider router={router} />);

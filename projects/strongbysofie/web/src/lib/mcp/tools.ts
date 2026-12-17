@@ -1,20 +1,19 @@
 /**
  * The admin MCP server's tools: their names, what they tell an agent, the
  * JSON Schema of their arguments, and how arguments become the call
- * `mcp.callTool` takes. Courses only; nothing about bookings, customers,
- * settings or emails.
+ * `mcp.callTool` takes. Courses only (and, to read, the venues a course can
+ * be at); nothing about bookings, customers, settings or emails.
  *
  * The schemas check the arguments' shape (types, required keys, no unknown
  * keys) and fill in what the admin form fills in: English that repeats the
- * Swedish, Malmö Muay Thai as the venue, `draft` as the status, an id for a
- * new session day. Whether the course itself is valid (times, prices,
+ * Swedish, the default venue (`venueId: null`), `draft` as the status, an
+ * id for a new session day. Whether the course itself is valid (times, prices,
  * weeks, a past round that isn't closed, …) is the backend's own
  * `courseRules`, the same as for the admin form, so a rejected course
  * comes back with the same problem codes.
  */
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
 import { COURSE_KINDS, COURSE_STATUSES } from "@strongbysofie/backend/src/courseRules";
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type { Localized } from "@strongbysofie/backend/src/courses";
 import { MAX_MCP_BATCH, MCP_TOOLS } from "@strongbysofie/backend/src/mcpTokens";
 import type { McpToolName } from "@strongbysofie/backend/src/mcpTokens";
@@ -105,15 +104,10 @@ const fieldDescriptions = {
     "draft: only admins see it (the default, so a person reviews it first). open: shown and bookable. full: shown, not bookable. closed: finished, not bookable; also how a past round is recorded.",
   summary: "A few warm sentences in Sofie's voice (\"du\"), shown on the course's card.",
   title: 'e.g. { "sv": "Mammaträning vår", "en": "Postnatal training, spring" }.',
-  venue: "Where it is. Leave out for Malmö Muay Thai, Barkgatan 9, Malmö.",
+  venueId:
+    "Where it is: a venue's id from list_venues. Leave it out for the default venue (where Sofie's classes usually are, Malmö Muay Thai).",
   weeks: "How many weeks the round runs (usually 6). A single class is 1.",
 } as const satisfies Record<string, string>;
-
-const venueInput = z.strictObject({
-  address: z.string(),
-  city: z.string(),
-  name: z.string(),
-});
 
 const newCourseInput = z
   .strictObject({
@@ -125,7 +119,7 @@ const newCourseInput = z
     status: z.enum(COURSE_STATUSES).optional().describe(fieldDescriptions.status),
     summary: localizedInput.describe(fieldDescriptions.summary),
     title: localizedInput.describe(fieldDescriptions.title),
-    venue: venueInput.optional().describe(fieldDescriptions.venue),
+    venueId: z.string().optional().describe(fieldDescriptions.venueId),
     weeks: z.number().describe(fieldDescriptions.weeks),
   })
   .transform((course): NewCourse => ({
@@ -137,7 +131,7 @@ const newCourseInput = z
     status: course.status ?? "draft",
     summary: course.summary,
     title: course.title,
-    venue: course.venue ?? MALMO_MUAY_THAI,
+    venueId: course.venueId ?? null,
     weeks: course.weeks,
   }));
 
@@ -155,7 +149,13 @@ const coursePatchInput = z
     status: z.enum(COURSE_STATUSES).optional().describe(fieldDescriptions.status),
     summary: localizedInput.optional().describe(fieldDescriptions.summary),
     title: localizedInput.optional().describe(fieldDescriptions.title),
-    venue: venueInput.optional().describe("Where it is."),
+    venueId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        "Moves the course to this venue (an id from list_venues); null: the default venue.",
+      ),
     weeks: z.number().optional().describe(fieldDescriptions.weeks),
   })
   .refine((patch) => Object.keys(patch).length > 0, "The patch names no field to change.")
@@ -196,6 +196,7 @@ const toolInputs = {
         ),
     })
     .transform((args): McpCall => ({ tool: "list_courses", when: args.when ?? "all" })),
+  list_venues: z.strictObject({}).transform((): McpCall => ({ tool: "list_venues" })),
   set_course_status: z
     .strictObject({
       id: courseId,
@@ -219,6 +220,7 @@ export const SERVER_INSTRUCTIONS = `Manage the courses of Strong by Sofie, Sofie
 - Status: draft (only admins see it; new courses start here so a person reviews them), open (bookable), full (shown, not bookable), closed (finished). ${RECORDING_PAST_ROUNDS}
 - Texts are Swedish first ("sv"); English ("en") may be left out to repeat the Swedish. Write in Sofie's warm voice.
 - Each course's address (slug) follows its Swedish title and start year. A draft's is provisional; publishing reserves it (numbered if another course has it), and renaming a published course moves it, while its old addresses keep redirecting. bookingUrl links by course id, the address that never changes.
+- Each course is at a venue. Sofie's classes are all at one place, the default venue (Malmö Muay Thai), which a course gets when you leave venueId out; list_venues shows the venues and their ids. Venues are added and edited by an admin at /admin/venues, and an edit there moves every course at that venue.
 - You can only manage courses: nothing about bookings, participants or payments is available. Every call is logged and shown to the admins.`;
 
 /** A tool as `tools/list` lists it. */
@@ -237,7 +239,7 @@ export type McpToolDefinition = {
 
 const toolTexts = {
   create_course: {
-    description: `Add one course. Its status is draft unless you set one, so a person can review it at /admin before it is published; its address (slug) is made automatically. A course that breaks a rule comes back with problem codes and nothing is saved. ${RECORDING_PAST_ROUNDS}`,
+    description: `Add one course. Its status is draft unless you set one, so a person can review it at /admin before it is published; its address (slug) is made automatically, and it is at the default venue unless you give a venueId from list_venues. A course that breaks a rule comes back with problem codes and nothing is saved. ${RECORDING_PAST_ROUNDS}`,
     title: "Create a course",
   },
   create_courses: {
@@ -256,8 +258,13 @@ const toolTexts = {
   },
   list_courses: {
     description:
-      "Every course, drafts included, earliest start first: id, slug, status, start and end date, weeks, session days with places left, prices, and how many bookings hold a place (a count, never who). Filter with when: past or upcoming.",
+      "Every course, drafts included, earliest start first: id, slug, status, start and end date, weeks, session days with places left, prices, its venue (venueId and the venue's name, address and city), and how many bookings hold a place (a count, never who). Filter with when: past or upcoming.",
     title: "List courses",
+  },
+  list_venues: {
+    description:
+      "The venues a course can be at, the default first: id (a course's venueId), name, address, city, whether it is the default (what a new course gets without a venueId) and how many courses are at it. Read-only: an admin adds and edits venues at /admin/venues.",
+    title: "List venues",
   },
   set_course_status: {
     description:
@@ -277,6 +284,7 @@ const toolHints = {
   delete_course: { destructiveHint: true, idempotentHint: true, readOnlyHint: false },
   get_course: { destructiveHint: false, idempotentHint: true, readOnlyHint: true },
   list_courses: { destructiveHint: false, idempotentHint: true, readOnlyHint: true },
+  list_venues: { destructiveHint: false, idempotentHint: true, readOnlyHint: true },
   set_course_status: { destructiveHint: false, idempotentHint: true, readOnlyHint: false },
   update_course: { destructiveHint: false, idempotentHint: true, readOnlyHint: false },
 } as const satisfies Record<McpToolName, Omit<McpToolDefinition["annotations"], "openWorldHint">>;

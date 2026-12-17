@@ -29,6 +29,7 @@ export const Route = createFileRoute("/admin/courses/new")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       copied: swr(convexQuery(api.courses.get), { id: opts.deps.copy }),
+      venues: swr(convexQuery(api.venues.list), {}),
     });
     return handles;
   },
@@ -44,8 +45,12 @@ function NewCoursePage() {
   const locale = useLocale();
   const single = Route.useSearch({ select: (search) => search.single === true });
   const router = useRouter();
-  const [copiedThenable] = useQuery(convexQuery(api.courses.get), Route.useLoaderData().copied);
+  const handles = Route.useLoaderData();
+  const [copiedThenable] = useQuery(convexQuery(api.courses.get), handles.copied);
+  const [venuesThenable] = useQuery(convexQuery(api.venues.list), handles.venues);
   const copied = use(copiedThenable);
+  // `null` only for non-admins, whom the layout never shows this page.
+  const venues = use(venuesThenable) ?? [];
   const createCourse = useMutation(api.courses.create);
   const format = single ? "single" : "round";
 
@@ -76,6 +81,7 @@ function NewCoursePage() {
         }}
         submitLabel={m.admin_create_course()}
         testData={hasDemoLogin}
+        venues={venues}
       />
     </section>
   );

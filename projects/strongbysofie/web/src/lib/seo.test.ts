@@ -1,3 +1,5 @@
+import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -22,7 +24,9 @@ const structuredDataSchema = z.object({
 
 /** The JSON-LD script's contents, read back the way a crawler would. */
 function structuredData() {
-  return structuredDataSchema.parse(JSON.parse(homeScripts(ORIGIN)[0]?.children ?? ""));
+  return structuredDataSchema.parse(
+    JSON.parse(homeScripts(ORIGIN, MALMO_MUAY_THAI)[0]?.children ?? ""),
+  );
 }
 
 describe("home page head", () => {
@@ -39,7 +43,7 @@ describe("home page head", () => {
   });
 
   it("writes the structured data as JSON a crawler can parse, on this address", () => {
-    const script = homeScripts(ORIGIN)[0];
+    const script = homeScripts(ORIGIN, MALMO_MUAY_THAI)[0];
 
     expect(script?.type).toBe("application/ld+json");
     expect(structuredData()["@context"]).toBe("https://schema.org");
@@ -47,6 +51,18 @@ describe("home page head", () => {
       `${ORIGIN}/`,
       `${ORIGIN}/`,
     ]);
+  });
+});
+
+describe("home page structured data", () => {
+  it("names the default venue as where the training is", () => {
+    const venue: CourseVenue = { address: "Bergsgatan 20", city: "Lund", name: "Lunds Muay Thai" };
+    const text = homeScripts(ORIGIN, venue)[0]?.children ?? "";
+
+    expect(JSON.parse(text)["@graph"][1]).toMatchObject({
+      address: { addressLocality: "Lund", streetAddress: "Bergsgatan 20" },
+      containedInPlace: { name: "Lunds Muay Thai" },
+    });
   });
 });
 

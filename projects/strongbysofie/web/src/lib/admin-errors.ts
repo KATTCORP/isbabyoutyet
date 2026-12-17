@@ -1,6 +1,8 @@
 import { SELLER_PROBLEMS } from "@strongbysofie/backend/src/seller";
 import type { McpTokenProblem } from "@strongbysofie/backend/src/mcpTokens";
 import type { SellerProblem } from "@strongbysofie/backend/src/seller";
+import { VENUE_PROBLEMS } from "@strongbysofie/backend/src/venues";
+import type { VenueAdminError, VenueProblem } from "@strongbysofie/backend/src/venues";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
 
@@ -57,4 +59,33 @@ export function mcpTokenProblem(error: Error): McpTokenProblem | null {
   }
   const parsed = mcpTokenRejection.safeParse(error.data);
   return parsed.success ? parsed.data.problem : null;
+}
+
+const venueRejection = z.object({
+  code: z.literal("VENUE_REJECTED"),
+  problems: z.array(z.enum(VENUE_PROBLEMS)),
+});
+
+/** Every reason `venues.create` / `venues.update` rejected a venue, or `null` for another error. */
+export function venueProblems(error: Error): ReadonlyArray<VenueProblem> | null {
+  if (!(error instanceof ConvexError)) {
+    return null;
+  }
+  const parsed = venueRejection.safeParse(error.data);
+  return parsed.success ? parsed.data.problems : null;
+}
+
+const venueAdminErrorData = z.union([
+  z.object({ code: z.literal("VENUE_IN_USE"), courses: z.number() }),
+  z.object({ code: z.literal("VENUE_IS_DEFAULT") }),
+  z.object({ code: z.literal("VENUE_NOT_FOUND") }),
+]);
+
+/** Why `venues.remove` (or another venue change) said no, or `null` for another error. */
+export function venueAdminError(error: Error): VenueAdminError | null {
+  if (!(error instanceof ConvexError)) {
+    return null;
+  }
+  const parsed = venueAdminErrorData.safeParse(error.data);
+  return parsed.success ? parsed.data : null;
 }

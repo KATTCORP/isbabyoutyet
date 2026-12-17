@@ -1,3 +1,4 @@
+import type { Id } from "@strongbysofie/backend/convex/_generated/dataModel";
 import type { AdminBooking, BookingSummary } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 
@@ -15,6 +16,11 @@ function bookingId(id: string): AdminBooking["id"] {
 export function courseId(id: string): BookingSummary["course"]["id"] {
   // SAFETY: a Convex id is a string with a type-level brand; these never leave the tests.
   return id as BookingSummary["course"]["id"];
+}
+
+export function venueId(id: string): Id<"venues"> {
+  // SAFETY: a Convex id is a string with a type-level brand; these never leave the tests.
+  return id as Id<"venues">;
 }
 
 /** An unpaid booking of Tuesdays and Thursdays, as `bookings.listForCourse` answers it. */

@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 
 import {
   blankCourseFormValues,
+  chosenVenue,
   copiedCourseFormValues,
   courseFormIssues,
   courseFormValues,
@@ -16,16 +17,36 @@ import {
   startDayMismatch,
   weekdayOfDate,
 } from "@/lib/course-form";
-import type { CourseFormValues } from "@/lib/course-form";
+import type { CourseFormValues, FormCourse, VenueOption } from "@/lib/course-form";
 import { m } from "@/paraglide/messages";
+import { venueId } from "@/test/adminFixtures";
 import { TEST_SELLER, testBooking, testCourseFormValues } from "@/lib/test-data";
 
-function placeholder(slug: string): PublicCourse {
+/** Malmö Muay Thai, the default venue. */
+const GYM: VenueOption = {
+  _id: venueId("venue-gym"),
+  address: "Barkgatan 9",
+  city: "Malmö",
+  isDefault: true,
+  name: "Malmö Muay Thai",
+};
+
+const PARK: VenueOption = {
+  _id: venueId("venue-park"),
+  address: "Pildammsvägen 1",
+  city: "Malmö",
+  isDefault: false,
+  name: "Pildammsparken",
+};
+
+/** A placeholder course as admin reads it: at Malmö Muay Thai, by id. */
+function placeholder(slug: string): Omit<PublicCourse, "venue"> & FormCourse {
   const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
   if (!course) {
     throw new Error(`expected the placeholder course ${slug}`);
   }
-  return course;
+  const { venue: _venue, ...fields } = course;
+  return { ...fields, venueId: GYM._id };
 }
 
 /** Tuesdays and Thursdays from Tuesday 19 January 2027, with notes in both languages. */
@@ -48,15 +69,13 @@ function round(overrides: Partial<CourseFormValues>): CourseFormValues {
   };
 }
 
-test("a new course is a draft at Malmö Muay Thai: six weeks of Tuesdays at ten", () => {
+test("a new course is a draft at the default venue: six weeks of Tuesdays at ten", () => {
   const blank = blankCourseFormValues("round");
 
   expect(blank).toMatchObject({
     format: "round",
     status: "draft",
-    venueAddress: "Barkgatan 9",
-    venueCity: "Malmö",
-    venueName: "Malmö Muay Thai",
+    venueId: null,
     weeks: "6",
   });
   expect(blank.sessions).toMatchObject([{ endTime: "11:00", startTime: "10:00", weekday: 2 }]);
@@ -91,6 +110,7 @@ test("English left empty repeats the Swedish, and shows as empty again when edit
   expect(courseProblems({ ...saved, slug: "x" })).toEqual([]);
 
   const edited = courseFormValues({ ...saved, slug: "x" });
+  expect(edited.venueId).toBeNull();
   expect([edited.titleEn, edited.summaryEn, edited.sessions[0]?.noteEn]).toEqual(["", "", ""]);
 });
 
@@ -143,7 +163,6 @@ test("every problem is named on its own input, in the order of the form", () => 
     ],
     spotsPerSession: "0",
     startDate: "2027-02-30",
-    venueCity: " ",
     weeks: "0",
   };
 
@@ -158,7 +177,6 @@ test("every problem is named on its own input, in the order of the form", () => 
     "sessions.1.endTime",
     "spotsPerSession",
     "prices.0",
-    "venueCity",
   ]);
   expect(paths(round({ spotsPerSession: "8" }))).toEqual([]);
   expect(courseInput(round({ spotsPerSession: "8" })).spotsPerSession).toBe(8);
@@ -216,13 +234,29 @@ test("a copy is the next round: the same course as a draft, with the start left 
 });
 
 test("the preview is the course as visitors see it open and unbooked, once it has a date", () => {
-  expect(previewCourse(round({ startDate: "" }))).toBeNull();
-  expect(previewCourse(round({ spotsPerSession: "8", status: "draft", weeks: "" }))).toMatchObject({
+  expect(previewCourse(round({ startDate: "" }), [GYM])).toBeNull();
+  expect(
+    previewCourse(round({ spotsPerSession: "8", status: "draft", weeks: "" }), [GYM]),
+  ).toMatchObject({
     sessions: [{ spotsLeft: 8, weekday: 2 }],
     status: "open",
     title: { sv: "Mammaträning vår" },
+    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
     weeks: 1,
   });
+  expect(previewCourse(round({ venueId: PARK._id }), [GYM, PARK])?.venue.name).toBe(
+    "Pildammsparken",
+  );
+  // No venue yet: nothing to preview.
+  expect(previewCourse(round({}), [])).toBeNull();
+});
+
+test("the form's venue is the one it names, else the default", () => {
+  expect(chosenVenue(PARK._id, [GYM, PARK])).toBe(PARK);
+  expect(chosenVenue(null, [PARK, GYM])).toBe(GYM);
+  // A venue deleted meanwhile reads as the default.
+  expect(chosenVenue(venueId("venue-gone"), [GYM, PARK])).toBe(GYM);
+  expect(chosenVenue(null, [])).toBeNull();
 });
 
 test("the test data is a course, a booking and a seller that are made up and valid", () => {

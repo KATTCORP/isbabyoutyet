@@ -1,5 +1,4 @@
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
-import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { CourseVenue, PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { NoirCourses } from "@/components/designs/noir/noir-course-card";
 import { NoirHeader } from "@/components/designs/noir/noir-header";
@@ -45,6 +44,8 @@ type HomeViewProps = {
   /** The public courses, in the order to show them. */
   readonly courses: ReadonlyArray<PublicCourse>;
   readonly locale: Locale;
+  /** Where the classes are: the default venue, linked to Google Maps. */
+  readonly venue: CourseVenue;
 };
 
 /**
@@ -60,9 +61,9 @@ type HomeViewProps = {
 export function HomeView(props: HomeViewProps) {
   const listed = props.courses.filter((course) => isListed(course));
   return listed.length === 0 ? (
-    <HomeWithoutCourses />
+    <HomeWithoutCourses venue={props.venue} />
   ) : (
-    <HomeWithCourses courses={listed} locale={props.locale} />
+    <HomeWithCourses courses={listed} locale={props.locale} venue={props.venue} />
   );
 }
 
@@ -80,14 +81,14 @@ function HomeWithCourses(props: HomeViewProps) {
         <NoirTraining
           babies={m.home_babies_body()}
           courseLinks={courseLinks(bookable)}
-          venue={MALMO_MUAY_THAI}
+          venue={props.venue}
         />
         <NoirAbout />
         <NoirFaq />
         <NoirNext
           bookHref={COURSES_HREF}
           bookStep={m.design_noir_step_book_body()}
-          venue={MALMO_MUAY_THAI}
+          venue={props.venue}
         />
       </main>
       <NoirFooter />
@@ -96,7 +97,7 @@ function HomeWithCourses(props: HomeViewProps) {
 }
 
 /** Nothing to book on the page: booking is an email or an Instagram message to Sofie. */
-function HomeWithoutCourses() {
+function HomeWithoutCourses(props: Pick<HomeViewProps, "venue">) {
   return (
     <div className="noir min-h-dvh overflow-x-clip">
       <NoirHeader hasCourses={false} />
@@ -118,11 +119,11 @@ function HomeWithoutCourses() {
         <NoirTraining
           babies={m.home_babies_body()}
           courseLinks={NO_COURSE_LINKS}
-          venue={MALMO_MUAY_THAI}
+          venue={props.venue}
         />
         <NoirAbout />
         <NoirFaq />
-        <NoirNext bookHref={MAILTO} bookStep={m.home_step_book_body()} venue={MALMO_MUAY_THAI} />
+        <NoirNext bookHref={MAILTO} bookStep={m.home_step_book_body()} venue={props.venue} />
       </main>
       <NoirFooter />
     </div>

@@ -4,7 +4,7 @@ import type { CallToolAnswer, ErrorContent, LinkedValue, McpToolResult } from "@
 import { MAX_MCP_BODY_BYTES, bearerToken, handleMcpRequest } from "@/lib/mcp/server";
 import type { McpAccess, McpBackend } from "@/lib/mcp/server";
 import type { McpCall } from "@/lib/mcp/tools";
-import { courseId } from "@/test/adminFixtures";
+import { courseId, venueId } from "@/test/adminFixtures";
 
 const TOKEN = "sbs_mcp_q7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv";
 const SITE = "https://strongbysofie.se";
@@ -32,6 +32,7 @@ const COURSE: McpCourse = {
   title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
   updatedAt: 0,
   venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+  venueId: venueId("venue-gym"),
   weeks: 6,
 };
 
@@ -248,7 +249,7 @@ describe("the protocol", () => {
     expect((await response.json()).result.protocolVersion).toBe("2025-11-25");
   });
 
-  test("tools/list names the seven course tools, each with an object schema and a description", async () => {
+  test("tools/list names the seven course tools and list_venues, each with an object schema and a description", async () => {
     const backend = fakeBackend({ access: OK, result: LISTED });
 
     const body = await (await send({ backend, init: post(rpc("tools/list")) })).json();
@@ -263,6 +264,7 @@ describe("the protocol", () => {
       "update_course",
       "set_course_status",
       "delete_course",
+      "list_venues",
     ]);
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe("object");
@@ -271,6 +273,8 @@ describe("the protocol", () => {
     const create = tools.find((tool) => tool.name === "create_course");
     expect(create?.description).toContain("status closed");
     expect(JSON.stringify(create?.inputSchema)).toContain("spotsPerSession");
+    expect(JSON.stringify(create?.inputSchema)).toContain("list_venues");
+    expect(tools.find((tool) => tool.name === "list_venues")?.description).toContain("default");
     expect(JSON.stringify(tools)).not.toMatch(/booking[s]?_|personnummer|personalNumber/);
   });
 
@@ -394,7 +398,7 @@ describe("tools", () => {
     });
   });
 
-  test("create_course fills in what the admin form does: draft, the venue, English, a day's id", async () => {
+  test("create_course fills in what the admin form does: draft, the default venue, English, a day's id", async () => {
     const call = await callFor({
       args: {
         course: {
@@ -429,14 +433,14 @@ describe("tools", () => {
         status: "draft",
         summary: { en: "Tolv svettiga onsdagar.", sv: "Tolv svettiga onsdagar." },
         title: { en: "Tjejträning höst", sv: "Tjejträning höst" },
-        venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+        venueId: null,
         weeks: 12,
       },
       tool: "create_course",
     } satisfies McpCall);
   });
 
-  test("a past round is sent as given: closed, with its own venue and notes", async () => {
+  test("a past round is sent as given: closed, at the venue it names, with its notes", async () => {
     const call = await callFor({
       args: {
         courses: [
@@ -457,7 +461,7 @@ describe("tools", () => {
             status: "closed",
             summary: { en: "Autumn.", sv: "Höst." },
             title: { sv: "Mammaträning höst" },
-            venue: { address: "Gatan 1", city: "Lund", name: "Annan klubb" },
+            venueId: "venue-park",
             weeks: 6,
           },
         ],
@@ -470,7 +474,7 @@ describe("tools", () => {
         {
           sessions: [{ id: "tue", note: { en: "Mums only", sv: "Bara mammor" } }],
           status: "closed",
-          venue: { city: "Lund" },
+          venueId: "venue-park",
         },
       ],
       tool: "create_courses",
@@ -491,6 +495,10 @@ describe("tools", () => {
       status: "open",
       tool: "set_course_status",
     });
+    expect(
+      await callFor({ args: { id: "c1", patch: { venueId: null } }, name: "update_course" }),
+    ).toEqual({ id: "c1", patch: { venueId: null }, tool: "update_course" });
+    expect(await callFor({ args: {}, name: "list_venues" })).toEqual({ tool: "list_venues" });
     expect(await callFor({ args: { id: "c1" }, name: "get_course" })).toEqual({
       id: "c1",
       tool: "get_course",

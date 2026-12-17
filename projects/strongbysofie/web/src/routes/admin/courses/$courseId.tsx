@@ -23,6 +23,7 @@ export const Route = createFileRoute("/admin/courses/$courseId")({
     const [handles] = await load(opts.context.queryClient, {
       counts: swr(convexQuery(api.bookings.counts), {}),
       course: swr(convexQuery(api.courses.get), { id: opts.params.courseId }),
+      venues: swr(convexQuery(api.venues.list), {}),
     });
     return handles;
   },
@@ -40,8 +41,10 @@ function EditCoursePage() {
   const router = useRouter();
   const [courseThenable] = useQuery(convexQuery(api.courses.get), handles.course);
   const [countsThenable] = useQuery(convexQuery(api.bookings.counts), handles.counts);
+  const [venuesThenable] = useQuery(convexQuery(api.venues.list), handles.venues);
   const course = use(courseThenable);
   const counts = use(countsThenable) ?? [];
+  const venues = use(venuesThenable) ?? [];
   const updateCourse = useMutation(api.courses.update);
   const removeCourse = useMutation(api.courses.remove);
 
@@ -115,6 +118,7 @@ function EditCoursePage() {
         }}
         submitLabel={m.admin_save_course()}
         testData={false}
+        venues={venues}
       />
     </section>
   );

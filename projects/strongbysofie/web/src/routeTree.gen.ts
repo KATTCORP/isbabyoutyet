@@ -31,6 +31,9 @@ import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
 import { Route as AdminEmailsIndexRouteImport } from './routes/admin/emails/index'
 import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$email'
+import { Route as AdminVenuesIndexRouteImport } from './routes/admin/venues/index'
+import { Route as AdminVenuesVenueIdRouteImport } from './routes/admin/venues/$venueId'
+import { Route as AdminVenuesNewRouteImport } from './routes/admin/venues/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
 import { Route as CalendarSlugGoogleSessionIdRouteImport } from './routes/calendar/$slug.google.$sessionId'
@@ -146,6 +149,21 @@ const AdminEmailsEmailRoute = AdminEmailsEmailRouteImport.update({
   path: '/emails/$email',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminVenuesIndexRoute = AdminVenuesIndexRouteImport.update({
+  id: '/venues/',
+  path: '/venues/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminVenuesVenueIdRoute = AdminVenuesVenueIdRouteImport.update({
+  id: '/venues/$venueId',
+  path: '/venues/$venueId',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminVenuesNewRoute = AdminVenuesNewRouteImport.update({
+  id: '/venues/new',
+  path: '/venues/new',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -185,9 +203,12 @@ export interface FileRoutesByFullPath {
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
+  '/admin/venues/$venueId': typeof AdminVenuesVenueIdRoute
+  '/admin/venues/new': typeof AdminVenuesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
+  '/admin/venues/': typeof AdminVenuesIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
   '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
@@ -211,9 +232,12 @@ export interface FileRoutesByTo {
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
+  '/admin/venues/$venueId': typeof AdminVenuesVenueIdRoute
+  '/admin/venues/new': typeof AdminVenuesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
+  '/admin/venues': typeof AdminVenuesIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
   '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
@@ -239,9 +263,12 @@ export interface FileRoutesById {
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
+  '/admin/venues/$venueId': typeof AdminVenuesVenueIdRoute
+  '/admin/venues/new': typeof AdminVenuesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
+  '/admin/venues/': typeof AdminVenuesIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
   '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
@@ -268,9 +295,12 @@ export interface FileRouteTypes {
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
+    | '/admin/venues/$venueId'
+    | '/admin/venues/new'
     | '/api/auth/$'
     | '/admin/courses/'
     | '/admin/emails/'
+    | '/admin/venues/'
     | '/admin/courses/$courseId/bookings'
     | '/calendar/$slug/google/$sessionId'
   fileRoutesByTo: FileRoutesByTo
@@ -294,9 +324,12 @@ export interface FileRouteTypes {
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
+    | '/admin/venues/$venueId'
+    | '/admin/venues/new'
     | '/api/auth/$'
     | '/admin/courses'
     | '/admin/emails'
+    | '/admin/venues'
     | '/admin/courses/$courseId/bookings'
     | '/calendar/$slug/google/$sessionId'
   id:
@@ -321,9 +354,12 @@ export interface FileRouteTypes {
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
+    | '/admin/venues/$venueId'
+    | '/admin/venues/new'
     | '/api/auth/$'
     | '/admin/courses/'
     | '/admin/emails/'
+    | '/admin/venues/'
     | '/admin/courses/$courseId_/bookings'
     | '/calendar/$slug/google/$sessionId'
   fileRoutesById: FileRoutesById
@@ -501,6 +537,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminEmailsEmailRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/venues/': {
+      id: '/admin/venues/'
+      path: '/venues'
+      fullPath: '/admin/venues/'
+      preLoaderRoute: typeof AdminVenuesIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/venues/$venueId': {
+      id: '/admin/venues/$venueId'
+      path: '/venues/$venueId'
+      fullPath: '/admin/venues/$venueId'
+      preLoaderRoute: typeof AdminVenuesVenueIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/venues/new': {
+      id: '/admin/venues/new'
+      path: '/venues/new'
+      fullPath: '/admin/venues/new'
+      preLoaderRoute: typeof AdminVenuesNewRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -534,8 +591,11 @@ interface AdminRouteRouteChildren {
   AdminCoursesCourseIdRoute: typeof AdminCoursesCourseIdRoute
   AdminCoursesNewRoute: typeof AdminCoursesNewRoute
   AdminEmailsEmailRoute: typeof AdminEmailsEmailRoute
+  AdminVenuesVenueIdRoute: typeof AdminVenuesVenueIdRoute
+  AdminVenuesNewRoute: typeof AdminVenuesNewRoute
   AdminCoursesIndexRoute: typeof AdminCoursesIndexRoute
   AdminEmailsIndexRoute: typeof AdminEmailsIndexRoute
+  AdminVenuesIndexRoute: typeof AdminVenuesIndexRoute
   AdminCoursesCourseIdBookingsRoute: typeof AdminCoursesCourseIdBookingsRoute
 }
 
@@ -548,8 +608,11 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminCoursesCourseIdRoute: AdminCoursesCourseIdRoute,
   AdminCoursesNewRoute: AdminCoursesNewRoute,
   AdminEmailsEmailRoute: AdminEmailsEmailRoute,
+  AdminVenuesVenueIdRoute: AdminVenuesVenueIdRoute,
+  AdminVenuesNewRoute: AdminVenuesNewRoute,
   AdminCoursesIndexRoute: AdminCoursesIndexRoute,
   AdminEmailsIndexRoute: AdminEmailsIndexRoute,
+  AdminVenuesIndexRoute: AdminVenuesIndexRoute,
   AdminCoursesCourseIdBookingsRoute: AdminCoursesCourseIdBookingsRoute,
 }
 

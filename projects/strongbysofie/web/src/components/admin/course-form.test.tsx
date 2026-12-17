@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { CourseFormView } from "@/components/admin/course-form";
 import { blankCourseFormValues, courseFormValues } from "@/lib/course-form";
-import type { CourseFormValues, CourseInput } from "@/lib/course-form";
+import type { CourseFormValues, CourseInput, FormCourse, VenueOption } from "@/lib/course-form";
 import { m } from "@/paraglide/messages";
+import { venueId } from "@/test/adminFixtures";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 type Save = (course: CourseInput) => Promise<void>;
@@ -24,6 +26,7 @@ async function renderForm(opts: {
   defaultValues: CourseFormValues;
   onSave: Save;
   testData: boolean;
+  venues: ReadonlyArray<VenueOption>;
 }) {
   return await renderWithRouter(
     <CourseFormView
@@ -33,6 +36,7 @@ async function renderForm(opts: {
       onSave={opts.onSave}
       submitLabel={m.admin_save_course()}
       testData={opts.testData}
+      venues={opts.venues}
     />,
   );
 }
@@ -49,11 +53,36 @@ function preview() {
   return document.querySelector("[data-course-preview]")?.textContent ?? "";
 }
 
+/** Malmö Muay Thai, the default venue: where every course is. */
+const GYM: VenueOption = {
+  _id: venueId("venue-gym"),
+  address: "Barkgatan 9",
+  city: "Malmö",
+  isDefault: true,
+  name: "Malmö Muay Thai",
+};
+
+/** A second place, for outdoor classes. */
+const PARK: VenueOption = {
+  _id: venueId("venue-park"),
+  address: "Pildammsvägen 1",
+  city: "Malmö",
+  isDefault: false,
+  name: "Pildammsparken",
+};
+
+/** A public course as admin reads it: at Malmö Muay Thai, by id. */
+function atGym(course: PublicCourse): FormCourse {
+  const { venue: _venue, ...fields } = course;
+  return { ...fields, venueId: GYM._id };
+}
+
 /** The spring mammaträning: Tuesdays and Thursdays from Tuesday 19 January 2027. */
-const SPRING = PLACEHOLDER_COURSES[0];
-if (!SPRING) {
+const SPRING_COURSE = PLACEHOLDER_COURSES[0];
+if (!SPRING_COURSE) {
   throw new Error("expected a placeholder course");
 }
+const SPRING = atGym(SPRING_COURSE);
 
 test("editing a course saves every field in the shape Convex takes, without an address", async () => {
   const onSave = saving();
@@ -62,6 +91,7 @@ test("editing a course saves every field in the shape Convex takes, without an a
     defaultValues: courseFormValues(SPRING),
     onSave,
     testData: false,
+    venues: [GYM],
   });
 
   // The address is never asked for: the backend makes it and keeps it.
@@ -74,13 +104,14 @@ test("editing a course saves every field in the shape Convex takes, without an a
   await vi.waitFor(() => {
     expect(onSave).toHaveBeenCalledOnce();
   });
-  const { id: _id, slug: _slug, ...fields } = SPRING;
+  const { id: _id, slug: _slug, venue: _venue, ...fields } = SPRING_COURSE;
   expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
     ...fields,
-    sessions: SPRING.sessions.map(({ spotsLeft: _spotsLeft, ...session }) => session),
+    sessions: SPRING_COURSE.sessions.map(({ spotsLeft: _spotsLeft, ...session }) => session),
     spotsPerSession: 10,
     status: "full",
     title: { en: SPRING.title.en, sv: "Mammaträning våren 2027" },
+    venueId: GYM._id,
   });
 });
 
@@ -91,6 +122,7 @@ test("a new course needs only Swedish: a name, a description, a date and a price
     defaultValues: blankCourseFormValues("round"),
     onSave,
     testData: false,
+    venues: [GYM],
   });
 
   save();
@@ -115,7 +147,8 @@ test("a new course needs only Swedish: a name, a description, a date and a price
     status: "draft",
     summary: { en: "Sex veckor.", sv: "Sex veckor." },
     title: { en: "Mammaträning vår", sv: "Mammaträning vår" },
-    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    // The default venue, which the backend resolves.
+    venueId: null,
     weeks: 6,
   });
 });
@@ -127,6 +160,7 @@ test("picking a start date sets the weekday of a course with one class day", asy
     defaultValues: blankCourseFormValues("round"),
     onSave,
     testData: false,
+    venues: [GYM],
   });
 
   expect(valueOf(m.admin_course_weekday())).toBe("2");
@@ -142,6 +176,7 @@ test("a start date that isn't a class day is said plainly, with the fix one pres
     defaultValues: blankCourseFormValues("round"),
     onSave: saving(),
     testData: false,
+    venues: [GYM],
   });
 
   fill(m.admin_course_start_date(), "2027-01-19");
@@ -176,6 +211,7 @@ test("with several class days the start must be one of them, and saving says so 
     defaultValues: courseFormValues(SPRING),
     onSave,
     testData: false,
+    venues: [GYM],
   });
 
   // Wednesday 20 January 2027; the course meets on Tuesdays and Thursdays.
@@ -205,6 +241,7 @@ test("the end time follows the start time, and class days ask for a price per nu
     defaultValues: blankCourseFormValues("round"),
     onSave: saving(),
     testData: false,
+    venues: [GYM],
   });
 
   fill(m.admin_course_start_time(), "18:00");
@@ -233,6 +270,7 @@ test("a single class asks for a date, a time and one price, and is saved as one 
     defaultValues: blankCourseFormValues("single"),
     onSave,
     testData: false,
+    venues: [GYM],
   });
 
   expect(screen.queryByLabelText(m.admin_course_weeks())).toBeNull();
@@ -269,6 +307,7 @@ test("the preview shows the course as visitors will see it, as it is typed", asy
     defaultValues: blankCourseFormValues("round"),
     onSave: saving(),
     testData: false,
+    venues: [GYM],
   });
 
   expect(preview()).toBe(m.admin_course_preview_empty());
@@ -295,6 +334,7 @@ test("English is optional and tucked away, open when the course already has some
       defaultValues: blankCourseFormValues("round"),
       onSave: saving(),
       testData: false,
+      venues: [GYM],
     });
     expect(screen.getByText(m.admin_course_english()).closest("details")?.open).toBe(false);
   }
@@ -303,6 +343,7 @@ test("English is optional and tucked away, open when the course already has some
     defaultValues: courseFormValues(SPRING),
     onSave: saving(),
     testData: false,
+    venues: [GYM],
   });
   expect(screen.getByText(m.admin_course_english()).closest("details")?.open).toBe(true);
   expect(valueOf(m.admin_course_title_en())).toBe(SPRING.title.en);
@@ -315,6 +356,7 @@ test("a course with bookings warns before its days or price are changed", async 
     defaultValues: courseFormValues(SPRING),
     onSave: saving(),
     testData: false,
+    venues: [GYM],
   });
 
   expect(screen.getByRole("note").textContent).toBe(m.admin_course_has_bookings({ count: 3 }));
@@ -327,6 +369,7 @@ test("what the backend refuses shows above the button, and what was typed stays"
     defaultValues: courseFormValues(SPRING),
     onSave,
     testData: false,
+    venues: [GYM],
   });
 
   fill(m.admin_course_title(), "Ett nytt namn");
@@ -344,6 +387,7 @@ test("the test data button fills in a course that can be saved, without saving i
       defaultValues: blankCourseFormValues("round"),
       onSave,
       testData: false,
+      venues: [GYM],
     });
     expect(screen.queryByRole("button", { name: m.test_data_fill() })).toBeNull();
   }
@@ -352,6 +396,7 @@ test("the test data button fills in a course that can be saved, without saving i
     defaultValues: blankCourseFormValues("round"),
     onSave,
     testData: true,
+    venues: [GYM],
   });
 
   fireEvent.click(screen.getByRole("button", { name: m.test_data_fill() }));
@@ -364,4 +409,85 @@ test("the test data button fills in a course that can be saved, without saving i
     expect(onSave).toHaveBeenCalledOnce();
   });
   expect(onSave.mock.calls[0]?.[0].sessions.map((session) => session.weekday)).toEqual([2, 4]);
+});
+
+test("with one venue the form shows it as text, asks for nothing, and the course is saved there", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues(SPRING),
+    onSave,
+    testData: false,
+    venues: [GYM],
+  });
+
+  const venue = document.querySelector("[data-venue-only]")?.textContent ?? "";
+  expect(venue).toContain("Malmö Muay Thai");
+  expect(venue).toContain("Barkgatan 9, Malmö");
+  expect(screen.queryByLabelText(m.admin_course_venue_select())).toBeNull();
+  expect(screen.queryByLabelText(m.admin_course_venue_name())).toBeNull();
+  expect(preview()).toContain("Barkgatan 9");
+
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+  expect(onSave.mock.calls[0]?.[0]).toMatchObject({ venueId: GYM._id });
+});
+
+test("with several venues a select starts at the default for a new course, and saves the one picked", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave,
+    testData: false,
+    venues: [GYM, PARK],
+  });
+
+  const select = screen.getByLabelText<HTMLSelectElement>(m.admin_course_venue_select());
+  expect(select.value).toBe(GYM._id);
+  expect(select.selectedOptions[0]?.textContent).toBe(
+    m.admin_course_venue_default_option({ venue: "Malmö Muay Thai, Barkgatan 9, Malmö" }),
+  );
+  fireEvent.change(select, { target: { value: PARK._id } });
+  fill(m.admin_course_title(), "Mammaträning i parken");
+  fill(m.admin_course_summary(), "Sex veckor utomhus.");
+  fill(m.admin_course_start_date(), "2027-05-04");
+  fill(m.admin_course_price_one_day(), "960");
+  expect(preview()).toContain("Pildammsparken");
+
+  save();
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+  expect(onSave.mock.calls[0]?.[0]).toMatchObject({ venueId: PARK._id });
+});
+
+test("an existing course's select starts at its own venue", async () => {
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues({ ...SPRING, venueId: PARK._id }),
+    onSave: saving(),
+    testData: false,
+    venues: [GYM, PARK],
+  });
+
+  expect(screen.getByLabelText<HTMLSelectElement>(m.admin_course_venue_select()).value).toBe(
+    PARK._id,
+  );
+});
+
+test("without a venue the form says to add one first", async () => {
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: blankCourseFormValues("round"),
+    onSave: saving(),
+    testData: false,
+    venues: [],
+  });
+
+  expect(document.querySelector("[data-venue-missing]")?.textContent).toContain(
+    m.admin_course_venue_none(),
+  );
 });

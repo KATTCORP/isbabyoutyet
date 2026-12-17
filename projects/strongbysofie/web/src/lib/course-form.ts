@@ -1,14 +1,15 @@
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
 import { TIME_PATTERN, WEEKDAYS, isIsoDate } from "@strongbysofie/backend/src/courseRules";
 import type { CourseFields, CourseStatus } from "@strongbysofie/backend/src/courseRules";
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+import type { Id } from "@strongbysofie/backend/convex/_generated/dataModel";
 import type {
   CourseKind,
+  CourseVenue,
   Localized,
   PublicCourse,
   Weekday,
 } from "@strongbysofie/backend/src/courses";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { FieldPath } from "react-hook-form";
 
 import { m } from "@/paraglide/messages";
@@ -29,6 +30,17 @@ export type CourseFormat = "round" | "single";
 
 /** What a saved form hands `courses.create` / `courses.update`. The address is the backend's to make. */
 export type CourseInput = Omit<FunctionArgs<typeof api.courses.create>["course"], "slug">;
+
+/** A venue the course can be at, as `venues.list` answers it. */
+export type VenueOption = Pick<
+  NonNullable<FunctionReturnType<typeof api.venues.list>>[number],
+  "_id" | "address" | "city" | "isDefault" | "name"
+>;
+
+/** A course the form starts from: its fields, with its venue by id (`null`: the default). */
+export type FormCourse = Omit<CourseFields, "venueId"> & {
+  readonly venueId: Id<"venues"> | null;
+};
 
 /** One editable session day. An empty Swedish note means no note. */
 export type SessionRow = {
@@ -61,9 +73,8 @@ export type CourseFormValues = {
   summarySv: string;
   titleEn: string;
   titleSv: string;
-  venueAddress: string;
-  venueCity: string;
-  venueName: string;
+  /** Which venue it is at; `null` is the default venue (`venues.ts`). */
+  venueId: Id<"venues"> | null;
   weeks: string;
 };
 
@@ -89,7 +100,7 @@ function emptyPrices() {
 }
 
 /**
- * A new course to fill in: a draft at Malmö Muay Thai, six weeks of
+ * A new course to fill in: a draft at the default venue, six weeks of
  * Tuesdays at ten, or a single class. Nothing is on the site until its
  * status says so.
  */
@@ -106,9 +117,7 @@ export function blankCourseFormValues(format: CourseFormat): CourseFormValues {
     summarySv: "",
     titleEn: "",
     titleSv: "",
-    venueAddress: MALMO_MUAY_THAI.address,
-    venueCity: MALMO_MUAY_THAI.city,
-    venueName: MALMO_MUAY_THAI.name,
+    venueId: null,
     weeks: "6",
   };
 }
@@ -119,7 +128,7 @@ function ownEnglish(text: { en: string; sv: string }) {
 }
 
 /** An existing course's values, to edit it. */
-export function courseFormValues(course: CourseFields): CourseFormValues {
+export function courseFormValues(course: FormCourse): CourseFormValues {
   const prices = emptyPrices();
   for (const price of course.prices) {
     if (price.sessionsPerWeek >= 1 && price.sessionsPerWeek <= PRICE_SLOTS) {
@@ -145,9 +154,7 @@ export function courseFormValues(course: CourseFields): CourseFormValues {
     summarySv: course.summary.sv,
     titleEn: ownEnglish(course.title),
     titleSv: course.title.sv,
-    venueAddress: course.venue.address,
-    venueCity: course.venue.city,
-    venueName: course.venue.name,
+    venueId: course.venueId,
     weeks: String(course.weeks),
   };
 }
@@ -156,7 +163,7 @@ export function courseFormValues(course: CourseFields): CourseFormValues {
  * The next round of `course`: everything the same, as a draft, with the
  * start date left to pick. Its days get ids of their own.
  */
-export function copiedCourseFormValues(course: CourseFields): CourseFormValues {
+export function copiedCourseFormValues(course: FormCourse): CourseFormValues {
   const values = courseFormValues(course);
   return {
     ...values,
@@ -320,14 +327,6 @@ export function courseFormIssues(values: CourseFormValues): ReadonlyArray<Course
     issues.push({ message: m.admin_problem_spots_invalid(), path: "spotsPerSession" });
   }
   issues.push(...priceIssues(values));
-  const venue = ["venueName", "venueAddress", "venueCity"] as const satisfies ReadonlyArray<
-    FieldPath<CourseFormValues>
-  >;
-  for (const path of venue) {
-    if (values[path].trim() === "") {
-      issues.push({ message: m.admin_validation_required(), path });
-    }
-  }
   return issues;
 }
 
@@ -373,31 +372,54 @@ export function courseInput(values: CourseFormValues): CourseInput {
     status: values.status,
     summary: localizedFrom(values.summarySv, values.summaryEn),
     title: localizedFrom(values.titleSv, values.titleEn),
-    venue: {
-      address: values.venueAddress.trim(),
-      city: values.venueCity.trim(),
-      name: values.venueName.trim(),
-    },
+    venueId: values.venueId,
     weeks: single ? 1 : numberOr(values.weeks, 0),
   };
 }
 
 /**
- * How the course will read on the site, for the preview beside the form:
- * the card as visitors see it while it is open and nobody has booked.
- * `null` until there is a start date to show.
+ * The venue the form's choice means: the one it names, else the default.
+ * `null` only while there is no venue at all.
  */
-export function previewCourse(values: CourseFormValues): PublicCourse | null {
-  if (!isIsoDate(values.startDate)) {
+export function chosenVenue(
+  venueId: Id<"venues"> | null,
+  venues: ReadonlyArray<VenueOption>,
+): VenueOption | null {
+  return (
+    venues.find((venue) => venue._id === venueId) ??
+    venues.find((venue) => venue.isDefault) ??
+    venues[0] ??
+    null
+  );
+}
+
+/** A venue as a course card shows it. */
+function venueOf(venue: VenueOption): CourseVenue {
+  return { address: venue.address, city: venue.city, name: venue.name };
+}
+
+/**
+ * How the course will read on the site, for the preview beside the form:
+ * the card as visitors see it while it is open and nobody has booked, at
+ * the venue chosen. `null` until there is a start date to show, or while
+ * there is no venue.
+ */
+export function previewCourse(
+  values: CourseFormValues,
+  venues: ReadonlyArray<VenueOption>,
+): PublicCourse | null {
+  const venue = chosenVenue(values.venueId, venues);
+  if (!isIsoDate(values.startDate) || venue === null) {
     return null;
   }
-  const course = courseInput(values);
+  const { venueId: _chosen, ...course } = courseInput(values);
   return {
     ...course,
     id: "preview",
     sessions: course.sessions.map((session) => ({ ...session, spotsLeft: course.spotsPerSession })),
     slug: "preview",
     status: "open",
+    venue: venueOf(venue),
     weeks: Math.max(course.weeks, 1),
   };
 }
