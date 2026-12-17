@@ -112,6 +112,7 @@ export async function createConvexTestHarness(opts: { identity: Partial<UserIden
     // the module graph is still alive instead of after environment teardown.
     await t.finishAllScheduledFunctions(() => {});
     removeAll(queryClient);
+    await convexClient.close();
     jsdomWindow.restore();
   });
 }

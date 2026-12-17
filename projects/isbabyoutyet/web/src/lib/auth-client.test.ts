@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth-client";
 import { convexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
+import { getDetectedLocale, translator } from "@/lib/i18n";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
 import type { ConvexTestHarness } from "@/test/convexTestHarness";
 import { signUpTestUser } from "@/test/convexTestSeed";
@@ -282,7 +283,10 @@ test("a mutation made while an expired session refreshes is rejected instead of 
   expect(await refreshing).toBeNull();
 
   await expect(saving).rejects.toBeInstanceOf(SessionExpiredError);
-  await expect(saving).rejects.toThrow("Your session has expired. Please sign in again.");
+  // In the detected language: tests share one window, and with it the locale.
+  await expect(saving).rejects.toThrow(
+    translator(getDetectedLocale())("Your session has expired. Please sign in again."),
+  );
   await expect(
     client.convexClient.mutation(api.profile.updateTimeZone, { timeZone: "Europe/Stockholm" }),
   ).rejects.toBeInstanceOf(SessionExpiredError);

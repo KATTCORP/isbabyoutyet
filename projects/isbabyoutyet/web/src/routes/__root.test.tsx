@@ -16,8 +16,10 @@ import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 
 /**
  * RTL mounts into a `<div>`, so React warns that `<html>` cannot be a child of
- * it (the app hydrates the real `document` instead). Swallow only that
- * warning; any other console error still fails the test.
+ * it, and that the `<script>` tags TanStack Router's `<Scripts>` renders
+ * before hydration never run (the app hydrates the server's `document`
+ * instead, where they already did). Swallow only those warnings; any other
+ * console error still fails the test.
  */
 async function renderRootDocument() {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -28,7 +30,12 @@ async function renderRootDocument() {
   );
   return makeResource(view, () => {
     const unexpected = consoleError.mock.calls.filter(
-      (args) => !args.some((arg) => String(arg).includes("cannot be a child of")),
+      (args) =>
+        !args.some(
+          (arg) =>
+            String(arg).includes("cannot be a child of") ||
+            String(arg).includes("Encountered a script tag while rendering React component"),
+        ),
     );
     consoleError.mockRestore();
     expect(unexpected).toEqual([]);
