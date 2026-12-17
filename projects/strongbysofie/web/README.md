@@ -129,11 +129,13 @@ found by any of them; a course that is full (or whose every day is) or
 over says so, with how to reach Sofie, instead of the form. The page is
 `noindex`.
 
-- **Sofie's questions, in her order.** The form asks exactly what her own
+- **Sofie's questions, days first.** The form asks exactly what her own
   Google Form asks, labels and help texts in her words (English
-  translated): first and last name ("Förnamn" and "Efternamn", side by
-  side from `sm` up, stacked on a phone; Fortnox needs both), personnummer, street, postal
-  code and city, email; the days; Instagram username (with her text about
+  translated), but starts with the choice that matters: the days, with the
+  places left on each and the price for the days picked. Then first and
+  last name ("Förnamn" and "Efternamn", side by side from `sm` up, stacked
+  on a phone; Fortnox needs both), personnummer, street, postal code and
+  city, email; Instagram username (with her text about
   the round's group chat: a username given means she adds them), health and
   injuries (a help text per course kind), and for mammaträning the baby's
   age at the start; then "Jag är redo ✨" under her statement about
