@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { BookingView } from "@strongbysofie/backend/src/bookings";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { BookingStatusView } from "@/components/booking/booking-status-view";
@@ -65,6 +65,16 @@ test("a booking's page says what was booked, what it costs and that the invoice 
     expect(text).toContain(expected);
   }
   expect(screen.getByRole("link", { name: m.book_done_home() }).getAttribute("href")).toBe("/");
+});
+
+test("a booking's page has the site's header, leading back to the home page and its courses", async () => {
+  using _view = await renderWithRouter(<BookingStatusView booking={booking({})} locale="sv" />);
+
+  const header = within(screen.getByRole("banner"));
+  expect(header.getByRole("link", { name: m.book_home_label() }).getAttribute("href")).toBe("/");
+  expect(header.getByRole("link", { name: m.home_book_now() }).getAttribute("href")).toBe(
+    "/#courses",
+  );
 });
 
 test("with a bankgiro and Swish to pay to, it says what to pay, where, marked with what and by when", async () => {

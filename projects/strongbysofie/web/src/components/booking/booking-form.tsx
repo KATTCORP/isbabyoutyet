@@ -469,10 +469,10 @@ const TEXT = {
 } as const satisfies TextFieldInput;
 
 /**
- * The booking form, asking what Sofie's own form asks, in its order: first
- * and last name,
- * personnummer, address and email; the session days, with the places left
- * on each (full days can't be picked) and the price for the days picked;
+ * The booking form, asking what Sofie's own form asks: first the session
+ * days, with the places left on each (full days can't be picked) and the
+ * price for the days picked, so the choice that matters comes before the
+ * paperwork; then first and last name, personnummer, address and email;
  * Instagram (for the group chat), health and injuries, and mammaträning's
  * baby age; then that she listens to her body, and the course kind's terms.
  *
@@ -558,6 +558,14 @@ export function BookingFormView(props: {
             }}
           />
         ) : null}
+        <Section
+          legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
+        >
+          <SessionChoices control={control} target={target} />
+          <BookingTotal control={control} target={target} />
+          {isMamma ? null : <p className={ASIDE}>{m.book_no_babies()}</p>}
+        </Section>
+
         <Section legend={m.book_about_you()}>
           <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
             <TextField
@@ -625,14 +633,6 @@ export function BookingFormView(props: {
             name="email"
             tidy={null}
           />
-        </Section>
-
-        <Section
-          legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
-        >
-          <SessionChoices control={control} target={target} />
-          <BookingTotal control={control} target={target} />
-          {isMamma ? null : <p className={ASIDE}>{m.book_no_babies()}</p>}
         </Section>
 
         <Section legend={m.book_training_legend()}>
