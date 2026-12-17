@@ -1,17 +1,7 @@
-import { matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ConfigProvider,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-  PlatformError,
-  Result,
-} from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Option, Path, PathFilter, PlatformError, Result } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { TestConsole } from "effect/testing";
 import type { VercelDeploy, WorkspacePackage } from "./vercelIgnore.ts";
@@ -480,10 +470,11 @@ function memoryFileSystem(files: Record<string, string>) {
     glob: (pattern, options) =>
       Effect.sync(() => {
         const root = `${options?.root ?? "."}/`;
+        const filter = PathFilter.fromInput(pattern);
         return Object.keys(files)
           .filter((file) => file.startsWith(root))
           .map((file) => file.slice(root.length))
-          .filter((file) => matchesGlob(file, pattern));
+          .filter((file) => !PathFilter.excludes(filter, file));
       }),
     readFileString: (path) =>
       Option.match(Option.fromUndefinedOr(files[path]), {

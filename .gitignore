@@ -21,3 +21,6 @@ todos.json
 
 # Temporary agent worktrees (Claude Code `isolation: worktree`)
 .claude/worktrees/
+
+# inlang plugin cache (paraglide-js 3)
+**/project.inlang/cache/
