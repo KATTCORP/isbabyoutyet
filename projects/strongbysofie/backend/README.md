@@ -95,8 +95,10 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   the web app's `/admin` loaders never throw for a visitor the layout turns
   away.
 - **Venue.** Sofie's classes are usually all in one place, so a new
-  course starts at the venue of the course added last (deleted ones
-  skipped), or Malmö Muay Thai before there is any
+  course starts at the venue of the course that starts last, closed and
+  deleted ones skipped (so recorded past rounds at an old venue don't
+  count), or of the closed one that starts last when every course is
+  closed, or Malmö Muay Thai before there is any
   ([`latestVenue`](convex/courses.ts)). The admin form fills it in from
   `courses.newCourseVenue({})` (admins; `null` for anyone else), and the
   MCP tools use it when `venue` is left out. Each course keeps its own

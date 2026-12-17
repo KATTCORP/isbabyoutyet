@@ -140,22 +140,52 @@ test("a new course starts at Malmö Muay Thai before there is any course", async
   expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(MALMO_MUAY_THAI);
 });
 
-test("a new course starts at the venue of the course added last, deleted ones skipped", async () => {
+test("a new course starts at the venue of the course that starts last, deleted ones skipped", async () => {
   const t = setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
-  // Added first, though it starts last: the order added decides, not the dates.
-  await admin.mutation(api.courses.create, {
+  const later = await admin.mutation(api.courses.create, {
     course: fields({ slug: "lund", startDate: "2027-12-01", venue: LUND }),
+  });
+  const elsewhere: CourseVenue = { address: "Vägen 2", city: "Malmö", name: "Ny lokal" };
+  // Added last, though it starts first: the start dates decide.
+  await admin.mutation(api.courses.create, {
+    course: fields({ slug: "elsewhere", startDate: "2027-02-01", venue: elsewhere }),
   });
   expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(LUND);
 
-  const elsewhere: CourseVenue = { address: "Vägen 2", city: "Malmö", name: "Ny lokal" };
-  const removed = await admin.mutation(api.courses.create, {
-    course: fields({ slug: "elsewhere", startDate: "2027-02-01", venue: elsewhere }),
-  });
+  await admin.mutation(api.courses.remove, { id: later });
   expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(elsewhere);
+});
 
-  await admin.mutation(api.courses.remove, { id: removed });
+test("a new course skips closed courses' venues, recorded past rounds included", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const oldGym: CourseVenue = { address: "Förr 3", city: "Malmö", name: "Gamla lokalen" };
+  await admin.mutation(api.courses.create, {
+    course: fields({ slug: "now", startDate: "2027-02-01", venue: LUND }),
+  });
+  // An agent records Sofie's past rounds after the current one, the last of
+  // them closed but dated after it.
+  for (const startDate of ["2025-09-02", "2027-03-01"]) {
+    await admin.mutation(api.courses.create, {
+      course: fields({ slug: `past-${startDate}`, startDate, status: "closed", venue: oldGym }),
+    });
+  }
+  expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(LUND);
+});
+
+test("with only closed courses, a new course starts at the venue of the one that starts last", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const oldGym: CourseVenue = { address: "Förr 3", city: "Malmö", name: "Gamla lokalen" };
+  for (const [startDate, venue] of [
+    ["2025-09-02", LUND],
+    ["2024-09-02", oldGym],
+  ] as const) {
+    await admin.mutation(api.courses.create, {
+      course: fields({ slug: `past-${startDate}`, startDate, status: "closed", venue }),
+    });
+  }
   expect(await admin.query(api.courses.newCourseVenue, {})).toEqual(LUND);
 });
 

@@ -3,11 +3,17 @@ import { ConvexError } from "convex/values";
 import type { FunctionArgs } from "convex/server";
 import { expect, test } from "vitest";
 import { hashMcpToken, isMcpToken } from "../src/mcpTokens";
-import { api } from "./_generated/api";
+import { api, components } from "./_generated/api";
 import type { McpCall } from "./mcp";
 import type { McpTokenRejection } from "./mcpTokens";
 import schema from "./schema";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import {
+  modules,
+  registerComponents,
+  sessionIdentity,
+  signUpTestUser,
+  signedInUser,
+} from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -139,6 +145,47 @@ test("only admins make, list and revoke tokens, and only their own", async () =>
     data: { code: "TOKEN_NOT_FOUND" },
   });
   expect(await t.mutation(api.mcp.authenticate, { token: made.token })).toEqual({ status: "ok" });
+});
+
+test("a JWT whose session is gone (a password reset deleted it) can't make a key", async () => {
+  const t = setup();
+  const signedUp = await signUpTestUser(t, {
+    email: "sofie@example.com",
+    headers: null,
+    name: "S",
+  });
+  await t.run(async (ctx) => {
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", signedUp.user.id))
+      .unique();
+    if (!profile) {
+      throw new Error("expected a sign-up profile");
+    }
+    await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
+  });
+  const identity = await sessionIdentity(t, signedUp);
+  const stale = t.withIdentity(identity);
+  const made = await stale.mutation(api.mcpTokens.create, tokenArgs({}));
+
+  await t.mutation(components.betterAuth.adapter.deleteMany, {
+    input: { model: "session", where: [{ field: "userId", value: signedUp.user.id }] },
+    paginationOpts: { cursor: null, numItems: 10 },
+  });
+
+  await expect(
+    stale.mutation(api.mcpTokens.create, tokenArgs({ lifetimeDays: null })),
+  ).rejects.toThrow("Not authenticated");
+  await expect(stale.mutation(api.mcpTokens.revoke, { id: made.id })).rejects.toThrow(
+    "Not authenticated",
+  );
+  expect(await stale.query(api.mcpTokens.list, {})).toBeNull();
+  const withoutSession = t.withIdentity({ subject: identity.subject });
+  await expect(withoutSession.mutation(api.mcpTokens.create, tokenArgs({}))).rejects.toThrow(
+    "Not authenticated",
+  );
+  const tokens = await t.run(async (ctx) => await ctx.db.query("mcpTokens").collect());
+  expect(tokens.map((token) => token._id)).toEqual([made.id]);
 });
 
 test("revoking a revoked token keeps when it was revoked", async () => {

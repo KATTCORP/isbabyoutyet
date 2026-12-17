@@ -102,15 +102,19 @@
   the home header stays at the top of the screen and its copy of the logo
   starts exactly over the first screen's (which turns invisible but keeps its
   place and stays the one read out). Scrolling the first screen up shrinks
-  the copy into the bar, its top edge travelling with the page and its
-  bottom edge with the line under it, so the two never overlap; the bar
-  darkens on the way. Both end where the other pages' header always is.
+  the copy into the bar, its bottom edge travelling with the line under it,
+  so the two never overlap; the bar darkens on the way. Both end where the
+  other pages' header always is. Where the bar shows the nav (`lg` up), the
+  copy is down to its docked width before it rises into the nav's row, so
+  it never runs into the first link; its bottom edge then pulls ahead of
+  the line under it.
   Every other browser, and reduced motion, gets the home page without this:
   the header scrolls away, one logo throughout.
 
   The copy's start (--logo-y0, --logo-w0) must match the first screen's
   logo at each width. The scroll it takes is how far its bottom edge
-  travels.
+  travels (--logo-range); it is down to its docked width after
+  --logo-shrink-range.
 */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -124,6 +128,8 @@
         var(--logo-y0) - var(--header-logo-top) + (var(--logo-w0) - var(--header-logo-w)) * 0.3122
       );
 
+      --logo-shrink-range: var(--logo-range);
+
       position: fixed;
       animation: header-bar-darken linear both;
       animation-timeline: scroll();
@@ -133,9 +139,13 @@
     .site-header-home .site-header-logo {
       display: block;
       pointer-events: none;
-      animation: logo-dock linear both;
-      animation-timeline: scroll();
-      animation-range: 0 var(--logo-range);
+      animation:
+        logo-dock linear both,
+        logo-shrink linear both;
+      animation-timeline: scroll(), scroll();
+      animation-range:
+        0 var(--logo-range),
+        0 var(--logo-shrink-range);
     }
 
     .site-header-home .site-header-nav {
@@ -169,6 +179,17 @@
       .hero-copy {
         padding-inline: var(--header-pad-x);
       }
+
+      /*
+        Docked width by 1.5 times the scroll after which the copy's top
+        would reach the bottom of the nav's row if it rose with the page.
+        It rises slower (it travels less far than the bottom edge, over the
+        same scroll): at most 1 / 1.7 as fast at any height here, so by then
+        it is still below the row.
+      */
+      .site-header-home {
+        --logo-shrink-range: calc((var(--logo-y0) - var(--header-pad-y) - var(--header-row)) * 1.5);
+      }
     }
   }
 }
@@ -176,11 +197,19 @@
 @keyframes logo-dock {
   from {
     top: var(--logo-y0);
-    width: var(--logo-w0);
   }
 
   to {
     top: var(--header-logo-top);
+  }
+}
+
+@keyframes logo-shrink {
+  from {
+    width: var(--logo-w0);
+  }
+
+  to {
     width: var(--header-logo-w);
   }
 }

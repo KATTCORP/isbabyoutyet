@@ -67,7 +67,9 @@ export async function markEmailVerifiedAfterPasswordReset(
  * a reset also revokes the account's MCP API keys (`mcpTokens.ts`). Someone
  * who was signed in as an admin could have made a key that never expires,
  * and taking the account back must cut that off too. The admin makes new
- * keys at `/admin/api-keys` afterwards.
+ * keys at `/admin/api-keys` afterwards. A signed-in `/change-password` does
+ * the same (see `hooks` below). Convex JWTs already signed for a deleted
+ * session can't make new keys: `adminAccess.ts` checks the session.
  */
 async function revokeApiKeysAfterPasswordReset(ctx: GenericCtx<DataModel>, userId: string) {
   await requireAuthMutationCtx(ctx).runMutation(internal.mcpTokens.revokeAllForAuthUser, {
@@ -116,11 +118,17 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
     },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email") {
-          return;
-        }
         const userId = authUserIdFromReturned(ctx.context.returned);
         if (userId === null) {
+          return;
+        }
+        // A password change takes the account back like a reset does: the
+        // other sessions are gone (`before`), and so are the API keys.
+        if (ctx.path === "/change-password") {
+          await revokeApiKeysAfterPasswordReset(convexCtx, userId);
+          return;
+        }
+        if (ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email") {
           return;
         }
         const headers = ctx.headers ?? ctx.request?.headers ?? null;
@@ -132,6 +140,15 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
             userId,
           },
         );
+      }),
+      // A password change always signs every other session out, whatever
+      // the request asked: like a reset, it is how someone takes the
+      // account back.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password") {
+          return;
+        }
+        return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
       }),
     },
     plugins: [
