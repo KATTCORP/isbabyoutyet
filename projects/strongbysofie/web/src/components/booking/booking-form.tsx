@@ -22,20 +22,20 @@ import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
-import { useFormState, useWatch } from "react-hook-form";
+import { useFormContext, useFormState, useWatch } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import { z } from "zod";
 
 import { BookingTerms } from "@/components/booking/booking-terms";
 import { SPOTS } from "@/components/course-card";
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
-import { ASIDE, HEADING, SECTION_RULE } from "@/components/site-ui";
+import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui";
 import { TestDataButton } from "@/components/test-data-button";
 import { bookingFieldErrors, bookingRejection } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { StartBookingArgs } from "@/lib/bookings";
-import { localized, priceLabel, sessionDayLabel } from "@/lib/course-format";
+import { localized, priceLabel, sessionDayLabel, sessionDayName } from "@/lib/course-format";
 import { isSessionFull, spotsLabel } from "@/lib/course-spots";
 import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
@@ -207,14 +207,93 @@ const DESCRIPTION = "text-[0.9375rem] leading-[1.4]";
 
 const MESSAGE = "text-[0.9375rem] leading-[1.4] font-medium";
 
-/** A tick box or a radio with its words: the whole row is the target. */
+/**
+ * A tick box with its words: the whole row is the target. Ticked, it is
+ * inked in with the site's offset ink edge; pressed, it sinks into the page.
+ */
 const CHOICE =
-  "flex min-h-12 cursor-pointer items-start gap-[0.8rem] border border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] has-checked:border-ink has-checked:bg-cream has-disabled:cursor-not-allowed has-disabled:bg-transparent has-disabled:text-ink-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:accent-ink";
+  "flex min-h-12 cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] transition-[translate,box-shadow,background-color,border-color] duration-100 select-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none has-checked:border-ink has-checked:bg-cream has-checked:shadow-[0.25rem_0.25rem_0_var(--color-ink)] has-checked:active:shadow-none has-disabled:cursor-not-allowed has-disabled:bg-transparent has-disabled:text-ink-soft has-disabled:active:translate-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink motion-reduce:transition-none [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:accent-ink";
 
-function Section(props: { children: ReactNode; legend: string }) {
+/** A session day: the main choice of the form, so a bigger card with a bigger box. */
+const DAY_CHOICE = cn(
+  CHOICE,
+  "min-h-16 gap-4 px-4 py-3.5 text-[1.0625rem] [&_input]:mt-0.5 [&_input]:size-6",
+);
+
+/**
+ * The form's four steps, top to bottom, and the fields each is done with.
+ * "Before we train" asks nothing that is required, so it is done as soon as
+ * the steps above it are.
+ */
+const STEP_FIELDS = [
+  ["sessionIds"],
+  ["firstName", "lastName", "personalNumber", "street", "postalCode", "city", "email"],
+  ["instagramHandle", "health", "babyAge"],
+  ["acceptedResponsibility", "acceptedTerms"],
+] as const satisfies ReadonlyArray<ReadonlyArray<FormIssue["field"]>>;
+
+/** Every field of the form, for what watches it all. */
+const FORM_FIELDS = [
+  "acceptedResponsibility",
+  "acceptedTerms",
+  "babyAge",
+  "city",
+  "email",
+  "firstName",
+  "health",
+  "instagramHandle",
+  "lastName",
+  "personalNumber",
+  "postalCode",
+  "sessionIds",
+  "street",
+] as const satisfies ReadonlyArray<keyof BookingFormValues>;
+
+/** Which step a section is, for its badge. */
+type Step = { control: BookingFormControl; index: number; target: BookingTarget };
+
+/**
+ * A step's number, or a tick once it and every step above it is done, so
+ * the ticks fill in from the top as the form is filled in. Nothing is
+ * marked wrong here: that waits for the button.
+ */
+function StepBadge(props: { step: Step }) {
+  // Re-render on every change; read the values as they are now.
+  useWatch({ control: props.step.control, name: FORM_FIELDS });
+  const values = useFormContext<BookingFormValues>().getValues();
+  const open = new Set(formIssues(values, props.step.target).map((issue) => issue.field));
+  const done = STEP_FIELDS.slice(0, props.step.index + 1).every((fields) =>
+    fields.every((field) => !open.has(field)),
+  );
+  return (
+    <span
+      className={cn(
+        "inline-flex size-9 shrink-0 items-center justify-center border-2 border-ink font-display text-[1.25rem] leading-none transition-colors duration-150 motion-reduce:transition-none",
+        done ? "bg-ink text-blush" : "bg-transparent text-ink",
+      )}
+      data-step-done={done ? "" : undefined}
+    >
+      {done ? (
+        <>
+          <span aria-hidden="true">✓</span>
+          <span className="sr-only">{m.book_step_done()}</span>
+        </>
+      ) : (
+        <span aria-hidden="true">{props.step.index + 1}</span>
+      )}
+    </span>
+  );
+}
+
+function Section(props: { children: ReactNode; legend: string; step: Step }) {
   return (
     <fieldset className={SECTION_RULE}>
-      <legend className={`${HEADING} text-[1.75rem]`}>{props.legend}</legend>
+      <legend className="w-full">
+        <span className="flex items-center gap-3">
+          <StepBadge step={props.step} />
+          <span className={`${HEADING} text-[1.75rem]`}>{props.legend}</span>
+        </span>
+      </legend>
       <div className="mt-4 grid gap-5">{props.children}</div>
     </fieldset>
   );
@@ -272,7 +351,13 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
   // One day is nothing to choose between: it is what the booking is for.
   if (course.sessions.length === 1 && only) {
     return (
-      <div className={cn(CHOICE, "cursor-default border-ink bg-cream")} data-fixed-day="">
+      <div
+        className={cn(
+          DAY_CHOICE,
+          "cursor-default border-ink bg-cream shadow-[0.25rem_0.25rem_0_var(--color-ink)] active:translate-none active:shadow-[0.25rem_0.25rem_0_var(--color-ink)]",
+        )}
+        data-fixed-day=""
+      >
         <span>
           <span className="block font-semibold">
             {sessionDayLabel(course, { locale: props.target.locale, session: only })}
@@ -293,7 +378,7 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
             {course.sessions.map((session) => {
               const full = isSessionFull(session);
               return (
-                <label className={CHOICE} key={session.id}>
+                <label className={DAY_CHOICE} key={session.id}>
                   <input
                     checked={field.field.value.includes(session.id) && !full}
                     disabled={full}
@@ -460,6 +545,77 @@ function FormProblem(props: { control: BookingFormControl }) {
   );
 }
 
+/** "Boka min plats", or that it is being sent: spinning, and pressed no more. */
+function BookingSubmit() {
+  const formState = useFormState();
+  return (
+    <SubmitButton
+      className={cn(
+        BUTTON,
+        "min-h-14 shrink-0 rounded-none px-4 tracking-[0.1em] active:translate-y-px sm:px-6 sm:tracking-[0.16em]",
+      )}
+      size="lg"
+    >
+      {formState.isSubmitting ? m.book_sending() : m.book_submit()}
+    </SubmitButton>
+  );
+}
+
+/**
+ * The days picked and their price, beside the button: it rides along the
+ * bottom of the screen from the moment the form comes into view and settles
+ * at the form's end, so the price and the way to book are always a thumb
+ * away. A problem with the booking as a whole shows on it, where it is
+ * seen. On a phone it steps aside while a field is being typed in
+ * (`styles/app.css`), so it never sits on the keyboard.
+ */
+function BookingBar(props: { control: BookingFormControl; target: BookingTarget }) {
+  const course = props.target.course;
+  const sessionIds = useWatch({ control: props.control, name: "sessionIds" });
+  const picked = course.sessions.filter((session) =>
+    pickedSessionIds(sessionIds, course).includes(session.id),
+  );
+  const price = priceForSessions(course.prices, picked.length);
+  const days =
+    picked.length === 0
+      ? m.book_bar_no_days()
+      : new Intl.ListFormat(props.target.locale, { type: "conjunction" }).format(
+          picked.map((session) => sessionDayName(course, { locale: props.target.locale, session })),
+        );
+  let priceText: ReactNode = null;
+  if (price !== null) {
+    priceText = (
+      <span className={`${HEADING} block text-[1.75rem]`}>
+        {priceLabel(price.amountSek, props.target.locale)}
+      </span>
+    );
+  } else if (picked.length > 0) {
+    priceText = <span className="block text-base font-medium">{m.book_bar_unavailable()}</span>;
+  }
+  return (
+    <div
+      className="surface-cream sticky bottom-0 z-20 -mx-5 grid min-w-0 gap-3 border-t-[3px] border-ink px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 motion-reduce:transition-none sm:bottom-4 sm:mx-0 sm:border-2 sm:px-4 sm:pb-3 sm:shadow-[0.3125rem_0.3125rem_0_var(--color-ink)]"
+      data-booking-bar=""
+    >
+      <FormProblem control={props.control} />
+      <div className="flex min-w-0 items-center justify-between gap-4">
+        <p className="min-w-0">
+          <span
+            className={cn(
+              CAPS,
+              "block tracking-[0.08em] text-muted-foreground sm:tracking-[0.16em]",
+            )}
+          >
+            {days}
+          </span>
+          {priceText}
+        </p>
+        <BookingSubmit />
+      </div>
+    </div>
+  );
+}
+
 const TEXT = {
   autoComplete: "off",
   inputMode: "text",
@@ -532,7 +688,7 @@ export function BookingFormView(props: {
         });
       }}
     >
-      <div className="grid gap-10">
+      <div className="grid gap-10" data-booking-form="">
         {props.testData ? (
           <TestDataButton
             hint={m.test_data_booking_hint()}
@@ -560,13 +716,14 @@ export function BookingFormView(props: {
         ) : null}
         <Section
           legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
+          step={{ control, index: 0, target }}
         >
           <SessionChoices control={control} target={target} />
           <BookingTotal control={control} target={target} />
           {isMamma ? null : <p className={ASIDE}>{m.book_no_babies()}</p>}
         </Section>
 
-        <Section legend={m.book_about_you()}>
+        <Section legend={m.book_about_you()} step={{ control, index: 1, target }}>
           <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
             <TextField
               control={control}
@@ -635,7 +792,7 @@ export function BookingFormView(props: {
           />
         </Section>
 
-        <Section legend={m.book_training_legend()}>
+        <Section legend={m.book_training_legend()} step={{ control, index: 2, target }}>
           <TextField
             control={control}
             hint={m.book_instagram_hint()}
@@ -681,7 +838,7 @@ export function BookingFormView(props: {
           ) : null}
         </Section>
 
-        <Section legend={m.book_terms_legend()}>
+        <Section legend={m.book_terms_legend()} step={{ control, index: 3, target }}>
           <CheckboxField
             control={control}
             label={m.book_ready_label()}
@@ -697,16 +854,8 @@ export function BookingFormView(props: {
           />
         </Section>
 
-        <div className="grid gap-3">
-          <FormProblem control={control} />
-          <SubmitButton
-            className="min-h-14 w-full rounded-none text-sm font-semibold tracking-[0.16em] uppercase"
-            size="lg"
-          >
-            {m.book_submit()}
-          </SubmitButton>
-          <p className="text-center text-base text-muted-foreground">{m.book_invoice_note()}</p>
-        </div>
+        <BookingBar control={control} target={target} />
+        <p className="-mt-7 text-center text-base text-muted-foreground">{m.book_invoice_note()}</p>
       </div>
     </Form>
   );

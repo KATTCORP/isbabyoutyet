@@ -152,6 +152,24 @@ body {
   outline: none;
 }
 
+/*
+  The booking form. A field that gets the focus, tapped or as the first
+  problem after pressing the button, stops under its label and clear of the
+  bar along the bottom. While a field is typed in on a touch screen, the bar
+  steps aside so it never rides on the keyboard over the field.
+*/
+[data-booking-form] :is(input, textarea) {
+  scroll-margin: 7rem 0 9rem;
+}
+
+@media (pointer: coarse) {
+  [data-booking-form]:has(:is(input:not([type="checkbox"]), textarea):focus) [data-booking-bar] {
+    opacity: 0;
+    translate: 0 100%;
+    pointer-events: none;
+  }
+}
+
 .site-page ::selection {
   background: var(--color-blush);
   color: var(--color-ink);

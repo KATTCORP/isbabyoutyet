@@ -152,6 +152,21 @@ over says so, with how to reach Sofie, instead of the form. The page is
   listening to your body, and "Jag godkänner" under the course kind's
   terms. Both boxes must be ticked. No phone number, no experience
   question, no separate group chat box.
+- **Made for a phone.** The days are big cards that ink in with the
+  site's offset ink edge when ticked and sink when pressed. The four
+  sections are numbered steps whose badges turn into ticks from the top as
+  each is filled in (the optional "before we train" counts as done once the
+  steps above it are); nothing is marked wrong until the button is
+  pressed. The button sits on a bar with the days picked and their price,
+  sticky along the bottom from the moment the form comes into view and
+  settling at its end (`BookingBar` in
+  [`booking-form.tsx`](src/components/booking/booking-form.tsx)); it
+  leaves room for the home indicator (`env(safe-area-inset-bottom)`), and
+  on a touch screen it steps aside while a field is typed in, so it never
+  rides on the keyboard. A focused field, also the first problem after a
+  press, stops under its label and clear of the bar (`scroll-margin`, in
+  `styles/app.css`). While sending, the button says so and can't be
+  pressed again.
 - **Good to know.** Above a mammaträning form, a short list from her form's
   description: be there at 9.45 for a round's first session, prams fit in
   the venue, the babies' age, and when to start after giving birth

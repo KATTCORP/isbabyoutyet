@@ -67,8 +67,24 @@ function fillRequired() {
 }
 
 function submitButton() {
-  // While sending, the spinner's label joins the button's name.
-  return screen.getByRole<HTMLButtonElement>("button", { name: new RegExp(m.book_submit()) });
+  // While sending, the button says so, and the spinner's label joins its name.
+  return screen.getByRole<HTMLButtonElement>("button", {
+    name: new RegExp(`${m.book_submit()}|${m.book_sending()}`),
+  });
+}
+
+/** The bar along the bottom: the days picked, their price and the button. */
+function bar(view: { container: HTMLElement }) {
+  const element = view.container.querySelector<HTMLElement>("[data-booking-bar]");
+  if (!element) {
+    throw new Error("expected the booking bar");
+  }
+  return element;
+}
+
+/** How many of the form's steps are ticked off. */
+function stepsDone(view: { container: HTMLElement }) {
+  return view.container.querySelectorAll("[data-step-done]").length;
 }
 
 function submit() {
@@ -310,6 +326,69 @@ describe("days and price", () => {
       );
     });
     expect(onBook).not.toHaveBeenCalled();
+  });
+});
+
+describe("the bar and the steps", () => {
+  test("the bar names the days picked and their price, and holds the button", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+    using _view = view;
+
+    expect(bar(view).textContent).toContain(m.book_bar_no_days());
+    expect(bar(view).contains(submitButton())).toBe(true);
+    fireEvent.click(day(/Torsdagar/));
+    fireEvent.click(day(/Tisdagar/));
+    expect(bar(view).textContent).toContain("tisdagar och torsdagar");
+    expect(bar(view).textContent).toContain(priceLabel(1650, "sv"));
+  });
+
+  test("a count of days without a price asks for another pick", async () => {
+    const onePriceOnly: PublicCourse = {
+      ...MAMMA,
+      prices: [{ amountSek: 960, sessionsPerWeek: 1 }],
+    };
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={onePriceOnly}
+        locale="sv"
+        onBook={bookingSpy(onePriceOnly)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    fireEvent.click(day(/Tisdagar/));
+    fireEvent.click(day(/Torsdagar/));
+    expect(bar(view).textContent).toContain(m.book_bar_unavailable());
+  });
+
+  test("the steps tick off from the top as they are filled in, without marking anything wrong", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+    using _view = view;
+
+    expect(stepsDone(view)).toBe(0);
+    fireEvent.click(day(/Torsdagar/));
+    expect(stepsDone(view)).toBe(1);
+    fillRequired();
+    // Days, about you, and the optional "before we train", then the terms.
+    expect(stepsDone(view)).toBe(4);
+    fill(m.book_instagram_label(), "not a handle!");
+    expect(stepsDone(view)).toBe(2);
+    expect(screen.queryByText(m.book_validation_instagram())).toBeNull();
+  });
+
+  test("a single day course starts with its day ticked off and its price in the bar", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView course={TJEJ} locale="en" onBook={bookingSpy(TJEJ)} testData={false} />,
+    );
+    using _view = view;
+
+    expect(stepsDone(view)).toBe(1);
+    expect(bar(view).textContent).not.toContain(m.book_bar_no_days());
   });
 });
 
@@ -658,6 +737,7 @@ describe("sending", () => {
     await vi.waitFor(() => {
       expect(submitButton().disabled).toBe(true);
     });
+    expect(submitButton().textContent).toBe(m.book_sending());
     submit();
     expect(onBook).toHaveBeenCalledOnce();
 
