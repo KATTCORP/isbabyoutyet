@@ -3,34 +3,6 @@
 	"dir": ".repos",
 	"rootAgentsMd": true,
 	"repos": {
-		"effect": {
-			"packages": [
-				"effect"
-			],
-			"url": "https://github.com/Effect-TS/effect.git",
-			"version": "4.2.1",
-			"ref": "effect@4.2.1",
-			"ignore": [
-				"scratchpad/**",
-				"**/.github/**",
-				"**/.vscode/**",
-				"**/.changeset/**",
-				"**/pnpm-lock.yaml",
-				"**/benchmark/**",
-				".envrc",
-				"flake.lock",
-				"flake.nix",
-				"ai-docs/package.json",
-				"ai-docs/tsconfig.json",
-				"**/AGENTS.md",
-				"**/CLAUDE.md",
-				"**/.agents/**",
-				"**/.claude/**",
-				"**/.cursor/**",
-				"**/.cursorrules",
-				"**/.windsurfrules"
-			]
-		},
 		"router": {
 			"packages": [
 				"@tanstack/react-start",
