@@ -41,7 +41,17 @@ export function convexTokenInAuthResponse(opts: {
             if (cookie === null || !isJsonObjectValue(returned)) {
               return;
             }
-            const token = await opts.mintToken(new Headers({ cookie })).catch(() => null);
+            let token: string | null = null;
+            try {
+              token = await opts.mintToken(new Headers({ cookie }));
+            } catch (error) {
+              // Only the error's name and message: its other fields could echo
+              // the session cookie these headers carry.
+              console.error(
+                "convex-token-in-auth-response: minting the Convex token failed; the client fetches it from /convex/token instead.",
+                error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+              );
+            }
             if (token === null) {
               return;
             }
