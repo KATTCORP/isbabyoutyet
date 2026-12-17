@@ -1014,7 +1014,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   development key (see [Personal data](#personal-data)); production must
   have its own. And `RESEND_WEBHOOK_SECRET`, which is optional: without
   it the webhook endpoint answers `503` and statuses stay `accepted`.
-- **Resend's webhooks**, one per Vercel target, made and kept right by
+- **Resend's webhook**, per Vercel target, made and kept right by
   [`setupResendWebhook.ts`](scripts/setupResendWebhook.ts) (safe to run
   again):
 
@@ -1032,10 +1032,19 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   must be a full-access key (the sending key in `RESEND_API_KEY` can't
   manage webhooks); `VERCEL_TOKEN` needs access to the project.
 
-  | Target     | Webhook points at                                                                                                                                                                                                                                                          | Secret            |
-  | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-  | Production | production's `.convex.site`                                                                                                                                                                                                                                                | Vercel Production |
-  | Preview    | one preview backend at a time (previews are one backend per branch, and recreated when a schema change rejects their data): re-run the script with that backend's `.convex.site` to point it elsewhere. Every preview gets the same secret; the others simply hear nothing | Vercel Preview    |
+  **Resend's plan allows one webhook endpoint**, so there is one: it
+  points at production (`--target production`), and previews get no
+  webhook, so their statuses stay `accepted`. Creating another answers
+  `403 … webhook endpoint limit of your plan` (the script says so). With a
+  plan that allows more, `--target preview` makes the preview one, pointed
+  at one preview backend at a time (each branch has its own, recreated
+  when a schema change rejects its data): run it again with another
+  backend's `.convex.site` to move it. To try the webhook on a preview
+  meanwhile, point production's at the preview backend for the test
+  (Resend → Webhooks → edit the endpoint, keeping `?target=production`),
+  put the same secret on Vercel Preview, redeploy the preview, and
+  afterwards run the script for production again, which points it back,
+  and remove the Preview variable.
 
   Clicking it in Resend works too: Webhooks → Add webhook, the endpoint
   above, the seven `email.*` events [Delivery status](#delivery-status)
