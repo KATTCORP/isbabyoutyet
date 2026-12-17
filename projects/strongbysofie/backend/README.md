@@ -31,7 +31,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                     | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
 | [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                                                                                                   | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                        |
 | [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)                                                                                                   | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens                                                                       |
-| [`scripts/`](scripts/)                                                                                                                                                                                                   | Vercel build tasks (`deploy:vercel`, `configure:vercel`), local env setup, and `setup:resend-webhook` ([Delivery status](#delivery-status))                                                                       |
+| [`scripts/`](scripts/)                                                                                                                                                                                                   | Vercel build tasks (`deploy:vercel`, `configure:vercel`), local env setup, `setup:resend-webhook` ([Delivery status](#delivery-status)) and `setup:log-stream` ([Deploy](#deploy-vercel))                         |
 
 ## Courses
 
@@ -1123,14 +1123,37 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   `bookings:reportUnsentConfirmation`, see [above](#bookingsstart-public-action-no-sign-in)),
   to the
   `personal-strongbysofie` Sentry project, the one the web app reports to,
-  through Convex's exception reporting, which is per deployment and needs
-  the Convex Pro plan. It is set in the dashboard only (no CLI or API): open
-  each deployment (production, and the preview default) → Settings →
-  Integrations → Sentry, paste the `personal-strongbysofie` DSN (the web
-  app's `VITE_SENTRY_DSN`), and add the tag `runtime: "convex"`. Convex
-  tags each event with the function, the request id and the environment.
-  Other log lines stay in the Convex dashboard's logs: Convex streams logs
-  to Axiom, Datadog, PostHog or a webhook, not to Sentry.
+  through Convex's Sentry exception integration, which is per deployment
+  and needs the Convex Pro plan. Production and the preview default have
+  it, with the tag `runtime: "convex"`: the dashboard (Settings →
+  Integrations → Sentry, the web app's `VITE_SENTRY_DSN`) or the deployment
+  API (`POST <deployment URL>/api/v1/integrations` with
+  `{"logStreamType":"sentry",…}` and a deploy key) sets it. Convex tags
+  each event with the function, the request id and the environment.
+- **Log lines to Sentry Logs** (production): Sentry takes only exceptions
+  from Convex, so the `console` lines go through a webhook log stream
+  (also Pro) to the site's `/api/logs/convex`
+  ([web](../web/README.md#convex-logs)), which checks its signature,
+  redacts and forwards them. [`setupLogStream.ts`](scripts/setupLogStream.ts)
+  (`setupConvexLogStream` from
+  [`@workspace/convex-cli`](../../../packages/convex-cli/README.md#log-stream-to-sentry))
+  makes and keeps it right, safe to run again:
+
+  ```sh
+  CONVEX_DEPLOY_KEY=<production deploy key> VERCEL_TOKEN=… VERCEL_TEAM_ID=team_… VERCEL_PROJECT_ID=prj_… \
+    pnpm setup:log-stream --deployment-url https://<prod>.<region>.convex.cloud
+  ```
+
+  It creates the deployment's webhook stream (JSON, topics `console` and
+  `verification`) pointing at `https://strongbysofie.se/api/logs/convex`,
+  or updates one that points elsewhere or that Convex marked failed, and
+  upserts its signing secret, which Convex makes, as
+  `CONVEX_LOG_STREAM_SECRET` (Sensitive) for Vercel Production. Then
+  redeploy production so the function reads it, and run the script once
+  more in case the stream gave up on the `503`s meanwhile. Nothing secret
+  is printed. Function executions, usage and audit events aren't
+  subscribed: failures already arrive as exceptions.
+
 - Env vars the deployment reads are declared in `convex/convex.config.ts` and
   validated by `src/env.ts`.
 

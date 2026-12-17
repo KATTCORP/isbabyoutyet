@@ -108,6 +108,7 @@
         "scripts/configureVercel.ts!",
         "scripts/deployVercel.ts!",
         "scripts/ensureLocalEnv.ts!",
+        "scripts/setupLogStream.ts!",
         "scripts/setupResendWebhook.ts!"
       ]
     },

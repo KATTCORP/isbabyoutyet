@@ -155,18 +155,25 @@ Vercel project `strongbysofie`, Root Directory
 production in `eu-west-1`. Sentry project
 `personal-strongbysofie` (org `trpclabs`).
 
-**Sentry** gets everything from one project:
+**Sentry** gets every error and every log line, from one project
+([Logs](https://trpclabs.sentry.io/explore/logs/?project=4512602046464000),
+[Issues](https://trpclabs.sentry.io/issues/?project=4512602046464000)):
 
 | From | What | How |
 | --- | --- | --- |
-| The browser | Errors, the router's caught errors, traces | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`) |
+| The browser | Errors, the router's caught errors, traces. Not its `console`: nothing there is worth shipping from every visitor | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`) |
 | The Vercel functions (pages, server functions, `/api/mcp`) | Errors, traces, and every `console` line as Sentry Logs | `web/src/instrument.server.ts`, `wrapFetchWithSentry` in `web/src/server.ts`, the global middleware in `web/src/start.ts` |
-| Convex | Every function that fails, e.g. an email Resend refused for a reason of ours (with Resend's reason). Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing | Convex's exception reporting, set per deployment in the dashboard ([backend Deploy](backend/README.md#deploy-vercel)) |
+| Convex: failures | Every function that fails, e.g. an email Resend refused for a reason of ours (with Resend's reason). Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing | Convex's Sentry exception integration, per deployment ([backend Deploy](backend/README.md#deploy-vercel)) |
+| Convex: log lines (production) | Every `console` line (`booking.confirmation_undeliverable`, `email.webhook_event`, …) as Sentry Logs, with `runtime: convex`, `convex.function`, `convex.request_id`, `convex.event` and the deployment as attributes | Convex's webhook log stream → `/api/logs/convex` on the site ([web](web/README.md#convex-logs)), set up by `pnpm setup:log-stream` ([backend Deploy](backend/README.md#deploy-vercel)) |
 | The build | Source maps for each release | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md)) |
 
-Booking tokens and API keys are cut out of all of it
-(`web/src/lib/redact-booking-token.ts`). The SDK sends straight from the
-function, so no Vercel log drain is needed.
+Booking tokens, API keys, email addresses, personnummer and password-reset
+links are cut out of all of it (`redactSecrets` in
+`web/src/lib/redact-booking-token.ts`, on top of `redactPersonalData` from
+[`packages/sentry`](../../packages/sentry/README.md)). The SDK sends straight
+from the function, so no Vercel log drain is needed. Preview backends keep
+their log lines in the Convex dashboard only: they come and go with each
+branch, and none has a stream.
 
 [`web/vercel.json`](web/vercel.json) runs the same Turbo pipeline as Is Baby
 Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then
@@ -185,4 +192,5 @@ it:
 | `PERSONAL_DATA_KEY` (`openssl rand -base64 32`; [never change it](backend/README.md#personal-data) once bookings exist) | Vercel, Production. Optional for Preview, which otherwise uses a public development key (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at that target's backend; optional, without it delivery statuses stay "sent") | Vercel, Production (Preview too, with a Resend plan that allows a second webhook), written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
+| `CONVEX_LOG_STREAM_SECRET` (the Convex log stream's signing secret; optional: without it `/api/logs/convex` answers `503`) | Vercel, Production, written by `pnpm setup:log-stream` (Preview has a test value, to try the endpoint) | read at request time by `web/src/routes/api/logs/convex.ts` |
 | `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |
