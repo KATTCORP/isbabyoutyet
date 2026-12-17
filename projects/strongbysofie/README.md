@@ -153,7 +153,20 @@ Vercel project `strongbysofie`, Root Directory
 `projects/strongbysofie/web` with files outside it included, functions in
 `dub1`, Git LFS on (the photos), domains `strongbysofie.se` (the site's own) and `strongbysofie.katt.dev` (redirects). Convex project `strongbysofie`,
 production in `eu-west-1`. Sentry project
-`personal-strongbysofie`.
+`personal-strongbysofie` (org `trpclabs`).
+
+**Sentry** gets everything from one project:
+
+| From | What | How |
+| --- | --- | --- |
+| The browser | Errors, the router's caught errors, traces | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`) |
+| The Vercel functions (pages, server functions, `/api/mcp`) | Errors, traces, and every `console` line as Sentry Logs | `web/src/instrument.server.ts`, `wrapFetchWithSentry` in `web/src/server.ts`, the global middleware in `web/src/start.ts` |
+| Convex | Every function that fails, e.g. an email Resend refused | Convex's exception reporting, set per deployment in the dashboard ([backend Deploy](backend/README.md#deploy-vercel)) |
+| The build | Source maps for each release | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md)) |
+
+Booking tokens and API keys are cut out of all of it
+(`web/src/lib/redact-booking-token.ts`). The SDK sends straight from the
+function, so no Vercel log drain is needed.
 
 [`web/vercel.json`](web/vercel.json) runs the same Turbo pipeline as Is Baby
 Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then

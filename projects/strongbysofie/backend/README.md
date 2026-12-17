@@ -628,9 +628,15 @@ when.
   language, amount and reference, and a link to `/admin` for the
   personnummer and address. The demo admin is skipped
   (`test@example.com` receives nothing), so a preview whose only admin is
-  the demo one sends no notification. One that fails is logged
-  (`booking.notification_failed`, with the reference) and doesn't stop the
-  rest.
+  the demo one sends no notification.
+- **When one fails:** every email is still tried, the confirmation and
+  each notification on its own. Each failure is logged
+  (`booking.confirmation_failed` / `booking.notification_failed`, with the
+  reference and the reason, e.g. Resend's own error), and once all are
+  tried `bookingEmail:sendBookingEmails` fails with every reason in its
+  message, so it reaches [Sentry](#deploy-vercel). A confirmation that
+  failed stays unmarked: running the action again (dashboard → Functions)
+  sends it, and the admins' notifications again.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
   participant, with the same link to the booking's page.
 - **Calendar links**, in the confirmation and the receipt: for exactly the
@@ -892,6 +898,23 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   have its own.
 - Preview backends send through Resend, but only ever to its test inbox
   (see [Emails](#emails)), with `[Preview]` in the subject and sender name.
+- **Resend's sending domain** must be verified in the Resend account that
+  owns `RESEND_API_KEY`: the DKIM TXT (`resend._domainkey`) and the `send`
+  subdomain's MX and SPF TXT from Resend → Domains, at the DNS host
+  (one.com). Until it is, Resend refuses every message with `403` and the
+  email actions fail with `Resend rejected the message (403): <Resend's
+  reason>` in the Convex logs.
+- **Sentry:** Convex reports every uncaught function error (a failed
+  email action among them, with Resend's reason) to the
+  `personal-strongbysofie` Sentry project, the one the web app reports to,
+  through Convex's exception reporting, which is per deployment and needs
+  the Convex Pro plan. It is set in the dashboard only (no CLI or API): open
+  each deployment (production, and the preview default) → Settings →
+  Integrations → Sentry, paste the `personal-strongbysofie` DSN (the web
+  app's `VITE_SENTRY_DSN`), and add the tag `runtime: "convex"`. Convex
+  tags each event with the function, the request id and the environment.
+  Other log lines stay in the Convex dashboard's logs: Convex streams logs
+  to Axiom, Datadog, PostHog or a webhook, not to Sentry.
 - Env vars the deployment reads are declared in `convex/convex.config.ts` and
   validated by `src/env.ts`.
 

@@ -6,6 +6,8 @@
  * Vercel production/preview send through Resend when configured.
  */
 
+import { z } from "zod";
+
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 
 /** Local Convex / tests when `EMAIL_FROM` is unset. Vercel always sets it. */
@@ -85,10 +87,34 @@ export function createResendEmailSender(opts: ResendEmailSenderOptions): EmailSe
       });
 
       if (!response.ok) {
-        throw new Error(`Resend rejected the message (${response.status})`);
+        const reason = await resendErrorReason(response);
+        throw new Error(
+          `Resend rejected the message (${response.status})${reason === null ? "" : `: ${reason}`}`,
+        );
       }
     },
   };
+}
+
+/** Longest part of Resend's error message kept in the thrown error. */
+const MAX_REASON_LENGTH = 300;
+
+/** Resend's error body: https://resend.com/docs/api-reference/errors */
+const resendErrorBody = z.object({ message: z.string(), name: z.string().optional() });
+
+/**
+ * Why Resend refused a message, from its error body, e.g.
+ * "validation_error: The strongbysofie.se domain is not verified…". It
+ * lands in the Convex logs (and Sentry), so the cause shows without opening
+ * Resend. `null` when the body isn't Resend's JSON error.
+ */
+async function resendErrorReason(response: Response) {
+  const parsed = resendErrorBody.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) {
+    return null;
+  }
+  const { message, name } = parsed.data;
+  return `${name === undefined ? "" : `${name}: `}${message}`.slice(0, MAX_REASON_LENGTH);
 }
 
 export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
