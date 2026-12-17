@@ -16,12 +16,19 @@
 				"**/.vscode/**",
 				"**/.changeset/**",
 				"**/pnpm-lock.yaml",
-				".agents/**",
-				"ai-docs/**",
 				"**/benchmark/**",
 				".envrc",
 				"flake.lock",
-				"flake.nix"
+				"flake.nix",
+				"ai-docs/package.json",
+				"ai-docs/tsconfig.json",
+				"**/AGENTS.md",
+				"**/CLAUDE.md",
+				"**/.agents/**",
+				"**/.claude/**",
+				"**/.cursor/**",
+				"**/.cursorrules",
+				"**/.windsurfrules"
 			]
 		},
 		"router": {
@@ -33,8 +40,6 @@
 			"version": "1.170.1",
 			"ref": "@tanstack/react-start@1.170.1",
 			"ignore": [
-				".agents/**",
-				"AGENTS.md",
 				"_artifacts/**",
 				"**/skills/**",
 				"gpt/**",
@@ -46,7 +51,14 @@
 				"**/pnpm-lock.yaml",
 				"benchmarks/**",
 				"**/benchmarks/**",
-				"media/**"
+				"media/**",
+				"**/AGENTS.md",
+				"**/CLAUDE.md",
+				"**/.agents/**",
+				"**/.claude/**",
+				"**/.cursor/**",
+				"**/.cursorrules",
+				"**/.windsurfrules"
 			]
 		}
 	}
