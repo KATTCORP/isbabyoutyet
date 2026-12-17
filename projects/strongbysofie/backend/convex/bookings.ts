@@ -18,17 +18,25 @@ import { checkBooking } from "../src/bookingRules";
 import type { BookingProblem, BookingRejection } from "../src/bookingRules";
 import { bookedSessions } from "../src/calendarLinks";
 import { isIsoDate } from "../src/courseRules";
+import { EMAIL_PROBLEM_STATUSES, isEmailProblem } from "../src/emailDeliveries";
 import { paymentInstructions } from "../src/payment";
 import { buildReceipt, formatReceiptNumber, receiptYear } from "../src/receipts";
 import type { StoredReceipt } from "../src/receipts";
 import type { StoredSeller } from "../src/seller";
 import { stockholmDate } from "../src/timeZone";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { adminNotificationEmails } from "./admins";
+import { sendConfirmation, sendErrorMessage } from "./bookingEmail";
+import {
+  bookingEmailKindValidator,
+  bookingEmailStatusValidator,
+  bookingEmailStatuses,
+  emailDeliveryProblemStatusValidator,
+} from "./emailDeliveries";
 import {
   bookingDetailsValidator,
   bookingStatusValidator,
@@ -168,35 +176,87 @@ const bookingConfirmationValidator = v.object({
   status: v.literal("booked"),
 });
 
+/** What `bookings.start` takes. */
+const startArgsValidator = {
+  /**
+   * "Jag ansvarar själv för att lyssna på min kropp…": the box the form
+   * requires before it books. Like `acceptedTerms`, only required, never
+   * stored: every booking has accepted it.
+   */
+  acceptedResponsibility: v.literal(true),
+  acceptedTerms: v.literal(true),
+  courseId: v.string(),
+  details: bookingDetailsValidator,
+  locale: supportedLocaleValidator,
+  participant: participantInputValidator,
+  sessionIds: v.array(v.string()),
+};
+
 /**
- * Books a place. Checks the request against the course (`checkBooking`),
- * the rate limits and the places left on each chosen session day, all in
- * this one transaction, so two people can't take the last place. Saves the
- * booking as `booked` (the personnummer sealed) and schedules the
- * confirmation email and the notification to the admins. Nothing is paid
- * here: the invoice comes from Sofie.
+ * How long a booking may wait for its confirmation to be accepted before
+ * `dropUnconfirmed` removes it: only reached when `start` died between
+ * saving the booking and hearing from Resend.
+ */
+export const CONFIRMATION_DEADLINE_MS = 10 * 60_000;
+
+/**
+ * Books a place, and answers only once the participant's confirmation is
+ * on its way. An action, because it waits for Resend:
  *
- * Answers the confirmation the browser shows (`BookingConfirmation`), once:
- * nothing public reads a booking afterwards. Throws `ConvexError`
+ * 1. `insertBooking` checks the request against the course (`checkBooking`),
+ *    the rate limits and the places left on each chosen session day, and
+ *    saves the booking as `booked` (the personnummer sealed), all in one
+ *    transaction, so two people can't take the last place. Its places are
+ *    held from here on.
+ * 2. The confirmation is sent (`sendConfirmation`) and this waits for
+ *    Resend to accept it (a local backend logs it). Resend's id is kept
+ *    (`confirmationAccepted`), and the admins' notifications are scheduled.
+ * 3. If it can't be sent, the booking is removed again (`dropUnconfirmed`),
+ *    which frees its places, the failure is logged
+ *    (`booking.confirmation_failed`) and this throws `BOOKING_REJECTED` with
+ *    `CONFIRMATION_NOT_SENT`: the form says to try again or write to Sofie.
+ *
+ * Nothing is paid here: the invoice comes from Sofie. Answers the
+ * confirmation the browser shows (`BookingConfirmation`), once: nothing
+ * public reads a booking afterwards. Throws `ConvexError`
  * `{ code: "BOOKING_REJECTED", problems, fullSessionIds }`
  * (`BookingRejection`).
  */
-export const start = mutation({
-  args: {
-    /**
-     * "Jag ansvarar själv för att lyssna på min kropp…": the box the form
-     * requires before it books. Like `acceptedTerms`, only required, never
-     * stored: every booking has accepted it.
-     */
-    acceptedResponsibility: v.literal(true),
-    acceptedTerms: v.literal(true),
-    courseId: v.string(),
-    details: bookingDetailsValidator,
-    locale: supportedLocaleValidator,
-    participant: participantInputValidator,
-    sessionIds: v.array(v.string()),
-  },
+export const start = action({
+  args: startArgsValidator,
   handler: async (ctx, args): Promise<BookingConfirmation> => {
+    const booked: { bookingId: Id<"bookings">; confirmation: BookingConfirmation } =
+      await ctx.runMutation(internal.bookings.insertBooking, args);
+    const bookingId = booked.bookingId;
+    const reference = booked.confirmation.reference;
+    const confirmation = await sendConfirmation(ctx, bookingId).then(
+      (sent) => sent,
+      (error: unknown) => ({ error: sendErrorMessage(error) }),
+    );
+    if ("error" in confirmation) {
+      console.error("booking.confirmation_failed", { error: confirmation.error, reference });
+      await ctx.runMutation(internal.bookings.dropUnconfirmed, { bookingId });
+      return throwRejection({ fullSessionIds: [], problems: ["CONFIRMATION_NOT_SENT"] });
+    }
+    await ctx.runMutation(internal.bookings.confirmationAccepted, {
+      bookingId,
+      resendId: confirmation.sent.resendId,
+      status: confirmation.sent.via === "log" ? "logged" : "accepted",
+      to: confirmation.to,
+    });
+    return booked.confirmation;
+  },
+  returns: bookingConfirmationValidator,
+});
+
+/**
+ * Step 1 of `start`: checks and saves the booking, and schedules
+ * `dropUnconfirmed` for when its confirmation should long have been
+ * accepted. Throws `BOOKING_REJECTED` for a request that can't be booked.
+ */
+export const insertBooking = internalMutation({
+  args: startArgsValidator,
+  handler: async (ctx, args) => {
     const now = Date.now();
     const course = await getLiveCourse(ctx, args.courseId);
     const check = checkBooking({ course, request: args, today: stockholmDate(now) });
@@ -242,29 +302,100 @@ export const start = mutation({
       status: "booked",
       updatedAt: now,
     });
-    await ctx.scheduler.runAfter(0, internal.bookingEmail.sendBookingEmails, { bookingId });
-    return {
-      accessToken,
-      amountSek: accepted.amountSek,
-      course: {
-        id: course._id,
-        kind: course.kind,
-        slug: course.slug,
-        startDate: course.startDate,
-        title: course.title,
-        venue: course.venue,
-        weeks: course.weeks,
-      },
-      participant: { email: accepted.participant.email, name: accepted.participant.name },
-      reference,
-      sessions: accepted.sessionIds.flatMap(
-        (id) => course.sessions.find((session) => session.id === id) ?? [],
-      ),
-      sessionsPerWeek: accepted.sessionsPerWeek,
-      status: "booked",
-    };
+    await ctx.scheduler.runAfter(CONFIRMATION_DEADLINE_MS, internal.bookings.dropUnconfirmed, {
+      bookingId,
+    });
+    const confirmation: BookingConfirmation = {
+
+        accessToken,
+        amountSek: accepted.amountSek,
+        course: {
+          id: course._id,
+          kind: course.kind,
+          slug: course.slug,
+          startDate: course.startDate,
+          title: course.title,
+          venue: course.venue,
+          weeks: course.weeks,
+        },
+        participant: { email: accepted.participant.email, name: accepted.participant.name },
+        reference,
+        sessions: accepted.sessionIds.flatMap(
+          (id) => course.sessions.find((session) => session.id === id) ?? [],
+        ),
+        sessionsPerWeek: accepted.sessionsPerWeek,
+        status: "booked",
+      };
+    return { bookingId, confirmation };
   },
-  returns: bookingConfirmationValidator,
+  returns: v.object({ bookingId: v.id("bookings"), confirmation: bookingConfirmationValidator }),
+});
+
+/**
+ * Step 2 of `start`: the confirmation was accepted (or logged). Marks it
+ * sent, records its delivery and schedules the admins' notifications.
+ */
+export const confirmationAccepted = internalMutation({
+  args: {
+    bookingId: v.id("bookings"),
+    resendId: v.union(v.string(), v.null()),
+    status: v.union(v.literal("accepted"), v.literal("logged")),
+    to: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking) {
+      return null;
+    }
+    const now = Date.now();
+    await ctx.db.patch("bookings", booking._id, {
+      emails: { ...booking.emails, confirmationSentAt: booking.emails.confirmationSentAt ?? now },
+    });
+    await ctx.db.insert("emailDeliveries", {
+      bookingId: booking._id,
+      dismissedAt: null,
+      kind: "confirmation",
+      problem: null,
+      resendId: args.resendId,
+      status: args.status,
+      statusAt: now,
+      to: args.to,
+    });
+    await ctx.scheduler.runAfter(0, internal.bookingEmail.sendAdminNotifications, {
+      bookingId: booking._id,
+    });
+    return null;
+  },
+  returns: v.null(),
+});
+
+/**
+ * Removes a booking whose confirmation was never accepted: `start` calls it
+ * when the send failed, and `insertBooking` schedules it as a safety net for
+ * a `start` that died midway. The participant was never told about such a
+ * booking, so it is deleted (freeing its places and dropping their details)
+ * rather than kept. Does nothing to a booking whose confirmation went out,
+ * or that an admin already handled.
+ */
+export const dropUnconfirmed = internalMutation({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking || booking.emails.confirmationSentAt !== null || booking.status !== "booked") {
+      return null;
+    }
+    const deliveries = await ctx.db
+      .query("emailDeliveries")
+      .withIndex("by_bookingId_and_kind", (q) => q.eq("bookingId", booking._id))
+      .take(20);
+    for (const delivery of deliveries) {
+      await ctx.db.delete("emailDeliveries", delivery._id);
+    }
+    await ctx.db.delete("bookings", booking._id);
+    console.error("booking.unconfirmed_dropped", { reference: booking.reference });
+    return null;
+  },
+  returns: v.null(),
 });
 
 /** `PaymentInstructions` (`src/payment.ts`). */
@@ -354,6 +485,13 @@ const namePartsValidator = v.object({
 /** A booking as admins see it in `listForCourse`. */
 const adminBookingValidator = v.object({
   amountSek: v.number(),
+  /**
+   * Each email the booking sent (its confirmation, the admins'
+   * notifications, its receipt) and where it stands, in the order sent.
+   * Seeded demo bookings and bookings from before the table existed have
+   * none.
+   */
+  emails: v.array(bookingEmailStatusValidator),
   /** When the confirmation email went out; `null` if it hasn't (or for seeded demo bookings). */
   confirmationEmailedAt: v.union(v.number(), v.null()),
   createdAt: v.number(),
@@ -412,8 +550,12 @@ export const listForCourse = query({
         what: `bookings.participant.personalNumber of ${booking.reference}`,
       })),
     );
+    const emails = await Promise.all(
+      bookings.map(async (booking) => await bookingEmailStatuses(ctx, booking._id)),
+    );
     return bookings.map((booking, index): Infer<typeof adminBookingValidator> => ({
       amountSek: booking.amountSek,
+      emails: emails[index] ?? [],
       confirmationEmailedAt: booking.emails.confirmationSentAt,
       createdAt: booking.createdAt,
       details: bookingDetailsFromStored(booking.details),
@@ -616,6 +758,95 @@ export const counts = query({
   ),
 });
 
+/** As many problems of each status as `emailProblems` lists. */
+const MAX_LISTED_EMAIL_PROBLEMS = 50;
+
+/** An email of a booking that didn't reach its reader, as the admin's overview lists it. */
+const emailProblemValidator = v.object({
+  bookingId: v.id("bookings"),
+  course: v.object({ deleted: v.boolean(), id: v.id("courses"), title: localizedValidator }),
+  id: v.id("emailDeliveries"),
+  kind: bookingEmailKindValidator,
+  participantName: v.string(),
+  /** Resend's explanation, or the send's error. */
+  problem: v.union(v.string(), v.null()),
+  reference: v.string(),
+  status: emailDeliveryProblemStatusValidator,
+  statusAt: v.number(),
+  to: v.string(),
+});
+
+/**
+ * Admins: the bookings' emails that didn't arrive (bounced, marked as spam,
+ * failed, suppressed, or refused when sent) and that nobody has marked as
+ * handled, newest first: Sofie should reach those people another way.
+ * `null` for anyone else.
+ */
+export const emailProblems = query({
+  args: {},
+  handler: async (ctx) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const found = await Promise.all(
+      EMAIL_PROBLEM_STATUSES.map(
+        async (status) =>
+          await ctx.db
+            .query("emailDeliveries")
+            .withIndex("by_status_and_dismissedAt", (q) =>
+              q.eq("status", status).eq("dismissedAt", null),
+            )
+            .order("desc")
+            .take(MAX_LISTED_EMAIL_PROBLEMS),
+      ),
+    );
+    const deliveries = found.flat().toSorted((a, b) => b.statusAt - a.statusAt);
+    const problems = await Promise.all(
+      deliveries.map(async (delivery) => {
+        const booking = await ctx.db.get("bookings", delivery.bookingId);
+        const course = booking ? await ctx.db.get("courses", booking.courseId) : null;
+        if (!booking || !course || !isEmailProblem(delivery.status)) {
+          return [];
+        }
+        const problem: Infer<typeof emailProblemValidator> = {
+          bookingId: booking._id,
+          course: { deleted: course.deletedAt !== null, id: course._id, title: course.title },
+          id: delivery._id,
+          kind: delivery.kind,
+          participantName: booking.participant.name,
+          problem: delivery.problem,
+          reference: booking.reference,
+          status: delivery.status,
+          statusAt: delivery.statusAt,
+          to: delivery.to,
+        };
+        return [problem];
+      }),
+    );
+    return problems.flat();
+  },
+  returns: v.union(v.array(emailProblemValidator), v.null()),
+});
+
+/**
+ * Admins: Sofie has dealt with an email that didn't arrive (she reached
+ * the person another way), so `emailProblems` no longer lists it. The
+ * booking's card still shows its status. Throws `Not authenticated` / `Not
+ * authorized` for anyone else; an unknown id changes nothing.
+ */
+export const dismissEmailProblem = mutation({
+  args: { id: v.id("emailDeliveries") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const delivery = await ctx.db.get("emailDeliveries", args.id);
+    if (delivery && delivery.dismissedAt === null) {
+      await ctx.db.patch("emailDeliveries", delivery._id, { dismissedAt: Date.now() });
+    }
+    return null;
+  },
+  returns: v.null(),
+});
+
 /**
  * The next number of `year`'s receipt series, e.g. `SBS-2027-0001`. The read,
  * the bump and the booking's patch are one transaction, so two receipts never
@@ -757,17 +988,24 @@ export const cancel = mutation({
 const emailParticipantValidator = v.object({ email: v.string(), name: v.string() });
 
 /**
- * What the confirmation and the admins' notification are written from.
- * `null` for a booking that doesn't exist or was already emailed.
+ * What the confirmation and the admins' notification are written from, and
+ * whether the admins were already notified. `null` for a booking that
+ * doesn't exist.
  */
 export const bookingEmailContext = internalQuery({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
     const booking = await ctx.db.get("bookings", args.bookingId);
     const course = booking ? await ctx.db.get("courses", booking.courseId) : null;
-    if (!booking || !course || booking.emails.confirmationSentAt !== null) {
+    if (!booking || !course) {
       return null;
     }
+    const notification = await ctx.db
+      .query("emailDeliveries")
+      .withIndex("by_bookingId_and_kind", (q) =>
+        q.eq("bookingId", booking._id).eq("kind", "notification"),
+      )
+      .first();
     return {
       accessTokenEncrypted: booking.accessTokenEncrypted,
       booking: {
@@ -791,6 +1029,7 @@ export const bookingEmailContext = internalQuery({
         venue: course.venue,
         weeks: course.weeks,
       },
+      notified: notification !== null,
       notifyEmails: await adminNotificationEmails(ctx),
       payment: await getSellerPayment(ctx),
     };
@@ -816,6 +1055,7 @@ export const bookingEmailContext = internalQuery({
         venue: courseVenueValidator,
         weeks: v.number(),
       }),
+      notified: v.boolean(),
       notifyEmails: v.array(v.string()),
       payment: v.union(sellerPaymentValidator, v.null()),
     }),

@@ -101,6 +101,33 @@ test.each(["anna@example.com", "sofie@example.com", "test@example.com", "strange
   },
 );
 
+test.each(["bounced@resend.dev", "complained+booking@resend.dev", "delivered@resend.dev"])(
+  "a preview sends to Resend's test address %s as it is, so a bounce can be tried",
+  async (to) => {
+    const { bodies } = await sentThroughResend({ ...MESSAGE, to }, "preview");
+
+    expect(bodies[0]).toMatchObject({ subject: "Din bokning", to: [to] });
+  },
+);
+
+test("a preview never keeps another address at resend.dev", async () => {
+  const { bodies } = await sentThroughResend({ ...MESSAGE, to: "a.b@resend.dev" }, "preview");
+
+  expect(bodies[0]?.to).toEqual([PREVIEW_TEST_INBOX]);
+});
+
+test("a send answers Resend's id, and a local one none", async () => {
+  const resend = resolveEmailSender({
+    env: configuredEnv(),
+    fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "re_123" })),
+    log: vi.fn(),
+  });
+  const local = createLogEmailSender(vi.fn());
+
+  expect(await resend.send(MESSAGE)).toEqual({ resendId: "re_123", via: "resend" });
+  expect(await local.send(MESSAGE)).toEqual({ resendId: null, via: "log" });
+});
+
 test("a local backend logs the message and sends nothing", async () => {
   const { bodies, log } = await sentThroughResend(MESSAGE, undefined);
 

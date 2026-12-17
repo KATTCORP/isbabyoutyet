@@ -1,9 +1,11 @@
 /**
- * The emails a booking sends, each once (`bookings.emails`):
+ * The emails a booking sends, each once (`bookings.emails`), each recorded
+ * in `emailDeliveries` with what Resend answered:
  *
  * - when it is made, a confirmation to the participant in their language
  *   (their lasting record, with how to pay when Sofie has saved a bankgiro
- *   or Swish number) and a notification to every admin account;
+ *   or Swish number), sent by `bookings.start` itself, which answers only
+ *   once it is accepted; then a notification to every admin account;
  * - when Sofie marks it paid, the receipt to the participant.
  *
  * The facts are formatted by `src/emailInputs.ts` and laid out by
@@ -26,8 +28,11 @@ import {
 import type { BookingEmailContext, ReceiptEmailContext } from "../src/emailInputs";
 import { openedReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
+import type { ActionCtx } from "./_generated/server";
 import { defaultEmailDeliveryDeps, deliverEmail, emailSiteUrl } from "./authEmail";
+import type { SentEmail } from "./emailSender";
 import { openWithDeploymentKey } from "./personalData";
 
 /**
@@ -43,51 +48,106 @@ async function bookingUrlFrom(sealed: string) {
   return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
 }
 
+/** The confirmation and notifications of a booking, as `bookings.bookingEmailContext` answers them. */
+async function bookingEmailContext(ctx: ActionCtx, bookingId: Id<"bookings">) {
+  const found = await ctx.runQuery(internal.bookings.bookingEmailContext, { bookingId });
+  if (!found) {
+    return null;
+  }
+  const context: BookingEmailContext = {
+    booking: found.booking,
+    bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
+    course: found.course,
+    payment: found.payment,
+  };
+  return { context, found };
+}
+
+/** The message of whatever a send threw, for the log and the delivery row: never what was sent. */
+export function sendErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
- * Scheduled by `bookings.start`. Sends the participant's confirmation and
- * marks it sent, then notifies each admin. A notification that fails is
- * logged by booking reference and doesn't undo the rest. Does nothing for a
- * booking that was already emailed.
+ * Sends a just-made booking's confirmation to the participant and answers
+ * once the sender has it: logged on a local backend, accepted by Resend on
+ * Vercel (with Resend's id). Throws when it can't be sent (Resend refused
+ * it, the booking's link can't be made, …), so `bookings.start` can undo
+ * the booking instead of leaving one nobody was told about.
  */
-export const sendBookingEmails = internalAction({
+export async function sendConfirmation(ctx: ActionCtx, bookingId: Id<"bookings">) {
+  const loaded = await bookingEmailContext(ctx, bookingId);
+  if (!loaded) {
+    throw new Error("The booking to confirm is gone");
+  }
+  const context = loaded.context;
+  const sent = await deliverEmail({
+    deps: defaultEmailDeliveryDeps(),
+    render: async (envelope) =>
+      await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope)),
+    to: context.booking.participant.email,
+  });
+  return { sent, to: context.booking.participant.email };
+}
+
+/**
+ * Scheduled by `bookings.start` once the confirmation is accepted: notifies
+ * each admin, and records each notification (`emailDeliveries`), refused
+ * ones too. One that fails is logged by booking reference
+ * (`booking.notification_failed`) and doesn't stop the rest. Does nothing
+ * for a booking whose admins were already notified.
+ */
+export const sendAdminNotifications = internalAction({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
-    const found = await ctx.runQuery(internal.bookings.bookingEmailContext, args);
-    if (!found) {
+    const loaded = await bookingEmailContext(ctx, args.bookingId);
+    if (!loaded || loaded.found.notified) {
       return null;
     }
-    const context: BookingEmailContext = {
-      booking: found.booking,
-      bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
-      course: found.course,
-      payment: found.payment,
-    };
+    const context = loaded.context;
     const deps = defaultEmailDeliveryDeps();
-    await deliverEmail({
-      deps,
-      render: async (envelope) =>
-        await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope)),
-      to: context.booking.participant.email,
-    });
-    await ctx.runMutation(internal.bookings.markEmailed, { ...args, email: "confirmation" });
-
     const adminUrl = `${emailSiteUrl()}/admin`;
-    for (const to of found.notifyEmails) {
-      await deliverEmail({
+    for (const to of loaded.found.notifyEmails) {
+      const outcome = await deliverEmail({
         deps,
         render: async (envelope) =>
           await renderBookingNotificationEmail(
             notificationEmailInput({ adminUrl, context }, envelope),
           ),
         to,
-      }).catch(() => {
-        console.error("booking.notification_failed", { reference: context.booking.reference });
+      }).then(
+        (sent) => ({ sent }),
+        (error: unknown) => ({ error: sendErrorMessage(error) }),
+      );
+      if ("error" in outcome) {
+        console.error("booking.notification_failed", {
+          error: outcome.error,
+          reference: context.booking.reference,
+        });
+      }
+      await ctx.runMutation(internal.emailDeliveries.recordSent, {
+        ...deliveryOutcome(outcome),
+        bookingId: args.bookingId,
+        kind: "notification",
+        to,
       });
     }
     return null;
   },
   returns: v.null(),
 });
+
+/** How a send ended, as a delivery row records it. */
+export function deliveryOutcome(outcome: { error: string } | { sent: SentEmail }) {
+  if ("error" in outcome) {
+    return { problem: outcome.error, resendId: null, status: "rejected" as const };
+  }
+  return {
+    problem: null,
+    resendId: outcome.sent.resendId,
+    status: outcome.sent.via === "log" ? ("logged" as const) : ("accepted" as const),
+  };
+}
 
 /**
  * Scheduled by `bookings.markPaid`. Opens the seller's organisation number
@@ -117,11 +177,25 @@ export const sendReceiptEmail = internalAction({
       participant: found.participant,
       receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
     };
-    await deliverEmail({
+    const to = context.participant.email;
+    const outcome = await deliverEmail({
       deps: defaultEmailDeliveryDeps(),
       render: async (envelope) => await renderReceiptEmail(receiptEmailInput(context, envelope)),
-      to: context.participant.email,
+      to,
+    }).then(
+      (sent) => ({ sent }),
+      (error: unknown) => ({ error: sendErrorMessage(error) }),
+    );
+    await ctx.runMutation(internal.emailDeliveries.recordSent, {
+      ...deliveryOutcome(outcome),
+      bookingId: args.bookingId,
+      kind: "receipt",
+      to,
     });
+    if ("error" in outcome) {
+      // Seen failing in the dashboard; the row tells Sofie on the booking's card.
+      throw new Error(`Receipt ${found.receipt.number} wasn't sent: ${outcome.error}`);
+    }
     await ctx.runMutation(internal.bookings.markEmailed, { ...args, email: "receipt" });
     return null;
   },

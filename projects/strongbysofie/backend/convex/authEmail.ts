@@ -7,6 +7,7 @@ import {
   resolveEmailSender,
   type EmailSender,
   type EmailSenderEnv,
+  type SentEmail,
 } from "./emailSender";
 import { env } from "./_generated/server";
 import type { SupportedLocale } from "../src/i18n";
@@ -32,7 +33,7 @@ export type EmailDelivery = {
  * resolved {@link EmailSender}: logged on local backends, and through Resend
  * on Vercel, where only production delivers to `to` (`deliveredMessage`).
  */
-export async function deliverEmail(delivery: EmailDelivery) {
+export async function deliverEmail(delivery: EmailDelivery): Promise<SentEmail> {
   const deps = delivery.deps;
   const identity = resolveEmailIdentity(deps.env);
   const sender =
@@ -41,7 +42,7 @@ export async function deliverEmail(delivery: EmailDelivery) {
     siteUrl: emailSiteUrl(),
     subjectPrefix: identity.subjectPrefix,
   });
-  await sender.send({
+  return await sender.send({
     from: { address: identity.address, name: identity.name },
     html: rendered.html,
     subject: rendered.subject,

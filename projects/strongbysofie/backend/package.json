@@ -25,6 +25,7 @@
     "seed:demo-admin": "CONVEX_AGENT_MODE=anonymous convex run seed:seedDemoAdmin",
     "deploy:vercel": "tsx scripts/deployVercel.ts",
     "configure:vercel": "tsx scripts/configureVercel.ts",
+    "setup:resend-webhook": "tsx scripts/setupResendWebhook.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "oxlint",

@@ -28,9 +28,21 @@ export type EmailMessage = {
   readonly to: string;
 };
 
+/**
+ * What happened to a message the sender took. `log`: a local backend
+ * printed it and sent nothing. `resend`: Resend accepted it, under `id`
+ * (the id its webhooks name the message by; `null` only if Resend's answer
+ * had none).
+ */
+export type SentEmail = {
+  readonly resendId: string | null;
+  readonly via: "log" | "resend";
+};
+
 export type EmailSender = {
   readonly kind: "log" | "resend";
-  send(message: EmailMessage): Promise<void>;
+  /** Resolves once the message is logged, or accepted by Resend; rejects when Resend refuses it. */
+  send(message: EmailMessage): Promise<SentEmail>;
 };
 
 export type EmailSenderEnv = {
@@ -57,6 +69,7 @@ export function createLogEmailSender(
     kind: "log",
     async send(message) {
       log("email.skipped_local_delivery", message);
+      return { resendId: null, via: "log" };
     },
   };
 }
@@ -87,8 +100,18 @@ export function createResendEmailSender(opts: ResendEmailSenderOptions): EmailSe
       if (!response.ok) {
         throw new Error(`Resend rejected the message (${response.status})`);
       }
+      return { resendId: await resendIdFrom(response), via: "resend" };
     },
   };
+}
+
+/** The `id` of Resend's answer to a send (`{ "id": "…" }`), or `null` when it has none. */
+async function resendIdFrom(response: Response) {
+  const body: unknown = await response.json().catch(() => null);
+  if (typeof body === "object" && body !== null && "id" in body && typeof body.id === "string") {
+    return body.id;
+  }
+  return null;
 }
 
 export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
@@ -117,16 +140,24 @@ export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
 export const PREVIEW_TEST_INBOX = "delivered@resend.dev";
 
 /**
+ * Resend's test addresses (`delivered@`, `bounced@`, `complained@`,
+ * `suppressed@resend.dev`, with any `+label`): they reach nobody, and each
+ * makes Resend report what its name says, so a preview can try a bounce.
+ */
+const RESEND_TEST_ADDRESS = /^[a-z]+(\+[^@\s]*)?@resend\.dev$/u;
+
+/**
  * The message as it actually goes out. **Only production delivers to the
  * recipient.** On a preview it goes to {@link PREVIEW_TEST_INBOX} instead,
  * whoever it was for (a participant, an admin, a password reset), and says
- * who that was in its subject and first line, so a tester can tell.
+ * who that was in its subject and first line, so a tester can tell. One
+ * already for a Resend test address (`bounced@resend.dev`, …) keeps it.
  */
 export function deliveredMessage(
   message: EmailMessage,
   vercelEnv: EmailSenderEnv["VERCEL_ENV"],
 ): EmailMessage {
-  if (vercelEnv !== "preview") {
+  if (vercelEnv !== "preview" || RESEND_TEST_ADDRESS.test(message.to)) {
     return message;
   }
   const intended = `To: ${message.to}`;
@@ -172,7 +203,7 @@ export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender
   return {
     kind: "resend",
     async send(message) {
-      await resend.send(deliveredMessage(message, vercelEnv));
+      return await resend.send(deliveredMessage(message, vercelEnv));
     },
   };
 }

@@ -111,7 +111,7 @@ async function book(
   t: TestConvex,
   opts: { courseId: string; name: string; sessionIds: Array<string> },
 ) {
-  return await t.mutation(
+  return await t.action(
     api.bookings.start,
     startArgs(opts.courseId, { participant: participant(opts.name), sessionIds: opts.sessionIds }),
   );
@@ -159,6 +159,17 @@ function emailsSent(log: ReturnType<typeof setup>["log"]) {
   );
 }
 
+/** Every email delivery recorded, oldest first, without its timestamps. */
+async function deliveries(t: TestConvex) {
+  const rows = await t.run(async (ctx) => await ctx.db.query("emailDeliveries").collect());
+  return rows.map((row) => ({
+    kind: row.kind,
+    resendId: row.resendId,
+    status: row.status,
+    to: row.to,
+  }));
+}
+
 async function spotsLeft(t: TestConvex) {
   const [course] = await t.query(api.courses.listPublic, {});
   return Object.fromEntries(
@@ -172,7 +183,7 @@ test("a booking is priced from the course and answered once, without personnumme
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  const confirmation = await t.mutation(
+  const confirmation = await t.action(
     api.bookings.start,
     startArgs(courseId, {
       participant: {
@@ -231,13 +242,13 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
     { ...startArgs(courseId), acceptedTerms: false },
   ];
   // Untyped, as a browser's request is: the point is one the validator refuses.
-  const untypedStart = makeFunctionReference<"mutation">("bookings:start");
+  const untypedStart = makeFunctionReference<"action">("bookings:start");
   for (const args of unticked) {
-    await expect(t.mutation(untypedStart, args)).rejects.toThrow("Expected `true`, got `false`");
+    await expect(t.action(untypedStart, args)).rejects.toThrow("Expected `true`, got `false`");
   }
   expect(await bookingRows(t)).toEqual([]);
 
-  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const booked = await t.action(api.bookings.start, startArgs(courseId));
   const row = await bookingRow(t, booked.reference);
   expect(row.details).toEqual({
     babyAge: "4 månader",
@@ -259,7 +270,7 @@ test("a booking made before the form changed still lists, its note shown as heal
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const booked = await t.action(api.bookings.start, startArgs(courseId));
   const row = await bookingRow(t, booked.reference);
   // The shape production's first rows have: phone, experience, the group chat box and a note,
   // and one full name without its parts.
@@ -322,6 +333,22 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
     confirmationEmailedAt: expect.any(Number),
     createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
     details: startArgs(courseId).details,
+    emails: [
+      {
+        kind: "confirmation",
+        problem: null,
+        status: "logged",
+        statusAt: expect.any(Number),
+        to: "anna.andersson@example.com",
+      },
+      {
+        kind: "notification",
+        problem: null,
+        status: "logged",
+        statusAt: expect.any(Number),
+        to: "sofie@example.com",
+      },
+    ],
     id: rows[0]?._id,
     locale: "sv",
     paidOn: null,
@@ -351,7 +378,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const anna = await t.action(api.bookings.start, startArgs(courseId));
   const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
 
   // 256 bits as base64url; only its hash and a sealed copy are stored.
@@ -424,7 +451,7 @@ test("a booking's page says the invoice comes by email until there is a bankgiro
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const anna = await t.action(api.bookings.start, startArgs(courseId));
   const payment = async () =>
     (await t.query(api.bookings.byToken, { token: anna.accessToken }))?.payment;
 
@@ -455,7 +482,7 @@ test("the confirmation and the receipt email link to the booking's page, and not
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const anna = await t.action(api.bookings.start, startArgs(courseId));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   await admin.mutation(api.bookings.markPaid, {
     bookingId: (await bookingRow(t, anna.reference))._id,
@@ -543,22 +570,23 @@ test("a receipt whose booked days the course no longer has links no calendar", a
   expect(emailsSent(env.log)[0]?.text).not.toContain("/calendar/");
 });
 
-test("an email whose link can't be made isn't sent", async () => {
+test("a notification whose link can't be made isn't sent", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  using _errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  const anna = await t.mutation(api.bookings.start, startArgs(courseId));
+  const anna = await t.action(api.bookings.start, startArgs(courseId));
   const row = await bookingRow(t, anna.reference);
   await t.run(async (ctx) => {
     await ctx.db.patch("bookings", row._id, {
       accessTokenEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
     });
   });
+  using _errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  env.log.mockClear();
 
   await expect(
-    t.action(internal.bookingEmail.sendBookingEmails, { bookingId: row._id }),
+    t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id }),
   ).rejects.toThrow("access token is unreadable");
   expect(emailsSent(env.log)).toEqual([]);
 });
@@ -822,7 +850,7 @@ test("start refuses a bad personnummer and address, with every reason, and store
 
   expect(
     await errorData(
-      t.mutation(
+      t.action(
         api.bookings.start,
         startArgs(courseId, {
           participant: {
@@ -846,7 +874,7 @@ test("start refuses a bad personnummer and address, with every reason, and store
   // Someone born tomorrow, on Stockholm's calendar, isn't booking today.
   expect(
     await errorData(
-      t.mutation(
+      t.action(
         api.bookings.start,
         startArgs(courseId, { participant: { ...base, personalNumber: "20270113-0003" } }),
       ),
@@ -854,14 +882,14 @@ test("start refuses a bad personnummer and address, with every reason, and store
   ).toMatchObject({ problems: ["PERSONAL_NUMBER_INVALID"] });
   expect(
     await errorData(
-      t.mutation(api.bookings.start, startArgs(courseId, { sessionIds: ["tue", "fri"] })),
+      t.action(api.bookings.start, startArgs(courseId, { sessionIds: ["tue", "fri"] })),
     ),
   ).toMatchObject({ problems: ["SESSION_UNKNOWN"] });
-  expect(await errorData(t.mutation(api.bookings.start, startArgs("not-an-id")))).toMatchObject({
+  expect(await errorData(t.action(api.bookings.start, startArgs("not-an-id")))).toMatchObject({
     problems: ["COURSE_NOT_FOUND"],
   });
   await admin.mutation(api.courses.update, { id: courseId, patch: { status: "full" } });
-  expect(await errorData(t.mutation(api.bookings.start, startArgs(courseId)))).toMatchObject({
+  expect(await errorData(t.action(api.bookings.start, startArgs(courseId)))).toMatchObject({
     problems: ["COURSE_NOT_OPEN"],
   });
   expect(await bookingRows(t)).toEqual([]);
@@ -910,7 +938,7 @@ test("marking an email sent for a booking that is gone changes nothing", async (
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const booked = await t.action(api.bookings.start, startArgs(courseId));
   const row = await bookingRow(t, booked.reference);
   await t.run(async (ctx) => {
     await ctx.db.delete("bookings", row._id);
@@ -930,7 +958,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const booked = await t.action(api.bookings.start, startArgs(courseId));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   // The demo admin's address receives nothing, so it is left out.
@@ -971,10 +999,15 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   expect(everything).not.toContain("211 34");
   expect(everything).not.toContain("v1.");
 
-  // Running the step again, as a retry would, sends nothing more.
+  // Each is recorded as logged: a local backend sends nothing.
   const row = await bookingRow(t, booked.reference);
   expect(row.emails.confirmationSentAt).not.toBeNull();
-  await t.action(internal.bookingEmail.sendBookingEmails, { bookingId: row._id });
+  expect(await deliveries(t)).toEqual([
+    { kind: "confirmation", resendId: null, status: "logged", to: "anna.andersson@example.com" },
+    { kind: "notification", resendId: null, status: "logged", to: "sofie@example.com" },
+  ]);
+  // Running the notifications again, as a retry would, sends nothing more.
+  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id });
   expect(emailsSent(env.log)).toHaveLength(2);
 });
 
@@ -992,12 +1025,18 @@ test("a notification that can't be sent is logged by reference and doesn't stop 
   });
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  const booked = await t.mutation(api.bookings.start, startArgs(courseId));
+  const booked = await t.action(api.bookings.start, startArgs(courseId));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   expect(failures.mock.calls).toEqual([
-    ["booking.notification_failed", { reference: booked.reference }],
+    ["booking.notification_failed", { error: "mailbox unavailable", reference: booked.reference }],
   ]);
+  expect(await deliveries(t)).toContainEqual({
+    kind: "notification",
+    resendId: null,
+    status: "rejected",
+    to: "sofie@example.com",
+  });
   expect(emailsSent(env.log).map((email) => email.to)).toEqual([
     "anna.andersson@example.com",
     "sofie@example.com",
@@ -1012,7 +1051,7 @@ test("the confirmation is written in the language the participant booked in", as
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  await t.mutation(api.bookings.start, startArgs(courseId, { locale: "en", sessionIds: ["tue"] }));
+  await t.action(api.bookings.start, startArgs(courseId, { locale: "en", sessionIds: ["tue"] }));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   const [confirmation, notification] = emailsSent(env.log);
@@ -1042,7 +1081,7 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
 
   for (const locale of ["sv", "en"] as const) {
-    const booked = await t.mutation(
+    const booked = await t.action(
       api.bookings.start,
       startArgs(courseId, { locale, sessionIds: ["tue"] }),
     );
