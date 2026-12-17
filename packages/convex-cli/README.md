@@ -102,7 +102,7 @@ HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
    without it).
 1. `GET <deploymentUrl>/api/v1/integrations` (`Authorization: Convex <deploy key>`).
    A deployment has at most one webhook stream.
-2. None: `POST` one (`format: "json"`, `topics: ["console", "verification"]`,
+2. None: `POST` one (`format: "json"`, `topics: ["console"]`; Convex refuses `verification` as a topic and sends that event anyway,
    `url: endpoint`). One with another URL, format or topics, or that Convex
    marked failed: `PATCH` it (which restarts it). Otherwise leave it.
 3. Upsert the secret (Convex makes it, and lists it with the stream) as

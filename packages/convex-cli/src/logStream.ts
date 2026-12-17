@@ -19,11 +19,12 @@ const VERCEL_API = "https://api.vercel.com";
 export const LOG_STREAM_SECRET_VARIABLE = "CONVEX_LOG_STREAM_SECRET";
 
 /**
- * Console lines, and the event that checks a new stream works. Function
- * failures reach Sentry through Convex's own exception integration, and
- * usage or audit events aren't logs.
+ * Console lines only. Function failures reach Sentry through Convex's own
+ * exception integration, and usage or audit events aren't logs. Convex
+ * sends a new stream's `verification` event whatever it subscribes to, and
+ * refuses `verification` as a topic (`InvalidLogTopic`).
  */
-export const LOG_STREAM_TOPICS = ["console", "verification"] as const;
+export const LOG_STREAM_TOPICS = ["console"] as const;
 
 const secret = (name: string) => Config.schema(Schema.Redacted(Schema.NonEmptyString), name);
 
