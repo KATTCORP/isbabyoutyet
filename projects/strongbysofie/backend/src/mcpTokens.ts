@@ -96,7 +96,10 @@ export function mcpTokenState(opts: {
   return "active";
 }
 
-/** The tools the MCP server offers. Courses only: nothing about bookings, customers or settings. */
+/**
+ * The tools the MCP server offers. Courses only (and, to read, the venues a
+ * course can be at): nothing about bookings, customers or settings.
+ */
 export const MCP_TOOLS = [
   "list_courses",
   "get_course",
@@ -105,6 +108,7 @@ export const MCP_TOOLS = [
   "update_course",
   "set_course_status",
   "delete_course",
+  "list_venues",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOLS)[number];

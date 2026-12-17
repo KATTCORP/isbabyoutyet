@@ -13,12 +13,28 @@
 import type { BookingDetails, PaymentMethod } from "./bookings";
 import type { CourseFields } from "./courseRules";
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "./courses";
-import type { PublicCourse } from "./courses";
+import type { CourseVenue, PublicCourse } from "./courses";
 import type { SupportedLocale } from "./i18n";
 import type { Seller } from "./seller";
 
+/**
+ * Where the demo classes are: Malmö Muay Thai, the default, where every
+ * demo course is (as all of Sofie's are), and a park for outdoor classes
+ * in summer, so the course form has a venue to choose between.
+ */
+export const DEMO_VENUES: ReadonlyArray<CourseVenue> = [
+  MALMO_MUAY_THAI,
+  { address: "Pildammsvägen 1", city: "Malmö", name: "Pildammsparken" },
+];
+
+/**
+ * A demo course as an admin would have entered it, with its venue as
+ * written: the seed points it at the `DEMO_VENUES` row of that name.
+ */
+export type DemoCourse = Omit<CourseFields, "venueId"> & { readonly venue: CourseVenue };
+
 /** A public course as an admin would have entered it: no id, no counted `spotsLeft`. */
-function courseFields(course: PublicCourse): CourseFields {
+function courseFields(course: PublicCourse): DemoCourse {
   return {
     kind: course.kind,
     prices: [...course.prices],
@@ -44,7 +60,7 @@ function courseFields(course: PublicCourse): CourseFields {
  * A single class, which is a course of one week with one session day: the
  * kind Sofie runs between Christmas and New Year.
  */
-const SINGLE_CLASS: CourseFields = {
+const SINGLE_CLASS: DemoCourse = {
   kind: "tjejtraning",
   prices: [{ amountSek: 150, sessionsPerWeek: 1 }],
   sessions: [{ endTime: "19:15", id: "tue", note: null, startTime: "18:00", weekday: 2 }],
@@ -62,7 +78,7 @@ const SINGLE_CLASS: CourseFields = {
 };
 
 /** The courses the seed inserts: the placeholders the designs use, and a single class. */
-export const DEMO_COURSES: ReadonlyArray<CourseFields> = [
+export const DEMO_COURSES: ReadonlyArray<DemoCourse> = [
   ...PLACEHOLDER_COURSES.map((course) => courseFields(course)),
   SINGLE_CLASS,
 ];

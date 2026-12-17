@@ -30,11 +30,14 @@ export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const satisfies ReadonlyArray<W
 
 /**
  * What an admin edits: a public course without its id and without the
- * counted `spotsLeft` on its sessions, and any status.
+ * counted `spotsLeft` on its sessions, any status, and the venue it is at
+ * by id (a row of the `venues` table, `convex/venues.ts`) instead of the
+ * venue itself, so editing a venue moves every course at it.
  */
-export type CourseFields = Omit<PublicCourse, "id" | "sessions" | "status"> & {
+export type CourseFields = Omit<PublicCourse, "id" | "sessions" | "status" | "venue"> & {
   readonly sessions: ReadonlyArray<CourseSession>;
   readonly status: CourseStatus;
+  readonly venueId: string;
 };
 
 /** Lowercase words joined by single dashes, e.g. `mammatraning-var-2027`. */
@@ -109,9 +112,12 @@ function hasDuplicates<T>(values: ReadonlyArray<T>) {
 
 /**
  * Every problem with `course`, in a stable order; empty when it can be saved.
- * Slug uniqueness needs the database, so callers add `SLUG_TAKEN` themselves.
+ * Slug uniqueness and the venue need the database, so callers add
+ * `SLUG_TAKEN` and `VENUE_MISSING` (no such venue) themselves.
  */
-export function courseProblems(course: CourseFields): ReadonlyArray<CourseProblem> {
+export function courseProblems(
+  course: Omit<CourseFields, "venueId">,
+): ReadonlyArray<CourseProblem> {
   const problems = new Set<CourseProblem>();
   if (!SLUG_PATTERN.test(course.slug)) {
     problems.add("SLUG_INVALID");
@@ -128,10 +134,6 @@ export function courseProblems(course: CourseFields): ReadonlyArray<CourseProble
   }
   if (course.spotsPerSession !== null && !isPositiveInteger(course.spotsPerSession)) {
     problems.add("SPOTS_INVALID");
-  }
-  const venue = [course.venue.name, course.venue.address, course.venue.city];
-  if (venue.some((part) => part.trim().length === 0)) {
-    problems.add("VENUE_MISSING");
   }
   if (course.sessions.length === 0) {
     problems.add("SESSIONS_EMPTY");

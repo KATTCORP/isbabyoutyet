@@ -29,7 +29,7 @@ export const coursePriceValidator = v.object({
   sessionsPerWeek: v.number(),
 });
 
-/** `CourseVenue`. */
+/** `CourseVenue`: where a course is, as the public site, emails and calendars show it. */
 export const courseVenueValidator = v.object({
   address: v.string(),
   city: v.string(),
@@ -50,7 +50,10 @@ export const courseStatusValidator = v.union(v.literal("draft"), publicCourseSta
 /** `spotsPerSession`: how many participants each session day takes; `null` is no limit. */
 export const spotsPerSessionValidator = v.union(v.number(), v.null());
 
-/** What an admin edits (`CourseFields`): a public course without its id, any status. */
+/**
+ * What an admin edits (`CourseFields`): a public course without its id, any
+ * status, and its venue by id (`venues` table).
+ */
 export const courseFieldsValidator = v.object({
   kind: courseKindValidator,
   prices: v.array(coursePriceValidator),
@@ -61,16 +64,26 @@ export const courseFieldsValidator = v.object({
   status: courseStatusValidator,
   summary: localizedValidator,
   title: localizedValidator,
-  venue: courseVenueValidator,
+  venueId: v.id("venues"),
   weeks: v.number(),
 });
 
 /**
+ * A venue as a course is saved with it: a venue's id, or `null` for the
+ * default venue (`venues.ts`).
+ */
+export const courseVenueChoiceValidator = v.union(v.id("venues"), v.null());
+
+/**
  * Some of a course's fields, as `courses.update`'s `patch` (an omitted key
  * stays as it is), for the code that saves such a patch. The same sparse
- * patch `courses.update` spells out field by field.
+ * patch `courses.update` spells out field by field; `venueId: null` moves
+ * the course to the default venue.
  */
-export const coursePatchValidator = courseFieldsValidator.partial();
+export const coursePatchValidator = courseFieldsValidator
+  .omit("venueId")
+  .extend({ venueId: courseVenueChoiceValidator })
+  .partial();
 
 /** `PublicCourseSession`: a session day with the places left on it (`null` is no limit). */
 const publicCourseSessionValidator = courseSessionValidator.extend({
@@ -78,21 +91,43 @@ const publicCourseSessionValidator = courseSessionValidator.extend({
 });
 
 /** `PublicCourse`, what `courses.listPublic` answers. */
-export const publicCourseValidator = courseFieldsValidator.omit("sessions", "status").extend({
-  id: v.string(),
-  sessions: v.array(publicCourseSessionValidator),
-  status: publicCourseStatusValidator,
-});
+export const publicCourseValidator = courseFieldsValidator
+  .omit("sessions", "status", "venueId")
+  .extend({
+    id: v.string(),
+    sessions: v.array(publicCourseSessionValidator),
+    status: publicCourseStatusValidator,
+    venue: courseVenueValidator,
+  });
 
 /**
  * A `courses` row without its system fields: `courseFieldsValidator`, except
- * that rows saved before courses had a limit have no `spotsPerSession`.
+ * that rows saved before courses had a limit have no `spotsPerSession`, and
+ * rows saved before venues were shared have their own copy of the venue
+ * instead of a `venueId`.
  */
-export const storedCourseFieldsValidator = courseFieldsValidator.omit("spotsPerSession").extend({
-  /**
-   * @todo Rows written before this field existed lack it, and reads treat
-   * that as `null` (no limit). Backfill `null` into those rows, then replace
-   * this with `spotsPerSessionValidator`.
-   */
-  spotsPerSession: v.optional(spotsPerSessionValidator),
-});
+export const storedCourseFieldsValidator = courseFieldsValidator
+  .omit("spotsPerSession", "venueId")
+  .extend({
+    /**
+     * @todo Rows written before this field existed lack it, and reads treat
+     * that as `null` (no limit). Backfill `null` into those rows, then replace
+     * this with `spotsPerSessionValidator`.
+     */
+    spotsPerSession: v.optional(spotsPerSessionValidator),
+    /**
+     * The venue's own copy, as rows saved before venues were shared have it.
+     *
+     * @todo Nothing writes it; `migrations.linkCourseVenues` moves it
+     * into a `venues` row and removes it. Drop it once every deployment has
+     * run that migration.
+     */
+    venue: v.optional(courseVenueValidator),
+    /**
+     * @todo Rows saved before venues were shared lack it until
+     * `migrations.linkCourseVenues` has run (`configure:vercel`, right after
+     * the deploy), and reads take the default venue meanwhile. Make it
+     * required once every deployment has run it.
+     */
+    venueId: v.optional(v.id("venues")),
+  });

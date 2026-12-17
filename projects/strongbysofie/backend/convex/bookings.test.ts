@@ -10,7 +10,7 @@ import { api, internal } from "./_generated/api";
 import type { BookingAdminError } from "./bookings";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { insertDefaultVenue, modules, registerComponents, signedInUser } from "./test.setup";
 
 // From Skatteverket's published test numbers; nobody's.
 const PERSONAL_NUMBER = "189001019802";
@@ -21,19 +21,20 @@ const STREET = "Hemliga gatan 7";
  * when a test lets them) and `console.log` captured, which is where local
  * backends "send" email.
  */
-function setup() {
+async function setup() {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-12T09:30:00.000Z"));
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await insertDefaultVenue(t);
   return makeResource({ log, t }, () => {
     log.mockRestore();
     vi.useRealTimers();
   });
 }
 
-type TestConvex = ReturnType<typeof setup>["t"];
+type TestConvex = Awaited<ReturnType<typeof setup>>["t"];
 type CourseArgs = FunctionArgs<typeof api.courses.create>["course"];
 type StartArgs = FunctionArgs<typeof api.bookings.start>;
 
@@ -61,7 +62,7 @@ function mamma(overrides: Partial<CourseArgs> = {}): CourseArgs {
     status: "open",
     summary: { en: "Six weeks.", sv: "Sex veckor." },
     title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
-    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    venueId: null,
     weeks: 6,
     ...overrides,
   };
@@ -153,7 +154,7 @@ async function receiptCounters(t: TestConvex) {
   return counters.map((counter) => [counter.year, counter.next]);
 }
 
-function emailsSent(log: ReturnType<typeof setup>["log"]) {
+function emailsSent(log: Awaited<ReturnType<typeof setup>>["log"]) {
   return log.mock.calls.flatMap(([message, details]) =>
     message === "email.skipped_local_delivery" ? [details] : [],
   );
@@ -167,7 +168,7 @@ async function spotsLeft(t: TestConvex) {
 }
 
 test("a booking is priced from the course and answered once, without personnummer or address", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -221,7 +222,7 @@ test("a booking is priced from the course and answered once, without personnumme
 });
 
 test("a booking needs both boxes ticked, and stores only what the form asks", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -255,7 +256,7 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
 });
 
 test("a booking made before the form changed still lists, its note shown as health", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -299,7 +300,7 @@ test("a booking made before the form changed still lists, its note shown as heal
 });
 
 test("the personnummer is stored sealed, and only an admin gets it back", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -346,7 +347,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
 });
 
 test("a booking's token opens its own page, live, with nothing sensitive in it", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
@@ -420,7 +421,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
 });
 
 test("a booking's page says the invoice comes by email until there is a bankgiro or Swish to pay to", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -450,7 +451,7 @@ test("a booking's page says the invoice comes by email until there is a bankgiro
 });
 
 test("the confirmation and the receipt email link to the booking's page, and nothing else does", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
@@ -478,7 +479,7 @@ test("the confirmation and the receipt email link to the booking's page, and not
 });
 
 test("the confirmation and the receipt link exactly the days booked to a calendar, and only while the course is on the site", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
@@ -521,7 +522,7 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
 });
 
 test("a receipt whose booked days the course no longer has links no calendar", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
@@ -544,7 +545,7 @@ test("a receipt whose booked days the course no longer has links no calendar", a
 });
 
 test("an email whose link can't be made isn't sent", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -564,7 +565,7 @@ test("an email whose link can't be made isn't sent", async () => {
 });
 
 test("admins list every booking across courses, newest first, without personnummer or address", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
@@ -649,7 +650,7 @@ test("admins list every booking across courses, newest first, without personnumm
 });
 
 test("admins get the personnummer and address of the bookings an export names", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -676,7 +677,7 @@ test("admins get the personnummer and address of the bookings an export names", 
 });
 
 test("a personnummer sealed with another key reads as missing, and the rest still lists", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -709,7 +710,7 @@ test("a personnummer sealed with another key reads as missing, and the rest stil
 });
 
 test("a full day is refused, days are counted apart, and a cancelled booking frees its places", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, {
@@ -772,7 +773,7 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
 });
 
 test("the admin's counts include drafts, with their places all free", async () => {
-  await using env = setup();
+  await using env = await setup();
   const admin = await sofie(env.t);
   const draftId = await admin.mutation(api.courses.create, {
     course: mamma({
@@ -797,7 +798,7 @@ test("the admin's counts include drafts, with their places all free", async () =
 });
 
 test("a course without a limit takes any number, and lowering a limit never shows less than zero", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -814,7 +815,7 @@ test("a course without a limit takes any number, and lowering a limit never show
 });
 
 test("start refuses a bad personnummer and address, with every reason, and stores nothing", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -868,7 +869,7 @@ test("start refuses a bad personnummer and address, with every reason, and store
 });
 
 test("one email address gets three bookings per ten minutes", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -887,7 +888,7 @@ test("one email address gets three bookings per ten minutes", async () => {
 });
 
 test("the whole site takes thirty bookings a minute, then asks people to wait", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -906,7 +907,7 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
 });
 
 test("marking an email sent for a booking that is gone changes nothing", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -923,7 +924,7 @@ test("marking an email sent for a booking that is gone changes nothing", async (
 });
 
 test("a booking sends one confirmation and tells the admins, with no personnummer or address", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await t.mutation(internal.seed.seedDemoAdmin, {});
@@ -979,7 +980,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
 });
 
 test("a notification that can't be sent is logged by reference and doesn't stop the others", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   await signedInUser(t, { email: "kollega@example.com", isAdmin: true });
@@ -1007,7 +1008,7 @@ test("a notification that can't be sent is logged by reference and doesn't stop 
 });
 
 test("the confirmation is written in the language the participant booked in", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -1024,7 +1025,7 @@ test("the confirmation is written in the language the participant booked in", as
 });
 
 test("a single class is confirmed by its date, never as one week of Tuesdays", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, {
@@ -1069,7 +1070,7 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
 });
 
 test("marking paid issues receipts numbered without gaps, once each", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -1193,7 +1194,7 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
 });
 
 test("each receipt is emailed once, with the seller's number readable and no personnummer", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -1239,7 +1240,7 @@ test("each receipt is emailed once, with the seller's number readable and no per
 });
 
 test("a receipt keeps what it said when the course and the seller change afterwards", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -1265,7 +1266,7 @@ test("a receipt keeps what it said when the course and the seller change afterwa
 });
 
 test("no receipt is issued until the seller details are saved", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -1283,7 +1284,7 @@ test("no receipt is issued until the seller details are saved", async () => {
 });
 
 test("a paid booking can't be cancelled, and cancelling twice changes nothing", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
@@ -1332,7 +1333,7 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
 });
 
 test("only admins read bookings, mark them paid or cancel them", async () => {
-  await using env = setup();
+  await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });

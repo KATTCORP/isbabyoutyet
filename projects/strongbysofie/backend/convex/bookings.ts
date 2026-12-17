@@ -57,6 +57,7 @@ import { getLiveCourse, listLiveCourses } from "./courses";
 import { supportedLocaleValidator } from "./i18n";
 import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
 import { getSellerPayment, getStoredSeller } from "./settings";
+import { courseVenue } from "./venues";
 
 /** Bookings one email address may make per {@link EMAIL_WINDOW_MS}, whatever became of them. */
 const MAX_BOOKINGS_PER_EMAIL = 3;
@@ -252,7 +253,7 @@ export const start = mutation({
         slug: course.slug,
         startDate: course.startDate,
         title: course.title,
-        venue: course.venue,
+        venue: await courseVenue(ctx, course),
         weeks: course.weeks,
       },
       participant: { email: accepted.participant.email, name: accepted.participant.name },
@@ -324,7 +325,7 @@ export const byToken = query({
         slug: course.slug,
         startDate: course.startDate,
         title: course.title,
-        venue: course.venue,
+        venue: await courseVenue(ctx, course),
         weeks: course.weeks,
       },
       paidOn: booking.receipt?.payment.paidOn ?? null,
@@ -788,7 +789,7 @@ export const bookingEmailContext = internalQuery({
         sessions: course.sessions,
         startDate: course.startDate,
         title: course.title,
-        venue: course.venue,
+        venue: await courseVenue(ctx, course),
         weeks: course.weeks,
       },
       notifyEmails: await adminNotificationEmails(ctx),

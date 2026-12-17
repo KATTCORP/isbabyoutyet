@@ -7,11 +7,12 @@ import { api } from "./_generated/api";
 import type { McpCall } from "./mcp";
 import type { McpTokenRejection } from "./mcpTokens";
 import schema from "./schema";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { insertDefaultVenue, modules, registerComponents, signedInUser } from "./test.setup";
 
-function setup() {
+async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await insertDefaultVenue(t);
   return t;
 }
 
@@ -36,7 +37,7 @@ async function rejectionOf(call: Promise<unknown>) {
 }
 
 test("a new token is answered once; only its hash and first characters are stored", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 
   const made = await admin.mutation(api.mcpTokens.create, tokenArgs({ name: "  Claude  " }));
@@ -70,7 +71,7 @@ test("a new token is answered once; only its hash and first characters are store
 });
 
 test("a token may last 30, 90 or 365 days, or never expire", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 
   const forever = await admin.mutation(api.mcpTokens.create, tokenArgs({ lifetimeDays: null }));
@@ -81,7 +82,7 @@ test("a token may last 30, 90 or 365 days, or never expire", async () => {
 });
 
 test("a token needs a name of at most 60 characters", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 
   for (const name of ["", "   ", "x".repeat(61)]) {
@@ -93,7 +94,7 @@ test("a token needs a name of at most 60 characters", async () => {
 });
 
 test("an admin may have ten tokens that work; revoking one makes room", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const made = [];
   for (let index = 0; index < 10; index++) {
@@ -115,7 +116,7 @@ test("an admin may have ten tokens that work; revoking one makes room", async ()
 });
 
 test("only admins make, list and revoke tokens, and only their own", async () => {
-  const t = setup();
+  const t = await setup();
   const sofie = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const coAdmin = await signedInUser(t, { email: "co-admin@example.com", isAdmin: true });
   const visitor = await signedInUser(t, { email: "anna@example.com", isAdmin: false });
@@ -142,7 +143,7 @@ test("only admins make, list and revoke tokens, and only their own", async () =>
 });
 
 test("revoking a revoked token keeps when it was revoked", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const made = await admin.mutation(api.mcpTokens.create, tokenArgs({}));
 
@@ -155,7 +156,7 @@ test("revoking a revoked token keeps when it was revoked", async () => {
 });
 
 test("each admin sees their own tokens' calls, with deleted courses unnamed", async () => {
-  const t = setup();
+  const t = await setup();
   const sofie = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const coAdmin = await signedInUser(t, { email: "co-admin@example.com", isAdmin: true });
   const made = await sofie.mutation(api.mcpTokens.create, tokenArgs({}));
@@ -169,7 +170,7 @@ test("each admin sees their own tokens' calls, with deleted courses unnamed", as
       status: "draft",
       summary: { en: "Pads.", sv: "Mittsar." },
       title: { en: "Women's muay thai", sv: "Tjejträning" },
-      venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+      venueId: null,
       weeks: 8,
     },
     tool: "create_course",

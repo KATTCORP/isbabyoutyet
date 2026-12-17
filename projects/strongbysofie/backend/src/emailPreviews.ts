@@ -17,8 +17,8 @@ import {
 import type { EmailEnvelope, RenderedEmail } from "@strongbysofie/email";
 
 import { bookedSessions } from "./calendarLinks";
-import type { CourseFields } from "./courseRules";
 import { DEMO_COURSES, DEMO_SELLER } from "./demoData";
+import type { DemoCourse } from "./demoData";
 import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
 import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
 import { previewVariant } from "./emailPreviewCatalog";
@@ -29,7 +29,7 @@ import { buildReceipt, openedReceipt } from "./receipts";
 /** 12 January 2027, in the morning in Stockholm: when the made-up booking was made. */
 const BOOKED_AT = Date.UTC(2027, 0, 12, 9, 30);
 
-function demoCourse(slug: string): CourseFields {
+function demoCourse(slug: string): DemoCourse {
   const course = DEMO_COURSES.find((candidate) => candidate.slug === slug);
   if (!course) {
     throw new Error(`No demo course ${slug}`);

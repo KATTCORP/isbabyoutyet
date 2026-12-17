@@ -5,7 +5,7 @@ import {
   sellerPaymentValidator,
   storedSellerValidator,
 } from "./bookingValidators";
-import { storedCourseFieldsValidator } from "./courseValidators";
+import { courseVenueValidator, storedCourseFieldsValidator } from "./courseValidators";
 import { supportedLocaleValidator } from "./i18n";
 import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
 
@@ -19,8 +19,9 @@ export default defineSchema({
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 
   // Courses Sofie runs, edited by admins (`courses.ts`). The public site
-  // reads them through `courses.listPublic` / `courses.getPublicBySlug`
-  // (`PublicCourse` in `src/courses.ts`).
+  // reads them through `courses.listPublic` / `courses.getPublicByRef`
+  // (`PublicCourse` in `src/courses.ts`). Each points at its venue
+  // (`venueId`), which the public course carries resolved.
   courses: defineTable(
     storedCourseFieldsValidator.extend({
       // Soft delete: removed courses keep their row (bookings point at
@@ -30,7 +31,8 @@ export default defineSchema({
     }),
   )
     .index("by_slug", ["slug"])
-    .index("by_deletedAt_and_startDate", ["deletedAt", "startDate"]),
+    .index("by_deletedAt_and_startDate", ["deletedAt", "startDate"])
+    .index("by_venueId", ["venueId"]),
 
   // The addresses a course had before its current slug (`courseSlugs.ts`),
   // so old links (`/book/<old>`, calendar links in emails) still find it and
@@ -104,6 +106,16 @@ export default defineSchema({
     seller: storedSellerValidator,
     updatedAt: v.number(),
   }),
+
+  // Where the classes are (`venues.ts`): entered once at `/admin/venues`
+  // ("Platser") and shared by every course at it, so editing one moves them
+  // all. Exactly one is the default, which new courses get.
+  venues: defineTable(
+    courseVenueValidator.extend({
+      isDefault: v.boolean(),
+      updatedAt: v.number(),
+    }),
+  ).index("by_isDefault", ["isDefault"]),
 
   // One row per Better Auth user, created on first sign-up / sign-in
   // (`profileBootstrap.ts`). Better Auth's own tables live in its component.

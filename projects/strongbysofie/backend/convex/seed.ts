@@ -8,7 +8,7 @@
 import { v } from "convex/values";
 import { hashAccessToken, newAccessToken } from "../src/accessToken";
 import { fullName } from "../src/bookings";
-import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
+import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER, DEMO_VENUES } from "../src/demoData";
 import type { DemoBooking } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import { components } from "./_generated/api";
@@ -22,6 +22,7 @@ import { insertCourse } from "./courses";
 import { sealWithDeploymentKey } from "./personalData";
 import { ensureUserProfileForAuthUser } from "./profileBootstrap";
 import { getStoredSeller, saveCheckedSeller } from "./settings";
+import { ensureVenue } from "./venues";
 
 /** Demo data, a known password among it, must never reach production. */
 function refuseOnProduction() {
@@ -31,24 +32,31 @@ function refuseOnProduction() {
 }
 
 /**
- * Fills an empty `courses` table with `DEMO_COURSES` (the placeholder
- * courses and a single class), so a fresh local or preview backend has
- * something to show. Does nothing once any course exists (deleted ones
- * included), so it is safe to run on every deploy.
+ * Adds the `DEMO_VENUES` that are missing (Malmö Muay Thai first, so it is
+ * the default on a fresh backend), then fills an empty `courses` table with
+ * `DEMO_COURSES` (the placeholder courses and a single class), each at its
+ * venue, so a fresh local or preview backend has something to show. Adds no
+ * course once any exists (deleted ones included), so it is safe to run on
+ * every deploy.
  */
 export const seedPlaceholderCourses = internalMutation({
   args: {},
   handler: async (ctx) => {
     refuseOnProduction();
+    for (const venue of DEMO_VENUES) {
+      await ensureVenue(ctx, venue);
+    }
     const existing = await ctx.db.query("courses").first();
     if (existing) {
       return { inserted: 0 };
     }
     for (const course of DEMO_COURSES) {
+      const { venue, ...fields } = course;
       await insertCourse(ctx, {
-        ...course,
+        ...fields,
         prices: [...course.prices],
         sessions: [...course.sessions],
+        venueId: await ensureVenue(ctx, venue),
       });
     }
     return { inserted: DEMO_COURSES.length };

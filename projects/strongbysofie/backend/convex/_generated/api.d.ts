@@ -30,11 +30,13 @@ import type * as i18n from "../i18n.js";
 import type * as mcp from "../mcp.js";
 import type * as mcpTokens from "../mcpTokens.js";
 import type * as mcpValidators from "../mcpValidators.js";
+import type * as migrations from "../migrations.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
+import type * as venues from "../venues.js";
 
 import type {
   ApiFromModules,
@@ -65,11 +67,13 @@ declare const fullApi: ApiFromModules<{
   mcp: typeof mcp;
   mcpTokens: typeof mcpTokens;
   mcpValidators: typeof mcpValidators;
+  migrations: typeof migrations;
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
   seed: typeof seed;
   settings: typeof settings;
+  venues: typeof venues;
 }>;
 
 /**

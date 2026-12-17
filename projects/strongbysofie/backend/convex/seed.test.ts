@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
-import { DEMO_BOOKINGS, DEMO_SELLER } from "../src/demoData";
+import { MALMO_MUAY_THAI } from "../src/courses";
+import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import type { Seller } from "../src/seller";
 import { api, internal } from "./_generated/api";
@@ -144,6 +145,12 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
 
   expect(await t.run(async (ctx) => await ctx.db.query("bookings").collect())).toEqual(before);
   expect(await t.run(async (ctx) => await ctx.db.query("settings").collect())).toHaveLength(1);
+  // Two venues, Malmö Muay Thai the default and every demo course's, so the
+  // course form has one to choose between.
+  expect(await admin.query(api.venues.list, {})).toMatchObject([
+    { ...MALMO_MUAY_THAI, courses: DEMO_COURSES.length, isDefault: true },
+    { courses: 0, isDefault: false, name: "Pildammsparken" },
+  ]);
   expect(await admin.query(api.settings.getSeller, {})).toEqual({ seller: DEMO_SELLER });
 
   const unpaid = before.find((row) => row.status === "booked");

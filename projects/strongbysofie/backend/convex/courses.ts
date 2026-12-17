@@ -17,12 +17,14 @@ import {
   coursePriceValidator,
   courseSessionValidator,
   courseStatusValidator,
+  courseVenueChoiceValidator,
   courseVenueValidator,
   localizedValidator,
   publicCourseValidator,
   spotsPerSessionValidator,
 } from "./courseValidators";
 import schema from "./schema";
+import { chosenVenueId, courseVenue, courseVenueId } from "./venues";
 
 /**
  * More than Sofie will ever run at once; lists stop here instead of reading
@@ -73,7 +75,7 @@ async function toPublicCourse(
     status,
     summary: course.summary,
     title: course.title,
-    venue: course.venue,
+    venue: await courseVenue(ctx, course),
     weeks: course.weeks,
   };
 }
@@ -117,14 +119,32 @@ export async function getLiveCourse(ctx: Pick<QueryCtx, "db">, id: string) {
   return course && course.deletedAt === null ? course : null;
 }
 
-/** A course as admins see it: the row, always with `spotsPerSession` (`null` is no limit). */
+/**
+ * A course as admins see it: the row, always with `spotsPerSession` (`null`
+ * is no limit), with `venueId` (the default venue's for a row saved before
+ * venues were shared; `null` only while there is no venue at all) and the
+ * venue itself as it is now.
+ */
 const adminCourseValidator = schema
   .doc("courses")
-  .omit("spotsPerSession")
-  .extend({ spotsPerSession: spotsPerSessionValidator });
+  .omit("spotsPerSession", "venue", "venueId")
+  .extend({
+    spotsPerSession: spotsPerSessionValidator,
+    venue: courseVenueValidator,
+    venueId: v.union(v.id("venues"), v.null()),
+  });
 
-function toAdminCourse(course: Doc<"courses">): Infer<typeof adminCourseValidator> {
-  return { ...course, spotsPerSession: spotsPerSession(course) };
+async function toAdminCourse(
+  ctx: Pick<QueryCtx, "db">,
+  course: Doc<"courses">,
+): Promise<Infer<typeof adminCourseValidator>> {
+  const { venue: _legacyVenue, venueId: _venueId, ...row } = course;
+  return {
+    ...row,
+    spotsPerSession: spotsPerSession(course),
+    venue: await courseVenue(ctx, course),
+    venueId: await courseVenueId(ctx, course),
+  };
 }
 
 /** Admins: every live course, drafts included. `null` for anyone else. */
@@ -135,7 +155,7 @@ export const listAll = query({
       return null;
     }
     const courses = await listLiveCourses(ctx);
-    return courses.map((course) => toAdminCourse(course));
+    return await Promise.all(courses.map((course) => toAdminCourse(ctx, course)));
   },
   returns: v.union(v.array(adminCourseValidator), v.null()),
 });
@@ -152,21 +172,33 @@ export const get = query({
       return null;
     }
     const course = await getLiveCourse(ctx, args.id);
-    return course ? toAdminCourse(course) : null;
+    return course ? await toAdminCourse(ctx, course) : null;
   },
   returns: v.union(adminCourseValidator, v.null()),
 });
 
 /**
- * Every reason `fields` can't be saved: the rules in `courseRules.ts` and,
- * for a published course, a slug that is no other course's
- * (`courseSlugs.ts`; a draft's slug holds nothing). Empty when it can.
+ * A course about to be saved: its venue already resolved (`chosenVenueId`),
+ * `null` when the venue it names doesn't exist or there is none at all.
+ */
+type SavedFields = Omit<CourseFields, "venueId"> & { venueId: Id<"venues"> | null };
+
+/** `VENUE_MISSING` when a course would be saved without a venue. */
+function venueMissing(fields: Pick<SavedFields, "venueId">): Array<CourseProblem> {
+  return fields.venueId === null ? ["VENUE_MISSING"] : [];
+}
+
+/**
+ * Every reason `fields` can't be saved: the rules in `courseRules.ts`, a
+ * venue that doesn't exist and, for a published course, a slug that is no
+ * other course's (`courseSlugs.ts`; a draft's slug holds nothing). Empty
+ * when it can.
  */
 async function saveProblems(
   ctx: Pick<QueryCtx, "db">,
-  opts: { except: Id<"courses"> | null; fields: CourseFields },
+  opts: { except: Id<"courses"> | null; fields: SavedFields },
 ) {
-  const problems = [...courseProblems(opts.fields)];
+  const problems = [...courseProblems(opts.fields), ...venueMissing(opts.fields)];
   const reserved = opts.fields.status !== "draft";
   if (reserved && (await slugTaken(ctx, { courseId: opts.except, slug: opts.fields.slug }))) {
     problems.push("SLUG_TAKEN");
@@ -174,7 +206,7 @@ async function saveProblems(
   return problems;
 }
 
-function rejectCourse(problems: Array<CourseProblem>) {
+function rejectCourse(problems: Array<CourseProblem>): never {
   const rejection: CourseRejection = { code: "COURSE_REJECTED", problems };
   throw new ConvexError(rejection);
 }
@@ -182,7 +214,7 @@ function rejectCourse(problems: Array<CourseProblem>) {
 /** Throws a {@link CourseRejection} unless `fields` can be saved. */
 async function assertSavable(
   ctx: Pick<MutationCtx, "db">,
-  opts: { except: Id<"courses"> | null; fields: CourseFields },
+  opts: { except: Id<"courses"> | null; fields: SavedFields },
 ) {
   const problems = await saveProblems(ctx, opts);
   if (problems.length > 0) {
@@ -201,10 +233,13 @@ function today() {
   return stockholmDate(Date.now());
 }
 
-/** What `courses.create` takes: every field, and `slug: null` to have one made. */
+/**
+ * What `courses.create` takes: every field, `slug: null` to have one made,
+ * and `venueId: null` for the default venue.
+ */
 export const newCourseValidator = courseFieldsValidator
-  .omit("slug")
-  .extend({ slug: v.union(v.string(), v.null()) });
+  .omit("slug", "venueId")
+  .extend({ slug: v.union(v.string(), v.null()), venueId: courseVenueChoiceValidator });
 
 export type NewCourse = Infer<typeof newCourseValidator>;
 
@@ -216,12 +251,20 @@ export type NewCourse = Infer<typeof newCourseValidator>;
  */
 export async function newCourseProblems(ctx: Pick<QueryCtx, "db">, course: NewCourse) {
   const past = pastCourseProblems({ course, today: today() });
+  const venueId = await chosenVenueId(ctx, course.venueId);
   if (course.slug === null) {
-    return [...past, ...courseProblems({ ...course, slug: courseSlug(course) })];
+    return [
+      ...past,
+      ...courseProblems({ ...course, slug: courseSlug(course) }),
+      ...venueMissing({ venueId }),
+    ];
   }
   return [
     ...past,
-    ...(await saveProblems(ctx, { except: null, fields: { ...course, slug: course.slug } })),
+    ...(await saveProblems(ctx, {
+      except: null,
+      fields: { ...course, slug: course.slug, venueId },
+    })),
   ];
 }
 
@@ -235,8 +278,12 @@ export async function createCourse(ctx: MutationCtx, course: NewCourse) {
   if (problems.length > 0) {
     rejectCourse(problems);
   }
+  const venueId = await chosenVenueId(ctx, course.venueId);
+  if (venueId === null) {
+    return rejectCourse(["VENUE_MISSING"]);
+  }
   const slug = await slugForSave(ctx, { before: null, named: course.slug, next: course });
-  return await insertCourse(ctx, { ...course, slug });
+  return await insertCourse(ctx, { ...course, slug, venueId });
 }
 
 /**
@@ -245,6 +292,8 @@ export async function createCourse(ctx: MutationCtx, course: NewCourse) {
  * if another course holds that one (`courseSlugs.ts`). A string is used as
  * it is, if it is valid and, for a published course, free.
  * A course that is already over must be `closed` (`PAST_COURSE_NOT_CLOSED`).
+ * `venueId: null` puts it at the default venue; a venue that doesn't exist,
+ * or none at all, is `VENUE_MISSING`.
  */
 export const create = mutation({
   args: { course: newCourseValidator },
@@ -269,10 +318,21 @@ export type CoursePatch = Infer<typeof coursePatchValidator>;
 /** The patch's keys that say when a course meets or whether it is over. */
 const TIMING_KEYS = ["sessions", "startDate", "status", "weeks"] as const;
 
-/** The course `patch` makes of `course`. */
-function patchedFields(opts: { course: Doc<"courses">; patch: CoursePatch }): CourseFields {
+/**
+ * The course `patch` makes of `course`. A patch without `venueId` keeps
+ * the course's venue (the default for a row saved before venues were
+ * shared); `venueId: null` moves it to the default.
+ */
+async function patchedFields(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { course: Doc<"courses">; patch: CoursePatch },
+): Promise<SavedFields> {
   const current = opts.course;
   const patch = opts.patch;
+  const venueId =
+    patch.venueId === undefined
+      ? await courseVenueId(ctx, current)
+      : await chosenVenueId(ctx, patch.venueId);
   return {
     kind: patch.kind ?? current.kind,
     prices: patch.prices ?? current.prices,
@@ -285,7 +345,7 @@ function patchedFields(opts: { course: Doc<"courses">; patch: CoursePatch }): Co
     status: patch.status ?? current.status,
     summary: patch.summary ?? current.summary,
     title: patch.title ?? current.title,
-    venue: patch.venue ?? current.venue,
+    venueId,
     weeks: patch.weeks ?? current.weeks,
   };
 }
@@ -302,14 +362,14 @@ export async function coursePatchProblems(
   ctx: Pick<QueryCtx, "db">,
   opts: { course: Doc<"courses">; patch: CoursePatch },
 ) {
-  const next = patchedFields(opts);
+  const next = await patchedFields(ctx, opts);
   const timing = TIMING_KEYS.some((key) => opts.patch[key] !== undefined);
   const named = opts.patch.slug !== undefined;
   return [
     ...(timing ? pastCourseProblems({ course: next, today: today() }) : []),
     ...(named
       ? await saveProblems(ctx, { except: opts.course._id, fields: next })
-      : courseProblems(next)),
+      : [...courseProblems(next), ...venueMissing(next)]),
   ];
 }
 
@@ -326,13 +386,23 @@ export async function patchCourse(
   if (problems.length > 0) {
     rejectCourse(problems);
   }
-  const next = patchedFields(opts);
+  const next = await patchedFields(ctx, opts);
+  if (next.venueId === null) {
+    return rejectCourse(["VENUE_MISSING"]);
+  }
   const slug = await slugForSave(ctx, {
     before: opts.course,
     named: opts.patch.slug ?? null,
     next,
   });
-  await ctx.db.patch("courses", opts.course._id, { ...opts.patch, slug, updatedAt: Date.now() });
+  await ctx.db.patch("courses", opts.course._id, {
+    ...opts.patch,
+    slug,
+    updatedAt: Date.now(),
+    // A row saved before venues were shared drops its own copy of the venue.
+    venue: undefined,
+    venueId: next.venueId,
+  });
   await recordSlugChange(ctx, { after: { slug, status: next.status }, before: opts.course });
 }
 
@@ -346,6 +416,7 @@ export async function removeCourse(ctx: MutationCtx, id: Id<"courses">) {
  * Admins: change some of a course's fields; an omitted key stays as it is.
  * The slug follows the Swedish title and start year (`slugForSave`) unless
  * the patch names one; a published course's old slug keeps leading to it.
+ * `venueId` moves it to another venue (`null`: the default).
  */
 export const update = mutation({
   args: {
@@ -360,7 +431,8 @@ export const update = mutation({
       status: v.optional(courseStatusValidator),
       summary: v.optional(localizedValidator),
       title: v.optional(localizedValidator),
-      venue: v.optional(courseVenueValidator),
+      // `null`: the default venue.
+      venueId: v.optional(courseVenueChoiceValidator),
       weeks: v.optional(v.number()),
     }),
   },

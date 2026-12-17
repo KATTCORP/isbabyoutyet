@@ -6,15 +6,16 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { CourseRejection } from "./courses";
 import schema from "./schema";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { insertDefaultVenue, modules, registerComponents, signedInUser } from "./test.setup";
 
 type NewCourse = FunctionArgs<typeof api.courses.create>["course"];
 
 type Admin = Awaited<ReturnType<typeof signedInUser>>;
 
-function setup() {
+async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await insertDefaultVenue(t);
   return t;
 }
 
@@ -30,13 +31,13 @@ function course(overrides: Partial<NewCourse>): NewCourse {
     status: "draft",
     summary: { en: "Pads and babies.", sv: "Mittsar och bebisar." },
     title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
-    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    venueId: null,
     weeks: 6,
     ...overrides,
   };
 }
 
-async function adminOf(t: ReturnType<typeof setup>) {
+async function adminOf(t: Awaited<ReturnType<typeof setup>>) {
   return await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 }
 
@@ -48,12 +49,15 @@ async function slugOf(admin: Admin, id: Id<"courses">) {
 type Resolved = { id: string; slug: string };
 
 /** Which course and current slug the public lookup finds for `ref`. */
-async function resolve(t: ReturnType<typeof setup>, ref: string): Promise<Resolved | null> {
+async function resolve(
+  t: Awaited<ReturnType<typeof setup>>,
+  ref: string,
+): Promise<Resolved | null> {
   const found = await t.query(api.courses.getPublicByRef, { ref });
   return found === null ? null : { id: found.id, slug: found.slug };
 }
 
-async function historyOf(t: ReturnType<typeof setup>, id: Id<"courses">) {
+async function historyOf(t: Awaited<ReturnType<typeof setup>>, id: Id<"courses">) {
   return await t.run(async (ctx) => {
     const rows = await ctx.db
       .query("courseSlugHistory")
@@ -76,7 +80,7 @@ async function rejectionOf(call: Promise<unknown>) {
 }
 
 test("drafts hold no address: two with the same title share one, and each gets its own on publishing", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const first = await admin.mutation(api.courses.create, { course: course({}) });
   const second = await admin.mutation(api.courses.create, { course: course({}) });
@@ -98,7 +102,7 @@ test("drafts hold no address: two with the same title share one, and each gets i
 });
 
 test("a draft's address follows its title and start year on every save", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const id = await admin.mutation(api.courses.create, { course: course({}) });
 
@@ -113,7 +117,7 @@ test("a draft's address follows its title and start year on every save", async (
 });
 
 test("a past round created as closed reserves its address right away", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const past = course({ startDate: "2020-01-14", status: "closed" });
   const first = await admin.mutation(api.courses.create, { course: past });
@@ -124,7 +128,7 @@ test("a past round created as closed reserves its address right away", async () 
 });
 
 test("renaming a published course moves its address; the old one and the id still find it", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const id = await admin.mutation(api.courses.create, { course: course({ status: "open" }) });
 
@@ -152,7 +156,7 @@ test("renaming a published course moves its address; the old one and the id stil
 });
 
 test("an old address stays its course's own: another course is numbered past it", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const renamed = await admin.mutation(api.courses.create, { course: course({ status: "open" }) });
   await admin.mutation(api.courses.update, {
@@ -172,7 +176,7 @@ test("an old address stays its course's own: another course is numbered past it"
 });
 
 test("renaming back takes the old address back out of the history", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const id = await admin.mutation(api.courses.create, { course: course({ status: "open" }) });
   const original = course({}).title;
@@ -186,7 +190,7 @@ test("renaming back takes the old address back out of the history", async () => 
 });
 
 test("a published course back to draft keeps its address its own, and takes it again when published", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const id = await admin.mutation(api.courses.create, { course: course({ status: "open" }) });
 
@@ -203,7 +207,7 @@ test("a published course back to draft keeps its address its own, and takes it a
 });
 
 test("a deleted course releases its address and its old ones", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const gone = await admin.mutation(api.courses.create, { course: course({ status: "open" }) });
   await admin.mutation(api.courses.update, {
@@ -225,7 +229,7 @@ test("a deleted course releases its address and its old ones", async () => {
 });
 
 test("a named address is used as it is, held once published, and the one before it is kept", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await adminOf(t);
   const held = await admin.mutation(api.courses.create, {
     course: course({ slug: "vardagspass", status: "open" }),

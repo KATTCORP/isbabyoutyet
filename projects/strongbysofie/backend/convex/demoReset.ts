@@ -21,6 +21,8 @@ const EMPTIED_BY_RESET = {
   // The demo seller details; the bookings seed saves them again.
   settings: true,
   userProfiles: false,
+  // The demo venues; the courses seed adds them again.
+  venues: true,
 } as const satisfies Record<TableNames, boolean>;
 
 function tablesToEmpty() {

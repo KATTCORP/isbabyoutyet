@@ -8,23 +8,30 @@ import type { Id } from "./_generated/dataModel";
 import type { McpCall, McpToolResult } from "./mcp";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import {
+  TEST_VENUE,
+  insertDefaultVenue,
+  modules,
+  registerComponents,
+  signedInUser,
+} from "./test.setup";
 
 /** 16 December 2026, 11:00 in Stockholm. */
 const NOW = new Date("2026-12-16T10:00:00.000Z");
 
 /** A backend on 16 December 2026, with fake timers so tests can move the clock. */
-function setup() {
+async function setup() {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await insertDefaultVenue(t);
   return makeResource({ t }, () => {
     vi.useRealTimers();
   });
 }
 
-type TestConvex = ReturnType<typeof setup>["t"];
+type TestConvex = Awaited<ReturnType<typeof setup>>["t"];
 type NewCourse = Extract<McpCall, { tool: "create_course" }>["course"];
 type CallAnswer = FunctionReturnType<typeof api.mcp.callTool>;
 type TokenArgs = FunctionArgs<typeof api.mcpTokens.create>;
@@ -54,7 +61,7 @@ function course(overrides: Partial<NewCourse>): NewCourse {
     status: "draft",
     summary: { en: "Pads and kicks.", sv: "Mittsar och sparkar." },
     title: { en: "Women's muay thai, autumn", sv: "Tjejträning höst" },
-    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    venueId: null,
     weeks: 8,
     ...overrides,
   };
@@ -126,7 +133,7 @@ async function auditLog(t: TestConvex) {
 const LIST: McpCall = { tool: "list_courses", when: "all" };
 
 test("a request without a token's shape, or with a token nobody has, is refused without saying why", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
 
@@ -144,7 +151,7 @@ test("a request without a token's shape, or with a token nobody has, is refused 
 });
 
 test("a revoked token stops working at once", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token, tokenId } = await adminWithToken(t);
   expect(await callTool(t, { call: LIST, token })).toMatchObject({ status: "done" });
@@ -156,7 +163,7 @@ test("a revoked token stops working at once", async () => {
 });
 
 test("a token stops working when it expires", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
 
@@ -167,7 +174,7 @@ test("a token stops working when it expires", async () => {
 });
 
 test("an admin who loses admin rights loses every token's access at once", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const setAdmin = async (isAdmin: boolean) => {
@@ -186,7 +193,7 @@ test("an admin who loses admin rights loses every token's access at once", async
 });
 
 test("each token may make 120 calls a minute; the next waits for the window to end", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const other = await adminWithToken(t, "co-admin@example.com");
@@ -212,7 +219,7 @@ test("each token may make 120 calls a minute; the next waits for the window to e
 });
 
 test("a request sets the token's last use; only tool calls are logged", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token } = await adminWithToken(t);
   expect((await admin.query(api.mcpTokens.list, {}))?.[0]?.lastUsedAt).toBeNull();
@@ -225,7 +232,7 @@ test("a request sets the token's last use; only tool calls are logged", async ()
 });
 
 test("list_courses answers every live course, drafts included, with its places, and no one's details", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token } = await adminWithToken(t);
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
@@ -276,7 +283,7 @@ test("list_courses answers every live course, drafts included, with its places, 
 });
 
 test("list_courses tells past rounds from those still to come", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const past = await created(t, { course: pastRound({}), token });
@@ -296,7 +303,7 @@ test("list_courses tells past rounds from those still to come", async () => {
 });
 
 test("get_course answers one live course, and not found for anything else", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token } = await adminWithToken(t);
   const made = await created(t, { course: course({}), token });
@@ -314,7 +321,7 @@ test("get_course answers one live course, and not found for anything else", asyn
 });
 
 test("create_course adds the course with a slug made from its title and year", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token } = await adminWithToken(t);
 
@@ -336,7 +343,7 @@ test("create_course adds the course with a slug made from its title and year", a
 });
 
 test("create_course refuses a course that breaks the admin form's rules, with its problem codes", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token } = await adminWithToken(t);
 
@@ -359,7 +366,7 @@ test("create_course refuses a course that breaks the admin form's rules, with it
 });
 
 test("a past round can be recorded as closed, but not as open, full or a draft", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
 
@@ -377,7 +384,7 @@ test("a past round can be recorded as closed, but not as open, full or a draft",
 });
 
 test("a recorded past round is never shown to the public as bookable and takes no booking", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const record = await created(t, { course: pastRound({}), token });
@@ -407,7 +414,7 @@ test("a recorded past round is never shown to the public as bookable and takes n
 });
 
 test("create_courses imports several past rounds of the same name, numbering their slugs", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
 
@@ -446,7 +453,7 @@ test("create_courses imports several past rounds of the same name, numbering the
 });
 
 test("create_courses is all or nothing: one bad course creates none, and each gets its result", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token } = await adminWithToken(t);
 
@@ -477,7 +484,7 @@ test("create_courses is all or nothing: one bad course creates none, and each ge
 });
 
 test("create_courses takes one to fifty courses", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const tooMany = Array.from({ length: 51 }, () => course({}));
@@ -525,7 +532,7 @@ async function bookedCourse(t: TestConvex, token: string) {
 }
 
 test("update_course changes only what the patch names, through the course rules", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const made = await created(t, { course: course({}), token });
@@ -554,7 +561,7 @@ test("update_course changes only what the patch names, through the course rules"
 });
 
 test("update_course won't drop a session day someone has booked", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const made = await bookedCourse(t, token);
@@ -586,7 +593,7 @@ test("update_course won't drop a session day someone has booked", async () => {
 });
 
 test("set_course_status opens, fills and closes a course, but never reopens one that is over", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const made = await created(t, { course: course({}), token });
@@ -617,7 +624,7 @@ test("set_course_status opens, fills and closes a course, but never reopens one 
 });
 
 test("delete_course removes a course nobody has booked, or one that is closed", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   const empty = await created(t, { course: course({}), token });
@@ -643,7 +650,7 @@ test("delete_course removes a course nobody has booked, or one that is closed", 
 });
 
 test("every tool call is logged with its token, tool, courses and outcome, never the token", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { admin, token, tokenId } = await adminWithToken(t);
   const made = await created(t, { course: course({}), token });
@@ -706,7 +713,7 @@ test("every tool call is logged with its token, tool, courses and outcome, never
 });
 
 test("the audit log keeps 90 days", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
   await run(t, { call: LIST, token });
@@ -719,7 +726,7 @@ test("the audit log keeps 90 days", async () => {
 });
 
 test("a long backlog of old calls is pruned in batches", async () => {
-  await using backend = setup();
+  await using backend = await setup();
   const t = backend.t;
   const { tokenId } = await adminWithToken(t);
   await t.run(async (ctx) => {
@@ -743,4 +750,78 @@ test("a long backlog of old calls is pruned in batches", async () => {
   expect(await t.mutation(internal.mcp.pruneAuditLog, {})).toEqual({ deleted: 500 });
   await t.finishAllScheduledFunctions(() => vi.runAllTimers());
   expect(await auditLog(t)).toEqual([]);
+});
+
+test("list_venues answers every venue, the default first, with how many courses are at each", async () => {
+  await using backend = await setup();
+  const t = backend.t;
+  const { admin, token } = await adminWithToken(t);
+  const park = await admin.mutation(api.venues.create, {
+    venue: { address: "Pildammsvägen 1", city: "Malmö", name: "Pildammsparken" },
+  });
+  await created(t, { course: course({}), token });
+
+  expect(await value(t, { call: { tool: "list_venues" }, token })).toEqual({
+    venues: [
+      expect.objectContaining({ ...TEST_VENUE, courses: 1, isDefault: true }),
+      expect.objectContaining({ _id: park, courses: 0, isDefault: false, name: "Pildammsparken" }),
+    ],
+  });
+  expect((await auditLog(t)).at(-1)).toMatchObject({ outcome: "ok", tool: "list_venues" });
+});
+
+test("create_course puts a course without a venueId at the default venue, or at the one it names", async () => {
+  await using backend = await setup();
+  const t = backend.t;
+  const { admin, token } = await adminWithToken(t);
+  const park = await admin.mutation(api.venues.create, {
+    venue: { address: "Pildammsvägen 1", city: "Malmö", name: "Pildammsparken" },
+  });
+
+  const atDefault = await created(t, { course: course({}), token });
+  const atPark = await created(t, { course: course({ venueId: park }), token });
+
+  expect(atDefault.venue).toEqual(TEST_VENUE);
+  expect(atPark).toMatchObject({
+    venue: { address: "Pildammsvägen 1", city: "Malmö", name: "Pildammsparken" },
+    venueId: park,
+  });
+});
+
+test("a venueId that is no venue's is refused with VENUE_MISSING, on create and update", async () => {
+  await using backend = await setup();
+  const t = backend.t;
+  const { token } = await adminWithToken(t);
+  const made = await created(t, { course: course({}), token });
+
+  expect(
+    await run(t, { call: { course: course({ venueId: "nope" }), tool: "create_course" }, token }),
+  ).toEqual({ error: { code: "COURSE_REJECTED", problems: ["VENUE_MISSING"] }, ok: false });
+  expect(
+    await run(t, {
+      call: { id: made.id, patch: { venueId: "nope" }, tool: "update_course" },
+      token,
+    }),
+  ).toEqual({ error: { code: "COURSE_REJECTED", problems: ["VENUE_MISSING"] }, ok: false });
+});
+
+test("update_course moves a course to another venue, and venueId null back to the default", async () => {
+  await using backend = await setup();
+  const t = backend.t;
+  const { admin, token } = await adminWithToken(t);
+  const park = await admin.mutation(api.venues.create, {
+    venue: { address: "Pildammsvägen 1", city: "Malmö", name: "Pildammsparken" },
+  });
+  const made = await created(t, { course: course({}), token });
+
+  const moved = await value(t, {
+    call: { id: made.id, patch: { venueId: park }, tool: "update_course" },
+    token,
+  });
+  expect(moved).toMatchObject({ course: { venue: { name: "Pildammsparken" }, venueId: park } });
+  const back = await value(t, {
+    call: { id: made.id, patch: { venueId: null }, tool: "update_course" },
+    token,
+  });
+  expect(back).toMatchObject({ course: { venue: TEST_VENUE } });
 });

@@ -2,6 +2,7 @@
 import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { createAuth } from "./auth";
+import type { CourseVenue } from "../src/courses";
 import type schema from "./schema";
 
 /**
@@ -99,4 +100,18 @@ export async function signedInUser(
     });
   }
   return t.withIdentity({ subject: signedUp.user.id });
+}
+
+/** The venue tests put courses at: Malmö Muay Thai. */
+export const TEST_VENUE = {
+  address: "Barkgatan 9",
+  city: "Malmö",
+  name: "Malmö Muay Thai",
+} as const satisfies CourseVenue;
+
+/** Adds {@link TEST_VENUE} as the default venue, which `venueId: null` means. */
+export async function insertDefaultVenue(t: TestConvexOf<typeof schema>) {
+  return await t.run(
+    async (ctx) => await ctx.db.insert("venues", { ...TEST_VENUE, isDefault: true, updatedAt: 1 }),
+  );
 }

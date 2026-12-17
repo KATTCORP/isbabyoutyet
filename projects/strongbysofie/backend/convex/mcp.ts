@@ -10,8 +10,9 @@
  * or expired, and belongs to an account that is still an admin. Each token
  * may make `MCP_RATE_LIMIT` calls a minute.
  *
- * The tools are about courses only, and go through the same code as the
- * admin's course form (`courses.ts`, `courseRules.ts`). Nothing here reads
+ * The tools are about courses only (and, read-only, the venues a course
+ * can be at), and go through the same code as the admin's course form
+ * (`courses.ts`, `courseRules.ts`). Nothing here reads
  * or answers a participant's details. Every tool call is logged in
  * `mcpAuditLog`, without the token.
  */
@@ -32,6 +33,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { CoursePatch, NewCourse } from "./courses";
 import {
   coursePatchProblems,
   createCourse,
@@ -58,6 +60,7 @@ import {
   spotsPerSessionValidator,
 } from "./courseValidators";
 import { mcpToolNameValidator } from "./mcpValidators";
+import { adminVenueValidator, adminVenues, courseVenue, courseVenueId } from "./venues";
 
 /** Why an MCP write was refused: a `CourseProblem`, or a removed day that has bookings. */
 export const MCP_COURSE_PROBLEMS = [...COURSE_PROBLEMS, "SESSION_HAS_BOOKINGS"] as const;
@@ -85,14 +88,22 @@ const mcpCourseValidator = v.object({
   summary: localizedValidator,
   title: localizedValidator,
   updatedAt: v.number(),
+  // Where it is, as the site shows it, and which venue (`list_venues`).
   venue: courseVenueValidator,
+  venueId: v.union(v.id("venues"), v.null()),
   weeks: v.number(),
 });
 
 export type McpCourse = Infer<typeof mcpCourseValidator>;
 
-/** A new course from an agent: every field but the slug, which is always made. */
-const mcpNewCourseValidator = courseFieldsValidator.omit("slug");
+/**
+ * A new course from an agent: every field but the slug, which is always
+ * made. `venueId` is an id from `list_venues`, or `null` for the default
+ * venue; an id of no venue is refused with `VENUE_MISSING`.
+ */
+const mcpNewCourseValidator = courseFieldsValidator
+  .omit("slug", "venueId")
+  .extend({ venueId: v.union(v.string(), v.null()) });
 
 /** Some of a course's fields from an agent; an omitted key stays as it is. */
 const mcpCoursePatchValidator = mcpNewCourseValidator.partial();
@@ -103,6 +114,7 @@ const listWhenValidator = v.union(v.literal("all"), v.literal("past"), v.literal
 /** One tool call, its arguments already in the shape the web app's schemas make. */
 const mcpCallValidator = v.union(
   v.object({ tool: v.literal("list_courses"), when: listWhenValidator }),
+  v.object({ tool: v.literal("list_venues") }),
   v.object({ id: v.string(), tool: v.literal("get_course") }),
   v.object({ course: mcpNewCourseValidator, tool: v.literal("create_course") }),
   v.object({ courses: v.array(mcpNewCourseValidator), tool: v.literal("create_courses") }),
@@ -135,6 +147,7 @@ const mcpToolResultValidator = v.union(
     ok: v.literal(true),
     value: v.union(
       v.object({ courses: v.array(mcpCourseValidator) }),
+      v.object({ venues: v.array(adminVenueValidator) }),
       v.object({ course: mcpCourseValidator }),
       v.object({ created: v.number(), results: v.array(batchItemValidator) }),
       v.object({ deleted: v.id("courses") }),
@@ -226,7 +239,8 @@ async function toMcpCourse(ctx: Pick<QueryCtx, "db">, course: Doc<"courses">): P
     summary: course.summary,
     title: course.title,
     updatedAt: course.updatedAt,
-    venue: course.venue,
+    venue: await courseVenue(ctx, course),
+    venueId: await courseVenueId(ctx, course),
     weeks: course.weeks,
   };
 }
@@ -293,15 +307,46 @@ async function getCourse(ctx: MutationCtx, id: string): Promise<ToolOutcome> {
   return succeeded({ courseIds: [course._id], value: { course: await toMcpCourse(ctx, course) } });
 }
 
+/**
+ * The venue an agent's `venueId` names, as `courses.ts` takes it: `null`
+ * for the default, `"unknown"` for text that is no venue's id.
+ */
+function venueChoice(ctx: Pick<QueryCtx, "db">, venueId: string | null) {
+  return venueId === null ? null : (ctx.db.normalizeId("venues", venueId) ?? "unknown");
+}
+
+/** An agent's new course as `createCourse` takes it, or the venue it names isn't one. */
+function newCourseFrom(
+  ctx: Pick<QueryCtx, "db">,
+  course: Infer<typeof mcpNewCourseValidator>,
+): NewCourse | "unknown_venue" {
+  const venueId = venueChoice(ctx, course.venueId);
+  return venueId === "unknown" ? "unknown_venue" : { ...course, slug: null, venueId };
+}
+
+/** Every reason an agent's new course can't be created. */
+async function newMcpCourseProblems(
+  ctx: Pick<QueryCtx, "db">,
+  course: Infer<typeof mcpNewCourseValidator>,
+): Promise<Array<McpCourseProblem>> {
+  const next = newCourseFrom(ctx, course);
+  if (next === "unknown_venue") {
+    const others = await newCourseProblems(ctx, { ...course, slug: null, venueId: null });
+    return [...new Set([...others, "VENUE_MISSING" as const])];
+  }
+  return await newCourseProblems(ctx, next);
+}
+
 async function createOne(
   ctx: MutationCtx,
   course: Infer<typeof mcpNewCourseValidator>,
 ): Promise<ToolOutcome> {
-  const problems = await newCourseProblems(ctx, { ...course, slug: null });
-  if (problems.length > 0) {
+  const problems = await newMcpCourseProblems(ctx, course);
+  const next = newCourseFrom(ctx, course);
+  if (problems.length > 0 || next === "unknown_venue") {
     return courseRejected({ courseId: null, problems });
   }
-  const id = await createCourse(ctx, { ...course, slug: null });
+  const id = await createCourse(ctx, next);
   return succeeded({ courseIds: [id], value: { course: await createdCourse(ctx, id) } });
 }
 
@@ -331,9 +376,7 @@ async function createMany(
       result: { error: { code: "BATCH_SIZE_INVALID", max: MAX_MCP_BATCH }, ok: false },
     };
   }
-  const checked = await Promise.all(
-    courses.map((course) => newCourseProblems(ctx, { ...course, slug: null })),
-  );
+  const checked = await Promise.all(courses.map((course) => newMcpCourseProblems(ctx, course)));
   if (checked.some((problems) => problems.length > 0)) {
     const results = checked.map((problems, index) =>
       problems.length > 0
@@ -351,7 +394,11 @@ async function createMany(
   // One after the other, so each published course's slug sees the ones
   // before it (`-2`, `-3`, …). Drafts share theirs until published.
   for (const course of courses) {
-    ids.push(await createCourse(ctx, { ...course, slug: null }));
+    const next = newCourseFrom(ctx, course);
+    if (next === "unknown_venue") {
+      throw new Error("A checked course names no venue");
+    }
+    ids.push(await createCourse(ctx, next));
   }
   const results = await Promise.all(
     ids.map(async (id, index) => ({
@@ -385,14 +432,23 @@ async function updateCourse(
     return NOT_FOUND;
   }
   const dropped = await droppedBookedSessions(ctx, { course, sessions: opts.patch.sessions });
+  const venueId =
+    opts.patch.venueId === undefined ? undefined : venueChoice(ctx, opts.patch.venueId);
+  const patch: CoursePatch = {
+    ...opts.patch,
+    venueId: venueId === "unknown" ? undefined : venueId,
+  };
   const problems: Array<McpCourseProblem> = [
-    ...(await coursePatchProblems(ctx, { course, patch: opts.patch })),
-    ...(dropped.length > 0 ? (["SESSION_HAS_BOOKINGS"] as const) : []),
+    ...new Set([
+      ...(await coursePatchProblems(ctx, { course, patch })),
+      ...(venueId === "unknown" ? (["VENUE_MISSING"] as const) : []),
+      ...(dropped.length > 0 ? (["SESSION_HAS_BOOKINGS"] as const) : []),
+    ]),
   ];
   if (problems.length > 0) {
     return courseRejected({ courseId: course._id, problems });
   }
-  await patchCourse(ctx, { course, patch: opts.patch });
+  await patchCourse(ctx, { course, patch });
   return getCourse(ctx, course._id);
 }
 
@@ -423,6 +479,9 @@ async function runTool(ctx: MutationCtx, call: McpCall): Promise<ToolOutcome> {
   switch (call.tool) {
     case "list_courses": {
       return await listCourses(ctx, call.when);
+    }
+    case "list_venues": {
+      return succeeded({ courseIds: [], value: { venues: await adminVenues(ctx) } });
     }
     case "get_course": {
       return await getCourse(ctx, call.id);

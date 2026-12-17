@@ -35,7 +35,8 @@ const previewEnv = {
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set`, the demo data reset, the course seed
+ * A Convex CLI that accepts `env set`, the venues migration (answering that
+ * it added the default venue and linked one course), the demo data reset, the course seed
  * (answering that `inserted` courses went in), the bookings seed (answering
  * that `bookings` went in, with the demo seller when any did) and the demo
  * admin seed (answering whether it `created` the account), and dies on
@@ -52,6 +53,9 @@ function fakeConvex(
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set") {
       return Effect.succeed("");
+    }
+    if (command === "run migrations:linkCourseVenues") {
+      return Effect.succeed(JSON.stringify({ createdDefault: true, linked: 1 }));
     }
     if (command === "run demoReset:resetDemoData") {
       return Effect.succeed(JSON.stringify({ deleted: 4 }));
@@ -86,28 +90,35 @@ function configureWith(services: {
 }
 
 describe("configureVercel", () => {
-  it.effect("production: sets the runtime env through stdin only, and never seeds", () =>
-    Effect.gen(function* () {
-      const convex = fakeConvex();
+  it.effect(
+    "production: sets the runtime env through stdin only, runs the migrations, and never seeds",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex();
 
-      yield* configureWith({ convex, env: productionEnv });
+        yield* configureWith({ convex, env: productionEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
-      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
-        ...SECRETS,
-        EMAIL_FROM: "hello@example.com",
-        SITE_URL: "https://strongbysofie.se",
-        VERCEL_ENV: "production",
-      });
-      const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
-      for (const value of Object.values(SECRETS)) {
-        expect(argv).not.toContain(value);
-      }
-    }),
+        expect(convex.calls.map((call) => call.args)).toStrictEqual([
+          ["env", "set", "--force"],
+          ["run", "migrations:linkCourseVenues", "{}"],
+        ]);
+        const logLines = yield* TestConsole.logLines;
+        expect(logLines).toContain("Venues: added the default venue, linked 1 courses");
+        expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
+          ...SECRETS,
+          EMAIL_FROM: "hello@example.com",
+          SITE_URL: "https://strongbysofie.se",
+          VERCEL_ENV: "production",
+        });
+        const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
+        for (const value of Object.values(SECRETS)) {
+          expect(argv).not.toContain(value);
+        }
+      }),
   );
 
   it.effect(
-    "preview: sets the env, empties the demo data, then seeds courses, bookings with a seller, and the demo admin",
+    "preview: sets the env, migrates, empties the demo data, then seeds courses, bookings with a seller, and the demo admin",
     () =>
       Effect.gen(function* () {
         const convex = fakeConvex();
@@ -116,6 +127,7 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["run", "migrations:linkCourseVenues", "{}", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],

@@ -7,11 +7,19 @@ import type { FunctionArgs } from "convex/server";
 import { api, internal } from "./_generated/api";
 import type { CourseRejection } from "./courses";
 import schema from "./schema";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import {
+  TEST_VENUE,
+  insertDefaultVenue,
+  modules,
+  registerComponents,
+  signedInUser,
+} from "./test.setup";
 
-function setup() {
+/** A backend with Malmö Muay Thai as its default venue, as every deployment has once migrated. */
+async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await insertDefaultVenue(t);
   return t;
 }
 
@@ -29,7 +37,7 @@ function fields(overrides: Partial<CourseArgs>): CourseArgs {
     status: "open",
     summary: { en: "Pads and kicks.", sv: "Mittsar och sparkar." },
     title: { en: "Women's muay thai", sv: "Tjejträning" },
-    venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+    venueId: null,
     weeks: 8,
     ...overrides,
   };
@@ -37,12 +45,14 @@ function fields(overrides: Partial<CourseArgs>): CourseArgs {
 
 /** `course` as the public site gets it when nobody has booked: every place still free. */
 function unbooked(course: CourseArgs): Omit<PublicCourse, "id" | "status"> {
+  const { venueId: _defaultVenue, ...rest } = course;
   return {
-    ...course,
+    ...rest,
     sessions: course.sessions.map((session) => ({
       ...session,
       spotsLeft: course.spotsPerSession,
     })),
+    venue: TEST_VENUE,
   };
 }
 
@@ -60,7 +70,7 @@ async function rejectionOf(call: Promise<unknown>) {
 }
 
 test("the public list shows open, full and closed courses by start date, never drafts or deleted ones", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const later = await admin.mutation(api.courses.create, {
     course: fields({ slug: "later", startDate: "2027-10-01", status: "full" }),
@@ -86,7 +96,7 @@ test("the public list shows open, full and closed courses by start date, never d
 });
 
 test("anyone reads one public course by slug or id, but never a draft or a deleted one", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const removed = await admin.mutation(api.courses.create, { course: fields({ slug: "reused" }) });
   await admin.mutation(api.courses.remove, { id: removed });
@@ -108,7 +118,7 @@ test("anyone reads one public course by slug or id, but never a draft or a delet
 });
 
 test("admins list every live course, drafts included", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   await admin.mutation(api.courses.create, { course: fields({ slug: "draft", status: "draft" }) });
 
@@ -118,7 +128,7 @@ test("admins list every live course, drafts included", async () => {
 });
 
 test("anonymous callers and non-admins get nothing from admin reads", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const id = await admin.mutation(api.courses.create, { course: fields({}) });
   const participant = await signedInUser(t, { email: "deltagare@example.com", isAdmin: false });
@@ -131,7 +141,7 @@ test("anonymous callers and non-admins get nothing from admin reads", async () =
 });
 
 test("anonymous callers and non-admins can't change courses", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const id = await admin.mutation(api.courses.create, { course: fields({}) });
   const participant = await signedInUser(t, { email: "deltagare@example.com", isAdmin: false });
@@ -150,7 +160,7 @@ test("anonymous callers and non-admins can't change courses", async () => {
 });
 
 test("an admin updates only the fields in the patch", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const id = await admin.mutation(api.courses.create, { course: fields({}) });
 
@@ -163,11 +173,13 @@ test("an admin updates only the fields in the patch", async () => {
   expect(await admin.query(api.courses.get, { id })).toMatchObject({
     ...fields({ slug: "fullt-2027", status: "full", title: { en: "Full", sv: "Fullt" } }),
     deletedAt: null,
+    venue: TEST_VENUE,
+    venueId: expect.any(String),
   });
 });
 
 test("a removed course is gone for admins too, and can't be changed", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const id = await admin.mutation(api.courses.create, { course: fields({}) });
 
@@ -185,7 +197,7 @@ test("a removed course is gone for admins too, and can't be changed", async () =
 });
 
 test("a new course without an address gets one from its title and start year, numbered when taken", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const course: FunctionArgs<typeof api.courses.create>["course"] = {
     ...fields({
@@ -225,7 +237,7 @@ test("a new course without an address gets one from its title and start year, nu
 });
 
 test("slugs are unique among live courses", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const first = await admin.mutation(api.courses.create, { course: fields({ slug: "taken" }) });
   const second = await admin.mutation(api.courses.create, { course: fields({ slug: "free" }) });
@@ -244,7 +256,7 @@ test("slugs are unique among live courses", async () => {
 });
 
 test("courses need sessions with HH:MM times and at least one price", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 
   expect(
@@ -270,7 +282,7 @@ test("courses need sessions with HH:MM times and at least one price", async () =
 });
 
 test("a course's places per session day are a positive whole number, or no limit", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 
   for (const spotsPerSession of [0, -1, 2.5]) {
@@ -298,11 +310,17 @@ test("a course's places per session day are a positive whole number, or no limit
 });
 
 test("a course saved before courses had a limit reads as having none", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
-  const { spotsPerSession: _never, ...before } = fields({});
+  const { spotsPerSession: _never, venueId: _venue, ...before } = fields({});
   const id = await t.run(
-    async (ctx) => await ctx.db.insert("courses", { ...before, deletedAt: null, updatedAt: 1 }),
+    async (ctx) =>
+      await ctx.db.insert("courses", {
+        ...before,
+        deletedAt: null,
+        updatedAt: 1,
+        venue: TEST_VENUE,
+      }),
   );
 
   expect(await t.query(api.courses.listPublic, {})).toEqual([
@@ -319,7 +337,7 @@ test("a course saved before courses had a limit reads as having none", async () 
 });
 
 test("the placeholder seed fills an empty table once", async () => {
-  const t = setup();
+  const t = await setup();
 
   expect(await t.mutation(internal.seed.seedPlaceholderCourses, {})).toEqual({
     inserted: DEMO_COURSES.length,
@@ -333,7 +351,7 @@ test("the placeholder seed fills an empty table once", async () => {
 });
 
 test("the seed leaves a table alone once Sofie has entered courses, even deleted ones", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const id = await admin.mutation(api.courses.create, { course: fields({}) });
   await admin.mutation(api.courses.remove, { id });
@@ -343,7 +361,7 @@ test("the seed leaves a table alone once Sofie has entered courses, even deleted
 });
 
 test("a course that is already over can be added as closed, a record of a past round, but not as open", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const past = fields({ slug: "tjejtraning-host-2020", startDate: "2020-09-02" });
 
@@ -366,7 +384,7 @@ test("a course that is already over can be added as closed, a record of a past r
 });
 
 test("moving an open course's dates into the past is refused", async () => {
-  const t = setup();
+  const t = await setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const id = await admin.mutation(api.courses.create, { course: fields({}) });
 
