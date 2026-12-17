@@ -28,6 +28,12 @@ export type ConvexTestHarness = {
   queryClient: AppQueryClient;
   /** Re-run every live query, as the server would after a write made through `client`. */
   refresh: () => Promise<void>;
+  /**
+   * Resolves once no query is in flight and every answer has reached its
+   * watchers. Wrap it in `act` with what starts the fetch, so the render
+   * it causes is committed when `act` returns: no polling, no time budget.
+   */
+  settled: () => Promise<void>;
   t: ConvexTestRoot;
   /** Switch the active caller on the shared in-memory backend. */
   withIdentity: (identity: Partial<UserIdentity> | null) => Promise<ConvexTestHarness>;
@@ -46,9 +52,23 @@ export async function createConvexTestHarness(opts: { identity: Partial<UserIden
   await registerComponents(t);
   let activeClient: ConvexTestCaller = opts.identity ? t.withIdentity(opts.identity) : t;
 
+  const queriesInFlight = new Set<Promise<Value>>();
+
   function runQuery<TArgs>(query: ConvexQueryRef, args: TArgs) {
     // SAFETY: convex-test caller methods are generic over FunctionReference.
-    return (activeClient.query as ConvexCallerQuery)(query, args);
+    const result = (activeClient.query as ConvexCallerQuery)(query, args);
+    queriesInFlight.add(result);
+    const done = () => queriesInFlight.delete(result);
+    void result.then(done, done);
+    return result;
+  }
+
+  async function settled() {
+    do {
+      await Promise.allSettled(queriesInFlight);
+      // Let each answer reach its watchers before checking for queries they started.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } while (queriesInFlight.size > 0);
   }
 
   function runMutation<TArgs>(mutation: ConvexMutationRef, args: TArgs) {
@@ -97,6 +117,7 @@ export async function createConvexTestHarness(opts: { identity: Partial<UserIden
     convexClient,
     queryClient,
     refresh: backend.refresh,
+    settled,
     get t() {
       return t;
     },

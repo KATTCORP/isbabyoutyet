@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { QueryClientProvider, load, prefetch, swr } from "@raf-query/react";
 import {
   createMemoryHistory,
@@ -1300,26 +1300,27 @@ test("a live encouragement during the next-page fetch neither duplicates nor dro
   });
   expect(feed.queryByText("Older message 1")).toBeNull();
 
-  io.intersect();
-  await harness.convexClient.mutation(api.encouragements.create, {
-    authorName: "Auntie",
-    babyId: baby.babyId,
-    locale: null,
-    message: "Live while paging",
-    timezone: null,
-    userAgent: null,
-    visitorId: "visitor-live",
+  await settle(harness, async () => {
+    io.intersect();
+    await harness.convexClient.mutation(api.encouragements.create, {
+      authorName: "Auntie",
+      babyId: baby.babyId,
+      locale: null,
+      message: "Live while paging",
+      timezone: null,
+      userAgent: null,
+      visitorId: "visitor-live",
+    });
   });
 
-  await vi.waitFor(() => {
-    expect(feed.getByText("Live while paging")).toBeTruthy();
-    expect(feed.getByText("Older message 1")).toBeTruthy();
-    expect(feed.queryByTestId("timeline-load-more")).toBeNull();
-  });
-  for (const message of [...seededMessages, "Live while paging"]) {
-    expect(feed.getAllByText(message)).toHaveLength(1);
-  }
-  expect(feed.container.querySelectorAll(".group")).toHaveLength(seededMessages.length + 1);
+  expect(feed.getByText("Live while paging")).toBeTruthy();
+  expect(feed.getByText("Older message 1")).toBeTruthy();
+  expect(feed.queryByTestId("timeline-load-more")).toBeNull();
+  // One pass over the rows: a text query per message would rescan the whole feed each time.
+  const rows = Array.from(feed.container.querySelectorAll(".group"), (row) =>
+    row.textContent.match(/Older message \d+|Live while paging/)?.at(0),
+  );
+  expect(rows.toSorted()).toEqual([...seededMessages, "Live while paging"].toSorted());
 });
 
 // --- Linked items (`?item=`) ---
@@ -1400,10 +1401,22 @@ function linkedRow(view: ReturnType<typeof render>) {
  * The divider's button, named by how many newer items are hidden and how many it shows.
  *
  * Role queries are slow on a full feed: the first one after each render recomputes every
- * row's style in jsdom, and a `getByRole` miss also lists every role in its error. So poll
- * with `queryByRole` in `vi.waitFor`, and check the divider is gone rather than its button.
+ * row's style in jsdom, and a `getByRole` miss also lists every role in its error. So check
+ * with `queryByRole`, and check the divider is gone rather than its button.
  */
 const SHOW_MORE = /newer, Show \d+ more$/;
+
+/**
+ * Runs `start` (a click, an intersection, a write), then waits for every query
+ * it set off and commits the render they cause. A fetch's time depends on the
+ * machine, so tests await it here instead of polling under a time budget.
+ */
+async function settle(harness: ConvexTestHarness, start: () => Promise<void> | void) {
+  await act(async () => {
+    await start();
+    await harness.settled();
+  });
+}
 
 test("a linked item opens the feed at it, two newer items above it, the rest behind a divider", async () => {
   await using _io = stubIntersectionObserver();
@@ -1469,11 +1482,12 @@ test("a linked item with one more newer than its context offers just that one", 
   });
 
   expect(feedMessages(feed).slice(0, 3)).toEqual(["Message 32", "Message 31", LINKED_MESSAGE]);
-  fireEvent.click(feed.getByRole("button", { name: "1 newer, Show 1 more" }));
-
-  await vi.waitFor(() => {
-    expect(feedMessages(feed)[0]).toBe("Message 33");
+  const showMore = feed.getByRole("button", { name: "1 newer, Show 1 more" });
+  await settle(harness, () => {
+    fireEvent.click(showMore);
   });
+
+  expect(feedMessages(feed)[0]).toBe("Message 33");
   expect(feed.container.querySelector("[data-newer-divider]")).toBeNull();
 });
 
@@ -1489,11 +1503,9 @@ test("the skeleton below a linked item loads older items and never newer ones", 
   });
   expect(io.watching()[0]?.targets).toEqual([feed.getByTestId("timeline-load-more")]);
 
-  io.intersect();
+  await settle(harness, () => io.intersect());
 
-  await vi.waitFor(() => {
-    expect(feed.getByText("Message 1")).toBeTruthy();
-  });
+  expect(feed.getByText("Message 1")).toBeTruthy();
   expect(feed.queryByTestId("timeline-load-more")).toBeNull();
   expect(feed.queryByText("Message 33")).toBeNull();
   expect(feed.getByRole("button", { name: "23 newer, Show 20 more" })).toBeTruthy();
@@ -1508,11 +1520,12 @@ test("Show more adds a page above the context in feed order, on click only", asy
   });
   const linked = linkedRow(feed);
 
-  fireEvent.click(feed.getByRole("button", { name: "23 newer, Show 20 more" }));
-
-  await vi.waitFor(() => {
-    expect(feed.queryByRole("button", { name: "3 newer, Show 3 more" })).not.toBeNull();
+  const showFirstPage = feed.getByRole("button", { name: "23 newer, Show 20 more" });
+  await settle(harness, () => {
+    fireEvent.click(showFirstPage);
   });
+
+  expect(feed.queryByRole("button", { name: "3 newer, Show 3 more" })).not.toBeNull();
   const messages = feedMessages(feed);
   expect(messages.slice(0, 23)).toEqual([
     ...Array.from({ length: 22 }, (_, index) => `Message ${52 - index}`),
@@ -1521,11 +1534,12 @@ test("Show more adds a page above the context in feed order, on click only", asy
   // The same node, still marked: nothing re-mounted the linked item.
   expect(linkedRow(feed)).toBe(linked);
 
-  fireEvent.click(feed.getByRole("button", { name: "3 newer, Show 3 more" }));
-
-  await vi.waitFor(() => {
-    expect(feedMessages(feed)[0]).toBe("Message 55");
+  const showLastPage = feed.getByRole("button", { name: "3 newer, Show 3 more" });
+  await settle(harness, () => {
+    fireEvent.click(showLastPage);
   });
+
+  expect(feedMessages(feed)[0]).toBe("Message 55");
   expect(feed.container.querySelector("[data-newer-divider]")).toBeNull();
 });
 
@@ -1548,30 +1562,27 @@ test("live items above a linked one raise the count until the reader catches up"
     });
   };
 
-  await postLive("Live before catching up");
+  await settle(harness, () => postLive("Live before catching up"));
 
-  await vi.waitFor(() => {
-    expect(feed.queryByRole("button", { name: "24 newer, Show 20 more" })).not.toBeNull();
-  });
+  expect(feed.queryByRole("button", { name: "24 newer, Show 20 more" })).not.toBeNull();
   expect(feed.queryByText("Live before catching up")).toBeNull();
   expect(feedMessages(feed).slice(0, 3)).toEqual(["Message 32", "Message 31", LINKED_MESSAGE]);
 
-  fireEvent.click(feed.getByRole("button", { name: "24 newer, Show 20 more" }));
-  await vi.waitFor(() => {
-    expect(feed.queryByRole("button", { name: "4 newer, Show 4 more" })).not.toBeNull();
+  const showFirstPage = feed.getByRole("button", { name: "24 newer, Show 20 more" });
+  await settle(harness, () => {
+    fireEvent.click(showFirstPage);
   });
-  fireEvent.click(feed.getByRole("button", { name: "4 newer, Show 4 more" }));
-  await vi.waitFor(() => {
-    expect(feedMessages(feed)[0]).toBe("Live before catching up");
+  const showLastPage = feed.getByRole("button", { name: "4 newer, Show 4 more" });
+  await settle(harness, () => {
+    fireEvent.click(showLastPage);
   });
+  expect(feedMessages(feed)[0]).toBe("Live before catching up");
   expect(feed.container.querySelector("[data-newer-divider]")).toBeNull();
 
   // Caught up: the top of the feed is live again, like the latest feed.
-  await postLive("Live after catching up");
+  await settle(harness, () => postLive("Live after catching up"));
 
-  await vi.waitFor(() => {
-    expect(feedMessages(feed)[0]).toBe("Live after catching up");
-  });
+  expect(feedMessages(feed)[0]).toBe("Live after catching up");
   expect(feed.container.querySelector("[data-newer-divider]")).toBeNull();
 });
 
