@@ -1,7 +1,6 @@
 import { load, swr } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import noirCss from "@/components/designs/noir/noir.css?url";
 import { HomeView } from "@/components/home/home-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
@@ -11,7 +10,7 @@ import { useLocale } from "@/lib/use-locale";
 export const Route = createFileRoute("/")({
   component: HomePage,
   head: () => ({
-    links: [{ href: noirCss, rel: "stylesheet" }, ...homeLinks(siteOrigin())],
+    links: [...homeLinks(siteOrigin())],
     meta: [...homeMeta(siteOrigin())],
     scripts: [...homeScripts(siteOrigin())],
   }),

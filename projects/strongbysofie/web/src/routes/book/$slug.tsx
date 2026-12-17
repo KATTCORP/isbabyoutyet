@@ -4,7 +4,6 @@ import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
-import noirCss from "@/components/designs/noir/noir.css?url";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
@@ -34,7 +33,6 @@ export const Route = createFileRoute("/book/$slug")({
     return handles;
   },
   head: () => ({
-    links: [{ href: noirCss, rel: "stylesheet" }],
     meta: [{ title: `${m.book_meta_title()} · ${m.app_name()}` }, ...noIndexMeta()],
   }),
   component: BookingPage,

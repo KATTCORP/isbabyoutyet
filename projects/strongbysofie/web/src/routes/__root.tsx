@@ -7,7 +7,7 @@ import type { ConvexReactClient } from "convex/react";
 import type { AppQueryClient } from "@/lib/query-client";
 import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
-import { NoirLogo } from "@/components/designs/noir/noir-ui";
+import { Logo } from "@/components/site-ui";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
@@ -85,7 +85,7 @@ function NotFoundComponent() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-start justify-center px-5 py-16 sm:px-8">
       <a aria-label={m.not_found_home()} href="/">
-        <NoirLogo className="w-56 sm:w-72" />
+        <Logo className="w-56 sm:w-72" />
       </a>
       <h1 className="mt-12 font-display text-5xl uppercase sm:text-6xl">{m.not_found_title()}</h1>
       <a

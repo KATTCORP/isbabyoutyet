@@ -6,44 +6,105 @@
 @import "@fontsource/mr-dafoe/400.css";
 
 /*
-  Strong by Sofie is the Noir design everywhere: near-black with bone type
-  and a warm blush for the things you press, as on the home page
-  (`components/designs/noir/noir.css` holds that page's own layout). These
-  are the same colours as tokens, so the pages built from shared components
-  (sign-in, admin, "page not found") match it. One palette, so no `.dark`
-  block.
+  Strong by Sofie has one look: near-black with bone type and a warm blush
+  for the things you press, with cream, paper and blush pages between the
+  black ones; wide-tracked capitals for labels, a condensed bold for
+  headings, one handwritten line. Sofie's own photos keep their colours.
+
+  The palette is registered as Tailwind colours (`bg-blush`, `text-ink`,
+  `border-ink`, …) and mapped onto the shadcn tokens below, which every
+  page reads: the home page, the booking pages, sign-in and admin. A light
+  page (`surface-cream`, `surface-paper`, `surface-blush`) re-inks the same
+  tokens for black type, so `text-muted-foreground`, `border-border` and
+  `bg-primary` read right on both.
 */
+@theme {
+  --color-night: #0d0b0a;
+  --color-coal: #171413;
+  --color-bone: #f4ece5;
+  --color-ash: #b9ada5;
+  --color-blush: #ecd2c2;
+  --color-blush-deep: #e2bfac;
+  --color-cream: #f6eee7;
+  --color-paper: #fffaf5;
+  --color-ink: #14110f;
+  --color-ink-soft: #594f49;
+  /* Warmer than black: the shade behind the first screen's logo and header. */
+  --color-espresso: #201311;
+
+  --font-script: "Mr Dafoe", "Bradley Hand", cursive;
+}
+
+/* Tokens shadcn has no slot for, read from the surface like the rest. */
+@theme inline {
+  --color-primary-hover: var(--primary-hover);
+}
+
 :root {
   color-scheme: dark;
   --font-display: "Barlow Condensed", "Oswald", "Arial Narrow", sans-serif;
   --font-sans: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
 
-  --ink: #0d0b0a;
-  --coal: #171413;
-  --bone: #f4ece5;
-  --ash: #b9ada5;
-  --blush: #ecd2c2;
-
-  --background: var(--ink);
-  --foreground: var(--bone);
-  --card: var(--coal);
-  --card-foreground: var(--bone);
-  --popover: var(--coal);
-  --popover-foreground: var(--bone);
-  --primary: var(--blush);
-  --primary-foreground: #14110f;
+  --background: var(--color-night);
+  --foreground: var(--color-bone);
+  --card: var(--color-coal);
+  --card-foreground: var(--color-bone);
+  --popover: var(--color-coal);
+  --popover-foreground: var(--color-bone);
+  --primary: var(--color-blush);
+  --primary-foreground: var(--color-ink);
+  --primary-hover: var(--color-blush-deep);
   --secondary: #26211f;
-  --secondary-foreground: var(--bone);
+  --secondary-foreground: var(--color-bone);
   --muted: #26211f;
-  --muted-foreground: var(--ash);
-  --accent: var(--blush);
-  --accent-foreground: #14110f;
+  --muted-foreground: var(--color-ash);
+  --accent: var(--color-blush);
+  --accent-foreground: var(--color-ink);
   --destructive: oklch(0.66 0.2 25);
   --border: rgb(255 255 255 / 0.16);
   --input: rgb(255 255 255 / 0.24);
-  --ring: var(--blush);
-  /* Noir's buttons and frames are square-cornered. */
+  --ring: var(--color-blush);
+  /* Buttons and frames are square-cornered. */
   --radius: 0.125rem;
+}
+
+/*
+  A light page: ink on cream, with ink for the things you press. Paper is
+  the lighter cream the courses and the booking form sit on; blush is for
+  the row of signs and kind asides.
+*/
+@utility surface-cream {
+  color-scheme: light;
+  --background: var(--color-cream);
+  --foreground: var(--color-ink);
+  --muted-foreground: var(--color-ink-soft);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-cream);
+  --primary-hover: #2c2622;
+  --border: rgb(20 17 15 / 0.16);
+  --input: rgb(20 17 15 / 0.45);
+  --ring: var(--color-ink);
+  --destructive: #a12a1c;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+@utility surface-paper {
+  @apply surface-cream;
+  --background: var(--color-paper);
+}
+
+@utility surface-blush {
+  @apply surface-cream;
+  --background: var(--color-blush);
+  --muted-foreground: #4f423c;
+}
+
+/* Headings: condensed and bold. Pages add `uppercase`. */
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
 }
 
 html,
@@ -74,9 +135,204 @@ body {
   background: var(--background);
 }
 
-/* Headings as on the home page: condensed, bold. Pages add `uppercase`. */
-.font-display {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 0.005em;
+/*
+  The public pages (home, booking, the admin's preview of a course card):
+  what holds for everything on them. Their type size and colours are
+  utilities on the same element (`SITE_PAGE` in `components/site-ui.tsx`).
+*/
+.site-page [id] {
+  scroll-margin-top: 1rem;
+}
+
+.site-page :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+/* A tick box with its words in a label: the whole row shows the focus (`has-focus-visible:`), not the box. */
+.site-page label > input:focus-visible {
+  outline: none;
+}
+
+.site-page ::selection {
+  background: var(--color-blush);
+  color: var(--color-ink);
+}
+
+.site-page p {
+  text-wrap: pretty;
+}
+
+/* ---------- The first screen ---------- */
+
+/*
+  Sofie's clip fills the whole first screen, bright and nearly as shot, with
+  the header laid over its top. Nothing darkens the whole frame: a short warm
+  shade sits only behind the logo and the header (below), and the rest is
+  utilities in `components/home/hero.tsx`.
+*/
+.hero-reel::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-espresso) 72%, transparent) 0,
+    color-mix(in srgb, var(--color-espresso) 55%, transparent) 8rem,
+    color-mix(in srgb, var(--color-espresso) 20%, transparent) 12rem,
+    transparent 16rem
+  );
+  pointer-events: none;
+  content: "";
+}
+
+@media (min-width: 64rem) {
+  /* A band along the top for the nav, and a soft shade behind the logo on the left; the group stays clear. */
+  .hero-reel::after {
+    background:
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--color-espresso) 75%, transparent) 0,
+        color-mix(in srgb, var(--color-espresso) 62%, transparent) 3rem,
+        transparent 7rem
+      ),
+      radial-gradient(
+        ellipse 44rem 30rem at 12rem 12rem,
+        color-mix(in srgb, var(--color-espresso) 60%, transparent) 0,
+        color-mix(in srgb, var(--color-espresso) 45%, transparent) 40%,
+        transparent 100%
+      );
+  }
+}
+
+/* The three ways to train: dark under the words at the bottom of each photo. */
+.way-photo-shade::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-night) 90%, transparent) 10%,
+    color-mix(in srgb, var(--color-night) 35%, transparent) 45%,
+    transparent 75%
+  );
+  content: "";
+}
+
+/*
+  The logo that shrinks into the bar. Where scrolling can drive an animation
+  (Chrome and Edge 115+, Safari 26+; not Firefox yet) and motion is welcome,
+  the header stays at the top of the screen and its copy of the logo starts
+  exactly over the first screen's (which turns invisible but keeps its place
+  and stays the one read out). Scrolling the first screen up shrinks the copy
+  into the bar's left end, its top edge travelling with the page and its
+  bottom edge with the line under it, so the two never overlap; the bar
+  darkens on the way. Every other browser, and reduced motion, gets the
+  page as it is without this: the header scrolls away, one logo throughout.
+
+  The copy's start (--logo-y0, --logo-w0) must match the first screen's
+  logo at each width, and its end (--logo-y1, --logo-w1) centres it in the
+  bar's row. 0.3122 is the logo's height over its width (128 / 410). The
+  scroll it takes is how far its bottom edge travels.
+
+  These rules override the utilities on `.site-header`, `.hero` and their
+  parts (plain CSS comes after Tailwind's layers).
+*/
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .site-page {
+      --logo-x: 1.25rem;
+      --logo-w0: min(24rem, 100vw - 2.5rem);
+      --logo-y0: 3.75rem;
+      --logo-w1: 6.5rem;
+      --logo-row: 2.5rem;
+      --logo-pad: 0.5rem;
+      --logo-y1: calc(var(--logo-pad) + (var(--logo-row) - var(--logo-w1) * 0.3122) / 2);
+      --logo-range: calc(
+        var(--logo-y0) - var(--logo-y1) + (var(--logo-w0) - var(--logo-w1)) * 0.3122
+      );
+    }
+
+    .site-page [id] {
+      scroll-margin-top: 4.75rem;
+    }
+
+    .site-header {
+      position: fixed;
+      animation: header-bar-darken linear both;
+      animation-timeline: scroll();
+      animation-range: calc(var(--logo-range) * 0.4) var(--logo-range);
+    }
+
+    .site-header-logo {
+      position: absolute;
+      left: var(--logo-x);
+      display: block;
+      pointer-events: none;
+      animation: logo-dock linear both;
+      animation-timeline: scroll();
+      animation-range: 0 var(--logo-range);
+    }
+
+    .hero-logo {
+      opacity: 0;
+    }
+
+    @media (min-width: 40rem) {
+      .site-page {
+        --logo-x: 2rem;
+        --logo-w0: 24rem;
+        --logo-y0: 5rem;
+        --logo-row: 2.875rem;
+      }
+    }
+
+    @media (min-width: 64rem) {
+      .site-page {
+        --logo-x: 2.5rem;
+        --logo-w0: 29rem;
+        --logo-y0: clamp(5.5rem, 16svh, 10rem);
+        --logo-w1: 8rem;
+        --logo-pad: 0.75rem;
+      }
+
+      /* The first screen's column starts where the header's does, at a height the copy can match. */
+      .hero {
+        justify-content: flex-start;
+        padding-top: var(--logo-y0);
+        padding-inline: 0;
+      }
+
+      .hero-copy {
+        padding-inline: 2.5rem;
+      }
+
+      /* Room for the logo at the bar's left end. */
+      .site-header-nav {
+        margin-left: calc(var(--logo-w1) + 2rem);
+      }
+    }
+  }
+}
+
+@keyframes logo-dock {
+  from {
+    top: var(--logo-y0);
+    width: var(--logo-w0);
+  }
+
+  to {
+    top: var(--logo-y1);
+    width: var(--logo-w1);
+  }
+}
+
+@keyframes header-bar-darken {
+  from {
+    background-color: transparent;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0);
+  }
+
+  to {
+    background-color: color-mix(in srgb, var(--color-night) 94%, transparent);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.1);
+  }
 }

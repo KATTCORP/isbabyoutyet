@@ -159,7 +159,7 @@ function Choice(props: {
     <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-checked:border-primary has-checked:bg-card">
       <input
         checked={props.checked}
-        className="mt-1 size-5 shrink-0 accent-(--blush)"
+        className="mt-1 size-5 shrink-0 accent-blush"
         name={props.name}
         onChange={props.onChange}
         type="radio"

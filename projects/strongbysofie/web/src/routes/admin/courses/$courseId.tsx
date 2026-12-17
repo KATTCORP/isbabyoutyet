@@ -11,7 +11,6 @@ import { toast } from "sonner";
 import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CourseFormView } from "@/components/admin/course-form";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
-import noirCss from "@/components/designs/noir/noir.css?url";
 import { courseErrorMessage } from "@/lib/course-errors";
 import { courseFormValues } from "@/lib/course-form";
 import { localized } from "@/lib/course-format";
@@ -27,8 +26,6 @@ export const Route = createFileRoute("/admin/courses/$courseId")({
     return handles;
   },
   head: () => ({
-    // The form previews the course's card as the home page draws it.
-    links: [{ href: noirCss, rel: "stylesheet" }],
     meta: [{ title: `${m.admin_edit_course()} · ${m.app_name()}` }],
   }),
   component: EditCoursePage,

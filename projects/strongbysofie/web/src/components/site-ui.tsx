@@ -1,11 +1,61 @@
 import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
-import { FIGURE_PATH } from "@/components/designs/noir/noir-logo-figure";
+import { cn } from "@workspace/ui/lib/utils";
+
+import { FIGURE_PATH } from "@/components/logo-figure";
 import { PhotoImage } from "@/components/photo-image";
 import { googleMapsUrl } from "@/lib/maps";
 import type { Photo } from "@/lib/photos";
 import { m } from "@/paraglide/messages";
+
+/**
+ * The public pages' frame (home, booking, the admin's preview of a course
+ * card): the theme's black and bone, and the reading size. `site-page`
+ * (`styles/app.css`) adds focus rings, selection and anchor offsets.
+ */
+export const SITE_PAGE =
+  "site-page bg-background text-[1.0625rem] leading-[1.6] font-normal text-foreground antialiased";
+
+/** Headings: condensed, bold, capitals; a long word in a narrow column breaks instead of running off. */
+export const HEADING = "font-display leading-none text-balance wrap-break-word uppercase";
+
+/** A section's big heading, with `HEADING`. */
+export const SECTION_HEADING = "text-[clamp(2.25rem,8.5vw,3.25rem)]";
+
+/** Labels, nav and buttons: small capitals set wide. */
+export const CAPS = "text-[0.8125rem] leading-[1.45] font-medium tracking-[0.16em] uppercase";
+
+/**
+ * The button: blush on black, ink on a light page (`bg-primary` follows the
+ * surface). A link styled as one; `group-hover:bg-primary-hover` darkens it
+ * from a card that is the link.
+ */
+export const BUTTON =
+  "inline-flex min-h-[2.875rem] items-center justify-center gap-[0.6rem] bg-primary px-[1.6rem] py-2 text-center text-[0.8125rem] leading-[1.2] font-semibold tracking-[0.16em] text-primary-foreground uppercase transition-colors duration-150 ease-[ease] hover:bg-primary-hover";
+
+/** The quieter button: an outline in the text's colour, blush when pointed at. */
+export const LINE_BUTTON = cn(
+  BUTTON,
+  "border-[1.5px] border-current bg-transparent text-inherit hover:bg-blush hover:text-ink",
+);
+
+/** A link in running text: underlined in deep blush, in the text's colour when pointed at. */
+export const TEXT_LINK =
+  "underline decoration-blush-deep decoration-[1.5px] underline-offset-[5px] hover:decoration-current";
+
+/** A link set apart under something (the calendar, the questions): underlined in the page's rule colour. */
+export const QUIET_LINK =
+  "inline-flex min-h-11 items-center text-[0.9375rem] underline decoration-border decoration-[1.5px] underline-offset-[5px] hover:decoration-current";
+
+/** A part of a page under a heavy ink rule, like a course on the home page. */
+export const SECTION_RULE = "border-t-[3px] border-ink pt-[0.9rem]";
+
+/** Something kind to know, set apart on blush. */
+export const ASIDE = "bg-blush px-4 py-[0.8rem] text-base leading-[1.45]";
+
+/** A second fact on the same line, after a middle dot. */
+export const DOT_BEFORE = "before:mx-[0.45em] before:content-['·']";
 
 /** Ruled off under the word, in wide capitals. The word itself is drawn. */
 const BYLINE = "BY SOFIE";
@@ -31,7 +81,7 @@ const LETTERS = [
 /** Fits the traced figure (816 by 1280) into the O's frame, head against its top edge. */
 const FIGURE_TRANSFORM = "translate(206.5 3.6) scale(0.0739)";
 
-type NoirLogoProps = {
+type LogoProps = {
   /** Sets the width; the mark keeps its proportions. */
   readonly className: string;
 };
@@ -41,7 +91,7 @@ type NoirLogoProps = {
  * fighter standing in for the O, and "by Sofie" ruled off underneath. One
  * colour, taken from the text colour around it.
  */
-export function NoirLogo(props: NoirLogoProps) {
+export function Logo(props: LogoProps) {
   return (
     <svg
       aria-label={m.app_name()}
@@ -70,22 +120,22 @@ export function NoirLogo(props: NoirLogoProps) {
   );
 }
 
-type NoirPhotoProps = {
+type PhotoFrameProps = {
   /** The frame's size and place. */
   readonly className: string;
   /** `false` waits for the scroll. The hero photo passes its `sizes` and loads at once. */
   readonly eager: string | false;
-  /** Where the crop centres, as a Tailwind `object-*` class. */
+  /** Where the crop centres, as a Tailwind `object-*` class (and any filter). */
   readonly imageClassName: string;
   readonly photo: Photo;
 };
 
 /** One of Sofie's photos in a square-cornered frame, in its own colours. */
-export function NoirPhoto(props: NoirPhotoProps) {
+export function PhotoFrame(props: PhotoFrameProps) {
   return (
-    <div className={`noir-photo ${props.className}`}>
+    <div className={cn("overflow-hidden bg-coal", props.className)}>
       <PhotoImage
-        className={props.imageClassName}
+        className={cn("block size-full object-cover", props.imageClassName)}
         eager={props.eager}
         photo={props.photo}
         style={null}
@@ -94,7 +144,7 @@ export function NoirPhoto(props: NoirPhotoProps) {
   );
 }
 
-type NoirIconName = "arrow" | "growth" | "heart" | "people" | "weight";
+type IconName = "arrow" | "growth" | "heart" | "people" | "weight";
 
 /** Thin line drawings on a 24px grid; colour comes from `currentColor`. */
 const iconPaths = {
@@ -125,14 +175,14 @@ const iconPaths = {
       <path d="M3 9.5v5M21 9.5v5" />
     </>
   ),
-} as const satisfies Record<NoirIconName, ReactNode>;
+} as const satisfies Record<IconName, ReactNode>;
 
-type NoirIconProps = {
+type LineIconProps = {
   readonly className: string;
-  readonly name: NoirIconName;
+  readonly name: IconName;
 };
 
-export function NoirIcon(props: NoirIconProps) {
+export function LineIcon(props: LineIconProps) {
   return (
     <svg
       aria-hidden="true"
@@ -158,16 +208,32 @@ type MapsLinkProps = {
 export function MapsLink(props: MapsLinkProps) {
   return (
     <a
-      aria-label={m.design_noir_maps_label({ place: props.venue.name })}
-      className={`noir-link ${props.className}`}
+      aria-label={m.venue_maps_label({ place: props.venue.name })}
+      className={cn(TEXT_LINK, props.className)}
       href={googleMapsUrl(props.venue)}
       rel="noopener"
       target="_blank"
     >
       <span className="block font-medium">{props.venue.name}</span>
       <span className="block">
-        {m.design_noir_address({ address: props.venue.address, city: props.venue.city })}
+        {m.venue_address({ address: props.venue.address, city: props.venue.city })}
       </span>
     </a>
+  );
+}
+
+/** A question folded away: ruled off below, its answer under a plus that becomes a minus. */
+export const FOLD = "group border-b border-border";
+
+export const FOLD_SUMMARY =
+  "flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-[0.9rem] text-[1.125rem] leading-[1.35] font-medium hover:text-muted-foreground [&::-webkit-details-marker]:hidden";
+
+/** The upright stroke lies down when the fold opens. */
+export function FoldSign() {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative size-[0.9rem] shrink-0 before:absolute before:top-1/2 before:left-0 before:h-[1.5px] before:w-full before:bg-current after:absolute after:top-1/2 after:left-0 after:h-[1.5px] after:w-full after:rotate-90 after:bg-current group-open:after:rotate-none"
+    />
   );
 }

@@ -1,10 +1,12 @@
 import type { BookingView } from "@strongbysofie/backend/src/bookings";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
+import { cn } from "@workspace/ui/lib/utils";
 
 import { AddToCalendar } from "@/components/add-to-calendar";
 import { BookingShell } from "@/components/booking/booking-shell";
-import { MapsLink, NoirIcon } from "@/components/designs/noir/noir-ui";
+import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
+import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/components/site-ui";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
   courseStartDate,
@@ -21,14 +23,16 @@ import type { Locale } from "@/paraglide/runtime";
 function BookingNotFound() {
   return (
     <section data-booking-not-found="">
-      <h1 className="noir-head text-[clamp(2.2rem,9vw,3.25rem)]">{m.booking_not_found_title()}</h1>
+      <h1 className={`${HEADING} text-[clamp(2.2rem,9vw,3.25rem)]`}>
+        {m.booking_not_found_title()}
+      </h1>
       <p className="mt-4">{m.booking_not_found_body()}</p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <a className="noir-button" href={`mailto:${CONTACT_EMAIL}`}>
+        <a className={BUTTON} href={`mailto:${CONTACT_EMAIL}`}>
           {m.book_contact_cta()}
-          <NoirIcon className="size-4" name="arrow" />
+          <LineIcon className="size-4" name="arrow" />
         </a>
-        <a className="noir-button noir-button--line" href={INSTAGRAM_URL}>
+        <a className={LINE_BUTTON} href={INSTAGRAM_URL}>
           {m.home_cta_instagram()}
         </a>
       </div>
@@ -87,13 +91,13 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
   const date = dayLabel(payment.dueDate, props.locale);
   return (
     <section aria-labelledby="booking-pay" className="mt-10" data-booking-payment="">
-      <h2 className="noir-head text-[1.75rem]" id="booking-pay">
+      <h2 className={`${HEADING} text-[1.75rem]`} id="booking-pay">
         {m.booking_pay_title()}
       </h2>
       <p className="mt-3">
         {m.booking_pay_body({ amount, date, reference: payment.reference, to: payTo(payment) })}
       </p>
-      <dl className="noir-course noir-course__facts noir-book__receipt mt-5">
+      <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-5")}>
         <dt>{m.booking_pay_amount()}</dt>
         <dd className="font-semibold tabular-nums">{amount}</dd>
         {payment.bankgiro === null ? null : (
@@ -113,7 +117,7 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
         <dt>{m.booking_pay_due()}</dt>
         <dd className="font-semibold">{date}</dd>
       </dl>
-      <p className="noir-book__aside mt-4">{m.booking_pay_receipt()}</p>
+      <p className={cn(ASIDE, "mt-4")}>{m.booking_pay_receipt()}</p>
     </section>
   );
 }
@@ -123,7 +127,7 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
   const booking = props.booking;
   return (
     <>
-      <h2 className="noir-head mt-10 text-[1.75rem]">{m.book_done_next()}</h2>
+      <h2 className={`${HEADING} mt-10 text-[1.75rem]`}>{m.book_done_next()}</h2>
       <ul className="mt-3 grid gap-3">
         <li>{m.book_done_email({ email: booking.participant.email })}</li>
         <li>
@@ -148,12 +152,12 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
       data-booking-page={booking.reference}
       data-booking-status={booking.status}
     >
-      <h1 className="noir-head text-[clamp(2.2rem,9vw,3.25rem)]" id="booking-title">
+      <h1 className={`${HEADING} text-[clamp(2.2rem,9vw,3.25rem)]`} id="booking-title">
         {titles[booking.status]()}
       </h1>
       <p className="mt-4">{intro(booking)}</p>
 
-      <dl className="noir-course noir-course__facts noir-book__receipt mt-8">
+      <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-8")}>
         <dt>{m.booking_status_label()}</dt>
         <dd className="font-semibold">{statusLine(booking, props.locale)}</dd>
         {booking.receiptNumber === null ? null : (
@@ -168,7 +172,7 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
         <dd>
           <span className="block font-semibold">{localized(course.title, props.locale)}</span>
           {isSingleClass(course) ? null : (
-            <span className="noir-ash block">
+            <span className="block text-muted-foreground">
               {m.book_done_starts({
                 date: courseStartDate(course, props.locale),
                 weeks: course.weeks,
@@ -194,12 +198,7 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
         </dd>
       </dl>
       {booking.status === "cancelled" ? null : (
-        <AddToCalendar
-          booked
-          className="noir-calendar mt-2"
-          sessions={booking.sessions}
-          slug={course.slug}
-        />
+        <AddToCalendar booked className="mt-2" sessions={booking.sessions} slug={course.slug} />
       )}
 
       {booking.status === "booked" && booking.payment !== null ? (
@@ -209,12 +208,12 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
         <WhatHappensNext booking={booking} locale={props.locale} />
       ) : null}
       {booking.status === "cancelled" ? null : (
-        <p className="noir-book__aside mt-8">{m.booking_keep_link()}</p>
+        <p className={cn(ASIDE, "mt-8")}>{m.booking_keep_link()}</p>
       )}
 
-      <Link className="noir-button mt-8" to="/">
+      <Link className={cn(BUTTON, "mt-8")} to="/">
         {m.book_done_home()}
-        <NoirIcon className="size-4" name="arrow" />
+        <LineIcon className="size-4" name="arrow" />
       </Link>
     </section>
   );

@@ -1,7 +1,8 @@
 import type { Control } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 
-import { NoirCourse } from "@/components/designs/noir/noir-course-card";
+import { CourseCard } from "@/components/course-card";
+import { SITE_PAGE } from "@/components/site-ui";
 import { previewCourse } from "@/lib/course-form";
 import type { CourseFormValues, CourseInput } from "@/lib/course-form";
 import { m } from "@/paraglide/messages";
@@ -68,12 +69,12 @@ export function CoursePreview(props: {
     weeks,
   });
   return (
-    <div className="noir" data-course-preview="">
-      <div className="noir-light noir-light--paper p-5">
+    <div className={SITE_PAGE} data-course-preview="">
+      <div className="surface-paper p-5">
         {course === null ? (
-          <p className="noir-ash">{m.admin_course_preview_empty()}</p>
+          <p className="text-muted-foreground">{m.admin_course_preview_empty()}</p>
         ) : (
-          <NoirCourse book="preview" course={course} locale={props.locale} />
+          <CourseCard book="preview" course={course} locale={props.locale} />
         )}
       </div>
     </div>

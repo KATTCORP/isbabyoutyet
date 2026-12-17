@@ -145,7 +145,7 @@ function BookingCard(props: {
               rel="noreferrer"
               target="_blank"
             >
-              {m.design_noir_handle({ handle: booking.details.instagramHandle })}
+              {m.instagram_handle_label({ handle: booking.details.instagramHandle })}
             </a>
           )}
         </Fact>

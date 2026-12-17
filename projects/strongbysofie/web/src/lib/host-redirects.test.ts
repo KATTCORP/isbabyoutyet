@@ -25,8 +25,8 @@ it("sends every path on an old host to the same path on the site's own address",
   expect(redirectFor("https://old.example.test/auth/signup")).toBe(
     "https://example.test/auth/signup",
   );
-  expect(redirectFor("https://www.example.test/designs/noir")).toBe(
-    "https://example.test/designs/noir",
+  expect(redirectFor("https://www.example.test/book/mammatraning-var-2027")).toBe(
+    "https://example.test/book/mammatraning-var-2027",
   );
 });
 
