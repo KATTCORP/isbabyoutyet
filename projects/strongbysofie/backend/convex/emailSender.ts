@@ -100,10 +100,7 @@ export function createResendEmailSender(opts: ResendEmailSenderOptions): EmailSe
       });
 
       if (!response.ok) {
-        const reason = await resendErrorReason(response);
-        throw new Error(
-          `Resend rejected the message (${response.status})${reason === null ? "" : `: ${reason}`}`,
-        );
+        throw await resendRefusal(response);
       }
       return { resendId: await resendIdFrom(response), via: "resend" };
     },
@@ -126,18 +123,71 @@ const MAX_REASON_LENGTH = 300;
 const resendErrorBody = z.object({ message: z.string(), name: z.string().optional() });
 
 /**
- * Why Resend refused a message, from its error body, e.g.
- * "validation_error: The strongbysofie.se domain is not verified…". It
- * lands in the Convex logs (and Sentry), so the cause shows without opening
- * Resend. `null` when the body isn't Resend's JSON error.
+ * Anything shaped like an email address in Resend's text, e.g. the account
+ * owner's in "You can only send testing emails to your own email address
+ * (…)": the reason goes to the logs and Sentry, which never get an address.
  */
-async function resendErrorReason(response: Response) {
-  const parsed = resendErrorBody.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) {
-    return null;
+const ADDRESS_IN_TEXT = /[^\s<>()[\]`'",;:]+@[^\s<>()[\]`'",;:]+/gu;
+
+/**
+ * Resend's word for a recipient it won't take: a `validation_error` (400 or
+ * 422) about the `to` field, e.g. 422 "Invalid `to` field. The email address
+ * needs to follow the `email@example.com` or `Name <email@example.com>`
+ * format." Anything else (the domain not verified, 403; a rate limit or
+ * quota, 429; Resend down, 5xx) is ours to fix.
+ */
+function refusesRecipient(opts: { readonly message: string; readonly status: number }) {
+  return (
+    (opts.status === 400 || opts.status === 422) &&
+    /`to`|"to"|'to'|\bto field\b|\brecipients?\b/iu.test(opts.message)
+  );
+}
+
+/**
+ * Resend refused a message. Its message says why, e.g. "Resend rejected the
+ * message (403): validation_error: The strongbysofie.se domain is not
+ * verified." (addresses cut out, so it can be logged and reported), and
+ * `recipientRefused` says whether it was the recipient's address Resend
+ * wouldn't take ({@link refusesRecipient}): a mistyped address, not a
+ * problem with the sending.
+ */
+export class EmailRefusedError extends Error {
+  readonly recipientRefused: boolean;
+  readonly status: number;
+
+  constructor(opts: {
+    readonly reason: { readonly message: string; readonly name: string | null } | null;
+    readonly status: number;
+  }) {
+    const reason =
+      opts.reason === null
+        ? null
+        : `${opts.reason.name === null ? "" : `${opts.reason.name}: `}${opts.reason.message}`
+            .replaceAll(ADDRESS_IN_TEXT, "<address>")
+            .slice(0, MAX_REASON_LENGTH);
+    super(`Resend rejected the message (${opts.status})${reason === null ? "" : `: ${reason}`}`);
+    this.name = "EmailRefusedError";
+    this.recipientRefused =
+      opts.reason !== null &&
+      opts.reason.name === "validation_error" &&
+      refusesRecipient({ message: opts.reason.message, status: opts.status });
+    this.status = opts.status;
   }
-  const { message, name } = parsed.data;
-  return `${name === undefined ? "" : `${name}: `}${message}`.slice(0, MAX_REASON_LENGTH);
+}
+
+/**
+ * The error for a send Resend refused, with its reason from the error body
+ * when it is Resend's JSON error, so the cause shows in the Convex logs and
+ * Sentry without opening Resend.
+ */
+async function resendRefusal(response: Response) {
+  const parsed = resendErrorBody.safeParse(await response.json().catch(() => null));
+  return new EmailRefusedError({
+    reason: parsed.success
+      ? { message: parsed.data.message, name: parsed.data.name ?? null }
+      : null,
+    status: response.status,
+  });
 }
 
 export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {

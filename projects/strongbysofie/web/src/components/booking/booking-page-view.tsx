@@ -14,7 +14,7 @@ import {
   QUIET_LINK,
   SECTION_RULE,
 } from "@/components/site-ui";
-import type { StartBookingArgs } from "@/lib/bookings";
+import type { OnBook } from "@/lib/bookings";
 import { localized } from "@/lib/course-format";
 import { isBookable } from "@/lib/course-spots";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
@@ -85,8 +85,7 @@ function MammaInfo() {
 export function BookingPageView(props: {
   course: PublicCourse;
   locale: Locale;
-  /** Makes the booking and moves on to its page; rejects with what `bookings.start` threw. */
-  onBook: (args: StartBookingArgs) => Promise<void>;
+  onBook: OnBook;
   /** Offer the form's "fill in test data" button: local dev and previews only. */
   testData: boolean;
 }) {

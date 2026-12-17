@@ -1,12 +1,11 @@
 import { convexTest } from "convex-test";
-import { ConvexError } from "convex/values";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
 import { DEMO_SELLER } from "../src/demoData";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { bookedOf, modules, registerComponents, rejectionOf, signedInUser } from "./test.setup";
 
 /**
  * `bookings.start` waits for the confirmation: on Vercel, Resend must accept
@@ -18,7 +17,9 @@ type StartArgs = FunctionArgs<typeof api.bookings.start>;
 
 /**
  * A production backend on 12 January 2027 whose Resend answers `reply` for
- * each send (`fetch` stubbed), with fake timers and the logs captured.
+ * each send (`fetch` stubbed), with fake timers and the logs captured
+ * (`errors`: `console.error`, which convex-test also writes a failed
+ * scheduled function to; `warnings`: `console.warn`).
  */
 function setup(reply: (to: string) => Response) {
   vi.useFakeTimers();
@@ -32,10 +33,12 @@ function setup(reply: (to: string) => Response) {
   });
   vi.stubGlobal("fetch", sends);
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
   const t = convexTest(schema, modules);
   registerComponents(t);
-  return makeResource({ errors, sends, t }, () => {
+  return makeResource({ errors, sends, t, warnings }, () => {
     errors.mockRestore();
+    warnings.mockRestore();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.useRealTimers();
@@ -46,6 +49,19 @@ type TestConvex = ReturnType<typeof setup>["t"];
 
 function accepted(id: string) {
   return Response.json({ id });
+}
+
+/** What Resend answers for an address it won't send to (`422 validation_error` about `to`). */
+function invalidTo() {
+  return Response.json(
+    {
+      message:
+        "Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format.",
+      name: "validation_error",
+      statusCode: 422,
+    },
+    { status: 422 },
+  );
 }
 
 /** What Resend answered on 2026-12-17 while the domain's records weren't verified. */
@@ -104,15 +120,13 @@ async function rows(t: TestConvex) {
   }));
 }
 
-async function rejection(call: Promise<unknown>) {
-  const caught = await call.then(
-    () => null,
-    (error: Error) => error,
-  );
-  if (!(caught instanceof ConvexError)) {
-    throw new TypeError(`expected a ConvexError, got ${String(caught)}`);
+/** Step 1 of `start` alone, as if the action stopped right after it. */
+async function inserted(t: TestConvex, args: StartArgs) {
+  const half = await t.mutation(internal.bookings.insertBooking, args);
+  if (half.outcome !== "booked") {
+    throw new Error(`expected a booking, got ${JSON.stringify(half.rejection)}`);
   }
-  return caught.data;
+  return half;
 }
 
 test("a booking is answered once Resend has accepted its confirmation, and keeps Resend's id", async () => {
@@ -121,7 +135,7 @@ test("a booking is answered once Resend has accepted its confirmation, and keeps
   const { admin, courseId } = await openCourse(t, null);
 
   const before = Date.now();
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
 
   // The confirmation went out before the answer; Sofie's notification is scheduled.
   expect(env.sends).toHaveBeenCalledOnce();
@@ -150,30 +164,104 @@ test("a booking is answered once Resend has accepted its confirmation, and keeps
   expect(env.errors).not.toHaveBeenCalled();
 });
 
-test("a confirmation Resend refuses undoes the booking, frees its place and is logged", async () => {
+test("a confirmation Resend refuses undoes the booking, frees its place, and is reported with Resend's reason", async () => {
   await using env = setup(() => domainNotVerified());
   const t = env.t;
   const { courseId } = await openCourse(t, 1);
 
-  expect(await rejection(t.action(api.bookings.start, startArgs(courseId)))).toEqual({
-    code: "BOOKING_REJECTED",
-    fullSessionIds: [],
-    problems: ["CONFIRMATION_NOT_SENT"],
+  expect(await t.action(api.bookings.start, startArgs(courseId))).toEqual({
+    outcome: "rejected",
+    rejection: {
+      code: "BOOKING_REJECTED",
+      fullSessionIds: [],
+      problems: ["CONFIRMATION_NOT_SENT"],
+    },
   });
 
   expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
   const [course] = await t.query(api.courses.listPublic, {});
   expect(course?.sessions[0]?.spotsLeft).toBe(1);
-  const logged = env.errors.mock.calls.map(([message]) => message);
-  expect(logged).toEqual(["booking.confirmation_failed", "booking.unconfirmed_dropped"]);
-  // The log names the booking by reference and says why, never who it was for.
-  const failure = JSON.stringify(env.errors.mock.calls);
-  expect(failure).toContain("Resend rejected the message (403)");
-  expect(failure).not.toContain("anna@example.com");
-  expect(failure).not.toContain("9802");
-  // No notification was sent for a booking that doesn't exist.
+  expect(env.warnings.mock.calls.map(([message]) => message)).toEqual([
+    "booking.unconfirmed_dropped",
+  ]);
+  // No notification was sent for a booking that doesn't exist; the report fails, for Sentry.
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(env.sends).toHaveBeenCalledOnce();
+  expect(env.errors.mock.calls).toEqual([
+    [
+      "booking.confirmation_failed",
+      {
+        reason:
+          "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.",
+        reference: expect.stringMatching(/^[A-Z0-9]{6}$/),
+      },
+    ],
+    [
+      "Error when running scheduled function bookings:reportUnsentConfirmation",
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /^Confirmation not sent for booking [A-Z0-9]{6}: Resend rejected the message \(403\): validation_error: The strongbysofie\.se domain is not verified\.$/,
+        ),
+      }),
+    ],
+  ]);
+  // Everything logged and reported names the booking by reference and says why, never who it was for.
+  const failure = JSON.stringify([
+    env.errors.mock.calls.map((call) =>
+      call.map((part) => (part instanceof Error ? part.message : part)),
+    ),
+    env.warnings.mock.calls,
+  ]);
+  expect(failure).not.toContain("anna@example.com");
+  expect(failure).not.toContain("9802");
+  expect(failure).not.toContain("/booking/");
+});
+
+test("an address Resend won't send to is the person's to fix: no error, and the booking is undone", async () => {
+  await using env = setup((to) =>
+    to === "anna..andersson@example.com" ? invalidTo() : accepted("re_anna"),
+  );
+  const t = env.t;
+  const { courseId } = await openCourse(t, 1);
+
+  expect(
+    await t.action(api.bookings.start, startArgs(courseId, "anna..andersson@example.com")),
+  ).toEqual({
+    outcome: "rejected",
+    rejection: { code: "BOOKING_REJECTED", fullSessionIds: [], problems: ["EMAIL_UNDELIVERABLE"] },
+  });
+  expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  // Nothing failed, so nothing reaches Sentry: a warning says why, without the address.
+  expect(env.errors).not.toHaveBeenCalled();
+  expect(env.warnings.mock.calls).toEqual([
+    [
+      "booking.confirmation_undeliverable",
+      {
+        reason:
+          "Resend rejected the message (422): validation_error: Invalid `to` field. The email address needs to follow the `<address>` or `Name <<address>>` format.",
+        reference: expect.stringMatching(/^[A-Z0-9]{6}$/),
+      },
+    ],
+    ["booking.unconfirmed_dropped", { reference: expect.stringMatching(/^[A-Z0-9]{6}$/) }],
+  ]);
+  expect(JSON.stringify(env.warnings.mock.calls)).not.toContain("anna..andersson@example.com");
+
+  // The place was freed: with the address fixed, the same person books it.
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
+  expect(booked.status).toBe("booked");
+});
+
+test("the report of a confirmation not sent fails with the reference and the reason", async () => {
+  await using env = setup(() => accepted("re_unused"));
+  await expect(
+    env.t.mutation(internal.bookings.reportUnsentConfirmation, {
+      reason: "Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).",
+      reference: "K7QXMP",
+    }),
+  ).rejects.toThrow(
+    "Confirmation not sent for booking K7QXMP: Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).",
+  );
 });
 
 test("Resend being down is the same as refusing: the person can book again once it is back", async () => {
@@ -187,12 +275,18 @@ test("Resend being down is the same as refusing: the person can book again once 
   const t = env.t;
   const { courseId } = await openCourse(t, 1);
 
-  expect(await rejection(t.action(api.bookings.start, startArgs(courseId)))).toMatchObject({
+  expect(await rejectionOf(t.action(api.bookings.start, startArgs(courseId)))).toMatchObject({
     problems: ["CONFIRMATION_NOT_SENT"],
   });
+  // Unreachable isn't the person's fault: reported like any failure of ours.
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(env.errors.mock.calls.map(([message]) => message)).toEqual([
+    "booking.confirmation_failed",
+    "Error when running scheduled function bookings:reportUnsentConfirmation",
+  ]);
   up = true;
   // The undone booking doesn't count against the place or the rate limit.
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   expect(booked.status).toBe("booked");
 });
 
@@ -202,13 +296,13 @@ test("a booking whose start died before the confirmation was accepted is removed
   const { courseId } = await openCourse(t, 1);
 
   // Step 1 alone, as if the action stopped right after it.
-  const half = await t.mutation(internal.bookings.insertBooking, startArgs(courseId));
+  const half = await inserted(t, startArgs(courseId));
   expect((await rows(t)).bookings).toHaveLength(1);
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   expect((await rows(t)).bookings).toEqual([]);
-  expect(env.errors).toHaveBeenCalledWith("booking.unconfirmed_dropped", {
-    reference: half.confirmation.reference,
+  expect(env.warnings).toHaveBeenCalledWith("booking.unconfirmed_dropped", {
+    reference: half.booking.reference,
   });
   expect(env.sends).not.toHaveBeenCalled();
 });
@@ -217,7 +311,7 @@ test("a booking an admin already cancelled is never removed", async () => {
   await using env = setup(() => accepted("re_unused"));
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
-  const half = await t.mutation(internal.bookings.insertBooking, startArgs(courseId));
+  const half = await inserted(t, startArgs(courseId));
   await admin.mutation(api.bookings.cancel, { bookingId: half.bookingId });
 
   await t.mutation(internal.bookings.dropUnconfirmed, { bookingId: half.bookingId });
@@ -231,9 +325,11 @@ test("a notification Resend refuses is listed for admins until one marks it hand
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
-  const later = await t.action(api.bookings.start, startArgs(courseId, "bea@example.com"));
+  const later = await bookedOf(
+    t.action(api.bookings.start, startArgs(courseId, "bea@example.com")),
+  );
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   const reason =
@@ -281,7 +377,7 @@ test("a receipt Resend refuses is recorded with Resend's answer, and its action 
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   const [row] = (await rows(t)).bookings;
   if (!row) {
@@ -318,7 +414,7 @@ test("a receipt whose booking link can't be made isn't sent", async () => {
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  await t.action(api.bookings.start, startArgs(courseId));
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   const [row] = (await rows(t)).bookings;
   if (!row) {
@@ -348,7 +444,7 @@ test("the steps do nothing for a booking that is gone, and its email problems ar
   );
   const t = env.t;
   const { admin, courseId } = await openCourse(t, null);
-  await t.action(api.bookings.start, startArgs(courseId));
+  await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   const [row] = (await rows(t)).bookings;
   if (!row) {
@@ -390,7 +486,7 @@ test("an unconfirmed booking is removed with whatever emails it recorded", async
   await using env = setup(() => accepted("re_unused"));
   const t = env.t;
   const { courseId } = await openCourse(t, null);
-  const half = await t.mutation(internal.bookings.insertBooking, startArgs(courseId));
+  const half = await inserted(t, startArgs(courseId));
   await t.mutation(internal.emailDeliveries.recordSent, {
     bookingId: half.bookingId,
     kind: "notification",

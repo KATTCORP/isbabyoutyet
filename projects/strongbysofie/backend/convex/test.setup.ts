@@ -3,6 +3,7 @@ import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { createAuth } from "./auth";
 import type schema from "./schema";
+import type { BookingStartResult } from "../src/bookingRules";
 
 /**
  * Imports eagerly while the test file loads, then hands convex-test the lazy
@@ -99,4 +100,22 @@ export async function signedInUser(
     });
   }
   return t.withIdentity({ subject: signedUp.user.id });
+}
+
+/** What `bookings.start` answered, when it must have booked: the booking. */
+export async function bookedOf(call: Promise<BookingStartResult>) {
+  const result = await call;
+  if (result.outcome !== "booked") {
+    throw new Error(`expected a booking, got ${JSON.stringify(result.rejection)}`);
+  }
+  return result.booking;
+}
+
+/** What `bookings.start` answered, when it must have refused: why. */
+export async function rejectionOf(call: Promise<BookingStartResult>) {
+  const result = await call;
+  if (result.outcome !== "rejected") {
+    throw new Error(`expected a rejection, got booking ${result.booking.reference}`);
+  }
+  return result.rejection;
 }

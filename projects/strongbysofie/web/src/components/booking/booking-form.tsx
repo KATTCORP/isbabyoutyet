@@ -31,10 +31,10 @@ import { SessionAside } from "@/components/course-card";
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui";
 import { TestDataButton } from "@/components/test-data-button";
-import { bookingFieldErrors, bookingRejection } from "@/lib/booking-errors";
+import { bookingFieldErrors } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
-import type { StartBookingArgs } from "@/lib/bookings";
+import type { OnBook, StartBookingArgs } from "@/lib/bookings";
 import { priceLabel, sessionDayLabel, sessionDayName } from "@/lib/course-format";
 import { isSessionFull } from "@/lib/course-spots";
 import { loadTestData } from "@/lib/load-test-data";
@@ -654,7 +654,7 @@ const TEXT = {
  *
  * It checks itself with the backend's `checkBooking`, then hands
  * `bookings.start` args to `onBook`. A
- * `BOOKING_REJECTED` shows on the fields it is about: a day that filled up
+ * `BOOKING_REJECTED` it answers shows on the fields it is about: a day that filled up
  * is unticked and named, and problems with the booking as a whole show
  * above the button, like any other failure.
  *
@@ -663,8 +663,7 @@ const TEXT = {
 export function BookingFormView(props: {
   course: PublicCourse;
   locale: Locale;
-  /** Makes the booking and moves on to its page; rejects with what `bookings.start` threw. */
-  onBook: (args: StartBookingArgs) => Promise<void>;
+  onBook: OnBook;
   /** Offer the "fill in test data" button: local dev and previews only (`hasDemoLogin`). */
   testData: boolean;
 }) {
@@ -680,32 +679,34 @@ export function BookingFormView(props: {
     <Form
       form={form}
       handleSubmit={async (args) => {
-        await props.onBook(args).catch((error) => {
-          const rejection = bookingRejection(error);
-          if (rejection === null) {
-            form.setError("root", { message: m.book_failed(), type: "server" });
-            return;
-          }
-          const full = rejection.fullSessionIds;
-          if (full.length > 0) {
-            form.setValue(
-              "sessionIds",
-              args.sessionIds.filter((id) => !full.includes(id)),
-            );
-          }
-          const errors = bookingFieldErrors(rejection.problems, {
-            course: props.course,
-            fullSessionIds: full,
-            locale: props.locale,
-          });
-          for (const [index, problem] of errors.entries()) {
-            form.setError(
-              problem.field,
-              { message: problem.message, type: "server" },
-              { shouldFocus: index === 0 },
-            );
-          }
+        // `null` once it is booked (the route has moved on), or why not; `failed` if the call failed.
+        const rejection = await props.onBook(args).catch(() => "failed" as const);
+        if (rejection === "failed") {
+          form.setError("root", { message: m.book_failed(), type: "server" });
+          return;
+        }
+        if (rejection === null) {
+          return;
+        }
+        const full = rejection.fullSessionIds;
+        if (full.length > 0) {
+          form.setValue(
+            "sessionIds",
+            args.sessionIds.filter((id) => !full.includes(id)),
+          );
+        }
+        const errors = bookingFieldErrors(rejection.problems, {
+          course: props.course,
+          fullSessionIds: full,
+          locale: props.locale,
         });
+        for (const [index, problem] of errors.entries()) {
+          form.setError(
+            problem.field,
+            { message: problem.message, type: "server" },
+            { shouldFocus: index === 0 },
+          );
+        }
       }}
     >
       <div className="grid gap-10" data-booking-form="">

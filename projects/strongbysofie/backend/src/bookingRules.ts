@@ -4,14 +4,20 @@
  * The price always comes from the course, never from the request.
  */
 import { fullName } from "./bookings";
-import type { BookingDetails, BookingParticipant, PostalAddress } from "./bookings";
+import type {
+  BookingConfirmation,
+  BookingDetails,
+  BookingParticipant,
+  PostalAddress,
+} from "./bookings";
 import type { CourseFields } from "./courseRules";
 import { normalizePersonalNumber } from "./personalNumber";
 
 /**
  * Why a booking can't be made. The booking form shows each as a message.
  * `bookings.start` adds the three that need the database: `SESSION_FULL`,
- * `TOO_MANY_ATTEMPTS` and `BUSY`.
+ * `TOO_MANY_ATTEMPTS` and `BUSY`, and the two about the confirmation email:
+ * `EMAIL_UNDELIVERABLE` and `CONFIRMATION_NOT_SENT`.
  */
 export const BOOKING_PROBLEMS = [
   "ADDRESS_CITY_INVALID",
@@ -23,6 +29,7 @@ export const BOOKING_PROBLEMS = [
   "COURSE_NOT_FOUND",
   "COURSE_NOT_OPEN",
   "EMAIL_INVALID",
+  "EMAIL_UNDELIVERABLE",
   "FIRST_NAME_INVALID",
   "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",
@@ -38,13 +45,25 @@ export const BOOKING_PROBLEMS = [
 
 export type BookingProblem = (typeof BOOKING_PROBLEMS)[number];
 
-/** What a rejected `bookings.start` throws, as `ConvexError` data. */
+/** Why `bookings.start` didn't book: every reason, for the form to show. */
 export type BookingRejection = {
   code: "BOOKING_REJECTED";
   /** The chosen session days with no place left; empty unless `problems` has `SESSION_FULL`. */
   fullSessionIds: Array<string>;
   problems: Array<BookingProblem>;
 };
+
+/**
+ * What `bookings.start` answers: the booking, or why there is none. A
+ * rejection is an answer, not an error: nothing is thrown for it, so it
+ * never reaches Sentry as one.
+ */
+export type BookingStartResult =
+  | { booking: BookingConfirmation; outcome: "booked" }
+  | BookingRejected;
+
+/** `bookings.start`'s answer when it didn't book. */
+export type BookingRejected = { outcome: "rejected"; rejection: BookingRejection };
 
 /** The most characters a first name, or a last name, may have once trimmed. */
 export const NAME_PART_MAX_LENGTH = 60;

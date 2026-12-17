@@ -4,7 +4,7 @@ import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useAction } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
-import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
+import { bookingAnswer, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
 import { useLocale } from "@/lib/use-locale";
@@ -54,16 +54,7 @@ function BookingPage() {
     <BookingPageView
       course={course}
       locale={locale}
-      onBook={async (args) => {
-        const booked = await startBooking(args);
-        // The booking's own page replaces the form, so "back" doesn't offer
-        // to send it again and a reload keeps the confirmation.
-        await router.navigate({
-          params: { token: booked.accessToken },
-          replace: true,
-          to: "/booking/$token",
-        });
-      }}
+      onBook={async (args) => await bookingAnswer(await startBooking(args), router)}
       testData={hasDemoLogin}
     />
   );

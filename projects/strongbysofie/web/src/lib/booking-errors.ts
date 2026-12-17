@@ -1,12 +1,6 @@
-import {
-  BABY_AGE_MAX_LENGTH,
-  BOOKING_PROBLEMS,
-  HEALTH_MAX_LENGTH,
-} from "@strongbysofie/backend/src/bookingRules";
-import type { BookingProblem, BookingRejection } from "@strongbysofie/backend/src/bookingRules";
+import { BABY_AGE_MAX_LENGTH, HEALTH_MAX_LENGTH } from "@strongbysofie/backend/src/bookingRules";
+import type { BookingProblem } from "@strongbysofie/backend/src/bookingRules";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
-import { ConvexError } from "convex/values";
-import { z } from "zod";
 
 import { bookableCountsLabel } from "@/lib/bookings";
 import { sessionDayName } from "@/lib/course-format";
@@ -76,6 +70,7 @@ const problemErrors = {
   COURSE_NOT_FOUND: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   COURSE_NOT_OPEN: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   EMAIL_INVALID: () => ({ field: "email", message: m.book_validation_email() }),
+  EMAIL_UNDELIVERABLE: () => ({ field: "email", message: m.book_problem_email_undeliverable() }),
   FIRST_NAME_INVALID: () => ({ field: "firstName", message: m.book_validation_first_name() }),
   HEALTH_TOO_LONG: () => ({
     field: "health",
@@ -114,19 +109,4 @@ export function bookingFieldErrors(
   return errors.filter(
     (candidate, index) => errors.findIndex((other) => other.field === candidate.field) === index,
   );
-}
-
-const rejectionData = z.object({
-  code: z.literal("BOOKING_REJECTED"),
-  fullSessionIds: z.array(z.string()),
-  problems: z.array(z.enum(BOOKING_PROBLEMS)),
-});
-
-/** What a failed `bookings.start` threw, if it was a `BOOKING_REJECTED`; `null` for any other error. */
-export function bookingRejection(error: Error): BookingRejection | null {
-  if (!(error instanceof ConvexError)) {
-    return null;
-  }
-  const parsed = rejectionData.safeParse(error.data);
-  return parsed.success ? parsed.data : null;
 }
