@@ -7,7 +7,7 @@ import { api, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signUpTestUser } from "./test.setup";
+import { modules, registerComponents, sessionIdentity, signUpTestUser } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -21,7 +21,7 @@ async function signInDemoAdmin(t: ReturnType<typeof setup>) {
       body: { email: DEMO_ADMIN.email, password: DEMO_ADMIN.password },
     });
   });
-  return t.withIdentity({ subject: signedIn.user.id });
+  return t.withIdentity(await sessionIdentity(t, signedIn));
 }
 
 test("seedDemoAdmin creates an admin who signs in with the demo password", async () => {

@@ -3,11 +3,11 @@ import { ConvexError } from "convex/values";
 import type { FunctionArgs } from "convex/server";
 import { expect, test } from "vitest";
 import { hashMcpToken, isMcpToken } from "../src/mcpTokens";
-import { api } from "./_generated/api";
+import { api, components } from "./_generated/api";
 import type { McpCall } from "./mcp";
 import type { McpTokenRejection } from "./mcpTokens";
 import schema from "./schema";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { modules, registerComponents, signedInIdentity, signedInUser } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -139,6 +139,58 @@ test("only admins make, list and revoke tokens, and only their own", async () =>
     data: { code: "TOKEN_NOT_FOUND" },
   });
   expect(await t.mutation(api.mcp.authenticate, { token: made.token })).toEqual({ status: "ok" });
+});
+
+test("a JWT whose session is gone (a password reset deleted it) can't make a key", async () => {
+  const t = setup();
+  const identity = await signedInIdentity(t, { email: "sofie@example.com", isAdmin: true });
+  const stale = t.withIdentity(identity);
+  const made = await stale.mutation(api.mcpTokens.create, tokenArgs({}));
+
+  await t.mutation(components.betterAuth.adapter.deleteMany, {
+    input: { model: "session", where: [{ field: "userId", value: identity.subject }] },
+    paginationOpts: { cursor: null, numItems: 10 },
+  });
+
+  await expect(
+    stale.mutation(api.mcpTokens.create, tokenArgs({ lifetimeDays: null })),
+  ).rejects.toThrow("Not authenticated");
+  await expect(stale.mutation(api.mcpTokens.revoke, { id: made.id })).rejects.toThrow(
+    "Not authenticated",
+  );
+  expect(await stale.query(api.mcpTokens.list, {})).toBeNull();
+  const withoutSession = t.withIdentity({ subject: identity.subject });
+  await expect(withoutSession.mutation(api.mcpTokens.create, tokenArgs({}))).rejects.toThrow(
+    "Not authenticated",
+  );
+  const tokens = await t.run(async (ctx) => await ctx.db.query("mcpTokens").collect());
+  expect(tokens.map((token) => token._id)).toEqual([made.id]);
+});
+
+test("a JWT naming an expired session, or another user's, can't make a key", async () => {
+  const t = setup();
+  const sofie = await signedInIdentity(t, { email: "sofie@example.com", isAdmin: true });
+  const other = await signedInIdentity(t, { email: "alex@example.com", isAdmin: true });
+
+  const borrowed = t.withIdentity({ sessionId: other.sessionId, subject: sofie.subject });
+  await expect(borrowed.mutation(api.mcpTokens.create, tokenArgs({}))).rejects.toThrow(
+    "Not authenticated",
+  );
+
+  await t.mutation(components.betterAuth.adapter.updateOne, {
+    input: {
+      model: "session",
+      update: { expiresAt: Date.now() - 1000 },
+      where: [{ field: "_id", value: sofie.sessionId }],
+    },
+  });
+  await expect(t.withIdentity(sofie).mutation(api.mcpTokens.create, tokenArgs({}))).rejects.toThrow(
+    "Not authenticated",
+  );
+  expect(await t.withIdentity(sofie).query(api.mcpTokens.list, {})).toBeNull();
+  await expect(
+    t.withIdentity(other).mutation(api.mcpTokens.create, tokenArgs({})),
+  ).resolves.toMatchObject({ prefix: expect.any(String) });
 });
 
 test("revoking a revoked token keeps when it was revoked", async () => {
