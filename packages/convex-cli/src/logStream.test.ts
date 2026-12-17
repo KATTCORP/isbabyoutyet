@@ -195,4 +195,16 @@ describe("setupConvexLogStream", () => {
       );
     }),
   );
+
+  it.effect("says so when a refusal comes without an explanation", () =>
+    Effect.gen(function* () {
+      const apis = fakeApis([SENTRY], new Response("", { status: 500 }));
+
+      const result = yield* Effect.result(run(apis));
+
+      expect(Result.isFailure(result) && result.failure.message).toMatch(
+        /answered 500: no explanation$/,
+      );
+    }),
+  );
 });

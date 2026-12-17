@@ -74,7 +74,7 @@ const refuseUnlessOk = Effect.fnUntraced(function* (
   if (response.status >= 200 && response.status < 300) {
     return response;
   }
-  const text = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
+  const text = yield* response.text;
   return yield* new LogStreamApiError({
     reason: text.slice(0, 500) || "no explanation",
     request: `${response.request.method} ${response.request.url}`,
