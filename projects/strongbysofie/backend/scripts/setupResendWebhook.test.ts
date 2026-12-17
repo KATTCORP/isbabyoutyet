@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Result } from "effect";
+import { ConfigProvider, Effect, Layer, Predicate, Result } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { TestConsole } from "effect/testing";
@@ -14,21 +14,29 @@ const ENV = {
   VERCEL_PROJECT_ID: "prj_test",
   VERCEL_TEAM_ID: "team_test",
   VERCEL_TOKEN: "vercel-token-test",
-};
+} satisfies Record<string, string>;
 
 type Webhook = { endpoint: string; events: Array<string>; id: string; status: string };
 
 /** What the fake APIs were asked: method, URL and JSON body. */
-type Call = { body: unknown; method: string; url: string };
+type Call = { body: string | null; method: string; url: string };
 
+/** The JSON text a request sent (the script only ever sends JSON), or `null` for none. */
 function bodyOf(request: HttpClientRequest.HttpClientRequest) {
-  return request.body._tag === "Uint8Array"
-    ? JSON.parse(new TextDecoder().decode(request.body.body))
+  return Predicate.isTagged(request.body, "Uint8Array")
+    ? new TextDecoder().decode(request.body.body)
     : null;
 }
 
+/** The `n`-th call's JSON body, parsed. */
+function sentJson(calls: ReadonlyArray<Call>, n: number) {
+  return JSON.parse(calls[n]?.body ?? "null");
+}
+
+type FakeApis = { calls: Array<Call>; layer: Layer.Layer<HttpClient.HttpClient> };
+
 /** Resend with `webhooks` already there, and Vercel; both record every call. */
-function fakeApis(webhooks: Array<Webhook>) {
+function fakeApis(webhooks: Array<Webhook>): FakeApis {
   const calls: Array<Call> = [];
   const answer = (request: HttpClientRequest.HttpClientRequest) => {
     const url = new URL(request.url);
@@ -62,7 +70,7 @@ function fakeApis(webhooks: Array<Webhook>) {
   return { calls, layer };
 }
 
-function run(opts: { apis: ReturnType<typeof fakeApis>; env?: Record<string, string> }) {
+function run(opts: { apis: FakeApis; env?: Record<string, string> }) {
   return setupResendWebhook({ siteUrl: SITE_URL, target: "preview" }).pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -83,42 +91,44 @@ describe("setupResendWebhook", () => {
     expect(webhookEndpoint({ siteUrl: `${SITE_URL}/`, target: "preview" })).toBe(PREVIEW_ENDPOINT);
   });
 
-  it.effect("creates the target's webhook and stores its secret on Vercel for that target only", () =>
-    Effect.gen(function* () {
-      const apis = fakeApis([
-        // Another target's webhook is left alone.
-        {
-          endpoint: `${SITE_URL}/resend/webhook?target=production`,
-          events: [],
-          id: "wh_prod",
-          status: "enabled",
-        },
-      ]);
+  it.effect(
+    "creates the target's webhook and stores its secret on Vercel for that target only",
+    () =>
+      Effect.gen(function* () {
+        const apis = fakeApis([
+          // Another target's webhook is left alone.
+          {
+            endpoint: `${SITE_URL}/resend/webhook?target=production`,
+            events: [],
+            id: "wh_prod",
+            status: "enabled",
+          },
+        ]);
 
-      const webhook = yield* run({ apis });
+        const webhook = yield* run({ apis });
 
-      expect(webhook).toEqual({ change: "created", id: "wh_new" });
-      expect(apis.calls.map((call) => `${call.method} ${call.url}`)).toEqual([
-        "GET https://api.resend.com/webhooks?…",
-        "POST https://api.resend.com/webhooks",
-        "GET https://api.resend.com/webhooks/wh_new",
-        "POST https://api.vercel.com/v10/projects/prj_test/env?…",
-      ]);
-      expect(apis.calls[1]?.body).toEqual({
-        endpoint: PREVIEW_ENDPOINT,
-        events: RESEND_WEBHOOK_EVENTS,
-      });
-      expect(apis.calls[3]?.body).toMatchObject({
-        key: "RESEND_WEBHOOK_SECRET",
-        target: ["preview"],
-        type: "sensitive",
-        value: SIGNING_SECRET,
-      });
-      // The secret goes to Vercel and nowhere else.
-      const printed = (yield* TestConsole.logLines).join("\n");
-      expect(printed).toContain("wh_new for preview (created)");
-      expect(printed).not.toContain(SIGNING_SECRET);
-    }),
+        expect(webhook).toEqual({ change: "created", id: "wh_new" });
+        expect(apis.calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+          "GET https://api.resend.com/webhooks?…",
+          "POST https://api.resend.com/webhooks",
+          "GET https://api.resend.com/webhooks/wh_new",
+          "POST https://api.vercel.com/v10/projects/prj_test/env?…",
+        ]);
+        expect(sentJson(apis.calls, 1)).toEqual({
+          endpoint: PREVIEW_ENDPOINT,
+          events: RESEND_WEBHOOK_EVENTS,
+        });
+        expect(sentJson(apis.calls, 3)).toMatchObject({
+          key: "RESEND_WEBHOOK_SECRET",
+          target: ["preview"],
+          type: "sensitive",
+          value: SIGNING_SECRET,
+        });
+        // The secret goes to Vercel and nowhere else.
+        const printed = (yield* TestConsole.logLines).join("\n");
+        expect(printed).toContain("wh_new for preview (created)");
+        expect(printed).not.toContain(SIGNING_SECRET);
+      }),
   );
 
   it.effect("leaves a webhook that is already right as it is", () =>
@@ -149,10 +159,14 @@ describe("setupResendWebhook", () => {
       ]);
 
       expect(yield* run({ apis })).toEqual({ change: "updated", id: "wh_preview" });
-      expect(apis.calls[1]).toEqual({
-        body: { endpoint: PREVIEW_ENDPOINT, events: RESEND_WEBHOOK_EVENTS, status: "enabled" },
+      expect(apis.calls[1]).toMatchObject({
         method: "PATCH",
         url: "https://api.resend.com/webhooks/wh_preview",
+      });
+      expect(sentJson(apis.calls, 1)).toEqual({
+        endpoint: PREVIEW_ENDPOINT,
+        events: RESEND_WEBHOOK_EVENTS,
+        status: "enabled",
       });
     }),
   );

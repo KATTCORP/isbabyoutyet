@@ -21,7 +21,7 @@ async function setup(secret: string | null) {
     error: vi.spyOn(console, "error").mockImplementation(() => {}),
     log: vi.spyOn(console, "log").mockImplementation(() => {}),
     warn: vi.spyOn(console, "warn").mockImplementation(() => {}),
-  };
+  } satisfies Record<string, ReturnType<typeof vi.spyOn>>;
   const t = convexTest(schema, modules);
   registerComponents(t);
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
@@ -109,7 +109,8 @@ async function post(env: Env, opts: { body: string; secondsAgo?: number; secret?
 }
 
 async function confirmationStatus(env: Env) {
-  const [card] = (await env.admin.query(api.bookings.listForCourse, { courseId: env.courseId })) ?? [];
+  const [card] =
+    (await env.admin.query(api.bookings.listForCourse, { courseId: env.courseId })) ?? [];
   return card?.emails.find((email) => email.kind === "confirmation");
 }
 

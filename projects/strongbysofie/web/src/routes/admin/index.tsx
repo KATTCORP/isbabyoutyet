@@ -16,6 +16,7 @@ export const Route = createFileRoute("/admin/")({
     const [handles] = await load(opts.context.queryClient, {
       bookings: swr(convexQuery(api.bookings.listAll), {}),
       courses: swr(convexQuery(api.courses.listAll), {}),
+      emailProblems: swr(convexQuery(api.bookings.emailProblems), {}),
       publicCourses: swr(publicCoursesQuery, {}),
       seller: swr(convexQuery(api.settings.getSeller), {}),
     });
@@ -29,9 +30,11 @@ function AdminOverviewPage() {
   const handles = Route.useLoaderData();
   const [bookings] = useQuery(convexQuery(api.bookings.listAll), handles.bookings);
   const [courses] = useQuery(convexQuery(api.courses.listAll), handles.courses);
+  const [emailProblems] = useQuery(convexQuery(api.bookings.emailProblems), handles.emailProblems);
   const [seller] = useQuery(convexQuery(api.settings.getSeller), handles.seller);
   const publicCourses = usePublicCourses(handles.publicCourses);
   const updateCourse = useMutation(api.courses.update);
+  const dismissEmailProblem = useMutation(api.bookings.dismissEmailProblem);
   const allCourses = use(courses) ?? [];
 
   return (
@@ -39,8 +42,12 @@ function AdminOverviewPage() {
       bookings={use(bookings) ?? []}
       courseCount={allCourses.length}
       drafts={draftsOf(allCourses)}
+      emailProblems={use(emailProblems) ?? []}
       hasSeller={Boolean(use(seller)?.seller)}
       locale={locale}
+      onDismissEmailProblem={async (id) => {
+        await dismissEmailProblem({ id });
+      }}
       onPublish={async (ids) => {
         await publishCourses({
           ids,

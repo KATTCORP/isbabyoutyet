@@ -280,8 +280,10 @@ async function renderOverview(props: OverviewProps) {
       bookings={[]}
       courseCount={props.drafts.length}
       drafts={props.drafts}
+      emailProblems={[]}
       hasSeller
       locale="sv"
+      onDismissEmailProblem={vi.fn()}
       onPublish={props.onPublish}
       openCourses={[]}
     />,

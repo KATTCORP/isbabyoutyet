@@ -18,6 +18,7 @@ import {
   renderBookingNotificationEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
+import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
 import { bookingPageUrl } from "../src/accessToken";
 import {
@@ -52,6 +53,12 @@ async function bookingUrlFrom(sealed: string) {
   return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
 }
 
+/** A booking's facts, and the rest of what `bookings.bookingEmailContext` answered. */
+type LoadedFacts = {
+  readonly facts: BookingNotificationContext;
+  readonly found: NonNullable<FunctionReturnType<typeof internal.bookings.bookingEmailContext>>;
+};
+
 /** A booking's facts, as `bookings.bookingEmailContext` answers them; `null` when it is gone. */
 async function bookingFacts(ctx: ActionCtx, bookingId: Id<"bookings">) {
   const found = await ctx.runQuery(internal.bookings.bookingEmailContext, { bookingId });
@@ -63,13 +70,24 @@ async function bookingFacts(ctx: ActionCtx, bookingId: Id<"bookings">) {
     course: found.course,
     payment: found.payment,
   };
-  return { facts, found };
+  const loaded: LoadedFacts = { facts, found };
+  return loaded;
 }
 
-/** The message of whatever a send threw, for the log and the delivery row: never what was sent. */
-export function sendErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+/** How a send ended: what the sender answered, or the message of what it threw (never what was sent). */
+export type SendOutcome = { readonly error: string } | { readonly sent: SentEmail };
+
+/** Runs one send and says how it ended, instead of throwing. */
+export async function outcomeOf(send: () => Promise<SentEmail>): Promise<SendOutcome> {
+  try {
+    return { sent: await send() };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }
+
+/** The confirmation as `bookings.start` hands it on: how it was sent, and to whom. */
+export type SentConfirmation = { readonly sent: SentEmail; readonly to: string };
 
 /**
  * Sends a just-made booking's confirmation to the participant and answers
@@ -79,7 +97,10 @@ export function sendErrorMessage(error: unknown) {
  * `bookings.start` can undo the booking instead of leaving one nobody was
  * told about.
  */
-export async function sendConfirmation(ctx: ActionCtx, bookingId: Id<"bookings">) {
+export async function sendConfirmation(
+  ctx: ActionCtx,
+  bookingId: Id<"bookings">,
+): Promise<SentConfirmation> {
   const loaded = await bookingFacts(ctx, bookingId);
   if (!loaded) {
     throw new Error("The booking to confirm is gone");
@@ -94,7 +115,8 @@ export async function sendConfirmation(ctx: ActionCtx, bookingId: Id<"bookings">
       await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope)),
     to: context.booking.participant.email,
   });
-  return { sent, to: context.booking.participant.email };
+  const confirmation: SentConfirmation = { sent, to: context.booking.participant.email };
+  return confirmation;
 }
 
 /**
@@ -121,16 +143,16 @@ export const sendAdminNotifications = internalAction({
     const admins = loaded.found.notifyEmails;
     const failures: Array<string> = [];
     for (const [index, to] of admins.entries()) {
-      const outcome = await deliverEmail({
-        deps,
-        render: async (envelope) =>
-          await renderBookingNotificationEmail(
-            notificationEmailInput({ adminUrl, context: facts }, envelope),
-          ),
-        to,
-      }).then(
-        (sent) => ({ sent }),
-        (error: unknown) => ({ error: sendErrorMessage(error) }),
+      const outcome = await outcomeOf(
+        async () =>
+          await deliverEmail({
+            deps,
+            render: async (envelope) =>
+              await renderBookingNotificationEmail(
+                notificationEmailInput({ adminUrl, context: facts }, envelope),
+              ),
+            to,
+          }),
       );
       if ("error" in outcome) {
         console.error("booking.notification_failed", { reason: outcome.error, reference });
@@ -152,14 +174,21 @@ export const sendAdminNotifications = internalAction({
 });
 
 /** How a send ended, as a delivery row records it. */
-export function deliveryOutcome(outcome: { error: string } | { sent: SentEmail }) {
+type DeliveryOutcome = {
+  readonly problem: string | null;
+  readonly resendId: string | null;
+  readonly status: "accepted" | "logged" | "rejected";
+};
+
+/** A send's outcome as `emailDeliveries.recordSent` takes it. */
+function deliveryOutcome(outcome: SendOutcome): DeliveryOutcome {
   if ("error" in outcome) {
-    return { problem: outcome.error, resendId: null, status: "rejected" as const };
+    return { problem: outcome.error, resendId: null, status: "rejected" };
   }
   return {
     problem: null,
     resendId: outcome.sent.resendId,
-    status: outcome.sent.via === "log" ? ("logged" as const) : ("accepted" as const),
+    status: outcome.sent.via === "log" ? "logged" : "accepted",
   };
 }
 
@@ -192,13 +221,14 @@ export const sendReceiptEmail = internalAction({
       receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
     };
     const to = context.participant.email;
-    const outcome = await deliverEmail({
-      deps: defaultEmailDeliveryDeps(),
-      render: async (envelope) => await renderReceiptEmail(receiptEmailInput(context, envelope)),
-      to,
-    }).then(
-      (sent) => ({ sent }),
-      (error: unknown) => ({ error: sendErrorMessage(error) }),
+    const outcome = await outcomeOf(
+      async () =>
+        await deliverEmail({
+          deps: defaultEmailDeliveryDeps(),
+          render: async (envelope) =>
+            await renderReceiptEmail(receiptEmailInput(context, envelope)),
+          to,
+        }),
     );
     await ctx.runMutation(internal.emailDeliveries.recordSent, {
       ...deliveryOutcome(outcome),

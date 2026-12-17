@@ -1,57 +1,71 @@
 import { expect, test } from "vitest";
-import { emailEventFromWebhook, isEmailProblem, supersedes } from "./emailDeliveries";
+import { isEmailProblem, supersedes, webhookBody } from "./emailDeliveries";
+import type { DeliveryState } from "./emailDeliveries";
 
 test("a webhook body gives the email's id, status, time and Resend's reason, and nothing else", () => {
   expect(
-    emailEventFromWebhook({
-      created_at: "2026-11-22T23:41:12.126Z",
-      data: {
-        bounce: {
-          message: "The recipient's email address is on the suppression list.",
-          subType: "Suppressed",
-          type: "Permanent",
+    webhookBody(
+      JSON.stringify({
+        created_at: "2026-11-22T23:41:12.126Z",
+        data: {
+          bounce: {
+            message: "The recipient's email address is on the suppression list.",
+            subType: "Suppressed",
+            type: "Permanent",
+          },
+          email_id: "56761188-7520-42d8-8898-ff6fc54ce618",
+          subject: "Din bokning",
+          to: ["anna@example.com"],
         },
-        email_id: "56761188-7520-42d8-8898-ff6fc54ce618",
-        subject: "Din bokning",
-        to: ["anna@example.com"],
-      },
-      type: "email.bounced",
-    }),
+        type: "email.bounced",
+      }),
+    ),
   ).toEqual({
-    problem: "Permanent/Suppressed: The recipient's email address is on the suppression list.",
-    resendId: "56761188-7520-42d8-8898-ff6fc54ce618",
-    status: "bounced",
-    statusAt: Date.parse("2026-11-22T23:41:12.126Z"),
-    type: "email.bounced",
+    event: {
+      problem: "Permanent/Suppressed: The recipient's email address is on the suppression list.",
+      resendId: "56761188-7520-42d8-8898-ff6fc54ce618",
+      status: "bounced",
+      statusAt: Date.parse("2026-11-22T23:41:12.126Z"),
+      type: "email.bounced",
+    },
+    kind: "event",
   });
   expect(
-    emailEventFromWebhook({
-      created_at: "not a date",
-      data: { email_id: "re_1", failed: { reason: "reached_daily_quota" } },
-      type: "email.failed",
-    }),
-  ).toMatchObject({ problem: "reached_daily_quota", statusAt: 0 });
+    webhookBody(
+      JSON.stringify({
+        created_at: "not a date",
+        data: { email_id: "re_1", failed: { reason: "reached_daily_quota" } },
+        type: "email.failed",
+      }),
+    ),
+  ).toMatchObject({ event: { problem: "reached_daily_quota", statusAt: 0 } });
   expect(
-    emailEventFromWebhook({ created_at: "", data: { email_id: "re_1" }, type: "email.sent" }),
-  ).toMatchObject({ problem: null, status: "sent" });
+    webhookBody(JSON.stringify({ data: { email_id: "re_1" }, type: "email.delivered" })),
+  ).toMatchObject({
+    event: { statusAt: 0 },
+  });
+  expect(
+    webhookBody(JSON.stringify({ created_at: "", data: { email_id: "re_1" }, type: "email.sent" })),
+  ).toMatchObject({ event: { problem: null, status: "sent" } });
 });
 
 test("events it doesn't track, and bodies that aren't events, give nothing", () => {
   for (const body of [
-    null,
-    "email.sent",
-    [],
-    { data: { email_id: "re_1" }, type: "email.opened" },
-    { data: { email_id: "re_1" }, type: "contact.created" },
-    { data: {}, type: "email.sent" },
-    { type: "email.sent" },
+    "null",
+    '"email.sent"',
+    "[]",
+    '{"data":{"email_id":"re_1"},"type":"email.opened"}',
+    '{"data":{"email_id":"re_1"},"type":"contact.created"}',
+    '{"data":{},"type":"email.sent"}',
+    '{"type":"email.sent"}',
   ]) {
-    expect(emailEventFromWebhook(body)).toBeNull();
+    expect(webhookBody(body)).toEqual({ kind: "ignored" });
   }
+  expect(webhookBody("not json")).toEqual({ kind: "not_json" });
 });
 
 test("a status only gives way to newer news", () => {
-  const at = (status: Parameters<typeof supersedes>[0]["status"], statusAt: number) => ({
+  const at = (status: DeliveryState["status"], statusAt: number): DeliveryState => ({
     status,
     statusAt,
   });

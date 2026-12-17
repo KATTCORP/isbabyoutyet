@@ -5,7 +5,7 @@
  * a booking back. The backend README's Bookings section describes the flow.
  */
 import { ConvexError, v } from "convex/values";
-import type { Infer } from "convex/values";
+import type { Infer, PropertyValidators } from "convex/values";
 import { hashAccessToken, isAccessToken, newAccessToken } from "../src/accessToken";
 import {
   bookingDetailsFromStored,
@@ -27,10 +27,11 @@ import { stockholmDate } from "../src/timeZone";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { adminNotificationEmails } from "./admins";
-import { sendConfirmation, sendErrorMessage } from "./bookingEmail";
+import { sendConfirmation } from "./bookingEmail";
+import type { SentConfirmation } from "./bookingEmail";
 import {
   bookingEmailKindValidator,
   bookingEmailStatusValidator,
@@ -190,7 +191,7 @@ const startArgsValidator = {
   locale: supportedLocaleValidator,
   participant: participantInputValidator,
   sessionIds: v.array(v.string()),
-};
+} satisfies PropertyValidators;
 
 /**
  * How long a booking may wait for its confirmation to be accepted before
@@ -198,6 +199,18 @@ const startArgsValidator = {
  * saving the booking and hearing from Resend.
  */
 export const CONFIRMATION_DEADLINE_MS = 10 * 60_000;
+
+/** Sends the confirmation and says how it went, instead of throwing. */
+async function confirmationOutcome(
+  ctx: ActionCtx,
+  bookingId: Id<"bookings">,
+): Promise<SentConfirmation | { readonly error: string }> {
+  try {
+    return await sendConfirmation(ctx, bookingId);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /**
  * Books a place, and answers only once the participant's confirmation is
@@ -229,10 +242,7 @@ export const start = action({
       await ctx.runMutation(internal.bookings.insertBooking, args);
     const bookingId = booked.bookingId;
     const reference = booked.confirmation.reference;
-    const confirmation = await sendConfirmation(ctx, bookingId).then(
-      (sent) => sent,
-      (error: unknown) => ({ error: sendErrorMessage(error) }),
-    );
+    const confirmation = await confirmationOutcome(ctx, bookingId);
     if ("error" in confirmation) {
       console.error("booking.confirmation_failed", { reason: confirmation.error, reference });
       await ctx.runMutation(internal.bookings.dropUnconfirmed, { bookingId });
@@ -306,26 +316,25 @@ export const insertBooking = internalMutation({
       bookingId,
     });
     const confirmation: BookingConfirmation = {
-
-        accessToken,
-        amountSek: accepted.amountSek,
-        course: {
-          id: course._id,
-          kind: course.kind,
-          slug: course.slug,
-          startDate: course.startDate,
-          title: course.title,
-          venue: course.venue,
-          weeks: course.weeks,
-        },
-        participant: { email: accepted.participant.email, name: accepted.participant.name },
-        reference,
-        sessions: accepted.sessionIds.flatMap(
-          (id) => course.sessions.find((session) => session.id === id) ?? [],
-        ),
-        sessionsPerWeek: accepted.sessionsPerWeek,
-        status: "booked",
-      };
+      accessToken,
+      amountSek: accepted.amountSek,
+      course: {
+        id: course._id,
+        kind: course.kind,
+        slug: course.slug,
+        startDate: course.startDate,
+        title: course.title,
+        venue: course.venue,
+        weeks: course.weeks,
+      },
+      participant: { email: accepted.participant.email, name: accepted.participant.name },
+      reference,
+      sessions: accepted.sessionIds.flatMap(
+        (id) => course.sessions.find((session) => session.id === id) ?? [],
+      ),
+      sessionsPerWeek: accepted.sessionsPerWeek,
+      status: "booked",
+    };
     return { bookingId, confirmation };
   },
   returns: v.object({ bookingId: v.id("bookings"), confirmation: bookingConfirmationValidator }),
@@ -555,10 +564,10 @@ export const listForCourse = query({
     );
     return bookings.map((booking, index): Infer<typeof adminBookingValidator> => ({
       amountSek: booking.amountSek,
-      emails: emails[index] ?? [],
       confirmationEmailedAt: booking.emails.confirmationSentAt,
       createdAt: booking.createdAt,
       details: bookingDetailsFromStored(booking.details),
+      emails: emails[index] ?? [],
       id: booking._id,
       locale: booking.locale,
       paidOn: booking.receipt?.payment.paidOn ?? null,

@@ -72,12 +72,12 @@ export async function bookingEmailStatuses(
   return rows
     .toSorted((a, b) => a._creationTime - b._creationTime)
     .map((row) => ({
-    kind: row.kind,
-    problem: row.problem,
-    status: row.status,
-    statusAt: row.statusAt,
-    to: row.to,
-  }));
+      kind: row.kind,
+      problem: row.problem,
+      status: row.status,
+      statusAt: row.statusAt,
+      to: row.to,
+    }));
 }
 
 /** What the email actions record once the sender answered. */

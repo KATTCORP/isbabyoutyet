@@ -105,10 +105,7 @@ export async function webhookSignatureProblem(
     return "SECRET_INVALID";
   }
   const seconds = Number(timestamp);
-  if (
-    !/^\d+$/u.test(timestamp) ||
-    Math.abs(webhook.now - seconds * 1000) > WEBHOOK_TOLERANCE_MS
-  ) {
+  if (!/^\d+$/u.test(timestamp) || Math.abs(webhook.now - seconds * 1000) > WEBHOOK_TOLERANCE_MS) {
     return "TIMESTAMP_OUT_OF_RANGE";
   }
   const expected = await webhookSignature({

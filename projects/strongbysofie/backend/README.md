@@ -11,25 +11,26 @@ Before writing Convex code, read
 `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` (this backend
 doesn't install its own copy; `aiFiles` is off in `convex.json`).
 
-| Path                                                                                                                                         | What                                                                                                                                                                                                              |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                                                           | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                               | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                                           |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                         | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                     | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                                                    |
-| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts) | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
-| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                                     | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`                                                               |
-| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                               | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
-| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                               | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs (by course id) for its emails |
-| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                           | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
-| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                               | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
-| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                 | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
-| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                 | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
-| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                               | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
-| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)         | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
-| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                       | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                        |
-| [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)                       | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens                                                                       |
-| [`scripts/`](scripts/)                                                                                                                       | Vercel build tasks (`deploy:vercel`, `configure:vercel`) and local env setup                                                                                                                                      |
+| Path                                                                                                                                                                                                                     | What                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                       | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                           | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                                           |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                     | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                 | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                                                    |
+| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                             | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                                                                                                                 | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`                                                               |
+| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                           | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
+| [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts), [`src/webhookSignature.ts`](src/webhookSignature.ts) | Where each booking email stands ([Delivery status](#delivery-status)): what Resend answered, then its signed webhook events                                                                                       |
+| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                           | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs (by course id) for its emails |
+| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                       | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
+| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
+| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                             | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
+| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                             | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
+| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                           | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
+| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                     | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
+| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                                                                                                   | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                        |
+| [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)                                                                                                   | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens                                                                       |
+| [`scripts/`](scripts/)                                                                                                                                                                                                   | Vercel build tasks (`deploy:vercel`, `configure:vercel`), local env setup, and `setup:resend-webhook` ([Delivery status](#delivery-status))                                                                       |
 
 ## Courses
 
@@ -289,7 +290,9 @@ days, an Instagram username for the round's group chat, health and
 injuries, and for mammaträning the baby's age; then two boxes to tick. She
 invoices from Fortnox, and marks the booking paid at `/admin` when the
 money has arrived. Rows live in the `bookings` table and are never
-deleted.
+deleted, but for one whose confirmation email couldn't be sent: the
+participant was never told about it, so `bookings.start` removes it again
+(below).
 
 People who book get no account. Their way back to a booking is **its own
 page, `/booking/<token>`**: `bookings.start` answers a random token, the
@@ -300,12 +303,17 @@ stored only as a SHA-256 hash (to find the booking by) and sealed (to
 write the links in the emails). See [The booking's page](#the-bookings-page).
 
 ```text
-start ──► booked ──markPaid──► paid       (final: receipt issued and emailed)
-             │
-             └────cancel─────► cancelled  (final: its places are free again)
+start ──► (confirmation refused) ──► removed again; the form says to try again
+  │
+  └─────► booked ──markPaid──► paid       (final: receipt issued and emailed)
+               │
+               └────cancel─────► cancelled  (final: its places are free again)
 ```
 
-### `bookings.start` (public, no sign-in)
+### `bookings.start` (public action, no sign-in)
+
+An **action**, because it answers only once the participant's confirmation
+email is on its way (the web app calls it with `useAction`).
 
 ```ts
 // args
@@ -357,10 +365,36 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
 }
 ```
 
-It checks the request, the rate limits and the places left in one
-transaction, so two people can't take the last place. The amount comes from
-the course's price for `sessionIds.length` days, never from the client. It
-stores the booking as `booked` and schedules the [emails](#emails).
+1. **Book** (`bookings.insertBooking`, an internal mutation): it checks the
+   request, the rate limits and the places left in one transaction, so two
+   people can't take the last place, and stores the booking as `booked`.
+   The amount comes from the course's price for `sessionIds.length` days,
+   never from the client. From here the booking holds its places.
+2. **Confirm:** it sends the participant's [confirmation](#emails) and
+   waits for the sender: Resend's API accepts a message synchronously and
+   answers its id, which is stored (`emailDeliveries`, see
+   [Delivery status](#delivery-status)); a local backend logs the email,
+   which counts as accepted. Then `bookings.confirmationAccepted` marks it
+   sent and schedules the admins' notifications, and `start` answers.
+3. **Or undo:** if the confirmation can't be sent (Resend refuses it, is
+   unreachable, the booking's link can't be made), the booking is deleted
+   again (`bookings.dropUnconfirmed`), which frees its places and drops
+   the details typed, the failure is logged (`booking.confirmation_failed`
+   with the reference and Resend's reason, then
+   `booking.unconfirmed_dropped`), and `start` throws `BOOKING_REJECTED`
+   with `CONFIRMATION_NOT_SENT`: the form says to try again in a moment or
+   to email Sofie. Nobody is notified about a booking that isn't there.
+
+A safety net covers an action that dies between 1 and 2: `insertBooking`
+schedules `dropUnconfirmed` for ten minutes later
+(`CONFIRMATION_DEADLINE_MS`), which deletes the booking if its
+confirmation still isn't marked sent and it is still `booked`. A booking
+whose confirmation went out, or that an admin already handled, is never
+touched.
+
+Places are held from step 1, so the wait for Resend doesn't let two people
+take the last one. An undone booking frees its places and no longer counts
+against the rate limits, so the person can simply try again.
 
 Stored normalized: the first and last name with single spaces, and the
 full name (`participant.name`, "First Last") next to them, which is what
@@ -386,27 +420,28 @@ A request that can't be booked throws a `ConvexError` whose data is
 }
 ```
 
-| `BookingProblem`              | When                                                                                      |
-| ----------------------------- | ----------------------------------------------------------------------------------------- |
-| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                           |
-| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                  |
-| `SESSIONS_EMPTY`              | No session day chosen                                                                     |
-| `SESSION_DUPLICATE`           | The same session id twice                                                                 |
-| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                      |
-| `PRICE_MISSING`               | The course has no price for that number of days                                           |
-| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                              |
-| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                               |
-| `EMAIL_INVALID`               | Not an email address                                                                      |
-| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit    |
-| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                       |
-| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                      |
-| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                   |
-| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                  |
-| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                |
-| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                        |
-| `TOO_MANY_ATTEMPTS`           | This email address made three bookings in the last ten minutes                            |
-| `BUSY`                        | 30 bookings site-wide in the last minute                                                  |
-| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused |
+| `BookingProblem`              | When                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                             |
+| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                    |
+| `SESSIONS_EMPTY`              | No session day chosen                                                                       |
+| `SESSION_DUPLICATE`           | The same session id twice                                                                   |
+| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                        |
+| `PRICE_MISSING`               | The course has no price for that number of days                                             |
+| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                |
+| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                 |
+| `EMAIL_INVALID`               | Not an email address                                                                        |
+| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit      |
+| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                         |
+| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                        |
+| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                     |
+| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                    |
+| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                  |
+| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                          |
+| `TOO_MANY_ATTEMPTS`           | This email address made three bookings in the last ten minutes                              |
+| `BUSY`                        | 30 bookings site-wide in the last minute                                                    |
+| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused   |
+| `CONFIRMATION_NOT_SENT`       | The booking was made but its confirmation couldn't be sent, so it was removed again (above) |
 
 The first sixteen come together from `checkBooking`, which the form can run
 itself before sending (`checkBooking({ course, request, today })`, with
@@ -414,7 +449,7 @@ itself before sending (`checkBooking({ course, request, today })`, with
 [`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
 request that passes those, and the places only for one that passes the rate
 limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
-together), and `SESSION_FULL` always alone.
+together), and `SESSION_FULL` and `CONFIRMATION_NOT_SENT` always alone.
 
 A personnummer must be a real date that isn't in the future with the right
 (Luhn) check digit. A space may stand where the dash does. A ten-digit one
@@ -481,8 +516,8 @@ Sentry. The admin API never answers it.
 ### Admin API
 
 `bookings.listForCourse`, `bookings.listAll`, `bookings.personalData` and
-`bookings.counts` answer `null` to anyone who isn't an admin, like
-`courses.listAll`. `bookings.markPaid` and `bookings.cancel` throw `Not
+`bookings.counts` and `bookings.emailProblems` answer `null` to anyone who
+isn't an admin, like `courses.listAll`. `bookings.markPaid` and `bookings.cancel` throw `Not
 authenticated` / `Not authorized`, like `courses.create`.
 
 - `bookings.listForCourse({ courseId: string })` → every booking of the
@@ -513,6 +548,15 @@ authenticated` / `Not authorized`, like `courses.create`.
     paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
     confirmationEmailedAt: number | null; // null: the confirmation hasn't gone out
     receiptEmailedAt: number | null; // null: the receipt hasn't gone out
+    // Each email the booking sent and where it stands, in the order sent
+    // (Delivery status). [] for bookings from before they were recorded.
+    emails: Array<{
+      kind: "confirmation" | "notification" | "receipt";
+      to: string; // who it was for
+      status: EmailDeliveryStatus; // "accepted", "delivered", "bounced", …
+      statusAt: number; // ms
+      problem: string | null; // Resend's bounce or failure text, or the send's error
+    }>;
   }>;
   ```
 
@@ -563,6 +607,16 @@ authenticated` / `Not authorized`, like `courses.create`.
   paid, and the places left on each session day as `PublicCourse` counts
   them (`null` for no limit). The admin's course list shows a course as full
   from it.
+- `bookings.emailProblems({})` → the bookings' emails that didn't arrive
+  (`bounced`, `complained`, `failed`, `suppressed`, or `rejected` when
+  sent) and that nobody has marked handled, newest first: `Array<{ id:
+  Id<"emailDeliveries">; bookingId; reference; participantName; course: {
+  id; title; deleted }; kind; to; status; statusAt; problem }>`. The
+  overview lists them as a to-do.
+- `bookings.dismissEmailProblem({ id: Id<"emailDeliveries"> })` → `null`:
+  Sofie has dealt with it, so `emailProblems` no longer lists it; the
+  booking's card still shows its status. Throws `Not authenticated` / `Not
+  authorized` for anyone else.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
   "bankgiro" | "swish" | "other" })` → `{ alreadyPaid: boolean;
   receiptNumber: string }`. `paidOn` is the day the money arrived,
@@ -601,17 +655,19 @@ the sender. Links, the logo and the fonts are on the deployment's
 ([`deliveredMessage`](convex/emailSender.ts), one rule for every email:
 bookings, receipts, admin notifications and password resets):
 
-| Where           | What happens to a message                                                                                                                                                                                                                                        |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production      | Sent through Resend to the recipient                                                                                                                                                                                                                             |
-| Vercel previews | Sent through Resend to its test inbox, `delivered@resend.dev`, which accepts and discards: it shows in Resend's log, reaches nobody and never bounces. The subject keeps `[Preview]` and ends with `[To: <who it was for>]`, which is also the body's first line |
-| Local backends  | Logged (`email.skipped_local_delivery`), never sent                                                                                                                                                                                                              |
+| Where           | What happens to a message                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Production      | Sent through Resend to the recipient                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Vercel previews | Sent through Resend to its test inbox, `delivered@resend.dev`, which accepts and discards: it shows in Resend's log, reaches nobody and never bounces. The subject keeps `[Preview]` and ends with `[To: <who it was for>]`, which is also the body's first line. A message already for one of Resend's test addresses (`bounced@resend.dev`, `complained@resend.dev`, `suppressed@resend.dev`, `delivered@resend.dev`, with any `+label`) keeps it, so a preview booking can try a bounce |
+| Local backends  | Logged (`email.skipped_local_delivery`), never sent                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-Sent through the same `EmailSender` as the password reset, each once; `bookings.emails` on the row records
-when.
+Sent through the same `EmailSender` as the password reset, each once;
+`bookings.emails` on the row records when, and `emailDeliveries` how each
+fared ([Delivery status](#delivery-status)).
 
 - **When a booking is made:** the participant's confirmation, in the
-  language they booked in. It is their only lasting record, so it says
+  language they booked in, sent by `bookings.start` itself, which answers
+  only once Resend has accepted it ([above](#bookingsstart-public-action-no-sign-in)). It is their only lasting record, so it says
   everything: course, the chosen days and times, start date, length, place,
   price, booking reference, a link to the booking's own page, how to pay
   (below), a receipt once it is paid, what to bring, and that she adds them to
@@ -622,21 +678,25 @@ when.
   och märk betalningen med SBS…" (the due date is the day of booking plus
   the payment term), with the same as rows; with neither, that the invoice
   comes separately from Sofie, as before.
-- **Also then:** a notification, in Swedish, to every admin account's email
+- **Then:** once the confirmation is accepted, a notification
+  (`bookingEmail.sendAdminNotifications`, scheduled), in Swedish, to every admin account's email
   address ([`adminNotificationEmails`](convex/admins.ts)): course, days,
   name, email, Instagram, health and injuries, baby age (mammaträning),
   language, amount and reference, and a link to `/admin` for the
   personnummer and address. The demo admin is skipped
   (`test@example.com` receives nothing), so a preview whose only admin is
   the demo one sends no notification.
-- **When one fails:** every email is still tried, the confirmation and
-  each notification on its own. Each failure is logged
-  (`booking.confirmation_failed` / `booking.notification_failed`, with the
-  reference and the reason, e.g. Resend's own error), and once all are
-  tried `bookingEmail:sendBookingEmails` fails with every reason in its
-  message, so it reaches [Sentry](#deploy-vercel). A confirmation that
-  failed stays unmarked: running the action again (dashboard → Functions)
-  sends it, and the admins' notifications again.
+- **When one fails:** a confirmation that can't be sent undoes its
+  booking (above). The admins' notifications are best effort: every admin
+  is tried, each failure is logged (`booking.notification_failed`, with
+  the reference and the reason, e.g. Resend's own error) and recorded as
+  `rejected` (so it shows on `/admin`), and once all are tried the action
+  fails with every reason in its message, so it reaches
+  [Sentry](#deploy-vercel). It doesn't send them again on its own: a run
+  again does nothing once any notification of the booking is recorded. A
+  receipt that can't be sent is recorded `rejected` and its action fails
+  the same way; running `bookingEmail:sendReceiptEmail` again (dashboard →
+  Functions) sends it.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
   participant, with the same link to the booking's page.
 - **Calendar links**, in the confirmation and the receipt: for exactly the
@@ -648,6 +708,54 @@ when.
   is deleted or back to draft (or no longer has the booked days) has none.
 
 **No email carries a personnummer or the participant's address.**
+
+#### Delivery status
+
+Each booking email gets a row in `emailDeliveries`
+([`emailDeliveries.ts`](convex/emailDeliveries.ts)): the booking, which
+email (`confirmation`, `notification`, `receipt`), who it was for, Resend's
+id, its status and when, and Resend's explanation when it didn't arrive.
+Never the message itself.
+
+| Status                                          | Means                                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `logged`                                        | A local backend printed it; nothing was sent                                                                                          |
+| `rejected`                                      | Resend refused it when it was sent (a notification or receipt; a refused confirmation undoes its booking instead)                     |
+| `accepted`                                      | Resend took it and answered its id; nothing heard since. Where no webhook points at the deployment (previews, usually), it stays here |
+| `sent`, `delivery_delayed`, `delivered`         | Resend's webhook events: on its way, retrying, in the recipient's mail server                                                         |
+| `bounced`, `complained`, `failed`, `suppressed` | It didn't arrive, or was marked as spam: Sofie should reach the person another way                                                    |
+
+Admin shows each booking's emails on its card ("Bekräftelse: levererad",
+"Bekräftelse: studsade" in red with Resend's reason), and every problem
+not yet marked handled as the first to-do on `/admin`
+(`bookings.emailProblems`, "Markera som klart" →
+`bookings.dismissEmailProblem`).
+
+**The webhook.** Resend posts its events to `POST /resend/webhook` on the
+deployment's HTTP actions URL (`https://<name>.convex.site`, routed in
+[`http.ts`](convex/http.ts), handled by
+[`resendWebhook.ts`](convex/resendWebhook.ts)):
+
+- Every request is checked first against the endpoint's signing secret,
+  the Convex env var `RESEND_WEBHOOK_SECRET` (`whsec_…`). Resend signs the
+  way Svix does ([`webhookSignature.ts`](src/webhookSignature.ts): HMAC-SHA256
+  of `<svix-id>.<svix-timestamp>.<raw body>`, any of the `v1,` signatures
+  in `svix-signature`, the timestamp within five minutes). Unsigned,
+  wrongly signed or stale: `401`. Without the env var: `503` (and
+  `email.webhook_not_configured` is logged).
+- It records `email.sent`, `email.delivered`, `email.delivery_delayed`,
+  `email.bounced`, `email.complained`, `email.failed` and
+  `email.suppressed`, found by Resend's id. Any other event, and any email
+  this deployment didn't send (Resend's webhooks are per account, so
+  password resets and other deployments' emails arrive too), is answered
+  `200` and ignored; a body that isn't JSON `400`.
+- **Idempotent:** a status only replaces one that is less far along (or
+  the same one, from a later event), so a repeated or late event (a
+  `sent` after `delivered`) changes nothing, and a bounce stays a bounce.
+- Logs carry the event type, Resend's id, the reference and which email,
+  never an address, the subject or Resend's text: `email.webhook_event`,
+  or `booking.email_not_delivered` as an error for a problem;
+  `email.webhook_refused` with the reason for a refused request.
 
 **Test emails.** `emailPreview.sendTest({ email, variant, locale })`
 (admins only, `Not authenticated` / `Not authorized` otherwise) renders one
@@ -767,6 +875,11 @@ still open. The same personnummer sealed twice gives different text, so two
 bookings by one person can't be matched in the dashboard either (and
 nothing looks a booking up by personnummer).
 
+Resend's webhook bodies are read for the email's id, the event, its time
+and Resend's bounce or failure text, and nothing else is kept (not the
+addresses or the subject); `emailDeliveries.to` repeats the address the
+booking already has.
+
 The plaintext exists only inside the function that needs it. It is never an
 argument of a scheduled function (those show in the dashboard), never in an
 email other than the organisation number on a receipt, never logged, and
@@ -815,7 +928,10 @@ Skatteverket's published test numbers, the emails at example.com.
 | `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
 | `seed:seedDemoAdmin`          | The [demo admin](#demo-admin)                                                                                                                                                                                                                                                                                                          | It keeps an existing account                                                                          |
 
-Seeded bookings send no email. **On previews** `configure:vercel`
+Seeded bookings send no email, but each has its emails recorded as
+delivered (a paid one's receipt too), except Petra's confirmation, which
+bounced, and Vera's, which is delayed (`DEMO_CONFIRMATION_TROUBLE`), so
+the admin has a bounce to show. **On previews** `configure:vercel`
 ([`configureVercel.ts`](scripts/configureVercel.ts)) runs all three, in that
 order, on every deploy, right after it has set the env (the bookings seed
 needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and
@@ -885,17 +1001,46 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   production and in the merge queue).
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
-  `RESEND_API_KEY` and `PERSONAL_DATA_KEY` from the Vercel project, plus
+  `RESEND_API_KEY`, `PERSONAL_DATA_KEY` and, when the Vercel project has it
+  for the target, `RESEND_WEBHOOK_SECRET` from the Vercel project, plus
   `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
   accounts, and never on production) and runs the three
   [demo data](#demo-data) seeds again, so each push shows the seed its own
   code has, not what an earlier push or a visitor left behind.
 - Every variable in [`vercelEnv.ts`](scripts/vercelEnv.ts) is required: a
-  missing one fails `deploy:vercel` before anything is pushed. The one
-  exception is `PERSONAL_DATA_KEY` on previews, which falls back to the
+  missing one fails `deploy:vercel` before anything is pushed. The
+  exceptions: `PERSONAL_DATA_KEY` on previews, which falls back to the
   development key (see [Personal data](#personal-data)); production must
-  have its own.
+  have its own. And `RESEND_WEBHOOK_SECRET`, which is optional: without
+  it the webhook endpoint answers `503` and statuses stay `accepted`.
+- **Resend's webhooks**, one per Vercel target, made and kept right by
+  [`setupResendWebhook.ts`](scripts/setupResendWebhook.ts) (safe to run
+  again):
+
+  ```sh
+  RESEND_ADMIN_API_KEY=… VERCEL_TOKEN=… VERCEL_TEAM_ID=team_… VERCEL_PROJECT_ID=prj_… \
+    pnpm setup:resend-webhook --target production --site-url https://<prod>.convex.site
+  ```
+
+  It finds the target's webhook by its endpoint,
+  `<site-url>/resend/webhook?target=<target>` (the backend ignores the
+  query), creates it or updates its URL, events and status, reads its
+  signing secret and upserts it on Vercel as `RESEND_WEBHOOK_SECRET`
+  (Sensitive) for that target only; the next deploy's `configure:vercel`
+  copies it to Convex. Nothing secret is printed. `RESEND_ADMIN_API_KEY`
+  must be a full-access key (the sending key in `RESEND_API_KEY` can't
+  manage webhooks); `VERCEL_TOKEN` needs access to the project.
+
+  | Target     | Webhook points at                                                                                                                                                                                                                                                          | Secret            |
+  | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+  | Production | production's `.convex.site`                                                                                                                                                                                                                                                | Vercel Production |
+  | Preview    | one preview backend at a time (previews are one backend per branch, and recreated when a schema change rejects their data): re-run the script with that backend's `.convex.site` to point it elsewhere. Every preview gets the same secret; the others simply hear nothing | Vercel Preview    |
+
+  Clicking it in Resend works too: Webhooks → Add webhook, the endpoint
+  above, the seven `email.*` events [Delivery status](#delivery-status)
+  records; then copy its signing secret into the Vercel variable.
+
 - Preview backends send through Resend, but only ever to its test inbox
   (see [Emails](#emails)), with `[Preview]` in the subject and sender name.
 - **Resend's sending domain** must be verified in the Resend account that

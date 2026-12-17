@@ -8,7 +8,7 @@ const SVIX_EXAMPLE = {
   secret: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
   signature: "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=",
   timestamp: "1614265330",
-};
+} satisfies Record<string, string>;
 const AT_EXAMPLE = 1_614_265_330_000;
 
 function check(overrides: {
@@ -48,6 +48,10 @@ test("a changed body, another secret or no signature is refused", async () => {
   expect(await check({ signature: null })).toBe("HEADERS_MISSING");
   expect(await check({ secret: "whsec_" })).toBe("SECRET_INVALID");
   expect(await check({ secret: "whsec_not base64!" })).toBe("SECRET_INVALID");
+});
+
+test("a secret given without its whsec_ prefix works the same", async () => {
+  expect(await check({ secret: SVIX_EXAMPLE.secret.slice("whsec_".length) })).toBeNull();
 });
 
 test("a request more than five minutes off is refused, either way", async () => {

@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
+import { DEMO_SELLER } from "../src/demoData";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
@@ -55,7 +56,9 @@ function domainNotVerified() {
   );
 }
 
-async function openCourse(t: TestConvex, spotsPerSession: number | null) {
+type OpenCourse = { admin: Awaited<ReturnType<typeof signedInUser>>; courseId: string };
+
+async function openCourse(t: TestConvex, spotsPerSession: number | null): Promise<OpenCourse> {
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const courseId = await admin.mutation(api.courses.create, {
     course: {
@@ -102,14 +105,14 @@ async function rows(t: TestConvex) {
 }
 
 async function rejection(call: Promise<unknown>) {
-  const error = await call.then(
+  const caught = await call.then(
     () => null,
-    (caught: Error) => caught,
+    (error: Error) => error,
   );
-  if (!(error instanceof ConvexError)) {
-    throw new TypeError(`expected a ConvexError, got ${String(error)}`);
+  if (!(caught instanceof ConvexError)) {
+    throw new TypeError(`expected a ConvexError, got ${String(caught)}`);
   }
-  return error.data;
+  return caught.data;
 }
 
 test("a booking is answered once Resend has accepted its confirmation, and keeps Resend's id", async () => {
@@ -226,6 +229,8 @@ test("a notification Resend refuses is listed for admins until one marks it hand
   const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
   const booked = await t.action(api.bookings.start, startArgs(courseId));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const later = await t.action(api.bookings.start, startArgs(courseId, "bea@example.com"));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   const reason =
     "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.";
@@ -234,7 +239,9 @@ test("a notification Resend refuses is listed for admins until one marks it hand
     reference: booked.reference,
   });
   const problems = await admin.query(api.bookings.emailProblems, {});
-  expect(problems).toEqual([
+  // Newest first.
+  expect(problems?.map((listed) => listed.reference)).toEqual([later.reference, booked.reference]);
+  expect(problems?.[1]).toEqual(
     expect.objectContaining({
       kind: "notification",
       participantName: "Anna Andersson",
@@ -243,9 +250,9 @@ test("a notification Resend refuses is listed for admins until one marks it hand
       status: "rejected",
       to: "sofie@example.com",
     }),
-  ]);
+  );
 
-  const [problem] = problems ?? [];
+  const problem = problems?.[1];
   if (!problem) {
     throw new Error("expected the refused notification");
   }
@@ -256,7 +263,138 @@ test("a notification Resend refuses is listed for admins until one marks it hand
 
   // Handled: it leaves the overview, but the card keeps it.
   await admin.mutation(api.bookings.dismissEmailProblem, { id: problem.id });
-  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([]);
-  const [card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
+  expect(
+    (await admin.query(api.bookings.emailProblems, {}))?.map((listed) => listed.reference),
+  ).toEqual([later.reference]);
+  const [, card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
   expect(card?.emails.map((email) => email.status)).toEqual(["accepted", "rejected"]);
+});
+
+test("a receipt Resend refuses is recorded with Resend's answer, and its action fails to be run again", async () => {
+  await using env = setup((to) =>
+    to === "anna@example.com" ? accepted("re_anna") : accepted("re_sofie"),
+  );
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const [row] = (await rows(t)).bookings;
+  if (!row) {
+    throw new Error("expected the booking");
+  }
+  env.sends.mockImplementation(async () => domainNotVerified());
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: row._id,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  await t.run(async (ctx) => {
+    // Run the receipt by hand below, to see it fail.
+    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
+      if (job.state.kind === "pending") {
+        await ctx.scheduler.cancel(job._id);
+      }
+    }
+  });
+
+  await expect(
+    t.action(internal.bookingEmail.sendReceiptEmail, { bookingId: row._id }),
+  ).rejects.toThrow("wasn't sent: Resend rejected the message (403)");
+  const receipt = (await rows(t)).deliveries.find((delivery) => delivery.kind === "receipt");
+  expect(receipt).toMatchObject({ resendId: null, status: "rejected", to: "anna@example.com" });
+  expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toBeNull();
+  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([
+    expect.objectContaining({ kind: "receipt", reference: booked.reference }),
+  ]);
+});
+
+test("a receipt whose booking link can't be made isn't sent", async () => {
+  await using env = setup(() => accepted("re_any"));
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  await t.action(api.bookings.start, startArgs(courseId));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const [row] = (await rows(t)).bookings;
+  if (!row) {
+    throw new Error("expected the booking");
+  }
+  await t.run(async (ctx) => {
+    await ctx.db.patch("bookings", row._id, {
+      accessTokenEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
+    });
+  });
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: row._id,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  env.sends.mockClear();
+
+  await expect(
+    t.action(internal.bookingEmail.sendReceiptEmail, { bookingId: row._id }),
+  ).rejects.toThrow("access token is unreadable");
+  expect(env.sends).not.toHaveBeenCalled();
+});
+
+test("the steps do nothing for a booking that is gone, and its email problems aren't listed", async () => {
+  await using env = setup((to) =>
+    to === "sofie@example.com" ? domainNotVerified() : accepted("re_anna"),
+  );
+  const t = env.t;
+  const { admin, courseId } = await openCourse(t, null);
+  await t.action(api.bookings.start, startArgs(courseId));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const [row] = (await rows(t)).bookings;
+  if (!row) {
+    throw new Error("expected the booking");
+  }
+  // Never done by the app (bookings are only removed before they are confirmed).
+  await t.run(async (ctx) => {
+    await ctx.db.delete("bookings", row._id);
+  });
+
+  expect(
+    await t.mutation(internal.bookings.confirmationAccepted, {
+      bookingId: row._id,
+      resendId: "re_late",
+      status: "accepted",
+      to: "anna@example.com",
+    }),
+  ).toBeNull();
+  expect(
+    await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: row._id }),
+  ).toBeNull();
+  expect(await admin.query(api.bookings.emailProblems, {})).toEqual([]);
+  // A webhook event about one of its emails is still recorded, without a reference.
+  expect(
+    await t.mutation(internal.emailDeliveries.recordEvent, {
+      problem: null,
+      resendId: "re_anna",
+      status: "delivered",
+      statusAt: 0,
+    }),
+  ).toEqual({ changed: true, kind: "confirmation", reference: null });
+  const delivered = (await rows(t)).deliveries.find((delivery) => delivery.resendId === "re_anna");
+  // No time in the event: the time it arrived.
+  expect(delivered?.statusAt).toBe(Date.now());
+});
+
+test("an unconfirmed booking is removed with whatever emails it recorded", async () => {
+  await using env = setup(() => accepted("re_unused"));
+  const t = env.t;
+  const { courseId } = await openCourse(t, null);
+  const half = await t.mutation(internal.bookings.insertBooking, startArgs(courseId));
+  await t.mutation(internal.emailDeliveries.recordSent, {
+    bookingId: half.bookingId,
+    kind: "notification",
+    problem: null,
+    resendId: null,
+    status: "logged",
+    to: "sofie@example.com",
+  });
+
+  await t.mutation(internal.bookings.dropUnconfirmed, { bookingId: half.bookingId });
+  expect(await rows(t)).toEqual({ bookings: [], deliveries: [] });
 });

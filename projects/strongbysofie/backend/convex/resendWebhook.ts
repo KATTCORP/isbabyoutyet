@@ -17,7 +17,7 @@
  * repeated event changes nothing. Logs carry the event type, Resend's id,
  * the booking reference and which email: never an address or the message.
  */
-import { emailEventFromWebhook, isEmailProblem } from "../src/emailDeliveries";
+import { isEmailProblem, webhookBody } from "../src/emailDeliveries";
 import { webhookSignatureProblem } from "../src/webhookSignature";
 import { internal } from "./_generated/api";
 import { env } from "./_generated/server";
@@ -30,13 +30,14 @@ function answer(status: number, text: string) {
   return new Response(text, { headers: { "Content-Type": "text/plain" }, status });
 }
 
-function parsedJson(body: string): { json: unknown } | null {
-  try {
-    return { json: JSON.parse(body) };
-  } catch {
-    return null;
-  }
-}
+/** What a recorded event logs: never an address or the message. */
+type WebhookLogDetails = {
+  readonly changed: boolean;
+  readonly email: string;
+  readonly reference: string | null;
+  readonly resendId: string;
+  readonly type: string;
+};
 
 /** The webhook endpoint's handler; `http.ts` wraps it in `httpAction`. */
 export async function handleResendWebhook(
@@ -63,14 +64,14 @@ export async function handleResendWebhook(
     console.warn("email.webhook_refused", { problem });
     return answer(401, "Invalid signature");
   }
-  const parsed = parsedJson(body);
-  if (parsed === null) {
+  const parsed = webhookBody(body);
+  if (parsed.kind === "not_json") {
     return answer(400, "Not JSON");
   }
-  const event = emailEventFromWebhook(parsed.json);
-  if (event === null) {
+  if (parsed.kind === "ignored") {
     return answer(200, "Ignored");
   }
+  const event = parsed.event;
   const recorded = await ctx.runMutation(internal.emailDeliveries.recordEvent, {
     problem: event.problem,
     resendId: event.resendId,
@@ -80,7 +81,7 @@ export async function handleResendWebhook(
   if (recorded === null) {
     return answer(200, "Not a booking's email");
   }
-  const details = {
+  const details: WebhookLogDetails = {
     changed: recorded.changed,
     email: recorded.kind,
     reference: recorded.reference,

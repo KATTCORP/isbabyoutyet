@@ -13,7 +13,7 @@ import { CustomersView } from "@/components/admin/customers-view";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
 import { OverviewView } from "@/components/admin/overview-view";
 import type { PublishCourses } from "@/components/admin/publish-course";
-import type { BookingSummary } from "@/lib/admin-bookings";
+import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { customersFromBookings } from "@/lib/customers";
 import { m } from "@/paraglide/messages";
@@ -171,8 +171,10 @@ test("a brand new site's overview says what each part is for and what to do firs
       bookings={[]}
       courseCount={0}
       drafts={[]}
+      emailProblems={[]}
       hasSeller={false}
       locale="sv"
+      onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
       openCourses={[]}
     />,
@@ -199,8 +201,10 @@ test("the overview shows what needs Sofie, what is open with the places left, an
       bookings={[BEA_PAID, ...many]}
       courseCount={3}
       drafts={[]}
+      emailProblems={[]}
       hasSeller
       locale="sv"
+      onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
       openCourses={open}
     />,
@@ -234,8 +238,10 @@ test("with everything paid and the seller saved there is nothing to do, and cour
         bookings={[BEA_PAID]}
         courseCount={2}
         drafts={[]}
+        emailProblems={[]}
         hasSeller
         locale="sv"
+        onDismissEmailProblem={vi.fn()}
         onPublish={vi.fn<PublishCourses>()}
         openCourses={[]}
       />,
@@ -248,13 +254,88 @@ test("with everything paid and the seller saved there is nothing to do, and cour
       bookings={[BEA_PAID]}
       courseCount={2}
       drafts={[]}
+      emailProblems={[]}
       hasSeller
       locale="sv"
+      onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
       openCourses={[unlimited]}
     />,
   );
   expect(screen.getByText(m.admin_overview_no_limit())).toBeTruthy();
+});
+
+test("emails that didn't arrive are the first to-do, each leading to its booking and marked done from there", async () => {
+  const onDismiss = vi.fn<(id: EmailProblem["id"]) => Promise<void>>().mockResolvedValue(undefined);
+  const problem: EmailProblem = {
+    bookingId: bookingId("booking-anna"),
+    course: { deleted: false, id: courseId("course-mamma"), title: TJEJ_COURSE.title },
+    // SAFETY: a Convex id is a string with a type-level brand; it never leaves the test.
+    id: "delivery-1" as EmailProblem["id"],
+    kind: "confirmation",
+    participantName: "Anna Andersson",
+    problem: "Permanent/General: The email account that you tried to reach does not exist.",
+    reference: "NA2222",
+    status: "bounced",
+    statusAt: Date.parse("2027-01-12T09:30:04.000Z"),
+    to: "anna@example.com",
+  };
+  using _view = await renderWithRouter(
+    <OverviewView
+      bookings={[BEA_PAID]}
+      courseCount={1}
+      drafts={[]}
+      emailProblems={[
+        problem,
+        {
+          ...problem,
+          course: { ...problem.course, deleted: true },
+          // SAFETY: a Convex id is a string with a type-level brand; it never leaves the test.
+          id: "delivery-2" as EmailProblem["id"],
+          kind: "receipt",
+          problem: null,
+          reference: "GONE22",
+          status: "complained",
+        },
+      ]}
+      hasSeller
+      locale="sv"
+      onDismissEmailProblem={onDismiss}
+      onPublish={vi.fn<PublishCourses>()}
+      openCourses={[]}
+    />,
+  );
+
+  const todo = document.querySelector<HTMLElement>('[data-attention="emails"]');
+  expect(todo?.textContent).toContain(m.admin_overview_email_problems({ count: 2 }));
+  expect(todo?.textContent).toContain(
+    m.admin_overview_email_problem_line({
+      email: m.admin_sent_email_confirmation(),
+      name: "Anna Andersson",
+      status: m.admin_sent_email_status_bounced(),
+    }),
+  );
+  expect(todo?.textContent).toContain("does not exist");
+  expect(screen.queryByText(m.admin_overview_all_good())).toBeNull();
+  expect(hrefOf(m.admin_overview_email_problem_open())).toBe(
+    "/admin/courses/course-mamma/bookings#NA2222",
+  );
+  // A deleted course has no bookings page to lead to; it can still be marked done.
+  const gone = document.querySelector<HTMLElement>('[data-email-problem="GONE22"]');
+  expect(gone?.textContent).toContain(
+    m.admin_overview_email_problem_line({
+      email: m.admin_sent_email_receipt(),
+      name: "Anna Andersson",
+      status: m.admin_sent_email_status_complained(),
+    }),
+  );
+  expect(gone?.querySelector("a")).toBeNull();
+  const [first] = screen.getAllByRole("button", { name: m.admin_overview_email_problem_dismiss() });
+  if (!first) {
+    throw new Error("expected a button");
+  }
+  fireEvent.click(first);
+  expect(onDismiss).toHaveBeenCalledExactlyOnceWith("delivery-1");
 });
 
 type BookingsProps = {

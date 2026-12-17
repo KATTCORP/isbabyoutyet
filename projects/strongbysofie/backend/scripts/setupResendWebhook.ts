@@ -94,14 +94,14 @@ const authorisedClient = Effect.fn("authorisedClient")(function* (
   );
 });
 
-
 /** Every webhook of the Resend account, a page of 100 at a time. */
 const listWebhooks = Effect.fn("listWebhooks")(function* (apiKey: Redacted.Redacted<string>) {
   const client = yield* authorisedClient(apiKey);
   const all: Array<typeof ListedWebhook.Type> = [];
   let after: string | null = null;
   for (;;) {
-    const params: Record<string, string> = after === null ? { limit: "100" } : { after, limit: "100" };
+    const params: Record<string, string> =
+      after === null ? { limit: "100" } : { after, limit: "100" };
     const response = yield* client.get(`${RESEND_API}/webhooks`, { urlParams: params });
     const page = yield* HttpClientResponse.schemaBodyJson(WebhookList)(response);
     all.push(...page.data);
@@ -120,6 +120,12 @@ function sameEvents(a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
 /** What `ensureWebhook` did. */
 export type WebhookChange = "created" | "unchanged" | "updated";
 
+/** The target's webhook, and what `ensureWebhook` had to do to it. */
+export type EnsuredWebhook = { readonly change: WebhookChange; readonly id: string };
+
+/** What a webhook is created or updated with. */
+type WebhookSettings = { readonly endpoint: string; readonly events: ReadonlyArray<string> };
+
 /**
  * Makes sure `target`'s webhook posts every recorded event to `endpoint`,
  * enabled. Answers its id and what had to change.
@@ -133,7 +139,7 @@ const ensureWebhook = Effect.fn("ensureWebhook")(function* (opts: {
   const existing = (yield* listWebhooks(opts.apiKey)).find((webhook) =>
     isTargetsWebhook(webhook.endpoint, opts.target),
   );
-  const wanted = { endpoint: opts.endpoint, events: RESEND_WEBHOOK_EVENTS };
+  const wanted: WebhookSettings = { endpoint: opts.endpoint, events: RESEND_WEBHOOK_EVENTS };
   if (existing === undefined) {
     const response = yield* client.execute(
       HttpClientRequest.post(`${RESEND_API}/webhooks`).pipe(
@@ -141,21 +147,24 @@ const ensureWebhook = Effect.fn("ensureWebhook")(function* (opts: {
       ),
     );
     const created = yield* HttpClientResponse.schemaBodyJson(WebhookId)(response);
-    return { change: "created" as WebhookChange, id: created.id };
+    const ensured: EnsuredWebhook = { change: "created", id: created.id };
+    return ensured;
   }
   if (
     existing.endpoint === opts.endpoint &&
     existing.status === "enabled" &&
     sameEvents(existing.events, RESEND_WEBHOOK_EVENTS)
   ) {
-    return { change: "unchanged" as WebhookChange, id: existing.id };
+    const ensured: EnsuredWebhook = { change: "unchanged", id: existing.id };
+    return ensured;
   }
   yield* client.execute(
     HttpClientRequest.patch(`${RESEND_API}/webhooks/${existing.id}`).pipe(
       HttpClientRequest.bodyJsonUnsafe({ ...wanted, status: "enabled" }),
     ),
   );
-  return { change: "updated" as WebhookChange, id: existing.id };
+  const ensured: EnsuredWebhook = { change: "updated", id: existing.id };
+  return ensured;
 });
 
 /** The webhook's signing secret (`whsec_…`), which only its own page answers. */
@@ -203,7 +212,9 @@ export const setupResendWebhook = Effect.fn("setupResendWebhook")(function* (opt
     endpoint,
     target: opts.target,
   });
-  yield* Console.log(`Resend webhook ${webhook.id} for ${opts.target} (${webhook.change}): ${endpoint}`);
+  yield* Console.log(
+    `Resend webhook ${webhook.id} for ${opts.target} (${webhook.change}): ${endpoint}`,
+  );
   const secretValue = yield* signingSecret({ apiKey: config.resendApiKey, id: webhook.id });
   yield* storeOnVercel({ config, secret: secretValue, target: opts.target });
   yield* Console.log(
@@ -218,7 +229,9 @@ if (isCli) {
     "setup-resend-webhook",
     {
       siteUrl: Flag.String("site-url").pipe(
-        Flag.withDescription("The Convex deployment's HTTP actions URL, https://<name>.convex.site"),
+        Flag.withDescription(
+          "The Convex deployment's HTTP actions URL, https://<name>.convex.site",
+        ),
       ),
       target: Flag.Literals("target", ["production", "preview"]).pipe(
         Flag.withDescription("The Vercel target whose webhook and secret to set up"),

@@ -866,6 +866,8 @@ describe("what bookings.start says no to", () => {
     ["BUSY", m.book_problem_busy],
     ["COURSE_NOT_OPEN", m.book_problem_course_not_open],
     ["COURSE_NOT_FOUND", m.book_problem_course_not_open],
+    // Resend refused the confirmation, so the booking was undone: try again or write to Sofie.
+    ["CONFIRMATION_NOT_SENT", () => m.book_problem_confirmation_not_sent({ email: CONTACT_EMAIL })],
   ];
 
   test.each(wholeBookingProblems)("%s shows above the button", async (problem, message) => {
@@ -1012,6 +1014,8 @@ describe("sending", () => {
     });
     expect(submitButton().textContent).toBe(m.book_sending());
     expect(submitButton().hasAttribute("data-pending")).toBe(true);
+    // The wait is for the confirmation email, and the form says so.
+    expect(screen.getByText(m.book_sending_note()).getAttribute("role")).toBe("status");
     submit();
     expect(onBook).toHaveBeenCalledOnce();
 
@@ -1020,6 +1024,7 @@ describe("sending", () => {
       expect(submitButton().disabled).toBe(false);
     });
     expect(onBook).toHaveBeenCalledOnce();
+    expect(screen.queryByText(m.book_sending_note())).toBeNull();
   });
 });
 

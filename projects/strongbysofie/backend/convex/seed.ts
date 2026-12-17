@@ -84,17 +84,17 @@ type DemoInsert = {
   readonly index: number;
 };
 
+/** One of a demo booking's emails. */
+type DemoDelivery = {
+  readonly bookingId: Id<"bookings">;
+  readonly kind: Doc<"emailDeliveries">["kind"];
+  readonly sentAt: number;
+  readonly to: string;
+  readonly trouble: DemoConfirmationTrouble | undefined;
+};
+
 /** A demo email as Resend's webhooks would have left it, a few seconds after it was sent. */
-async function insertDemoDelivery(
-  ctx: MutationCtx,
-  delivery: {
-    bookingId: Id<"bookings">;
-    kind: Doc<"emailDeliveries">["kind"];
-    sentAt: number;
-    to: string;
-    trouble: DemoConfirmationTrouble | undefined;
-  },
-) {
+async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
   const trouble = delivery.trouble;
   await ctx.db.insert("emailDeliveries", {
     bookingId: delivery.bookingId,
@@ -159,7 +159,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     sentAt: createdAt,
     to: booking.participant.email,
     trouble: DEMO_CONFIRMATION_TROUBLE.get(index),
-  } as const;
+  } as const satisfies Omit<DemoDelivery, "bookingId">;
   if (demo.state.kind !== "paid") {
     const bookingId = await ctx.db.insert("bookings", booking);
     await insertDemoDelivery(ctx, { ...confirmation, bookingId });

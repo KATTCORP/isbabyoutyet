@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * Where each email a booking sent stands (`emailDeliveries` table): what the
  * sender answered, then what Resend's webhooks report. Shared with the web
@@ -111,47 +113,76 @@ export type EmailEvent = DeliveryState & {
   readonly type: string;
 };
 
-function record(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
-  }
-  return Object.fromEntries(Object.entries(value));
-}
+/** Resend's explanation of a bounce (`data.bounce`), as its webhook sends it. */
+const bounceSchema = z.object({
+  message: z.string().nullish(),
+  subType: z.string().nullish(),
+  type: z.string().nullish(),
+});
 
-function text(value: unknown) {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
+/**
+ * The part of a Resend webhook body this records: its type, when, the
+ * email's id and Resend's explanation. Addresses and the subject are left
+ * out. https://resend.com/docs/webhooks/emails/bounced
+ */
+const webhookBodySchema = z.object({
+  created_at: z.string().nullish(),
+  data: z.object({
+    bounce: bounceSchema.nullish(),
+    email_id: z.string().trim().min(1),
+    failed: z.object({ reason: z.string().nullish() }).nullish(),
+  }),
+  type: z.string(),
+});
+
+type WebhookData = z.infer<typeof webhookBodySchema>["data"];
 
 /** "Permanent/General: The recipient's mail server rejected it", from `data.bounce` or `data.failed`. */
-function problemOf(data: Record<string, unknown>) {
-  const bounce = record(data.bounce);
-  const failed = record(data.failed);
-  const kind = bounce ? [text(bounce.type), text(bounce.subType)].filter(Boolean).join("/") : "";
-  const message = text(bounce?.message) ?? text(failed?.reason);
-  const problem = [kind || null, message].filter(Boolean).join(": ");
+function problemOf(data: WebhookData) {
+  const kind = [data.bounce?.type, data.bounce?.subType].filter(Boolean).join("/");
+  const message = data.bounce?.message ?? data.failed?.reason ?? null;
+  const problem = [kind, message].filter(Boolean).join(": ").trim();
   return problem === "" ? null : problem.slice(0, PROBLEM_MAX_LENGTH);
 }
 
-/**
- * The event a webhook body reports, or `null` for one this endpoint doesn't
- * record (another event type, or not an email event at all). Keeps only the
- * id, the status, when, and Resend's explanation: never the addresses or the
- * subject.
- */
-export function emailEventFromWebhook(body: unknown): EmailEvent | null {
-  const event = record(body);
-  const data = record(event?.data);
-  const type = text(event?.type);
-  const resendId = text(data?.email_id);
-  if (!event || !data || type === null || resendId === null || !isWebhookEventType(type)) {
+/** What a webhook body says: an event to record, one to ignore, or not JSON at all. */
+export type WebhookBody =
+  | { readonly event: EmailEvent; readonly kind: "event" }
+  | { readonly kind: "ignored" }
+  | { readonly kind: "not_json" };
+
+function parsedJson(raw: string): { json: unknown } | null {
+  try {
+    return { json: JSON.parse(raw) };
+  } catch {
     return null;
   }
-  const at = Date.parse(text(event.created_at) ?? "");
+}
+
+/**
+ * What a webhook's raw body reports: an email event this records, or
+ * `ignored` for anything else (another event type, a body without an
+ * email id). Keeps only the id, the status, when, and Resend's
+ * explanation: never the addresses or the subject.
+ */
+export function webhookBody(raw: string): WebhookBody {
+  const parsed = parsedJson(raw);
+  if (parsed === null) {
+    return { kind: "not_json" };
+  }
+  const body = webhookBodySchema.safeParse(parsed.json);
+  if (!body.success || !isWebhookEventType(body.data.type)) {
+    return { kind: "ignored" };
+  }
+  const at = Date.parse(body.data.created_at ?? "");
   return {
-    problem: problemOf(data),
-    resendId,
-    status: STATUS_BY_EVENT[type],
-    statusAt: Number.isNaN(at) ? 0 : at,
-    type,
+    event: {
+      problem: problemOf(body.data.data),
+      resendId: body.data.data.email_id,
+      status: STATUS_BY_EVENT[body.data.type],
+      statusAt: Number.isNaN(at) ? 0 : at,
+      type: body.data.type,
+    },
+    kind: "event",
   };
 }

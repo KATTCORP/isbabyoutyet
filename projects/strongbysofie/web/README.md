@@ -166,7 +166,10 @@ over says so, with how to reach Sofie, instead of the form. The page is
   rides on the keyboard. A focused field, also the first problem after a
   press, stops under its label and clear of the bar (`scroll-margin`, in
   `styles/app.css`). While sending, the button says so and can't be
-  pressed again.
+  pressed again, and a line on the bar says the confirmation email is
+  being sent: `bookings.start` is an action (`useAction`) that answers
+  only once Resend has accepted the confirmation, which takes a few
+  seconds.
 - **Landing on the days.** Every "Boka" for a course
   ([`BookLink`](src/components/book-link.tsx): the first screen's rows and
   the course cards) links to `/book/<slug>#days` when there are days to
@@ -190,7 +193,9 @@ over says so, with how to reach Sofie, instead of the form. The page is
   whoever found it, is placed by
   [`src/lib/booking-errors.ts`](src/lib/booking-errors.ts): on its field,
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
-  `BUSY`). `SESSION_FULL` unticks the day and names it; the live course
+  `BUSY`, and `CONFIRMATION_NOT_SENT`: the confirmation couldn't be sent,
+  so the booking was undone; try again, or email Sofie at the address in
+  `site.ts`). `SESSION_FULL` unticks the day and names it; the live course
   then shows it as full.
 - **The personnummer** is rewritten when the field is left, never while
   typing, by the backend's own parser (`normalizePersonalNumber`):
@@ -226,15 +231,15 @@ over says so, with how to reach Sofie, instead of the form. The page is
 
 Seven sections, in the header of every admin page:
 
-| Route                                                                                             | What                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                          | Overview: what needs Sofie (drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings |
-| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                                         |
-| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference              |
-| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                           |
-| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                           |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                               |
-| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give                      |
+| Route                                                                                             | What                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`                                                                                          | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                                                                    |
+| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                         |
+| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                      |
+| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                      |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                          |
+| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give                                                 |
 
 - **Course order** ([`admin-courses.ts`](src/lib/admin-courses.ts)): every
   admin list of courses (the course list, the bookings page's course filter)
@@ -271,6 +276,13 @@ Seven sections, in the header of every admin page:
   null` and an edit never sends one. The backend makes it from the title
   and start year, holds it once the course is published, and redirects
   the old one when a published course is renamed.
+- **Emails** ([backend: Delivery status](../backend/README.md#delivery-status)):
+  each booking's card lists the emails it sent (confirmation, the admins'
+  notifications, receipt) and where each stands ("Bekräftelse:
+  levererad"); one that bounced, was marked as spam or couldn't be sent is
+  red with Resend's reason. Every such problem is also the first to-do on
+  `/admin` ("Mejl som inte kom fram"), with a link to the booking's card
+  and "Markera som klart" once Sofie has reached the person another way.
 - **Personnummer and addresses** are shown on a booking's own card and
   written to CSV files, nowhere else. The lists across courses come from
   `bookings.listAll`, which has neither; exporting such a list fetches them
