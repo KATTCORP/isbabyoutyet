@@ -26,7 +26,7 @@ import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BabyIcon, IconContext } from "@phosphor-icons/react";
 import type { SupportedLocale } from "@isbabyoutyet/backend/src/i18n";
-import { LocaleProvider, getDetectedLocale, translate, useI18n } from "@/lib/i18n";
+import { LocaleProvider, getDetectedLocale, translator, useI18n } from "@/lib/i18n";
 import { DevBar } from "@/components/dev-bar";
 import { TanStackAppDevtools } from "@/components/tanstack-devtools";
 import { m } from "@/paraglide/messages";
@@ -47,8 +47,7 @@ export type RouterContext = {
 export const Route = createRootRouteWithContext<RouterContext>()({
   head: (opts) => {
     const locale = opts.match.context.locale ?? getDetectedLocale();
-    const description = translate(
-      locale,
+    const description = translator(locale)(
       "Track the progress of labour and birth – know when baby arrives!",
     );
     const title = m.app_name({}, { locale });

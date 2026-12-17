@@ -1,6 +1,6 @@
 import type { AppQueryClient } from "@/lib/query-client";
-import { setData } from "@raf-query/react";
-import { prefetchQuery } from "@/test/loadQuery";
+import { prefetch, setData } from "@raf-query/react";
+import { loadQuery } from "@/test/loadQuery";
 import { makeResource } from "@isbabyoutyet/backend/convex/test.resource";
 import type {
   AdminBrowserPushCapability,
@@ -23,7 +23,7 @@ export async function seedBrowserPushCapability(
 ) {
   // The loader's prefetch starts detection (never fresh); the seed, written
   // while it runs, wins over its late answer.
-  const handle = await prefetchQuery(queryClient, browserPushCapabilityQuery, opts.babyRef);
+  const handle = await loadQuery(queryClient, prefetch(browserPushCapabilityQuery, opts.babyRef));
   setData(queryClient, browserPushCapabilityQuery, opts.babyRef, opts.capability);
   return handle;
 }
@@ -33,7 +33,7 @@ export async function seedAdminBrowserPushCapability(
   queryClient: AppQueryClient,
   capability: AdminBrowserPushCapability,
 ) {
-  const handle = await prefetchQuery(queryClient, adminBrowserPushCapabilityQuery);
+  const handle = await loadQuery(queryClient, prefetch(adminBrowserPushCapabilityQuery));
   setData(queryClient, adminBrowserPushCapabilityQuery, capability);
   return handle;
 }

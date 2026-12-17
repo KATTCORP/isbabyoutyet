@@ -19,7 +19,7 @@ import {
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { BabyIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import type { TranslationFunction } from "@/lib/i18n";
-import { translate, useI18n } from "@/lib/i18n";
+import { translator, useI18n } from "@/lib/i18n";
 import { robotsNoIndexMeta } from "@/lib/seo";
 
 function forgotPasswordSchema(t: TranslationFunction) {
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/auth/forgot-password")({
   head: (opts) => ({
     meta: [
       {
-        title: translate(opts.match.context.locale, "Reset your password – Is Baby Out Yet?"),
+        title: translator(opts.match.context.locale)("Reset your password – Is Baby Out Yet?"),
       },
       ...robotsNoIndexMeta(),
     ],

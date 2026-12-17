@@ -1,5 +1,5 @@
 import { fireEvent, render, within } from "@testing-library/react";
-import { load, QueryClientProvider, swr } from "@raf-query/react";
+import { QueryClientProvider, load, prefetch, swr } from "@raf-query/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -33,7 +33,7 @@ import {
 } from "@/test/convexTestSeed";
 import type { SeededBaby } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
-import { prefetchQuery } from "@/test/loadQuery";
+import { loadQuery } from "@/test/loadQuery";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 import { visitorTagQuery } from "@/lib/visitor-tag";
 import { stubQueryClientResource } from "@/test/stubQueryClient";
@@ -84,10 +84,7 @@ function renderComposerTree(
 ) {
   return (
     <QueryClientProvider client={harness.queryClient}>
-      <ConvexProvider
-        // @ts-expect-error — integration client is not ConvexReactClient
-        client={harness.convexClient}
-      >
+      <ConvexProvider client={harness.convexClient}>
         <LocaleProvider locale={opts.locale}>
           <UpdateComposer
             baby={opts.baby}
@@ -155,17 +152,14 @@ async function renderTimelineFeedFrom(
 
   // As the baby route's loader does on a client navigation.
   await harness.refresh();
-  const visitorTag = await prefetchQuery(harness.queryClient, visitorTagQuery, opts.publicId);
+  const visitorTag = await loadQuery(harness.queryClient, prefetch(visitorTagQuery, opts.publicId));
   // As the baby route's loader reads the feed.
   const [{ timeline }] = await load(harness.queryClient, {
     timeline: swr(timelineQuery, timelineInput({ from: opts.item, publicId: opts.publicId })),
   });
   return await renderWithTestRouter(
     <QueryClientProvider client={harness.queryClient}>
-      <ConvexProvider
-        // @ts-expect-error — integration client is not ConvexReactClient
-        client={harness.convexClient}
-      >
+      <ConvexProvider client={harness.convexClient}>
         <LocaleProvider locale="en-GB">
           <TimelineFeed
             baby={opts.baby}
@@ -800,11 +794,12 @@ test("update delete and set-as-photo handlers toast on success and error", async
   const originalMutation = harness.convexClient.mutation.bind(harness.convexClient);
   const mutationSpy = vi
     .spyOn(harness.convexClient, "mutation")
-    .mockImplementation(async (mutation, args) => {
+    .mockImplementation(async (...call) => {
+      const args = call[1];
       if (isMutationArgsRecord(args) && "updateId" in args && !("encouragementId" in args)) {
         throw new Error("nope");
       }
-      return await originalMutation(mutation, args);
+      return await originalMutation(call[0], call[1]);
     });
   await using _mutationSpy = makeResource({}, () => {
     mutationSpy.mockRestore();
@@ -831,11 +826,12 @@ test("update delete and set-as-photo handlers toast on success and error", async
     babyId: baby.babyId,
     message: "Pin fail",
   });
-  vi.spyOn(harness.convexClient, "mutation").mockImplementation(async (mutation, args) => {
+  vi.spyOn(harness.convexClient, "mutation").mockImplementation(async (...call) => {
+    const args = call[1];
     if (isMutationArgsRecord(args) && "updateId" in args && !("encouragementId" in args)) {
       throw new Error("offline");
     }
-    return await originalMutation(mutation, args);
+    return await originalMutation(call[0], call[1]);
   });
 
   {
@@ -1600,7 +1596,10 @@ test("the server render has the context above the linked item and the divider ab
   await using server = stubQueryClientResource((query, args) => harness.client.query(query, args), {
     isServer: true,
   });
-  const visitorTag = await prefetchQuery(server.queryClient, visitorTagQuery, seeded.baby.babyId);
+  const visitorTag = await loadQuery(
+    server.queryClient,
+    prefetch(visitorTagQuery, seeded.baby.babyId),
+  );
   // As the baby route's loader reads the feed.
   const [{ timeline }] = await load(server.queryClient, {
     timeline: swr(
@@ -1615,10 +1614,7 @@ test("the server render has the context above the linked item and the divider ab
     routeTree: createRootRoute({
       component: () => (
         <QueryClientProvider client={server.queryClient}>
-          <ConvexProvider
-            // @ts-expect-error — integration client is not ConvexReactClient
-            client={harness.convexClient}
-          >
+          <ConvexProvider client={harness.convexClient}>
             <LocaleProvider locale="en-GB">
               <TimelineFeed
                 baby={notYetBaby}

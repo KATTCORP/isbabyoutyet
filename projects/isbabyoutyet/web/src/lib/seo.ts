@@ -7,7 +7,7 @@ import { DEFAULT_TIME_ZONE } from "@isbabyoutyet/backend/src/timeZone";
 import { getCurrentStatus } from "@isbabyoutyet/backend/src/types";
 import { getDaysUntilDueDate, getOverdueDays, getThemePrimaryColor } from "@/components/baby/utils";
 import type { Today } from "@/components/baby/utils";
-import { translate } from "@/lib/i18n";
+import { translator } from "@/lib/i18n";
 import { isIndexableBabyPublicId, searchRobotsMeta } from "@/lib/robots";
 import { absoluteUrl, canonicalUrl } from "@/lib/site-url";
 
@@ -43,19 +43,17 @@ function babyPageTitle(baby: BabySeoInput) {
   const isBorn = !!baby.babyBorn;
   const locale = baby.locale;
 
-  let title = translate(locale, "Is {{name}} out yet?", { name: baby.name });
+  let title = translator(locale)("Is {{name}} out yet?", { name: baby.name });
   if (!isBorn && exactDueDate) {
     if (overdueDays > 0) {
-      title = translate(
-        locale,
+      title = translator(locale)(
         overdueDays === 1
           ? "{{count}} day overdue – Is {{name}} out yet?"
           : "{{count}} days overdue – Is {{name}} out yet?",
         { count: overdueDays, name: baby.name },
       );
     } else {
-      title = translate(
-        locale,
+      title = translator(locale)(
         daysUntilDueDate === 1
           ? "{{count}} day until due date – Is {{name}} out yet?"
           : "{{count}} days until due date – Is {{name}} out yet?",
@@ -63,7 +61,7 @@ function babyPageTitle(baby: BabySeoInput) {
       );
     }
   }
-  return translate(locale, "{{title}} – Track Your Baby's Journey", { title });
+  return translator(locale)("{{title}} – Track Your Baby's Journey", { title });
 }
 
 function babyPageDescription(
@@ -74,23 +72,21 @@ function babyPageDescription(
   const locale = baby.locale;
   switch (status.type) {
     case "born":
-      return translate(locale, "{{name}} has arrived! See the announcement and follow along.", {
+      return translator(locale)("{{name}} has arrived! See the announcement and follow along.", {
         name: baby.name,
       });
     case "gone_to_hospital":
-      return translate(
-        locale,
+      return translator(locale)(
         "{{name}}'s family has gone to hospital. Follow live updates on the baby page.",
         { name: baby.name },
       );
     case "labor_started":
-      return translate(
-        locale,
+      return translator(locale)(
         "{{name}}'s labour has started. Follow live updates on the baby page.",
         { name: baby.name },
       );
     case "not_yet":
-      return translate(locale, "Track {{name}}'s journey – know when baby arrives!", {
+      return translator(locale)("Track {{name}}'s journey – know when baby arrives!", {
         name: baby.name,
       });
     default: {
@@ -104,13 +100,13 @@ function babyPageDescription(
 export function babyStatusLabel(opts: { locale: SupportedLocale; status: BabyStatus }) {
   switch (opts.status.type) {
     case "born":
-      return translate(opts.locale, "Yes! Baby is out");
+      return translator(opts.locale)("Yes! Baby is out");
     case "gone_to_hospital":
-      return translate(opts.locale, "Gone to hospital");
+      return translator(opts.locale)("Gone to hospital");
     case "labor_started":
-      return translate(opts.locale, "Labour started");
+      return translator(opts.locale)("Labour started");
     case "not_yet":
-      return translate(opts.locale, "Not yet");
+      return translator(opts.locale)("Not yet");
     default: {
       const _exhaustive: never = opts.status;
       return _exhaustive;
@@ -125,7 +121,7 @@ export function babyStatusDetail(opts: {
 }) {
   const locale = opts.baby.locale;
   if (opts.status.type === "born") {
-    return translate(locale, "Yes! Baby is out");
+    return translator(locale)("Yes! Baby is out");
   }
   if (opts.status.type !== "not_yet") {
     return babyStatusLabel({ locale, status: opts.status });
@@ -140,15 +136,13 @@ export function babyStatusDetail(opts: {
   const today: Today = { now: Date.now(), timeZone: opts.baby.timeZone ?? DEFAULT_TIME_ZONE };
   const overdueDays = getOverdueDays(opts.baby.dueDate, today);
   if (overdueDays > 0) {
-    return translate(
-      locale,
+    return translator(locale)(
       overdueDays === 1 ? "{{count}} day overdue" : "{{count}} days overdue",
       { count: overdueDays },
     );
   }
   const daysUntil = getDaysUntilDueDate(opts.baby.dueDate, today);
-  return translate(
-    locale,
+  return translator(locale)(
     daysUntil === 1 ? "{{count}} day until due date" : "{{count}} days until due date",
     { count: daysUntil },
   );

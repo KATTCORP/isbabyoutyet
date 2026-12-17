@@ -79,21 +79,20 @@ export function getDetectedLocale() {
   return resolveSupportedLocale(getLocale());
 }
 
-export function translate<TKey extends TranslationKey>(
-  locale: SupportedLocale,
-  key: TKey,
-  ...args: TranslationArguments<TKey>
-) {
-  const variables = args[0] ?? {};
-  const fallback = enGB[key];
-  if (fallback === undefined) {
-    throw new Error(`Missing base translation for ${key}`);
-  }
-  let message: string = catalogs[locale][key] ?? fallback;
-  for (const [name, value] of Object.entries(variables)) {
-    message = message.replaceAll(`{{${name}}}`, () => String(value));
-  }
-  return message;
+/** The {@link TranslationFunction} for `locale`, outside React (`useI18n` inside). */
+export function translator(locale: SupportedLocale): TranslationFunction {
+  return (key, ...args) => {
+    const variables = args[0] ?? {};
+    const fallback = enGB[key];
+    if (fallback === undefined) {
+      throw new Error(`Missing base translation for ${key}`);
+    }
+    let message: string = catalogs[locale][key] ?? fallback;
+    for (const [name, value] of Object.entries(variables)) {
+      message = message.replaceAll(`{{${name}}}`, () => String(value));
+    }
+    return message;
+  };
 }
 
 type I18n = {
@@ -105,8 +104,7 @@ export function useI18n(): I18n {
   const locale = useContext(LocaleContext);
   return {
     locale,
-    t: (<TKey extends TranslationKey>(key: TKey, ...args: TranslationArguments<TKey>) =>
-      translate(locale, key, ...args)) satisfies TranslationFunction,
+    t: translator(locale),
   };
 }
 

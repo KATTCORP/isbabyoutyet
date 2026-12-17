@@ -19,12 +19,7 @@ export async function renderWithConvexTest(opts: {
   return await renderWithTestRouter(
     <LocaleProvider locale="en-GB">
       <QueryClientProvider client={opts.harness.queryClient}>
-        <ConvexProvider
-          // @ts-expect-error — integration client is not ConvexReactClient
-          client={opts.harness.convexClient}
-        >
-          {wrapped}
-        </ConvexProvider>
+        <ConvexProvider client={opts.harness.convexClient}>{wrapped}</ConvexProvider>
       </QueryClientProvider>
     </LocaleProvider>,
   );

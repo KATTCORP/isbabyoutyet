@@ -10,7 +10,7 @@ import type { BabyDueDateDisplay } from "@/lib/seo";
 import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, babyStatusDetail } from "@/lib/seo";
 import type { OgBabyArt } from "@/lib/og-baby-art";
 import { BabyFace, OG_AVATAR, getOgBabyArt, withAlpha } from "@/lib/og-baby-art";
-import { splitMessageList, translate } from "@/lib/i18n";
+import { splitMessageList, translator } from "@/lib/i18n";
 import { CANONICAL_ORIGIN } from "@/lib/site-url";
 
 const SITE_HOST = new URL(CANONICAL_ORIGIN).host;
@@ -137,49 +137,49 @@ function babyOgStatusCopy(opts: { baby: BabyOgImageInput; status: BabyStatus }):
   const locale = opts.baby.locale;
   const timeZone = opts.baby.timeZone ?? DEFAULT_TIME_ZONE;
   const since = (key: "Born" | "Since" | "Started", date: string) =>
-    `${translate(locale, key)} ${formatDate(date, { locale, timeZone })}`;
+    `${translator(locale)(key)} ${formatDate(date, { locale, timeZone })}`;
   switch (opts.status.type) {
     case "born": {
       return {
-        answer: translate(locale, "Yes! Baby is out"),
-        detail: translate(locale, "Welcome to the world, little one"),
+        answer: translator(locale)("Yes! Baby is out"),
+        detail: translator(locale)("Welcome to the world, little one"),
         highlight: true,
         note: since("Born", opts.status.date),
       };
     }
     case "gone_to_hospital": {
       return {
-        answer: translate(locale, "Gone to hospital!"),
-        detail: translate(locale, "Almost there now"),
+        answer: translator(locale)("Gone to hospital!"),
+        detail: translator(locale)("Almost there now"),
         highlight: true,
         note: since("Since", opts.status.date),
       };
     }
     case "labor_started": {
       return {
-        answer: translate(locale, "Labour started!"),
+        answer: translator(locale)("Labour started!"),
         detail: getMilestonePolicy(opts.baby).visibility.showHospital
-          ? translate(locale, "Not gone to hospital yet")
-          : translate(locale, "Things are happening!"),
+          ? translator(locale)("Not gone to hospital yet")
+          : translator(locale)("Things are happening!"),
         highlight: true,
         note: since("Started", opts.status.date),
       };
     }
     case "not_yet": {
-      const answer = translate(locale, "Not yet");
+      const answer = translator(locale)("Not yet");
       if (opts.baby.dueDateDisplayMode === "message") {
         return {
           answer,
-          detail: opts.baby.publicDueDateText || translate(locale, "Baby is still on the way"),
+          detail: opts.baby.publicDueDateText || translator(locale)("Baby is still on the way"),
           highlight: false,
-          note: opts.baby.publicDueDateText ? translate(locale, "Baby is still on the way") : null,
+          note: opts.baby.publicDueDateText ? translator(locale)("Baby is still on the way") : null,
         };
       }
       return {
         answer,
         detail: babyStatusDetail({ baby: opts.baby, status: opts.status }),
         highlight: getOverdueDays(opts.baby.dueDate, { now: Date.now(), timeZone }) > 0,
-        note: translate(locale, "Due date: {{date}}", {
+        note: translator(locale)("Due date: {{date}}", {
           date: formatDueDate(opts.baby.dueDate, locale),
         }),
       };
@@ -267,7 +267,7 @@ export async function createBabyOgImage(baby: BabyOgImageInput) {
   const art = getOgBabyArt(ogBaby.theme);
   const palette = art.palette;
   const status = getCurrentStatus(ogBaby);
-  const headline = translate(ogBaby.locale, "Is {{name}} out yet?", { name: ogBaby.name });
+  const headline = translator(ogBaby.locale)("Is {{name}} out yet?", { name: ogBaby.name });
   const copy = babyOgStatusCopy({ baby: ogBaby, status });
   // "…" is drawn when a line clamp truncates a long name or message.
   const fontText = `${headline}${copy.answer}${copy.detail}${copy.note ?? ""}${SITE_HOST}…`;
@@ -676,13 +676,12 @@ function homepageOgIllustration() {
 
 export async function createHomepageOgImage(locale: SupportedLocale) {
   const c = HOMEPAGE_OG_COLORS;
-  const badge = translate(locale, "Free forever, no ads");
-  const before = translate(locale, "Hero before");
-  const babyWord = splitMessageList(translate(locale, "Hero names"))[0] ?? "";
-  const after = translate(locale, "Hero after");
+  const badge = translator(locale)("Free forever, no ads");
+  const before = translator(locale)("Hero before");
+  const babyWord = splitMessageList(translator(locale)("Hero names"))[0] ?? "";
+  const after = translator(locale)("Hero after");
   const tagline = textForOgImage(
-    translate(
-      locale,
+    translator(locale)(
       'Stop answering "any news yet?" texts. Share one link and let everyone follow along.',
     ),
   );

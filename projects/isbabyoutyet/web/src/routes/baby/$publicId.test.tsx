@@ -1,4 +1,4 @@
-import { getData } from "@raf-query/react";
+import { getData, swr } from "@raf-query/react";
 import type { AppQueryClient } from "@/lib/query-client";
 import { isFunction, isPlainObject } from "@workspace/runtime/guards";
 import type { JsonValue } from "@workspace/runtime/json";
@@ -859,9 +859,7 @@ async function renderLatestFeedTwoPages(harness: ConvexTestHarness) {
   const seeded = await seedFeedMessages(harness, { count: TIMELINE_PAGE_SIZE + 2 });
   await loadQuery(
     harness.queryClient,
-    timelineQuery,
-    timelineInput({ from: null, publicId: seeded.publicId }),
-    { pages: 2 },
+    swr(timelineQuery, timelineInput({ from: null, publicId: seeded.publicId }), { pages: 2 }),
   );
   const ctx = await renderBabyPage(harness, `/baby/${seeded.publicId}`);
   await ctx.view.findByText("Message 1");
