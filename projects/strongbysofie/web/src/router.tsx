@@ -113,8 +113,4 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof getRouter>;
   }
-  interface HistoryState {
-    /** Set by `BookLink` for a course with days to pick: the form lands on them (`booking-days.ts`). */
-    bookDays: boolean | undefined;
-  }
 }

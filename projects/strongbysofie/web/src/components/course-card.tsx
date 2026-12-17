@@ -58,7 +58,7 @@ export const FACTS =
   "grid grid-cols-[4rem_1fr] gap-x-4 text-base leading-[1.4] *:border-t *:border-border *:py-1.5 sm:grid-cols-[6rem_1fr] sm:text-[1.0625rem] sm:*:py-[0.9rem] [&>dt]:pt-[0.575rem] [&>dt]:text-[0.75rem] [&>dt]:font-semibold [&>dt]:tracking-[0.16em] [&>dt]:text-muted-foreground [&>dt]:uppercase sm:[&>dt]:pt-[1.15rem]";
 
 /** The places left on a session day: in ink, so it reads before the day's note. */
-export const SPOTS = "block font-medium text-ink";
+const SPOTS = "block font-medium text-ink";
 
 /** The facts of a booking: each label over its value on a phone, beside it on wider screens. */
 export const RECEIPT_FACTS =
@@ -69,13 +69,15 @@ function waitlistHref(title: string) {
 }
 
 type SessionAsideProps = {
-  readonly course: PublicCourse;
+  readonly course: Pick<PublicCourse, "spotsPerSession">;
   readonly locale: Locale;
+  /** The note's size, where it differs from the text around it (the booking form's cards). */
+  readonly noteClassName: string;
   readonly session: PublicCourseSession;
 };
 
-/** Under a session day: the places left on it, then its note. */
-function SessionAside(props: SessionAsideProps) {
+/** Under a session day, on a course card and the booking form's day cards: the places left on it, then its note. */
+export function SessionAside(props: SessionAsideProps) {
   const spots = spotsLabel({
     session: props.session,
     spotsPerSession: props.course.spotsPerSession,
@@ -88,7 +90,9 @@ function SessionAside(props: SessionAsideProps) {
     <>
       {spots === null ? null : <span className={SPOTS}>{spots}</span>}
       {note === null ? null : (
-        <span className="block text-muted-foreground">{localized(note, props.locale)}</span>
+        <span className={cn("block text-muted-foreground", props.noteClassName)}>
+          {localized(note, props.locale)}
+        </span>
       )}
     </>
   );
@@ -195,7 +199,12 @@ export function CourseCard(props: CourseCardProps) {
                 <span className="block font-semibold">
                   {sessionDayLabel(course, { locale: props.locale, session })}
                 </span>
-                <SessionAside course={course} locale={props.locale} session={session} />
+                <SessionAside
+                  course={course}
+                  locale={props.locale}
+                  noteClassName=""
+                  session={session}
+                />
               </li>
             ))}
           </ul>

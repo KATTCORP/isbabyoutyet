@@ -2,23 +2,19 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { hasDaysToPick } from "@/lib/booking-days";
-
 type BookLinkProps = {
   /** For a link whose visible text doesn't name the course. */
   readonly ariaLabel: string | null;
   readonly children: ReactNode;
   readonly className: string;
-  readonly course: Pick<PublicCourse, "sessions" | "slug">;
+  readonly course: Pick<PublicCourse, "slug">;
 };
 
 /**
  * Every "Boka" for an open course: a link to its booking form, so where
  * booking lives changes in one place. While the form loads the link carries
  * `data-pending` (and `aria-busy`), so it can stay pressed and turn its
- * arrow into a spinner (`PendingArrow`). With days to choose between it
- * lands on them (history state, not the address: `booking-days.ts`), and
- * leaves the scrolling to the form.
+ * arrow into a spinner (`PendingArrow`).
  */
 export function BookLink(props: BookLinkProps) {
   const matchRoute = useMatchRoute();
@@ -31,8 +27,6 @@ export function BookLink(props: BookLinkProps) {
       className={props.className}
       data-pending={isPending ? "" : undefined}
       params={{ slug: props.course.slug }}
-      resetScroll={!hasDaysToPick(props.course)}
-      state={{ bookDays: hasDaysToPick(props.course) }}
       to="/book/$slug"
     >
       {props.children}

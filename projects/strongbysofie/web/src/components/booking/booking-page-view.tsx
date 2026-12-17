@@ -84,8 +84,6 @@ function MammaInfo() {
  */
 export function BookingPageView(props: {
   course: PublicCourse;
-  /** Arrived from a "Boka" with days to pick (`booking-days.ts`): the form focuses the first day. */
-  focusDays: boolean;
   locale: Locale;
   /** Makes the booking and moves on to its page; rejects with what `bookings.start` threw. */
   onBook: (args: StartBookingArgs) => Promise<void>;
@@ -112,7 +110,6 @@ export function BookingPageView(props: {
         {isBookable(course) ? (
           <BookingFormView
             course={course}
-            focusDays={props.focusDays}
             // A fresh form per course, so nothing carries over between them.
             key={course.id}
             locale={props.locale}

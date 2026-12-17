@@ -1,11 +1,5 @@
 import { load, swr } from "@raf-query/react";
-import {
-  createFileRoute,
-  notFound,
-  redirect,
-  useLocation,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 
@@ -50,9 +44,6 @@ function BookingPage() {
   // Live in the browser: the places left count down while the form is open.
   const course = usePublicCourse(Route.useLoaderData().course);
   const startBooking = useMutation(api.bookings.start);
-  // Came from a "Boka" with days to pick (`booking-days.ts`). History
-  // state never reaches the server, and it changes no markup.
-  const bookDays = useLocation({ select: (location) => location.state.bookDays === true });
 
   // Gone since the page loaded (an admin deleted or unpublished it).
   if (!course) {
@@ -61,7 +52,6 @@ function BookingPage() {
   return (
     <BookingPageView
       course={course}
-      focusDays={bookDays}
       locale={locale}
       onBook={async (args) => {
         const booked = await startBooking(args);

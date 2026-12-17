@@ -174,15 +174,6 @@ describe("how we train", () => {
     ).toBeNull();
   });
 
-  it("a course's Boka links to its booking page with nothing after the address", async () => {
-    const tjej = placeholder("tjejtraning-var-2027");
-    using _view = await renderHome([SPRING, tjej]);
-
-    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(
-      new Set([`/book/${SPRING.slug}`, `/book/${tjej.slug}`]),
-    );
-  });
-
   it("links no class anywhere when there is nothing to book", async () => {
     using _view = await renderHome([]);
 
