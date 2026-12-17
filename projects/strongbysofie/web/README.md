@@ -14,9 +14,10 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 - The home page, `/` ([`src/routes/index.tsx`](src/routes/index.tsx),
   [`HomeView`](src/components/home/home-view.tsx)). It
   loads the public courses. With a course that is `open` or `full` it lists
-  the bookable ones in its first screen (each row a jump to the course's
-  card), shows every open or full course once with the places left on each
-  day, and has **one "Boka" per course**, which leads to the booking form.
+  the bookable ones in its first screen (each row a "Boka" straight to the
+  course's booking form, pressed flat when tapped and with a spinner while
+  the form loads), and shows every open or full course once with the places
+  left on each day and its own "Boka" to the same form.
   With none (production's state until Sofie opens a course) it is the page
   that says what the training is and that booking is an email or an
   Instagram message to her.

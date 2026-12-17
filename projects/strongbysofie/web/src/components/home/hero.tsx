@@ -5,7 +5,7 @@ import { cn } from "@workspace/ui/lib/utils";
 
 import { BookLink } from "@/components/book-link";
 import { ReelVideo } from "@/components/reel-video";
-import { BUTTON, CAPS, LineIcon, Logo, TEXT_LINK } from "@/components/site-ui";
+import { BUTTON, CAPS, LineIcon, Logo, PendingArrow, TEXT_LINK } from "@/components/site-ui";
 import {
   courseDaysShort,
   courseStartShort,
@@ -20,22 +20,13 @@ import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
-/**
- * What a row of the first screen's list is for: booking (a row where
- * "Boka" is all there is), or showing the course further down the page,
- * where its one "Boka" is (the home page).
- */
-type QuickRowGo = "book" | "show";
-
 type HeroProps = {
-  readonly go: QuickRowGo;
   readonly listed: QuickBook;
   readonly locale: Locale;
 };
 
 type QuickRowProps = {
   readonly course: PublicCourse;
-  readonly go: QuickRowGo;
   readonly locale: Locale;
 };
 
@@ -55,48 +46,44 @@ function quickRowMeta(course: PublicCourse, locale: Locale) {
     .join(" · ");
 }
 
-/** The mark at the end of a row, darker while the row is pointed at. */
+/**
+ * The "Boka" at the end of a row: a blush tab with an ink edge and a hard
+ * ink shadow, like the card's, pressed flat (and a deeper blush) the moment
+ * the row is tapped and while the form loads. Its right margin is the
+ * shadow's width, so tab and shadow end at the row's edge and the pressed
+ * tab lands flush with it. Reduced motion keeps the shadow change but not
+ * the move.
+ */
 const GO =
-  "inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] bg-primary px-[0.85rem] text-[0.75rem] font-semibold tracking-[0.16em] text-primary-foreground uppercase transition-colors duration-150 ease-[ease] group-hover:bg-primary-hover";
+  "mr-[0.1875rem] inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] border-2 border-ink bg-blush px-[0.75rem] text-[0.75rem] font-semibold tracking-[0.16em] text-ink uppercase shadow-[0.1875rem_0.1875rem_0_var(--color-ink)] transition-colors duration-150 ease-[ease] group-hover:bg-blush-deep group-active:bg-blush-deep group-active:shadow-none group-active:transition-none group-data-pending:bg-blush-deep group-data-pending:shadow-none motion-safe:group-active:translate-x-[0.1875rem] motion-safe:group-active:translate-y-[0.1875rem] motion-safe:group-data-pending:translate-x-[0.1875rem] motion-safe:group-data-pending:translate-y-[0.1875rem]";
 
 /**
- * One open round: its name, when it runs and what it costs, and a blush
- * mark at the end of the line: "Boka", or just an arrow down the page where
- * the course's card has the one "Boka". The row leads to the course's card.
+ * One open round: its name, when it runs and what it costs, and "Boka" at
+ * the end of the line. The whole row goes straight to the course's booking
+ * form. Pressed, the row shades and "Boka" is pushed flat; while the form
+ * loads it stays pressed and its arrow turns into a spinner.
  */
 function QuickRow(props: QuickRowProps) {
   return (
     <BookLink
       ariaLabel={null}
       // Rules only between the rows: the card is the frame.
-      className="group flex min-h-[3.875rem] items-center justify-between gap-[0.9rem] py-[0.45rem] max-sm:min-h-[3.25rem] max-sm:py-[0.4rem] [li+li>&]:border-t [li+li>&]:border-border"
+      className="group flex min-h-[3.875rem] cursor-pointer touch-manipulation items-center justify-between gap-[0.9rem] py-[0.45rem] select-none [-webkit-tap-highlight-color:transparent] max-sm:min-h-[3.25rem] max-sm:py-[0.4rem] active:bg-ink/6 data-pending:cursor-progress data-pending:bg-ink/6 [li+li>&]:border-t [li+li>&]:border-border"
       course={props.course}
     >
       <span className="min-w-0">
-        <span
-          className={cn(
-            "block text-[0.9375rem] leading-[1.3] font-semibold tracking-[0.12em] uppercase max-sm:text-[0.875rem] max-sm:tracking-[0.1em]",
-            // On the narrowest phones a long course name still gets one line.
-            props.go === "show" && "max-[23.5rem]:text-[0.8125rem] max-[23.5rem]:tracking-[0.09em]",
-          )}
-        >
+        {/* On the narrowest phones a long course name still gets one line. */}
+        <span className="block text-[0.9375rem] leading-[1.3] font-semibold tracking-[0.12em] uppercase max-sm:text-[0.875rem] max-sm:tracking-[0.1em] max-[23.5rem]:text-[0.8125rem] max-[23.5rem]:tracking-[0.09em]">
           {localized(props.course.title, props.locale)}
         </span>
         <span className="mt-[0.1rem] block text-[0.9375rem] leading-[1.35] text-muted-foreground max-sm:text-[0.875rem]">
           {quickRowMeta(props.course, props.locale)}
         </span>
       </span>
-      {props.go === "book" ? (
-        <span className={GO}>
-          {m.course_book()}
-          <LineIcon className="size-4" name="arrow" />
-        </span>
-      ) : (
-        // Only an arrow: the row shows the course further down, it doesn't book it.
-        <span className={cn(GO, "w-9 justify-center p-0")}>
-          <LineIcon className="size-4 rotate-90" name="arrow" />
-        </span>
-      )}
+      <span className={GO}>
+        {m.course_book()}
+        <PendingArrow />
+      </span>
     </BookLink>
   );
 }
@@ -117,7 +104,7 @@ function QuickBookList(props: HeroProps) {
       <ul>
         {props.listed.courses.map((course) => (
           <li key={course.id}>
-            <QuickRow course={course} go={props.go} locale={props.locale} />
+            <QuickRow course={course} locale={props.locale} />
           </li>
         ))}
       </ul>
@@ -182,7 +169,7 @@ export function Hero(props: HeroProps) {
           <LineIcon className="size-4" name="arrow" />
         </a>
       ) : (
-        <QuickBookList go={props.go} listed={props.listed} locale={props.locale} />
+        <QuickBookList listed={props.listed} locale={props.locale} />
       )}
     </HeroFrame>
   );

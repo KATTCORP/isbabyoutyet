@@ -1,5 +1,4 @@
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
-import { Link } from "@tanstack/react-router";
 
 import { cn } from "@workspace/ui/lib/utils";
 
@@ -12,6 +11,7 @@ import {
   HEADING,
   LINE_BUTTON,
   LineIcon,
+  PendingArrow,
   MapsLink,
   QUIET_LINK,
   SECTION_HEADING,
@@ -35,11 +35,11 @@ import type { Locale } from "@/paraglide/runtime";
 const FAQ_HREF = "#faq";
 
 /**
- * Where a course's "Boka" leads: the booking form (the home page), the
- * card's own place on the page (which books nothing), or nowhere (the admin's preview of a course being written, which has no
+ * Where a course's "Boka" leads: the booking form (the home page), or
+ * nowhere (the admin's preview of a course being written, which has no
  * links at all).
  */
-type BookTarget = "anchor" | "form" | "preview";
+type BookTarget = "form" | "preview";
 
 type CourseCardProps = {
   readonly book: BookTarget;
@@ -146,24 +146,11 @@ function BookButton(props: BookButtonProps) {
       </span>
     );
   }
-  if (props.book === "anchor") {
-    return (
-      <BookLink ariaLabel={label} className={cn(BUTTON, "max-sm:w-full")} course={props.course}>
-        {m.course_book()}
-        <LineIcon className="size-4" name="arrow" />
-      </BookLink>
-    );
-  }
   return (
-    <Link
-      aria-label={label}
-      className={cn(BUTTON, "max-sm:w-full")}
-      params={{ slug: props.course.slug }}
-      to="/book/$slug"
-    >
+    <BookLink ariaLabel={label} className={cn(BUTTON, "group max-sm:w-full")} course={props.course}>
       {m.course_book()}
-      <LineIcon className="size-4" name="arrow" />
-    </Link>
+      <PendingArrow />
+    </BookLink>
   );
 }
 
@@ -171,8 +158,8 @@ function BookButton(props: BookButtonProps) {
  * One course on the cream page, under a heavy black rule: its name in the
  * condensed capitals, then when (with the places left on each day), where
  * and the price as a ruled list, and a black button. On a phone the whole
- * course down to the calendar link is one screen. `BookLink` lands on its
- * id.
+ * course down to the calendar link is one screen. "Så tränar vi" links to
+ * its id.
  *
  * A course takes bookings while it is open and a day has a place left;
  * otherwise, unless it is over, the button asks Sofie about a place instead.

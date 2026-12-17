@@ -1,6 +1,7 @@
 import type { CourseVenue } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
+import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 
 import { FIGURE_PATH } from "@/components/logo-figure";
@@ -27,26 +28,62 @@ export const SECTION_HEADING = "text-[clamp(2.25rem,8.5vw,3.25rem)]";
 export const CAPS = "text-[0.8125rem] leading-[1.45] font-medium tracking-[0.16em] uppercase";
 
 /**
+ * What every button and link on the public pages does when touched, so a
+ * new one gets it for free. Hover only where there is a pointer (Tailwind's
+ * `hover:` is `@media (hover: hover)`); the press is instant, without the
+ * grey tap flash; the focus ring is `.site-page :focus-visible`
+ * (`styles/app.css`). Reduced motion keeps the colours, not the move.
+ */
+const TOUCH =
+  "cursor-pointer touch-manipulation select-none [-webkit-tap-highlight-color:transparent]";
+
+/**
  * The button: blush on black, ink on a light page (`bg-primary` follows the
  * surface). A link styled as one; `group-hover:bg-primary-hover` darkens it
- * from a card that is the link.
+ * from a card that is the link. Pressed it darkens and sinks a pixel; while
+ * what it opens loads (`data-pending`, see `BookLink`) it stays dark and
+ * shows it is busy; disabled it fades and takes no clicks.
  */
-export const BUTTON =
-  "inline-flex min-h-[2.875rem] items-center justify-center gap-[0.6rem] bg-primary px-[1.6rem] py-2 text-center text-[0.8125rem] leading-[1.2] font-semibold tracking-[0.16em] text-primary-foreground uppercase transition-colors duration-150 ease-[ease] hover:bg-primary-hover";
-
-/** The quieter button: an outline in the text's colour, blush when pointed at. */
-export const LINE_BUTTON = cn(
-  BUTTON,
-  "border-[1.5px] border-current bg-transparent text-inherit hover:bg-blush hover:text-ink",
+export const BUTTON = cn(
+  TOUCH,
+  "inline-flex min-h-[2.875rem] items-center justify-center gap-[0.6rem] bg-primary px-[1.6rem] py-2 text-center text-[0.8125rem] leading-[1.2] font-semibold tracking-[0.16em] text-primary-foreground uppercase transition-colors duration-150 ease-[ease] hover:bg-primary-hover active:bg-primary-hover active:transition-none motion-safe:active:translate-y-px",
+  "data-pending:cursor-progress data-pending:bg-primary-hover",
+  "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
 );
 
-/** A link in running text: underlined in deep blush, in the text's colour when pointed at. */
+/** The quieter button: an outline in the text's colour, blush when pointed at or pressed. */
+export const LINE_BUTTON = cn(
+  BUTTON,
+  "border-[1.5px] border-current bg-transparent text-inherit hover:bg-blush hover:text-ink active:bg-blush active:text-ink data-pending:bg-blush data-pending:text-ink",
+);
+
+/** A link in running text: underlined in deep blush, in the text's colour when pointed at or pressed. */
 export const TEXT_LINK =
-  "underline decoration-blush-deep decoration-[1.5px] underline-offset-[5px] hover:decoration-current";
+  "underline decoration-blush-deep decoration-[1.5px] underline-offset-[5px] [-webkit-tap-highlight-color:transparent] hover:decoration-current active:decoration-current active:decoration-2";
 
 /** A link set apart under something (the calendar, the questions): underlined in the page's rule colour. */
-export const QUIET_LINK =
-  "inline-flex min-h-11 items-center text-[0.9375rem] underline decoration-border decoration-[1.5px] underline-offset-[5px] hover:decoration-current";
+export const QUIET_LINK = cn(
+  TOUCH,
+  "inline-flex min-h-11 items-center text-[0.9375rem] underline decoration-border decoration-[1.5px] underline-offset-[5px] hover:decoration-current active:decoration-current active:decoration-2",
+);
+
+/**
+ * The arrow at the end of a "Boka": a spinner instead while the page it
+ * opens loads (a `group` link with `data-pending`), still when motion is
+ * unwelcome.
+ */
+export function PendingArrow() {
+  return (
+    <>
+      <LineIcon className="size-4 group-data-pending:hidden" name="arrow" />
+      <Spinner
+        aria-hidden="true"
+        className="hidden size-4 group-data-pending:block motion-reduce:animate-none"
+        role={undefined}
+      />
+    </>
+  );
+}
 
 /** A part of a page under a heavy ink rule, like a course on the home page. */
 export const SECTION_RULE = "border-t-[3px] border-ink pt-[0.9rem]";
@@ -226,7 +263,7 @@ export function MapsLink(props: MapsLinkProps) {
 export const FOLD = "group border-b border-border";
 
 export const FOLD_SUMMARY =
-  "flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-[0.9rem] text-[1.125rem] leading-[1.35] font-medium hover:text-muted-foreground [&::-webkit-details-marker]:hidden";
+  "flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-[0.9rem] text-[1.125rem] leading-[1.35] font-medium select-none [-webkit-tap-highlight-color:transparent] hover:text-muted-foreground active:text-muted-foreground [&::-webkit-details-marker]:hidden";
 
 /** The upright stroke lies down when the fold opens. */
 export function FoldSign() {

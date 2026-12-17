@@ -1,4 +1,5 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 type BookLinkProps = {
@@ -10,17 +11,25 @@ type BookLinkProps = {
 };
 
 /**
- * The "Boka" link every design and the home page use for an open course, so
- * where booking lives changes in one place.
+ * Every "Boka" for an open course: a link to its booking form, so where
+ * booking lives changes in one place. While the form loads the link carries
+ * `data-pending` (and `aria-busy`), so it can stay pressed and turn its
+ * arrow into a spinner (`PendingArrow`).
  */
 export function BookLink(props: BookLinkProps) {
+  const matchRoute = useMatchRoute();
+  const isPending =
+    matchRoute({ params: { slug: props.course.slug }, pending: true, to: "/book/$slug" }) !== false;
   return (
-    <a
+    <Link
+      aria-busy={isPending ? true : undefined}
       aria-label={props.ariaLabel ?? undefined}
       className={props.className}
-      href={`#book-${props.course.slug}`}
+      data-pending={isPending ? "" : undefined}
+      params={{ slug: props.course.slug }}
+      to="/book/$slug"
     >
       {props.children}
-    </a>
+    </Link>
   );
 }

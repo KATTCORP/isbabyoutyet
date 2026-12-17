@@ -170,7 +170,7 @@ test("publishing a draft asks first, saying what it does, then publishes that co
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toContain(m.admin_publish_title({ title: "Julpass" }));
   expect(dialog.textContent).toContain(m.admin_publish_description());
-  expect(dialog.textContent).toContain("29 december 2026 · 100 kr");
+  expect(dialog.textContent).toContain("29 december 2026 · 100\u00A0kr");
   expect(onPublish).not.toHaveBeenCalled();
 
   fireEvent.click(within(dialog).getByRole("button", { name: m.admin_publish_confirm() }));

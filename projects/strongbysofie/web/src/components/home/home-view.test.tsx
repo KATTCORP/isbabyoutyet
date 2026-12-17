@@ -234,10 +234,12 @@ describe("home page with nothing to book", () => {
 });
 
 describe("home page with courses", () => {
-  it("shows an open course once, with one link to its booking form", async () => {
+  it("shows an open course once, with one link to its booking form on its card", async () => {
     using _view = await renderHome([SPRING]);
 
-    expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
+    // The card's "Boka" and the first screen's row: both to the same form.
+    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(new Set([`/book/${SPRING.slug}`]));
+    expect(document.querySelectorAll('#courses a[href^="/book/"]')).toHaveLength(1);
     const bookLink = within(card(SPRING)).getByRole("link", {
       name: m.course_book_label({ course: SPRING.title.sv }),
     });
@@ -259,15 +261,13 @@ describe("home page with courses", () => {
     expect(document.querySelector('a[href^="https://calendar.google.com"]')).toBeNull();
   });
 
-  it("lists the open course in the first screen as a jump to its card, not to the form", async () => {
+  it("lists the open course in the first screen as a way straight to its booking form", async () => {
     using _view = await renderHome([SPRING, AUTUMN_FULL]);
 
     const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
-    expect(
-      within(quick)
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href")),
-    ).toEqual([`#book-${SPRING.slug}`]);
+    const rows = within(quick).getAllByRole("link");
+    expect(rows.map((link) => link.getAttribute("href"))).toEqual([`/book/${SPRING.slug}`]);
+    expect(rows[0]?.textContent).toContain(m.course_book());
   });
 
   it("leads every other 'book' on the page to the courses section, which the header names", async () => {
@@ -305,7 +305,7 @@ describe("home page with courses", () => {
         })
         .getAttribute("href"),
     ).toMatch(/^mailto:/);
-    expect(hrefs('a[href^="/book/"]')).toEqual([`/book/${SPRING.slug}`]);
+    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(new Set([`/book/${SPRING.slug}`]));
   });
 
   it("treats an open course whose every day is full as full", async () => {
@@ -338,7 +338,7 @@ describe("home page with courses", () => {
     expect(text).not.toContain(m.course_weeks({ weeks: 1 }));
     expect(text).not.toContain("Tisdagar");
     // The price of a class, not of "once a week".
-    expect(text).toContain("1 299 kr".replace(" ", "\u00A0"));
+    expect(text).toContain("1\u00A0299\u00A0kr");
     expect(text).not.toContain(m.course_sessions_per_week_1());
     const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
     expect(quick.textContent).toContain("29 dec");

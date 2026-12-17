@@ -136,7 +136,10 @@ export function singleClassDaysShort(course: PublicCourse, locale: Locale) {
 
 /** "1 650 kr" / "SEK 1,650". */
 export function priceLabel(amountSek: number, locale: Locale) {
-  return m.course_price({ amount: new Intl.NumberFormat(intlLocale[locale]).format(amountSek) });
+  // Non-breaking spaces: a narrow line never leaves "kr" or "SEK" alone.
+  return m
+    .course_price({ amount: new Intl.NumberFormat(intlLocale[locale]).format(amountSek) })
+    .replaceAll(" ", "\u00A0");
 }
 
 /** "1 gång i veckan" / "Twice a week". */
