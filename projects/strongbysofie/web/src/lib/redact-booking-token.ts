@@ -1,3 +1,5 @@
+import { redactPersonalData } from "@workspace/sentry/personal-data";
+
 /**
  * A booking's page is `/booking/<token>`, and whoever has the token sees
  * the booking. Error reports and traces carry URLs (the page's own, the
@@ -22,7 +24,11 @@ function redactMcpTokens(text: string) {
   return text.replaceAll(MCP_TOKEN, "sbs_mcp_[token]");
 }
 
-/** Every secret above, cut out of what is sent to Sentry. */
+/**
+ * Every secret above, and personal data (email addresses, personnummer,
+ * password-reset links), cut out of what is sent to Sentry: errors, the
+ * server's logs and the backend's logs forwarded from Convex.
+ */
 export function redactSecrets(text: string) {
-  return redactMcpTokens(redactBookingTokens(text));
+  return redactPersonalData(redactMcpTokens(redactBookingTokens(text)));
 }

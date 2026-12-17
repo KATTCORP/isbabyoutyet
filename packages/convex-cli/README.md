@@ -86,3 +86,24 @@ it.effect("sets SITE_URL", () =>
   [`convex env`](https://docs.convex.dev/cli/reference/env), and
   [`convex run`](https://docs.convex.dev/cli/reference/run) CLI reference
 - [Environment variables](https://docs.convex.dev/production/environment-variables)
+
+## Log stream to Sentry
+
+`setupConvexLogStream({ deploymentUrl, endpoint, target })` points a
+deployment's webhook log stream at a web app's `/api/logs/convex`
+([`@workspace/sentry`](../sentry/README.md#convex-logs)) through the
+deployment API, and stores the stream's signing secret on Vercel. It talks
+HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
+`VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`.
+
+1. `GET <deploymentUrl>/api/v1/integrations` (`Authorization: Convex <deploy key>`).
+   A deployment has at most one webhook stream.
+2. None: `POST` one (`format: "json"`, `topics: ["console", "verification"]`,
+   `url: endpoint`). One with another URL, format or topics, or that Convex
+   marked failed: `PATCH` it (which restarts it). Otherwise leave it.
+3. Upsert the secret (Convex makes it, and lists it with the stream) as
+   `CONVEX_LOG_STREAM_SECRET`, Sensitive, for Vercel's `target`.
+
+Safe to run again; nothing secret is printed. The app's backend wraps it
+in a `setup:log-stream` script with its own endpoint
+([Strong by Sofie](../../projects/strongbysofie/backend/README.md#deploy-vercel)).

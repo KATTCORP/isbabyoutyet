@@ -26,6 +26,7 @@
     "deploy:vercel": "tsx scripts/deployVercel.ts",
     "configure:vercel": "tsx scripts/configureVercel.ts",
     "setup:resend-webhook": "tsx scripts/setupResendWebhook.ts",
+    "setup:log-stream": "tsx scripts/setupLogStream.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "oxlint",

@@ -364,6 +364,17 @@ JSON Schemas `tools/list` gives) and [`results.ts`](src/lib/mcp/results.ts)
 a fake backend. How it works, its security and how to connect are in
 [the backend README](../backend/README.md#mcp-server-for-ai-agents).
 
+### Convex logs
+
+`/api/logs/convex` ([`src/routes/api/logs/convex.ts`](src/routes/api/logs/convex.ts))
+is where production Convex's webhook log stream posts the backend's
+`console` lines. `handleConvexLogStream` from
+[`@workspace/sentry`](../../../packages/sentry/README.md#convex-logs) checks
+the stream's signature against `CONVEX_LOG_STREAM_SECRET` (`401` unsigned or
+wrongly signed, `503` without the variable, `405` for anything but `POST`),
+runs each line through `redactSecrets` and sends it to Sentry Logs. Which
+log and error goes where: [the project README](../README.md#deploy).
+
 ### Public courses
 
 Public pages read courses through one seam,

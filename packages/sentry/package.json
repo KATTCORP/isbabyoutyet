@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./browser": "./src/browser.ts",
+    "./convex-log-stream": "./src/convex-log-stream.ts",
+    "./personal-data": "./src/personal-data.ts",
     "./project": "./src/project.ts",
     "./server": "./src/server.ts",
     "./start": "./src/start.ts",
@@ -21,7 +23,8 @@
   },
   "dependencies": {
     "@sentry/tanstackstart-react": "catalog:",
-    "@tanstack/react-start": "catalog:"
+    "@tanstack/react-start": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/react": "catalog:",

@@ -48,3 +48,17 @@ test("an API key is cut out of an event, alongside a booking's token", () => {
     message: "Bearer sbs_mcp_[token] at /booking/[token]",
   });
 });
+
+test("personal data is cut out too: email addresses, personnummer, reset links", () => {
+  const sent = redactSecrets(
+    JSON.stringify({
+      message:
+        "booking.confirmation_undeliverable { reason: 'anna@example.se bounced', pnr: '19850709-9805' } /auth/reset-password?token=abc",
+    }),
+  );
+
+  expect(JSON.parse(sent)).toEqual({
+    message:
+      "booking.confirmation_undeliverable { reason: '[email] bounced', pnr: '[personnummer]' } /auth/reset-password?token=[token]",
+  });
+});
