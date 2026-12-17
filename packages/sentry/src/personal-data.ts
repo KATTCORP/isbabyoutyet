@@ -42,11 +42,21 @@ const TOKEN_IN_QUERY = /([?&](?:token|code)=)[^&#\s"'\\]+/g;
 const RESET_TOKEN_IN_PATH = /(\/reset-password\/)[A-Za-z0-9_-]+/g;
 
 /**
- * Cuts email addresses, Swedish personal identity numbers and the one-time
- * keys in password-reset and verification links out of `text`.
+ * A Web Push subscription's endpoint: its path is the browser's own address
+ * at the push service (Google, Mozilla, Apple, Microsoft), so only the
+ * service is kept.
+ */
+const PUSH_ENDPOINT =
+  /(https:\/\/(?:fcm\.googleapis\.com|android\.googleapis\.com|[\w.-]*push\.services\.mozilla\.com|web\.push\.apple\.com|[\w.-]+\.notify\.windows\.com))\/[^\s"'\\]+/g;
+
+/**
+ * Cuts email addresses, Swedish personal identity numbers, Web Push
+ * endpoints and the one-time keys in password-reset and verification links
+ * out of `text`.
  */
 export function redactPersonalData(text: string) {
   return text
+    .replaceAll(PUSH_ENDPOINT, "$1/[endpoint]")
     .replaceAll(EMAIL, "[email]")
     .replaceAll(PERSONAL_IDENTITY_NUMBER, (match) =>
       isPersonalIdentityNumber(match) ? "[personnummer]" : match,

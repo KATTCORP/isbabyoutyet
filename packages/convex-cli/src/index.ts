@@ -15,6 +15,7 @@ export {
   LOG_STREAM_TOPICS,
   LogStreamApiError,
   LogStreamSecretMissingError,
+  SentryDsnMissingError,
   setupConvexLogStream,
 } from "./logStream";
 export type { EnsuredLogStream, LogStreamChange } from "./logStream";

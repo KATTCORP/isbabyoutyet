@@ -117,7 +117,8 @@
         "scripts/configureVercel.ts!",
         "scripts/deployVercel.ts!",
         "scripts/ensureLocalEnv.ts!",
-        "scripts/seedHomepageDemo.ts!"
+        "scripts/seedHomepageDemo.ts!",
+        "scripts/setupLogStream.ts!"
       ]
     },
     "packages/oxlint-plugins": {

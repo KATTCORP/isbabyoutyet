@@ -28,6 +28,7 @@ import { Route as AuthDashboardAddRouteImport } from './routes/_auth/dashboard_.
 import { Route as AuthDashboardAdminRouteRouteImport } from './routes/_auth/dashboard_.admin/route'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCachePurgeRouteImport } from './routes/api/cache/purge'
+import { Route as ApiLogsConvexRouteImport } from './routes/api/logs/convex'
 import { Route as BabyPublicIdIndexRouteImport } from './routes/baby/$publicId/index'
 import { Route as BabyPublicIdAuthRouteRouteImport } from './routes/baby/$publicId/_auth/route'
 import { Route as BabyPublicIdLoginRouteImport } from './routes/baby/$publicId/login'
@@ -138,6 +139,11 @@ const ApiCachePurgeRoute = ApiCachePurgeRouteImport.update({
   path: '/api/cache/purge',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLogsConvexRoute = ApiLogsConvexRouteImport.update({
+  id: '/api/logs/convex',
+  path: '/api/logs/convex',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BabyPublicIdIndexRoute = BabyPublicIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -235,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/add': typeof AuthDashboardAddRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
+  '/api/logs/convex': typeof ApiLogsConvexRoute
   '/baby/$publicId/login': typeof BabyPublicIdLoginRoute
   '/baby/$publicId/photo': typeof BabyPublicIdPhotoRoute
   '/baby/$publicId/share': typeof BabyPublicIdShareRoute
@@ -267,6 +274,7 @@ export interface FileRoutesByTo {
   '/dashboard/add': typeof AuthDashboardAddRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
+  '/api/logs/convex': typeof ApiLogsConvexRoute
   '/baby/$publicId/login': typeof BabyPublicIdLoginRoute
   '/baby/$publicId/photo': typeof BabyPublicIdPhotoRoute
   '/baby/$publicId/share': typeof BabyPublicIdShareRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/_auth/dashboard_/add': typeof AuthDashboardAddRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
+  '/api/logs/convex': typeof ApiLogsConvexRoute
   '/baby/$publicId/login': typeof BabyPublicIdLoginRoute
   '/baby/$publicId/photo': typeof BabyPublicIdPhotoRoute
   '/baby/$publicId/share': typeof BabyPublicIdShareRoute
@@ -339,6 +348,7 @@ export interface FileRouteTypes {
     | '/dashboard/add'
     | '/api/auth/$'
     | '/api/cache/purge'
+    | '/api/logs/convex'
     | '/baby/$publicId/login'
     | '/baby/$publicId/photo'
     | '/baby/$publicId/share'
@@ -371,6 +381,7 @@ export interface FileRouteTypes {
     | '/dashboard/add'
     | '/api/auth/$'
     | '/api/cache/purge'
+    | '/api/logs/convex'
     | '/baby/$publicId/login'
     | '/baby/$publicId/photo'
     | '/baby/$publicId/share'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/_auth/dashboard_/add'
     | '/api/auth/$'
     | '/api/cache/purge'
+    | '/api/logs/convex'
     | '/baby/$publicId/login'
     | '/baby/$publicId/photo'
     | '/baby/$publicId/share'
@@ -437,6 +449,7 @@ export interface RootRouteChildren {
   AuthSignupRoute: typeof AuthSignupRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCachePurgeRoute: typeof ApiCachePurgeRoute
+  ApiLogsConvexRoute: typeof ApiLogsConvexRoute
   BabyManifest_idRoute: typeof BabyManifest_idRoute
 }
 
@@ -573,6 +586,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cache/purge'
       fullPath: '/api/cache/purge'
       preLoaderRoute: typeof ApiCachePurgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/logs/convex': {
+      id: '/api/logs/convex'
+      path: '/api/logs/convex'
+      fullPath: '/api/logs/convex'
+      preLoaderRoute: typeof ApiLogsConvexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/baby/$publicId/': {
@@ -796,6 +816,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSignupRoute: AuthSignupRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCachePurgeRoute: ApiCachePurgeRoute,
+  ApiLogsConvexRoute: ApiLogsConvexRoute,
   BabyManifest_idRoute: BabyManifest_idRoute,
 }
 export const routeTree = rootRouteImport

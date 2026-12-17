@@ -148,7 +148,20 @@ outside Root Directory", leave the output directory empty, and enable Git LFS
 so the demo photos in `backend/assets/` are downloaded.
 
 Set `VITE_SENTRY_DSN` to the `personal-isbabyoutyet` DSN and `SENTRY_AUTH_TOKEN`
-so production builds upload source maps. Convex reports uncaught errors to that
-same project. Turn that on per deployment under Settings → Integrations, and
-tag them `runtime: "convex"`. See
-[`packages/sentry`](../../../packages/sentry/README.md).
+so production builds upload source maps. See
+[`packages/sentry`](../../../packages/sentry/README.md). Sentry then gets
+every error and every log line, in one project
+([Logs](https://trpclabs.sentry.io/explore/logs/?project=4512380159787008),
+[Issues](https://trpclabs.sentry.io/issues/?project=4512380159787008)):
+
+| From                           | What                                                                                                   | How                                                                                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser                    | Errors, the router's caught errors, traces. Not its `console`                                          | `src/instrument.client.ts`                                                                                                                                                                                                              |
+| The Vercel functions           | Errors, traces, and every `console` line as Sentry Logs                                                | `src/instrument.server.ts`, `wrapFetchWithSentry` in `src/server.ts`                                                                                                                                                                    |
+| Convex: failures               | Every function that fails, tagged `runtime: convex`                                                    | Convex's Sentry exception integration ([backend](../backend/README.md#sentry))                                                                                                                                                          |
+| Convex: log lines (production) | Every `console` line as Sentry Logs, with `runtime: convex`, `convex.function` and `convex.request_id` | Convex's webhook log stream → `/api/logs/convex` ([`src/routes/api/logs/convex.ts`](src/routes/api/logs/convex.ts), `handleConvexLogStream`; `401` unless Convex signed it with `CONVEX_LOG_STREAM_SECRET`, `503` without the variable) |
+
+Email addresses, Web Push endpoints and the keys in password-reset links
+are cut out of all of it (`redactPersonalData`). `CONVEX_LOG_STREAM_SECRET`
+(Vercel, Production, Sensitive) is written by the backend's
+`pnpm setup:log-stream`; it is optional, and read at request time.
