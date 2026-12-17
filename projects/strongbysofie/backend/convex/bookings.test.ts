@@ -10,7 +10,7 @@ import { api, internal } from "./_generated/api";
 import type { BookingAdminError } from "./bookings";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { bookedOf, modules, registerComponents, rejectionOf, signedInUser } from "./test.setup";
 
 // From Skatteverket's published test numbers; nobody's.
 const PERSONAL_NUMBER = "189001019802";
@@ -115,15 +115,19 @@ function pinnedAt(iso: string) {
   return expect.closeTo(Date.parse(iso), -3);
 }
 
-/** Books `name` onto `sessionIds` of the course. */
-async function book(
-  t: TestConvex,
-  opts: { courseId: string; name: string; sessionIds: Array<string> },
-) {
+type Attempt = { courseId: string; name: string; sessionIds: Array<string> };
+
+/** Tries to book `name` onto `sessionIds` of the course: what `start` answered. */
+async function tryToBook(t: TestConvex, opts: Attempt) {
   return await t.action(
     api.bookings.start,
     startArgs(opts.courseId, { participant: participant(opts.name), sessionIds: opts.sessionIds }),
   );
+}
+
+/** Books `name` onto `sessionIds` of the course. */
+async function book(t: TestConvex, opts: Attempt) {
+  return await bookedOf(tryToBook(t, opts));
 }
 
 /** Lets `ms` pass, and whatever was scheduled for then run to its end. */
@@ -192,16 +196,18 @@ test("a booking is priced from the course and answered once, without personnumme
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  const confirmation = await t.action(
-    api.bookings.start,
-    startArgs(courseId, {
-      participant: {
-        ...participant("Anna Andersson"),
-        email: " Anna@Example.com ",
-        firstName: " Anna  Maria ",
-        lastName: " Andersson ",
-      },
-    }),
+  const confirmation = await bookedOf(
+    t.action(
+      api.bookings.start,
+      startArgs(courseId, {
+        participant: {
+          ...participant("Anna Andersson"),
+          email: " Anna@Example.com ",
+          firstName: " Anna  Maria ",
+          lastName: " Andersson ",
+        },
+      }),
+    ),
   );
 
   expect(confirmation).toEqual({
@@ -257,7 +263,7 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
   }
   expect(await bookingRows(t)).toEqual([]);
 
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, booked.reference);
   expect(row.details).toEqual({
     babyAge: "4 månader",
@@ -279,7 +285,7 @@ test("a booking made before the form changed still lists, its note shown as heal
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, booked.reference);
   // The shape production's first rows have: phone, experience, the group chat box and a note,
   // and one full name without its parts.
@@ -387,7 +393,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.action(api.bookings.start, startArgs(courseId));
+  const anna = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
 
   // 256 bits as base64url; only its hash and a sealed copy are stored.
@@ -460,7 +466,7 @@ test("a booking's page says the invoice comes by email until there is a bankgiro
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.action(api.bookings.start, startArgs(courseId));
+  const anna = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const payment = async () =>
     (await t.query(api.bookings.byToken, { token: anna.accessToken }))?.payment;
 
@@ -491,7 +497,7 @@ test("the confirmation and the receipt email link to the booking's page, and not
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.action(api.bookings.start, startArgs(courseId));
+  const anna = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   await admin.mutation(api.bookings.markPaid, {
     bookingId: (await bookingRow(t, anna.reference))._id,
@@ -587,7 +593,7 @@ test("the admins are told even when the booking's link can't be made: their emai
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await t.action(api.bookings.start, startArgs(courseId));
+  const anna = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, anna.reference);
   await t.run(async (ctx) => {
     await ctx.db.patch("bookings", row._id, {
@@ -759,13 +765,15 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
   expect(await spotsLeft(t)).toEqual({ thu: 1, tue: 0 });
 
   // Tuesday is full: alone or with Thursday, the booking is refused whole.
-  expect(await errorData(book(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] }))).toEqual({
+  expect(
+    await rejectionOf(tryToBook(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] })),
+  ).toEqual({
     code: "BOOKING_REJECTED",
     fullSessionIds: ["tue"],
     problems: ["SESSION_FULL"],
   });
   expect(
-    await errorData(book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu", "tue"] })),
+    await rejectionOf(tryToBook(t, { courseId, name: "Cia Ceder", sessionIds: ["thu", "tue"] })),
   ).toEqual({ code: "BOOKING_REJECTED", fullSessionIds: ["tue"], problems: ["SESSION_FULL"] });
   expect(await bookingRows(t)).toHaveLength(2);
 
@@ -773,7 +781,7 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
   await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
   expect(await spotsLeft(t)).toEqual({ thu: 0, tue: 0 });
   expect(
-    await errorData(book(t, { courseId, name: "Disa Dal", sessionIds: ["tue", "thu"] })),
+    await rejectionOf(tryToBook(t, { courseId, name: "Disa Dal", sessionIds: ["tue", "thu"] })),
   ).toMatchObject({ fullSessionIds: ["tue", "thu"], problems: ["SESSION_FULL"] });
 
   // A paid booking keeps its place; a cancelled one gives it back.
@@ -846,7 +854,7 @@ test("a course without a limit takes any number, and lowering a limit never show
 
   expect(await spotsLeft(t)).toEqual({ thu: 1, tue: 0 });
   expect(
-    await errorData(book(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] })),
+    await rejectionOf(tryToBook(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] })),
   ).toMatchObject({ fullSessionIds: ["tue"] });
 });
 
@@ -858,7 +866,7 @@ test("start refuses a bad personnummer and address, with every reason, and store
   const base = participant("Anna Andersson");
 
   expect(
-    await errorData(
+    await rejectionOf(
       t.action(
         api.bookings.start,
         startArgs(courseId, {
@@ -882,7 +890,7 @@ test("start refuses a bad personnummer and address, with every reason, and store
   });
   // Someone born tomorrow, on Stockholm's calendar, isn't booking today.
   expect(
-    await errorData(
+    await rejectionOf(
       t.action(
         api.bookings.start,
         startArgs(courseId, { participant: { ...base, personalNumber: "20270113-0003" } }),
@@ -890,15 +898,15 @@ test("start refuses a bad personnummer and address, with every reason, and store
     ),
   ).toMatchObject({ problems: ["PERSONAL_NUMBER_INVALID"] });
   expect(
-    await errorData(
+    await rejectionOf(
       t.action(api.bookings.start, startArgs(courseId, { sessionIds: ["tue", "fri"] })),
     ),
   ).toMatchObject({ problems: ["SESSION_UNKNOWN"] });
-  expect(await errorData(t.action(api.bookings.start, startArgs("not-an-id")))).toMatchObject({
+  expect(await rejectionOf(t.action(api.bookings.start, startArgs("not-an-id")))).toMatchObject({
     problems: ["COURSE_NOT_FOUND"],
   });
   await admin.mutation(api.courses.update, { id: courseId, patch: { status: "full" } });
-  expect(await errorData(t.action(api.bookings.start, startArgs(courseId)))).toMatchObject({
+  expect(await rejectionOf(t.action(api.bookings.start, startArgs(courseId)))).toMatchObject({
     problems: ["COURSE_NOT_OPEN"],
   });
   expect(await bookingRows(t)).toEqual([]);
@@ -914,7 +922,7 @@ test("one email address gets three bookings per ten minutes", async () => {
   }
 
   expect(
-    await errorData(book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] })),
+    await rejectionOf(tryToBook(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] })),
   ).toEqual({ code: "BOOKING_REJECTED", fullSessionIds: [], problems: ["TOO_MANY_ATTEMPTS"] });
   await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
 
@@ -932,7 +940,9 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
     await book(t, { courseId, name: `Deltagare ${index}`, sessionIds: ["tue"] });
   }
 
-  expect(await errorData(book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] }))).toEqual({
+  expect(
+    await rejectionOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] })),
+  ).toEqual({
     code: "BOOKING_REJECTED",
     fullSessionIds: [],
     problems: ["BUSY"],
@@ -947,7 +957,7 @@ test("marking an email sent for a booking that is gone changes nothing", async (
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, booked.reference);
   await t.run(async (ctx) => {
     await ctx.db.delete("bookings", row._id);
@@ -967,7 +977,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   // The demo admin's address receives nothing, so it is left out.
@@ -1034,7 +1044,7 @@ test("a notification that can't be sent is logged by reference, doesn't stop the
   });
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  const booked = await t.action(api.bookings.start, startArgs(courseId));
+  const booked = await bookedOf(t.action(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, booked.reference);
   await t.run(async (ctx) => {
     // Run the step by hand below, to see it fail.
@@ -1077,7 +1087,7 @@ test("a confirmation that can't be sent undoes the booking, with Resend's reason
   });
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  expect(await errorData(t.action(api.bookings.start, startArgs(courseId)))).toEqual({
+  expect(await rejectionOf(t.action(api.bookings.start, startArgs(courseId)))).toEqual({
     code: "BOOKING_REJECTED",
     fullSessionIds: [],
     problems: ["CONFIRMATION_NOT_SENT"],
@@ -1092,7 +1102,14 @@ test("a confirmation that can't be sent undoes the booking, with Resend's reason
         reference: expect.stringMatching(/^[A-Z0-9]{6}$/),
       },
     ],
-    ["booking.unconfirmed_dropped", { reference: expect.stringMatching(/^[A-Z0-9]{6}$/) }],
+    [
+      "Error when running scheduled function bookings:reportUnsentConfirmation",
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /^Confirmation not sent for booking [A-Z0-9]{6}: Resend rejected the message \(403\): validation_error: domain not verified$/,
+        ),
+      }),
+    ],
   ]);
   // Nobody is told about a booking that isn't there.
   expect(emailsSent(env.log).map((email) => email.to)).toEqual(["anna.andersson@example.com"]);
@@ -1106,7 +1123,9 @@ test("the confirmation is written in the language the participant booked in", as
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  await t.action(api.bookings.start, startArgs(courseId, { locale: "en", sessionIds: ["tue"] }));
+  await bookedOf(
+    t.action(api.bookings.start, startArgs(courseId, { locale: "en", sessionIds: ["tue"] })),
+  );
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
   const [confirmation, notification] = emailsSent(env.log);
@@ -1136,9 +1155,8 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
 
   for (const locale of ["sv", "en"] as const) {
-    const booked = await t.action(
-      api.bookings.start,
-      startArgs(courseId, { locale, sessionIds: ["tue"] }),
+    const booked = await bookedOf(
+      t.action(api.bookings.start, startArgs(courseId, { locale, sessionIds: ["tue"] })),
     );
     expect(booked).toMatchObject({ amountSek: 150, course: { weeks: 1 }, sessionsPerWeek: 1 });
     const row = await bookingRow(t, booked.reference);

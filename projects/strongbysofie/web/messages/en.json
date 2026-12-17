@@ -377,6 +377,7 @@
   "book_problem_busy": "Lots of people are booking right now! Wait a minute and try again.",
   "book_problem_too_many_attempts": "You've made several bookings in a short time. Wait a few minutes and try again, or get in touch!",
   "book_problem_confirmation_not_sent": "The confirmation couldn't be sent, so the booking isn't made. Try again in a moment, or email me at {email}!",
+  "book_problem_email_undeliverable": "The email couldn't be sent to that address, so the booking isn't made. Check the spelling and try again!",
   "book_failed": "The booking couldn't be sent. Try again!",
   "book_full_title": "Fully booked! 💛",
   "book_full_body": "This round is fully booked. Get in touch and I'll put you on the list in case a spot opens up, and for next time!",

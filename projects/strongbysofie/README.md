@@ -161,7 +161,7 @@ production in `eu-west-1`. Sentry project
 | --- | --- | --- |
 | The browser | Errors, the router's caught errors, traces | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`) |
 | The Vercel functions (pages, server functions, `/api/mcp`) | Errors, traces, and every `console` line as Sentry Logs | `web/src/instrument.server.ts`, `wrapFetchWithSentry` in `web/src/server.ts`, the global middleware in `web/src/start.ts` |
-| Convex | Every function that fails, e.g. an email Resend refused | Convex's exception reporting, set per deployment in the dashboard ([backend Deploy](backend/README.md#deploy-vercel)) |
+| Convex | Every function that fails, e.g. an email Resend refused for a reason of ours (with Resend's reason). Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing | Convex's exception reporting, set per deployment in the dashboard ([backend Deploy](backend/README.md#deploy-vercel)) |
 | The build | Source maps for each release | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md)) |
 
 Booking tokens and API keys are cut out of all of it

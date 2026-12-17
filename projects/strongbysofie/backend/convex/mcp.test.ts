@@ -9,7 +9,7 @@ import type { Id } from "./_generated/dataModel";
 import type { McpCall, McpToolResult } from "./mcp";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
 
 /** 16 December 2026, 11:00 in Stockholm. */
 const NOW = new Date("2026-12-16T10:00:00.000Z");
@@ -434,7 +434,7 @@ test("a recorded past round is never shown to the public as bookable and takes n
   expect(publicCourses.map((publicCourse) => [publicCourse.slug, publicCourse.status])).toEqual([
     ["mammatraning-host-2025", "closed"],
   ]);
-  const booking = t.action(api.bookings.start, {
+  const booking = await t.action(api.bookings.start, {
     acceptedResponsibility: true,
     acceptedTerms: true,
     courseId: record.id,
@@ -449,8 +449,9 @@ test("a recorded past round is never shown to the public as bookable and takes n
     },
     sessionIds: ["wed"],
   });
-  await expect(booking).rejects.toMatchObject({
-    data: { code: "BOOKING_REJECTED", problems: ["COURSE_NOT_OPEN"] },
+  expect(booking).toMatchObject({
+    outcome: "rejected",
+    rejection: { code: "BOOKING_REJECTED", problems: ["COURSE_NOT_OPEN"] },
   });
 });
 
@@ -554,21 +555,23 @@ async function bookedCourse(t: TestConvex, token: string) {
     }),
     token,
   });
-  await t.action(api.bookings.start, {
-    acceptedResponsibility: true,
-    acceptedTerms: true,
-    courseId: made.id,
-    details: { babyAge: null, health: "", instagramHandle: null },
-    locale: "sv",
-    participant: {
-      address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
-      email: "anna@example.com",
-      firstName: "Anna",
-      lastName: "Andersson",
-      personalNumber: "18900101-9802",
-    },
-    sessionIds: ["wed"],
-  });
+  await bookedOf(
+    t.action(api.bookings.start, {
+      acceptedResponsibility: true,
+      acceptedTerms: true,
+      courseId: made.id,
+      details: { babyAge: null, health: "", instagramHandle: null },
+      locale: "sv",
+      participant: {
+        address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
+        email: "anna@example.com",
+        firstName: "Anna",
+        lastName: "Andersson",
+        personalNumber: "18900101-9802",
+      },
+      sessionIds: ["wed"],
+    }),
+  );
   return made;
 }
 

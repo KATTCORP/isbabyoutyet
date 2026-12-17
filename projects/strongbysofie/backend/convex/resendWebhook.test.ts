@@ -5,7 +5,7 @@ import { api } from "./_generated/api";
 import { RESEND_WEBHOOK_PATH } from "./resendWebhook";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
 
 /** A made-up signing secret, in Resend's shape (`whsec_` and base64). */
 const SECRET = `whsec_${btoa("a test secret, not Resend's")}`;
@@ -40,22 +40,24 @@ async function setup(secret: string | null) {
       weeks: 6,
     },
   });
-  const booked = await t.action(api.bookings.start, {
-    acceptedResponsibility: true,
-    acceptedTerms: true,
-    courseId,
-    details: { babyAge: null, health: "", instagramHandle: null },
-    locale: "sv",
-    participant: {
-      address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
-      email: "anna@example.com",
-      firstName: "Anna",
-      lastName: "Andersson",
-      // From Skatteverket's published test numbers; nobody's.
-      personalNumber: "18900101-9802",
-    },
-    sessionIds: ["tue"],
-  });
+  const booked = await bookedOf(
+    t.action(api.bookings.start, {
+      acceptedResponsibility: true,
+      acceptedTerms: true,
+      courseId,
+      details: { babyAge: null, health: "", instagramHandle: null },
+      locale: "sv",
+      participant: {
+        address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
+        email: "anna@example.com",
+        firstName: "Anna",
+        lastName: "Andersson",
+        // From Skatteverket's published test numbers; nobody's.
+        personalNumber: "18900101-9802",
+      },
+      sessionIds: ["tue"],
+    }),
+  );
   // A local backend logs the confirmation; give it the id Resend would have.
   await t.run(async (ctx) => {
     const delivery = await ctx.db.query("emailDeliveries").first();

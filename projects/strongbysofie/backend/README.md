@@ -303,7 +303,7 @@ stored only as a SHA-256 hash (to find the booking by) and sealed (to
 write the links in the emails). See [The booking's page](#the-bookings-page).
 
 ```text
-start ──► (confirmation refused) ──► removed again; the form says to try again
+start ──► (confirmation refused) ──► removed again; the form says to fix the address, or to try again
   │
   └─────► booked ──markPaid──► paid       (final: receipt issued and emailed)
                │
@@ -341,7 +341,10 @@ email is on its way (the web app calls it with `useAction`).
   acceptedTerms: true; // "Jag godkänner": the course kind's booking terms
 }
 
-// returns BookingConfirmation (src/bookings.ts): never the personnummer or address
+// returns BookingStartResult (src/bookingRules.ts):
+//   { outcome: "booked"; booking: BookingConfirmation }
+// | { outcome: "rejected"; rejection: BookingRejection } (below)
+// BookingConfirmation (src/bookings.ts): never the personnummer or address
 {
   accessToken: string; // the key to /booking/<accessToken>: 22 base64url characters
   reference: string; // six characters, e.g. "K7QXMP"
@@ -376,14 +379,32 @@ email is on its way (the web app calls it with `useAction`).
    [Delivery status](#delivery-status)); a local backend logs the email,
    which counts as accepted. Then `bookings.confirmationAccepted` marks it
    sent and schedules the admins' notifications, and `start` answers.
-3. **Or undo:** if the confirmation can't be sent (Resend refuses it, is
-   unreachable, the booking's link can't be made), the booking is deleted
+3. **Or undo:** if the confirmation can't be sent, the booking is deleted
    again (`bookings.dropUnconfirmed`), which frees its places and drops
-   the details typed, the failure is logged (`booking.confirmation_failed`
-   with the reference and Resend's reason, then
-   `booking.unconfirmed_dropped`), and `start` throws `BOOKING_REJECTED`
-   with `CONFIRMATION_NOT_SENT`: the form says to try again in a moment or
-   to email Sofie. Nobody is notified about a booking that isn't there.
+   the details typed (`booking.unconfirmed_dropped`, a warning). Nobody is
+   notified about a booking that isn't there. Why it wasn't sent decides
+   the rest:
+   - **Resend won't take the participant's address** (a `validation_error`,
+     400 or 422, about the `to` field: `EmailRefusedError.recipientRefused`
+     in [`emailSender.ts`](convex/emailSender.ts)): a typo, not an
+     incident. It is logged as a warning (`booking.confirmation_undeliverable`
+     with the reference and Resend's reason) and `start` answers
+     `EMAIL_UNDELIVERABLE`: the form says so on the email field. Nothing
+     reaches Sentry.
+   - **Anything else** (the domain not verified, 403; a rate limit or
+     quota, 429; Resend down or unreachable; no `RESEND_API_KEY`; the
+     booking's link can't be made) is ours to fix. It is logged
+     (`booking.confirmation_failed`, with the reference and the reason),
+     and `bookings.reportUnsentConfirmation` is scheduled, which only
+     fails, with "Confirmation not sent for booking K7QXMP: Resend rejected
+     the message (403): validation_error: The strongbysofie.se domain is not
+     verified." So Sentry gets the incident saying why. `start` answers
+     `CONFIRMATION_NOT_SENT`: the form says to try again in a moment or to
+     email Sofie.
+
+   The reason never carries an address (`EmailRefusedError` cuts out
+   anything shaped like one, also in Resend's own text), a token or a
+   personnummer.
 
 A safety net covers an action that dies between 1 and 2: `insertBooking`
 schedules `dropUnconfirmed` for ten minutes later
@@ -409,8 +430,14 @@ anything is checked or saved), so every booking has accepted both, at the
 time it was made (`createdAt`). Which wording they accepted follows from
 the course kind and that time.
 
-A request that can't be booked throws a `ConvexError` whose data is
-`BookingRejection` ([`bookingRules.ts`](src/bookingRules.ts)):
+A request that can't be booked is answered, not thrown:
+`{ outcome: "rejected", rejection }`, where `rejection` is
+`BookingRejection` ([`bookingRules.ts`](src/bookingRules.ts)). Convex
+reports every function that throws to Sentry, a `ConvexError` too (it
+arrives as "Uncaught ConvexError: …"), and a full day or a mistyped
+address is the person's to fix, not an error. `insertBooking` answers its
+rejections the same way, before it has written anything. Only a request
+the argument validator refuses (say, a box not ticked) still throws.
 
 ```ts
 {
@@ -420,28 +447,29 @@ A request that can't be booked throws a `ConvexError` whose data is
 }
 ```
 
-| `BookingProblem`              | When                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                             |
-| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                    |
-| `SESSIONS_EMPTY`              | No session day chosen                                                                       |
-| `SESSION_DUPLICATE`           | The same session id twice                                                                   |
-| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                        |
-| `PRICE_MISSING`               | The course has no price for that number of days                                             |
-| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                |
-| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                 |
-| `EMAIL_INVALID`               | Not an email address                                                                        |
-| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit      |
-| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                         |
-| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                        |
-| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                     |
-| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                    |
-| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                  |
-| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                          |
-| `TOO_MANY_ATTEMPTS`           | This email address made three bookings in the last ten minutes                              |
-| `BUSY`                        | 30 bookings site-wide in the last minute                                                    |
-| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused   |
-| `CONFIRMATION_NOT_SENT`       | The booking was made but its confirmation couldn't be sent, so it was removed again (above) |
+| `BookingProblem`              | When                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                                 |
+| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                        |
+| `SESSIONS_EMPTY`              | No session day chosen                                                                           |
+| `SESSION_DUPLICATE`           | The same session id twice                                                                       |
+| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                            |
+| `PRICE_MISSING`               | The course has no price for that number of days                                                 |
+| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                    |
+| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                     |
+| `EMAIL_INVALID`               | Not an email address                                                                            |
+| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit          |
+| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                             |
+| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                            |
+| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                         |
+| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                        |
+| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                      |
+| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                              |
+| `TOO_MANY_ATTEMPTS`           | This email address made three bookings in the last ten minutes                                  |
+| `BUSY`                        | 30 bookings site-wide in the last minute                                                        |
+| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused       |
+| `EMAIL_UNDELIVERABLE`         | Resend wouldn't send the confirmation to that address, so the booking was removed again (above) |
+| `CONFIRMATION_NOT_SENT`       | The booking was made but its confirmation couldn't be sent, so it was removed again (above)     |
 
 The first sixteen come together from `checkBooking`, which the form can run
 itself before sending (`checkBooking({ course, request, today })`, with
@@ -449,7 +477,8 @@ itself before sending (`checkBooking({ course, request, today })`, with
 [`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
 request that passes those, and the places only for one that passes the rate
 limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
-together), and `SESSION_FULL` and `CONFIRMATION_NOT_SENT` always alone.
+together), and `SESSION_FULL`, `EMAIL_UNDELIVERABLE` and
+`CONFIRMATION_NOT_SENT` always alone.
 
 A personnummer must be a real date that isn't in the future with the right
 (Luhn) check digit. A space may stand where the dash does. A ten-digit one
@@ -687,7 +716,7 @@ fared ([Delivery status](#delivery-status)).
   (`test@example.com` receives nothing), so a preview whose only admin is
   the demo one sends no notification.
 - **When one fails:** a confirmation that can't be sent undoes its
-  booking (above). The admins' notifications are best effort: every admin
+  booking (above), and only a failure of ours reaches Sentry. The admins' notifications are best effort: every admin
   is tried, each failure is logged (`booking.notification_failed`, with
   the reference and the reason, e.g. Resend's own error) and recorded as
   `rejected` (so it shows on `/admin`), and once all are tried the action
@@ -1058,8 +1087,11 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   (one.com). Until it is, Resend refuses every message with `403` and the
   email actions fail with `Resend rejected the message (403): <Resend's
   reason>` in the Convex logs.
-- **Sentry:** Convex reports every uncaught function error (a failed
-  email action among them, with Resend's reason) to the
+- **Sentry:** Convex reports every uncaught function error, a thrown
+  `ConvexError` too (a failed email action among them, with Resend's
+  reason; a confirmation `bookings.start` couldn't send arrives as
+  `bookings:reportUnsentConfirmation`, see [above](#bookingsstart-public-action-no-sign-in)),
+  to the
   `personal-strongbysofie` Sentry project, the one the web app reports to,
   through Convex's exception reporting, which is per deployment and needs
   the Convex Pro plan. It is set in the dashboard only (no CLI or API): open

@@ -188,8 +188,13 @@ over says so, with how to reach Sofie, instead of the form. The page is
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
   `BUSY`, and `CONFIRMATION_NOT_SENT`: the confirmation couldn't be sent,
   so the booking was undone; try again, or email Sofie at the address in
-  `site.ts`). `SESSION_FULL` unticks the day and names it; the live course
-  then shows it as full.
+  `site.ts`). `EMAIL_UNDELIVERABLE` (Resend wouldn't send to that
+  address, so the booking was undone) shows on the email field: check the
+  spelling. `SESSION_FULL` unticks the day and names it; the live course
+  then shows it as full. `bookings.start` answers a rejection rather than
+  throwing it, so the route's `onBook` hands it back to the form
+  (`OnBook` in [`src/lib/bookings.ts`](src/lib/bookings.ts)); only a call
+  that failed shows "Bokningen gick inte att skicka".
 - **The personnummer** is rewritten when the field is left, never while
   typing, by the backend's own parser (`normalizePersonalNumber`):
   `ÅÅÅÅMMDD-NNNN`. Invalid input is left as typed.

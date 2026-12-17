@@ -6,7 +6,9 @@ import {
   PREVIEW_SUBJECT_PREFIX,
   PRODUCTION_FROM_NAME,
   createLogEmailSender,
+  createResendEmailSender,
   defaultEmailLog,
+  EmailRefusedError,
   PREVIEW_TEST_INBOX,
   deliveredMessage,
   resolveEmailIdentity,
@@ -253,6 +255,83 @@ test("says why Resend rejected the email when it answers a reason", async () => 
   ).rejects.toThrow(
     "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.",
   );
+});
+
+type ResendErrorBody = { message: string; name: string };
+
+type Refusal = { message: string; recipientRefused: boolean };
+
+/** What the Resend sender throws when Resend answers `status` with `body` (`null`: not JSON). */
+async function refusal(status: number, body: ResendErrorBody | null): Promise<Refusal> {
+  const sender = createResendEmailSender({
+    apiKey: "re_test_key",
+    fetchImpl: async () =>
+      body === null ? new Response("Bad gateway", { status }) : Response.json(body, { status }),
+  });
+  const caught = await sender
+    .send({
+      from: { address: PRODUCTION_FROM, name: PRODUCTION_FROM_NAME },
+      html: "<p>Hej</p>",
+      subject: "Hej",
+      text: "Hej",
+      to: "anna@example.com",
+    })
+    .then(
+      () => null,
+      (error: Error) => error,
+    );
+  if (!(caught instanceof EmailRefusedError)) {
+    throw new TypeError(`expected an EmailRefusedError, got ${String(caught)}`);
+  }
+  const refused: Refusal = { message: caught.message, recipientRefused: caught.recipientRefused };
+  return refused;
+}
+
+test("tells an address Resend won't take from a failure of the sending", async () => {
+  const invalidTo =
+    "Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format.";
+  // The recipient's address: a typo for the person to fix.
+  expect(await refusal(422, { message: invalidTo, name: "validation_error" })).toEqual({
+    message: `Resend rejected the message (422): validation_error: ${invalidTo.replaceAll("email@example.com", "<address>")}`,
+    recipientRefused: true,
+  });
+  expect(
+    await refusal(400, { message: "Invalid `to` field.", name: "validation_error" }),
+  ).toMatchObject({ recipientRefused: true });
+  // Ours to fix: another field, the domain, the account, a limit, Resend itself.
+  expect(
+    await refusal(422, { message: "Invalid `subject` field.", name: "validation_error" }),
+  ).toMatchObject({ recipientRefused: false });
+  expect(
+    await refusal(422, { message: "Missing `to` field.", name: "missing_required_field" }),
+  ).toMatchObject({ recipientRefused: false });
+  expect(
+    await refusal(403, {
+      message: "The strongbysofie.se domain is not verified.",
+      name: "validation_error",
+    }),
+  ).toMatchObject({ recipientRefused: false });
+  expect(
+    await refusal(429, { message: "Too many requests.", name: "rate_limit_exceeded" }),
+  ).toMatchObject({ recipientRefused: false });
+  expect(await refusal(502, null)).toEqual({
+    message: "Resend rejected the message (502)",
+    recipientRefused: false,
+  });
+});
+
+test("never puts an address in the reason, not even the one Resend names", async () => {
+  expect(
+    await refusal(403, {
+      message:
+        "You can only send testing emails to your own email address (owner@example.com). To send emails to other recipients, please verify a domain.",
+      name: "validation_error",
+    }),
+  ).toEqual({
+    message:
+      "Resend rejected the message (403): validation_error: You can only send testing emails to your own email address (<address>). To send emails to other recipients, please verify a domain.",
+    recipientRefused: false,
+  });
 });
 
 test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {

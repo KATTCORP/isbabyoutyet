@@ -8,7 +8,7 @@ import { ConvexError } from "convex/values";
 import { describe, expect, test, vi } from "vitest";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
-import type { StartBookingArgs } from "@/lib/bookings";
+import type { OnBook, StartBookingArgs } from "@/lib/bookings";
 import { priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
@@ -32,17 +32,15 @@ const FULL = placeholder("mammatraning-host-2026");
 /** From Skatteverket's published test numbers; nobody's. */
 const PERSONAL_NUMBER = "18900101-9802";
 
-type OnBook = (args: StartBookingArgs) => Promise<void>;
-
 /** A `bookings.start` that books whatever it is sent (the route then moves on to the booking's page). */
 function bookingSpy(_course: PublicCourse) {
-  return vi.fn<OnBook>().mockResolvedValue(undefined);
+  return vi.fn<OnBook>().mockResolvedValue(null);
 }
 
-/** A `bookings.start` that rejects with `problems`. */
+/** A `bookings.start` that answers it didn't book, for `problems`. */
 function rejectingSpy(rejection: Omit<BookingRejection, "code">) {
   const data: BookingRejection = { code: "BOOKING_REJECTED", ...rejection };
-  return vi.fn<OnBook>().mockRejectedValue(new ConvexError(data));
+  return vi.fn<OnBook>().mockResolvedValue(data);
 }
 
 function fill(label: string, value: string) {
@@ -612,6 +610,7 @@ describe("what bookings.start says no to", () => {
     ["FIRST_NAME_INVALID", m.book_first_name_label],
     ["LAST_NAME_INVALID", m.book_last_name_label],
     ["EMAIL_INVALID", m.book_email_label],
+    ["EMAIL_UNDELIVERABLE", m.book_email_label],
     ["PERSONAL_NUMBER_INVALID", m.book_personal_number_label],
     ["ADDRESS_STREET_INVALID", m.book_street_label],
     ["ADDRESS_POSTAL_CODE_INVALID", m.book_postal_code_label],
@@ -708,7 +707,31 @@ describe("what bookings.start says no to", () => {
     ).toBeTruthy();
   });
 
-  test("an error of another shape from the backend says the booking wasn't sent", async () => {
+  test("an address the confirmation couldn't be sent to says so on the email field", async () => {
+    const onBook = rejectingSpy({ fullSessionIds: [], problems: ["EMAIL_UNDELIVERABLE"] });
+    using _view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+    );
+
+    fireEvent.click(day(/Torsdagar/));
+    fillRequired();
+    submit();
+
+    const message = await screen.findByText(m.book_problem_email_undeliverable());
+    expect(
+      message
+        .closest("[data-slot=form-item]")
+        ?.contains(screen.getByLabelText(m.book_email_label())),
+    ).toBe(true);
+    expect(invalid(m.book_email_label())).toBe(true);
+    // A typo to fix, not a failure: nothing above the button, and the rest of the form is kept.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_street_label()).value).toBe(
+      "Exempelgatan 1",
+    );
+  });
+
+  test("a call that fails, even with a ConvexError, says the booking wasn't sent", async () => {
     const onBook = vi.fn<OnBook>().mockRejectedValue(new ConvexError({ code: "SOMETHING_ELSE" }));
     using _view = await renderWithRouter(
       <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
@@ -784,6 +807,7 @@ describe("sending", () => {
     const sending = Promise.withResolvers<void>();
     const onBook = vi.fn<OnBook>(async () => {
       await sending.promise;
+      return null;
     });
     using _view = await renderWithRouter(
       <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,

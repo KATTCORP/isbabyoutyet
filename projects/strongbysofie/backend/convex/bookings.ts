@@ -4,6 +4,7 @@
  * internal steps the emails (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
  * a booking back. The backend README's Bookings section describes the flow.
  */
+import type { FunctionReturnType } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Infer, PropertyValidators } from "convex/values";
 import { hashAccessToken, isAccessToken, newAccessToken } from "../src/accessToken";
@@ -14,8 +15,13 @@ import {
   participantNamePartsFromStored,
 } from "../src/bookings";
 import type { BookingConfirmation, BookingView, PaymentMethod } from "../src/bookings";
-import { checkBooking } from "../src/bookingRules";
-import type { BookingProblem, BookingRejection } from "../src/bookingRules";
+import { BOOKING_PROBLEMS, checkBooking } from "../src/bookingRules";
+import type {
+  BookingProblem,
+  BookingRejected,
+  BookingRejection,
+  BookingStartResult,
+} from "../src/bookingRules";
 import { bookedSessions } from "../src/calendarLinks";
 import { isIsoDate } from "../src/courseRules";
 import { EMAIL_PROBLEM_STATUSES, isEmailProblem } from "../src/emailDeliveries";
@@ -32,6 +38,7 @@ import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { adminNotificationEmails } from "./admins";
 import { sendConfirmation } from "./bookingEmail";
 import type { SentConfirmation } from "./bookingEmail";
+import { EmailRefusedError } from "./emailSender";
 import {
   bookingEmailKindValidator,
   bookingEmailStatusValidator,
@@ -96,9 +103,13 @@ export type BookingAdminError = {
     | "SELLER_MISSING";
 };
 
-function throwRejection(rejection: Omit<BookingRejection, "code">): never {
-  const data: BookingRejection = { code: "BOOKING_REJECTED", ...rejection };
-  throw new ConvexError(data);
+/** `start`'s answer for a request it didn't book (`BookingRejection`): returned, never thrown. */
+function rejected(rejection: Omit<BookingRejection, "code">) {
+  const result: BookingRejected = {
+    outcome: "rejected",
+    rejection: { code: "BOOKING_REJECTED", ...rejection },
+  };
+  return result;
 }
 
 function throwAdminError(code: BookingAdminError["code"]): never {
@@ -177,6 +188,16 @@ const bookingConfirmationValidator = v.object({
   status: v.literal("booked"),
 });
 
+/** `BookingRejection` (`src/bookingRules.ts`): why `start` didn't book. */
+const bookingRejectedValidator = v.object({
+  outcome: v.literal("rejected"),
+  rejection: v.object({
+    code: v.literal("BOOKING_REJECTED"),
+    fullSessionIds: v.array(v.string()),
+    problems: v.array(v.union(...BOOKING_PROBLEMS.map((problem) => v.literal(problem)))),
+  }),
+});
+
 /** What `bookings.start` takes. */
 const startArgsValidator = {
   /**
@@ -200,15 +221,26 @@ const startArgsValidator = {
  */
 export const CONFIRMATION_DEADLINE_MS = 10 * 60_000;
 
-/** Sends the confirmation and says how it went, instead of throwing. */
+/**
+ * How sending the confirmation went, instead of throwing: sent, or why
+ * not, and whether it was the participant's address Resend wouldn't take
+ * (`undeliverable`) rather than a failure of ours.
+ */
+type ConfirmationOutcome =
+  | SentConfirmation
+  | { readonly error: string; readonly undeliverable: boolean };
+
 async function confirmationOutcome(
   ctx: ActionCtx,
   bookingId: Id<"bookings">,
-): Promise<SentConfirmation | { readonly error: string }> {
+): Promise<ConfirmationOutcome> {
   try {
     return await sendConfirmation(ctx, bookingId);
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      undeliverable: error instanceof EmailRefusedError && error.recipientRefused,
+    };
   }
 }
 
@@ -225,28 +257,49 @@ async function confirmationOutcome(
  *    Resend to accept it (a local backend logs it). Resend's id is kept
  *    (`confirmationAccepted`), and the admins' notifications are scheduled.
  * 3. If it can't be sent, the booking is removed again (`dropUnconfirmed`),
- *    which frees its places, the failure is logged
- *    (`booking.confirmation_failed`) and this throws `BOOKING_REJECTED` with
- *    `CONFIRMATION_NOT_SENT`: the form says to try again or write to Sofie.
+ *    which frees its places. When Resend wouldn't take the participant's
+ *    address, that is a typo, not an incident: it is logged as a warning
+ *    (`booking.confirmation_undeliverable`) and answered as
+ *    `EMAIL_UNDELIVERABLE`, which the form shows on the email field.
+ *    Anything else is ours to fix: it is logged (`booking.confirmation_failed`),
+ *    `reportUnsentConfirmation` is scheduled to fail with Resend's reason
+ *    (so it reaches Sentry), and it is answered as `CONFIRMATION_NOT_SENT`:
+ *    the form says to try again or write to Sofie.
  *
- * Nothing is paid here: the invoice comes from Sofie. Answers the
- * confirmation the browser shows (`BookingConfirmation`), once: nothing
- * public reads a booking afterwards. Throws `ConvexError`
- * `{ code: "BOOKING_REJECTED", problems, fullSessionIds }`
- * (`BookingRejection`).
+ * Nothing is paid here: the invoice comes from Sofie. Answers
+ * `BookingStartResult`: the confirmation the browser shows
+ * (`BookingConfirmation`), once (nothing public reads a booking
+ * afterwards), or why there is none (`BookingRejection`). A rejection is
+ * returned, never thrown: Convex reports every function that throws, a
+ * `ConvexError` too, to Sentry, and a person's mistake isn't an error.
  */
 export const start = action({
   args: startArgsValidator,
-  handler: async (ctx, args): Promise<BookingConfirmation> => {
-    const booked: { bookingId: Id<"bookings">; confirmation: BookingConfirmation } =
+  handler: async (ctx, args): Promise<BookingStartResult> => {
+    const inserted: FunctionReturnType<typeof internal.bookings.insertBooking> =
       await ctx.runMutation(internal.bookings.insertBooking, args);
-    const bookingId = booked.bookingId;
-    const reference = booked.confirmation.reference;
+    if (inserted.outcome === "rejected") {
+      return inserted;
+    }
+    const bookingId = inserted.bookingId;
+    const reference = inserted.booking.reference;
     const confirmation = await confirmationOutcome(ctx, bookingId);
     if ("error" in confirmation) {
-      console.error("booking.confirmation_failed", { reason: confirmation.error, reference });
+      const reason = confirmation.error;
+      if (confirmation.undeliverable) {
+        console.warn("booking.confirmation_undeliverable", { reason, reference });
+      } else {
+        console.error("booking.confirmation_failed", { reason, reference });
+        await ctx.scheduler.runAfter(0, internal.bookings.reportUnsentConfirmation, {
+          reason,
+          reference,
+        });
+      }
       await ctx.runMutation(internal.bookings.dropUnconfirmed, { bookingId });
-      return throwRejection({ fullSessionIds: [], problems: ["CONFIRMATION_NOT_SENT"] });
+      return rejected({
+        fullSessionIds: [],
+        problems: [confirmation.undeliverable ? "EMAIL_UNDELIVERABLE" : "CONFIRMATION_NOT_SENT"],
+      });
     }
     await ctx.runMutation(internal.bookings.confirmationAccepted, {
       bookingId,
@@ -254,15 +307,37 @@ export const start = action({
       status: confirmation.sent.via === "log" ? "logged" : "accepted",
       to: confirmation.to,
     });
-    return booked.confirmation;
+    return { booking: inserted.booking, outcome: "booked" };
   },
-  returns: bookingConfirmationValidator,
+  returns: v.union(
+    v.object({ booking: bookingConfirmationValidator, outcome: v.literal("booked") }),
+    bookingRejectedValidator,
+  ),
+});
+
+/**
+ * Scheduled by `start` when a confirmation couldn't be sent for a reason of
+ * ours (the domain not verified, a rate limit or quota, Resend down, no
+ * `RESEND_API_KEY`, a booking link that can't be made). It only fails, with
+ * the booking's reference and the reason in its message: Convex reports a
+ * failed function to Sentry, so the incident arrives there saying why,
+ * while the person who booked gets `CONFIRMATION_NOT_SENT` as an answer.
+ * The reason never holds an address (`EmailRefusedError` cuts them out),
+ * a token or a personnummer.
+ */
+export const reportUnsentConfirmation = internalMutation({
+  args: { reason: v.string(), reference: v.string() },
+  handler: async (_ctx, args) => {
+    throw new Error(`Confirmation not sent for booking ${args.reference}: ${args.reason}`);
+  },
+  returns: v.null(),
 });
 
 /**
  * Step 1 of `start`: checks and saves the booking, and schedules
  * `dropUnconfirmed` for when its confirmation should long have been
- * accepted. Throws `BOOKING_REJECTED` for a request that can't be booked.
+ * accepted. Answers `BOOKING_REJECTED` for a request that can't be booked,
+ * having written nothing.
  */
 export const insertBooking = internalMutation({
   args: startArgsValidator,
@@ -271,19 +346,19 @@ export const insertBooking = internalMutation({
     const course = await getLiveCourse(ctx, args.courseId);
     const check = checkBooking({ course, request: args, today: stockholmDate(now) });
     if (!check.ok) {
-      return throwRejection({ fullSessionIds: [], problems: [...check.problems] });
+      return rejected({ fullSessionIds: [], problems: [...check.problems] });
     }
     if (course === null) {
-      return throwRejection({ fullSessionIds: [], problems: ["COURSE_NOT_FOUND"] });
+      return rejected({ fullSessionIds: [], problems: ["COURSE_NOT_FOUND"] });
     }
     const accepted = check.booking;
     const limited = await rateLimitProblems(ctx, accepted.participant.email);
     if (limited.length > 0) {
-      return throwRejection({ fullSessionIds: [], problems: limited });
+      return rejected({ fullSessionIds: [], problems: limited });
     }
     const full = await fullSessionIds(ctx, { course, sessionIds: accepted.sessionIds });
     if (full.length > 0) {
-      return throwRejection({ fullSessionIds: full, problems: ["SESSION_FULL"] });
+      return rejected({ fullSessionIds: full, problems: ["SESSION_FULL"] });
     }
 
     const reference = await uniqueReference(ctx);
@@ -335,9 +410,16 @@ export const insertBooking = internalMutation({
       sessionsPerWeek: accepted.sessionsPerWeek,
       status: "booked",
     };
-    return { bookingId, confirmation };
+    return { booking: confirmation, bookingId, outcome: "booked" as const };
   },
-  returns: v.object({ bookingId: v.id("bookings"), confirmation: bookingConfirmationValidator }),
+  returns: v.union(
+    v.object({
+      booking: bookingConfirmationValidator,
+      bookingId: v.id("bookings"),
+      outcome: v.literal("booked"),
+    }),
+    bookingRejectedValidator,
+  ),
 });
 
 /**
@@ -384,7 +466,10 @@ export const confirmationAccepted = internalMutation({
  * a `start` that died midway. The participant was never told about such a
  * booking, so it is deleted (freeing its places and dropping their details)
  * rather than kept. Does nothing to a booking whose confirmation went out,
- * or that an admin already handled.
+ * or that an admin already handled. Logged as a warning
+ * (`booking.unconfirmed_dropped`): what made it necessary is reported where
+ * it happened (a failed `start`, or `reportUnsentConfirmation`), and a
+ * mistyped address isn't an error at all.
  */
 export const dropUnconfirmed = internalMutation({
   args: { bookingId: v.id("bookings") },
@@ -401,7 +486,7 @@ export const dropUnconfirmed = internalMutation({
       await ctx.db.delete("emailDeliveries", delivery._id);
     }
     await ctx.db.delete("bookings", booking._id);
-    console.error("booking.unconfirmed_dropped", { reference: booking.reference });
+    console.warn("booking.unconfirmed_dropped", { reference: booking.reference });
     return null;
   },
   returns: v.null(),

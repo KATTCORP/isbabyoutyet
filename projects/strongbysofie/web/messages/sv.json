@@ -377,6 +377,7 @@
   "book_problem_busy": "Det är väldigt många som bokar just nu! Vänta en minut och testa igen.",
   "book_problem_too_many_attempts": "Du har gjort flera bokningar på kort tid. Vänta några minuter och testa igen, eller hör av dig till mig!",
   "book_problem_confirmation_not_sent": "Bekräftelsen gick inte att skicka, så bokningen är inte gjord. Testa igen om en stund, eller mejla mig på {email}!",
+  "book_problem_email_undeliverable": "Mejlet gick inte att skicka till den adressen, så bokningen är inte gjord. Kolla stavningen och testa igen!",
   "book_failed": "Bokningen gick inte att skicka. Testa igen!",
   "book_full_title": "Fullbokat! 💛",
   "book_full_body": "Den här omgången är fullbokad. Hör av dig så sätter jag upp dig på listan om någon plats blir ledig, och till nästa gång!",
