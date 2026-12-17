@@ -114,6 +114,11 @@ that ages ("5 minutes ago", the countdown) reads the clock from
 [`useNow`](src/lib/use-now.tsx): the browser hydrates at the moment the
 server rendered, whenever that was, and then moves to its own clock.
 
+**No shared Sentry trace.** Sentry writes the request's trace into each
+page's `<head>`; `server.ts` takes it out of a page the CDN shares
+(`withoutSharedTraceMeta`, [`@workspace/cdn-purge/trace-meta`](../../../packages/cdn-purge/README.md#shared-pages-and-sentry-traces)),
+or every visitor who got the copy would join that one trace.
+
 **No session cookie, no auth round trip.** A request without one renders
 anonymously without asking Convex for a token, and tells the browser so. The
 browser then opens its live connection as an anonymous visitor at once,

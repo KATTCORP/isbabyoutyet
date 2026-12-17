@@ -180,18 +180,26 @@ calls `requestCdnPurge` in its own transaction, and
 [`cdnPurge.ts`](convex/cdnPurge.ts) has the web app drop the tag
 (`POST <SITE_URL>/api/cache/purge`, [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)):
 
-- **Coalesced:** a write only marks the tag (`cdnPurgeTags`); one flush, at
-  most two seconds later, sends every mark in one call, so an agent's batch
-  of courses purges once.
+- **Coalesced:** a write only marks the tag (`cdnPurgeTags`). The first
+  mark schedules a flush two seconds later, and every mark made before it
+  runs joins its one call. It is a window, not a debounce: an agent's
+  batch of courses written within two seconds shares a call, a slower one
+  makes a call per window.
 - **Durable and twice:** the flush is a scheduled mutation that sends, then
   runs again a minute later while a mark is left. A mark goes once the
   web app has purged its tag twice at its latest version, so a page
   rendered from the old data that reached the CDN after the first purge
   is dropped by the second. A write in between starts the count over.
 - **Failures** throw in `cdnPurge.send`, so Convex reports them
-  (Sentry), and are tried again every minute; a mark nobody could purge
-  for an hour is given up (`cdn_purge.given_up`), by when the CDN has
-  refreshed the pages itself.
+  (Sentry), and are tried again after a tenth of the mark's age (a minute
+  at first, half an hour at most). A mark nobody could purge for 25 hours
+  is given up (`cdn_purge.given_up`): a course page is fresh for five
+  minutes and served stale for a day at most (its calendar entries ten
+  minutes), so by then the CDN has dropped every copy from before the
+  write.
+- **Never stuck:** the scheduled flush is recorded in `cdnPurgeFlush`. A
+  row whose flush failed, was cancelled or doesn't exist (an imported
+  table) is replaced rather than waited for.
 - **Nothing to configure:** the request is signed with a token derived
   from `BETTER_AUTH_SECRET`, which the web function and Convex both have.
   Where `SITE_URL` is `localhost` nothing is marked.

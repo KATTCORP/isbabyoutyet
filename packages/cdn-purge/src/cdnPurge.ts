@@ -29,11 +29,27 @@ export type CdnPurgeKey = {
   secret: string;
 };
 
-/** The bearer token both sides derive from the shared secret. */
+/**
+ * The bearer token both sides derive from the shared secret:
+ * HMAC-SHA-256 keyed by the secret over `<app>:cdn-purge:v2`, in hex.
+ */
 export async function cdnPurgeToken(key: CdnPurgeKey) {
-  const bytes = new TextEncoder().encode(`${key.app}:cdn-purge:v1:${key.secret}`);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const encoder = new TextEncoder();
+  const hmacKey = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(key.secret),
+    { hash: "SHA-256", name: "HMAC" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    hmacKey,
+    encoder.encode(`${key.app}:cdn-purge:v2`),
+  );
+  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 /**
@@ -85,6 +101,29 @@ export type CdnPurgeHandlerOptions = {
   secret: string | undefined;
 };
 
+/**
+ * Where Vercel's runtime puts a function's request context, purge API
+ * included: what `@vercel/functions`' `getContext` reads, which it doesn't
+ * export (`cdnPurge.test.ts` pins that the two agree).
+ */
+const VERCEL_REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
+
+type VercelRequestContext = {
+  get: (() => { purge: object | undefined } | undefined) | undefined;
+};
+
+/**
+ * Whether this request runs in a Vercel function that can purge its
+ * project's CDN. `@vercel/functions`' `dangerouslyDeleteByTag` quietly does
+ * nothing without one, so a route checks first and passes
+ * `deleteByTag: null` to {@link handleCdnPurge}, which answers `503` rather
+ * than claim a purge.
+ */
+export function canPurgeOnVercel() {
+  const holder: Partial<Record<symbol, VercelRequestContext>> = globalThis;
+  return holder[VERCEL_REQUEST_CONTEXT]?.get?.()?.purge !== undefined;
+}
+
 /** What the route answers. */
 type CdnPurgeAnswer = { error: string } | { purged: Array<string> };
 
@@ -130,9 +169,14 @@ export class CdnPurgeError extends Error {
   override name = "CdnPurgeError";
 }
 
+/** How long {@link sendCdnPurge} waits for the web app's answer. */
+const SEND_TIMEOUT_MS = 10_000;
+
 /**
  * Asks the web app at `siteUrl` to purge `tags`. Resolves once it has;
- * throws a {@link CdnPurgeError} with the status and answer otherwise.
+ * throws a {@link CdnPurgeError} with the status and answer otherwise, and
+ * the fetch's own error for a redirect (the token goes to `siteUrl` only)
+ * or no answer within ten seconds.
  */
 export async function sendCdnPurge(request: CdnPurgeRequest, fetcher: typeof fetch = fetch) {
   const response = await fetcher(new URL(CDN_PURGE_PATH, request.siteUrl), {
@@ -142,6 +186,8 @@ export async function sendCdnPurge(request: CdnPurgeRequest, fetcher: typeof fet
       "Content-Type": "application/json",
     },
     method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   if (!response.ok) {
     const answer = (await response.text().catch(() => "")).slice(0, 200);

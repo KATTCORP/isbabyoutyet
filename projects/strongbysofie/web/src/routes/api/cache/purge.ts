@@ -1,25 +1,7 @@
 import { CDN_PURGE_APP } from "@strongbysofie/backend/src/cacheTags";
 import { createFileRoute } from "@tanstack/react-router";
 import { dangerouslyDeleteByTag } from "@vercel/functions";
-import { handleCdnPurge } from "@workspace/cdn-purge";
-
-/**
- * Where Vercel's runtime puts a function's request context, purge API
- * included (`@vercel/functions`' `getContext`, which it doesn't export).
- * Its `dangerouslyDeleteByTag` quietly does nothing without one, so the
- * route checks first and answers `503` rather than claim a purge.
- */
-const VERCEL_REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
-
-type VercelRequestContext = {
-  get: (() => { purge: object | undefined } | undefined) | undefined;
-};
-
-/** Whether this request runs in a Vercel function that can purge its project's CDN. */
-function canPurge() {
-  const holder: Partial<Record<symbol, VercelRequestContext>> = globalThis;
-  return holder[VERCEL_REQUEST_CONTEXT]?.get?.()?.purge !== undefined;
-}
+import { canPurgeOnVercel, handleCdnPurge } from "@workspace/cdn-purge";
 
 /**
  * Drops these tags from the CDN at once: the next request renders afresh,
@@ -40,7 +22,8 @@ export const Route = createFileRoute("/api/cache/purge")({
       POST: async (opts) =>
         await handleCdnPurge(opts.request, {
           app: CDN_PURGE_APP,
-          deleteByTag: canPurge() ? deleteByTag : null,
+          // Without a Vercel request context the purge would quietly do nothing.
+          deleteByTag: canPurgeOnVercel() ? deleteByTag : null,
           secret: process.env.BETTER_AUTH_SECRET,
         }),
     },

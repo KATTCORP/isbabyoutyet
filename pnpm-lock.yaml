@@ -612,6 +612,12 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@sentry/tanstackstart-react':
+        specifier: 'catalog:'
+        version: 11.27.0(react@19.3.1)
+      '@vercel/functions':
+        specifier: 'catalog:'
+        version: 4.0.1(ws@8.23.2)
       '@workspace/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -1550,6 +1556,9 @@ importers:
       '@workspace/browser-support':
         specifier: workspace:*
         version: link:../../../packages/browser-support
+      '@workspace/cdn-purge':
+        specifier: workspace:*
+        version: link:../../../packages/cdn-purge
       '@workspace/sentry':
         specifier: workspace:*
         version: link:../../../packages/sentry

@@ -1,7 +1,9 @@
+import { dangerouslyDeleteByTag } from "@vercel/functions";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   CdnPurgeError,
+  canPurgeOnVercel,
   cdnPurgeBodySchema,
   cdnPurgeToken,
   handleCdnPurge,
@@ -28,6 +30,13 @@ async function purgeRequest(opts: { body: string; token: string | null }) {
 }
 
 describe("cdnPurgeToken", () => {
+  it("is the HMAC-SHA-256 of the app, keyed by the secret", async () => {
+    // `printf 'sofie:cdn-purge:v2' | openssl dgst -sha256 -hmac shared-secret`
+    expect(await cdnPurgeToken(KEY)).toBe(
+      "8d6f9e0ab81c49f323252c3161de656f8f61259e77a74280d84622ef23455060",
+    );
+  });
+
   it("is the same for the same app and secret, and differs per app and per secret", async () => {
     const token = await cdnPurgeToken(KEY);
 
@@ -65,6 +74,36 @@ describe("isLocalSiteUrl", () => {
     expect(isLocalSiteUrl("https://strongbysofie.se")).toBe(false);
   });
 });
+
+describe("canPurgeOnVercel", () => {
+  it("reads the request context @vercel/functions purges through", async () => {
+    const deleted = vi.fn(async () => {});
+    expect(canPurgeOnVercel()).toBe(false);
+
+    await using _runtime = vercelRequestContext({
+      get: () => ({ purge: { dangerouslyDeleteByTag: deleted } }),
+    });
+    expect(canPurgeOnVercel()).toBe(true);
+    await dangerouslyDeleteByTag(["courses"]);
+    expect(deleted).toHaveBeenCalledWith(["courses"], undefined);
+  });
+
+  it("is false in a request context without a purge API", async () => {
+    await using _runtime = vercelRequestContext({ get: () => ({}) });
+
+    expect(canPurgeOnVercel()).toBe(false);
+  });
+});
+
+/** Vercel's runtime, as `@vercel/functions` finds it: a request context under a global symbol. */
+function vercelRequestContext(context: { get: () => object }): AsyncDisposable {
+  vi.stubGlobal(Symbol.for("@vercel/request-context"), context);
+  return {
+    async [Symbol.asyncDispose]() {
+      vi.unstubAllGlobals();
+    },
+  };
+}
 
 describe("handleCdnPurge", () => {
   function options(overrides: Partial<CdnPurgeHandlerOptions> = {}): CdnPurgeHandlerOptions {
@@ -139,6 +178,8 @@ describe("sendCdnPurge", () => {
     const [url, init] = fetcher.mock.calls[0] ?? [];
     expect(String(url)).toBe("https://sofie.test/api/cache/purge");
     expect(init?.method).toBe("POST");
+    expect(init?.redirect).toBe("error");
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
     expect(init?.body).toBe(JSON.stringify({ tags: ["courses"] }));
     expect(new Headers(init?.headers).get("authorization")).toBe(
       `Bearer ${await cdnPurgeToken(KEY)}`,
@@ -154,6 +195,19 @@ describe("sendCdnPurge", () => {
     await sendCdnPurge({ ...KEY, siteUrl: "https://sofie.test", tags: ["courses"] }, fetcher);
 
     expect(deleteByTag).toHaveBeenCalledWith(["courses"]);
+  });
+
+  it("waits ten seconds at most for an answer", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    await using _spy = {
+      [Symbol.asyncDispose]: async () => void timeout.mockRestore(),
+    } satisfies AsyncDisposable;
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ purged: ["courses"] }));
+
+    await sendCdnPurge({ ...KEY, siteUrl: "https://sofie.test", tags: ["courses"] }, fetcher);
+
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(fetcher.mock.calls[0]?.[1]?.signal).toBe(timeout.mock.results[0]?.value);
   });
 
   it("throws with the status and answer when the web app doesn't purge", async () => {

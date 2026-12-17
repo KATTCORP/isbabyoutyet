@@ -13,7 +13,9 @@
  * 3. **Until it changes.** Course pages are tagged `courses`, which a write
  *    to a public course purges (`backend/convex/cdnPurge.ts`); places left
  *    change with every booking without a purge, so the pages read them live
- *    after the first load. A deploy starts an empty cache.
+ *    after the first load. The calendar files and links, which nothing
+ *    corrects after they load, are served stale for minutes, not a day. A
+ *    deploy starts an empty cache.
  *
  * Static files (`/assets`, `/photos`, …) never reach this: Vercel serves
  * them, with the headers `vite.config.ts` gives them.
@@ -26,6 +28,7 @@ import { hasSessionCookie } from "@/lib/session-cookie";
 import { baseLocale } from "@/paraglide/runtime";
 
 const FIVE_MINUTES_SECONDS = 300;
+const TEN_MINUTES_SECONDS = 600;
 const ONE_DAY_SECONDS = 86_400;
 /** The longest Vercel's CDN keeps anything. */
 const ONE_YEAR_SECONDS = 31_536_000;
@@ -57,16 +60,29 @@ export type SharedCache = {
 };
 
 /**
- * The home page, the booking pages, their calendar files and Google Calendar
- * links, and their old addresses' redirects. Purged when a public course
- * changes; otherwise fresh for five minutes, then served while a new render
- * is made for a day. The places left in the HTML may be that old, which the
- * page's live query corrects right after it loads.
+ * The home page, the booking pages, and their old addresses' redirects.
+ * Purged when a public course changes; otherwise fresh for five minutes,
+ * then served while a new render is made for a day. The places left in the
+ * HTML may be that old, which the page's live query corrects right after it
+ * loads.
  */
 const COURSE_PAGES = {
   maxAgeSeconds: FIVE_MINUTES_SECONDS,
   sameFor: "language",
   staleSeconds: ONE_DAY_SECONDS,
+  tags: [COURSES_CACHE_TAG],
+} as const satisfies SharedCache;
+
+/**
+ * A course's calendar file and Google Calendar links (and their old
+ * addresses' redirects). Purged like the pages, but nothing corrects them
+ * after they load, so a copy a purge missed is served stale for ten minutes
+ * at most, not a day.
+ */
+const COURSE_CALENDAR = {
+  maxAgeSeconds: FIVE_MINUTES_SECONDS,
+  sameFor: "language",
+  staleSeconds: TEN_MINUTES_SECONDS,
   tags: [COURSES_CACHE_TAG],
 } as const satisfies SharedCache;
 
@@ -92,7 +108,7 @@ const LOCALE_KEYED = new RegExp(LOCALE_KEYED_PATHS);
  */
 export function sharedCacheFor(pathname: string): SharedCache | null {
   if (LOCALE_KEYED.test(pathname)) {
-    return COURSE_PAGES;
+    return pathname.startsWith("/calendar/") ? COURSE_CALENDAR : COURSE_PAGES;
   }
   if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
     return UNTIL_DEPLOY;

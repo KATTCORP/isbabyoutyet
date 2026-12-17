@@ -4,20 +4,26 @@
  * itself is the web app's (`/api/cache/purge`, `@workspace/cdn-purge`),
  * which may purge its own Vercel project without an API token.
  *
- * - **Coalesced:** a request only marks its tags; one flush, at most two
- *   seconds later, sends every marked tag in one call. An agent creating
- *   ten courses in a row purges once.
+ * - **Coalesced:** a request only marks its tags. The first mark schedules
+ *   a flush two seconds later, and every mark made before it runs joins it:
+ *   one call for all of them. It is a window from the first mark, not a
+ *   debounce, so writes spread over more than two seconds share a call per
+ *   window, and the flush never waits longer than two seconds.
  * - **Durable:** the marks commit with the write, and the flush is a
  *   scheduled mutation (exactly once) that sends and then schedules itself
- *   again a minute later while any mark is left, so a failed or lost send
- *   is retried.
+ *   again while any mark is left, so a failed or lost send is retried. A
+ *   flush that failed or was cancelled, or a row that names no scheduled
+ *   flush, never holds a request up: it is replaced.
  * - **Twice:** a mark goes once the web app has purged its tag twice at the
  *   mark's latest version, the second time a minute after the first. A page
  *   that was rendered from the data before the write and reached the CDN
  *   after the first purge is dropped by the second.
- * - **Bounded:** a mark nobody could purge for an hour is given up, with an
- *   error: by then the CDN has refreshed every page on its own (shared
- *   pages are fresh for five minutes).
+ * - **Bounded:** a send that fails is retried after a tenth of the mark's
+ *   age, at least a minute and at most half an hour apart, and a mark
+ *   nobody could purge for 25 hours is given up, with an error. By then no
+ *   copy from before it can be served: a course page is fresh for five
+ *   minutes and served stale, while it renders again, for a day at most
+ *   (the calendar links for ten minutes), so the CDN has dropped it.
  *
  * A failed send throws, so Convex reports it (Sentry). Nothing happens
  * where `SITE_URL` is a developer's machine, or isn't set.
@@ -31,10 +37,16 @@ import type { MutationCtx } from "./_generated/server";
 
 /** How long a request waits for others to share its flush. */
 const COALESCE_MS = 2000;
-/** When a flush runs again: the second purge, or a retry. */
+/** When a flush runs again at the soonest: the second purge, or a retry. */
 const AGAIN_MS = 60_000;
-/** How long a mark is retried before it is given up. */
-const GIVE_UP_MS = 60 * 60_000;
+/** The longest a retry waits. */
+const MAX_AGAIN_MS = 30 * 60_000;
+/**
+ * How long a mark is retried before it is given up: longer than a course
+ * page can be served from the CDN, fresh (five minutes) and then stale
+ * (a day, `web/src/lib/cdn-cache.ts`).
+ */
+const GIVE_UP_MS = 25 * 60 * 60_000;
 /** Purges the web app must confirm at a mark's latest version. */
 const PURGES_PER_MARK = 2;
 /** Vercel takes at most 16 tags per call; this app has one. */
@@ -48,14 +60,22 @@ function cdnSiteUrl() {
   return siteUrl === undefined || isLocalSiteUrl(siteUrl) ? null : siteUrl;
 }
 
-/** Makes sure a flush runs by `at`: keeps an earlier one, or moves a later one forward. */
+/**
+ * Makes sure a flush runs by `at`: keeps an earlier one that is still to
+ * run, or moves a later one forward. A row whose flush failed, was
+ * cancelled or doesn't exist (an imported table) is replaced, so it can't
+ * hold every purge up.
+ */
 async function flushBy(ctx: MutationCtx, at: number) {
-  const scheduled = await ctx.db.query("cdnPurgeFlush").first();
-  if (scheduled && scheduled.at <= at) {
-    return;
-  }
-  if (scheduled) {
-    await ctx.scheduler.cancel(scheduled.scheduledId);
+  for (const scheduled of await ctx.db.query("cdnPurgeFlush").collect()) {
+    const job = await ctx.db.system.get("_scheduled_functions", scheduled.scheduledId);
+    const pending = job?.state.kind === "pending" || job?.state.kind === "inProgress";
+    if (pending && scheduled.at <= at) {
+      return;
+    }
+    if (job?.state.kind === "pending") {
+      await ctx.scheduler.cancel(scheduled.scheduledId);
+    }
     await ctx.db.delete("cdnPurgeFlush", scheduled._id);
   }
   const scheduledId = await ctx.scheduler.runAt(at, internal.cdnPurge.flush, {});
@@ -86,7 +106,7 @@ export async function requestCdnPurge(ctx: MutationCtx, tags: ReadonlyArray<stri
   await flushBy(ctx, now + COALESCE_MS);
 }
 
-/** Sends every mark, and runs again a minute later while any is left. */
+/** Sends every mark, and runs again (a minute later, or more for an old mark) while any is left. */
 export const flush = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -96,19 +116,22 @@ export const flush = internalMutation({
     const now = Date.now();
     const marks = await ctx.db.query("cdnPurgeTags").take(MAX_TAGS_PER_SEND);
     const live = [];
+    let oldest = now;
     for (const mark of marks) {
       if (now - mark.requestedAt > GIVE_UP_MS) {
         console.error("cdn_purge.given_up", { tag: mark.tag });
         await ctx.db.delete("cdnPurgeTags", mark._id);
       } else {
         live.push({ tag: mark.tag, version: mark.version });
+        oldest = Math.min(oldest, mark.requestedAt);
       }
     }
     if (live.length === 0) {
       return null;
     }
     await ctx.scheduler.runAfter(0, internal.cdnPurge.send, { marks: live });
-    await flushBy(ctx, now + AGAIN_MS);
+    const again = Math.min(Math.max(AGAIN_MS, (now - oldest) / 10), MAX_AGAIN_MS);
+    await flushBy(ctx, now + again);
     return null;
   },
   returns: v.null(),
