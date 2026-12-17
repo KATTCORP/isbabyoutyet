@@ -6,15 +6,14 @@
  *
  * The schemas check the arguments' shape (types, required keys, no unknown
  * keys) and fill in what the admin form fills in: English that repeats the
- * Swedish, Malmö Muay Thai as the venue, `draft` as the status, an id for a
- * new session day. Whether the course itself is valid (times, prices,
+ * Swedish, the last added course's venue (the backend fills it in),
+ * `draft` as the status, an id for a new session day. Whether the course itself is valid (times, prices,
  * weeks, a past round that isn't closed, …) is the backend's own
  * `courseRules`, the same as for the admin form, so a rejected course
  * comes back with the same problem codes.
  */
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
 import { COURSE_KINDS, COURSE_STATUSES } from "@strongbysofie/backend/src/courseRules";
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type { Localized } from "@strongbysofie/backend/src/courses";
 import { MAX_MCP_BATCH, MCP_TOOLS } from "@strongbysofie/backend/src/mcpTokens";
 import type { McpToolName } from "@strongbysofie/backend/src/mcpTokens";
@@ -105,7 +104,8 @@ const fieldDescriptions = {
     "draft: only admins see it (the default, so a person reviews it first). open: shown and bookable. full: shown, not bookable. closed: finished, not bookable; also how a past round is recorded.",
   summary: "A few warm sentences in Sofie's voice (\"du\"), shown on the course's card.",
   title: 'e.g. { "sv": "Mammaträning vår", "en": "Postnatal training, spring" }.',
-  venue: "Where it is. Leave out for Malmö Muay Thai, Barkgatan 9, Malmö.",
+  venue:
+    "Where it is. Leave out to use the venue of the course added last (Malmö Muay Thai, Barkgatan 9, Malmö, before there is any): her classes are usually all in one place.",
   weeks: "How many weeks the round runs (usually 6). A single class is 1.",
 } as const satisfies Record<string, string>;
 
@@ -137,7 +137,7 @@ const newCourseInput = z
     status: course.status ?? "draft",
     summary: course.summary,
     title: course.title,
-    venue: course.venue ?? MALMO_MUAY_THAI,
+    venue: course.venue ?? null,
     weeks: course.weeks,
   }));
 

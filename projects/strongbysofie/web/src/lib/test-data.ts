@@ -1,3 +1,4 @@
+import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import type { Seller } from "@strongbysofie/backend/src/seller";
 
 import { blankCourseFormValues, firstDateOn } from "@/lib/course-form";
@@ -70,7 +71,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * three weeks after `now`, open for booking so it can be booked at once.
  */
 export function testCourseFormValues(now: number): CourseFormValues {
-  const blank = blankCourseFormValues("round");
+  const blank = blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI });
   const [tuesday] = blank.sessions;
   const earliest = new Date(now + 21 * DAY_MS).toISOString().slice(0, 10);
   return {

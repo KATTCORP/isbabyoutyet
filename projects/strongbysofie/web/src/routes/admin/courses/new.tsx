@@ -1,6 +1,7 @@
 import { load, swr, useQuery } from "@raf-query/react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
+import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 import { convexQuery } from "@workspace/convex-query";
 import { useMutation } from "convex/react";
 import { use } from "react";
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/admin/courses/new")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       copied: swr(convexQuery(api.courses.get), { id: opts.deps.copy }),
+      venue: swr(convexQuery(api.courses.newCourseVenue), {}),
     });
     return handles;
   },
@@ -44,8 +46,12 @@ function NewCoursePage() {
   const locale = useLocale();
   const single = Route.useSearch({ select: (search) => search.single === true });
   const router = useRouter();
-  const [copiedThenable] = useQuery(convexQuery(api.courses.get), Route.useLoaderData().copied);
+  const loaded = Route.useLoaderData();
+  const [copiedThenable] = useQuery(convexQuery(api.courses.get), loaded.copied);
   const copied = use(copiedThenable);
+  const [venueThenable] = useQuery(convexQuery(api.courses.newCourseVenue), loaded.venue);
+  // `null` only for a visitor who isn't an admin, whom the layout turns away.
+  const venue = use(venueThenable) ?? MALMO_MUAY_THAI;
   const createCourse = useMutation(api.courses.create);
   const format = single ? "single" : "round";
 
@@ -63,7 +69,9 @@ function NewCoursePage() {
       </div>
       <CourseFormView
         bookingCount={0}
-        defaultValues={copied ? copiedCourseFormValues(copied) : blankCourseFormValues(format)}
+        defaultValues={
+          copied ? copiedCourseFormValues(copied) : blankCourseFormValues({ format, venue })
+        }
         // A fresh form for each starting point, so nothing carries over.
         key={`${copied?._id ?? NO_COURSE}-${format}`}
         locale={locale}

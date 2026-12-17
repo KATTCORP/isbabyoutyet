@@ -92,6 +92,13 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   null`, without `spotsLeft`), and `null` to anyone who isn't an admin, so
   the web app's `/admin` loaders never throw for a visitor the layout turns
   away.
+- **Venue.** Sofie's classes are usually all in one place, so a new
+  course starts at the venue of the course added last (deleted ones
+  skipped), or Malmö Muay Thai before there is any
+  ([`latestVenue`](convex/courses.ts)). The admin form fills it in from
+  `courses.newCourseVenue({})` (admins; `null` for anyone else), and the
+  MCP tools use it when `venue` is left out. Each course keeps its own
+  copy, so changing one course's venue changes no other.
 - Admin writes `courses.create({ course })` (every field, `spotsPerSession:
   number | null` and `slug: string | null` included), `courses.update({ id,
   patch })` (an omitted key stays as it is; `spotsPerSession: null` removes
@@ -227,7 +234,7 @@ same `CourseProblem` codes, each explained to the agent.
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `list_courses`      | `when?: "all" \| "past" \| "upcoming"`                  | Every live course, drafts included, earliest start first. `past`: its last class has been                                                                                                                                                                                                                                                        |
 | `get_course`        | `id`                                                    | One live course, or `COURSE_NOT_FOUND`                                                                                                                                                                                                                                                                                                           |
-| `create_course`     | `course`                                                | Adds a course; the slug is made from the title and start year ([numbered](#the-slug) once published). Status `draft` unless given, so a person reviews it first. English left out repeats the Swedish; the venue defaults to Malmö Muay Thai; new session days get ids. A past round is recorded with status `closed`                            |
+| `create_course`     | `course`                                                | Adds a course; the slug is made from the title and start year ([numbered](#the-slug) once published). Status `draft` unless given, so a person reviews it first. English left out repeats the Swedish; the venue left out is the last added course's; new session days get ids. A past round is recorded with status `closed`                    |
 | `create_courses`    | `courses` (1–50)                                        | **All or nothing:** every course is checked first; if any is rejected, none is created and the answer is `BATCH_REJECTED` with a result per course (`rejected` with its problems, or `not_created`). So an agent that fixes one and sends the batch again never makes the others twice. Same titles in one year get `-2`, `-3`, … once published |
 | `update_course`     | `id`, `patch` (any of the course's fields but the slug) | Changes only the keys given; arrays are replaced whole. A new title or start year moves a published course's slug (the old one redirects). Also refuses dropping a session day that a booking holds (`SESSION_HAS_BOOKINGS`)                                                                                                                     |
 | `set_course_status` | `id`, `status`                                          | `draft`, `open`, `full` or `closed`; a course that is over can only be `closed`                                                                                                                                                                                                                                                                  |

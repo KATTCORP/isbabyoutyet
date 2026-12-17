@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
-import type { PublicCourseStatus } from "../src/courses";
+import { MALMO_MUAY_THAI } from "../src/courses";
+import type { CourseVenue, PublicCourseStatus } from "../src/courses";
 import { courseProblems, courseSlug, pastCourseProblems } from "../src/courseRules";
 import type { CourseFields, CourseProblem, CourseStatus } from "../src/courseRules";
 import { stockholmDate } from "../src/timeZone";
@@ -195,6 +196,32 @@ export async function insertCourse(ctx: MutationCtx, fields: Infer<typeof course
   await assertSavable(ctx, { except: null, fields });
   return await ctx.db.insert("courses", { ...fields, deletedAt: null, updatedAt: Date.now() });
 }
+
+/**
+ * Where a new course is unless it says otherwise: the venue of the course
+ * added last (deleted ones skipped), since Sofie's classes are usually all
+ * in one place, or Malmö Muay Thai before there is any course.
+ */
+export async function latestVenue(ctx: Pick<QueryCtx, "db">): Promise<CourseVenue> {
+  for await (const course of ctx.db.query("courses").order("desc")) {
+    if (course.deletedAt === null) {
+      return course.venue;
+    }
+  }
+  return MALMO_MUAY_THAI;
+}
+
+/** Admins: the venue a new course starts with ({@link latestVenue}). `null` for anyone else. */
+export const newCourseVenue = query({
+  args: {},
+  handler: async (ctx) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    return await latestVenue(ctx);
+  },
+  returns: v.union(courseVenueValidator, v.null()),
+});
 
 /** The day it is in Stockholm, which decides whether a course is over. */
 function today() {
