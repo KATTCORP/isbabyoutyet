@@ -24,7 +24,10 @@ deployment), tagged `runtime: "convex"`. This package does not capture them.
 3. Copy `src/client.tsx`, `src/instrument.client.ts`, `src/instrument.server.ts`,
    and `src/start.ts` from an existing app. They are the same for every app.
 4. In `src/server.ts`, import `./instrument.server` first and pass the fetch
-   handler to `wrapFetchWithSentry`.
+   handler to `wrapFetchWithSentry`. `initServerSentry` takes `consoleLogs`:
+   `{ redact }` also sends the server's `console` output to Sentry Logs, each
+   line run through `redact` like `redactEvents` does for errors (Strong by
+   Sofie); `null` leaves logs in the host's own log.
 5. In `src/router.tsx`, call `addRouterTracing(router)` and set
    `defaultOnCatch: reportRouterError`.
 6. Spread `sentryVitePlugins({ appName })` last in the Vite plugin list.
@@ -45,3 +48,15 @@ through `redact` as JSON text before it is sent: errors and transactions,
 with their breadcrumbs, spans and URLs. An app whose URLs carry a secret
 (Strong by Sofie's `/booking/<token>`) calls it right after init with a
 function that replaces the secret with plain text.
+
+## Source-map upload fails with `400 Bad Request`
+
+`[sentry-vite-plugin] … Failed to create release: 400 Bad Request` (and then
+`API request failed: 400` for the upload) doesn't fail the build, but the
+release has no source maps. The usual cause is that the project the plugin
+names, `personal-<app>` in `trpclabs`, isn't one the token can see under
+that slug: check the project's slug in Sentry (Settings → Projects), and
+that `SENTRY_AUTH_TOKEN` is an organization auth token of `trpclabs`
+(Settings → Developer Settings → Organization Tokens, which carry
+`project:releases` and `org:read`). A wrong or revoked token answers `401`
+instead.

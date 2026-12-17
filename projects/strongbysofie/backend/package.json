@@ -42,7 +42,8 @@
     "@workspace/runtime": "workspace:*",
     "better-auth": "catalog:",
     "convex": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
@@ -58,7 +59,6 @@
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "vitest": "catalog:"
   }
 }

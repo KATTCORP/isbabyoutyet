@@ -234,7 +234,7 @@ export const start = action({
       (error: unknown) => ({ error: sendErrorMessage(error) }),
     );
     if ("error" in confirmation) {
-      console.error("booking.confirmation_failed", { error: confirmation.error, reference });
+      console.error("booking.confirmation_failed", { reason: confirmation.error, reference });
       await ctx.runMutation(internal.bookings.dropUnconfirmed, { bookingId });
       return throwRejection({ fullSessionIds: [], problems: ["CONFIRMATION_NOT_SENT"] });
     }

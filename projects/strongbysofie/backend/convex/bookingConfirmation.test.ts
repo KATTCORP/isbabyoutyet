@@ -227,8 +227,10 @@ test("a notification Resend refuses is listed for admins until one marks it hand
   const booked = await t.action(api.bookings.start, startArgs(courseId));
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 
+  const reason =
+    "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.";
   expect(env.errors).toHaveBeenCalledWith("booking.notification_failed", {
-    error: "Resend rejected the message (403)",
+    reason,
     reference: booked.reference,
   });
   const problems = await admin.query(api.bookings.emailProblems, {});
@@ -236,7 +238,7 @@ test("a notification Resend refuses is listed for admins until one marks it hand
     expect.objectContaining({
       kind: "notification",
       participantName: "Anna Andersson",
-      problem: "Resend rejected the message (403)",
+      problem: reason,
       reference: booked.reference,
       status: "rejected",
       to: "sofie@example.com",

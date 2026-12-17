@@ -226,6 +226,35 @@ test("fails when Resend rejects the email", async () => {
   ).rejects.toThrow("Resend rejected the message (403)");
 });
 
+test("says why Resend rejected the email when it answers a reason", async () => {
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+    Response.json(
+      {
+        message: "The strongbysofie.se domain is not verified.",
+        name: "validation_error",
+        statusCode: 403,
+      },
+      { status: 403 },
+    ),
+  );
+
+  await expect(
+    sendPasswordResetEmail({
+      deps: {
+        env: configuredEnv(),
+        fetchImpl: fetchMock,
+        log: vi.fn(),
+        sender: null,
+      },
+      locale: "sv",
+      recipient: "sofie@example.com",
+      resetUrl: "https://strongbysofie.katt.dev/auth/reset-password?token=secret",
+    }),
+  ).rejects.toThrow(
+    "Resend rejected the message (403): validation_error: The strongbysofie.se domain is not verified.",
+  );
+});
+
 test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {
   const fetchMock = vi.fn<typeof fetch>();
 

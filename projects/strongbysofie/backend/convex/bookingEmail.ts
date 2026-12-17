@@ -25,7 +25,11 @@ import {
   notificationEmailInput,
   receiptEmailInput,
 } from "../src/emailInputs";
-import type { BookingEmailContext, ReceiptEmailContext } from "../src/emailInputs";
+import type {
+  BookingEmailContext,
+  BookingNotificationContext,
+  ReceiptEmailContext,
+} from "../src/emailInputs";
 import { openedReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -48,19 +52,18 @@ async function bookingUrlFrom(sealed: string) {
   return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
 }
 
-/** The confirmation and notifications of a booking, as `bookings.bookingEmailContext` answers them. */
-async function bookingEmailContext(ctx: ActionCtx, bookingId: Id<"bookings">) {
+/** A booking's facts, as `bookings.bookingEmailContext` answers them; `null` when it is gone. */
+async function bookingFacts(ctx: ActionCtx, bookingId: Id<"bookings">) {
   const found = await ctx.runQuery(internal.bookings.bookingEmailContext, { bookingId });
   if (!found) {
     return null;
   }
-  const context: BookingEmailContext = {
+  const facts: BookingNotificationContext = {
     booking: found.booking,
-    bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
     course: found.course,
     payment: found.payment,
   };
-  return { context, found };
+  return { facts, found };
 }
 
 /** The message of whatever a send threw, for the log and the delivery row: never what was sent. */
@@ -72,15 +75,19 @@ export function sendErrorMessage(error: unknown) {
  * Sends a just-made booking's confirmation to the participant and answers
  * once the sender has it: logged on a local backend, accepted by Resend on
  * Vercel (with Resend's id). Throws when it can't be sent (Resend refused
- * it, the booking's link can't be made, …), so `bookings.start` can undo
- * the booking instead of leaving one nobody was told about.
+ * it, with Resend's reason; the booking's link can't be made; …), so
+ * `bookings.start` can undo the booking instead of leaving one nobody was
+ * told about.
  */
 export async function sendConfirmation(ctx: ActionCtx, bookingId: Id<"bookings">) {
-  const loaded = await bookingEmailContext(ctx, bookingId);
+  const loaded = await bookingFacts(ctx, bookingId);
   if (!loaded) {
     throw new Error("The booking to confirm is gone");
   }
-  const context = loaded.context;
+  const context: BookingEmailContext = {
+    ...loaded.facts,
+    bookingUrl: await bookingUrlFrom(loaded.found.accessTokenEncrypted),
+  };
   const sent = await deliverEmail({
     deps: defaultEmailDeliveryDeps(),
     render: async (envelope) =>
@@ -92,27 +99,33 @@ export async function sendConfirmation(ctx: ActionCtx, bookingId: Id<"bookings">
 
 /**
  * Scheduled by `bookings.start` once the confirmation is accepted: notifies
- * each admin, and records each notification (`emailDeliveries`), refused
- * ones too. One that fails is logged by booking reference
- * (`booking.notification_failed`) and doesn't stop the rest. Does nothing
- * for a booking whose admins were already notified.
+ * each admin and records each notification (`emailDeliveries`), refused
+ * ones too. Every admin is tried: a failure is logged
+ * (`booking.notification_failed`, with the reference and the reason, e.g.
+ * Resend's own error), and once all are tried the action fails with each
+ * of them in its message, so it shows in the Convex logs and in Sentry
+ * (README, Deploy). Does nothing for a booking whose admins were already
+ * notified, so a retry never notifies twice.
  */
 export const sendAdminNotifications = internalAction({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
-    const loaded = await bookingEmailContext(ctx, args.bookingId);
+    const loaded = await bookingFacts(ctx, args.bookingId);
     if (!loaded || loaded.found.notified) {
       return null;
     }
-    const context = loaded.context;
+    const facts = loaded.facts;
+    const reference = facts.booking.reference;
     const deps = defaultEmailDeliveryDeps();
     const adminUrl = `${emailSiteUrl()}/admin`;
-    for (const to of loaded.found.notifyEmails) {
+    const admins = loaded.found.notifyEmails;
+    const failures: Array<string> = [];
+    for (const [index, to] of admins.entries()) {
       const outcome = await deliverEmail({
         deps,
         render: async (envelope) =>
           await renderBookingNotificationEmail(
-            notificationEmailInput({ adminUrl, context }, envelope),
+            notificationEmailInput({ adminUrl, context: facts }, envelope),
           ),
         to,
       }).then(
@@ -120,10 +133,8 @@ export const sendAdminNotifications = internalAction({
         (error: unknown) => ({ error: sendErrorMessage(error) }),
       );
       if ("error" in outcome) {
-        console.error("booking.notification_failed", {
-          error: outcome.error,
-          reference: context.booking.reference,
-        });
+        console.error("booking.notification_failed", { reason: outcome.error, reference });
+        failures.push(`notification ${index + 1} of ${admins.length}: ${outcome.error}`);
       }
       await ctx.runMutation(internal.emailDeliveries.recordSent, {
         ...deliveryOutcome(outcome),
@@ -131,6 +142,9 @@ export const sendAdminNotifications = internalAction({
         kind: "notification",
         to,
       });
+    }
+    if (failures.length > 0) {
+      throw new Error(`Booking ${reference}: couldn't send ${failures.join("; ")}`);
     }
     return null;
   },
