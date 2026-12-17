@@ -54,3 +54,28 @@ export function withCdnCache(response: Response, opts: CdnCacheOptions) {
   }
   return cached;
 }
+
+/**
+ * Paraglide (since 3.x) adds `Vary: Cookie` to every response after
+ * {@link withCdnCache} has run, and Vercel's CDN stores nothing that varies
+ * on `Cookie`, so no page was cached. The locale cookie is already part of
+ * the cache key (`locale-cache-key.ts`), so a response `withCdnCache` shared
+ * drops `Cookie` from `Vary` again; any other response keeps it.
+ */
+export function withoutCookieVary(response: Response) {
+  const vary = response.headers.get("vary");
+  if (!response.headers.has("vercel-cdn-cache-control") || vary === null) {
+    return response;
+  }
+  const fields = vary
+    .split(",")
+    .map((field) => field.trim())
+    .filter((field) => field !== "" && field.toLowerCase() !== "cookie");
+  const shared = new Response(response.body, response);
+  if (fields.length === 0) {
+    shared.headers.delete("vary");
+  } else {
+    shared.headers.set("vary", fields.join(", "));
+  }
+  return shared;
+}
