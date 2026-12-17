@@ -29,6 +29,12 @@ test("a booking's token is cut out of every URL in an event, and the event stays
   } satisfies SentEvent);
 });
 
+test("a booking's token in a URL-encoded link is cut out too", () => {
+  expect(
+    redactBookingTokens(`/login?redirect=%2Fbooking%2F${TOKEN}%3Fx%3D1 %2fbooking%2f${TOKEN}`),
+  ).toBe("/login?redirect=%2Fbooking%2F[token]%3Fx%3D1 %2fbooking%2f[token]");
+});
+
 test("other addresses are left alone", () => {
   const text = "/book/mammatraning-var-2027 /admin/bookings?status=booked";
 
@@ -45,7 +51,8 @@ test("an API key is cut out of an event, alongside a booking's token", () => {
   expect(sent).not.toContain(TOKEN);
   expect(JSON.parse(sent)).toEqual({
     headers: { a: "sbs_mcp_[token]" },
-    message: "Bearer sbs_mcp_[token] at /booking/[token]",
+    // Any bearer token is cut out whole.
+    message: "Bearer [token] at /booking/[token]",
   });
 });
 

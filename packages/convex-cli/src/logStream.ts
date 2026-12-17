@@ -8,7 +8,8 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
  *
  * Convex makes the secret when it creates the stream (it can't be chosen)
  * and answers it on every listing, so running this again finds the same
- * stream and the same secret. A deployment has at most one webhook stream.
+ * stream and the same secret. The stream is found by its URL, so a webhook
+ * stream some other tool made is never re-pointed.
  *
  * Deployment API: https://docs.convex.dev/deployment-api/create-integration
  */
@@ -38,6 +39,7 @@ const LogStreamConfig = Config.all({
 
 /** One of the deployment's integrations, as listed (only the fields this reads). */
 const ListedIntegration = Schema.Struct({
+  dsn: Schema.optionalKey(Schema.String),
   format: Schema.optionalKey(Schema.String),
   hmacSecret: Schema.optionalKey(Schema.String),
   id: Schema.String,
@@ -112,13 +114,20 @@ type WebhookSettings = {
 /** The tags Convex adds to every exception it reports, as the web app's own events have `runtime`. */
 const SENTRY_TAGS = { runtime: "convex" } as const satisfies Record<string, string>;
 
-/** Convex's own exception reporting is off and `SENTRY_DSN` wasn't given to turn it on. */
+/**
+ * Convex's own exception reporting is off, or Convex marked it failed, and
+ * `SENTRY_DSN` wasn't given to turn it on again.
+ */
 export class SentryDsnMissingError extends Schema.TaggedError<SentryDsnMissingError>()(
   "SentryDsnMissingError",
-  {},
+  { problem: Schema.Literals(["failed", "missing"]) },
 ) {
   override get message() {
-    return "The deployment reports no exceptions to Sentry: set SENTRY_DSN (the web app's VITE_SENTRY_DSN) to turn it on";
+    const state =
+      this.problem === "missing"
+        ? "reports no exceptions to Sentry"
+        : "has a failed Sentry integration";
+    return `The deployment ${state}: set SENTRY_DSN (the web app's VITE_SENTRY_DSN) to turn it on`;
   }
 }
 
@@ -144,9 +153,11 @@ const deploymentIntegrations = Effect.fn("deploymentIntegrations")(function* (op
 });
 
 /**
- * Convex's Sentry integration, which reports every failing function: left
- * as it is when there is one (its DSN isn't listed, so it can't be
- * compared), else created with `SENTRY_DSN` and the tag `runtime: convex`.
+ * Convex's Sentry integration, which reports every failing function:
+ * created with `SENTRY_DSN` and the tag `runtime: convex` when there is
+ * none; updated when Convex marked it failed, or when it lists a DSN other
+ * than `SENTRY_DSN`; otherwise left as it is (without `SENTRY_DSN`, or when
+ * Convex doesn't list its DSN, there is nothing to compare it with).
  */
 const ensureSentryExceptions = Effect.fn("ensureSentryExceptions")(function* (opts: {
   deployKey: Redacted.Redacted<string>;
@@ -155,25 +166,42 @@ const ensureSentryExceptions = Effect.fn("ensureSentryExceptions")(function* (op
 }) {
   const { client, integrations, listed } = yield* deploymentIntegrations(opts);
   const existing = listed.find((integration) => integration.logStreamType === "sentry");
-  if (existing !== undefined) {
+  const failed = existing?.status !== undefined && existing.status.type !== "active";
+  const otherDsn =
+    existing?.dsn !== undefined &&
+    Option.isSome(opts.sentryDsn) &&
+    existing.dsn !== opts.sentryDsn.value;
+  if (existing !== undefined && !failed && !otherDsn) {
     const unchanged: LogStreamChange = "unchanged";
     return unchanged;
   }
   if (Option.isNone(opts.sentryDsn)) {
-    return yield* new SentryDsnMissingError();
+    return yield* new SentryDsnMissingError({
+      problem: existing === undefined ? "missing" : "failed",
+    });
   }
-  yield* client.execute(
-    HttpClientRequest.post(integrations).pipe(
-      HttpClientRequest.bodyJsonUnsafe({
-        dsn: opts.sentryDsn.value,
-        logStreamType: "sentry",
-        tags: SENTRY_TAGS,
-      }),
-    ),
-  );
-  const created: LogStreamChange = "created";
-  return created;
+  const settings = HttpClientRequest.bodyJsonUnsafe({
+    dsn: opts.sentryDsn.value,
+    logStreamType: "sentry",
+    tags: SENTRY_TAGS,
+  });
+  if (existing === undefined) {
+    yield* client.execute(HttpClientRequest.post(integrations).pipe(settings));
+    const created: LogStreamChange = "created";
+    return created;
+  }
+  // Also restarts an integration Convex marked failed.
+  yield* client.execute(HttpClientRequest.patch(`${integrations}/${existing.id}`).pipe(settings));
+  const updated: LogStreamChange = "updated";
+  return updated;
 });
+
+/** Whether `url` is the endpoint's path on any host (the web app moved to another domain). */
+function samePath(url: string | undefined, endpoint: string) {
+  return (
+    url !== undefined && URL.canParse(url) && new URL(url).pathname === new URL(endpoint).pathname
+  );
+}
 
 /** The deployment's webhook stream, created or brought in line with `endpoint`. */
 const ensureLogStream = Effect.fn("ensureLogStream")(function* (opts: {
@@ -188,7 +216,11 @@ const ensureLogStream = Effect.fn("ensureLogStream")(function* (opts: {
     topics: LOG_STREAM_TOPICS,
     url: opts.endpoint,
   };
-  const existing = listed.find((integration) => integration.logStreamType === "webhook");
+  // This app's stream: the one at `endpoint`, else one at its path on another host.
+  const webhooks = listed.filter((integration) => integration.logStreamType === "webhook");
+  const existing =
+    webhooks.find((webhook) => webhook.url === opts.endpoint) ??
+    webhooks.find((webhook) => samePath(webhook.url, opts.endpoint));
   if (existing === undefined) {
     const response = yield* client.execute(
       HttpClientRequest.post(integrations).pipe(HttpClientRequest.bodyJsonUnsafe(settings)),

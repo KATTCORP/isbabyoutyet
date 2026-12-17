@@ -161,7 +161,10 @@ every error and every log line, in one project
 | Convex: failures               | Every function that fails, tagged `runtime: convex`                                                    | Convex's Sentry exception integration ([backend](../backend/README.md#sentry))                                                                                                                                                          |
 | Convex: log lines (production) | Every `console` line as Sentry Logs, with `runtime: convex`, `convex.function` and `convex.request_id` | Convex's webhook log stream → `/api/logs/convex` ([`src/routes/api/logs/convex.ts`](src/routes/api/logs/convex.ts), `handleConvexLogStream`; `401` unless Convex signed it with `CONVEX_LOG_STREAM_SECRET`, `503` without the variable) |
 
-Email addresses, Web Push endpoints and the keys in password-reset links
-are cut out of all of it (`redactPersonalData`). `CONVEX_LOG_STREAM_SECRET`
+Email addresses, Web Push endpoints, the keys in password-reset links and
+the baby's public ID in `/baby/<publicId>` (made from its name; it becomes
+`/baby/:publicId`) are cut out of all of it (`redactSecrets` in
+[`src/lib/redact-sentry.ts`](src/lib/redact-sentry.ts), on top of
+`redactPersonalData`). `CONVEX_LOG_STREAM_SECRET`
 (Vercel, Production, Sensitive) is written by the backend's
 `pnpm setup:log-stream`; it is optional, and read at request time.

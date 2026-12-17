@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { webhookSignature } from "../src/webhookSignature";
 import { api } from "./_generated/api";
-import { RESEND_WEBHOOK_PATH } from "./resendWebhook";
+import { RESEND_WEBHOOK_PATH, forgetLoggedRefusals } from "./resendWebhook";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
@@ -12,6 +12,7 @@ const SECRET = `whsec_${btoa("a test secret, not Resend's")}`;
 
 /** A backend with `secret` as its `RESEND_WEBHOOK_SECRET`, and one booking whose confirmation Resend accepted as `re_anna`. */
 async function setup(secret: string | null) {
+  forgetLoggedRefusals();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-12T09:30:00.000Z"));
   if (secret !== null) {
@@ -190,11 +191,32 @@ test("unsigned, wrongly signed and stale requests are refused and change nothing
 
   expect([unsigned.status, otherSecret.status, stale.status]).toEqual([401, 401, 401]);
   expect(env.logs.warn.mock.calls).toEqual([
-    ["email.webhook_refused", { problem: "HEADERS_MISSING" }],
-    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH" }],
-    ["email.webhook_refused", { problem: "TIMESTAMP_OUT_OF_RANGE" }],
+    ["email.webhook_refused", { problem: "HEADERS_MISSING", refusals: 1 }],
+    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH", refusals: 1 }],
+    ["email.webhook_refused", { problem: "TIMESTAMP_OUT_OF_RANGE", refusals: 1 }],
   ]);
   expect(await confirmationStatus(env)).toMatchObject({ status: "accepted" });
+});
+
+test("refusals are logged once a minute per problem, with how many there were", async () => {
+  await using env = await setup(SECRET);
+  const body = event({ at: "2027-01-12T09:30:05.000Z", emailId: "re_anna", type: "email.bounced" });
+  const forged = async () => await post(env, { body, secret: `whsec_${btoa("someone else's")}` });
+
+  for (let i = 0; i < 5; i++) {
+    expect((await forged()).status).toBe(401);
+  }
+  await env.t.fetch(RESEND_WEBHOOK_PATH, { body, method: "POST" });
+  vi.advanceTimersByTime(60_000);
+  await forged();
+
+  expect(env.logs.warn.mock.calls).toEqual([
+    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH", refusals: 1 }],
+    // Another problem is logged at once.
+    ["email.webhook_refused", { problem: "HEADERS_MISSING", refusals: 1 }],
+    // A minute on: the four held back, and this one.
+    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH", refusals: 5 }],
+  ]);
 });
 
 test("events this deployment doesn't track are answered 200 and ignored", async () => {

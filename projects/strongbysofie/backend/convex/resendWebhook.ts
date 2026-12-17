@@ -14,7 +14,9 @@
  * | `503`  | `RESEND_WEBHOOK_SECRET` isn't set on this deployment |
  *
  * Resend retries anything but a `2xx`, so a refused event comes back. A
- * repeated event changes nothing. Logs carry the event type, Resend's id,
+ * repeated event changes nothing. Refusals are logged at most once a
+ * minute per problem, with how many there were (`refusals`), so a flood of
+ * forged requests doesn't flood the logs. Logs carry the event type, Resend's id,
  * the booking reference and which email: never an address or the message.
  */
 import { isEmailProblem, webhookBody } from "../src/emailDeliveries";
@@ -39,6 +41,32 @@ type WebhookLogDetails = {
   readonly type: string;
 };
 
+/** How long after logging a kind of refusal the next ones are only counted. */
+const REFUSAL_LOG_INTERVAL_MS = 60_000;
+
+/**
+ * Per problem: when it was last logged, and the refusals since. Kept in the
+ * isolate's memory (Convex reuses one for many requests, but not always),
+ * so it thins the log out rather than guaranteeing one line a minute.
+ */
+const refusalLog = new Map<string, { loggedAt: number; since: number }>();
+
+/** @internal For tests: forgets which refusals were logged when. */
+export function forgetLoggedRefusals() {
+  refusalLog.clear();
+}
+
+/** Logs `problem` with the refusals since it was last logged, unless that was less than a minute ago. */
+function logRefusal(problem: string, now: number) {
+  const last = refusalLog.get(problem);
+  if (last !== undefined && now >= last.loggedAt && now - last.loggedAt < REFUSAL_LOG_INTERVAL_MS) {
+    last.since++;
+    return;
+  }
+  console.warn("email.webhook_refused", { problem, refusals: (last?.since ?? 0) + 1 });
+  refusalLog.set(problem, { loggedAt: now, since: 0 });
+}
+
 /** The webhook endpoint's handler; `http.ts` wraps it in `httpAction`. */
 export async function handleResendWebhook(
   ctx: Pick<ActionCtx, "runMutation">,
@@ -50,6 +78,7 @@ export async function handleResendWebhook(
     return answer(503, "RESEND_WEBHOOK_SECRET is not set");
   }
   const body = await request.text();
+  const now = Date.now();
   const problem = await webhookSignatureProblem({
     body,
     headers: {
@@ -57,11 +86,11 @@ export async function handleResendWebhook(
       signature: request.headers.get("svix-signature"),
       timestamp: request.headers.get("svix-timestamp"),
     },
-    now: Date.now(),
+    now,
     secret,
   });
   if (problem !== null) {
-    console.warn("email.webhook_refused", { problem });
+    logRefusal(problem, now);
     return answer(401, "Invalid signature");
   }
   const parsed = webhookBody(body);

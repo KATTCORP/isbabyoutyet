@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { SentryRuntimeOptions } from "./initOptions.js";
+import { redactPersonalData } from "./personal-data.js";
 import { serverInitOptions } from "./server.js";
 
 const runtime: SentryRuntimeOptions = {
@@ -49,5 +50,21 @@ test("with console logs it adds the console integration and redacts each log", (
     attributes: { url: "/booking/[hidden]" },
     level: "error",
     message: "failed at /booking/[hidden]",
+  });
+});
+
+test("a log whose text would break JSON is still sent, its strings redacted one by one", () => {
+  const options = serverInitOptions({ ...runtime, consoleLogs: { redact: redactPersonalData } });
+
+  expect(
+    options?.beforeSendLog?.({
+      attributes: { count: 2, "sentry.message.parameter.0": "anna@x.se" },
+      level: "warn",
+      message: 'booking.failed { note: "line1\nanna@x.se \\" }',
+    }),
+  ).toEqual({
+    attributes: { count: 2, "sentry.message.parameter.0": "[email]" },
+    level: "warn",
+    message: 'booking.failed { note: "line1\n[email] \\" }',
   });
 });

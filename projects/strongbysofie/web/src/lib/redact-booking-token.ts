@@ -4,9 +4,10 @@ import { redactPersonalData } from "@workspace/sentry/personal-data";
  * A booking's page is `/booking/<token>`, and whoever has the token sees
  * the booking. Error reports and traces carry URLs (the page's own, the
  * navigation breadcrumbs, the request), so the token is cut out of
- * everything sent to Sentry: `/booking/[token]`.
+ * everything sent to Sentry: `/booking/[token]`, in a URL-encoded link
+ * (`?redirect=%2Fbooking%2F…`) too.
  */
-const BOOKING_TOKEN_IN_PATH = /(\/booking\/)[A-Za-z0-9_-]+/g;
+const BOOKING_TOKEN_IN_PATH = /((?:\/|%2F)booking(?:\/|%2F))[\w-]+/gi;
 
 /** @internal Exported for tests. */
 export function redactBookingTokens(text: string) {

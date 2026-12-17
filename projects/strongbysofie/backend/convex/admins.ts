@@ -39,12 +39,15 @@ export const setAdmin = internalMutation({
       model: "user",
       where: [{ field: "email", value: args.email.trim().toLowerCase() }],
     });
+    // Errors never carry the address: Convex reports them to Sentry as they are.
     if (!user) {
-      throw new Error(`No account with the email ${args.email}`);
+      console.warn("admins.set_admin_refused", { reason: "no_account" });
+      throw new Error("No account with that email");
     }
     const updated = await setAdminForUser(ctx, { isAdmin: args.isAdmin, userId: user._id });
     if (!updated) {
-      throw new Error(`${args.email} has no profile yet; sign in once first`);
+      console.warn("admins.set_admin_refused", { reason: "no_profile", userId: user._id });
+      throw new Error("That account has no profile yet; sign in once first");
     }
     return null;
   },

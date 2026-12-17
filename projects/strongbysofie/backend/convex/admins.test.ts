@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules, registerComponents, signUpTestUser } from "./test.setup";
@@ -28,10 +28,16 @@ test("setAdmin flips isAdmin on the account with that email", async () => {
   expect(await sofie.query(api.courses.listAll, {})).toBeNull();
 });
 
-test("setAdmin fails for an unknown email", async () => {
+test("setAdmin fails for an unknown email, without the address in the error or the log", async () => {
   const t = setup();
+  using warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-  await expect(
-    t.mutation(internal.admins.setAdmin, { email: "nobody@example.com", isAdmin: true }),
-  ).rejects.toThrow("No account with the email nobody@example.com");
+  const failure = t.mutation(internal.admins.setAdmin, {
+    email: "nobody@example.com",
+    isAdmin: true,
+  });
+
+  await expect(failure).rejects.toThrow("No account with that email");
+  await expect(failure).rejects.not.toThrow("nobody@example.com");
+  expect(warn.mock.calls).toEqual([["admins.set_admin_refused", { reason: "no_account" }]]);
 });

@@ -1,5 +1,6 @@
 import { initBrowserSentry, redactEvents } from "@workspace/sentry/browser";
-import { redactPersonalData } from "@workspace/sentry/personal-data";
+
+import { redactSecrets } from "@/lib/redact-sentry";
 
 initBrowserSentry({
   dsn: import.meta.env.VITE_SENTRY_DSN,
@@ -7,6 +8,7 @@ initBrowserSentry({
   release: import.meta.env.VITE_SENTRY_RELEASE,
 });
 
-// A password-reset link's key, an email address or a push endpoint never
-// reaches Sentry from the browser either.
-redactEvents(redactPersonalData);
+// A password-reset link's key, an email address, a push endpoint or a baby's
+// name in `/baby/<publicId>` (transaction names, URLs, navigation
+// breadcrumbs) never reaches Sentry from the browser either.
+redactEvents(redactSecrets);

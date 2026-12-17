@@ -1,29 +1,104 @@
 import { captureEvent, flush, init } from "@sentry/tanstackstart-react";
 import type { ErrorEvent } from "@sentry/tanstackstart-react";
 import { expect, test } from "vitest";
-import { redactEvents } from "./redact.js";
+import { redactPersonalData } from "./personal-data.js";
+import { redactEvents, redactStrings } from "./redact.js";
+
+// One SDK per test file (a second `init` is skipped): it keeps what it would
+// send and sends nothing, and redacts with one function for every test.
+const sent: Array<ErrorEvent> = [];
+init({
+  beforeSend: (event) => {
+    sent.push(event);
+    return null;
+  },
+  dsn: "https://public@example.invalid/1",
+});
+redactEvents((text) => redactPersonalData(text.replaceAll("SECRET", "[hidden]")));
+
+/** Captures `event` and answers what reached Sentry. */
+async function send(event: Parameters<typeof captureEvent>[0]) {
+  sent.length = 0;
+  captureEvent(event);
+  await flush(1000);
+  return sent;
+}
 
 test("an event is redacted before it is sent: its message, its breadcrumbs and its URL", async () => {
-  const sent: Array<ErrorEvent> = [];
-  init({
-    // Keeps the event and sends nothing.
-    beforeSend: (event) => {
-      sent.push(event);
-      return null;
-    },
-    dsn: "https://public@example.invalid/1",
-  });
-  redactEvents((json) => json.replaceAll("SECRET", "[hidden]"));
-
-  captureEvent({
+  const events = await send({
     breadcrumbs: [{ data: { to: "/booking/SECRET" } }],
     message: "failed at /booking/SECRET",
     request: { url: "https://example.test/booking/SECRET" },
   });
-  await flush(1000);
 
-  expect(sent).toHaveLength(1);
-  expect(JSON.stringify(sent)).not.toContain("SECRET");
-  expect(sent[0]?.message).toBe("failed at /booking/[hidden]");
-  expect(sent[0]?.request?.url).toBe("https://example.test/booking/[hidden]");
+  expect(events).toHaveLength(1);
+  expect(JSON.stringify(events)).not.toContain("SECRET");
+  expect(events[0]?.message).toBe("failed at /booking/[hidden]");
+  expect(events[0]?.request?.url).toBe("https://example.test/booking/[hidden]");
+});
+
+test("text that would break JSON (a newline, quotes, a backslash) still reaches Sentry, redacted", async () => {
+  const events = await send({
+    extra: { m: 'line1\nanna@x.se said "hi" \\ 850709-9805' },
+    message: "line1\nanna@x.se",
+  });
+
+  expect(events).toHaveLength(1);
+  expect(events[0]?.message).toBe("line1\n[email]");
+  expect(events[0]?.extra).toEqual({ m: 'line1\n[email] said "hi" \\ [personnummer]' });
+  // Its trace and timestamps are untouched.
+  expect(events[0]?.timestamp).toBeGreaterThan(0);
+  expect(events[0]?.contexts?.trace?.trace_id).toMatch(/^[0-9a-f]{32}$/);
+});
+
+type Original = {
+  "anna@x.se": boolean;
+  list: Array<string | number | null | { note: string }>;
+  nested: { deeper: { text: string }; timestamp: number };
+  same: { note: string };
+};
+
+test("every string is redacted, keys too; numbers, booleans and the original stay as they were", () => {
+  const shared: Original["same"] = { note: "anna@x.se" };
+  const original: Original = {
+    "anna@x.se": true,
+    list: ["SECRET", 198_507_099_805, null, shared],
+    nested: { deeper: { text: "a SECRET" }, timestamp: 1_765_958_400.5 },
+    same: shared,
+  };
+
+  const redacted = redactStrings(original, (text) =>
+    redactPersonalData(text.replaceAll("SECRET", "[hidden]")),
+  );
+
+  expect(redacted).toEqual({
+    "[email]": true,
+    list: ["[hidden]", 198_507_099_805, null, { note: "[email]" }],
+    nested: { deeper: { text: "a [hidden]" }, timestamp: 1_765_958_400.5 },
+    // One object in two places is copied twice, not taken for a cycle.
+    same: { note: "[email]" },
+  });
+  expect(original.list[0]).toBe("SECRET");
+  expect(shared.note).toBe("anna@x.se");
+});
+
+type Cyclic = { name: string; self?: Cyclic };
+
+test("a cycle, a parameterized message and a `__proto__` key are copied safely", () => {
+  const cyclic: Cyclic = { name: "anna@x.se" };
+  cyclic.self = cyclic;
+  // What `logger.fmt` makes: a `String` with its template on it.
+  const message = Object.assign(Object("hello anna@x.se"), {
+    __sentry_template_string__: "hello %s",
+  });
+  const withProto = JSON.parse('{"__proto__": {"polluted": "anna@x.se"}}');
+
+  const redacted = redactStrings({ cyclic, message, withProto }, redactPersonalData);
+
+  expect(redacted.cyclic).toEqual({ name: "[email]", self: "[Circular]" });
+  expect(redacted.message).toBe("hello [email]");
+  expect(Object.getOwnPropertyDescriptor(redacted.withProto, "__proto__")?.value).toEqual({
+    polluted: "[email]",
+  });
+  expect(Object.prototype).not.toHaveProperty("polluted");
 });

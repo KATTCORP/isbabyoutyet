@@ -482,7 +482,7 @@ test("transferPublicId refuses homepage demo slugs and missing babies", async ()
       motivation: "Should not move a missing slug",
       toPublicId: "baby",
     }),
-  ).rejects.toThrow('No baby currently uses public ID "missing-slug"');
+  ).rejects.toThrow("No baby currently uses that public ID");
   await expect(
     asDemo.mutation(api.admin.transferPublicId, {
       fromPublicId: "real-baby",
@@ -525,5 +525,5 @@ test("transferPublicId refuses homepage demo slugs and missing babies", async ()
       motivation: "Soft-deleted claimant",
       toPublicId: "baby",
     }),
-  ).rejects.toThrow('No baby currently uses public ID "gone-baby"');
+  ).rejects.toThrow("No baby currently uses that public ID");
 });

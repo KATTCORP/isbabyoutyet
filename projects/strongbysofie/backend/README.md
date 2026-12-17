@@ -814,7 +814,8 @@ deployment's HTTP actions URL (`https://<name>.convex.site`, routed in
 - Logs carry the event type, Resend's id, the reference and which email,
   never an address, the subject or Resend's text: `email.webhook_event`,
   or `booking.email_not_delivered` as an error for a problem;
-  `email.webhook_refused` with the reason for a refused request.
+  `email.webhook_refused` with the reason for a refused request, at most
+  once a minute per reason, with how many there were (`refusals`).
 
 **Test emails.** `emailPreview.sendTest({ email, variant, locale })`
 (admins only, `Not authenticated` / `Not authorized` otherwise) renders one

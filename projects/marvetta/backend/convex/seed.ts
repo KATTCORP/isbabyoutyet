@@ -98,7 +98,8 @@ export const seedDemoCoach = internalMutation({
   handler: async (ctx, args) => {
     const coach = DEMO_COACHES.find((candidate) => candidate.email === args.email);
     if (!coach) {
-      throw new Error(`${args.email} isn't a test coach.`);
+      // Never the address itself: Convex reports errors to Sentry as they are.
+      throw new Error("That email isn't a test coach's.");
     }
     const user = await ensureCoachUser(ctx, coach);
     await ensureEmailVerified(ctx, { coach, user });
@@ -186,7 +187,7 @@ export const seedShowcaseStudio = internalMutation({
       where: [{ field: "email", value: showcase.ownerEmail }],
     });
     if (!owner) {
-      throw new Error(`No ${showcase.ownerEmail}: run seed:seedDemoCoaches first.`);
+      throw new Error(`No owner for showcase ${args.key}: run seed:seedDemoCoaches first.`);
     }
     const ownerUserId = String(owner._id);
     const memberships = await ctx.db
