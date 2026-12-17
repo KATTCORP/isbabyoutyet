@@ -247,11 +247,9 @@ test("emails are trimmed and lowercased, or refused", () => {
   expect(normalizeEmail(`${"a".repeat(250)}@example.com`)).toBeNull();
 });
 
-test("booking references are SBS and eight unambiguous characters", () => {
-  expect(bookingReferenceFromBytes(new Uint8Array([0, 1, 2, 3, 28, 29, 30, 31]))).toBe(
-    "SBSABCD6789",
-  );
-  const random = bookingReferenceFromBytes(crypto.getRandomValues(new Uint8Array(8)));
-  expect(random).toMatch(/^SBS[A-HJ-NP-Z2-9]{8}$/);
-  expect(() => bookingReferenceFromBytes(new Uint8Array(7))).toThrow("exactly 8");
+test("booking references are six unambiguous characters", () => {
+  expect(bookingReferenceFromBytes(new Uint8Array([0, 1, 2, 29, 30, 31]))).toBe("ABC789");
+  const random = bookingReferenceFromBytes(crypto.getRandomValues(new Uint8Array(6)));
+  expect(random).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+  expect(() => bookingReferenceFromBytes(new Uint8Array(7))).toThrow("exactly 6");
 });

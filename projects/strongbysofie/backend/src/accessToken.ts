@@ -1,18 +1,21 @@
 /**
  * The key to a booking's own page (`/booking/<token>`): a participant has no
- * account, so whoever holds the token sees the booking. It is 256 random
- * bits, far too many to guess, unlike the booking reference, which is short
- * and printed on receipts.
+ * account, so whoever holds the token sees the booking. It is 128 random
+ * bits (22 characters, like a nanoid), far too many to guess, unlike the
+ * booking reference, which is short and printed on receipts.
  *
  * A booking is found by the token's SHA-256 hash, the only form it is looked
  * up by; the token itself is kept sealed (`personalData.ts`), for the links
  * in the participant's emails. It is never logged.
  */
 
-const TOKEN_BYTES = 32;
+const TOKEN_BYTES = 16;
 
-/** 32 bytes as base64url without padding: 43 characters. */
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+/**
+ * 16 bytes as base64url without padding: 22 characters. Links sent before
+ * tokens were shortened have 43 (32 bytes) and keep working.
+ */
+const TOKEN_PATTERN = /^(?:[A-Za-z0-9_-]{22}|[A-Za-z0-9_-]{43})$/;
 
 function base64Url(bytes: Uint8Array) {
   const binary = [...bytes].map((byte) => String.fromCodePoint(byte)).join("");

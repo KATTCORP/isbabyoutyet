@@ -48,7 +48,7 @@ test("the confirmation says everything in HTML and in text, and links to the boo
       "6 veckor",
       "Malmö Muay Thai, Barkgatan 9, Malmö",
       "1 650,00 kr",
-      "SBS7KQ2MXHP",
+      "Q2MXHP",
       "Bebisar är alltid välkomna",
       "@anna.tranar",
       "hej@strongbysofie.se",
@@ -66,7 +66,7 @@ test("the confirmation says everything in HTML and in text, and links to the boo
 test("with a bankgiro and Swish, the confirmation says what to pay, where, marked with what and by when", async () => {
   const email = await renderBookingConfirmationEmail(SAMPLE_CONFIRMATION);
   const sentence =
-    "Betala 1 650,00 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med SBS7KQ2MXHP";
+    "Betala 1 650,00 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med Q2MXHP";
 
   for (const body of [email.text, visibleText(email.html)]) {
     expect(body).toContain(sentence);
@@ -88,7 +88,7 @@ test("with only one way to pay, it names only that one", async () => {
     payment: { ...payment, bankgiro: null, dueDate: "22 January 2027" },
   });
   expect(swishOnly.text).toContain(
-    "Pay 1 650,00 kr to Swish 070-174 06 99 by 22 January 2027, and mark the payment with SBS7KQ2MXHP",
+    "Pay 1 650,00 kr to Swish 070-174 06 99 by 22 January 2027, and mark the payment with Q2MXHP",
   );
   expect(swishOnly.text).not.toContain("Bankgiro");
 
@@ -161,7 +161,7 @@ test("the admins' notification says who booked what, escaped, and links to admin
       "@anna.tranar",
       "Svenska",
       "1 650,00 kr",
-      "SBS7KQ2MXHP",
+      "Q2MXHP",
     ]) {
       expect(body).toContain(expected);
     }

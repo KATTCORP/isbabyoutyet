@@ -138,7 +138,7 @@ export type BookingConfirmation = {
   };
   /** As stored: the full name ("First Last") with single spaces, the email lowercased. */
   readonly participant: { readonly email: string; readonly name: string };
-  /** `SBS` + 8 characters, e.g. `SBS7KQ2MXHP`: what to quote to Sofie. */
+  /** Six characters, e.g. `K7QXMP`: what to quote to Sofie. */
   readonly reference: string;
   /** The session days booked, in the order chosen. */
   readonly sessions: Array<CourseSession>;
@@ -150,19 +150,20 @@ export type BookingConfirmation = {
 /** Unambiguous characters for booking references (no 0/O, 1/I). */
 const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-const BOOKING_REFERENCE_PREFIX = "SBS";
+/** How long a booking reference is: about a billion of them, plenty for a small business. */
+export const BOOKING_REFERENCE_LENGTH = 6;
 
 /**
- * A booking reference (`SBS` + 8 characters, e.g. `SBS7KQ2MXHP`) from 8
- * random bytes. The alphabet has 32 characters, so the low five bits of each
- * byte pick one without bias.
+ * A booking reference (six characters, e.g. `K7QXMP`) from as many random
+ * bytes. It only has to be easy to read out and type on a bank transfer;
+ * `bookings.start` checks it isn't taken. The alphabet has 32 characters, so
+ * the low five bits of each byte pick one without bias.
  */
 export function bookingReferenceFromBytes(bytes: Uint8Array) {
-  if (bytes.length !== 8) {
-    throw new Error("A booking reference needs exactly 8 random bytes");
+  if (bytes.length !== BOOKING_REFERENCE_LENGTH) {
+    throw new Error(`A booking reference needs exactly ${BOOKING_REFERENCE_LENGTH} random bytes`);
   }
-  const characters = [...bytes].map((byte) => REFERENCE_ALPHABET.charAt(byte % 32));
-  return `${BOOKING_REFERENCE_PREFIX}${characters.join("")}`;
+  return [...bytes].map((byte) => REFERENCE_ALPHABET.charAt(byte % 32)).join("");
 }
 
 /**

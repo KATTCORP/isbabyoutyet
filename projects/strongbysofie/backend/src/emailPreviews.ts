@@ -61,7 +61,7 @@ function bookingContext(opts: {
         email: "anna.andersson@example.com",
         name: "Anna Andersson",
       },
-      reference: "SBS7KQ2MXHP",
+      reference: "Q2MXHP",
       sessionIds,
     },
     bookingUrl: `${opts.siteUrl.replace(/\/$/, "")}/booking/exempel`,

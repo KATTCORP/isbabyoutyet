@@ -26,7 +26,7 @@ function booking(overrides: Partial<BookingView>): BookingView {
     participant: { email: "anna@example.com", name: "Anna Andersson" },
     payment: null,
     receiptNumber: null,
-    reference: "SBS7KQ2MXHP",
+    reference: "Q2MXHP",
     sessions: [
       { endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 },
       { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
@@ -51,7 +51,7 @@ test("a booking's page says what was booked, what it costs and that the invoice 
   expect(page().dataset["bookingStatus"]).toBe("booked");
   const text = page().textContent ?? "";
   for (const expected of [
-    "SBS7KQ2MXHP",
+    "Q2MXHP",
     "Mammaträning vår",
     "Tisdagar 10:00–11:00",
     "Torsdagar 10:00–11:00",
@@ -75,7 +75,7 @@ test("with a bankgiro and Swish to pay to, it says what to pay, where, marked wi
           amountSek: 1650,
           bankgiro: "5050-1055",
           dueDate: "2027-01-22",
-          reference: "SBS7KQ2MXHP",
+          reference: "Q2MXHP",
           swish: "123 123 45 67",
         },
       })}
@@ -87,7 +87,7 @@ test("with a bankgiro and Swish to pay to, it says what to pay, where, marked wi
   const said = m.booking_pay_body({
     amount: priceLabel(1650, "sv"),
     date: "22 januari 2027",
-    reference: "SBS7KQ2MXHP",
+    reference: "Q2MXHP",
     to: "bankgiro 5050-1055 eller Swish 123 123 45 67",
   });
   expect(payment?.textContent).toContain(said);
@@ -104,7 +104,7 @@ test("with only Swish, it names only Swish", async () => {
           amountSek: 1650,
           bankgiro: null,
           dueDate: "2027-01-22",
-          reference: "SBS7KQ2MXHP",
+          reference: "Q2MXHP",
           swish: "070-174 06 99",
         },
       })}

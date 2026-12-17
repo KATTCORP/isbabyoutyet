@@ -288,7 +288,7 @@ People who book get no account. Their way back to a booking is **its own
 page, `/booking/<token>`**: `bookings.start` answers a random token, the
 confirmation and receipt emails link to the page, and `bookings.byToken`
 answers what the page shows. Whoever holds the token sees the booking, so
-it is long (256 random bits, base64url), never the short reference, and
+it is long (128 random bits, 22 base64url characters; older links have 43), never the short reference, and
 stored only as a SHA-256 hash (to find the booking by) and sealed (to
 write the links in the emails). See [The booking's page](#the-bookings-page).
 
@@ -328,8 +328,8 @@ start ──► booked ──markPaid──► paid       (final: receipt issued
 
 // returns BookingConfirmation (src/bookings.ts): never the personnummer or address
 {
-  accessToken: string; // the key to /booking/<accessToken>: 43 base64url characters
-  reference: string; // "SBS" + 8 characters, e.g. "SBS7KQ2MXHP"
+  accessToken: string; // the key to /booking/<accessToken>: 22 base64url characters
+  reference: string; // six characters, e.g. "K7QXMP"
   status: "booked";
   amountSek: number; // the course's price for sessionsPerWeek days
   sessionsPerWeek: number; // sessionIds.length

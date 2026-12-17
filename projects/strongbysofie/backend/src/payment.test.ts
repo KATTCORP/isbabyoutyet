@@ -12,7 +12,7 @@ test("instructions only when there is a bankgiro or a Swish number to pay to", (
   const booking: Omit<PaymentInstructionsInput, "payment"> = {
     amountSek: 960,
     bookedOn: "2027-01-12",
-    reference: "SBS7KQ2MXHP",
+    reference: "Q2MXHP",
   };
   expect(paymentInstructions({ ...booking, payment: null })).toBeNull();
   expect(
@@ -27,7 +27,7 @@ test("instructions only when there is a bankgiro or a Swish number to pay to", (
     amountSek: 960,
     bankgiro: "5050-1055",
     dueDate: "2027-01-26",
-    reference: "SBS7KQ2MXHP",
+    reference: "Q2MXHP",
     swish: null,
   });
 });
