@@ -118,6 +118,13 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
     },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
+        if (
+          ctx.path !== "/change-password" &&
+          ctx.path !== "/sign-up/email" &&
+          ctx.path !== "/sign-in/email"
+        ) {
+          return;
+        }
         const userId = authUserIdFromReturned(ctx.context.returned);
         if (userId === null) {
           return;
@@ -126,9 +133,6 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
         // other sessions are gone (`before`), and so are the API keys.
         if (ctx.path === "/change-password") {
           await revokeApiKeysAfterPasswordReset(convexCtx, userId);
-          return;
-        }
-        if (ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email") {
           return;
         }
         const headers = ctx.headers ?? ctx.request?.headers ?? null;
@@ -143,7 +147,12 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
       }),
       // A password change always signs every other session out, whatever
       // the request asked: like a reset, it is how someone takes the
-      // account back.
+      // account back. Better Auth then replaces the caller's own session
+      // too (a new one, in a new cookie), so the Convex JWT the caller holds
+      // names a deleted session and admin functions refuse it
+      // (`adminAccess.ts`) until a new token is fetched. Nothing in the web
+      // app changes passwords today; a form that does must fetch a new
+      // Convex token afterwards.
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/change-password") {
           return;

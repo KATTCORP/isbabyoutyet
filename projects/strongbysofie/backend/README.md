@@ -16,7 +16,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                       | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
 | [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                           | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                                           |
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                     | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                 | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                                                    |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                 | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                     |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                             | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                                                                                                                 | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`                                                               |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                           | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
@@ -243,7 +243,12 @@ ten that work. Every request needs `Authorization: Bearer <token>`:
   reset: completing one revokes every key of that account
   (`mcpTokens.revokeAllForAuthUser`), as Better Auth revokes its
   sessions, so a key made by someone who got into the account doesn't
-  outlive taking it back. The admin makes new keys afterwards. The check, the rate limit and
+  outlive taking it back. A signed-in password change
+  (`/api/auth/change-password`) does the same, and always signs every
+  other session out. Nor can a Convex JWT signed before that make a new
+  key in the minutes it stays valid: admin functions require the
+  JWT's session to still exist ([`adminAccess.ts`](convex/adminAccess.ts)).
+  The admin makes new keys afterwards. The check, the rate limit and
   a tool's write happen in one mutation, so one transaction.
 - **Rate limit:** 120 requests a minute per token (every request counts,
   `MCP_RATE_LIMIT`), a fixed window kept on the token's row. Over it:
@@ -1029,7 +1034,10 @@ it on previews only. Production never gets it. The web login form fills it
 in where `VITE_HAS_DEMO_LOGIN` is `true` (see [Deploy](#deploy-vercel)).
 
 `requireAdmin` ([`adminAccess.ts`](convex/adminAccess.ts)) gates every admin
-mutation. Sign-up is open but nothing public links to it; participants may
+mutation, and `isAdminCaller` every admin query. Both require the Better
+Auth session the caller's Convex JWT was signed for to still exist, be
+unexpired and be the caller's, so a password reset or change cuts off a
+JWT signed before it at once rather than when it expires. Sign-up is open but nothing public links to it; participants may
 get accounts later.
 
 ## Local development

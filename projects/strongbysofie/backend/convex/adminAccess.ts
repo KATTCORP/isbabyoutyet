@@ -1,5 +1,5 @@
 import type { UserIdentity } from "convex/server";
-import { parseOptionalString } from "@workspace/runtime/json";
+import { isJsonObjectValue, parseJsonNumber, parseOptionalString } from "@workspace/runtime/json";
 import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
@@ -11,7 +11,8 @@ type AuthDbCtx = Pick<QueryCtx, "auth" | "db" | "runQuery">;
 
 /**
  * Whether the Better Auth session the caller's Convex JWT was signed for
- * (its `sessionId` claim) still exists. A JWT stays valid for about 15
+ * (its `sessionId` claim) still exists, hasn't expired and is the JWT
+ * subject's (as the library's `safeGetAuthUser` checks). A JWT stays valid for about 15
  * minutes after it is signed, while a password reset (or a password change,
  * see `auth.ts`) deletes the account's sessions at once: without this, a
  * JWT signed for the old session could still make a never-expiring API key
@@ -26,7 +27,15 @@ async function sessionIsLive(ctx: AuthDbCtx, identity: UserIdentity) {
     model: "session",
     where: [{ field: "_id", value: sessionId }],
   });
-  return session !== null;
+  if (!isJsonObjectValue(session)) {
+    return false;
+  }
+  const expiresAt = parseJsonNumber(session["expiresAt"] ?? null);
+  return (
+    expiresAt !== null &&
+    expiresAt > Date.now() &&
+    parseOptionalString(session["userId"]) === identity.subject
+  );
 }
 
 /**

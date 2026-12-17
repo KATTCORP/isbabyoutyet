@@ -89,6 +89,14 @@ export async function signedInUser(
   t: TestConvexOf<typeof schema>,
   opts: { email: string; isAdmin: boolean },
 ) {
+  return t.withIdentity(await signedInIdentity(t, opts));
+}
+
+/** {@link signedInUser}, answering the user's session identity ({@link sessionIdentity}). */
+export async function signedInIdentity(
+  t: TestConvexOf<typeof schema>,
+  opts: { email: string; isAdmin: boolean },
+) {
   const signedUp = await signUpTestUser(t, { email: opts.email, headers: null, name: "User" });
   if (opts.isAdmin) {
     await t.run(async (ctx) => {
@@ -102,7 +110,7 @@ export async function signedInUser(
       await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
     });
   }
-  return t.withIdentity(await sessionIdentity(t, signedUp));
+  return await sessionIdentity(t, signedUp);
 }
 
 /**
