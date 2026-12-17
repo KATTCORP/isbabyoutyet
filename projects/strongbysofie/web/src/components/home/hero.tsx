@@ -47,17 +47,20 @@ function quickRowMeta(course: PublicCourse, locale: Locale) {
 }
 
 /**
- * The "Boka" at the end of a row: a blush tab with a hard ink shadow, like
- * the card's, that is pressed flat the moment the row is tapped. Reduced
- * motion keeps the shadow change but not the move.
+ * The "Boka" at the end of a row: a blush tab with an ink edge and a hard
+ * ink shadow, like the card's, pressed flat (and a deeper blush) the moment
+ * the row is tapped and while the form loads. Its right margin is the
+ * shadow's width, so tab and shadow end at the row's edge and the pressed
+ * tab lands flush with it. Reduced motion keeps the shadow change but not
+ * the move.
  */
 const GO =
-  "inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] bg-primary px-[0.85rem] text-[0.75rem] font-semibold tracking-[0.16em] text-primary-foreground uppercase shadow-[0.1875rem_0.1875rem_0_var(--color-ink)] transition-colors duration-150 ease-[ease] group-hover:bg-primary-hover group-active:bg-primary-hover group-active:shadow-none group-data-pending:bg-primary-hover group-data-pending:shadow-none motion-safe:group-active:translate-x-[0.1875rem] motion-safe:group-active:translate-y-[0.1875rem] motion-safe:group-data-pending:translate-x-[0.1875rem] motion-safe:group-data-pending:translate-y-[0.1875rem]";
+  "mr-[0.1875rem] inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] border-2 border-ink bg-blush px-[0.75rem] text-[0.75rem] font-semibold tracking-[0.16em] text-ink uppercase shadow-[0.1875rem_0.1875rem_0_var(--color-ink)] transition-colors duration-150 ease-[ease] group-hover:bg-blush-deep group-active:bg-blush-deep group-active:shadow-none group-active:transition-none group-data-pending:bg-blush-deep group-data-pending:shadow-none motion-safe:group-active:translate-x-[0.1875rem] motion-safe:group-active:translate-y-[0.1875rem] motion-safe:group-data-pending:translate-x-[0.1875rem] motion-safe:group-data-pending:translate-y-[0.1875rem]";
 
 /**
  * One open round: its name, when it runs and what it costs, and "Boka" at
  * the end of the line. The whole row goes straight to the course's booking
- * form. Pressed, the row darkens and "Boka" is pushed flat; while the form
+ * form. Pressed, the row shades and "Boka" is pushed flat; while the form
  * loads it stays pressed and its arrow turns into a spinner.
  */
 function QuickRow(props: QuickRowProps) {
@@ -65,7 +68,7 @@ function QuickRow(props: QuickRowProps) {
     <BookLink
       ariaLabel={null}
       // Rules only between the rows: the card is the frame.
-      className="group flex min-h-[3.875rem] cursor-pointer touch-manipulation items-center justify-between gap-[0.9rem] py-[0.45rem] select-none [-webkit-tap-highlight-color:transparent] max-sm:min-h-[3.25rem] max-sm:py-[0.4rem] active:bg-blush/40 data-pending:cursor-progress data-pending:bg-blush/40 [li+li>&]:border-t [li+li>&]:border-border"
+      className="group flex min-h-[3.875rem] cursor-pointer touch-manipulation items-center justify-between gap-[0.9rem] py-[0.45rem] select-none [-webkit-tap-highlight-color:transparent] max-sm:min-h-[3.25rem] max-sm:py-[0.4rem] active:bg-ink/6 data-pending:cursor-progress data-pending:bg-ink/6 [li+li>&]:border-t [li+li>&]:border-border"
       course={props.course}
     >
       <span className="min-w-0">

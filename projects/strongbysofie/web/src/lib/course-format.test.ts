@@ -22,10 +22,10 @@ describe("course-format", () => {
     expect(courseStartDate(mamma, "sv")).toBe("19 januari 2027");
     expect(courseStartDate(mamma, "en")).toBe("19 January 2027");
     overwriteGetLocale(() => "sv");
-    // Swedish groups thousands with a no-break space.
-    expect(priceLabel(1650, "sv")).toBe("1\u00A0650 kr");
+    // No-break spaces throughout, so a price never breaks across lines.
+    expect(priceLabel(1650, "sv")).toBe("1\u00A0650\u00A0kr");
     overwriteGetLocale(() => "en");
-    expect(priceLabel(1650, "en")).toBe("SEK 1,650");
+    expect(priceLabel(1650, "en")).toBe("SEK\u00A01,650");
     expect(lowestPrice(mamma)).toBe(960);
   });
 
