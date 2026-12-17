@@ -5,10 +5,10 @@ import { cn } from "@workspace/ui/lib/utils";
 
 import { CourseList } from "@/components/course-card";
 import { Hero, HeroFrame } from "@/components/home/hero";
-import { HomeHeader } from "@/components/home/home-header";
 import { About, Faq, NextStep, Training, Values, Ways } from "@/components/home/home-sections";
 import type { TrainingCourseLinks } from "@/components/home/home-sections";
 import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 import { BUTTON, LINE_BUTTON, LineIcon, SITE_PAGE } from "@/components/site-ui";
 import { isBookable, isListed } from "@/lib/course-spots";
 import { quickBook } from "@/lib/quick-book";
@@ -66,7 +66,7 @@ function HomeWithCourses(props: HomeViewProps) {
   const bookable = props.courses.filter((course) => isBookable(course));
   return (
     <div className={cn(SITE_PAGE, "min-h-dvh overflow-x-clip")}>
-      <HomeHeader hasCourses />
+      <SiteHeader hasCourses home />
       <main>
         <Hero go="show" listed={quickBook(bookable)} locale={props.locale} />
         <Ways classLink={{ cta: m.home_way_cta_book(), href: COURSES_HREF }} />
@@ -94,7 +94,7 @@ function HomeWithCourses(props: HomeViewProps) {
 function HomeWithoutCourses() {
   return (
     <div className={cn(SITE_PAGE, "min-h-dvh overflow-x-clip")}>
-      <HomeHeader hasCourses={false} />
+      <SiteHeader hasCourses={false} home />
       <main>
         <HeroFrame>
           <p className="max-w-[26rem] text-muted-foreground">{m.home_hero_book()}</p>
