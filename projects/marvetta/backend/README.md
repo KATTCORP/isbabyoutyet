@@ -12,8 +12,8 @@ refunds are only recorded. It also holds the coming-soon page's waitlist.
 The layout copies [Is Baby Out Yet?'s backend](../../isbabyoutyet/backend/README.md)
 on purpose, slimmed to what sign-up and sign-in need. A shared `packages/auth`
 can come later, once both apps have settled what they share. For Convex APIs,
-read `../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` and the
-Convex skills in [`../../isbabyoutyet/backend/.agents/skills/`](../../isbabyoutyet/backend/.agents/skills/);
+read `node_modules/convex/docs/what-to-use-when.md` (docs that match the
+installed version) and the Convex skills in [`../../isbabyoutyet/backend/.agents/skills/`](../../isbabyoutyet/backend/.agents/skills/);
 this backend doesn't install its own copy (`aiFiles` is off in `convex.json`).
 
 | Path                                                                                                                                             | What                                                                                                                                                                                                                                                                                                                          |
