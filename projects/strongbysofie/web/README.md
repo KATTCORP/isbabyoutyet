@@ -33,11 +33,20 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   Where CSS can tie an animation to scrolling (Chrome and Edge 115+,
   Safari 26+) and motion is welcome, the header stays at the top and a
   drawn copy of the big logo, laid exactly over it, shrinks into the bar as
-  you scroll (`src/styles/app.css`, "The logo that shrinks into the bar"); Firefox,
-  older browsers and reduced motion get the plain version.
+  you scroll; Firefox, older browsers and reduced motion get the plain
+  version.
   "Så tränar vi" shows mammaträning and tjejpasset side by side (stacked on
   a phone), each in Sofie's words, linking to its first bookable course
   when there is one.
+- **One header** on every public page,
+  [`SiteHeader`](src/components/site-header.tsx): the logo at the bar's
+  left end, the home page's sections and "Boka nu" (from `lg` and `sm` up),
+  and the language. Elsewhere it is home's docked header from the start,
+  kept at the top as you scroll, with the logo and sections leading to the
+  home page (`/#faq`, …). Its height, padding, background, rule and the
+  logo's size and place are one set of variables in
+  [`site-header.css`](src/components/site-header.css), which the docking
+  animation also ends on, so the bar is the same on every page.
 - The booking form, `/book/$slug` ([`src/routes/book/$slug.tsx`](src/routes/book/$slug.tsx),
   [`BookingPageView`](src/components/booking/booking-page-view.tsx)). See
   [Booking](#booking).
@@ -62,7 +71,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   headings, small capitals) are in
   [`src/components/site-ui.tsx`](src/components/site-ui.tsx). Plain CSS
   is kept for what utilities can't say well: the first screen's shades and
-  the scroll-driven logo. The fonts (Jost, Barlow Condensed, Mr Dafoe) are
+  the header with its scroll-driven logo (`site-header.css`). The fonts (Jost, Barlow Condensed, Mr Dafoe) are
   self-hosted `@fontsource` packages.
 - Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:

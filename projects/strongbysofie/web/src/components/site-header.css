@@ -1,0 +1,198 @@
+/*
+  The header of every public page, and the one set of values it is drawn
+  from. The home page's header starts transparent over the first screen and
+  its logo shrinks into the bar as you scroll (below); where it ends, docked,
+  is exactly how the header of every other page (the booking pages) always
+  looks: the same bar height, padding, background, rule, logo size and
+  place, and nav. Both read these variables, so they can't drift apart.
+
+  The bar is a row (`--header-row`, the height of its tallest control:
+  the language button on a phone, "Boka nu" from `sm` up) between padding.
+  The logo is laid over the bar's left end, centred in the row; 0.3122 is
+  its height over its width (128 / 410).
+*/
+:root {
+  --header-pad-x: 1.25rem;
+  --header-pad-y: 0.5rem;
+  --header-row: 2.5rem;
+  --header-logo-w: 6.5rem;
+  --header-logo-top: calc(
+    var(--header-pad-y) + (var(--header-row) - var(--header-logo-w) * 0.3122) / 2
+  );
+  --header-height: calc(var(--header-row) + 2 * var(--header-pad-y));
+  --header-bg: var(--color-night);
+  --header-rule: 0 1px 0 rgb(255 255 255 / 0.1);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --header-pad-x: 2rem;
+    --header-row: 2.875rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --header-pad-x: 2.5rem;
+    --header-pad-y: 0.75rem;
+    --header-logo-w: 8rem;
+  }
+}
+
+/* An anchor jumped to (or a field focused) stops below the bar. */
+.site-page [id] {
+  scroll-margin-top: calc(var(--header-height) + 1rem);
+}
+
+/*
+  Every page but home: the docked header, kept at the top as you scroll, as
+  home's is once docked.
+*/
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--header-bg);
+  box-shadow: var(--header-rule);
+}
+
+.site-header-bar {
+  position: relative;
+  height: var(--header-height);
+  padding: var(--header-pad-y) var(--header-pad-x);
+}
+
+.site-header-logo {
+  position: absolute;
+  top: var(--header-logo-top);
+  left: var(--header-pad-x);
+  display: block;
+  width: var(--header-logo-w);
+}
+
+/* Room for the logo at the bar's left end. */
+.site-header-nav {
+  margin-left: calc(var(--header-logo-w) + 2rem);
+}
+
+/*
+  Home: laid over the first screen, transparent, with no logo of its own
+  (the first screen's big one is the only one up there), so the nav starts
+  at the bar's left end. It scrolls away with the first screen.
+*/
+.site-header-home {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.site-header-home .site-header-logo {
+  display: none;
+}
+
+.site-header-home .site-header-nav {
+  margin-left: 0;
+}
+
+/*
+  The logo that shrinks into the bar. Where scrolling can drive an animation
+  (Chrome and Edge 115+, Safari 26+; not Firefox yet) and motion is welcome,
+  the home header stays at the top of the screen and its copy of the logo
+  starts exactly over the first screen's (which turns invisible but keeps its
+  place and stays the one read out). Scrolling the first screen up shrinks
+  the copy into the bar, its top edge travelling with the page and its
+  bottom edge with the line under it, so the two never overlap; the bar
+  darkens on the way. Both end where the other pages' header always is.
+  Every other browser, and reduced motion, gets the home page without this:
+  the header scrolls away, one logo throughout.
+
+  The copy's start (--logo-y0, --logo-w0) must match the first screen's
+  logo at each width. The scroll it takes is how far its bottom edge
+  travels.
+*/
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .site-page {
+      --logo-w0: min(24rem, 100vw - 2.5rem);
+      --logo-y0: 3.75rem;
+    }
+
+    .site-header-home {
+      --logo-range: calc(
+        var(--logo-y0) - var(--header-logo-top) + (var(--logo-w0) - var(--header-logo-w)) * 0.3122
+      );
+
+      position: fixed;
+      animation: header-bar-darken linear both;
+      animation-timeline: scroll();
+      animation-range: calc(var(--logo-range) * 0.4) var(--logo-range);
+    }
+
+    .site-header-home .site-header-logo {
+      display: block;
+      pointer-events: none;
+      animation: logo-dock linear both;
+      animation-timeline: scroll();
+      animation-range: 0 var(--logo-range);
+    }
+
+    .site-header-home .site-header-nav {
+      margin-left: calc(var(--header-logo-w) + 2rem);
+    }
+
+    .hero-logo {
+      opacity: 0;
+    }
+
+    @media (min-width: 40rem) {
+      .site-page {
+        --logo-w0: 24rem;
+        --logo-y0: 5rem;
+      }
+    }
+
+    @media (min-width: 64rem) {
+      .site-page {
+        --logo-w0: 29rem;
+        --logo-y0: clamp(5.5rem, 16svh, 10rem);
+      }
+
+      /* The first screen's column starts where the header's does, at a height the copy can match. */
+      .hero {
+        justify-content: flex-start;
+        padding-top: var(--logo-y0);
+        padding-inline: 0;
+      }
+
+      .hero-copy {
+        padding-inline: var(--header-pad-x);
+      }
+    }
+  }
+}
+
+@keyframes logo-dock {
+  from {
+    top: var(--logo-y0);
+    width: var(--logo-w0);
+  }
+
+  to {
+    top: var(--header-logo-top);
+    width: var(--header-logo-w);
+  }
+}
+
+@keyframes header-bar-darken {
+  from {
+    background-color: transparent;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0);
+  }
+
+  to {
+    background-color: var(--header-bg);
+    box-shadow: var(--header-rule);
+  }
+}

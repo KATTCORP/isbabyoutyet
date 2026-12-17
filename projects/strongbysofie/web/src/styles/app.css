@@ -4,6 +4,8 @@
 @import "@fontsource/jost/600.css";
 @import "@fontsource/barlow-condensed/700.css";
 @import "@fontsource/mr-dafoe/400.css";
+/* The header of every public page, its shared values and the logo that docks into it. */
+@import "../components/site-header.css";
 
 /*
   Strong by Sofie has one look: near-black with bone type and a warm blush
@@ -140,10 +142,6 @@ body {
   what holds for everything on them. Their type size and colours are
   utilities on the same element (`SITE_PAGE` in `components/site-ui.tsx`).
 */
-.site-page [id] {
-  scroll-margin-top: 1rem;
-}
-
 .site-page :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
@@ -215,124 +213,4 @@ body {
     transparent 75%
   );
   content: "";
-}
-
-/*
-  The logo that shrinks into the bar. Where scrolling can drive an animation
-  (Chrome and Edge 115+, Safari 26+; not Firefox yet) and motion is welcome,
-  the header stays at the top of the screen and its copy of the logo starts
-  exactly over the first screen's (which turns invisible but keeps its place
-  and stays the one read out). Scrolling the first screen up shrinks the copy
-  into the bar's left end, its top edge travelling with the page and its
-  bottom edge with the line under it, so the two never overlap; the bar
-  darkens on the way. Every other browser, and reduced motion, gets the
-  page as it is without this: the header scrolls away, one logo throughout.
-
-  The copy's start (--logo-y0, --logo-w0) must match the first screen's
-  logo at each width, and its end (--logo-y1, --logo-w1) centres it in the
-  bar's row. 0.3122 is the logo's height over its width (128 / 410). The
-  scroll it takes is how far its bottom edge travels.
-
-  These rules override the utilities on `.site-header`, `.hero` and their
-  parts (plain CSS comes after Tailwind's layers).
-*/
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .site-page {
-      --logo-x: 1.25rem;
-      --logo-w0: min(24rem, 100vw - 2.5rem);
-      --logo-y0: 3.75rem;
-      --logo-w1: 6.5rem;
-      --logo-row: 2.5rem;
-      --logo-pad: 0.5rem;
-      --logo-y1: calc(var(--logo-pad) + (var(--logo-row) - var(--logo-w1) * 0.3122) / 2);
-      --logo-range: calc(
-        var(--logo-y0) - var(--logo-y1) + (var(--logo-w0) - var(--logo-w1)) * 0.3122
-      );
-    }
-
-    .site-page [id] {
-      scroll-margin-top: 4.75rem;
-    }
-
-    .site-header {
-      position: fixed;
-      animation: header-bar-darken linear both;
-      animation-timeline: scroll();
-      animation-range: calc(var(--logo-range) * 0.4) var(--logo-range);
-    }
-
-    .site-header-logo {
-      position: absolute;
-      left: var(--logo-x);
-      display: block;
-      pointer-events: none;
-      animation: logo-dock linear both;
-      animation-timeline: scroll();
-      animation-range: 0 var(--logo-range);
-    }
-
-    .hero-logo {
-      opacity: 0;
-    }
-
-    @media (min-width: 40rem) {
-      .site-page {
-        --logo-x: 2rem;
-        --logo-w0: 24rem;
-        --logo-y0: 5rem;
-        --logo-row: 2.875rem;
-      }
-    }
-
-    @media (min-width: 64rem) {
-      .site-page {
-        --logo-x: 2.5rem;
-        --logo-w0: 29rem;
-        --logo-y0: clamp(5.5rem, 16svh, 10rem);
-        --logo-w1: 8rem;
-        --logo-pad: 0.75rem;
-      }
-
-      /* The first screen's column starts where the header's does, at a height the copy can match. */
-      .hero {
-        justify-content: flex-start;
-        padding-top: var(--logo-y0);
-        padding-inline: 0;
-      }
-
-      .hero-copy {
-        padding-inline: 2.5rem;
-      }
-
-      /* Room for the logo at the bar's left end. */
-      .site-header-nav {
-        margin-left: calc(var(--logo-w1) + 2rem);
-      }
-    }
-  }
-}
-
-@keyframes logo-dock {
-  from {
-    top: var(--logo-y0);
-    width: var(--logo-w0);
-  }
-
-  to {
-    top: var(--logo-y1);
-    width: var(--logo-w1);
-  }
-}
-
-@keyframes header-bar-darken {
-  from {
-    background-color: transparent;
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0);
-  }
-
-  to {
-    background-color: color-mix(in srgb, var(--color-night) 94%, transparent);
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.1);
-  }
 }
