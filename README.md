@@ -87,6 +87,7 @@ Source for this project's key dependencies is vendored under `.repos/`, pinned t
 
 ### Vendored packages
 
+- `effect@4.2.1` → `.repos/effect`
 - `@tanstack/react-start@1.170.1`, `@tanstack/react-router` → `.repos/router`
 
 <!-- vendor-src:end -->
