@@ -1062,7 +1062,9 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
   `RESEND_API_KEY`, `PERSONAL_DATA_KEY` and, when the Vercel project has it
   for the target, `RESEND_WEBHOOK_SECRET` from the Vercel project, plus
-  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then empties
+  `SITE_URL` and `VERCEL_ENV` from the deployment. It then writes
+  `bookings.state` on bookings from before it (`bookings:backfillState`, see
+  [Schema changes](#schema-changes)). On previews it then empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
   accounts, and never on production) and runs the three
   [demo data](#demo-data) seeds again, so each push shows the seed its own
@@ -1163,7 +1165,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Four transients exist.
+Five transients exist.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-
@@ -1213,6 +1215,20 @@ don't fit. Every read treats a missing value as `null` (no limit), and the
 API never shows the difference. To finish it: backfill `null` into rows
 without the field (a migration step in `configureVercel.ts`, as its header
 says), ship that, then make the field required in a later PR.
+
+`bookings.state` is optional (`bookingFieldsValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) for one deploy: the
+booking's lifecycle as a discriminated union on `kind`, `reserved`
+(`since`, `notifyBy`: tell the admins by then, `adminNotifiedAt`),
+`confirmed` (`at`, `adminNotifiedAt`), `paid` (`at`, `receipt`) or
+`cancelled` (`at`). It is what the booking state machine runs on. Every
+write of `status` writes it too (`insertBooking`, the confirmation going,
+`markPaid`, `cancel`, the demo seed), and the `bookings:backfillState` step
+in [`configureVercel.ts`](scripts/configureVercel.ts) writes it on rows from
+before it, on every target, safe to run again: cancelled and paid keep
+that, a booking whose confirmation went is confirmed, the rest reserved with
+no timer left. Nothing reads it yet. **The next PR makes it required** and
+moves the readers of `status` onto it.
 
 Once production has data, read
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)

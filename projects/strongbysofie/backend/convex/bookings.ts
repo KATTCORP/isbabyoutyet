@@ -46,6 +46,7 @@ import {
   emailDeliveryProblemStatusValidator,
 } from "./emailDeliveries";
 import {
+  NOTIFY_ADMINS_WITHIN_MS,
   bookingDetailsValidator,
   bookingStatusValidator,
   participantInputValidator,
@@ -54,6 +55,7 @@ import {
   receiptValidator,
   sellerPaymentValidator,
 } from "./bookingValidators";
+import type { BookingState } from "./bookingValidators";
 import {
   MAX_COURSE_BOOKINGS,
   sessionsWithSpotsLeft,
@@ -384,6 +386,12 @@ export const insertBooking = internalMutation({
       reference,
       sessionIds: [...accepted.sessionIds],
       sessionsPerWeek: accepted.sessionsPerWeek,
+      state: {
+        adminNotifiedAt: null,
+        kind: "reserved",
+        notifyBy: now + NOTIFY_ADMINS_WITHIN_MS,
+        since: now,
+      },
       status: "booked",
       updatedAt: now,
     });
@@ -441,6 +449,11 @@ export const confirmationAccepted = internalMutation({
     const now = Date.now();
     await ctx.db.patch("bookings", booking._id, {
       emails: { ...booking.emails, confirmationSentAt: booking.emails.confirmationSentAt ?? now },
+      // The confirmation went, and the admins' notifications are scheduled just below.
+      state:
+        booking.state?.kind === "reserved"
+          ? { adminNotifiedAt: now, at: now, kind: "confirmed" }
+          : booking.state,
     });
     await ctx.db.insert("emailDeliveries", {
       bookingId: booking._id,
@@ -1040,7 +1053,12 @@ export const markPaid = mutation({
       payment: { method: args.method, paidOn: args.paidOn },
       seller,
     });
-    await ctx.db.patch("bookings", booking._id, { receipt, status: "paid", updatedAt: now });
+    await ctx.db.patch("bookings", booking._id, {
+      receipt,
+      state: { at: now, kind: "paid", receipt },
+      status: "paid",
+      updatedAt: now,
+    });
     await ctx.scheduler.runAfter(0, internal.bookingEmail.sendReceiptEmail, {
       bookingId: booking._id,
     });
@@ -1068,7 +1086,12 @@ export const cancel = mutation({
       return throwAdminError("BOOKING_PAID");
     }
     if (booking.status === "booked") {
-      await ctx.db.patch("bookings", booking._id, { status: "cancelled", updatedAt: Date.now() });
+      const now = Date.now();
+      await ctx.db.patch("bookings", booking._id, {
+        state: { at: now, kind: "cancelled" },
+        status: "cancelled",
+        updatedAt: now,
+      });
     }
     return null;
   },
@@ -1233,8 +1256,54 @@ export const markEmailed = internalMutation({
         args.email === "confirmation"
           ? { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now }
           : { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
+      state:
+        args.email === "confirmation" && booking.state?.kind === "reserved"
+          ? { adminNotifiedAt: now, at: now, kind: "confirmed" }
+          : booking.state,
     });
     return null;
   },
   returns: v.null(),
+});
+
+/**
+ * Deploy step (`configure:vercel`, every target): writes `state` on
+ * bookings from before it (`backfilledState`), so a later deploy can make
+ * it required. Safe to run again; answers how many it wrote. A booking
+ * cancelled or paid keeps that, one whose confirmation went is confirmed,
+ * and the rest are reserved.
+ */
+export const backfillState = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let written = 0;
+    // Production has a handful of bookings: one pass over them all.
+    for await (const booking of ctx.db.query("bookings")) {
+      if (booking.state !== undefined) {
+        continue;
+      }
+      const sentAt = booking.emails.confirmationSentAt;
+      let state: BookingState;
+      if (booking.status === "cancelled") {
+        state = { at: booking.updatedAt, kind: "cancelled" };
+      } else if (booking.status === "paid" && booking.receipt !== null) {
+        state = { at: booking.updatedAt, kind: "paid", receipt: booking.receipt };
+      } else if (sentAt === null) {
+        // The admins were told of every booking so far when its confirmation
+        // went, or never: no timer to tell them now.
+        state = {
+          adminNotifiedAt: booking.createdAt,
+          kind: "reserved",
+          notifyBy: Number.MAX_SAFE_INTEGER,
+          since: booking.createdAt,
+        };
+      } else {
+        state = { adminNotifiedAt: sentAt, at: sentAt, kind: "confirmed" };
+      }
+      await ctx.db.patch("bookings", booking._id, { state });
+      written += 1;
+    }
+    return { written };
+  },
+  returns: v.object({ written: v.number() }),
 });

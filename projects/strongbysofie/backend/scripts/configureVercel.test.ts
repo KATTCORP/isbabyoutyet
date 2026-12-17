@@ -53,6 +53,9 @@ function fakeConvex(
     if (command === "env set") {
       return Effect.succeed("");
     }
+    if (command === "run bookings:backfillState") {
+      return Effect.succeed(JSON.stringify({ written: 3 }));
+    }
     if (command === "run demoReset:resetDemoData") {
       return Effect.succeed(JSON.stringify({ deleted: 4 }));
     }
@@ -86,13 +89,17 @@ function configureWith(services: {
 }
 
 describe("configureVercel", () => {
-  it.effect("production: sets the runtime env through stdin only, and never seeds", () =>
+  it.effect("production: sets the runtime env through stdin only, backfills, and never seeds", () =>
     Effect.gen(function* () {
       const convex = fakeConvex();
 
       yield* configureWith({ convex, env: productionEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
+      expect(convex.calls.map((call) => call.args)).toStrictEqual([
+        ["env", "set", "--force"],
+        ["run", "bookings:backfillState", "{}"],
+      ]);
+      expect(yield* TestConsole.logLines).toContain("Wrote the lifecycle state on 3 bookings");
       expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
         ...SECRETS,
         EMAIL_FROM: "hello@example.com",
@@ -116,6 +123,7 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["run", "bookings:backfillState", "{}", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],

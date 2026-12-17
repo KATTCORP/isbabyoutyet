@@ -4,7 +4,9 @@ import { DEMO_BOOKINGS, DEMO_SELLER } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import type { Seller } from "../src/seller";
 import { api, internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { createAuth } from "./auth";
+import type { BookingState } from "./bookingValidators";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import { modules, registerComponents, signUpTestUser } from "./test.setup";
@@ -122,6 +124,13 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
     ),
   );
   expect(rows.every((row) => (row.status === "paid") === (row.receipt !== null))).toBe(true);
+  // Each has its lifecycle state: a booked one's confirmation went, so it is confirmed.
+  const kinds = {
+    booked: "confirmed",
+    cancelled: "cancelled",
+    paid: "paid",
+  } as const satisfies Record<Doc<"bookings">["status"], BookingState["kind"]>;
+  expect(rows.map((row) => row.state?.kind)).toEqual(rows.map((row) => kinds[row.status]));
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // Personnummer are sealed here too.
   expect(JSON.stringify(rows)).not.toContain("19881101");
