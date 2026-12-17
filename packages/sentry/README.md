@@ -56,7 +56,8 @@ with their breadcrumbs, spans and URLs. An app whose URLs carry a secret
 function that replaces the secret with plain text.
 
 `redactPersonalData` (from `./personal-data`) cuts out what no app sends:
-email addresses (not a DSN's key), Swedish personnummer and
+email addresses (not a DSN's key), Web Push endpoints (only the push service is
+kept), Swedish personnummer and
 samordningsnummer (`YYMMDD-NNNN`, `YYYYMMDD-NNNN`, `YYYYMMDDNNNN`; not ten
 bare digits, which look like a Unix time), and the one-time keys of
 password-reset and verification links (`?token=`, `?code=`,

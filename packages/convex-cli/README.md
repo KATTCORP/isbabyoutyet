@@ -96,6 +96,10 @@ deployment API, and stores the stream's signing secret on Vercel. It talks
 HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
 `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`.
 
+0. Convex's Sentry exception integration: left alone when the deployment
+   has one (its DSN isn't listed), else created with `SENTRY_DSN` and the
+   tag `runtime: convex` (`SentryDsnMissingError`, before anything changes,
+   without it).
 1. `GET <deploymentUrl>/api/v1/integrations` (`Authorization: Convex <deploy key>`).
    A deployment has at most one webhook stream.
 2. None: `POST` one (`format: "json"`, `topics: ["console", "verification"]`,
@@ -106,4 +110,5 @@ HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
 
 Safe to run again; nothing secret is printed. The app's backend wraps it
 in a `setup:log-stream` script with its own endpoint
-([Strong by Sofie](../../projects/strongbysofie/backend/README.md#deploy-vercel)).
+([Strong by Sofie](../../projects/strongbysofie/backend/README.md#deploy-vercel),
+[Is Baby Out Yet?](../../projects/isbabyoutyet/backend/README.md#sentry)).

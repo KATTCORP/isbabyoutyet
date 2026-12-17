@@ -56,3 +56,27 @@ test("inside JSON text the result is still valid JSON", () => {
     message: 'failed for "[email]" at /x?token=[token]"w',
   });
 });
+
+test("a Web Push subscription's endpoint keeps only its push service", () => {
+  const json = JSON.stringify({
+    endpoints: [
+      "https://fcm.googleapis.com/fcm/send/dXk3:APA91bH-x_y",
+      "https://updates.push.services.mozilla.com/wpush/v2/gAAAAABk",
+      "https://web.push.apple.com/QGuQyavXutnMmGh",
+      "https://wns2-db5p.notify.windows.com/w/?token=BQYAAA%2b",
+    ],
+    message:
+      "Failed to send notification: WebPushError endpoint https://web.push.apple.com/QGuQ 410",
+  });
+
+  expect(JSON.parse(redactPersonalData(json))).toEqual({
+    endpoints: [
+      "https://fcm.googleapis.com/[endpoint]",
+      "https://updates.push.services.mozilla.com/[endpoint]",
+      "https://web.push.apple.com/[endpoint]",
+      "https://wns2-db5p.notify.windows.com/[endpoint]",
+    ],
+    message:
+      "Failed to send notification: WebPushError endpoint https://web.push.apple.com/[endpoint] 410",
+  });
+});

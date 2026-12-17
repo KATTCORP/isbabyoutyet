@@ -72,14 +72,14 @@ function fakeApis(integrations: Array<Listed>, vercel = new Response("{}", { sta
   return apis;
 }
 
-function run(apis: FakeApis) {
+function run(apis: FakeApis, env: Record<string, string> = ENV) {
   return setupConvexLogStream({
     deploymentUrl: DEPLOYMENT_URL,
     endpoint: ENDPOINT,
     target: "production",
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(apis.layer, ConfigProvider.layer(ConfigProvider.fromUnknown(ENV))),
+      Layer.mergeAll(apis.layer, ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
     ),
   );
 }
@@ -105,14 +105,16 @@ describe("setupConvexLogStream", () => {
       const stream = yield* run(apis);
 
       expect(stream).toEqual({ change: "created", id: "new" });
+      // Sentry's exception integration is there already, so it is only listed.
       expect(apis.calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+        `GET ${INTEGRATIONS}`,
         `GET ${INTEGRATIONS}`,
         `POST ${INTEGRATIONS}`,
         "POST https://api.vercel.com/v10/projects/prj_test/env?…",
       ]);
       expect(apis.calls[0]?.authorization).toBe("Convex prod:happy-otter-123|key");
-      expect(JSON.parse(apis.calls[1]?.body ?? "null")).toEqual(WANTED);
-      expect(apis.calls[2]?.authorization).toBe("Bearer vercel-token-test");
+      expect(JSON.parse(apis.calls[2]?.body ?? "null")).toEqual(WANTED);
+      expect(apis.calls[3]?.authorization).toBe("Bearer vercel-token-test");
       expect(vercelBody(apis.calls)).toEqual({
         comment: "Signing secret of the Convex webhook log stream (pnpm setup:log-stream)",
         key: "CONVEX_LOG_STREAM_SECRET",
@@ -122,6 +124,7 @@ describe("setupConvexLogStream", () => {
       });
       // The secrets never reach the console.
       const printed = (yield* TestConsole.logLines).join("\n");
+      expect(printed).toContain("Convex exception reporting to Sentry (unchanged)");
       expect(printed).toContain("(created)");
       expect(printed).not.toContain(HMAC_SECRET);
       expect(printed).not.toContain("|key");
@@ -144,7 +147,7 @@ describe("setupConvexLogStream", () => {
       const stream = yield* run(apis);
 
       expect(stream).toEqual({ change: "unchanged", id: "wh" });
-      expect(apis.calls.map((call) => call.method)).toEqual(["GET", "POST"]);
+      expect(apis.calls.map((call) => call.method)).toEqual(["GET", "GET", "POST"]);
       expect(vercelBody(apis.calls).value).toBe(HMAC_SECRET);
     }),
   );
@@ -157,6 +160,7 @@ describe("setupConvexLogStream", () => {
   ] as const)("updates a stream with %s", ([, difference]) =>
     Effect.gen(function* () {
       const apis = fakeApis([
+        SENTRY,
         { ...WANTED, hmacSecret: HMAC_SECRET, id: "wh", status: { type: "active" }, ...difference },
       ]);
 
@@ -165,28 +169,60 @@ describe("setupConvexLogStream", () => {
       expect(stream).toEqual({ change: "updated", id: "wh" });
       expect(apis.calls.map((call) => `${call.method} ${call.url}`)).toEqual([
         `GET ${INTEGRATIONS}`,
+        `GET ${INTEGRATIONS}`,
         `PATCH ${INTEGRATIONS}/wh`,
         "POST https://api.vercel.com/v10/projects/prj_test/env?…",
       ]);
-      expect(JSON.parse(apis.calls[1]?.body ?? "null")).toEqual(WANTED);
+      expect(JSON.parse(apis.calls[2]?.body ?? "null")).toEqual(WANTED);
     }),
   );
 
   it.effect("fails when the listed stream has no secret, before touching Vercel", () =>
     Effect.gen(function* () {
-      const apis = fakeApis([{ ...WANTED, id: "wh", status: { type: "active" } }]);
+      const apis = fakeApis([SENTRY, { ...WANTED, id: "wh", status: { type: "active" } }]);
 
       const result = yield* Effect.result(run(apis));
 
       expect(Result.isFailure(result) && result.failure._tag).toBe("LogStreamSecretMissingError");
       expect(Result.isFailure(result) && result.failure.message).toContain("wh");
-      expect(apis.calls).toHaveLength(1);
+      expect(apis.calls).toHaveLength(2);
+    }),
+  );
+
+  it.effect("turns on Sentry's exception reporting with SENTRY_DSN when it is off", () =>
+    Effect.gen(function* () {
+      const apis = fakeApis([]);
+
+      const stream = yield* run(apis, { ...ENV, SENTRY_DSN: "https://k@o1.ingest.sentry.io/2" });
+
+      expect(stream).toEqual({ change: "created", id: "new" });
+      expect(apis.calls.map((call) => call.method)).toEqual(["GET", "POST", "GET", "POST", "POST"]);
+      expect(JSON.parse(apis.calls[1]?.body ?? "null")).toEqual({
+        dsn: "https://k@o1.ingest.sentry.io/2",
+        logStreamType: "sentry",
+        tags: { runtime: "convex" },
+      });
+      expect((yield* TestConsole.logLines).join("\n")).toContain(
+        "Convex exception reporting to Sentry (created)",
+      );
+    }),
+  );
+
+  it.effect("without SENTRY_DSN it stops before changing anything when exceptions are off", () =>
+    Effect.gen(function* () {
+      const apis = fakeApis([]);
+
+      const result = yield* Effect.result(run(apis));
+
+      expect(Result.isFailure(result) && result.failure._tag).toBe("SentryDsnMissingError");
+      expect(Result.isFailure(result) && result.failure.message).toContain("SENTRY_DSN");
+      expect(apis.calls.map((call) => call.method)).toEqual(["GET"]);
     }),
   );
 
   it.effect("fails with what the API said when it refuses", () =>
     Effect.gen(function* () {
-      const apis = fakeApis([], new Response("forbidden", { status: 403 }));
+      const apis = fakeApis([SENTRY], new Response("forbidden", { status: 403 }));
 
       const result = yield* Effect.result(run(apis));
 

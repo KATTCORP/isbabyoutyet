@@ -1,4 +1,4 @@
-import { Config, Console, Effect, Redacted, Schema } from "effect";
+import { Config, Console, Effect, Option, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 /**
@@ -29,6 +29,7 @@ const secret = (name: string) => Config.schema(Schema.Redacted(Schema.NonEmptySt
 
 const LogStreamConfig = Config.all({
   deployKey: secret("CONVEX_DEPLOY_KEY"),
+  sentryDsn: Config.option(Config.NonEmptyString("SENTRY_DSN")),
   vercelProjectId: Config.NonEmptyString("VERCEL_PROJECT_ID"),
   vercelTeamId: Config.NonEmptyString("VERCEL_TEAM_ID"),
   vercelToken: secret("VERCEL_TOKEN"),
@@ -107,6 +108,19 @@ type WebhookSettings = {
   readonly url: string;
 };
 
+/** The tags Convex adds to every exception it reports, as the web app's own events have `runtime`. */
+const SENTRY_TAGS = { runtime: "convex" } as const satisfies Record<string, string>;
+
+/** Convex's own exception reporting is off and `SENTRY_DSN` wasn't given to turn it on. */
+export class SentryDsnMissingError extends Schema.TaggedError<SentryDsnMissingError>()(
+  "SentryDsnMissingError",
+  {},
+) {
+  override get message() {
+    return "The deployment reports no exceptions to Sentry: set SENTRY_DSN (the web app's VITE_SENTRY_DSN) to turn it on";
+  }
+}
+
 /** What `setupConvexLogStream` had to do to the stream. */
 export type LogStreamChange = "created" | "unchanged" | "updated";
 
@@ -115,17 +129,58 @@ export type EnsuredLogStream = { readonly change: LogStreamChange; readonly id: 
 
 type EnsuredWithSecret = EnsuredLogStream & { readonly secret: Redacted.Redacted<string> };
 
-/** The deployment's webhook stream, created or brought in line with `endpoint`. */
-const ensureLogStream = Effect.fn("ensureLogStream")(function* (opts: {
+/** The deployment API's integrations, with a client authorised by the deploy key. */
+const deploymentIntegrations = Effect.fn("deploymentIntegrations")(function* (opts: {
   deployKey: Redacted.Redacted<string>;
   deploymentUrl: string;
-  endpoint: string;
 }) {
   const client = yield* authorisedClient(`Convex ${Redacted.value(opts.deployKey)}`);
   const integrations = new URL("/api/v1/integrations", opts.deploymentUrl).toString();
   const listed = yield* HttpClientResponse.schemaBodyJson(Schema.Array(ListedIntegration))(
     yield* client.get(integrations),
   );
+  return { client, integrations, listed };
+});
+
+/**
+ * Convex's Sentry integration, which reports every failing function: left
+ * as it is when there is one (its DSN isn't listed, so it can't be
+ * compared), else created with `SENTRY_DSN` and the tag `runtime: convex`.
+ */
+const ensureSentryExceptions = Effect.fn("ensureSentryExceptions")(function* (opts: {
+  deployKey: Redacted.Redacted<string>;
+  deploymentUrl: string;
+  sentryDsn: Option.Option<string>;
+}) {
+  const { client, integrations, listed } = yield* deploymentIntegrations(opts);
+  const existing = listed.find((integration) => integration.logStreamType === "sentry");
+  if (existing !== undefined) {
+    const unchanged: LogStreamChange = "unchanged";
+    return unchanged;
+  }
+  if (Option.isNone(opts.sentryDsn)) {
+    return yield* new SentryDsnMissingError();
+  }
+  yield* client.execute(
+    HttpClientRequest.post(integrations).pipe(
+      HttpClientRequest.bodyJsonUnsafe({
+        dsn: opts.sentryDsn.value,
+        logStreamType: "sentry",
+        tags: SENTRY_TAGS,
+      }),
+    ),
+  );
+  const created: LogStreamChange = "created";
+  return created;
+});
+
+/** The deployment's webhook stream, created or brought in line with `endpoint`. */
+const ensureLogStream = Effect.fn("ensureLogStream")(function* (opts: {
+  deployKey: Redacted.Redacted<string>;
+  deploymentUrl: string;
+  endpoint: string;
+}) {
+  const { client, integrations, listed } = yield* deploymentIntegrations(opts);
   const settings: WebhookSettings = {
     format: "json",
     logStreamType: "webhook",
@@ -196,7 +251,8 @@ const storeOnVercel = Effect.fn("storeOnVercel")(function* (opts: {
 
 /**
  * Makes sure the deployment at `deploymentUrl` (the one `CONVEX_DEPLOY_KEY`
- * is for) streams its console lines to `endpoint`, and stores the stream's
+ * is for) reports its exceptions to Sentry (created with `SENTRY_DSN` when
+ * it doesn't yet), streams its console lines to `endpoint`, and stores the stream's
  * secret as `CONVEX_LOG_STREAM_SECRET` for Vercel's `target`. Nothing
  * secret is printed. Needs `CONVEX_DEPLOY_KEY`, `VERCEL_TOKEN`,
  * `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`.
@@ -207,6 +263,12 @@ export const setupConvexLogStream = Effect.fn("setupConvexLogStream")(function* 
   target: "preview" | "production";
 }) {
   const config = yield* LogStreamConfig;
+  const exceptions = yield* ensureSentryExceptions({
+    deployKey: config.deployKey,
+    deploymentUrl: opts.deploymentUrl,
+    sentryDsn: config.sentryDsn,
+  });
+  yield* Console.log(`Convex exception reporting to Sentry (${exceptions})`);
   const stream = yield* ensureLogStream({
     deployKey: config.deployKey,
     deploymentUrl: opts.deploymentUrl,

@@ -24,6 +24,38 @@ this file, and `npx convex ai-files install` rewrites only the marked block
 at the top. Convex skills live in `.agents/skills/`, next to this project, so
 refreshing them overwrites the right tree.
 
+## Sentry
+
+Production reports to the `personal-isbabyoutyet` Sentry project, the web
+app's ([where each kind goes](../web/README.md#deploy-vercel)):
+
+- **Failures:** Convex's Sentry exception integration reports every
+  function that throws, tagged `runtime: convex` (per deployment, Convex
+  Pro plan).
+- **Log lines:** a webhook log stream (also Pro) posts every `console`
+  line (`Sent notifications: …`, `Failed to send notification: …`) to the
+  site's `/api/logs/convex`, which checks Convex's signature, cuts out
+  email addresses and push endpoints, and sends them to Sentry Logs.
+  Previews keep theirs in the Convex dashboard.
+
+[`setupLogStream.ts`](scripts/setupLogStream.ts) (`setupConvexLogStream`
+from [`@workspace/convex-cli`](../../../packages/convex-cli/README.md#log-stream-to-sentry))
+sets up both, safe to run again:
+
+```sh
+CONVEX_DEPLOY_KEY=<production deploy key> SENTRY_DSN=<VITE_SENTRY_DSN> \
+  VERCEL_TOKEN=… VERCEL_TEAM_ID=team_… VERCEL_PROJECT_ID=prj_… \
+  pnpm setup:log-stream --deployment-url https://<prod>.<region>.convex.cloud
+```
+
+It turns on the exception integration if it is off (with `SENTRY_DSN`;
+an existing one is left alone), creates or updates the webhook stream
+(topics `console` and `verification`, to `https://isbabyoutyet.com/api/logs/convex`)
+and upserts its secret, which Convex makes, as `CONVEX_LOG_STREAM_SECRET`
+(Sensitive) for Vercel Production. Then redeploy production, and run it
+once more in case the stream gave up on the `503`s meanwhile. Nothing
+secret is printed.
+
 ## Schema changes
 
 Before editing `schema.ts` or `migrations.ts` on a deployed app, read
