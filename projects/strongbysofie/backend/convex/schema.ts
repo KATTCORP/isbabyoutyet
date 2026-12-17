@@ -6,6 +6,7 @@ import {
   storedSellerValidator,
 } from "./bookingValidators";
 import { storedCourseFieldsValidator } from "./courseValidators";
+import { emailDeliveryFieldsValidator } from "./emailDeliveries";
 import { supportedLocaleValidator } from "./i18n";
 import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
 
@@ -43,6 +44,15 @@ export default defineSchema({
   })
     .index("by_slug", ["slug"])
     .index("by_courseId", ["courseId"]),
+
+  // Each email a booking sent (confirmation, admin notifications, receipt)
+  // and where it stands: what Resend answered, then its webhook events
+  // (`emailDeliveries.ts`). Found by Resend's id when an event arrives. Never
+  // the message itself; `problem` is Resend's bounce or failure text.
+  emailDeliveries: defineTable(emailDeliveryFieldsValidator)
+    .index("by_bookingId_and_kind", ["bookingId", "kind"])
+    .index("by_resendId", ["resendId"])
+    .index("by_status_and_dismissedAt", ["status", "dismissedAt"]),
 
   // Every call an AI agent made to a tool of the admin MCP server
   // (`mcp.ts`), shown at `/admin/api-keys` as "Senaste API-anrop". Never

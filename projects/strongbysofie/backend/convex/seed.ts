@@ -8,11 +8,16 @@
 import { v } from "convex/values";
 import { hashAccessToken, newAccessToken } from "../src/accessToken";
 import { fullName } from "../src/bookings";
-import { DEMO_BOOKINGS, DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
-import type { DemoBooking } from "../src/demoData";
+import {
+  DEMO_BOOKINGS,
+  DEMO_CONFIRMATION_TROUBLE,
+  DEMO_COURSES,
+  DEMO_SELLER,
+} from "../src/demoData";
+import type { DemoBooking, DemoConfirmationTrouble } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import { components } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { env, internalMutation } from "./_generated/server";
 import { setAdminForUser } from "./admins";
@@ -79,10 +84,36 @@ type DemoInsert = {
   readonly index: number;
 };
 
+/** One of a demo booking's emails. */
+type DemoDelivery = {
+  readonly bookingId: Id<"bookings">;
+  readonly kind: Doc<"emailDeliveries">["kind"];
+  readonly sentAt: number;
+  readonly to: string;
+  readonly trouble: DemoConfirmationTrouble | undefined;
+};
+
+/** A demo email as Resend's webhooks would have left it, a few seconds after it was sent. */
+async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
+  const trouble = delivery.trouble;
+  await ctx.db.insert("emailDeliveries", {
+    bookingId: delivery.bookingId,
+    dismissedAt: null,
+    kind: delivery.kind,
+    problem: trouble?.problem ?? null,
+    // Made up: no webhook will ever name them.
+    resendId: null,
+    status: trouble?.status ?? "delivered",
+    statusAt: delivery.sentAt + 4000,
+    to: delivery.to,
+  });
+}
+
 /**
  * Inserts one demo booking as `start`, `markPaid` and `cancel` would have
  * left it, without sending anything: the price from the course, the
- * personnummer sealed, and a receipt from the real number series when paid.
+ * personnummer sealed, a receipt from the real number series when paid,
+ * and its emails as delivered (or not, `DEMO_CONFIRMATION_TROUBLE`).
  */
 async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   const { course, demo, index } = insert;
@@ -102,7 +133,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     courseId: course._id,
     createdAt,
     details: demo.details,
-    emails: { confirmationSentAt: null, receiptSentAt: null },
+    emails: { confirmationSentAt: createdAt, receiptSentAt: null },
     locale: demo.locale,
     participant: {
       address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
@@ -123,8 +154,15 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     status: demo.state.kind,
     updatedAt: createdAt,
   } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
+  const confirmation = {
+    kind: "confirmation",
+    sentAt: createdAt,
+    to: booking.participant.email,
+    trouble: DEMO_CONFIRMATION_TROUBLE.get(index),
+  } as const satisfies Omit<DemoDelivery, "bookingId">;
   if (demo.state.kind !== "paid") {
-    await ctx.db.insert("bookings", booking);
+    const bookingId = await ctx.db.insert("bookings", booking);
+    await insertDemoDelivery(ctx, { ...confirmation, bookingId });
     return;
   }
   const issuedAt = middayOn(demo.state.paidOn);
@@ -135,7 +173,20 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     payment: { method: demo.state.method, paidOn: demo.state.paidOn },
     seller,
   });
-  await ctx.db.insert("bookings", { ...booking, receipt, updatedAt: issuedAt });
+  const bookingId = await ctx.db.insert("bookings", {
+    ...booking,
+    emails: { confirmationSentAt: createdAt, receiptSentAt: issuedAt },
+    receipt,
+    updatedAt: issuedAt,
+  });
+  await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+  await insertDemoDelivery(ctx, {
+    ...confirmation,
+    bookingId,
+    kind: "receipt",
+    sentAt: issuedAt,
+    trouble: undefined,
+  });
 }
 
 /**

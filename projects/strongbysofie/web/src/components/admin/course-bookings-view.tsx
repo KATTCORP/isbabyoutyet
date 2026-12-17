@@ -13,11 +13,14 @@ import { CancelBookingButton, MarkPaidForm } from "@/components/admin/booking-ac
 import type { BookingActions } from "@/components/admin/booking-actions";
 import {
   dayLabel,
+  emailStatusLabel,
   momentLabel,
   paymentMethodLabel,
   personalNumberLabel,
+  sentEmailLabel,
 } from "@/lib/admin-bookings";
-import type { AdminBooking } from "@/lib/admin-bookings";
+import type { AdminBooking, BookingEmail } from "@/lib/admin-bookings";
+import { isEmailProblem } from "@strongbysofie/backend/src/emailDeliveries";
 import { bookingsCsv, bookingsCsvFilename } from "@/lib/bookings-csv";
 import type { BookingCsvRow } from "@/lib/bookings-csv";
 import { localized, priceLabel, sessionDayLabel } from "@/lib/course-format";
@@ -69,6 +72,43 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
     mimeType: "text/csv;charset=utf-8",
     text: bookingsCsv(rows),
   };
+}
+
+/**
+ * "Bekräftelse: levererad", "Notis till sofie@…: skickad": each email the
+ * booking sent and where it stands. One that didn't arrive is in the
+ * destructive colour, with Resend's reason, so Sofie reaches out another way.
+ */
+function BookingEmails(props: { emails: ReadonlyArray<BookingEmail>; locale: Locale }) {
+  if (props.emails.length === 0) {
+    return m.admin_bookings_emails_none();
+  }
+  return (
+    <ul className="space-y-1">
+      {props.emails.map((email) => {
+        const problem = isEmailProblem(email.status);
+        return (
+          <li
+            className={problem ? "font-semibold text-destructive" : undefined}
+            data-email={email.kind}
+            data-email-status={email.status}
+            key={`${email.kind}-${email.to}-${email.statusAt}`}
+          >
+            {m.admin_sent_email_line({
+              email: sentEmailLabel(email),
+              status: emailStatusLabel(email.status),
+            })}
+            <span className="block text-xs font-normal text-muted-foreground">
+              {momentLabel(email.statusAt, props.locale)}
+            </span>
+            {problem && email.problem !== null ? (
+              <span className="block text-xs font-normal">{email.problem}</span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function BookingCard(props: {
@@ -152,6 +192,9 @@ function BookingCard(props: {
         {booking.details.babyAge === null ? null : (
           <Fact label={m.admin_bookings_baby_age()}>{booking.details.babyAge}</Fact>
         )}
+        <Fact label={m.admin_bookings_emails()}>
+          <BookingEmails emails={booking.emails} locale={props.locale} />
+        </Fact>
       </dl>
       {booking.details.health === "" ? null : (
         <div className="text-sm">

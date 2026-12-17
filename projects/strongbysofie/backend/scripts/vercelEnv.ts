@@ -73,6 +73,21 @@ const personalDataKey = Effect.fnUntraced(function* (isPreview: boolean) {
 });
 
 /**
+ * The signing secret of the Resend webhook that points at this deployment
+ * (`scripts/setupResendWebhook.ts` stores one per Vercel target). Optional:
+ * without it the webhook endpoint answers `503` and delivery statuses stay
+ * at what each send answered, which is fine for a preview no webhook points
+ * at. `{}` when unset, so nothing is set on the deployment.
+ */
+const resendWebhookSecret = Effect.gen(function* () {
+  const configured = yield* Config.option(secret("RESEND_WEBHOOK_SECRET"));
+  return Option.match(configured, {
+    onNone: () => ({}),
+    onSome: (value) => ({ RESEND_WEBHOOK_SECRET: value }),
+  });
+});
+
+/**
  * Set on the Convex deployment from the Vercel project's variables by
  * `configureVercel.ts`. `deployVercel.ts` reads them too, so a missing one
  * fails the build before anything is pushed. `SITE_URL` and `VERCEL_ENV`
@@ -80,7 +95,11 @@ const personalDataKey = Effect.fnUntraced(function* (isPreview: boolean) {
  */
 export const convexRuntimeEnv = Effect.fnUntraced(function* (isPreview: boolean) {
   const runtime = yield* ConvexRuntimeConfig;
-  return { ...runtime, PERSONAL_DATA_KEY: yield* personalDataKey(isPreview) };
+  return {
+    ...runtime,
+    ...(yield* resendWebhookSecret),
+    PERSONAL_DATA_KEY: yield* personalDataKey(isPreview),
+  };
 });
 
 /** Which Convex deployment this Vercel build targets, and the URL the site is served from. */

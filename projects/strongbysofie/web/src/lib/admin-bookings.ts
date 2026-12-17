@@ -1,5 +1,9 @@
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
 import type { BookingStatus, PaymentMethod } from "@strongbysofie/backend/src/bookings";
+import type {
+  BookingEmailKind,
+  EmailDeliveryStatus,
+} from "@strongbysofie/backend/src/emailDeliveries";
 import type { FunctionReturnType } from "convex/server";
 
 import { sessionDayLabel } from "@/lib/course-format";
@@ -18,6 +22,14 @@ export type AdminBooking = NonNullable<
 
 /** One booking in a list across courses (`bookings.listAll`): no personnummer, no address. */
 export type BookingSummary = NonNullable<FunctionReturnType<typeof api.bookings.listAll>>[number];
+
+/** One email of a booking and where it stands (`AdminBooking["emails"]`). */
+export type BookingEmail = AdminBooking["emails"][number];
+
+/** An email that didn't arrive, as the overview lists it (`bookings.emailProblems`). */
+export type EmailProblem = NonNullable<
+  FunctionReturnType<typeof api.bookings.emailProblems>
+>[number];
 
 const intlLocale = { en: "en-GB", sv: "sv-SE" } as const satisfies Record<Locale, string>;
 
@@ -85,4 +97,37 @@ export function summaryDays(booking: BookingSummary, locale: Locale) {
   return booking.sessions
     .map((session) => sessionDayLabel(booking.course, { locale, session }))
     .join(", ");
+}
+
+const emailStatusLabels = {
+  accepted: m.admin_sent_email_status_accepted,
+  bounced: m.admin_sent_email_status_bounced,
+  complained: m.admin_sent_email_status_complained,
+  delivered: m.admin_sent_email_status_delivered,
+  delivery_delayed: m.admin_sent_email_status_delivery_delayed,
+  failed: m.admin_sent_email_status_failed,
+  logged: m.admin_sent_email_status_logged,
+  rejected: m.admin_sent_email_status_rejected,
+  sent: m.admin_sent_email_status_sent,
+  suppressed: m.admin_sent_email_status_suppressed,
+} as const satisfies Record<EmailDeliveryStatus, () => string>;
+
+/** "levererad", "studsade", …: where an email stands. */
+export function emailStatusLabel(status: EmailDeliveryStatus) {
+  return emailStatusLabels[status]();
+}
+
+/** "Bekräftelse", "Kvitto", "Notis till sofie@…": which email it was. */
+export function sentEmailLabel(email: { kind: BookingEmailKind; to: string }) {
+  switch (email.kind) {
+    case "confirmation": {
+      return m.admin_sent_email_confirmation();
+    }
+    case "notification": {
+      return m.admin_sent_email_notification({ to: email.to });
+    }
+    case "receipt": {
+      return m.admin_sent_email_receipt();
+    }
+  }
 }

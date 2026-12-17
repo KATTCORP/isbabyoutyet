@@ -14,6 +14,12 @@ export const convexEnvSchema = z.object({
     .string()
     .refine((value) => personalDataKeyProblem(value) === null, "must be 32 bytes as base64"),
   RESEND_API_KEY: z.string().min(1),
+  /**
+   * The signing secret (`whsec_…`) of the Resend webhook that points at this
+   * deployment (`convex/resendWebhook.ts`). Without it the endpoint answers
+   * `503` and delivery statuses stay at what the send answered.
+   */
+  RESEND_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
   SITE_URL: z.url("SITE_URL must be a valid URL"),
   VERCEL_ENV: z.enum(["production", "preview"]).optional(),
 });
