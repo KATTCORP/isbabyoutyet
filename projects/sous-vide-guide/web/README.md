@@ -75,9 +75,17 @@ project. [`vercel.json`](vercel.json) sets the framework, install command,
 and build command. In the dashboard, set Root Directory to
 `projects/sous-vide-guide/web`, turn on "include source files outside Root
 Directory", and leave the output directory empty. The app runs without env
-vars. To report errors, set `VITE_SENTRY_DSN` (project
+vars. To report to Sentry, set `VITE_SENTRY_DSN` (project
 `personal-sous-vide-guide`) and `SENTRY_AUTH_TOKEN` so production builds upload
 source maps. See [`packages/sentry`](../../../packages/sentry/README.md).
+With the DSN set, Sentry gets:
+
+| From                                   | What                                                                                                                                                                             | How                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| The browser                            | Errors, the router's caught errors, traces (not its `console`)                                                                                                                   | `src/instrument.client.ts`                                           |
+| The Vercel function (server rendering) | Errors, traces, and every `console` line as [Sentry Logs](https://trpclabs.sentry.io/explore/logs/), with email addresses and other personal data cut out (`redactPersonalData`) | `src/instrument.server.ts`, `wrapFetchWithSentry` in `src/server.ts` |
+
+There is no backend.
 
 The page is server-rendered, but the HTML is cached on Vercel's CDN for a day
 and served stale while it revalidates (cache keys are per deployment, so a
