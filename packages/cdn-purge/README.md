@@ -33,8 +33,8 @@ context**, so pass `deleteByTag: null` when there is none (Strong by Sofie's
 route checks `globalThis[Symbol.for("@vercel/request-context")]`): the
 backend then sees `503` instead of a purge that didn't happen.
 
-What a backend does around it (which tags, when, retries) is its own.
-Strong by Sofie's durable, coalesced queue is
-[`projects/strongbysofie/backend/convex/cdnPurge.ts`](../../projects/strongbysofie/backend/convex/cdnPurge.ts);
-Is Baby Out Yet? has an older copy of the same idea
-(`backend/convex/cacheInvalidation.ts`) that could move onto this package.
+What a backend does around it (which tags, when, retries) is its own:
+Strong by Sofie's coalesced queue is
+[`projects/strongbysofie/backend/convex/cdnPurge.ts`](../../projects/strongbysofie/backend/convex/cdnPurge.ts),
+Is Baby Out Yet?'s per-tag jobs
+[`projects/isbabyoutyet/backend/convex/cacheInvalidation.ts`](../../projects/isbabyoutyet/backend/convex/cacheInvalidation.ts).

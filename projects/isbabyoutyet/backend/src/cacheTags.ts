@@ -7,9 +7,8 @@ export function babyCacheTag(babyId: string) {
   return `baby:${babyId}`;
 }
 
-/** Bearer token for the web app's `/api/cache/purge`, known to both sides. */
-export async function deriveCachePurgeToken(secret: string) {
-  const bytes = new TextEncoder().encode(`isbabyoutyet:cache-purge:v1:${secret}`);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+/**
+ * Names this app in the token `/api/cache/purge` checks
+ * (`@workspace/cdn-purge`), so it is never another app's.
+ */
+export const CDN_PURGE_APP = "isbabyoutyet";
