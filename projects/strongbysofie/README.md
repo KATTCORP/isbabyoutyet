@@ -131,7 +131,7 @@ folders are in Git LFS.
 [`web/src/lib/photos.ts`](web/src/lib/photos.ts) is the catalogue: one entry
 per photo with its size, alt text in both languages, and a note on where in
 the frame the people are, which matters because nearly all of them are tall
-phone photos. Designs pick photos by key. A new photo needs a web copy in
+phone photos. Pages pick photos by key. A new photo needs a web copy in
 `web/public/photos/`, an entry there, and `photo_alt_*` in both message
 files.
 

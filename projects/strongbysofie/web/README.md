@@ -12,7 +12,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 ## Layout
 
 - The home page, `/` ([`src/routes/index.tsx`](src/routes/index.tsx),
-  [`HomeView`](src/components/home/home-view.tsx)), in the Noir design. It
+  [`HomeView`](src/components/home/home-view.tsx)). It
   loads the public courses. With a course that is `open` or `full` it lists
   the bookable ones in its first screen (each row a jump to the course's
   card), shows every open or full course once with the places left on each
@@ -33,7 +33,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   Where CSS can tie an animation to scrolling (Chrome and Edge 115+,
   Safari 26+) and motion is welcome, the header stays at the top and a
   drawn copy of the big logo, laid exactly over it, shrinks into the bar as
-  you scroll (`noir.css`, "The logo that shrinks into the bar"); Firefox,
+  you scroll (`src/styles/app.css`, "The logo that shrinks into the bar"); Firefox,
   older browsers and reduced motion get the plain version.
   "Så tränar vi" shows mammaträning and tjejpasset side by side (stacked on
   a phone), each in Sofie's words, linking to its first bookable course
@@ -51,10 +51,19 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   `robots.txt` opens only the home page, the sitemap and the files the page
   is drawn with, and names no other page; every other page also says
   `noindex` itself.
-- **Theme:** Noir is the whole site's look. Its colours and fonts are the
-  shared tokens in [`src/styles/app.css`](src/styles/app.css), so sign-in,
-  admin and "page not found" match the home page; the fonts (Jost, Barlow
-  Condensed, Mr Dafoe) are self-hosted `@fontsource` packages.
+- **Theme:** one look for the whole site, in
+  [`src/styles/app.css`](src/styles/app.css): the palette is registered as
+  Tailwind colours (`bg-blush`, `text-ink`, `bg-paper`, …) and mapped onto
+  the shadcn tokens (`--background`, `--primary`, `--muted-foreground`,
+  `--border`, …), so sign-in, admin and "page not found" match the home
+  page. Pages style themselves with Tailwind utilities and those tokens; a
+  light page is `surface-cream`, `surface-paper` or `surface-blush`, which
+  re-inks the same tokens for black type. Shared class strings (buttons,
+  headings, small capitals) are in
+  [`src/components/site-ui.tsx`](src/components/site-ui.tsx). Plain CSS
+  is kept for what utilities can't say well: the first screen's shades and
+  the scroll-driven logo. The fonts (Jost, Barlow Condensed, Mr Dafoe) are
+  self-hosted `@fontsource` packages.
 - Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.
@@ -331,7 +340,7 @@ function Page() {
   nothing once cancelled. The browser opens and closes it (outside click,
   Escape, focus moves into it with Tab) with no state of ours, and draws it
   in the top layer, so opening it moves nothing and no `overflow` clips it.
-  `noir.css` places it with CSS anchor positioning (each button is its own
+  It is placed with CSS anchor positioning (each button is its own
   popover's `anchor-name`): under the button, centred on it but kept on
   screen, flipped above when there is no room below. Browsers without
   anchor positioning show it at the bottom of the screen, centred.
