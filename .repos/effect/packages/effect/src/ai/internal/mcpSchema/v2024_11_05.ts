@@ -3,8 +3,6 @@
  *
  * Transport topology is intentionally not represented here. This module owns
  * the dated JSON-RPC method payloads and results only.
- *
- * @internal
  */
 import * as Option from "../../../Option.ts"
 import * as Rpc from "../../../rpc/Rpc.ts"
@@ -29,7 +27,14 @@ export const optional = <S extends Schema.Constraint>(
       encode: SchemaGetter.transformOptional(Option.flatMap(Option.fromUndefinedOr))
     })
   )
-const JsonObject = Schema.JsonObject
+
+/**
+ * Object checked one level deep. Payloads come from `JSON.parse` or are serialized
+ * through `Schema.toCodecJson`, so deep JSON validation would be redundant.
+ *
+ * @internal
+ */
+export const UnknownObject = Schema.Record(Schema.String, Schema.Unknown)
 
 /**
  * @internal
@@ -65,7 +70,7 @@ export const RequestMeta = Schema.Struct({
     Schema.Struct({
       progressToken: optional(ProgressToken)
     }),
-    [Schema.JsonObject]
+    [UnknownObject]
   ))
 })
 
@@ -73,14 +78,14 @@ export const RequestMeta = Schema.Struct({
  * @internal
  */
 export const NotificationMeta = Schema.Struct({
-  _meta: optional(JsonObject)
+  _meta: optional(UnknownObject)
 })
 
 /**
  * @internal
  */
 export const ResultMeta = Schema.Struct({
-  _meta: optional(JsonObject)
+  _meta: optional(UnknownObject)
 })
 
 /**
@@ -111,21 +116,21 @@ export const Implementation = Schema.Struct({
  * @internal
  */
 export const ClientCapabilities = Schema.Struct({
-  extensions: optional(Schema.Record(Schema.TemplateLiteral([Schema.String, "/", Schema.String]), Schema.Json)),
-  experimental: optional(Schema.Record(Schema.String, JsonObject)),
+  extensions: optional(Schema.Record(Schema.TemplateLiteral([Schema.String, "/", Schema.String]), Schema.Unknown)),
+  experimental: optional(Schema.Record(Schema.String, UnknownObject)),
   roots: optional(Schema.Struct({
     listChanged: optional(Schema.Boolean)
   })),
-  sampling: optional(JsonObject)
+  sampling: optional(UnknownObject)
 })
 
 /**
  * @internal
  */
 export const ServerCapabilities = Schema.Struct({
-  extensions: optional(Schema.Record(Schema.TemplateLiteral([Schema.String, "/", Schema.String]), Schema.Json)),
-  experimental: optional(Schema.Record(Schema.String, JsonObject)),
-  logging: optional(JsonObject),
+  extensions: optional(Schema.Record(Schema.TemplateLiteral([Schema.String, "/", Schema.String]), Schema.Unknown)),
+  experimental: optional(Schema.Record(Schema.String, UnknownObject)),
+  logging: optional(UnknownObject),
   prompts: optional(Schema.Struct({
     listChanged: optional(Schema.Boolean)
   })),
@@ -284,8 +289,9 @@ export const PromptMessage = Schema.Struct({
  */
 export const ToolInputSchema = Schema.Struct({
   type: Schema.Literal("object"),
-  properties: optional(Schema.Record(Schema.String, JsonObject)),
-  required: optional(Schema.Array(Schema.String))
+  properties: optional(Schema.Record(Schema.String, UnknownObject)),
+  required: optional(Schema.Array(Schema.String)),
+  $defs: optional(UnknownObject)
 })
 
 /**
@@ -403,7 +409,8 @@ export const GetPromptResult = Schema.Struct({
  */
 export const ListToolsResult = Schema.Struct({
   ...PaginatedResult.fields,
-  tools: Schema.Array(Tool)
+  // Already JSON-encoded by the protocol adapter.
+  tools: Schema.Any
 })
 
 /**
@@ -582,7 +589,7 @@ export class CallTool extends Rpc.make("tools/call", {
   payload: {
     ...RequestMeta.fields,
     name: Schema.String,
-    arguments: optional(JsonObject)
+    arguments: optional(UnknownObject)
   }
 }) {}
 
@@ -610,7 +617,7 @@ export class CreateMessage extends Rpc.make("sampling/createMessage", {
     temperature: optional(Schema.Finite),
     maxTokens: Schema.Finite,
     stopSequences: optional(Schema.Array(Schema.String)),
-    metadata: optional(JsonObject)
+    metadata: optional(UnknownObject)
   }
 }) {}
 

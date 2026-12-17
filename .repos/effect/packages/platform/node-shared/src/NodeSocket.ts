@@ -4,8 +4,9 @@
  * This module opens `node:net` or `node:tls` connections, or wraps existing
  * Node `Duplex` streams, and presents them as `Socket.Socket` values, socket
  * channels, or layers. It also exposes the `NetSocket` service tag for the
- * underlying Node socket and re-exports the `ws` package namespace.
+ * underlying Node socket.
  *
+ * @stability unstable
  * @since 4.0.0
  */
 import * as Arr from "effect/Array"
@@ -28,16 +29,10 @@ import * as Tls from "node:tls"
 const isDeno = "Deno" in globalThis
 
 /**
- * @stability unstable
- * @category re-exports
- * @since 4.0.0
- */
-export * as NodeWS from "ws"
-
-/**
  * Service tag for the underlying Node `net.Socket` associated with the current
  * socket connection.
  *
+ * @stability unstable
  * @category services
  * @since 4.0.0
  */
@@ -46,15 +41,15 @@ export class NetSocket extends Context.Service<NetSocket, Net.Socket>()(
 ) {}
 
 const readAvailable = (
-  conn: Duplex
+  conn: Duplex,
+  chunkSize: number
 ): Arr.NonEmptyReadonlyArray<Uint8Array | string> | undefined => {
   const first = conn.read() as Uint8Array | string | null
   if (first === null) return undefined
-  const second = conn.read() as Uint8Array | string | null
-  if (second === null) return [first]
-  const out: [Uint8Array | string, ...Array<Uint8Array | string>] = [first, second]
+  const out: [Uint8Array | string, ...Array<Uint8Array | string>] = [first]
   let chunk: Uint8Array | string | null
-  while ((chunk = conn.read() as Uint8Array | string | null) !== null) {
+  // read() may synchronously refill the buffer; leave further reads to the next pull.
+  while (out.length < chunkSize && (chunk = conn.read() as Uint8Array | string | null) !== null) {
     out.push(chunk)
   }
   return out
@@ -85,12 +80,18 @@ const closeSocket = (conn: Net.Socket, isOpen: boolean) => {
  * Supports `openTimeout` and closes or destroys the underlying socket when the
  * reader scope is finalized.
  *
+ * @stability unstable
  * @category constructors
  * @since 4.0.0
  */
 export const makeNet = (
   options: Net.NetConnectOpts & {
     readonly openTimeout?: Duration.Input | undefined
+    /**
+     * Maximum chunks per pull. Defaults to 4096 unless a positive safe integer or Infinity is supplied.
+     * Use Infinity for unbounded batching.
+     */
+    readonly chunkSize?: number | undefined
   }
 ): Effect.Effect<Socket.Socket> =>
   fromDuplex(
@@ -130,9 +131,9 @@ export const makeNet = (
  *
  * **Details**
  *
- * Reader acquisition opens the duplex and keeps it paused: each pull drains
- * Node's internal buffer with `stream.read()`. On Node 26+ that yields each
- * buffered chunk as a separate batch element with no copy. Earlier Node
+ * Reader acquisition opens the duplex and keeps it paused: each pull reads at
+ * most `chunkSize` chunks (default 4096) with `stream.read()`. On Node 26+ that
+ * yields each buffered chunk as a separate batch element with no copy. Earlier Node
  * concatenates the buffer into one chunk. The stream is never resumed, so once
  * Node's buffer reaches its `highWaterMark` the kernel receive window closes
  * and the peer blocks: backpressure is end-to-end with no buffering above
@@ -142,6 +143,7 @@ export const makeNet = (
  * the internal buffer is full. `writeAll` corks the stream around the batch.
  * Releasing the writer scope half-closes the stream (`end()`).
  *
+ * @stability unstable
  * @category constructors
  * @since 4.0.0
  */
@@ -149,17 +151,37 @@ export const fromDuplex = <RO>(
   open: Effect.Effect<Duplex, Socket.SocketError, RO>,
   options?: {
     readonly openTimeout?: Duration.Input | undefined
+    /**
+     * Maximum chunks per pull. Defaults to 4096 unless a positive safe integer or Infinity is supplied.
+     * Use Infinity for unbounded batching.
+     */
+    readonly chunkSize?: number | undefined
     readonly tlsServer?: boolean | undefined
+    /** Set to true for a single connection that cannot be reacquired. Defaults to false. */
+    readonly disableReconnects?: boolean | undefined
   }
 ): Effect.Effect<Socket.Socket, never, Exclude<RO, Scope.Scope>> =>
   Effect.withFiber<Socket.Socket, never, Exclude<RO, Scope.Scope>>((fiber) => {
     let currentSocket: Duplex | undefined
+    let terminalError: Socket.SocketError | undefined
     const latch = Latch.makeUnsafe(false)
+    const disableReconnects = options?.disableReconnects === true
+    const terminate = disableReconnects
+      ? (error: Socket.SocketError) => {
+        terminalError ??= error
+        latch.openUnsafe()
+      }
+      : () => latch.closeUnsafe()
     const openServices = fiber.context as Context.Context<RO>
     const isServer = options?.tlsServer === true
+    const requestedChunkSize = options?.chunkSize ?? 4096
+    const chunkSize = requestedChunkSize === Infinity ||
+        (Number.isSafeInteger(requestedChunkSize) && requestedChunkSize > 0)
+      ? requestedChunkSize
+      : 4096
     const secureEvent = isServer ? "secure" : "secureConnect"
 
-    const reader: Socket.Socket["reader"] = Effect.gen(function*() {
+    const connect: Socket.Socket["reader"] = Effect.gen(function*() {
       const scope = yield* Effect.scope
       let conn = yield* Scope.provide(open, scope).pipe(
         options?.openTimeout !== undefined ?
@@ -198,7 +220,7 @@ export const fromDuplex = <RO>(
           // The replacement must wait for this read to preserve byte order.
           reading = true
           try {
-            chunk = readAvailable(conn)
+            chunk = readAvailable(conn, chunkSize)
           } finally {
             reading = false
           }
@@ -277,12 +299,13 @@ export const fromDuplex = <RO>(
             })
           )
           detachReadListeners(conn)
-          latch.closeUnsafe()
           currentSocket = undefined
           upgradeAvailable = false
+          terminate(error!)
         })
       )
 
+      if (terminalError !== undefined) return yield* Effect.fail(terminalError)
       currentSocket = conn
       latch.openUnsafe()
 
@@ -323,6 +346,7 @@ export const fromDuplex = <RO>(
             )
           }
           return Effect.callback<void, Socket.SocketError>((resume) => {
+            if (terminalError !== undefined) return resume(Effect.fail(terminalError))
             const raw = conn
             detachReadListeners(raw)
 
@@ -351,7 +375,7 @@ export const fromDuplex = <RO>(
               }
               tls = isServer
                 ? new Tls.TLSSocket(raw as Net.Socket, { ...tlsOptions, isServer: true })
-                : Tls.connect({ ...tlsOptions, socket: raw as Net.Socket })
+                : Tls.connect({ ...tlsOptions, servername: upgradeOptions.servername, socket: raw as Net.Socket })
             } catch (cause) {
               attachReadListeners(raw)
               resume(Effect.fail(
@@ -409,6 +433,13 @@ export const fromDuplex = <RO>(
     }).pipe(
       Effect.updateContext((input: Context.Context<Scope.Scope>) => Context.merge(openServices, input))
     ) as Socket.Socket["reader"]
+    const reader: Socket.Socket["reader"] = disableReconnects
+      ? Effect.suspend(() =>
+        terminalError !== undefined
+          ? Effect.fail(terminalError)
+          : Effect.tapError(connect, (error) => Effect.sync(() => terminate(error)))
+      )
+      : connect
 
     const awaitDrain = (conn: Duplex) =>
       Effect.callback<void, Socket.SocketError>((resume) => {
@@ -447,6 +478,7 @@ export const fromDuplex = <RO>(
       chunk: Uint8Array | string | Socket.CloseEvent
     ): Effect.Effect<void, Socket.SocketError> =>
       Effect.suspend(() => {
+        if (terminalError !== undefined) return Effect.fail(terminalError)
         const conn = currentSocket
         if (conn === undefined) return latch.whenOpen(write(chunk))
         if (Socket.isCloseEvent(chunk)) {
@@ -468,6 +500,7 @@ export const fromDuplex = <RO>(
       chunks: Arr.NonEmptyReadonlyArray<Uint8Array | string>
     ): Effect.Effect<void, Socket.SocketError> =>
       Effect.suspend(() => {
+        if (terminalError !== undefined) return Effect.fail(terminalError)
         const conn = currentSocket
         if (conn === undefined) return latch.whenOpen(writeAll(chunks))
         let needsDrain = false
@@ -510,11 +543,12 @@ export const fromDuplex = <RO>(
  * Creates a `Channel` over a TCP socket, reading arrays of `Uint8Array`
  * chunks and writing arrays of bytes, strings, or socket close events.
  *
+ * @stability unstable
  * @category constructors
  * @since 4.0.0
  */
 export const makeNetChannel = <IE = never>(
-  options: Net.NetConnectOpts
+  options: Parameters<typeof makeNet>[0]
 ): Channel.Channel<
   Arr.NonEmptyReadonlyArray<Uint8Array>,
   Socket.SocketError | IE,
@@ -530,10 +564,11 @@ export const makeNetChannel = <IE = never>(
  * Provides a `Socket.Socket` by opening a TCP connection with the supplied
  * Node `net` connection options.
  *
+ * @stability unstable
  * @category layers
  * @since 4.0.0
  */
-export const layerNet: (options: Net.NetConnectOpts) => Layer.Layer<
+export const layerNet: (options: Parameters<typeof makeNet>[0]) => Layer.Layer<
   Socket.Socket,
   Socket.SocketError
 > = Function.flow(makeNet, Layer.effect(Socket.Socket))
@@ -554,12 +589,18 @@ export const layerNet: (options: Net.NetConnectOpts) => Layer.Layer<
  * certificate, fails with a `SocketOpenError`. Supports `openTimeout` and
  * destroys the underlying socket when the reader scope is finalized.
  *
+ * @stability unstable
  * @category constructors
  * @since 4.0.0
  */
 export const makeTls = (
   options: Tls.ConnectionOptions & {
     readonly openTimeout?: Duration.Input | undefined
+    /**
+     * Maximum chunks per pull. Defaults to 4096 unless a positive safe integer or Infinity is supplied.
+     * Use Infinity for unbounded batching.
+     */
+    readonly chunkSize?: number | undefined
   }
 ): Effect.Effect<Socket.Socket> =>
   fromDuplex(
@@ -598,11 +639,12 @@ export const makeTls = (
  * Creates a `Channel` over a TLS socket, reading arrays of `Uint8Array`
  * chunks and writing arrays of bytes, strings, or socket close events.
  *
+ * @stability unstable
  * @category constructors
  * @since 4.0.0
  */
 export const makeTlsChannel = <IE = never>(
-  options: Tls.ConnectionOptions
+  options: Parameters<typeof makeTls>[0]
 ): Channel.Channel<
   Arr.NonEmptyReadonlyArray<Uint8Array>,
   Socket.SocketError | IE,
@@ -618,10 +660,11 @@ export const makeTlsChannel = <IE = never>(
  * Provides a `Socket.Socket` by opening a TLS connection with the supplied
  * Node `tls` connection options.
  *
+ * @stability unstable
  * @category layers
  * @since 4.0.0
  */
-export const layerTls: (options: Tls.ConnectionOptions) => Layer.Layer<
+export const layerTls: (options: Parameters<typeof makeTls>[0]) => Layer.Layer<
   Socket.Socket,
   Socket.SocketError
 > = Function.flow(makeTls, Layer.effect(Socket.Socket))

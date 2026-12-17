@@ -7,6 +7,7 @@
  * @internal
  */
 import type * as Completions from "../../Completions.ts"
+import { aliasForm, negatedName, primaryFlagForm, takesSeparateValue } from "./descriptor.ts"
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -49,35 +50,38 @@ const subcommandCondition = (
  */
 const flagContainsOptCondition = (flag: Completions.FlagDescriptor): string => {
   const optArgs: Array<string> = []
+  if (flag.short === true) {
+    optArgs.push(`-s ${flag.name}`)
+  }
   for (const alias of flag.aliases) {
     if (alias.length === 1) {
       optArgs.push(`-s ${alias}`)
     }
   }
   // Long names (fish __fish_contains_opt uses bare words for long opts)
-  optArgs.push(flag.name)
+  if (flag.short !== true) {
+    optArgs.push(flag.name)
+  }
   for (const alias of flag.aliases) {
     if (alias.length > 1) {
       optArgs.push(alias)
     }
   }
-  if (flag.type._tag === "Boolean") {
-    optArgs.push(`no-${flag.name}`)
+  const negation = negatedName(flag)
+  if (negation !== undefined) {
+    optArgs.push(negation)
   }
   return `not __fish_contains_opt ${optArgs.join(" ")}`
 }
 
 /** Hide used value flags without suppressing their value completions. */
 const valueFlagDedupCondition = (flag: Completions.FlagDescriptor): string => {
-  const forms = [`--${flag.name}`]
-  for (const alias of flag.aliases) {
-    forms.push(alias.length === 1 ? `-${alias}` : `--${alias}`)
-  }
+  const forms = [primaryFlagForm(flag), ...flag.aliases.map(aliasForm)]
   return `begin; ${flagContainsOptCondition(flag)}; or contains -- (commandline -poc)[-1] ${forms.join(" ")}; end`
 }
 
 const flagCompletionArgs = (flag: Completions.FlagDescriptor): Array<string> => {
-  const args: Array<string> = [`-l ${flag.name}`]
+  const args: Array<string> = [flag.short === true ? `-s ${flag.name}` : `-l ${flag.name}`]
   for (const alias of flag.aliases) {
     if (alias.length === 1) {
       args.push(`-s ${alias}`)
@@ -88,7 +92,7 @@ const flagCompletionArgs = (flag: Completions.FlagDescriptor): Array<string> => 
   if (flag.description) {
     args.push(`-d '${escapeFishString(flag.description)}'`)
   }
-  const valueArgs = flagValueArgs(flag.type)
+  const valueArgs = takesSeparateValue(flag) ? flagValueArgs(flag.type) : undefined
   if (valueArgs) {
     args.push(valueArgs)
   }
@@ -159,9 +163,12 @@ const generateCompletions = (
 
   // Flag completions
   for (const flag of descriptor.flags) {
-    const isBoolean = flag.type._tag === "Boolean"
-    const dedup = isBoolean ? flagContainsOptCondition(flag) : valueFlagDedupCondition(flag)
-    const flagCondition = condition ? `${condition}; and ${dedup}` : dedup
+    const dedup = flag.repeatable === true
+      ? ""
+      : takesSeparateValue(flag)
+      ? valueFlagDedupCondition(flag)
+      : flagContainsOptCondition(flag)
+    const flagCondition = [condition, dedup].filter((part) => part !== "").join("; and ")
     const flagCondArg = flagCondition ? `-n '${flagCondition}'` : ``
 
     const parts = [`complete -c ${executableName}`]
@@ -170,10 +177,11 @@ const generateCompletions = (
     lines.push(parts.join(" "))
 
     // Boolean negation
-    if (isBoolean) {
+    const negation = negatedName(flag)
+    if (negation !== undefined) {
       const negParts = [`complete -c ${executableName}`]
       if (flagCondArg) negParts.push(flagCondArg)
-      negParts.push(`-l no-${flag.name}`)
+      negParts.push(`-l ${negation}`)
       if (flag.description) {
         negParts.push(`-d '${escapeFishString(`Disable ${flag.name}`)}'`)
       }
@@ -191,21 +199,23 @@ const generateCompletions = (
     const bareBase = condition ? `${condition}; and ${notDash}` : notDash
 
     for (const flag of descriptor.flags) {
-      const bareCondition = `${bareBase}; and ${flagContainsOptCondition(flag)}`
-      const isBoolean = flag.type._tag === "Boolean"
+      const bareCondition = flag.repeatable === true
+        ? bareBase
+        : `${bareBase}; and ${flagContainsOptCondition(flag)}`
+      const negation = negatedName(flag)
 
       const parts = [`complete -c ${executableName}`]
       parts.push(`-n '${bareCondition}'`)
-      parts.push(`-f -a '--${flag.name}'`)
+      parts.push(`-f -a '${primaryFlagForm(flag)}'`)
       if (flag.description) {
         parts.push(`-d '${escapeFishString(flag.description)}'`)
       }
       lines.push(parts.join(" "))
 
-      if (isBoolean) {
+      if (negation !== undefined) {
         const negParts = [`complete -c ${executableName}`]
         negParts.push(`-n '${bareCondition}'`)
-        negParts.push(`-f -a '--no-${flag.name}'`)
+        negParts.push(`-f -a '--${negation}'`)
         if (flag.description) {
           negParts.push(`-d '${escapeFishString(`Disable ${flag.name}`)}'`)
         }

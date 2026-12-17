@@ -8,14 +8,20 @@
  * work that should only run immediately, and resizing support for an existing
  * semaphore.
  *
+ * @stability stable
  * @since 4.0.0
  */
 import type * as Effect from "./Effect.ts"
+import type * as Exit from "./Exit.ts"
 import type { Fiber } from "./Fiber.ts"
-import { dual } from "./Function.ts"
+import { dual, identity } from "./Function.ts"
 import * as core from "./internal/core.ts"
 import * as internal from "./internal/effect.ts"
+import { TracerTimingEnabled } from "./internal/references.ts"
 import type * as Option from "./Option.ts"
+import { hasProperty } from "./Predicate.ts"
+import type * as Scope from "./Scope.ts"
+import type * as Tracer from "./Tracer.ts"
 
 /**
  * A counting semaphore that coordinates concurrent access with permits.
@@ -51,6 +57,7 @@ import type * as Option from "./Option.ts"
  * @see {@link make} for creating a semaphore inside Effect code
  * @see {@link makeUnsafe} for creating a semaphore synchronously
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -133,6 +140,24 @@ export interface Semaphore {
   take(this: Semaphore, permits: number): Effect.Effect<number>
 
   /**
+   * Acquires the specified number of permits for the lifetime of the current
+   * scope, suspending the task if they are not yet available.
+   *
+   * **When to use**
+   *
+   * Use to hold permits until a scope closes, such as while a scoped resource
+   * is leased.
+   *
+   * **Details**
+   *
+   * Waiting can be interrupted unless the caller is uninterruptible. The
+   * permits are taken and their release is added to the scope in one
+   * uninterruptible step, so acquired permits are always returned when the
+   * scope closes.
+   */
+  takeScoped(this: Semaphore, permits: number): Effect.Effect<void, never, Scope.Scope>
+
+  /**
    * Acquires the specified number of permits only if they are immediately
    * available.
    *
@@ -206,31 +231,119 @@ export interface Semaphore {
  * await Effect.runPromise(program) // => [1, 2, 3, 4, 5]
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
 export const makeUnsafe = (permits: number): Semaphore => new SemaphoreImpl(permits)
 
-const waitForPermits = <A, E, R>(
+/**
+ * Checks whether a value is a `Semaphore`.
+ *
+ * **When to use**
+ *
+ * Use to validate unknown values at runtime boundaries before treating them as
+ * `Semaphore` values.
+ *
+ * @stability stable
+ * @category guards
+ * @since 4.1.2
+ */
+export const isSemaphore = (u: unknown): u is Semaphore => hasProperty(u, TypeId)
+
+interface Waiter {
+  readonly permits: number
+  resume: ((effect: Effect.Effect<void>) => void) | undefined
+}
+
+// The first queued request that fits in the free permits. Larger requests
+// ahead of it keep their place but are overtaken, as documented on `take`.
+const firstAvailableWaiter = (self: SemaphoreImpl): Waiter | undefined => {
+  if (self.free < self.waiterPermitsLowerBound) return undefined
+  for (const waiter of self.waiters) {
+    if (waiter.permits <= self.free) return waiter
+  }
+}
+
+const takePermits = <A, E, R>(
   self: SemaphoreImpl,
   n: number,
-  effect: Effect.Effect<A, E, R>
+  onAcquire: (fiber: Fiber<unknown, unknown>) => Effect.Effect<A, E, R>,
+  restore: <AX, EX, RX>(effect: Effect.Effect<AX, EX, RX>) => Effect.Effect<AX, EX, RX> = identity,
+  spanName?: string,
+  options?: Tracer.SpanOptionsNoTrace
 ): Effect.Effect<A, E, R> =>
-  internal.callback((resume) => {
-    if (self.free >= n) return resume(effect)
-    const observer = () => {
-      if (self.free < n) return
-      self.waiters.delete(observer)
-      resume(effect)
+  core.withFiber((fiber) => {
+    if (self.free >= n && firstAvailableWaiter(self) === undefined) {
+      self.taken += n
+      return onAcquire(fiber)
     }
-    self.waiters.add(observer)
-    return internal.sync(() => {
-      self.waiters.delete(observer)
+    // A wake does not reserve permits: the waiter keeps its queue entry until
+    // it acquires or is interrupted, and re-checks eligibility when it runs.
+    const span = spanName === undefined ? undefined : internal.makeSpanUnsafe(fiber, spanName, options)
+    const waiter: Waiter = { permits: n, resume: undefined }
+    const remove = (exit: Exit.Exit<unknown, unknown>) => {
+      if (self.waiters.delete(waiter)) {
+        if (self.waiters.size === 0) self.waiterPermitsLowerBound = Infinity
+        self.releaseUnsafe(fiber, 0)
+        if (span) {
+          internal.endSpanUnsafe(span, exit, fiber.getRef(internal.ClockRef), fiber.getRef(TracerTimingEnabled))
+        }
+      }
+      return undefined
+    }
+    self.waiters.add(waiter)
+    if (n < self.waiterPermitsLowerBound) self.waiterPermitsLowerBound = n
+    internal.onExitUnsafe(fiber, remove)
+    const wait = restore(internal.callbackNoSignal<void>((resume) => {
+      // The fiber may have yielded since the last check, missing a wake.
+      if (firstAvailableWaiter(self) === waiter) {
+        resume(internal.void)
+      } else {
+        waiter.resume = resume
+      }
+    }, self))
+    // Claim the permits, let `onAcquire` guard them, then end the wait span,
+    // all in one step so a scheduler yield cannot extend the span.
+    const claim: Effect.Effect<A, E, R> = core.withFiber(() => {
+      if (firstAvailableWaiter(self) !== waiter) return loop
+      self.taken += n
+      const acquired = onAcquire(fiber)
+      remove(internal.exitVoid)
+      return acquired
     })
+    const loop = internal.flatMap(wait, () => claim)
+    return loop
   })
 
+const TypeId = "~effect/Semaphore"
+
+const withPermitsImpl =
+  (self: SemaphoreImpl, n: number, spanName?: string, options?: Tracer.SpanOptionsNoTrace) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    internal.uninterruptibleMask((restore) =>
+      takePermits(
+        self,
+        n,
+        (fiber) => {
+          internal.onExitUnsafe(fiber, () => {
+            self.releaseUnsafe(fiber, n)
+            return undefined
+          })
+          return restore(effect)
+        },
+        restore,
+        spanName,
+        options
+      )
+    )
+
 class SemaphoreImpl implements Semaphore {
-  public waiters = new Set<() => void>()
+  readonly [TypeId] = TypeId
+  public waiters = new Set<Waiter>()
+  // A lower bound on the permits of queued requests. Removals leave it stale
+  // until the queue empties, which only costs extra scanning.
+  public waiterPermitsLowerBound = Infinity
   public taken = 0
   public permits: number
 
@@ -243,14 +356,16 @@ class SemaphoreImpl implements Semaphore {
   }
 
   take(n: number): Effect.Effect<number> {
-    const take: Effect.Effect<number> = internal.suspend(() => {
-      if (this.free < n) {
-        return waitForPermits(this, n, take)
-      }
-      this.taken += n
-      return internal.succeed(n)
-    })
-    return take
+    return takePermits(this, n, () => internal.succeed(n))
+  }
+
+  takeScoped(n: number): Effect.Effect<void, never, Scope.Scope> {
+    return internal.uninterruptibleMask((restore) =>
+      internal.flatMap(
+        internal.scope,
+        (scope) => takePermits(this, n, () => internal.scopeAddFinalizer(scope, this.release(n)), restore)
+      )
+    )
   }
 
   takeIfAvailable(n: number): Effect.Effect<boolean> {
@@ -265,9 +380,23 @@ class SemaphoreImpl implements Semaphore {
     this.taken -= n
     if (this.waiters.size > 0) {
       fiber.currentDispatcher.scheduleTask(() => {
-        for (const observer of this.waiters) {
-          if (this.free <= 0) break
-          observer()
+        // Wake every queued request that fits in the free permits. Waiters
+        // that were already woken still count against the budget, since they
+        // keep their place until they acquire. Resumed fibers run inline and
+        // can add or remove waiters, so select the batch before resuming any.
+        let remaining = this.free
+        const woken: Array<Waiter> = []
+        for (const waiter of this.waiters) {
+          if (remaining < this.waiterPermitsLowerBound) break
+          if (waiter.permits > remaining) continue
+          remaining -= waiter.permits
+          woken.push(waiter)
+        }
+        for (const waiter of woken) {
+          if (!this.waiters.has(waiter)) continue
+          const resume = waiter.resume
+          waiter.resume = undefined
+          resume?.(internal.void)
         }
       }, 0)
     }
@@ -292,25 +421,7 @@ class SemaphoreImpl implements Semaphore {
   }
 
   withPermits(n: number) {
-    return <A, E, R>(self: Effect.Effect<A, E, R>) =>
-      internal.uninterruptibleMask((restore) => {
-        const acquire: Effect.Effect<A, E, R> = internal.suspend(() => {
-          if (this.free < n) {
-            const wait = waitForPermits(this, n, internal.void)
-            return internal.flatMap(restore(wait), () => acquire)
-          }
-          this.taken += n
-          return internal.onExitPrimitive(
-            restore(self),
-            () => {
-              this.releaseUnsafe(internal.getCurrentFiber()!, n)
-              return undefined
-            },
-            true
-          )
-        })
-        return acquire
-      })
+    return withPermitsImpl(this, n)
   }
 
   readonly withPermit = this.withPermits(1)
@@ -359,6 +470,7 @@ class SemaphoreImpl implements Semaphore {
  * await Effect.runPromise(program) // => [1, 2, 3, 4]
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -381,6 +493,7 @@ export const make = (permits: number): Effect.Effect<Semaphore> => internal.sync
  * @see {@link make} for creating a semaphore with an initial permit count
  * @see {@link release} for returning permits without changing semaphore capacity
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -408,6 +521,7 @@ export const resize: {
  * @see {@link take} for manually acquiring permits
  * @see {@link release} for manually returning permits
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -418,6 +532,41 @@ export const withPermits: {
   const withPermits = self.withPermits(permits)
   return effect ? withPermits(effect) : withPermits
 }) as any
+
+/**
+ * Runs an effect with the given number of permits, tracing only the time spent
+ * waiting for them.
+ *
+ * **When to use**
+ *
+ * Use to distinguish time spent waiting for permits from time spent running the
+ * effect: `effect.pipe(Semaphore.withPermitsTraced(limit, 1, "waitForPermit"))`.
+ *
+ * **Details**
+ *
+ * A child span named `spanName` is created only if acquisition has to queue. It
+ * ends when the permits are acquired or the wait is interrupted, and never
+ * wraps the effect. Acquired permits are released when the effect exits.
+ *
+ * **Gotchas**
+ *
+ * Pass the semaphore returned by {@link make} or {@link makeUnsafe}, not a
+ * wrapper that forwards its public methods: tracing observes the semaphore's
+ * internal wait queue.
+ *
+ * @see {@link withPermits} for acquiring permits without tracing the wait
+ *
+ * @stability stable
+ * @category combinators
+ * @since 4.2.0
+ */
+export const withPermitsTraced = (
+  self: Semaphore,
+  permits: number,
+  spanName: string,
+  options?: Tracer.SpanOptionsNoTrace
+): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R> =>
+  withPermitsImpl(self as SemaphoreImpl, permits, spanName, options)
 
 /**
  * Runs an effect with a single permit and releases the permit when the effect
@@ -433,6 +582,7 @@ export const withPermits: {
  * @see {@link take} for manually acquiring permits
  * @see {@link release} for manually returning permits
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -462,6 +612,7 @@ export const withPermit: {
  *
  * @see {@link withPermits} for the variant that waits until permits are available
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -495,6 +646,7 @@ export const withPermitsIfAvailable: {
  * @see {@link takeIfAvailable} for manually acquiring permits without waiting
  * @see {@link release} for returning manually acquired permits
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -502,6 +654,47 @@ export const take: {
   (permits: number): (self: Semaphore) => Effect.Effect<number>
   (self: Semaphore, permits: number): Effect.Effect<number>
 } = dual(2, (self: Semaphore, permits: number) => self.take(permits))
+
+/**
+ * Acquires the specified number of permits until the current scope closes.
+ *
+ * **When to use**
+ *
+ * Use when permits should be held for the lifetime of a scope, such as while a
+ * scoped resource is leased.
+ *
+ * **Details**
+ *
+ * The effect waits until enough permits are available. The wait can be
+ * interrupted unless the caller is uninterruptible. The permits are taken and
+ * their release is added to the scope in one uninterruptible step, so acquired
+ * permits are always returned when the scope closes.
+ *
+ * **Example** (Holding a permit for a scope)
+ *
+ * ```ts import.meta.vitest
+ * import { Effect, Semaphore } from "effect"
+ *
+ * const program = Effect.gen(function*() {
+ *   const semaphore = yield* Semaphore.make(1)
+ *   yield* Effect.scoped(Semaphore.takeScoped(semaphore, 1))
+ *   return yield* Semaphore.takeIfAvailable(semaphore, 1)
+ * })
+ *
+ * Effect.runSync(program) // => true
+ * ```
+ *
+ * @see {@link take} for acquiring permits that are released manually
+ * @see {@link withPermits} for holding permits while one effect runs
+ *
+ * @stability stable
+ * @category combinators
+ * @since 4.0.7
+ */
+export const takeScoped: {
+  (permits: number): (self: Semaphore) => Effect.Effect<void, never, Scope.Scope>
+  (self: Semaphore, permits: number): Effect.Effect<void, never, Scope.Scope>
+} = dual(2, (self: Semaphore, permits: number) => self.takeScoped(permits))
 
 /**
  * Acquires the specified number of permits only if they are immediately
@@ -522,6 +715,7 @@ export const take: {
  * @see {@link release} for returning manually acquired permits
  * @see {@link withPermitsIfAvailable} for automatic acquisition and release around an effect
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -555,6 +749,7 @@ export const takeIfAvailable: {
  * @see {@link releaseAll} for returning every currently taken permit
  * @see {@link withPermits} for automatic acquire and release around an effect
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */
@@ -582,6 +777,7 @@ export const release: {
  * @see {@link release} for releasing a known permit count
  * @see {@link withPermits} for automatic acquire and release around an effect
  *
+ * @stability stable
  * @category combinators
  * @since 4.0.0
  */

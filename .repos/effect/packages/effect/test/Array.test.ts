@@ -32,6 +32,8 @@ class HashCollision implements Equal.Equal {
 }
 
 describe("Array", () => {
+  const undefinedAsZero = Order.mapInput(Num.Order, (n: number | undefined) => n ?? 0)
+
   it("isCanonicalArrayIndex", () => {
     assert.isTrue(Arr.isCanonicalArrayIndex("0"))
     assert.isTrue(Arr.isCanonicalArrayIndex("4294967294"))
@@ -536,6 +538,8 @@ describe("Array", () => {
 
       deepStrictEqual(Arr.sort(Num.Order)(new Set<number>()), [])
       deepStrictEqual(Arr.sort(Num.Order)(new Set([1, 3, 2])), [1, 2, 3])
+
+      deepStrictEqual(Arr.sort([2, undefined, -1], undefinedAsZero), [-1, undefined, 2])
     })
 
     it("zip", () => {
@@ -1144,6 +1148,11 @@ describe("Array", () => {
     ]
 
     deepStrictEqual(Arr.sortBy()(xs), xs)
+    deepStrictEqual(Arr.sortBy()([2, undefined, 1]), [2, undefined, 1])
+    deepStrictEqual(
+      Arr.sortBy(undefinedAsZero)([2, undefined, -1]),
+      [-1, undefined, 2]
+    )
     deepStrictEqual(sortByNameByAge([]), [])
     deepStrictEqual(sortByNameByAge(xs), [
       { a: "a", b: 1, c: true },
@@ -1286,6 +1295,33 @@ describe("Array", () => {
       pipe(Arr.empty(), Arr.unionWith(Arr.empty(), Equivalence.strictEqual<number>())),
       Arr.empty()
     )
+  })
+
+  it("unionWith compares only self elements with that elements in argument order", () => {
+    const isEquivalent = (self: string, that: number) => self.trim() === that.toFixed()
+    deepStrictEqual(Arr.unionWith([" 2 ", " 1 "], [1, 3, 2, 4], isEquivalent), [" 2 ", " 1 ", 3, 4])
+  })
+
+  it("unionWith supports one-shot iterables", () => {
+    const isEquivalent = (self: string, that: number) => self.trim() === that.toFixed()
+    deepStrictEqual(
+      pipe([" 2 ", " 1 "][Symbol.iterator](), Arr.unionWith([1, 3, 2, 4][Symbol.iterator](), isEquivalent)),
+      [" 2 ", " 1 ", 3, 4]
+    )
+  })
+
+  it("unionWith does not call the equivalence when either input is empty", () => {
+    const isEquivalent = (_self: string, _that: number) => {
+      assert.fail("The equivalence must not be called for an empty input")
+    }
+    deepStrictEqual(Arr.unionWith([], [1, 2], isEquivalent), [1, 2])
+    deepStrictEqual(Arr.unionWith(["1", "2"], [], isEquivalent), ["1", "2"])
+    deepStrictEqual(Arr.unionWith([], [], isEquivalent), [])
+  })
+
+  it("unionWith treats holes in self as undefined", () => {
+    const self = globalThis.Array<undefined>(1)
+    deepStrictEqual(Arr.unionWith(self, [undefined], Equivalence.strictEqual<undefined>()), [undefined])
   })
 
   it("intersectionWith", () => {
@@ -1591,6 +1627,31 @@ describe("Array", () => {
     const reducer = Arr.makeReducerConcat<string>()
     deepStrictEqual(reducer.combine(["a"], ["b"]), ["a", "b"])
     deepStrictEqual(reducer.initialValue, [])
+  })
+
+  it("makeReducerConcat does not share mutable empty results between calls or reducers", () => {
+    const reducer = Arr.makeReducerConcat<number>()
+    const xs = reducer.combineAll([])
+    try {
+      xs.push(99)
+      deepStrictEqual(reducer.combineAll([]), [])
+      deepStrictEqual(reducer.combineAll([[1]]), [1])
+      deepStrictEqual(Arr.makeReducerConcat<string>().combineAll([["ok"]]), ["ok"])
+    } finally {
+      // Restore the mutated result so a failing regression does not affect other tests.
+      xs.length = 0
+    }
+  })
+
+  it("getReadonlyReducerConcat isolates identities and empty results", () => {
+    const reducer = Arr.getReadonlyReducerConcat<number>()
+    const first = reducer.combineAll([])
+    const second = reducer.combineAll([])
+    strictEqual(reducer.initialValue === Arr.getReadonlyReducerConcat<number>().initialValue, false)
+    strictEqual(reducer.initialValue === Arr.makeReducerConcat<number>().initialValue, false)
+    strictEqual(first === second, false)
+    strictEqual(first === reducer.initialValue, false)
+    strictEqual(second === reducer.initialValue, false)
   })
 
   it("allocate", () => {

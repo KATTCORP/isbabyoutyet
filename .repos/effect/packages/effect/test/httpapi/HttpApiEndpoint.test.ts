@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiSchema, OpenApi } from "effect/http-api"
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
 const Events = Schema.Struct({
   event: Schema.Literal("user.created"),
@@ -11,6 +11,19 @@ const StreamError = Schema.Struct({ reason: Schema.String })
 const sse = () => HttpApiSchema.StreamSse({ events: Events, error: StreamError })
 
 describe("HttpApiEndpoint", () => {
+  it("omits undefined optional HTTP properties", () => {
+    const endpoint = HttpApiEndpoint.get("get", "/", {
+      query: {
+        search: Schema.optional(Schema.String),
+        absent: Schema.optional(Schema.Undefined)
+      }
+    })
+    const schema = endpoint.query as typeof endpoint["~Query"]
+
+    assert.deepStrictEqual(Schema.encodeSync(schema)({ search: undefined, absent: undefined }), {})
+    assert.deepStrictEqual(Schema.encodeSync(schema)({ search: "value" }), { search: "value" })
+  })
+
   it("stores the supplied identifier", () => {
     const endpoint = HttpApiEndpoint.get("getUser", "/users/:id")
 
@@ -29,6 +42,121 @@ describe("HttpApiEndpoint", () => {
     const prefixed = GetUser.prefix("/v1")
     assert.strictEqual(prefixed.identifier, "getUser")
     assert.strictEqual(prefixed.path, "/v1/users/:id")
+  })
+})
+
+describe("HttpApiEndpoint path parameter validation", () => {
+  it("rejects undeclared segment-leading parameters on explicit closed params", () => {
+    assert.throws(
+      () =>
+        HttpApiEndpoint.get("getPost", "/users/:userId/posts/:postId", {
+          params: { userId: Schema.NumberFromString } as any
+        }),
+      /HttpApiEndpoint "getPost" \(GET \/users\/:userId\/posts\/:postId\): missing path parameter ":postId" in params schema/
+    )
+    assert.throws(
+      () => HttpApiEndpoint.get("getPost", "/users/:userId/posts/:postId", { params: {} as any }),
+      /missing path parameters ":userId", ":postId" in params schema/
+    )
+    assert.throws(
+      () =>
+        HttpApiEndpoint.get("getPost", "/users/:userId/posts/:postId", {
+          disableCodecs: true,
+          params: Schema.Struct({ userId: Schema.String }) as any
+        }),
+      /missing path parameter ":postId"/
+    )
+
+    for (
+      const [path, expected] of [
+        ["/:postId/", "\":postId\""],
+        ["/users/:id?", "\":id\""],
+        ["/upload/:0?", "\":0\""],
+        ["/users/:id(\\d+)", "\":id\""],
+        ["/previews/:id(^(?:\\d)+)preview", "\":id\""],
+        ["/operations/:id:wait", "\":id\""],
+        ["/items/:id-bar", "\":id\""],
+        ["/files/:id.json", "\":id\""]
+      ] as const
+    ) {
+      assert.throws(
+        () => HttpApiEndpoint.get("ep", path as any, { params: {} as any }),
+        new RegExp(`missing path parameter ${expected}`)
+      )
+    }
+
+    assert.throws(
+      () => HttpApiEndpoint.get("regexSlash", "/:id([^/:x.]+)/:postId", { params: { id: Schema.String } as any }),
+      /missing path parameter ":postId"/
+    )
+    assert.throws(
+      () => HttpApiEndpoint.get("literalParen", "/offers:resolve(/:id/detail)", { params: {} as any }),
+      /missing path parameter ":id"/
+    )
+    assert.throws(
+      () => HttpApiEndpoint.get("escapedParen", "/items/::literal(/:id", { params: {} as any }),
+      /missing path parameter ":id"/
+    )
+  })
+
+  it("validates against encoded wire keys in both codec modes", () => {
+    const EncodedParams = Schema.Struct({ userId: Schema.String }).pipe(
+      Schema.encodeKeys({ userId: "user_id" })
+    )
+
+    HttpApiEndpoint.get("ok", "/users/:user_id", { params: EncodedParams })
+    HttpApiEndpoint.get("okDisabled", "/users/:user_id", { disableCodecs: true, params: EncodedParams })
+    assert.throws(
+      () => HttpApiEndpoint.get("bad", "/users/:userId", { params: EncodedParams as any }),
+      /missing path parameter ":userId"/
+    )
+    assert.throws(
+      () =>
+        HttpApiEndpoint.get("badDisabled", "/users/:userId", {
+          disableCodecs: true,
+          params: EncodedParams as any
+        }),
+      /missing path parameter ":userId"/
+    )
+  })
+
+  it("validates prefixed paths across endpoint, group, and api prefixing", () => {
+    const post = HttpApiEndpoint.get("getPost", "/posts/:postId", {
+      params: { postId: Schema.String }
+    })
+
+    assert.throws(() => post.prefix("/users/:userId"), /missing path parameter ":userId"/)
+    assert.throws(
+      () => HttpApiGroup.make("posts").add(post).prefix("/users/:userId"),
+      /missing path parameter ":userId"/
+    )
+    assert.throws(
+      () => HttpApi.make("api").add(HttpApiGroup.make("posts").add(post)).prefix("/users/:userId"),
+      /missing path parameter ":userId"/
+    )
+
+    HttpApiEndpoint.get("getPost", "/posts/:postId", {
+      params: { userId: Schema.String, postId: Schema.String }
+    }).prefix("/users/:userId")
+  })
+
+  it("allows omitted params, regex slashes, literal suffixes, mid-segment placeholders, and open schemas", () => {
+    HttpApiEndpoint.get("raw", "/users/:id").prefix("/tenants/:tenantId")
+    HttpApiEndpoint.get("regexSlash", "/:id([^/:x.]+)", { params: { id: Schema.String } })
+    HttpApiEndpoint.post("resolve", "/offers:resolve", { params: {} })
+    HttpApiEndpoint.post("wait", "/operations/:id:wait", { params: { id: Schema.String } })
+    HttpApiEndpoint.get("ext", "/file.:ext", { params: {} })
+    HttpApiEndpoint.get("compound", "/:a-:b", { params: { a: Schema.String } })
+    HttpApiEndpoint.get("escaped", "/users/::literal", { params: {} })
+    HttpApiEndpoint.get("nonWord", "/x/:a$b", { params: {} })
+    HttpApiEndpoint.get("wildcard", "/*", { params: {} })
+    HttpApiEndpoint.get("record", "/users/:id", { params: Schema.Record(Schema.String, Schema.String) })
+    HttpApiEndpoint.get("patternedRecord", "/users/:id", {
+      params: Schema.Record(Schema.TemplateLiteral(["x", Schema.String]), Schema.String)
+    })
+    HttpApiEndpoint.get("union", "/users/:a", {
+      params: Schema.Union([Schema.Struct({ a: Schema.String }), Schema.Struct({ b: Schema.String })])
+    })
   })
 })
 
@@ -56,6 +184,42 @@ describe("HttpApiEndpoint payload schemas", () => {
       () => HttpApiEndpoint.post("create", "/", { payload: [JsonPayload, TextPayload] }),
       /Multiple payload encodings/
     )
+  })
+})
+
+describe("HttpApiEndpoint streaming payload schemas", () => {
+  it("rejects two streaming payloads", () => {
+    assert.throws(
+      () =>
+        HttpApiEndpoint.post("upload", "/upload", {
+          payload: [
+            HttpApiSchema.StreamNdjson({ schema: Schema.Number }),
+            HttpApiSchema.StreamUint8Array()
+          ]
+        }),
+      /Multiple streaming payloads/
+    )
+  })
+
+  it("rejects buffered payloads and successes on any listed stream content type", () => {
+    const stream = HttpApiSchema.StreamNdjson({
+      schema: Schema.Number,
+      contentType: ["application/x-ndjson", "application/json"]
+    })
+
+    assert.throws(
+      () => HttpApiEndpoint.post("upload", "/upload", { payload: [stream, Schema.Struct({ ok: Schema.Boolean })] }),
+      /Cannot combine buffered and streaming payloads for content-type: application\/json/
+    )
+    assert.throws(
+      () => HttpApiEndpoint.get("export", "/export", { success: [stream, Schema.Struct({ ok: Schema.Boolean })] }),
+      /Cannot combine buffered and streaming success responses for status 200 and content-type: application\/json/
+    )
+  })
+
+  it("rejects streaming payloads on no-body methods", () => {
+    const payload: any = HttpApiSchema.StreamUint8Array()
+    assert.throws(() => HttpApiEndpoint.get("upload", "/upload", { payload }), /GET/)
   })
 })
 
@@ -478,5 +642,93 @@ describe("HttpApiEndpoint WithHeaders schemas", () => {
         { "retry-after": "30" }
       )
     }
+  })
+
+  describe("Upgrade", () => {
+    const upgrade = HttpApiSchema.Upgrade({ protocol: "tcp" })
+
+    it.each([
+      { name: "a no-content response", success: HttpApiSchema.Empty(200) },
+      { name: "a buffered response", success: Schema.String }
+    ])("accepts an upgrade with $name", ({ success }) => {
+      const endpoint = HttpApiEndpoint.post("start", "/start", { success: [upgrade, success] })
+
+      assert.deepStrictEqual(Array.from(endpoint.success).map(HttpApiSchema.isUpgrade), [true, false])
+    })
+
+    it.each([
+      {
+        name: "with another upgrade",
+        make: () =>
+          HttpApiEndpoint.post("attach", "/attach", {
+            success: [upgrade, HttpApiSchema.Upgrade({ protocol: "h2c" })]
+          }),
+        message: "Cannot declare more than one upgrade"
+      },
+      {
+        name: "with a streaming success",
+        make: () => HttpApiEndpoint.post("attach", "/attach", { success: [upgrade, sse()] }),
+        message: "Cannot combine an upgrade with a streaming success response"
+      },
+      {
+        name: "with another success at status 101",
+        make: () =>
+          HttpApiEndpoint.post("attach", "/attach", {
+            success: [upgrade, Schema.String.pipe(HttpApiSchema.status(101))]
+          }),
+        message: "Cannot combine an upgrade with another success response for status: 101"
+      },
+      {
+        name: "wrapped in WithHeaders",
+        make: () =>
+          HttpApiEndpoint.post("attach", "/attach", {
+            success: HttpApiSchema.WithHeaders(upgrade, { "x-id": Schema.String })
+          }),
+        message: "WithHeaders cannot wrap an upgrade"
+      },
+      {
+        name: "wrapped by encodeToWithHeaders",
+        make: () =>
+          upgrade.pipe(
+            HttpApiSchema.encodeToWithHeaders(
+              { body: upgrade, headers: { "x-id": Schema.String } },
+              { decode: ({ body }) => body, encode: (body) => ({ body, headers: { "x-id": "id" } }) }
+            )
+          ),
+        message: "encodeToWithHeaders cannot wrap an upgrade"
+      },
+      {
+        name: "on HEAD",
+        make: () => HttpApiEndpoint.head("attach", "/attach", { success: upgrade }),
+        message: "HEAD endpoints cannot declare an upgrade"
+      },
+      {
+        name: "with a byte stream payload",
+        make: () =>
+          HttpApiEndpoint.post("attach", "/attach", { payload: HttpApiSchema.StreamUint8Array(), success: upgrade }),
+        message: "Upgrade endpoints cannot declare a streaming payload"
+      },
+      {
+        name: "with a multipart stream payload",
+        make: () =>
+          HttpApiEndpoint.post("attach", "/attach", {
+            payload: Schema.Struct({ file: Schema.String }).pipe(HttpApiSchema.asMultipartStream()),
+            success: upgrade
+          }),
+        message: "Upgrade endpoints cannot declare a streaming payload"
+      },
+      {
+        name: "as an error",
+        make: () => HttpApiEndpoint.post("attach", "/attach", { error: upgrade as any }),
+        message: "Upgrade schemas are not supported in error responses"
+      },
+      {
+        name: "to WebSocket",
+        make: () => HttpApiSchema.Upgrade({ protocol: "WebSocket" }),
+        message: "Upgrade does not support WebSocket"
+      }
+    ])("rejects an upgrade $name", ({ make, message }) => {
+      assert.throws(make, message)
+    })
   })
 })

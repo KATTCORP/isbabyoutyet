@@ -37,6 +37,7 @@ export const handleError = (
           break
 
         case "EACCES":
+        case "EPERM":
           tag = "PermissionDenied"
           break
 
@@ -52,6 +53,10 @@ export const handleError = (
 
         case "EBUSY":
           tag = "Busy"
+          break
+
+        case "ENOTEMPTY":
+          tag = "DirectoryNotEmpty"
           break
       }
   }

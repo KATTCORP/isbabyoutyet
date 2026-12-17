@@ -27,6 +27,7 @@ import * as Layer from "../Layer.ts"
 import * as Option from "../Option.ts"
 import * as Predicate from "../Predicate.ts"
 import * as Queue from "../Queue.ts"
+import * as RpcTracing from "../rpc/internal/tracing.ts"
 import * as Rpc from "../rpc/Rpc.ts"
 import * as RpcClient from "../rpc/RpcClient.ts"
 import * as RpcGroup from "../rpc/RpcGroup.ts"
@@ -35,6 +36,7 @@ import * as RpcServer from "../rpc/RpcServer.ts"
 import type * as Schedule from "../Schedule.ts"
 import { Scope } from "../Scope.ts"
 import * as Stream from "../Stream.ts"
+import * as Tracer from "../Tracer.ts"
 import type {
   AlreadyProcessingMessage,
   EntityNotAssignedToRunner,
@@ -147,7 +149,21 @@ export interface Entity<
       readonly maxIdleTime?: Duration.Input | undefined
       readonly concurrency?: number | "unbounded" | undefined
       readonly mailboxCapacity?: number | "unbounded" | undefined
+      readonly mailboxMetrics?: boolean | undefined
+      /**
+       * When `true`, a handler defect fails only its request instead of
+       * restarting the entity and replaying its in-flight requests.
+       */
       readonly disableFatalDefects?: boolean | undefined
+      /**
+       * Schedule for restarting an entity after a defect and for retrying failed
+       * handler construction.
+       *
+       * Backoff is tracked per entity and resets once a request completes.
+       * When the policy ends, the default (500 ms growing by 1.5x, capped at 10
+       * seconds) continues, so restarts never stop; use `disableFatalDefects` to
+       * avoid them.
+       */
       readonly defectRetryPolicy?: Schedule.Schedule<any, unknown> | undefined
       readonly spanAttributes?: Record<string, string> | undefined
     }
@@ -191,7 +207,21 @@ export interface Entity<
     options?: {
       readonly maxIdleTime?: Duration.Input | undefined
       readonly mailboxCapacity?: number | "unbounded" | undefined
+      readonly mailboxMetrics?: boolean | undefined
+      /**
+       * When `true`, a handler defect fails only its request instead of
+       * restarting the entity and replaying its in-flight requests.
+       */
       readonly disableFatalDefects?: boolean | undefined
+      /**
+       * Schedule for restarting an entity after a defect and for retrying failed
+       * handler construction.
+       *
+       * Backoff is tracked per entity and resets once a request completes.
+       * When the policy ends, the default (500 ms growing by 1.5x, capped at 10
+       * seconds) continues, so restarts never stop; use `disableFatalDefects` to
+       * avoid them.
+       */
       readonly defectRetryPolicy?: Schedule.Schedule<any, unknown> | undefined
       readonly spanAttributes?: Record<string, string> | undefined
     }
@@ -248,6 +278,8 @@ export type HandlersFrom<Rpc extends Rpc.Any> = {
  */
 export const isEntity = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId)
 
+const parentSpanOptions = { captureStackTrace: false } as const
+
 const Proto = {
   [TypeId]: TypeId,
   [Hash.symbol](this: Entity<string, any>): number {
@@ -287,7 +319,21 @@ const Proto = {
       readonly maxIdleTime?: Duration.Input | undefined
       readonly concurrency?: number | "unbounded" | undefined
       readonly mailboxCapacity?: number | "unbounded" | undefined
+      readonly mailboxMetrics?: boolean | undefined
+      /**
+       * When `true`, a handler defect fails only its request instead of
+       * restarting the entity and replaying its in-flight requests.
+       */
       readonly disableFatalDefects?: boolean | undefined
+      /**
+       * Schedule for restarting an entity after a defect and for retrying failed
+       * handler construction.
+       *
+       * Backoff is tracked per entity and resets once a request completes.
+       * When the policy ends, the default (500 ms growing by 1.5x, capped at 10
+       * seconds) continues, so restarts never stop; use `disableFatalDefects` to
+       * avoid them.
+       */
       readonly defectRetryPolicy?: Schedule.Schedule<any, unknown> | undefined
       readonly spanAttributes?: Record<string, string> | undefined
     }
@@ -335,7 +381,21 @@ const Proto = {
     options?: {
       readonly maxIdleTime?: Duration.Input | undefined
       readonly mailboxCapacity?: number | "unbounded" | undefined
+      readonly mailboxMetrics?: boolean | undefined
+      /**
+       * When `true`, a handler defect fails only its request instead of
+       * restarting the entity and replaying its in-flight requests.
+       */
       readonly disableFatalDefects?: boolean | undefined
+      /**
+       * Schedule for restarting an entity after a defect and for retrying failed
+       * handler construction.
+       *
+       * Backoff is tracked per entity and resets once a request completes.
+       * When the policy ends, the default (500 ms growing by 1.5x, capped at 10
+       * seconds) continues, so restarts never stop; use `disableFatalDefects` to
+       * avoid them.
+       */
       readonly defectRetryPolicy?: Schedule.Schedule<any, unknown> | undefined
       readonly spanAttributes?: Record<string, string> | undefined
     }
@@ -344,17 +404,20 @@ const Proto = {
       const behaviour = Effect.isEffect(build) ? yield* build : build
       const queue = yield* Queue.make<Envelope.Request<Rpcs>>()
 
-      // create the rpc handlers for the entity
+      const spans = new WeakMap<Envelope.Request<any>, Tracer.AnySpan>()
       const handler = (envelope: any) =>
-        Effect.callback<any, any>((resume) => {
-          Queue.offerUnsafe(queue, envelope)
-          resumes.set(envelope, resume)
+        Effect.withFiber((fiber) => {
+          const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
+          if (span !== undefined) {
+            spans.set(envelope, span)
+          }
+          return Effect.callback<any, any>((resume) => {
+            Queue.offerUnsafe(queue, envelope)
+            resumes.set(envelope, resume)
+          })
         })
       const streamHandler = (envelope: any) =>
-        Effect.callback<any, any>((resume) => {
-          Queue.offerUnsafe(queue, envelope)
-          resumes.set(envelope, resume)
-        }).pipe(
+        handler(envelope).pipe(
           Effect.map((streamOrQueue) =>
             Stream.isStream(streamOrQueue) ? streamOrQueue : Stream.fromQueue(streamOrQueue)
           ),
@@ -366,7 +429,6 @@ const Proto = {
         handlers[rpc._tag] = RpcSchema.isStreamSchema(rpc.successSchema) ? streamHandler : handler
       }
 
-      // make the Replier for the behaviour
       const resumes = new Map<Envelope.Request<any>, (exit: Exit.Exit<any, any>) => void>()
       const complete = (request: Envelope.Request<any>, exit: Exit.Exit<any, any>) =>
         Effect.sync(() => {
@@ -380,7 +442,11 @@ const Proto = {
         succeed: (request, value) => complete(request, Exit.succeed(value)),
         fail: (request, error) => complete(request, Exit.fail(error)),
         failCause: (request, cause) => complete(request, Exit.failCause(cause)),
-        complete
+        complete,
+        withParentSpan: (request) => {
+          const span = spans.get(request)
+          return span ? Effect.withParentSpan(span, parentSpanOptions) : identity
+        }
       }
 
       // fork the behaviour into the layer scope
@@ -427,7 +493,10 @@ export const fromRpcGroup = <const Type extends string, Rpcs extends Rpc.Any>(
 ): Entity<Type, Rpcs> => {
   const self = Object.create(Proto)
   self.type = EntityType.make(type)
-  self.protocol = protocol
+  self.protocol = protocol.annotate(RpcTracing.GroupTracing, {
+    namespace: type,
+    attributes: { "effect.cluster.entity.type": type }
+  })
   self.getShardGroup = Context.get(protocol.annotations, ShardGroup)
   return self
 }
@@ -535,6 +604,22 @@ export interface Replier<Rpcs extends Rpc.Any> {
     request: Envelope.Request<R>,
     exit: Exit.Exit<Replier.Success<R>, Rpc.Error<R>>
   ) => Effect.Effect<void>
+
+  /**
+   * Sets an effect's parent span to the request's captured parent span, usually
+   * its RPC server span.
+   *
+   * **Details**
+   *
+   * The queue adapter captures the handler fiber's `Tracer.ParentSpan`. If none
+   * is present, the effect keeps its own parent span.
+   *
+   * For unary requests, work run after replying may use a span that has ended.
+   * For streaming `Dequeue` replies, the span stays open until the stream ends.
+   */
+  readonly withParentSpan: <R extends Rpcs>(
+    request: Envelope.Request<R>
+  ) => <A, E, ER>(effect: Effect.Effect<A, E, ER>) => Effect.Effect<A, E, ER>
 }
 
 /**
@@ -735,6 +820,11 @@ export const keepAlive: (
   never,
   Sharding | CurrentAddress
 > = Effect.fnUntraced(function*(enabled: boolean) {
+  const ohandler = yield* Effect.serviceOption(KeepAliveHandler)
+  if (ohandler._tag === "Some") {
+    yield* ohandler.value(enabled)
+    return
+  }
   const olatch = yield* Effect.serviceOption(KeepAliveLatch)
   if (olatch._tag === "None") return
   if (!enabled) {
@@ -804,3 +894,22 @@ export const KeepAliveRpc = Rpc.make("Cluster/Entity/keepAlive")
 export class KeepAliveLatch extends Context.Service<KeepAliveLatch, Latch.Latch>()(
   "effect/cluster/Entity/KeepAliveLatch"
 ) {}
+
+/**
+ * Service tag for the runtime hook behind {@link keepAlive}.
+ *
+ * **Details**
+ *
+ * Runtimes that support pinning an entity in memory provide this service; the
+ * handler receives `true` while at least one keep-alive holder exists and
+ * `false` once the last holder is released. When the service is absent,
+ * `keepAlive` is a no-op.
+ *
+ * @stability unstable
+ * @category services
+ * @since 4.1.3
+ */
+export class KeepAliveHandler extends Context.Service<
+  KeepAliveHandler,
+  (enabled: boolean) => Effect.Effect<void>
+>()("effect/cluster/Entity/KeepAliveHandler") {}

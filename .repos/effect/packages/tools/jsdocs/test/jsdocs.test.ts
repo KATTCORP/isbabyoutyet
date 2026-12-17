@@ -1,4 +1,4 @@
-import { computeJSDocInputHash, extractJSDocsSync, parseJSDoc } from "@effect/jsdocs"
+import { computeJSDocInputHash, extractJSDocsSync, loadJSDocConfig, parseJSDoc } from "@effect/jsdocs"
 import { assert, describe, it } from "@effect/vitest"
 import * as fs from "node:fs"
 import * as os from "node:os"
@@ -9,17 +9,32 @@ interface SourceFileWithParseDiagnostics extends ts.SourceFile {
   readonly parseDiagnostics: ReadonlyArray<ts.Diagnostic>
 }
 
+const writeTsconfig = (
+  cwd: string,
+  { file = "tsconfig.json", include = ["src/**/*.ts"], lib = false }: {
+    readonly file?: string
+    readonly include?: ReadonlyArray<string>
+    readonly lib?: boolean
+  } = {}
+) =>
+  fs.writeFileSync(
+    path.join(cwd, file),
+    JSON.stringify({
+      compilerOptions: {
+        module: "NodeNext",
+        moduleResolution: "NodeNext",
+        target: "ES2022",
+        ...(lib ? { lib: ["ES2022"] } : { noLib: true })
+      },
+      include
+    })
+  )
+
 const stabilityResult = (tag: string) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-stability-"))
   try {
     fs.mkdirSync(path.join(cwd, "src"))
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -28,7 +43,14 @@ const stabilityResult = (tag: string) => {
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), "export * as Foo from \"./Foo.ts\"\n")
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
@@ -56,6 +78,42 @@ export const makeValue = () => 1
   }
 }
 
+const missingStabilityDiagnostics = (files: Record<string, string>, moduleStability = "@stability stable") => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-require-stability-"))
+  try {
+    fs.mkdirSync(path.join(cwd, "src"))
+    writeTsconfig(cwd)
+    fs.writeFileSync(
+      path.join(cwd, "package.json"),
+      JSON.stringify({ name: "@effect/sample", type: "module", exports: { "./*": "./src/*.ts" } })
+    )
+    for (const [file, source] of Object.entries(files)) {
+      fs.writeFileSync(
+        path.join(cwd, "src", file),
+        `/**
+ * Module.
+ *
+ * ${moduleStability}
+ * @since 1.0.0
+ */
+import type {} from "node:fs"
+
+${source}`
+      )
+    }
+    const model = extractJSDocsSync({ cwd, tsconfig: "tsconfig.json", include: ["src/**/*.ts"], output: "out.json" })
+    return Object.fromEntries(
+      Object.keys(files).map((file) => [
+        file,
+        model.files.find((modelFile) => modelFile.file === `src/${file}`)?.diagnostics.map((item) => item.message) ??
+          []
+      ])
+    )
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true })
+  }
+}
+
 const signatureParseDiagnostics = (signature: string): ReadonlyArray<string> =>
   (ts.createSourceFile(
     "signature.ts",
@@ -66,7 +124,7 @@ const signatureParseDiagnostics = (signature: string): ReadonlyArray<string> =>
   ) as SourceFileWithParseDiagnostics)
     .parseDiagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"))
 
-describe("jsdocs", () => {
+describe("jsdocs", { concurrent: false }, () => {
   it("parses a raw JSDoc block", () => {
     const result = parseJSDoc(`/**
  * Creates a value.
@@ -98,9 +156,164 @@ describe("jsdocs", () => {
     })
   })
 
+  it("accepts explicit stable declarations", () => {
+    assert.deepStrictEqual(stabilityResult("@stability stable"), {
+      diagnostics: [],
+      stability: "stable"
+    })
+  })
+
   it("rejects unknown stability values", () => {
     assert.deepStrictEqual(stabilityResult("@stability bogus").diagnostics, ["invalid-stability"])
-    assert.deepStrictEqual(stabilityResult("@stability stable").diagnostics, ["invalid-stability"])
+  })
+
+  it("requires @stability on directly importable declarations", () => {
+    assert.deepStrictEqual(
+      missingStabilityDiagnostics({
+        "Declaration.ts": `/**
+ * A value.
+ *
+ * @category constructors
+ * @since 1.0.0
+ */
+export const value = 1
+`,
+        "Specifier.ts": `const value = 1
+
+export {
+  /**
+   * A value.
+   *
+   * @category constructors
+   * @since 1.0.0
+   */
+  value
+}
+`,
+        "Namespace.ts": `/**
+ * A group.
+ *
+ * @category models
+ * @since 1.0.0
+ */
+export declare namespace Group {}
+`,
+        "Nested.ts": `/**
+ * A group.
+ *
+ * @stability stable
+ * @category models
+ * @since 1.0.0
+ */
+export declare namespace Group {
+  /**
+   * Declarations inside a namespace do not require a stability tag.
+   *
+   * @category models
+   * @since 1.0.0
+   */
+  export interface Item {
+    /**
+     * Members do not require a stability tag.
+     */
+    readonly id: string
+  }
+}
+`
+      }),
+      {
+        "Declaration.ts": ["Public JSDoc must include @stability"],
+        "Specifier.ts": ["Public JSDoc must include @stability"],
+        "Namespace.ts": ["Public JSDoc must include @stability"],
+        "Nested.ts": []
+      }
+    )
+  })
+
+  it("requires @stability on module JSDoc", () => {
+    assert.deepStrictEqual(missingStabilityDiagnostics({ "Module.ts": "" }, "Has no stability tag."), {
+      "Module.ts": ["Module JSDoc must include @stability"]
+    })
+  })
+
+  it("requires @stability on namespace re-exports", () => {
+    assert.deepStrictEqual(
+      missingStabilityDiagnostics({
+        "Missing.ts": `/**
+ * Re-exports a module.
+ *
+ * @category exports
+ * @since 1.0.0
+ */
+export * as Target from "./Target.ts"
+`,
+        "Tagged.ts": `/**
+ * Re-exports a module.
+ *
+ * @stability stable
+ * @category exports
+ * @since 1.0.0
+ */
+export * as Target from "./Target.ts"
+`,
+        "Target.ts": `/**
+ * A value.
+ *
+ * @stability stable
+ * @category constructors
+ * @since 1.0.0
+ */
+export const value = 1
+`
+      }),
+      {
+        "Missing.ts": ["Public JSDoc must include @stability"],
+        "Tagged.ts": [],
+        "Target.ts": []
+      }
+    )
+  })
+
+  it("checks hand-maintained public index exports with the repository JSDoc config", () => {
+    const config = loadJSDocConfig(path.resolve(import.meta.dirname, "../../../.."))
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-public-index-"))
+    try {
+      const packageRoot = path.join(cwd, "packages/atom/vue")
+      fs.mkdirSync(path.join(packageRoot, "src"), { recursive: true })
+      writeTsconfig(cwd, { file: config.tsconfig, include: ["packages/**/src/**/*.ts"] })
+      fs.writeFileSync(
+        path.join(packageRoot, "package.json"),
+        JSON.stringify({ name: "@effect/atom-vue", type: "module", exports: { ".": "./src/index.ts" } })
+      )
+      fs.writeFileSync(
+        path.join(packageRoot, "src/index.ts"),
+        `/**
+ * Public entry point.
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import type {} from "node:fs"
+
+/**
+ * A directly importable value.
+ *
+ * @category constructors
+ * @since 1.0.0
+ */
+export const value = 1
+`
+      )
+      const model = extractJSDocsSync({ ...config, cwd })
+      assert.deepStrictEqual(
+        model.files.find((file) => file.file === "packages/atom/vue/src/index.ts")?.diagnostics
+          .filter((diagnostic) => diagnostic.code === "missing-tag")
+          .map((diagnostic) => diagnostic.message),
+        ["Public JSDoc must include @stability"]
+      )
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true })
+    }
   })
 
   it("rejects duplicate stability tags", () => {
@@ -110,7 +323,7 @@ describe("jsdocs", () => {
   })
 
   it("rejects legacy unstable tags", () => {
-    assert.deepStrictEqual(stabilityResult("@unstable").diagnostics, ["forbidden-tag"])
+    assert.deepStrictEqual(stabilityResult("@unstable").diagnostics, ["forbidden-tag", "missing-tag"])
   })
 
   it("accepts doctest metadata on TypeScript fences", () => {
@@ -172,13 +385,7 @@ describe("jsdocs", () => {
   it("refreshes extracted docs after a source change", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -187,12 +394,20 @@ describe("jsdocs", () => {
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * Creates a value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -207,7 +422,11 @@ export const makeValue = () => 1
     }
     const model = extractJSDocsSync(options)
     assert.strictEqual(model.version, 3)
-    assert.strictEqual(model.files.length, 1)
+    assert.deepStrictEqual(model.files.map((file) => file.file), ["src/Foo.ts", "src/index.ts"])
+    const index = model.files.find((file) => file.file === "src/index.ts")
+    assert.deepStrictEqual(index?.diagnostics, [])
+    assert.strictEqual(index?.namespaces[0]?.name, "Foo")
+    assert.strictEqual(model.apis.some((api) => api.apiFqn === "@effect/sample.Foo"), true)
     assert.strictEqual(model.files[0]?.declarations[0]?.name, "makeValue")
     assert.strictEqual(model.apis[0]?.apiFqn, "@effect/sample/Foo.makeValue")
     assert.deepStrictEqual(model.apis[0]?.importGuidance, {
@@ -225,13 +444,7 @@ export const makeValue = () => 1
   it("stores a stable input hash for cache checks", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "jsdocs.config.json"),
       JSON.stringify({
@@ -248,12 +461,20 @@ export const makeValue = () => 1
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * Creates a value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -278,13 +499,7 @@ export const makeValue = () => 1
   it("extracts typechecker signatures for top-level functions", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd, { lib: true })
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -293,12 +508,20 @@ export const makeValue = () => 1
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/External.ts"),
       `/**
  * External value type.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -309,6 +532,7 @@ export interface External {
 /**
  * Makes an external value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -320,6 +544,7 @@ export const makeExternal = (value: string): External => ({ value })
       `/**
  * Parses a value.
  *
+ * @stability stable
  * @category parsing
  * @since 1.0.0
  */
@@ -332,6 +557,7 @@ export function parse(value: string | number) {
 /**
  * Converts a value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -343,6 +569,7 @@ export {
   /**
    * Negates a value.
    *
+   * @stability stable
    * @category constructors
    * @since 1.0.0
    */
@@ -353,6 +580,7 @@ export {
   /**
    * Makes an external value.
    *
+   * @stability stable
    * @category constructors
    * @since 1.0.0
    */
@@ -365,6 +593,7 @@ export {
   /**
    * Attempts a value.
    *
+   * @stability stable
    * @category constructors
    * @since 1.0.0
    */
@@ -374,6 +603,7 @@ export {
 /**
  * Handles many overloads.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -397,6 +627,7 @@ export function many(value: number) {
 /**
  * Runs a value through a transform chain.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -468,6 +699,7 @@ interface Ctor<A extends Box<any>> {
 /**
  * Builds a boxed constructor.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -480,6 +712,7 @@ export function boxed<A extends Box<any>>(
 /**
  * Handles distinct overload modes.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -500,6 +733,7 @@ export function modes(...args: Array<any>) {
 /**
  * Service for sample values.
  *
+ * @stability stable
  * @category services
  * @since 1.0.0
  */
@@ -516,6 +750,7 @@ export class Service {
 /**
  * Default count.
  *
+ * @stability stable
  * @category constants
  * @since 1.0.0
  */
@@ -524,6 +759,7 @@ export const count = 1
 /**
  * Sample value type.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -593,13 +829,7 @@ export { _try as try }`
   it("stores valid top-of-file module JSDoc", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -608,7 +838,14 @@ export { _try as try }`
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
@@ -624,6 +861,7 @@ export { _try as try }`
  * \`\`\`
  *
  * @see {@link makeValue}
+ * @stability stable
  * @since 1.0.0
  */
 import type { Buffer } from "node:buffer"
@@ -631,6 +869,7 @@ import type { Buffer } from "node:buffer"
 /**
  * Creates a value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -650,13 +889,7 @@ export const makeValue = () => 1
   it("does not treat the first exported declaration JSDoc as module JSDoc", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -665,12 +898,20 @@ export const makeValue = () => 1
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * Creates a value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -690,13 +931,7 @@ export const makeValue = () => 1
   it("flags inline links that TypeScript does not bind", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -705,13 +940,21 @@ export const makeValue = () => 1
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(path.join(cwd, "src/Schema.ts"), `export {}\n`)
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * Creates a value with the {@link Schema} module.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -737,13 +980,7 @@ export const makeValue = () => 1
   it("flags module JSDoc tag, example, and public @see diagnostics", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -752,7 +989,14 @@ export const makeValue = () => 1
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
@@ -763,6 +1007,7 @@ export const makeValue = () => 1
  * \`\`\`
  *
  * @see {@link Hidden}
+ * @stability stable
  */
 import type { Buffer } from "node:buffer"
 
@@ -771,6 +1016,7 @@ class Hidden {}
 /**
  * Creates a value.
  *
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -793,13 +1039,7 @@ export const makeValue = () => 1
   it("flags @see links to targets without public JSDoc", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -808,12 +1048,20 @@ export const makeValue = () => 1
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * A documented container.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -826,6 +1074,7 @@ export interface Box {
  * Uses the hidden member.
  *
  * @see {@link Box.hidden}
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -852,13 +1101,7 @@ export const useHidden = () => undefined
   it("resolves @see links through TypeScript symbols before local-name lookup", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -869,13 +1112,26 @@ export const useHidden = () => undefined
     )
     fs.writeFileSync(
       path.join(cwd, "src/index.ts"),
-      `export * as Eq from "./Eq.ts"\nexport * as Ordering from "./Ordering.ts"\nexport * as Reducer from "./Reducer.ts"\n`
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Eq from "./Eq.ts"\n/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Ordering from "./Ordering.ts"\n/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Reducer from "./Reducer.ts"\n`
     )
     fs.writeFileSync(
       path.join(cwd, "src/Reducer.ts"),
       `/**
  * A reusable reducer.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -892,6 +1148,7 @@ export interface Reducer {
       `/**
  * Ordering reducer value.
  *
+ * @stability stable
  * @category constants
  * @since 1.0.0
  */
@@ -906,6 +1163,7 @@ export const Reducer = "ordering"
  * Creates an equivalence reducer.
  *
  * @see {@link Reducer}
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -931,13 +1189,7 @@ export const makeReducer = () => Reducer
   it("flags @see links to targets outside the public JSDoc API model", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -946,12 +1198,20 @@ export const makeReducer = () => Reducer
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * Private helper.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -961,6 +1221,7 @@ class Hidden {}
  * Uses a hidden helper.
  *
  * @see {@link Hidden}
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -988,13 +1249,7 @@ export const useHidden = () => Hidden
   it("keeps valid APIs from files with diagnostics for @see resolution", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -1005,13 +1260,22 @@ export const useHidden = () => Hidden
     )
     fs.writeFileSync(
       path.join(cwd, "src/index.ts"),
-      `export * as Bar from "./Bar.ts"\nexport * as Foo from "./Foo.ts"\n`
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Bar from "./Bar.ts"\n/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
     )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
  * Target value.
  *
+ * @stability stable
  * @category constants
  * @since 1.0.0
  */
@@ -1026,6 +1290,7 @@ export const Target = "target"
  * const value = "broken"
  * \`\`\`
  *
+ * @stability stable
  * @category constants
  * @since 1.0.0
  */
@@ -1040,6 +1305,7 @@ export const Broken = "broken"
  * Uses the target value.
  *
  * @see {@link Foo.Target} for the target value
+ * @stability stable
  * @category constants
  * @since 1.0.0
  */
@@ -1068,13 +1334,7 @@ export const useTarget = () => Foo.Target
   it("resolves @see links to aliased export specifiers", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd, { lib: true })
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -1083,10 +1343,18 @@ export const useTarget = () => Foo.Target
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Foo.ts"),
       `/**
+ * @stability stable
  * @since 1.0.0
  */
 const Array_ = "array"
@@ -1095,6 +1363,7 @@ export {
   /**
    * Public array helper.
    *
+   * @stability stable
    * @category constructors
    * @since 1.0.0
    */
@@ -1106,6 +1375,7 @@ export {
  *
  * @see {@link Array_}
  * @see {@link Array}
+ * @stability stable
  * @category constructors
  * @since 1.0.0
  */
@@ -1135,13 +1405,7 @@ export const Tuple = Array
   it("accepts @stability unstable on module, member, and namespace docs", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jsdocs-"))
     fs.mkdirSync(path.join(cwd, "src"), { recursive: true })
-    fs.writeFileSync(
-      path.join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", target: "ES2022" },
-        include: ["src/**/*.ts"]
-      })
-    )
+    writeTsconfig(cwd)
     fs.writeFileSync(
       path.join(cwd, "package.json"),
       JSON.stringify({
@@ -1150,12 +1414,20 @@ export const Tuple = Array
         exports: { ".": "./src/index.ts", "./*": "./src/*.ts" }
       })
     )
-    fs.writeFileSync(path.join(cwd, "src/index.ts"), `export * as Foo from "./Foo.ts"\n`)
+    fs.writeFileSync(
+      path.join(cwd, "src/index.ts"),
+      `/**
+ * @stability stable
+ * @since 1.0.0
+ */
+export * as Foo from "./Foo.ts"\n`
+    )
     fs.writeFileSync(
       path.join(cwd, "src/Imported.ts"),
       `/**
  * Imported marker.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -1177,6 +1449,7 @@ import type { Marker } from "./Imported.ts"
 /**
  * A boxed value.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */
@@ -1230,6 +1503,7 @@ export declare namespace Group {
 /**
  * Groups stable types.
  *
+ * @stability stable
  * @category models
  * @since 1.0.0
  */

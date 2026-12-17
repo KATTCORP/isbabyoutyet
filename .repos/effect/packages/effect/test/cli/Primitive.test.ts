@@ -2,13 +2,12 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Path, PlatformError, Redacted, Schema, Stdio } from "effect"
 import { Primitive } from "effect/cli"
 import { ChildProcessSpawner } from "effect/process"
-import { TestConsole } from "effect/testing"
-import * as MockTerminal from "./services/MockTerminal.ts"
+import { TestConsole, TestTerminal } from "effect/testing"
 
 const ConsoleLayer = TestConsole.layer
 const FileSystemLayer = FileSystem.layerNoop({})
 const PathLayer = Path.layer
-const TerminalLayer = MockTerminal.layer
+const TerminalLayer = TestTerminal.layer()
 const StdioLayer = Stdio.layerTest({})
 const ChildProcessSpawnerLayer = Layer.succeed(
   ChildProcessSpawner.ChildProcessSpawner,
@@ -25,28 +24,26 @@ const TestLayer = Layer.mergeAll(
 )
 
 // Helper functions to reduce repetition
-const expectValidValues = <A>(
+const expectValidValues = Effect.fnUntraced(function*<A>(
   primitive: Primitive.Primitive<A>,
   cases: Array<[string, A]>
-) =>
-  Effect.gen(function*() {
-    for (const [input, expected] of cases) {
-      const result = yield* primitive.parse(input)
-      assert.strictEqual(result, expected)
-    }
-  })
+) {
+  for (const [input, expected] of cases) {
+    const result = yield* primitive.parse(input)
+    assert.strictEqual(result, expected)
+  }
+})
 
-const expectInvalidValues = <A>(
+const expectInvalidValues = Effect.fnUntraced(function*<A>(
   primitive: Primitive.Primitive<A>,
   inputs: ReadonlyArray<string>,
   messages: ReadonlyArray<string>
-) =>
-  Effect.gen(function*() {
-    for (let i = 0; i < inputs.length; i++) {
-      const error = yield* Effect.flip(primitive.parse(inputs[i]))
-      assert.strictEqual(error, messages[i])
-    }
-  })
+) {
+  for (let i = 0; i < inputs.length; i++) {
+    const error = yield* Effect.flip(primitive.parse(inputs[i]))
+    assert.strictEqual(error, messages[i])
+  }
+})
 
 const expectValidDates = (
   primitive: Primitive.Primitive<Date>,

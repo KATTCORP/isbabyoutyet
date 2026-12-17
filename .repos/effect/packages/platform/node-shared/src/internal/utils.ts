@@ -16,6 +16,7 @@ export const handleErrnoException = (module: SystemError["module"], method: stri
       break
 
     case "EACCES":
+    case "EPERM":
       reason = "PermissionDenied"
       break
 
@@ -33,6 +34,10 @@ export const handleErrnoException = (module: SystemError["module"], method: stri
 
     case "EBUSY":
       reason = "Busy"
+      break
+
+    case "ENOTEMPTY":
+      reason = "DirectoryNotEmpty"
       break
 
     case "ELOOP":

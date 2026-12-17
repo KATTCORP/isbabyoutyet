@@ -24,6 +24,7 @@ import * as Scope from "../Scope.ts"
 import * as Tracer from "../Tracer.ts"
 import type * as Types from "../Types.ts"
 import * as FindMyWay from "./FindMyWay.ts"
+import { getClosingParenthensePosition, getMaxParamLengthExceeded, onFallback } from "./FindMyWay/internal/router.ts"
 import * as HttpEffect from "./HttpEffect.ts"
 import * as HttpIncomingMessage from "./HttpIncomingMessage.ts"
 import type * as HttpMethod from "./HttpMethod.ts"
@@ -32,6 +33,8 @@ import * as HttpServer from "./HttpServer.ts"
 import * as HttpServerError from "./HttpServerError.ts"
 import * as HttpServerRequest from "./HttpServerRequest.ts"
 import * as HttpServerResponse from "./HttpServerResponse.ts"
+import * as RedactedPath from "./internal/redactedPath.ts"
+import { CurrentRequestState } from "./internal/requestState.ts"
 
 const TypeId = "~effect/http/HttpRouter"
 
@@ -60,7 +63,10 @@ export interface HttpRouter {
       | HttpServerResponse.HttpServerResponse
       | Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
       | ((request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>),
-    options?: { readonly uninterruptible?: boolean | undefined } | undefined
+    options?: {
+      readonly uninterruptible?: boolean | undefined
+      readonly redactedParams?: ReadonlyArray<string> | undefined
+    } | undefined
   ) => Effect.Effect<
     void,
     never,
@@ -123,7 +129,14 @@ export const HttpRouter: Context.Service<HttpRouter, HttpRouter> = Context.Servi
  * @since 4.0.0
  */
 export const make = Effect.gen(function*() {
-  const router = FindMyWay.make<Route<any, never>>(yield* RouterConfig)
+  const config = yield* RouterConfig
+  const ignoreDuplicateSlashes = config.ignoreDuplicateSlashes ?? true
+  const segmentEnd = config.useSemicolonDelimiter === false ? "/?#" : "/?;#"
+  const router = FindMyWay.make<{
+    readonly route: Route<any, never>
+    readonly prefixSegments: number | undefined
+    readonly redactedPath: RedactedPath.Template | undefined
+  }>(config)
   const middleware = new Set<middleware.Fn>()
 
   const addAll = <const Routes extends ReadonlyArray<Route<any, any>>>(
@@ -147,20 +160,23 @@ export const make = Effect.gen(function*() {
           ...routes[i],
           handler: applyMiddleware(routes[i].handler as Effect.Effect<HttpServerResponse.HttpServerResponse>)
         })
+        const handler = {
+          route: route as Route<any, never>,
+          prefixSegments: Option.isSome(route.prefix)
+            ? countSegments(route.prefix.value, ignoreDuplicateSlashes)
+            : undefined,
+          redactedPath: route.redactedParams !== undefined && route.redactedParams.length > 0
+            ? RedactedPath.compile(route.path, route.redactedParams)
+            : undefined
+        }
         if (route.method === "*") {
-          if (route.path.endsWith("/*")) {
-            router.all(route.path, route as any)
-            router.all(route.path.slice(0, -2) as any, route as any)
-          } else {
-            router.all(route.path, route as any)
-          }
+          router.all(route.path, handler)
         } else {
-          if (route.path.endsWith("/*")) {
-            router.on(route.method, route.path, route as any)
-            router.on(route.method, route.path.slice(0, -2) as any, route as any)
-          } else {
-            router.on(route.method, route.path, route as any)
-          }
+          router.on(route.method, route.path, handler)
+        }
+        // A wildcard route also serves its bare prefix, unless that path has its own route.
+        if (route.path.endsWith("/*")) {
+          onFallback(router, route.method, (route.path.slice(0, -2) || "/") as PathInput, handler)
         }
       }
       return Effect.void
@@ -185,6 +201,7 @@ export const make = Effect.gen(function*() {
                 ? handler
                 : Effect.flatMap(HttpServerRequest.HttpServerRequest, handler),
               uninterruptible: options?.uninterruptible ?? false,
+              redactedParams: options?.redactedParams,
               prefix
             })
           ])
@@ -201,22 +218,28 @@ export const make = Effect.gen(function*() {
         let context = fiber.context
         const request = Context.getUnsafe(context, HttpServerRequest.HttpServerRequest)
         let result = router.find(request.method, request.url)
+        let paramLimit = result === undefined ? getMaxParamLengthExceeded(router) : undefined
         if (result === undefined && request.method === "HEAD") {
           result = router.find("GET", request.url)
+          paramLimit ??= getMaxParamLengthExceeded(router)
         }
         if (result === undefined) {
           return Effect.fail(
             new HttpServerError.HttpServerError({
-              reason: new HttpServerError.RouteNotFound({ request })
+              reason: new HttpServerError.RouteNotFound(
+                paramLimit === undefined
+                  ? { request }
+                  : { request, description: `path parameter is longer than maxParamLength (${paramLimit})` }
+              )
             })
           )
         }
-        const route = result.handler
-        if (Option.isSome(route.prefix)) {
+        const { route, prefixSegments, redactedPath } = result.handler
+        if (prefixSegments !== undefined) {
           context = Context.add(
             context,
             HttpServerRequest.HttpServerRequest,
-            sliceRequestUrl(request, route.prefix.value)
+            sliceRequestUrl(request, prefixSegments, ignoreDuplicateSlashes, segmentEnd)
           )
         }
         context = Context.add(context, HttpServerRequest.ParsedSearchParams, result.searchParams)
@@ -225,6 +248,16 @@ export const make = Effect.gen(function*() {
           params: result.params
         })
 
+        if (redactedPath !== undefined) {
+          const state = Context.getOrUndefined(context, CurrentRequestState)
+          if (state !== undefined) {
+            state.redactedPath = RedactedPath.combine(
+              state.redactedPath,
+              RedactedPath.render(redactedPath, result.params),
+              request
+            )
+          }
+        }
         if (fiber.getRef(Tracer.Tracer) !== Tracer.nativeTracer) {
           const span = Context.getOrUndefined(context, Tracer.ParentSpan)
           if (span !== undefined && span._tag === "Span" && span.sampled) {
@@ -251,9 +284,46 @@ export const make = Effect.gen(function*() {
   })
 })
 
-function sliceRequestUrl(request: HttpServerRequest.HttpServerRequest, prefix: string) {
-  const prefexLen = prefix.length
-  return request.modify({ url: request.url.length <= prefexLen ? "/" : request.url.slice(prefexLen) })
+function sliceRequestUrl(
+  request: HttpServerRequest.HttpServerRequest,
+  prefixSegments: number,
+  ignoreDuplicateSlashes: boolean,
+  segmentEnd: string
+) {
+  const url = request.url
+  let index = 0
+  for (let segments = prefixSegments; segments > 0; segments--) {
+    if (ignoreDuplicateSlashes) {
+      while (url[index] === "/") index++
+    } else if (url[index] === "/") {
+      index++
+    }
+    while (index < url.length && !segmentEnd.includes(url[index])) index++
+  }
+  const rest = url.slice(index)
+  return request.modify({ url: rest.startsWith("/") ? rest : "/" + rest })
+}
+
+function countSegments(prefix: string, ignoreDuplicateSlashes: boolean) {
+  let count = 0
+  let inParamName = false
+  for (let i = 0; i < prefix.length; i++) {
+    const char = prefix[i]
+    if (char === "/") {
+      if (!ignoreDuplicateSlashes || prefix[i - 1] !== "/") count++
+      inParamName = false
+    } else if (char === ":") {
+      if (prefix[i + 1] === ":") i++
+      else inParamName = true
+    } else if (char === "-" || char === ".") {
+      inParamName = false
+    } else if (char === "(" && inParamName) {
+      // Slashes inside parameter regexes are not segment boundaries.
+      i = getClosingParenthensePosition(prefix, i)
+      inParamName = false
+    }
+  }
+  return count
 }
 
 /**
@@ -262,7 +332,15 @@ function sliceRequestUrl(request: HttpServerRequest.HttpServerRequest, prefix: s
  * **Details**
  *
  * The value is passed to the route matcher when an `HttpRouter` is created and
- * defaults to an empty configuration.
+ * defaults to an empty configuration. Use `FindMyWay.strictConfig` to turn
+ * off path normalization and match static route text literally.
+ *
+ * **Gotchas**
+ *
+ * The router reads this reference when its layer is built, so provide it
+ * outside `serve` or pass `routerConfig` to `serve` or `toWebHandler`.
+ * Providing it to the app layer does not reach the router. A `routerConfig`
+ * option replaces the provided value as a whole rather than merging fields.
  *
  * @stability unstable
  * @category services
@@ -504,6 +582,11 @@ export const use = <A, E, R>(
 /**
  * Create a layer that adds a single route to the HTTP router.
  *
+ * **Details**
+ *
+ * The options are the same as for `route`, including `redactedParams` for
+ * path params to redact in server spans and logs.
+ *
  * **Example** (Adding a GET route)
  *
  * ```ts import.meta.vitest
@@ -531,6 +614,7 @@ export const add = <E = never, R = never>(
     | ((request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>),
   options?: {
     readonly uninterruptible?: boolean | undefined
+    readonly redactedParams?: ReadonlyArray<string> | undefined
   }
 ): Layer.Layer<never, never, HttpRouter | Request.From<"Requires", Exclude<R, Provided>> | Request.From<"Error", E>> =>
   use((router) => router.add(method, path, handler, options))
@@ -599,10 +683,18 @@ export const layer: Layer.Layer<HttpRouter> = Layer.effect(HttpRouter)(make)
  * `Scope`; route request markers are converted into the ordinary requirements of
  * the returned handler.
  *
+ * The app is built with its own fresh `HttpRouter`, which also stands in for
+ * `HttpRouter.layer` if the app provides it. The routes and middleware it
+ * registers are only reachable through the returned handler, even when it is
+ * built inside another router app such as `serve` or `toWebHandler`.
+ *
  * **Gotchas**
  *
  * The layer is built with a forked `MemoMap`, so calling `toHttpEffect` twice
  * will build the same layer twice.
+ *
+ * The fresh router reads `RouterConfig` from the context where `toHttpEffect`
+ * is run, not from the `routerConfig` option of the outer server.
  *
  * @stability unstable
  * @category converting
@@ -619,14 +711,16 @@ export const toHttpEffect = <A, E, R>(
   Request.Without<E>,
   Exclude<Request.Without<R>, HttpRouter> | Scope.Scope
 > =>
-  Effect.contextWith((context) => {
-    const scope = Context.get(context, Scope.Scope)
-    const memoMap = Layer.CurrentMemoMap.forkOrCreate(context)
-    return Effect.map(Layer.buildWithMemoMap(Layer.provideMerge(appLayer, layer), memoMap, scope), (context) => {
-      const router = Context.get(context, HttpRouter)
-      return router.asHttpEffect()
-    })
-  }) as any
+  Effect.contextWith((context) =>
+    Effect.map(
+      Layer.buildWithMemoMap(
+        Layer.provideMerge(appLayer, layer),
+        Layer.CurrentMemoMap.forkOrCreate(context, { fresh: [layer] }),
+        Context.get(context, Scope.Scope)
+      ),
+      (context) => Context.get(context, HttpRouter).asHttpEffect()
+    )
+  ) as any
 
 const RouteTypeId = "~effect/http/HttpRouter/Route"
 
@@ -648,6 +742,7 @@ export interface Route<E = never, R = never> {
   readonly path: PathInput
   readonly handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
   readonly uninterruptible: boolean
+  readonly redactedParams?: ReadonlyArray<string> | undefined
   readonly prefix: Option.Option<string>
 }
 
@@ -683,6 +778,7 @@ const makeRoute = <E, R>(options: {
   readonly path: PathInput
   readonly handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
   readonly uninterruptible?: boolean | undefined
+  readonly redactedParams?: ReadonlyArray<string> | undefined
   readonly prefix?: Option.Option<string> | string | undefined
 }): Route<E, Exclude<R, Provided>> => (({
   ...options,
@@ -700,6 +796,37 @@ const makeRoute = <E, R>(options: {
  * function from the current request to a response effect. Set `uninterruptible` to
  * prevent the route handler from being made interruptible while it runs.
  *
+ * Set `redactedParams` to the names of path params whose values are secret,
+ * using `"*"` for the wildcard. When the route matches, `HttpMiddleware.tracer`
+ * and `HttpMiddleware.logger` record the path with those values replaced by
+ * `REDACTED`, so `/hooks/:id/:secret` records `/hooks/123/REDACTED`. Query
+ * redaction is unchanged, and the handler sees the request URL as sent.
+ *
+ * **Gotchas**
+ *
+ * - Requests that never match the route are recorded as sent, including 404s,
+ *   wrong-method requests and responses from global middleware such as CORS
+ *   preflights. Use `HttpMiddleware.TracerDisabledWhen` or
+ *   `HttpMiddleware.withLoggerDisabled` for those.
+ * - Error messages and the `request` of errors raised by the handler keep the
+ *   path as sent.
+ * - A regex constraint with nested capture groups, or one written as a
+ *   non-capturing group such as `(?:a|b)`, shifts matched values between
+ *   params, so every param of that route is redacted instead.
+ *
+ * **Example** (Redacting a token in the path)
+ *
+ * ```ts
+ * import { HttpRouter, HttpServerResponse } from "effect/http"
+ *
+ * const Asset = HttpRouter.route(
+ *   "GET",
+ *   "/assets/:token/*",
+ *   HttpServerResponse.text("ok"),
+ *   { redactedParams: ["token"] }
+ * )
+ * ```
+ *
  * @stability unstable
  * @category routes
  * @since 4.0.0
@@ -713,6 +840,7 @@ export const route = <E = never, R = never>(
     | ((request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>),
   options?: {
     readonly uninterruptible?: boolean | undefined
+    readonly redactedParams?: ReadonlyArray<string> | undefined
   }
 ): Route<E, Exclude<R, Provided>> =>
   makeRoute({
@@ -1278,6 +1406,10 @@ export const provideRequest =
  * Layers first built inside the app are private to this server. Provide
  * services that must be shared with sibling layers outside `serve`.
  *
+ * The server always builds its own `HttpRouter`, even if `HttpRouter.layer` was
+ * already built outside `serve`. Within the app, `HttpRouter.layer` resolves to
+ * the server's router.
+ *
  * **Gotchas**
  *
  * The layer is built with a forked `MemoMap`, so calling `serve` twice will
@@ -1330,13 +1462,13 @@ export const serve = <A, E, R, HE, HR = Request.Only<"Requires", R> | Request.On
       : layer
   )
   return Effect.contextWith((context) => {
-    const memoMap = Layer.CurrentMemoMap.forkOrCreate(context)
+    const memoMap = Layer.CurrentMemoMap.forkOrCreate(context, { fresh: [layer] })
     return Layer.buildWithMemoMap(layerWithRouter, memoMap, Context.get(context, Scope.Scope))
   }).pipe(
     Effect.map((context) => {
       const router = Context.get(context, HttpRouter)
       const handler = router.asHttpEffect()
-      return Layer.merge(
+      return Layer.provideMerge(
         middleware ? HttpServer.serve(handler, middleware) : HttpServer.serve(handler),
         Layer.succeedContext(context)
       )
@@ -1352,13 +1484,49 @@ export const serve = <A, E, R, HE, HR = Request.Only<"Requires", R> | Request.On
  *
  * **Details**
  *
- * The result contains a `handler` function that converts Web `Request` values to
- * Web `Response` values and a `dispose` function for releasing the layer
- * resources. The layer is built immediately, so the cost is paid when the
- * handler is created rather than on the first request. A layer that performs
- * asynchronous work while building may still be in progress when the first
- * request arrives, in which case that request waits for the build to finish.
- * If the build fails, every request rejects with the build error.
+ * Returns `handler` to convert Web `Request` values to Web `Response` values,
+ * `ready` to await initialization, and `dispose` to release layer resources.
+ *
+ * `ready()` returns a promise that resolves once the handler is installed or
+ * rejects with the build error.
+ *
+ * Layer construction starts immediately. Requests wait for the build to finish
+ * and reject with the build error if it fails.
+ *
+ * **Gotchas**
+ *
+ * On Cloudflare Workers, build the handler at module scope: fibers started
+ * inside `fetch` capture that request's async context. Layer construction
+ * must not require request-time I/O; bindings are available from
+ * `cloudflare:workers` via its `env` export.
+ * Prefer request-local work or a Durable Object's supported lifecycle APIs,
+ * not indefinite background execution. For shared fibers, provide a sync
+ * scheduler to both layers and requests as below; see `Scheduler.MixedScheduler`
+ * for its limitations. Bound waits for shared work with request-local timeouts.
+ *
+ * **Example** (Opting in to the sync scheduler on Workers)
+ *
+ * ```ts
+ * import { Effect, Layer, Scheduler } from "effect"
+ * import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+ *
+ * const SyncScheduler = Layer.succeed(
+ *   Scheduler.Scheduler,
+ *   new Scheduler.MixedScheduler("sync")
+ * )
+ * const AppLive = HttpRouter.add(
+ *   "GET",
+ *   "/ping",
+ *   Effect.succeed(HttpServerResponse.text("pong"))
+ * ).pipe(Layer.provide(HttpServer.layerServices))
+ *
+ * // Build once at module scope. The scheduler is also retained for requests.
+ * const app = HttpRouter.toWebHandler(
+ *   AppLive.pipe(Layer.provideMerge(SyncScheduler))
+ * )
+ *
+ * export default { fetch: (request: Request) => app.handler(request) }
+ * ```
  *
  * @stability unstable
  * @category converting
@@ -1411,6 +1579,7 @@ export const toWebHandler = <
       context: Context.Context<ReqR>
     ) => Promise<Response>)
   readonly dispose: () => Promise<void>
+  readonly ready: () => Promise<void>
 } => {
   let middleware: any = options?.middleware
   if (options?.disableLogger !== true) {

@@ -1,7 +1,5 @@
 /**
  * Stateful lifecycle storage for MCP revisions before v2026-07-28.
- *
- * @internal
  */
 import * as Effect from "../../Effect.ts"
 import type * as Headers from "../../http/Headers.ts"
@@ -28,7 +26,9 @@ export interface Binding {
 
 interface Session extends Binding {
   readonly resourceSubscriptions: Set<string> | undefined
+  readonly listChangeRevision: number
   logLevel: SessionLogLevel
+  inFlight: number
 }
 
 /**
@@ -37,16 +37,24 @@ interface Session extends Binding {
 export interface Registration extends Binding {
   readonly supportsResourceSubscriptions: boolean
   readonly logLevel: LogLevel.LogLevel
+  /**
+   * The server's list-change revision when the session initialized. Changes
+   * up to this revision are already reflected in what the client lists next.
+   */
+  readonly listChangeRevision: number
 }
 
 /**
  * @internal
  */
 export interface StatefulRuntime {
-  readonly registerHttp: (sessionId: string, registration: Registration) => Binding
+  readonly registerHttp: (sessionId: string, registration: Registration, held?: boolean) => Binding
   readonly registerConnection: (clientId: number, registration: Registration) => Binding
+  readonly acquireHttpSession: (sessionId: string) => boolean
+  readonly releaseHttpSession: (sessionId: string) => void
   readonly resolve: (clientId: number, headers: Headers.Headers) => Binding | undefined
   readonly resolveSessionId: (sessionId: string) => Binding | undefined
+  readonly terminateSession: (sessionId: string) => boolean
   readonly setLogLevel: (
     level: PublicMcpSchema.LoggingLevel,
     clientId: number,
@@ -66,7 +74,8 @@ export interface StatefulRuntime {
     clientId: number,
     headers: Headers.Headers,
     notification: McpCore.ServerNotification,
-    fallbackLogLevel: LogLevel.LogLevel
+    fallbackLogLevel: LogLevel.LogLevel,
+    listChangeRevision: number | undefined
   ) => boolean
   readonly effectLogLevel: (
     clientId: number,
@@ -83,13 +92,16 @@ const makeSession = (registration: Registration): Session => ({
   negotiatedProfile: registration.negotiatedProfile,
   protocol: registration.protocol,
   resourceSubscriptions: registration.supportsResourceSubscriptions ? new Set() : undefined,
-  logLevel: { _tag: "Effect", level: registration.logLevel }
+  listChangeRevision: registration.listChangeRevision,
+  logLevel: { _tag: "Effect", level: registration.logLevel },
+  inFlight: 0
 })
 
 /**
  * @internal
  */
-export const make = (): StatefulRuntime => {
+export const make = (maxSessions: number): StatefulRuntime => {
+  // Idle sessions are ordered by their last completed POST, oldest first.
   const bySessionId = new Map<string, Session>()
   const byClientId = new Map<number, Session>()
   const initializedClientIds = new Set<number>()
@@ -111,8 +123,15 @@ export const make = (): StatefulRuntime => {
   }
 
   return {
-    registerHttp: (sessionId, registration) => {
+    registerHttp: (sessionId, registration, held = false) => {
+      for (const [id, existing] of bySessionId) {
+        if (bySessionId.size < maxSessions) break
+        if (existing.inFlight === 0) {
+          bySessionId.delete(id)
+        }
+      }
       const session = makeSession(registration)
+      if (held) session.inFlight = 1
       bySessionId.set(sessionId, session)
       return session
     },
@@ -121,8 +140,22 @@ export const make = (): StatefulRuntime => {
       byClientId.set(clientId, session)
       return session
     },
+    acquireHttpSession: (sessionId) => {
+      const session = bySessionId.get(sessionId)
+      if (session === undefined) return false
+      session.inFlight++
+      return true
+    },
+    releaseHttpSession: (sessionId) => {
+      const session = bySessionId.get(sessionId)
+      if (session !== undefined && --session.inFlight === 0) {
+        bySessionId.delete(sessionId)
+        bySessionId.set(sessionId, session)
+      }
+    },
     resolve: resolveSession,
     resolveSessionId: (sessionId) => bySessionId.get(sessionId),
+    terminateSession: (sessionId) => bySessionId.delete(sessionId),
     setLogLevel: (level, clientId, headers) =>
       Effect.sync(() => {
         const session = resolveSession(clientId, headers)
@@ -155,8 +188,12 @@ export const make = (): StatefulRuntime => {
       return Effect.sync(() => subscriptions.delete(uri)).pipe(Effect.asVoid)
     },
     effectLogLevel,
-    canDeliver: (clientId, headers, notification, fallbackLogLevel) => {
+    canDeliver: (clientId, headers, notification, fallbackLogLevel, listChangeRevision) => {
       const session = resolveSession(clientId, headers)
+      if (listChangeRevision !== undefined) {
+        // A client without a session on this channel has not initialized.
+        return session !== undefined && listChangeRevision > session.listChangeRevision
+      }
       if (notification._tag === "LoggingMessage") {
         const minimum = session?.logLevel
         return minimum?._tag === "Mcp"

@@ -107,6 +107,14 @@ describe("DenoChildProcessSpawner options", () => {
       )
     }).pipe(Effect.provide(layer)))
 
+  it.effect("rejects numeric file descriptors", () =>
+    Effect.gen(function*() {
+      for (const options of [{ stdin: 0 }, { stdout: 1 }, { stderr: 2 }] as const) {
+        const error = yield* ChildProcess.make("echo", ["test"], options).pipe(Effect.flip)
+        assert.strictEqual(error.reason._tag, "BadArgument")
+      }
+    }).pipe(Effect.provide(layer)))
+
   it.effect("kills every process in a pipeline", () =>
     Effect.gen(function*() {
       const directory = yield* Effect.acquireRelease(
@@ -139,15 +147,9 @@ describe("DenoChildProcessSpawner options", () => {
       assert.strictEqual(childFinalSize, childSizeAfterKill)
     }).pipe(Effect.provide(layer)))
 
-  it.effect("emulates shell true without escaping joined arguments", () =>
-    Effect.gen(function*() {
-      const result = yield* output(ChildProcess.make("printf", ["[%s]", "a b"], { shell: true }))
-      assert.strictEqual(result, "[a][b]")
-    }))
-
   it.effect("uses a custom shell", () =>
     Effect.gen(function*() {
-      const result = yield* output(ChildProcess.make("printf", ["custom-shell"], { shell: "/bin/sh" }))
+      const result = yield* output(ChildProcess.make("printf custom-shell", { shell: "/bin/sh" }))
       assert.strictEqual(result, "custom-shell")
     }))
 })

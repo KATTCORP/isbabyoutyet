@@ -241,14 +241,6 @@ export interface RouterOptions<
    */
   defaultPreloadDelay?: number
   /**
-   * The default `preloadIntentProximity` a route should use if no preloadIntentProximity is provided.
-   *
-   * @default 0
-   * @link [API Docs](https://tanstack.com/router/latest/docs/framework/react/api/router/RouterOptionsType#defaultpreloadintentproximity-property)
-   * @link [Guide](https://tanstack.com/router/latest/docs/framework/react/guide/preloading#preload-intent-proximity)
-   */
-  defaultPreloadIntentProximity?: number
-  /**
    * The default `pendingMs` a route should use if no pendingMs is provided.
    *
    * @default 1000
@@ -788,6 +780,8 @@ export type LoadFn = (opts?: {
   sync?: boolean
   action?: { type: HistoryAction }
   _signal?: AbortSignal
+  /** @private Reuse the location already prepared for this SSR request. */
+  _skipLocationUpdate?: boolean
 }) => Promise<void>
 
 export type CommitLocationFn = ({
@@ -1914,9 +1908,10 @@ export class RouterCore<
         }
       }
 
-      // We allow the caller to override the current location
+      // We allow the caller to override the current location. Masks build
+      // from the same location as the destination they mask.
       const currentLocation =
-        dest._fromLocation || this._pendingLocation || this.latestLocation
+        opts._fromLocation || this._pendingLocation || this.latestLocation
 
       // Value-affecting reads of the current location go through these two.
       // The lightweight match (fullPath, search, params without full match
@@ -1926,10 +1921,8 @@ export class RouterCore<
         usedCurrent = true
         return currentLocation
       }
-      const currentMatch = () => {
-        usedCurrent = true
-        return (lightweight ??= this.matchRoutesLightweight(currentLocation))
-      }
+      const currentMatch = () =>
+        (lightweight ??= this.matchRoutesLightweight(current()))
 
       // check that from path exists in the current route tree
       // do this check only on navigations during test or development
@@ -2206,13 +2199,10 @@ export class RouterCore<
       }
     }
 
-    // Masked locations stay out: `opts.mask` is rebuilt from the current location.
-    if (
-      !(isServer ?? this.isServer) &&
-      !usedCurrent &&
-      opts._fromLocation &&
-      !next.maskedLocation
-    ) {
+    // A mask that reads the current location marks the whole result through
+    // `usedCurrent`. Route masks belong to the route tree and options, whose
+    // updates replace the cache.
+    if (!(isServer ?? this.isServer) && !usedCurrent && opts._fromLocation) {
       this.staticLocations!.set(opts, next)
     }
 
