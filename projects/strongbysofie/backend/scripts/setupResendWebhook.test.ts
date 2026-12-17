@@ -36,7 +36,12 @@ function sentJson(calls: ReadonlyArray<Call>, n: number) {
 type FakeApis = { calls: Array<Call>; layer: Layer.Layer<HttpClient.HttpClient> };
 
 /** Resend with `webhooks` already there, and Vercel; both record every call. */
-function fakeApis(webhooks: Array<Webhook>): FakeApis {
+function fakeApis(
+  webhooks: Array<Webhook>,
+  replies: { create: Response } = {
+    create: Response.json({ id: "wh_new", object: "webhook", signing_secret: SIGNING_SECRET }),
+  },
+): FakeApis {
   const calls: Array<Call> = [];
   const answer = (request: HttpClientRequest.HttpClientRequest) => {
     const url = new URL(request.url);
@@ -47,7 +52,7 @@ function fakeApis(webhooks: Array<Webhook>): FakeApis {
       return Response.json({ data: webhooks, has_more: false, object: "list" });
     }
     if (request.method === "POST" && url.pathname === "/webhooks") {
-      return Response.json({ id: "wh_new", object: "webhook", signing_secret: SIGNING_SECRET });
+      return replies.create;
     }
     if (request.method === "PATCH") {
       return Response.json({ id: url.pathname.split("/").at(-1), object: "webhook" });
@@ -168,6 +173,30 @@ describe("setupResendWebhook", () => {
         events: RESEND_WEBHOOK_EVENTS,
         status: "enabled",
       });
+    }),
+  );
+
+  it.effect("says why Resend refused, e.g. the plan's webhook limit", () =>
+    Effect.gen(function* () {
+      const apis = fakeApis([], {
+        create: Response.json(
+          {
+            message:
+              "You have reached the webhook endpoint limit of your plan. Upgrade to add more.",
+            name: "validation_error",
+            statusCode: 403,
+          },
+          { status: 403 },
+        ),
+      });
+
+      const result = yield* Effect.result(run({ apis }));
+
+      expect(Result.isFailure(result)).toBe(true);
+      expect(String(Result.isFailure(result) ? result.failure : "")).toContain(
+        "POST https://api.resend.com/webhooks answered 403: You have reached the webhook endpoint limit",
+      );
+      expect(apis.calls.map((call) => call.method)).toEqual(["GET", "POST"]);
     }),
   );
 

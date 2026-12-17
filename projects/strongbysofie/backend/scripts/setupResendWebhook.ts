@@ -83,14 +83,53 @@ const WebhookId = Schema.Struct({ id: Schema.String });
 
 const WebhookWithSecret = Schema.Struct({ signing_secret: Schema.NonEmptyString });
 
-/** An API authorised with `token`; non-2xx answers fail. */
+/**
+ * Resend or Vercel answered a request with an error, e.g. Resend's
+ * "You have reached the webhook endpoint limit of your plan".
+ *
+ * @internal Exported for tests.
+ */
+export class ApiRefusedError extends Schema.TaggedError<ApiRefusedError>()("ApiRefusedError", {
+  reason: Schema.String,
+  request: Schema.String,
+  status: Schema.Number,
+}) {
+  override get message() {
+    return `${this.request} answered ${this.status}: ${this.reason}`;
+  }
+}
+
+/** Both APIs' error bodies carry a `message` (Vercel's inside `error`). */
+const ErrorBody = Schema.Struct({
+  error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
+  message: Schema.optionalKey(Schema.String),
+});
+
+/** Fails a non-2xx answer with what the API said. */
+const refuseUnlessOk = Effect.fnUntraced(function* (
+  response: HttpClientResponse.HttpClientResponse,
+) {
+  if (response.status >= 200 && response.status < 300) {
+    return response;
+  }
+  const body = yield* HttpClientResponse.schemaBodyJson(ErrorBody)(response).pipe(
+    Effect.orElseSucceed(() => null),
+  );
+  return yield* new ApiRefusedError({
+    reason: body?.message ?? body?.error?.message ?? "no explanation",
+    request: `${response.request.method} ${response.request.url}`,
+    status: response.status,
+  });
+});
+
+/** An API authorised with `token`; a non-2xx answer fails with {@link ApiRefusedError}. */
 const authorisedClient = Effect.fn("authorisedClient")(function* (
   token: Redacted.Redacted<string>,
 ) {
   const client = yield* HttpClient.HttpClient;
   return client.pipe(
     HttpClient.mapRequest(HttpClientRequest.bearerToken(Redacted.value(token))),
-    HttpClient.filterStatusOk,
+    HttpClient.transformResponse(Effect.flatMap(refuseUnlessOk)),
   );
 });
 
