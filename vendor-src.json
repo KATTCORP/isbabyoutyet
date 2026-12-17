@@ -15,7 +15,13 @@
 				"**/.github/**",
 				"**/.vscode/**",
 				"**/.changeset/**",
-				"**/pnpm-lock.yaml"
+				"**/pnpm-lock.yaml",
+				".agents/**",
+				"ai-docs/**",
+				"**/benchmark/**",
+				".envrc",
+				"flake.lock",
+				"flake.nix"
 			]
 		},
 		"router": {
@@ -25,7 +31,23 @@
 			],
 			"url": "https://github.com/TanStack/router.git",
 			"version": "1.170.1",
-			"ref": "@tanstack/react-start@1.170.1"
+			"ref": "@tanstack/react-start@1.170.1",
+			"ignore": [
+				".agents/**",
+				"AGENTS.md",
+				"_artifacts/**",
+				"**/skills/**",
+				"gpt/**",
+				"**/.github/**",
+				"**/.changeset/**",
+				".devcontainer/**",
+				".nx/**",
+				".coderabbit.yaml",
+				"**/pnpm-lock.yaml",
+				"benchmarks/**",
+				"**/benchmarks/**",
+				"media/**"
+			]
 		}
 	}
 }
