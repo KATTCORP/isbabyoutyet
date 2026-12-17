@@ -85,7 +85,7 @@ function QuickBookList(props: NoirHeroProps) {
       aria-label={m.quick_book_label()}
       className={props.go === "show" ? "noir-quick noir-quick--show" : "noir-quick"}
     >
-      <p aria-hidden="true" className="noir-caps mb-2 text-(--noir-blush)">
+      <p aria-hidden="true" className="noir-quick__label noir-caps">
         {m.quick_book_label()}
       </p>
       <ul>
@@ -110,9 +110,10 @@ type NoirHeroFrameProps = {
 };
 
 /**
- * The first screen: Sofie's clip from a mammaträning class fills it, darkened,
- * and over it the logo (the page's only one up here: the header has none),
- * one line in wide capitals, and the way to book.
+ * The first screen: Sofie's clip from a mammaträning class fills it, bright
+ * and nearly as shot, and over it the logo (the page's only one up here: the
+ * header has none), one line in wide capitals on a blush strip, and the way
+ * to book on a cream card. Only the strip of clip behind the logo is shaded.
  */
 export function NoirHeroFrame(props: NoirHeroFrameProps) {
   return (
@@ -120,8 +121,10 @@ export function NoirHeroFrame(props: NoirHeroFrameProps) {
       <ReelVideo className="noir-hero__reel" reel={reels.mammatraning} />
       <div className="noir-hero__copy">
         <NoirLogo className="noir-hero__logo" />
-        <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
-        <div className="noir-hero__book">{props.children}</div>
+        <h1 className="noir-hero__title">
+          <span>{m.design_noir_hero_title()}</span>
+        </h1>
+        <div className="noir-hero__book noir-light">{props.children}</div>
       </div>
     </section>
   );

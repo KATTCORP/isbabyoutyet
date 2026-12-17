@@ -18,6 +18,14 @@ export type Photo = {
 /** A short, silent clip. `poster` is its first frame, shown while it loads and instead of it under reduced motion. */
 export type Reel = {
   readonly label: () => string;
+  /**
+   * The poster at 18 by 32 pixels as an inline WebP (about 200 bytes), drawn
+   * blurred under the clip so the frame has its colours on first paint,
+   * before the poster or the clip arrive. Made once from the poster with
+   * sharp: `.resize(18, 32).webp({ quality: 40 })`, base64. Remake it when
+   * the poster changes.
+   */
+  readonly placeholder: string;
   readonly poster: Photo;
   readonly src: string;
 };
@@ -239,12 +247,16 @@ export const reels = {
   /** 19 s montage of a mammaträning class: the group cheer, a mum crawling with her baby, babies at the tyre, pad work, kicks, laughter. Cuts every second or two. */
   mammatraning: {
     label: m.reel_label_mammatraning,
+    placeholder:
+      "data:image/webp;base64,UklGRswAAABXRUJQVlA4IMAAAABQBQCdASoSACAAPu1gqE4ppSOiMBgMATAdiWYAsO2MbUIq3Ja6VFNE5tmHIFJXnu2vdKAA/SGdGjfisw1RD6Z0lUQUsTxCSUidYtsN4oO60P1qamaYqiGoeAxDDB2BbtmRSczfPtBbKBrlqUDplpgjgKGOgbhlXMt4e8jO2IDO4TALnM85aw0TzmNCnTBiF1LNruAJQu2H0Behlc5Y32oUEa9/iLXJeLu93hqYL3aZpY2unab57cdwjSKcShY4AAA=",
     poster: photos.reelMammatraningPoster,
     src: "/photos/reel-mammatraning.mp4",
   },
   /** 11 s montage of tjejträning with Sofie's own caption burnt into the picture, in English: "be the reason why other women think they can do it too." */
   tjejtraning: {
     label: m.reel_label_tjejtraning,
+    placeholder:
+      "data:image/webp;base64,UklGRtAAAABXRUJQVlA4IMQAAAAQBgCdASoSACAAPu1ip02ppaMiMAgBMB2JQBYj2k3/wHiXKkvypns0+LzIrHFIeV1ZtmD22WFgXoAA/uLW79s/wSZTiys7uD9MblCOdthKz2GEfwEzVNJ7GrQSr9dO6REDqG/jzZ9wyAP1DTsGuxJ0Q0E3iwPrYQpz2CjmXERmeHmROYm/Hqq8K3R05asPTXJJh3fnhLV+3rfEf96iKtuQzLvqp9qCaunzKxQuFYWgYa6OuBqc0vHTRRuWAMFXCe4cNQAA",
     poster: photos.reelTjejtraningPoster,
     src: "/photos/reel-tjejtraning.mp4",
   },

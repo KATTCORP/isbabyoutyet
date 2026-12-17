@@ -195,17 +195,26 @@
 /* ---------- The first screen ---------- */
 
 /*
-  Sofie's clip fills the whole first screen, darkened, with the header laid
-  over its top. Phone: the logo and the line at the top, the way to book at
-  the bottom, the group in between. Wide screens: logo, line and booking in
-  a column on the left, over the darkest part; the clip (a 9:16 phone video)
-  is cropped to the width, centred on the group.
+  Sofie's clip fills the whole first screen, bright and nearly as shot (a
+  touch warmer), with the header laid over its top. Nothing darkens the
+  whole frame: a short warm shade sits only behind the logo and the header,
+  the line is set on a blush strip, and the way to book is a cream card with
+  an ink edge and a hard shadow, like a sticker on the picture. Phone: the
+  logo and the line at the top, the card at the bottom, the group clear in
+  between. Wide screens: logo, line and card in a column on the left; the
+  clip (a 9:16 phone video) is cropped to the width, centred on the group.
 */
 .noir-header {
   position: absolute;
   inset-inline: 0;
   top: 0;
   z-index: 10;
+  /* The clip is bright: the shade behind the bar does the work, this lifts the words a little more. */
+  text-shadow: 0 1px 8px rgb(32 19 17 / 0.55);
+}
+
+.noir-header .noir-button {
+  text-shadow: none;
 }
 
 /* The header's copy of the first screen's logo: only drawn where it can shrink into the bar (below). */
@@ -214,47 +223,82 @@
 }
 
 .noir-hero {
+  /* The shade behind the logo: espresso rather than black, so it reads warm. */
+  --noir-hero-shade: 32 19 17;
+
   position: relative;
   isolation: isolate;
   display: flex;
   min-height: 100svh;
   flex-direction: column;
   overflow: clip;
-  /* Room for the header row above, and for the pause button below. */
-  padding: 3.75rem 1.25rem 4.5rem;
+  /* Room for the header row above, and a strip of the mat below. */
+  padding: 3.75rem 1.25rem 2.5rem;
 }
 
 .noir-hero__reel {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--noir-coal);
+  background: var(--noir-blush);
 }
 
-.noir-hero__reel video {
+.noir-hero__reel video,
+.noir-hero__reel img {
   object-position: 50% 55%;
 }
 
-/* Dark where the words are: the top and the bottom on a phone. */
+.noir-hero__reel video {
+  filter: saturate(1.08) sepia(0.07) brightness(1.03);
+}
+
+/*
+  The clip's frame (ReelVideo). Under the video, the poster's colours from
+  the 18 by 32 pixel copy inlined in the HTML, blurred (scaled up so the
+  blur's soft edge stays outside the frame): something warm on first paint,
+  before any request. The video, poster included, fades in over it once it
+  has a frame; with reduced motion there is no clip to wait for, so the
+  poster shows as soon as it arrives.
+*/
+.reel-video__placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.08) sepia(0.07) brightness(1.03);
+  transform: scale(1.12);
+}
+
+.reel-video__clip {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.reel-video__clip[data-ready] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-video__clip {
+    opacity: 1;
+    transition: none;
+  }
+}
+
+/* Shade only at the top, behind the header and the logo; it is gone before the first faces. */
 .noir-hero__reel::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgb(13 11 10 / 0.82) 0%,
-    rgb(13 11 10 / 0.5) 34%,
-    rgb(13 11 10 / 0.45) 48%,
-    rgb(13 11 10 / 0.88) 72%,
-    var(--noir-black) 100%
+    rgb(var(--noir-hero-shade) / 0.72) 0,
+    rgb(var(--noir-hero-shade) / 0.55) 8rem,
+    rgb(var(--noir-hero-shade) / 0.2) 12rem,
+    transparent 16rem
   );
+  pointer-events: none;
   content: "";
-}
-
-/* The pause button stays above the shade, in the corner the words leave free. */
-.noir-hero__reel > button {
-  z-index: 1;
-  right: 1rem;
-  bottom: 1rem;
 }
 
 .noir-hero__copy {
@@ -264,38 +308,65 @@
   flex-direction: column;
 }
 
+.noir-hero__logo,
+.noir-header__logo svg {
+  filter: drop-shadow(0 2px 10px rgb(var(--noir-hero-shade, 32 19 17) / 0.45));
+}
+
 .noir-hero__logo {
   display: block;
   width: 100%;
   max-width: 24rem;
 }
 
+/* The line on a blush strip, set a little askew like tape: legible over any frame. */
 .noir-hero__title {
-  max-width: 24rem;
-  margin-top: 0.9rem;
-  font-size: 1.0625rem;
-  font-weight: 400;
-  letter-spacing: 0.14em;
-  line-height: 1.4;
+  max-width: 21rem;
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  line-height: 1.95;
   text-transform: uppercase;
-  text-wrap: balance;
-  text-shadow: 0 1px 12px rgb(13 11 10 / 0.6);
+  transform: rotate(-1.5deg);
+  transform-origin: left center;
 }
 
-/* The way to book sits at the bottom of the screen, under the group. */
+.noir-hero__title > span {
+  background: var(--noir-blush);
+  padding: 0.3em 0.55em;
+  color: var(--noir-ink);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* The way to book: a cream card at the bottom of the screen, under the group. */
 .noir-hero__book {
+  max-width: 27rem;
   margin-top: auto;
-  padding-top: 1rem;
+  margin-right: 0.3125rem;
+  border: 2px solid var(--noir-ink);
+  background: var(--noir-cream);
+  box-shadow: 0.3125rem 0.3125rem 0 var(--noir-ink);
+  padding: 1.1rem 1rem 0.85rem;
+}
+
+.noir-hero__book > :first-child {
+  margin-top: 0;
 }
 
 @media (min-width: 40rem) {
   .noir-hero {
-    padding: 5rem 2rem 5rem;
+    padding: 5rem 2rem 3.5rem;
   }
 
   .noir-hero__title {
     max-width: 30rem;
-    font-size: 1.3rem;
+    font-size: 1.125rem;
+  }
+
+  .noir-hero__book {
+    padding: 1.25rem 1.4rem 1rem;
   }
 }
 
@@ -306,16 +377,20 @@
     padding: 5.5rem 2.5rem 4.5rem;
   }
 
-  /* Dark on the left, under the words; the group shows on the right. */
+  /* A band along the top for the nav, and a soft shade behind the logo on the left; the group stays clear. */
   .noir-hero__reel::after {
     background:
-      linear-gradient(to top, var(--noir-black) 0%, transparent 22%),
       linear-gradient(
-        to right,
-        rgb(13 11 10 / 0.9) 0%,
-        rgb(13 11 10 / 0.78) 38%,
-        rgb(13 11 10 / 0.3) 72%,
-        rgb(13 11 10 / 0.25) 100%
+        to bottom,
+        rgb(var(--noir-hero-shade) / 0.75) 0,
+        rgb(var(--noir-hero-shade) / 0.62) 3rem,
+        transparent 7rem
+      ),
+      radial-gradient(
+        ellipse 44rem 30rem at 12rem 12rem,
+        rgb(var(--noir-hero-shade) / 0.6) 0,
+        rgb(var(--noir-hero-shade) / 0.45) 40%,
+        transparent 100%
       );
   }
 
@@ -335,12 +410,11 @@
 
   .noir-hero__title {
     max-width: 30rem;
-    margin-top: 1.25rem;
+    margin-top: 1.4rem;
   }
 
   .noir-hero__book {
-    margin-top: 0;
-    padding-top: 0;
+    margin-top: 2rem;
   }
 }
 
@@ -465,10 +539,21 @@
   }
 }
 
-/* Every round you can book, right under the line. */
+/* Every round you can book, on the first screen's card. */
 .noir-quick {
-  margin-top: 1.1rem;
-  max-width: 27rem;
+  margin-top: 0;
+}
+
+/* "Öppet för bokning" as a blush tab stuck on the card's top edge. */
+.noir-quick__label {
+  width: fit-content;
+  margin: -2rem 0 0.25rem -0.4rem;
+  border: 2px solid var(--noir-ink);
+  background: var(--noir-blush);
+  padding: 0.2rem 0.65rem;
+  color: var(--noir-ink);
+  font-weight: 600;
+  transform: rotate(-2deg);
 }
 
 .noir-quick__row {
@@ -477,12 +562,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.9rem;
-  border-top: 1px solid var(--noir-line);
   padding: 0.45rem 0;
 }
 
-.noir-quick li:last-child .noir-quick__row {
-  border-bottom: 1px solid var(--noir-line);
+/* Rules only between the rows: the card is the frame. */
+.noir-quick li + li .noir-quick__row {
+  border-top: 1px solid var(--noir-line);
 }
 
 .noir-quick__title {
@@ -508,9 +593,9 @@
   flex-shrink: 0;
   align-items: center;
   gap: 0.4rem;
-  background: var(--noir-blush);
+  background: var(--noir-ink);
   padding: 0 0.85rem;
-  color: var(--noir-ink);
+  color: var(--noir-cream);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -526,7 +611,24 @@
 }
 
 .noir-quick__row:hover .noir-quick__go {
-  background: var(--noir-blush-deep);
+  background: #2c2622;
+}
+
+/* On a phone the card stays low, under the group: tighter rows. */
+@media (max-width: 39.99rem) {
+  .noir-quick__row {
+    min-height: 3.25rem;
+    padding: 0.4rem 0;
+  }
+
+  .noir-quick__title {
+    font-size: 0.875rem;
+    letter-spacing: 0.1em;
+  }
+
+  .noir-quick__meta {
+    font-size: 0.875rem;
+  }
 }
 
 /* On the narrowest phones a long course name still gets one line. */
@@ -538,12 +640,6 @@
 
   .noir-quick--show .noir-quick__meta {
     font-size: 0.875rem;
-  }
-}
-
-@media (min-width: 64rem) {
-  .noir-quick {
-    margin-top: 2rem;
   }
 }
 
