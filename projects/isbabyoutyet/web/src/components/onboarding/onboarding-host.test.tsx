@@ -1,6 +1,6 @@
 import { fireEvent } from "@testing-library/react";
 import { convexQuery } from "@workspace/convex-query";
-import { QueryClientProvider } from "@raf-query/react";
+import { QueryClientProvider, swr } from "@raf-query/react";
 import { ConvexProvider } from "convex/react";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import type { OnboardingStepId } from "@isbabyoutyet/backend/src/onboardingSteps";
@@ -26,15 +26,11 @@ async function renderOnboardingHost(opts: {
 }) {
   const onboarding = await loadQuery(
     opts.harness.queryClient,
-    convexQuery(api.onboarding.getMine),
-    {},
+    swr(convexQuery(api.onboarding.getMine), {}),
   );
   return await renderWithTestRouter(
     <QueryClientProvider client={opts.harness.queryClient}>
-      <ConvexProvider
-        // @ts-expect-error — integration client is not ConvexReactClient
-        client={opts.harness.convexClient}
-      >
+      <ConvexProvider client={opts.harness.convexClient}>
         <LocaleProvider locale="en-GB">
           <OnboardingHostWithSession
             enabled={undefined}
@@ -91,7 +87,10 @@ async function seedAllOnboardingStepsDone(
 
 test("returns null for anonymous visitors", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const onboarding = await loadQuery(harness.queryClient, convexQuery(api.onboarding.getMine), {});
+  const onboarding = await loadQuery(
+    harness.queryClient,
+    swr(convexQuery(api.onboarding.getMine), {}),
+  );
 
   await using view = await renderWithConvexTest({
     harness,

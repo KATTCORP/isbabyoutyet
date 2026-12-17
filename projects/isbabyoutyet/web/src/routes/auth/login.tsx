@@ -23,7 +23,7 @@ import { DEMO_USER } from "@isbabyoutyet/backend/src/seedCredentials";
 import { DemoAccountPicker } from "@/components/demo-account-picker";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import type { TranslationFunction } from "@/lib/i18n";
-import { translate, useI18n } from "@/lib/i18n";
+import { translator, useI18n } from "@/lib/i18n";
 import { robotsNoIndexMeta } from "@/lib/seo";
 import { sharedCacheHeaders, untilDeploy } from "@/lib/cache";
 import { babyLoginHomeLink, loginSuccessTarget } from "@/lib/baby-login-redirect";
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/auth/login")({
   head: (opts) => ({
     meta: [
       {
-        title: translate(opts.match.context.locale, "Log in – Is Baby Out Yet?"),
+        title: translator(opts.match.context.locale)("Log in – Is Baby Out Yet?"),
       },
       ...robotsNoIndexMeta(),
     ],

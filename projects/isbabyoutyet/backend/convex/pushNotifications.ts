@@ -2,7 +2,7 @@
 
 import type { PaginationResult } from "convex/server";
 import { v } from "convex/values";
-import webPush from "web-push";
+import { sendNotification as sendWebPush, setVapidDetails } from "web-push";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
@@ -61,13 +61,13 @@ async function sendNotificationToSubscription(
     subscription: PushSubscriptionKeys;
   },
 ): Promise<boolean> {
-  webPush.setVapidDetails(
+  setVapidDetails(
     env.VAPID_SUBJECT ?? "mailto:admin@isbabyoutyet.com",
     requiredEnv("VAPID_PUBLIC_KEY", env.VAPID_PUBLIC_KEY),
     requiredEnv("VAPID_PRIVATE_KEY", env.VAPID_PRIVATE_KEY),
   );
   try {
-    await webPush.sendNotification(
+    await sendWebPush(
       {
         endpoint: opts.subscription.endpoint,
         keys: {

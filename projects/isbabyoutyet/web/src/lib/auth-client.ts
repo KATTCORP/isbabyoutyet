@@ -17,7 +17,7 @@ import type { AuthTokenFetcher } from "convex/browser";
 import { parseConvexTokenFromAuthResponse } from "@isbabyoutyet/backend/src/convexToken";
 import { isValidTimeZone, TIME_ZONE_HINT_HEADER } from "@isbabyoutyet/backend/src/timeZone";
 import { parseVisitorIdHint, VISITOR_ID_HINT_HEADER } from "@isbabyoutyet/backend/src/visitorId";
-import { getDetectedLocale, translate } from "@/lib/i18n";
+import { getDetectedLocale, translator } from "@/lib/i18n";
 import type { TranslationFunction } from "@/lib/i18n";
 import { convexQuery, watchConvexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
@@ -68,7 +68,7 @@ export class SessionExpiredError extends Error {
   override name = "SessionExpiredError";
 
   constructor() {
-    super(translate(getDetectedLocale(), "Your session has expired. Please sign in again."));
+    super(translator(getDetectedLocale())("Your session has expired. Please sign in again."));
   }
 }
 
@@ -184,7 +184,10 @@ export class SessionConvexReactClient extends ConvexReactClient {
  * while it fetches, and a `clearAuth` issued during that pause is dropped, so
  * the server would keep the old identity.
  */
-export function setClientToken(convexReactClient: ConvexReactClient, token: string | null) {
+export function setClientToken(
+  convexReactClient: Pick<ConvexReactClient, "setAuth">,
+  token: string | null,
+) {
   let nextToken = token;
   convexReactClient.setAuth(async (opts) => {
     if (!opts.forceRefreshToken && nextToken) {
@@ -205,7 +208,7 @@ export function setClientToken(convexReactClient: ConvexReactClient, token: stri
  * `/convex/token` twice before the socket sends anything, and for a visitor
  * without a session both answers are known to be 401.
  */
-export function setClientAnonymous(convexReactClient: ConvexReactClient) {
+export function setClientAnonymous(convexReactClient: Pick<ConvexReactClient, "setAuth">) {
   convexReactClient.setAuth(async () => null);
 }
 
@@ -214,7 +217,7 @@ export function setClientAnonymous(convexReactClient: ConvexReactClient) {
  *
  * @internal exported for tests
  */
-export function clearClientToken(convexReactClient: ConvexReactClient) {
+export function clearClientToken(convexReactClient: Pick<ConvexReactClient, "clearAuth">) {
   convexReactClient.clearAuth();
 }
 

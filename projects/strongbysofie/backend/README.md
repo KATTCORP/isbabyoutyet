@@ -7,9 +7,9 @@ by hand), and the receipts she issues from `/admin` when an invoice is paid.
 
 The auth layout is ported from [Marvetta](../../marvetta/README.md), which
 copied it from [Is Baby Out Yet?](../../isbabyoutyet/backend/README.md).
-Before writing Convex code, read
-`../../isbabyoutyet/backend/convex/_generated/ai/guidelines.md` (this backend
-doesn't install its own copy; `aiFiles` is off in `convex.json`).
+Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
+(docs that match the installed version; this backend doesn't install AI files,
+`aiFiles` is off in `convex.json`).
 
 | Path                                                                                                                                                                                                                     | What                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

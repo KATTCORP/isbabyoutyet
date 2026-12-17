@@ -163,7 +163,9 @@ test("a token stops working when it expires", async () => {
 
   vi.setSystemTime(NOW.getTime() + 89 * 24 * 60 * 60 * 1000);
   expect(await t.mutation(api.mcp.authenticate, { token })).toEqual({ status: "ok" });
-  vi.setSystemTime(NOW.getTime() + 90 * 24 * 60 * 60 * 1000);
+  // A second past 90 days: the token was made a few ms after NOW (convex-test
+  // runs each transaction at least 1 ms after the last).
+  vi.setSystemTime(NOW.getTime() + 90 * 24 * 60 * 60 * 1000 + 1000);
   expect(await t.mutation(api.mcp.authenticate, { token })).toEqual({ status: "unauthorized" });
 });
 
@@ -195,7 +197,9 @@ test("each token may make 120 calls a minute; the next waits for the window to e
   for (let call = 0; call < MCP_RATE_LIMIT.calls; call++) {
     expect(await t.mutation(api.mcp.authenticate, { token })).toEqual({ status: "ok" });
   }
-  vi.setSystemTime(NOW.getTime() + 20_000);
+  // convex-test runs each transaction at least 1 ms after the last, so the
+  // window opened a few ms after NOW: half a second still rounds up to 40.
+  vi.setSystemTime(NOW.getTime() + 20_500);
   expect(await t.mutation(api.mcp.authenticate, { token })).toEqual({
     retryAfterSeconds: 40,
     status: "rate_limited",
@@ -208,7 +212,7 @@ test("each token may make 120 calls a minute; the next waits for the window to e
   expect(await t.mutation(api.mcp.authenticate, { token: other.token })).toEqual({ status: "ok" });
   expect(await auditLog(t)).toEqual([]);
 
-  vi.setSystemTime(NOW.getTime() + 60_000);
+  vi.setSystemTime(NOW.getTime() + 61_000);
   expect(await callTool(t, { call: LIST, token })).toMatchObject({ status: "done" });
 });
 
@@ -584,7 +588,8 @@ test("update_course changes only what the patch names, through the course rules"
       endDate: "2027-11-03",
       sessions: [{ ...made.sessions[0], spotsLeft: null }],
       spotsPerSession: null,
-      updatedAt: NOW.getTime(),
+      // Each convex-test transaction runs at least 1 ms after the last.
+      updatedAt: expect.closeTo(NOW.getTime(), -3),
       weeks: 10,
     },
   });

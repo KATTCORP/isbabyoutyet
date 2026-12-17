@@ -19,7 +19,7 @@ import {
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { BabyIcon, KeyIcon } from "@phosphor-icons/react";
 import type { TranslationFunction } from "@/lib/i18n";
-import { translate, useI18n } from "@/lib/i18n";
+import { translator, useI18n } from "@/lib/i18n";
 import { robotsNoIndexMeta } from "@/lib/seo";
 
 const searchSchema = z.object({
@@ -47,7 +47,7 @@ export const Route = createFileRoute("/auth/reset-password")({
   head: (opts) => ({
     meta: [
       {
-        title: translate(opts.match.context.locale, "Choose a new password – Is Baby Out Yet?"),
+        title: translator(opts.match.context.locale)("Choose a new password – Is Baby Out Yet?"),
       },
       ...robotsNoIndexMeta(),
     ],

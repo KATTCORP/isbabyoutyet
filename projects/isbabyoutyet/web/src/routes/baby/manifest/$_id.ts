@@ -2,7 +2,7 @@ import { getThemePrimaryColor } from "@/components/baby/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
-import { translate } from "@/lib/i18n";
+import { translator } from "@/lib/i18n";
 import { babyCache, withSharedCache } from "@/lib/cache";
 
 type WebAppManifestIcon = {
@@ -45,13 +45,13 @@ export const Route = createFileRoute("/baby/manifest/$_id")({
         }
 
         const locale = baby.resolvedLocale;
-        const name = translate(locale, "Is {{name}} out yet?", { name: baby.name });
+        const name = translator(locale)("Is {{name}} out yet?", { name: baby.name });
         const themeColor = getThemePrimaryColor(baby.theme);
         const permanentUrl = `/baby/${baby._id}`;
 
         const manifest: WebAppManifest = {
           background_color: "#0f172a",
-          description: translate(locale, "Track {{name}}'s journey – know when baby arrives!", {
+          description: translator(locale)("Track {{name}}'s journey – know when baby arrives!", {
             name: baby.name,
           }),
           display: "standalone",

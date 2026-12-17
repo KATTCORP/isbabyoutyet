@@ -1,4 +1,4 @@
-import { getData } from "@raf-query/react";
+import { getData, prefetch, revalidate } from "@raf-query/react";
 import { getFunctionName } from "convex/server";
 import { expect, test } from "vitest";
 import { makeResource } from "@isbabyoutyet/backend/convex/test.resource";
@@ -6,7 +6,7 @@ import { visitorTag } from "@isbabyoutyet/backend/src/visitorId";
 import { stubNoWindowResource } from "@/test/stubJsdomWindow";
 import { stubQueryClientResource } from "@/test/stubQueryClient";
 import { visitorTagQuery } from "./visitor-tag";
-import { fetchQueryData, prefetchQuery } from "@/test/loadQuery";
+import { fetchQueryData, loadQuery } from "@/test/loadQuery";
 
 const VISITOR_ID_STORAGE_KEY = "encouragement-visitor-id";
 
@@ -37,7 +37,7 @@ test("the browser hashes its stored visitor id with the baby's id", async () => 
   using _visitor = storedVisitorIdResource("visitor-1");
   await using stub = stubQueryClientResource(answerBaby, { isServer: false });
 
-  const tag = await fetchQueryData(stub.queryClient, visitorTagQuery, "baby-smith");
+  const tag = await fetchQueryData(stub.queryClient, revalidate(visitorTagQuery, "baby-smith"));
 
   expect(tag).toBe(await visitorTag({ babyId: "baby-1", visitorId: "visitor-1" }));
 });
@@ -46,14 +46,18 @@ test("a visitor who has never posted has no tag, and the baby isn't read for one
   using _visitor = storedVisitorIdResource(null);
   await using stub = stubQueryClientResource(rejectConvexQueries, { isServer: false });
 
-  expect(await fetchQueryData(stub.queryClient, visitorTagQuery, "baby-smith")).toBeNull();
+  expect(
+    await fetchQueryData(stub.queryClient, revalidate(visitorTagQuery, "baby-smith")),
+  ).toBeNull();
 });
 
 test("a baby that doesn't exist has no tag", async () => {
   using _visitor = storedVisitorIdResource("visitor-1");
   await using stub = stubQueryClientResource(() => Promise.resolve(null), { isServer: false });
 
-  expect(await fetchQueryData(stub.queryClient, visitorTagQuery, "no-such-baby")).toBeNull();
+  expect(
+    await fetchQueryData(stub.queryClient, revalidate(visitorTagQuery, "no-such-baby")),
+  ).toBeNull();
 });
 
 test("the server never hashes, so the tag stays pending through SSR", async () => {
@@ -61,7 +65,7 @@ test("the server never hashes, so the tag stays pending through SSR", async () =
   using _window = stubNoWindowResource();
   await using stub = stubQueryClientResource(rejectConvexQueries, { isServer: true });
 
-  await prefetchQuery(stub.queryClient, visitorTagQuery, "baby-smith");
+  await loadQuery(stub.queryClient, prefetch(visitorTagQuery, "baby-smith"));
   await new Promise((resolve) => setTimeout(resolve, 10));
 
   expect(getData(stub.queryClient, visitorTagQuery, "baby-smith")).toBeUndefined();
