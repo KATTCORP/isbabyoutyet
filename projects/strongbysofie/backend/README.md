@@ -1218,16 +1218,16 @@ says), ship that, then make the field required in a later PR.
 
 `bookings.state` is optional (`bookingFieldsValidator` in
 [`bookingValidators.ts`](convex/bookingValidators.ts)) for one deploy: the
-booking's lifecycle as a discriminated union on `kind`, `reserved`
-(`since`, `notifyBy`: tell the admins by then, `adminNotifiedAt`),
-`confirmed` (`at`, `adminNotifiedAt`), `paid` (`at`, `receipt`) or
-`cancelled` (`at`). It is what the booking state machine runs on. Every
+booking's lifecycle as a discriminated union on `kind`: `reserved`
+(`since`, `notifyBy`: tell the admins by then), `announced` (still
+reserved, the admins told: `since`, `adminNotifiedAt`), `confirmed` (`at`,
+`adminNotifiedAt`), `paid` (`at`, `receipt`) or `cancelled` (`at`). It is what the booking state machine runs on. Every
 write of `status` writes it too (`insertBooking`, the confirmation going,
 `markPaid`, `cancel`, the demo seed), and the `bookings:backfillState` step
 in [`configureVercel.ts`](scripts/configureVercel.ts) writes it on rows from
 before it, on every target, safe to run again: cancelled and paid keep
-that, a booking whose confirmation went is confirmed, the rest reserved with
-no timer left. Nothing reads it yet. **The next PR makes it required** and
+that, a booking whose confirmation went is confirmed, and the rest are
+announced (nobody is to tell the admins of them any more). Nothing reads it yet. **The next PR makes it required** and
 moves the readers of `status` onto it.
 
 Once production has data, read

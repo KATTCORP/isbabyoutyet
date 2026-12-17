@@ -481,7 +481,6 @@ test("a booking's lifecycle state follows it: reserved, confirmed, paid, cancell
   const stateOf = async (id = inserted.bookingId) => (await rowOf(id))?.state;
   const now = (await rowOf())?.createdAt ?? 0;
   expect(await stateOf()).toStrictEqual({
-    adminNotifiedAt: null,
     kind: "reserved",
     notifyBy: now + 15 * 60_000,
     since: now,
@@ -577,13 +576,8 @@ test("the deploy step writes the lifecycle state on bookings from before it, onc
       at: (await bookingRow(t, cecilia.reference)).updatedAt,
       kind: "cancelled",
     },
-    // No timer for a booking from before: the admins were told when it was made.
-    [disa.reference]: {
-      adminNotifiedAt: disa.createdAt,
-      kind: "reserved",
-      notifyBy: Number.MAX_SAFE_INTEGER,
-      since: disa.createdAt,
-    },
+    // Nobody is to tell the admins of one from before: they see it on /admin.
+    [disa.reference]: { adminNotifiedAt: disa.createdAt, kind: "announced", since: disa.createdAt },
   });
   expect(await t.mutation(internal.bookings.backfillState, {})).toStrictEqual({ written: 0 });
 });

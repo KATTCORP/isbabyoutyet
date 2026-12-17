@@ -386,12 +386,7 @@ export const insertBooking = internalMutation({
       reference,
       sessionIds: [...accepted.sessionIds],
       sessionsPerWeek: accepted.sessionsPerWeek,
-      state: {
-        adminNotifiedAt: null,
-        kind: "reserved",
-        notifyBy: now + NOTIFY_ADMINS_WITHIN_MS,
-        since: now,
-      },
+      state: { kind: "reserved", notifyBy: now + NOTIFY_ADMINS_WITHIN_MS, since: now },
       status: "booked",
       updatedAt: now,
     });
@@ -1271,7 +1266,7 @@ export const markEmailed = internalMutation({
  * bookings from before it (`backfilledState`), so a later deploy can make
  * it required. Safe to run again; answers how many it wrote. A booking
  * cancelled or paid keeps that, one whose confirmation went is confirmed,
- * and the rest are reserved.
+ * and the rest are announced (reserved, with no word to the admins due).
  */
 export const backfillState = internalMutation({
   args: {},
@@ -1289,14 +1284,8 @@ export const backfillState = internalMutation({
       } else if (booking.status === "paid" && booking.receipt !== null) {
         state = { at: booking.updatedAt, kind: "paid", receipt: booking.receipt };
       } else if (sentAt === null) {
-        // The admins were told of every booking so far when its confirmation
-        // went, or never: no timer to tell them now.
-        state = {
-          adminNotifiedAt: booking.createdAt,
-          kind: "reserved",
-          notifyBy: Number.MAX_SAFE_INTEGER,
-          since: booking.createdAt,
-        };
+        // Nobody is to tell the admins of it any more: they see it on /admin.
+        state = { adminNotifiedAt: booking.createdAt, kind: "announced", since: booking.createdAt };
       } else {
         state = { adminNotifiedAt: sentAt, at: sentAt, kind: "confirmed" };
       }

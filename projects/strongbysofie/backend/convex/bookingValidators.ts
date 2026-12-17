@@ -196,13 +196,14 @@ export const receiptValidator = v.object({
 export const NOTIFY_ADMINS_WITHIN_MS = 15 * 60_000;
 
 /**
- * Where a booking is in its lifecycle: the union a booking machine will
+ * Where a booking is in its lifecycle: the union the booking machine will
  * own, one member per state, each holding only its own data.
  *
- * - `reserved`: the place is held; its confirmation hasn't been delivered.
- *   `notifyBy`: when the admins hear of it at the latest;
- *   `adminNotifiedAt`: when they did, `null` until then.
- * - `confirmed`: the confirmation went out; the admins have heard of it.
+ * - `reserved`: the place is held, and the admins haven't heard of it yet:
+ *   they do by `notifyBy` at the latest.
+ * - `announced`: still reserved, and the admins have heard of it
+ *   (`adminNotifiedAt`): its confirmation hasn't arrived yet.
+ * - `confirmed`: the confirmation arrived; the admins have heard of it.
  * - `paid`: marked paid, with the receipt's fixed copy.
  * - `cancelled`: its places are free again.
  *
@@ -211,12 +212,8 @@ export const NOTIFY_ADMINS_WITHIN_MS = 15 * 60_000;
  * `status` until the booking machine takes over and makes it required.
  */
 export const bookingStateValidator = v.union(
-  v.object({
-    adminNotifiedAt: v.union(v.number(), v.null()),
-    kind: v.literal("reserved"),
-    notifyBy: v.number(),
-    since: v.number(),
-  }),
+  v.object({ kind: v.literal("reserved"), notifyBy: v.number(), since: v.number() }),
+  v.object({ adminNotifiedAt: v.number(), kind: v.literal("announced"), since: v.number() }),
   v.object({ adminNotifiedAt: v.number(), at: v.number(), kind: v.literal("confirmed") }),
   v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
   v.object({ at: v.number(), kind: v.literal("cancelled") }),
