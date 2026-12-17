@@ -510,7 +510,10 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
     return emailsSent(env.log)[0]?.text ?? "";
   };
 
-  const [annaConfirmation] = emailsSent(env.log);
+  // The three confirmations are sent concurrently: find Anna's by address.
+  const annaConfirmation = emailsSent(env.log).find(
+    (email) => email.to === participant("Anna Andersson").email,
+  );
   const annaReceipt = await paid(anna.reference);
   for (const text of [annaConfirmation?.text ?? "", annaReceipt]) {
     expect(text).toContain(`(.ics): ${calendar}.ics?sessions=thu&lang=sv`);
