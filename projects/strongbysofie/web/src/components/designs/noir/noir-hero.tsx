@@ -2,7 +2,7 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import type { ReactNode } from "react";
 
 import { BookLink } from "@/components/book-link";
-import { NoirIcon, NoirLogo } from "@/components/designs/noir/noir-ui";
+import { NoirIcon, NoirLogo, NoirPhoto } from "@/components/designs/noir/noir-ui";
 import { ReelVideo } from "@/components/reel-video";
 import {
   courseDaysShort,
@@ -13,7 +13,7 @@ import {
   priceLabel,
   singleClassDaysShort,
 } from "@/lib/course-format";
-import { reels } from "@/lib/photos";
+import { photos, reels } from "@/lib/photos";
 import type { QuickBook } from "@/lib/quick-book";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -85,7 +85,7 @@ function QuickBookList(props: NoirHeroProps) {
       aria-label={m.quick_book_label()}
       className={props.go === "show" ? "noir-quick noir-quick--show" : "noir-quick"}
     >
-      <p aria-hidden="true" className="noir-caps mb-2 text-(--noir-blush)">
+      <p aria-hidden="true" className="noir-caps noir-quick__label">
         {m.quick_book_label()}
       </p>
       <ul>
@@ -110,17 +110,57 @@ type NoirHeroFrameProps = {
 };
 
 /**
- * The first screen: Sofie's clip from a mammaträning class fills it, darkened,
- * and over it the logo (the page's only one up here: the header has none),
- * one line in wide capitals, and the way to book.
+ * The clip as an instant photo pinned to the first screen: a white-bordered
+ * card, tilted, taped at the top, with a sticker on its corner and the class
+ * written underneath by hand. Two more of Sofie's photos peek out behind it;
+ * they are only decoration, so they are not read out.
+ */
+function NoirHeroSnap() {
+  return (
+    <div className="noir-snap">
+      <div aria-hidden="true" className="noir-snap__behind noir-snap__behind--left">
+        <NoirPhoto
+          className="noir-snap__still"
+          eager={false}
+          imageClassName="object-[50%_45%]"
+          photo={photos.padsAndBaby}
+        />
+      </div>
+      <div aria-hidden="true" className="noir-snap__behind noir-snap__behind--right">
+        <NoirPhoto
+          className="noir-snap__still"
+          eager={false}
+          imageClassName="object-[50%_40%]"
+          photo={photos.smilePads}
+        />
+      </div>
+      <figure className="noir-snap__card">
+        <span aria-hidden="true" className="noir-snap__tape" />
+        <ReelVideo className="noir-snap__reel" reel={reels.mammatraning} />
+        <figcaption className="noir-snap__caption noir-script">
+          {m.course_kind_mammatraning()}
+        </figcaption>
+        <span aria-hidden="true" className="noir-snap__sticker">
+          <NoirIcon className="size-7" name="heart" />
+        </span>
+      </figure>
+    </div>
+  );
+}
+
+/**
+ * The first screen, warm and light: the logo (the page's only one up here:
+ * the header has none) and one line in wide capitals, Sofie's clip from a
+ * mammaträning class as a tilted instant photo, and the way to book. A
+ * scalloped edge at the bottom hands over to the black page below.
  */
 export function NoirHeroFrame(props: NoirHeroFrameProps) {
   return (
-    <section className="noir-hero" id="top">
-      <ReelVideo className="noir-hero__reel" reel={reels.mammatraning} />
+    <section className="noir-hero noir-light" id="top">
       <div className="noir-hero__copy">
         <NoirLogo className="noir-hero__logo" />
         <h1 className="noir-hero__title">{m.design_noir_hero_title()}</h1>
+        <NoirHeroSnap />
         <div className="noir-hero__book">{props.children}</div>
       </div>
     </section>

@@ -95,7 +95,7 @@ function card(course: PublicCourse) {
 }
 
 describe("the first screen", () => {
-  it("has one logo at the top: the big one over the clip, none in the header", async () => {
+  it("has one logo at the top: the big one in the first screen, none in the header", async () => {
     using _view = await renderHome([SPRING]);
 
     expect(
@@ -111,7 +111,7 @@ describe("the first screen", () => {
     ).toBeTruthy();
   });
 
-  it("plays the clip behind the logo, showing its still first and fetching nothing early", async () => {
+  it("plays the clip in the first screen, showing its still first and fetching nothing early", async () => {
     using _view = await renderHome([]);
 
     const video = firstScreen().querySelector("video");
