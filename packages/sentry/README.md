@@ -30,8 +30,10 @@ Browsers send errors and traces, never their `console`.
 4. In `src/server.ts`, import `./instrument.server` first and pass the fetch
    handler to `wrapFetchWithSentry`. `initServerSentry` takes `consoleLogs`:
    `{ redact }` also sends the server's `console` output to Sentry Logs, each
-   line run through `redact` like `redactEvents` does for errors (Strong by
-   Sofie); `null` leaves logs in the host's own log.
+   line run through `redact` like `redactEvents` does for errors: at least
+   `redactPersonalData` (Sous Vide Guide), or an app's own function that
+   adds its secrets (Strong by Sofie). `null` leaves logs in the host's own
+   log.
 5. In `src/router.tsx`, call `addRouterTracing(router)` and set
    `defaultOnCatch: reportRouterError`.
 6. Spread `sentryVitePlugins({ appName })` last in the Vite plugin list.
