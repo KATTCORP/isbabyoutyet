@@ -50,8 +50,7 @@ test("the course's id or an old slug redirects for good to its current slug, the
       (thrown) =>
         isRedirect(thrown) &&
         thrown.status === 308 &&
-        thrown.headers.get("location") === "/book/mammatraning-var-2027?lang=en&utm=mail" &&
-        thrown.headers.get("cache-control") === "no-store",
+        thrown.headers.get("location") === "/book/mammatraning-var-2027?lang=en&utm=mail",
     );
     expect(queryFn.mock.calls[0]?.[1]).toStrictEqual({ ref });
   }

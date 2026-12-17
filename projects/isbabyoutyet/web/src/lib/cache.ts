@@ -156,6 +156,20 @@ export function withImmutableCache(response: Response) {
   return immutable;
 }
 
+/**
+ * `vary` without `Cookie`. Paraglide adds `Vary: Cookie` to every response,
+ * and Vercel's CDN stores nothing that varies on `Cookie`; a shared response
+ * is the same for every visitor without a personal cookie, and personal
+ * requests have a cache key of their own (`personal-cache-key.ts`).
+ */
+function varyWithoutCookie(vary: string) {
+  return vary
+    .split(",")
+    .map((field) => field.trim())
+    .filter((field) => field !== "" && field.toLowerCase() !== "cookie")
+    .join(", ");
+}
+
 function isShared(response: Response) {
   return /\bs-maxage=/.test(response.headers.get("Vercel-CDN-Cache-Control") ?? "");
 }
@@ -177,6 +191,12 @@ export function finishCaching(response: Response, opts: { personal: boolean; req
     finished.status === 200 &&
     !finished.headers.has("Set-Cookie")
   ) {
+    const vary = varyWithoutCookie(finished.headers.get("Vary") ?? "");
+    if (vary === "") {
+      finished.headers.delete("Vary");
+    } else {
+      finished.headers.set("Vary", vary);
+    }
     return finished;
   }
   finished.headers.set("Cache-Control", PRIVATE);

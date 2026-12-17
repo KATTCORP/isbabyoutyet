@@ -89,11 +89,60 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   locale in route context: that is a snapshot, taken from the server render
   on hydration (a CDN-cached page may have been rendered in another
   language), so the copy switched while dates and prices stayed behind. Server HTML is cached on Vercel's CDN per locale
-  (`src/lib/cdn-cache.ts`, `src/lib/locale-cache-key.ts`, from Sous Vide
-  Guide).
+  ([Caching](#caching)).
 - **Build env:** `vite build` calls `parseBuildEnv`
   ([`src/lib/build-env.ts`](src/lib/build-env.ts)) first and fails naming
   every missing variable. `vite dev` does not check.
+
+## Caching
+
+Vercel's CDN keeps what most visitors get, so most of them never reach the
+server. Server responses are decided in one place,
+[`src/lib/cdn-cache.ts`](src/lib/cdn-cache.ts) (`finishCaching`, the last
+step in [`src/server.ts`](src/server.ts)); static files in
+[`vercel.json`](vercel.json).
+
+| What                                                                                                       | Browser (`Cache-Control`)                              | CDN (`Vercel-CDN-Cache-Control`)                            | Shared by                               | Dropped when                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `/`, `/book/<slug>`, `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>`                               | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=86400`, tag `courses` | anonymous visitors with the same locale | a public course is written, or five minutes pass (then the next visitor gets the old copy while a new one renders) |
+| Their old-address redirects (`308`) and Google Calendar's `302`                                            | `no-store`                                             | as above                                                    | as above                                | as above                                                                                                           |
+| `/robots.txt`, `/sitemap.xml`                                                                              | `public, max-age=0, must-revalidate`                   | `s-maxage=86400, stale-while-revalidate=31536000`           | everyone                                | the next deploy                                                                                                    |
+| `/assets/*` (hashed by the build)                                                                          | `public, max-age=31536000, immutable` (Vercel's own)   | the deployment                                              | everyone                                | never: a new build has new names                                                                                   |
+| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                           | `public, max-age=86400, stale-while-revalidate=604800` | `max-age=31536000`                                          | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                |
+| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes | `private, no-store`                                    | not kept                                                    | nobody                                  |                                                                                                                    |
+
+- **Per locale.** The course pages render in the visitor's language: the
+  locale cookie, else `Accept-Language`. Vercel won't key its cache on
+  `Cookie` (and caches nothing that varies on it, which Paraglide's
+  `Vary: Cookie` asks, so `finishCaching` drops it). The routes in
+  [`src/lib/locale-cache-key.ts`](src/lib/locale-cache-key.ts) copy the
+  cookie into a `?__locale=` key instead, which `server.ts` strips; without
+  the cookie the copy varies on `Accept-Language`. A render is only shared
+  under the key of the locale it was rendered in.
+- **Signed-in visitors** (a Better Auth cookie) get a key of their own,
+  which is never shared, so they never get the anonymous copy and their
+  render (which carries their Convex token) is never stored.
+- **Courses change without a deploy.** Every course page is tagged
+  `courses`, and a write to a course that is or was public (the admin form
+  or the MCP server, not a draft's) purges it: the backend's
+  [`cdnPurge.ts`](../backend/convex/cdnPurge.ts) asks
+  `POST /api/cache/purge` ([`src/routes/api/cache/purge.ts`](src/routes/api/cache/purge.ts),
+  [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)), which
+  deletes the tag with Vercel's own purge API. No token to set up: the
+  request is signed with a token both derive from `BETTER_AUTH_SECRET`.
+- **Places left change with every booking**, which purges nothing: the
+  cached HTML may show a count up to five minutes (or, the first visitor
+  after a quiet day, a day) old. The home page and the booking page read
+  the courses live (`usePublicCourses`, `usePublicCourse`), so the count,
+  and whether a course is full, is Convex's right after the page loads
+  (`src/routes/live-spots.test.tsx`). A booking is always checked against
+  the live count in its own transaction.
+- **A photo replaced in place** (same name) reaches the CDN with the next
+  deploy and a returning browser within a day (a week at most, in the
+  background). Give it a new name for an immediate change.
+
+To check a deployment: `curl -sI <url>/` twice and look for `x-vercel-cache:
+HIT` on the second, then again with `-H 'Cookie: PARAGLIDE_LOCALE=en'`.
 
 ## Convex, auth and admin
 
@@ -119,11 +168,9 @@ password reset.
 - Admin forms use `useZodForm` / `Form` / `FormGuardProvider` from
   [`src/components/Form.tsx`](src/components/Form.tsx) (react-hook-form +
   zod + `@workspace/form-guard`).
-- **CDN cache:** `src/lib/cdn-cache.ts` never shares a render made with a
-  session cookie (its HTML carries the visitor's Convex token) or one whose
-  route asks for `private` / `no-store` (`/admin`). Public pages are fresh
-  for a minute, then refreshed in the background, since courses change
-  without a deploy.
+- **CDN cache:** never for a render made with a session cookie (its HTML
+  carries the visitor's Convex token), `/admin`, `/auth` or a booking's
+  page. See [Caching](#caching).
 
 ### Booking
 
@@ -132,8 +179,8 @@ in the browser, so the places left count down while the form is open.
 `$slug` may be the course's slug, its id or a slug it had before
 ([the backend's slug rules](../backend/README.md#the-slug)): the loader
 answers anything but the current slug with a permanent redirect (`308`,
-`Cache-Control: no-store` so a slug renamed back can't loop in a browser
-cache) to `/book/<current slug>` with the query kept, so the address bar
+kept by the CDN until the course changes but never by a browser, so a slug
+renamed back can't loop) to `/book/<current slug>` with the query kept, so the address bar
 always shows the readable slug. A draft, deleted or unknown course is not
 found by any of them; a course that is full (or whose every day is) or
 over says so, with how to reach Sofie, instead of the form. The page is
@@ -359,7 +406,8 @@ function Page() {
   `courses.getPublicByRef` on every request
   ([`src/lib/calendar-routes.ts`](src/lib/calendar-routes.ts), the read
   injected so its tests stub it), so a link in an old email follows an
-  edited time or venue; an id or an old slug answers `308` (`no-store`)
+  edited time or venue (the CDN keeps them until the course changes, see
+  [Caching](#caching)); an id or an old slug answers `308`
   to the same address with the current slug and the query kept. Both work
   for open, full and closed courses, answer `404` for a draft, an unknown
   course or a day the course doesn't have, and say `X-Robots-Tag:
@@ -380,7 +428,7 @@ function Page() {
     ([`src/routes/calendar/$slug.google.$sessionId.ts`](src/routes/calendar/$slug.google.$sessionId.ts),
     `googleCalendarResponse` in [`src/lib/calendar.ts`](src/lib/calendar.ts))
     answers `302` to Google Calendar's "add event" page for that day,
-    repeating weekly for the whole course, with `Cache-Control: no-store`.
+    repeating weekly for the whole course.
 - [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is "Lägg till i
   kalendern": a `<button popovertarget>` that opens a native
   `popover="auto"` with the `.ics` link and one Google link per day (just

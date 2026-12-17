@@ -1,0 +1,8 @@
+{
+  "extends": "@workspace/tsconfig/base.json",
+  "compilerOptions": {
+    // Web APIs only (fetch, Request, Web Crypto): it runs in Convex and in Vercel functions.
+    "lib": ["ES2024", "ESNext.Disposable", "DOM"]
+  },
+  "include": ["src"]
+}

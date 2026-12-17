@@ -38,6 +38,7 @@
     "@convex-dev/better-auth": "catalog:",
     "@effect/platform-node": "catalog:",
     "@strongbysofie/email": "workspace:*",
+    "@workspace/cdn-purge": "workspace:*",
     "@workspace/convex-cli": "workspace:*",
     "@workspace/runtime": "workspace:*",
     "better-auth": "catalog:",

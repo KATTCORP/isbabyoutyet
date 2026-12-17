@@ -9,7 +9,6 @@ export const Route = createFileRoute("/robots.txt")({
       GET: () =>
         new Response(robotsTxt(siteOrigin()), {
           headers: {
-            "Cache-Control": "public, max-age=3600",
             "Content-Type": "text/plain; charset=utf-8",
           },
         }),

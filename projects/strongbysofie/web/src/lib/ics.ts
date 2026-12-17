@@ -168,9 +168,7 @@ export function courseIcsResponse(
   }
   return new Response(courseIcs({ ...opts, course }), {
     headers: {
-      // In the visitor's language, and courses change without a deploy:
-      // never shared, kept briefly by the browser.
-      "Cache-Control": "private, max-age=300",
+      // Cached as `cdn-cache.ts` says: per language, until the course changes.
       "Content-Disposition": `attachment; filename="${course.slug}.ics"`,
       "Content-Type": "text/calendar; charset=utf-8",
       ...noIndexHeaders(),

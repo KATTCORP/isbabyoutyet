@@ -9,6 +9,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
+import { COURSES_CACHE_TAG } from "../src/cacheTags";
+import { requestCdnPurge } from "./cdnPurge";
 import { findPublicCourseByRef, recordSlugChange, slugForSave, slugTaken } from "./courseSlugs";
 import { sessionsWithSpotsLeft, spotsPerSession, spotsTakenBySession } from "./courseSpots";
 import {
@@ -191,10 +193,22 @@ async function assertSavable(
   }
 }
 
+/**
+ * After a write to a course that was or is public: the web app's CDN drops
+ * every page that shows courses (`src/cacheTags.ts`). A draft is on none.
+ */
+async function purgeIfPublic(ctx: MutationCtx, statuses: ReadonlyArray<CourseStatus>) {
+  if (statuses.some((status) => isPublicStatus(status))) {
+    await requestCdnPurge(ctx, [COURSES_CACHE_TAG]);
+  }
+}
+
 /** Inserts a course after the same checks `create` makes, without the admin check (seed). */
 export async function insertCourse(ctx: MutationCtx, fields: Infer<typeof courseFieldsValidator>) {
   await assertSavable(ctx, { except: null, fields });
-  return await ctx.db.insert("courses", { ...fields, deletedAt: null, updatedAt: Date.now() });
+  const id = await ctx.db.insert("courses", { ...fields, deletedAt: null, updatedAt: Date.now() });
+  await purgeIfPublic(ctx, [fields.status]);
+  return id;
 }
 
 /**
@@ -361,12 +375,15 @@ export async function patchCourse(
   });
   await ctx.db.patch("courses", opts.course._id, { ...opts.patch, slug, updatedAt: Date.now() });
   await recordSlugChange(ctx, { after: { slug, status: next.status }, before: opts.course });
+  await purgeIfPublic(ctx, [opts.course.status, next.status]);
 }
 
 /** Removes a course from every list; the row stays (bookings point at it). */
 export async function removeCourse(ctx: MutationCtx, id: Id<"courses">) {
+  const course = await ctx.db.get("courses", id);
   const now = Date.now();
   await ctx.db.patch("courses", id, { deletedAt: now, updatedAt: now });
+  await purgeIfPublic(ctx, course ? [course.status] : []);
 }
 
 /**

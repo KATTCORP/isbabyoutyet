@@ -22,6 +22,7 @@ export default defineConfig({
       "projects/strongbysofie/backend",
       "projects/strongbysofie/web",
       "packages/runtime",
+      "packages/cdn-purge",
       "packages/sentry",
       "packages/scripts",
       "packages/oxlint-plugins",

@@ -1,75 +1,48 @@
+import { CDN_PURGE_APP } from "@isbabyoutyet/backend/src/cacheTags";
 import { createFileRoute } from "@tanstack/react-router";
 import { dangerouslyDeleteByTag } from "@vercel/functions";
-import { deriveCachePurgeToken } from "@isbabyoutyet/backend/src/cacheTags";
-import { z } from "zod";
-
-const purgeRequestSchema = z.object({
-  tags: z.array(z.string().min(1).max(256)).min(1).max(16),
-});
-
-const PRIVATE_HEADERS = {
-  "Cache-Control": "private, no-store, no-cache, max-age=0, must-revalidate",
-} as const satisfies HeadersInit;
-
-type CachePurgeDeps = {
-  deleteByTag: typeof dangerouslyDeleteByTag;
-};
+import { handleCdnPurge } from "@workspace/cdn-purge";
 
 /**
- * Cache purge handler. `deps` is injectable for tests so we never need to
- * `vi.mock("@vercel/functions")`.
+ * Where Vercel's runtime puts a function's request context, purge API
+ * included (`@vercel/functions`' `getContext`, which it doesn't export).
+ * Its `dangerouslyDeleteByTag` quietly does nothing without one, so the
+ * route checks first and answers `503` rather than claim a purge.
  */
-export async function handleCachePurge(request: Request, deps: CachePurgeDeps) {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret) {
-    return Response.json(
-      { error: "Cache purge is not configured" },
-      {
-        headers: PRIVATE_HEADERS,
-        status: 503,
-      },
-    );
-  }
+const VERCEL_REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
 
-  const expectedToken = await deriveCachePurgeToken(secret);
-  if (request.headers.get("Authorization") !== `Bearer ${expectedToken}`) {
-    return Response.json(
-      { error: "Unauthorized" },
-      {
-        headers: PRIVATE_HEADERS,
-        status: 401,
-      },
-    );
-  }
+type VercelRequestContext = {
+  get: (() => { purge: object | undefined } | undefined) | undefined;
+};
 
-  const parsed = purgeRequestSchema.safeParse(await request.json());
-  if (!parsed.success) {
-    return Response.json(
-      { error: "Invalid cache purge request" },
-      {
-        headers: PRIVATE_HEADERS,
-        status: 400,
-      },
-    );
-  }
-
-  if (process.env.VERCEL) {
-    await deps.deleteByTag(parsed.data.tags, {
-      revalidationDeadlineSeconds: 0,
-    });
-  }
-
-  return Response.json({ purged: true }, { headers: PRIVATE_HEADERS });
+/** Whether this request runs in a Vercel function that can purge its project's CDN. */
+function canPurge() {
+  const holder: Partial<Record<symbol, VercelRequestContext>> = globalThis;
+  return holder[VERCEL_REQUEST_CONTEXT]?.get?.()?.purge !== undefined;
 }
 
+/**
+ * Drops these tags from the CDN at once: the next request renders afresh,
+ * so nobody gets a page from before the change.
+ */
+async function deleteByTag(tags: Array<string>) {
+  await dangerouslyDeleteByTag(tags, { revalidationDeadlineSeconds: 0 });
+}
+
+/**
+ * The backend's cache purge (`backend/convex/cacheInvalidation.ts`): `POST`
+ * with a bearer token derived from `BETTER_AUTH_SECRET`, which both have,
+ * and `{ "tags": [...] }`. See `@workspace/cdn-purge`.
+ */
 export const Route = createFileRoute("/api/cache/purge")({
   server: {
     handlers: {
-      POST: async (requestContext) => {
-        return await handleCachePurge(requestContext.request, {
-          deleteByTag: dangerouslyDeleteByTag,
-        });
-      },
+      POST: async (opts) =>
+        await handleCdnPurge(opts.request, {
+          app: CDN_PURGE_APP,
+          deleteByTag: canPurge() ? deleteByTag : null,
+          secret: process.env.BETTER_AUTH_SECRET,
+        }),
     },
   },
 });

@@ -19,6 +19,25 @@ export default defineSchema({
     .index("by_courseId_and_status", ["courseId", "status"])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 
+  // Tags to drop from the web app's CDN (`cdnPurge.ts`): one row per tag
+  // until the web app has purged it twice at its latest version.
+  cdnPurgeTags: defineTable({
+    // Purges the web app has confirmed at `version`.
+    acks: v.number(),
+    // When it was last asked for; given up on an hour later.
+    requestedAt: v.number(),
+    tag: v.string(),
+    // Bumped by every request, so a purge sent before a write doesn't count.
+    version: v.number(),
+  }).index("by_tag", ["tag"]),
+
+  // At most one row (`cdnPurge.ts`): the next scheduled flush of
+  // `cdnPurgeTags`, so a burst of writes shares one.
+  cdnPurgeFlush: defineTable({
+    at: v.number(),
+    scheduledId: v.id("_scheduled_functions"),
+  }),
+
   // Courses Sofie runs, edited by admins (`courses.ts`). The public site
   // reads them through `courses.listPublic` / `courses.getPublicBySlug`
   // (`PublicCourse` in `src/courses.ts`).

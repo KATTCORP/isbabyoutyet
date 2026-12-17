@@ -68,7 +68,6 @@ test("the calendar file by id or an old slug redirects for good to the current s
     expect(response.headers.get("location")).toBe(
       "/calendar/mammatraning-var-2027.ics?sessions=thu&lang=en",
     );
-    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   }
 });

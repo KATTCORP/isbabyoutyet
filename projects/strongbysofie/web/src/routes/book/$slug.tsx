@@ -23,9 +23,8 @@ export const Route = createFileRoute("/book/$slug")({
       throw notFound();
     }
     if (data.course.slug !== opts.params.slug) {
+      // Cached as `cdn-cache.ts` says: on the CDN until the course changes, never by browsers.
       throw redirect({
-        // Not kept by browsers: a slug renamed back would loop.
-        headers: { "Cache-Control": "no-store" },
         href: `/book/${encodeURIComponent(data.course.slug)}${opts.location.searchStr}`,
         statusCode: 308,
       });
