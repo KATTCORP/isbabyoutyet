@@ -106,7 +106,8 @@ function EditCoursePage() {
         key={id}
         locale={locale}
         onSave={async (fields) => {
-          // No slug in the patch: the course keeps its address, whatever its title becomes.
+          // No slug in the patch: the backend makes it from the title and start
+          // year, and a published course's old address redirects to the new one.
           await updateCourse({ id, patch: fields }).catch((error) => {
             throw new Error(courseErrorMessage({ error, fallback: m.admin_save_failed() }));
           });

@@ -438,7 +438,7 @@
   "admin_course_format_single": "A single class",
   "admin_course_format_single_hint": "One class on a set date, for example between Christmas and New Year.",
   "admin_course_title": "Name",
-  "admin_course_title_hint": "For example “Mammaträning vår”. The link to the course is made by itself from the name.",
+  "admin_course_title_hint": "For example “Mammaträning vår”. The link to the course is made by itself from the name and the start year, and is set once the course is published. If you rename it after that, the old link still leads here.",
   "admin_course_summary": "Description",
   "admin_course_summary_hint": "A few sentences in your own words. Shown on the home page and the booking page.",
   "admin_course_kind_hint": "Decides which booking terms are shown, and whether the form asks for the baby's age.",

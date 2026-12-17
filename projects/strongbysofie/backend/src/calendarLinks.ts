@@ -1,12 +1,15 @@
 /**
  * The addresses of a course's calendar links, on the web app's own routes:
  *
- * - `/calendar/<slug>.ics`: every session day as a weekly event;
+ * - `/calendar/<course>.ics`: every session day as a weekly event;
  *   `?sessions=tue,thu` keeps only those days (a booking's).
- * - `/calendar/<slug>/google/<sessionId>`: redirects to Google Calendar's
+ * - `/calendar/<course>/google/<sessionId>`: redirects to Google Calendar's
  *   "add event" page for that day, built from the course as it is now, so an
  *   edited time or venue is right even in an old email.
  *
+ * `<course>` is the course's id or a slug (`courses.getPublicByRef`); the
+ * web app redirects anything but the current slug to it. The site's own
+ * pages link the slug; the emails link the id, which survives renames.
  * Both take `?lang=sv|en` for the event's text; without it, the visitor's
  * language. The site links them as paths, the emails as whole URLs with the
  * participant's language. The web app answers them (`web/src/routes/calendar/`).
@@ -18,11 +21,12 @@ import type { SupportedLocale } from "./i18n";
 
 /** A calendar file: the course's, or only some of its days. */
 export type CalendarFileLink = {
+  /** The course's id (a link to keep) or slug (a link on the site). */
+  readonly courseRef: string;
   /** The language of the events' text; `null` for the visitor's. */
   readonly locale: SupportedLocale | null;
   /** Only these session days, in this order; `null` for every day of the course. */
   readonly sessionIds: ReadonlyArray<string> | null;
-  readonly slug: string;
 };
 
 /** `path?name=value&…` for the params that have a value (already encoded). */
@@ -33,11 +37,11 @@ function withQuery(path: string, params: ReadonlyArray<readonly [string, string 
   return query === "" ? path : `${path}?${query}`;
 }
 
-/** `/calendar/<slug>.ics`, with `?sessions=tue,thu` and `?lang=` when given. */
+/** `/calendar/<courseRef>.ics`, with `?sessions=tue,thu` and `?lang=` when given. */
 export function calendarFilePath(link: CalendarFileLink) {
   const sessions =
     link.sessionIds === null ? null : link.sessionIds.map((id) => encodeURIComponent(id)).join(",");
-  return withQuery(`/calendar/${encodeURIComponent(link.slug)}.ics`, [
+  return withQuery(`/calendar/${encodeURIComponent(link.courseRef)}.ics`, [
     ["sessions", sessions],
     ["lang", link.locale],
   ]);
@@ -45,14 +49,15 @@ export function calendarFilePath(link: CalendarFileLink) {
 
 /** One session day's Google Calendar link. */
 export type GoogleCalendarLink = {
+  /** The course's id (a link to keep) or slug (a link on the site). */
+  readonly courseRef: string;
   readonly locale: SupportedLocale | null;
   readonly sessionId: string;
-  readonly slug: string;
 };
 
-/** `/calendar/<slug>/google/<sessionId>`, with `?lang=` when given. */
+/** `/calendar/<courseRef>/google/<sessionId>`, with `?lang=` when given. */
 export function googleCalendarPath(link: GoogleCalendarLink) {
-  const path = `/calendar/${encodeURIComponent(link.slug)}/google/${encodeURIComponent(link.sessionId)}`;
+  const path = `/calendar/${encodeURIComponent(link.courseRef)}/google/${encodeURIComponent(link.sessionId)}`;
   return withQuery(path, [["lang", link.locale]]);
 }
 
@@ -97,8 +102,9 @@ export type BookingCalendarLinks = {
 
 /** The course a booking is on and the session days it booked, in the order chosen. */
 export type BookedCalendar = {
+  /** The course's id: emails are kept, and an id outlives renames. */
+  readonly courseRef: string;
   readonly sessions: ReadonlyArray<Pick<CourseSession, "id" | "weekday">>;
-  readonly slug: string;
 };
 
 /**
@@ -114,12 +120,12 @@ export function bookingCalendarLinks(
   return {
     google: booked.sessions.map((session) => ({
       day: single ? null : weekdayPlural(opts.locale, session.weekday),
-      url: `${site}${googleCalendarPath({ locale: opts.locale, sessionId: session.id, slug: booked.slug })}`,
+      url: `${site}${googleCalendarPath({ courseRef: booked.courseRef, locale: opts.locale, sessionId: session.id })}`,
     })),
     ics: `${site}${calendarFilePath({
+      courseRef: booked.courseRef,
       locale: opts.locale,
       sessionIds: booked.sessions.map((session) => session.id),
-      slug: booked.slug,
     })}`,
   };
 }

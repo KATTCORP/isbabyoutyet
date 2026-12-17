@@ -10,6 +10,8 @@ import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
 import type { SellerPayment } from "./payment";
 import { buildReceipt, openedReceipt, receiptView } from "./receipts";
 
+/** The course's id: the emails' calendar links name it, not the slug, so they outlive a rename. */
+const COURSE_ID = "j57c0ur5e1d";
 const BOOKING_URL = "https://strongbysofie.se/booking/TOKEN";
 const PRODUCTION: EmailEnvelope = { siteUrl: "https://strongbysofie.se", subjectPrefix: "" };
 const PREVIEW: EmailEnvelope = { siteUrl: "https://preview.example", subjectPrefix: "[Preview] " };
@@ -37,6 +39,7 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
     },
     bookingUrl: BOOKING_URL,
     course: {
+      id: COURSE_ID,
       kind: "mammatraning",
       sessions: [
         {
@@ -48,7 +51,6 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
         },
         { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
       ],
-      slug: "mammatraning-var-2027",
       startDate: "2027-01-19",
       title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
       venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
@@ -81,7 +83,7 @@ test("the confirmation says the same in HTML and in plain text, days in the orde
 
 test("the confirmation links exactly the days booked to a calendar, in the order chosen and their language", async () => {
   const sv = await confirmation(context());
-  const site = "https://strongbysofie.se/calendar/mammatraning-var-2027";
+  const site = `https://strongbysofie.se/calendar/${COURSE_ID}`;
   const ics = `${site}.ics?sessions=thu,tue&lang=sv`;
   expect(sv.text).toContain(`(.ics): ${ics}`);
   expect(sv.html).toContain(`href="${ics.replace("&", "&amp;")}"`);
@@ -92,9 +94,9 @@ test("the confirmation links exactly the days booked to a calendar, in the order
 
   const tuesdayOnly = await confirmation(context({ locale: "en", sessionIds: ["tue"] }), PREVIEW);
   expect(tuesdayOnly.text).toContain(
-    "Google Calendar: https://preview.example/calendar/mammatraning-var-2027/google/tue?lang=en",
+    `Google Calendar: https://preview.example/calendar/${COURSE_ID}/google/tue?lang=en`,
   );
-  expect(tuesdayOnly.text).toContain("mammatraning-var-2027.ics?sessions=tue&lang=en");
+  expect(tuesdayOnly.text).toContain(`${COURSE_ID}.ics?sessions=tue&lang=en`);
   expect(tuesdayOnly.text).not.toContain("/google/thu");
 });
 
@@ -189,8 +191,8 @@ test("the receipt email prints the receipt in the participant's language", async
 
   const bookingUrl = BOOKING_URL;
   const calendar: ReceiptEmailContext["calendar"] = {
+    courseRef: COURSE_ID,
     sessions: [{ id: "tue", weekday: 2 }],
-    slug: "mammatraning-var-2027",
   };
   const sv = await renderReceiptEmail(
     receiptEmailInput({ bookingUrl, calendar, locale: "sv", participant, receipt }, PRODUCTION),
@@ -200,10 +202,10 @@ test("the receipt email prints the receipt in the participant's language", async
   );
   // The day booked, in the participant's language; a course gone from the site gets no links.
   expect(sv.text).toContain(
-    "Google Kalender: https://strongbysofie.se/calendar/mammatraning-var-2027/google/tue?lang=sv",
+    `Google Kalender: https://strongbysofie.se/calendar/${COURSE_ID}/google/tue?lang=sv`,
   );
   expect(sv.text).toContain(
-    "(.ics): https://strongbysofie.se/calendar/mammatraning-var-2027.ics?sessions=tue&lang=sv",
+    `(.ics): https://strongbysofie.se/calendar/${COURSE_ID}.ics?sessions=tue&lang=sv`,
   );
   expect(en.text).not.toContain("/calendar/");
   // Both link to the booking's own page.

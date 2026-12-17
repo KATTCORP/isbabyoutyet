@@ -8,6 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
+import { findPublicCourseByRef, recordSlugChange, slugForSave, slugTaken } from "./courseSlugs";
 import { sessionsWithSpotsLeft, spotsPerSession, spotsTakenBySession } from "./courseSpots";
 import {
   courseFieldsValidator,
@@ -93,19 +94,18 @@ export const listPublic = query({
 });
 
 /**
- * One bookable, full or finished course by its slug (the booking page and
- * the course's calendar file, `/calendar/<slug>.ics`), as `PublicCourse`.
- * `null` for drafts, deleted courses and unknown slugs. No sign-in needed.
+ * One bookable, full or finished course (the booking page and the calendar
+ * routes, `/book/<ref>`, `/calendar/<ref>.ics`) as `PublicCourse`, by `ref`:
+ * its id (the permanent link emails use), its slug, or a slug it had before
+ * (`findPublicCourseByRef`). The answer's `slug` is the current one, so a
+ * page asked for anything else redirects to it. `null` for drafts, deleted
+ * courses and anything unknown. No sign-in needed.
  */
-export const getPublicBySlug = query({
-  args: { slug: v.string() },
+export const getPublicByRef = query({
+  args: { ref: v.string() },
   handler: async (ctx, args) => {
-    const matches = await ctx.db
-      .query("courses")
-      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
-      .take(MAX_LISTED_COURSES);
-    const live = matches.find((course) => course.deletedAt === null);
-    return live ? await toPublicCourse(ctx, live) : null;
+    const course = await findPublicCourseByRef(ctx, args.ref);
+    return course ? await toPublicCourse(ctx, course) : null;
   },
   returns: v.union(publicCourseValidator, v.null()),
 });
@@ -157,28 +157,18 @@ export const get = query({
   returns: v.union(adminCourseValidator, v.null()),
 });
 
-/** Whether a live course other than `except` already uses `slug`. */
-async function slugTaken(
-  ctx: Pick<QueryCtx, "db">,
-  opts: { except: Id<"courses"> | null; slug: string },
-) {
-  const matches = await ctx.db
-    .query("courses")
-    .withIndex("by_slug", (q) => q.eq("slug", opts.slug))
-    .take(MAX_LISTED_COURSES);
-  return matches.some((course) => course.deletedAt === null && course._id !== opts.except);
-}
-
 /**
- * Every reason `fields` can't be saved: the rules in `courseRules.ts` and
- * a slug no other live course (but `except`) uses. Empty when it can.
+ * Every reason `fields` can't be saved: the rules in `courseRules.ts` and,
+ * for a published course, a slug that is no other course's
+ * (`courseSlugs.ts`; a draft's slug holds nothing). Empty when it can.
  */
 async function saveProblems(
   ctx: Pick<QueryCtx, "db">,
   opts: { except: Id<"courses"> | null; fields: CourseFields },
 ) {
   const problems = [...courseProblems(opts.fields)];
-  if (await slugTaken(ctx, { except: opts.except, slug: opts.fields.slug })) {
+  const reserved = opts.fields.status !== "draft";
+  if (reserved && (await slugTaken(ctx, { courseId: opts.except, slug: opts.fields.slug }))) {
     problems.push("SLUG_TAKEN");
   }
   return problems;
@@ -221,8 +211,8 @@ export type NewCourse = Infer<typeof newCourseValidator>;
 /**
  * Every reason `course` can't be created: the course rules, a course that
  * is already over but isn't `closed` (`pastCourseProblems`), and for a
- * given slug that it is free. A slug that is made (`slug: null`) is always
- * valid and free. Empty when it can be created.
+ * given slug on a published course that it is free. A slug that is made
+ * (`slug: null`) is always valid and free. Empty when it can be created.
  */
 export async function newCourseProblems(ctx: Pick<QueryCtx, "db">, course: NewCourse) {
   const past = pastCourseProblems({ course, today: today() });
@@ -235,26 +225,6 @@ export async function newCourseProblems(ctx: Pick<QueryCtx, "db">, course: NewCo
   ];
 }
 
-/** The most numbered addresses tried for one title before giving up (`…-2` to `…-50`). */
-const MAX_SLUG_SUFFIX = 50;
-
-/**
- * `base` if no live course uses it, else the first of `base-2`, `base-3`, …
- * that is free.
- */
-async function freeSlug(ctx: Pick<QueryCtx, "db">, base: string) {
-  if (!(await slugTaken(ctx, { except: null, slug: base }))) {
-    return base;
-  }
-  for (let suffix = 2; suffix <= MAX_SLUG_SUFFIX; suffix++) {
-    const candidate = `${base}-${suffix}`;
-    if (!(await slugTaken(ctx, { except: null, slug: candidate }))) {
-      return candidate;
-    }
-  }
-  throw new Error(`Could not find a free address for a course named like ${base}`);
-}
-
 /**
  * Adds a course once {@link newCourseProblems} finds nothing, making its
  * slug when it has none: what `courses.create` and the MCP server's
@@ -265,14 +235,15 @@ export async function createCourse(ctx: MutationCtx, course: NewCourse) {
   if (problems.length > 0) {
     rejectCourse(problems);
   }
-  const slug = course.slug ?? (await freeSlug(ctx, courseSlug(course)));
+  const slug = await slugForSave(ctx, { before: null, named: course.slug, next: course });
   return await insertCourse(ctx, { ...course, slug });
 }
 
 /**
  * Admins: add a course. `slug: null` makes its address from the Swedish
- * title and the year it starts (`courseSlug`), numbered if a live course
- * already has that one; a string is used as it is, if it is valid and free.
+ * title and the year it starts (`courseSlug`); a published one is numbered
+ * if another course holds that one (`courseSlugs.ts`). A string is used as
+ * it is, if it is valid and, for a published course, free.
  * A course that is already over must be `closed` (`PAST_COURSE_NOT_CLOSED`).
  */
 export const create = mutation({
@@ -320,10 +291,12 @@ function patchedFields(opts: { course: Doc<"courses">; patch: CoursePatch }): Co
 }
 
 /**
- * Every reason `patch` can't be saved onto `course`: the course rules and
- * slug on the result, and, when the patch changes the status or the
+ * Every reason `patch` can't be saved onto `course`: the course rules on
+ * the result, a slug the patch names that another course holds (when the
+ * result is published), and, when the patch changes the status or the
  * dates, a result that is over but isn't `closed`. Editing only the texts
- * of a course that is over is fine.
+ * of a course that is over is fine. A slug the patch doesn't name is made
+ * on saving, always valid and free.
  */
 export async function coursePatchProblems(
   ctx: Pick<QueryCtx, "db">,
@@ -331,9 +304,12 @@ export async function coursePatchProblems(
 ) {
   const next = patchedFields(opts);
   const timing = TIMING_KEYS.some((key) => opts.patch[key] !== undefined);
+  const named = opts.patch.slug !== undefined;
   return [
     ...(timing ? pastCourseProblems({ course: next, today: today() }) : []),
-    ...(await saveProblems(ctx, { except: opts.course._id, fields: next })),
+    ...(named
+      ? await saveProblems(ctx, { except: opts.course._id, fields: next })
+      : courseProblems(next)),
   ];
 }
 
@@ -350,7 +326,14 @@ export async function patchCourse(
   if (problems.length > 0) {
     rejectCourse(problems);
   }
-  await ctx.db.patch("courses", opts.course._id, { ...opts.patch, updatedAt: Date.now() });
+  const next = patchedFields(opts);
+  const slug = await slugForSave(ctx, {
+    before: opts.course,
+    named: opts.patch.slug ?? null,
+    next,
+  });
+  await ctx.db.patch("courses", opts.course._id, { ...opts.patch, slug, updatedAt: Date.now() });
+  await recordSlugChange(ctx, { after: { slug, status: next.status }, before: opts.course });
 }
 
 /** Removes a course from every list; the row stays (bookings point at it). */
@@ -359,7 +342,11 @@ export async function removeCourse(ctx: MutationCtx, id: Id<"courses">) {
   await ctx.db.patch("courses", id, { deletedAt: now, updatedAt: now });
 }
 
-/** Admins: change some of a course's fields; an omitted key stays as it is. */
+/**
+ * Admins: change some of a course's fields; an omitted key stays as it is.
+ * The slug follows the Swedish title and start year (`slugForSave`) unless
+ * the patch names one; a published course's old slug keeps leading to it.
+ */
 export const update = mutation({
   args: {
     id: v.id("courses"),

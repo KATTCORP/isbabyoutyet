@@ -46,7 +46,10 @@ const PROBLEM_HELP = {
   WEEKS_INVALID: "weeks isn't a whole number above zero.",
 } as const satisfies Record<McpCourseProblem, string>;
 
-/** Where the course is edited, and where it is booked (`null` while it is a draft). */
+/**
+ * Where the course is edited, and where it is booked (`null` while it is a
+ * draft): by its id, which outlives renames and redirects to the slug.
+ */
 type CourseLinks = { adminUrl: string; bookingUrl: string | null };
 
 function withLinks(opts: { course: McpCourse; siteOrigin: string }): McpCourse & CourseLinks {
@@ -54,7 +57,7 @@ function withLinks(opts: { course: McpCourse; siteOrigin: string }): McpCourse &
   return {
     ...course,
     adminUrl: `${opts.siteOrigin}/admin/courses/${course.id}`,
-    bookingUrl: course.status === "draft" ? null : `${opts.siteOrigin}/book/${course.slug}`,
+    bookingUrl: course.status === "draft" ? null : `${opts.siteOrigin}/book/${course.id}`,
   };
 }
 

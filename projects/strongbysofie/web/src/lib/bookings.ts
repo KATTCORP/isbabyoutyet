@@ -17,10 +17,10 @@ import type { Locale } from "@/paraglide/runtime";
  * while the form is open.
  */
 
-/** `courses.getPublicBySlug`: the course a `/book/$slug` page books. */
-export const publicCourseQuery = convexQuery(api.courses.getPublicBySlug);
+/** `courses.getPublicByRef`: the course a `/book/$slug` page books, by id or slug. */
+export const publicCourseQuery = convexQuery(api.courses.getPublicByRef);
 
-export type PublicCourseHandle = ConvexQueryHandle<typeof api.courses.getPublicBySlug>;
+export type PublicCourseHandle = ConvexQueryHandle<typeof api.courses.getPublicByRef>;
 
 /** The course, or `null` once it is a draft, deleted or unknown. */
 export function usePublicCourse(handle: PublicCourseHandle): PublicCourse | null {

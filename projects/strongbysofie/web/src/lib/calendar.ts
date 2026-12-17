@@ -60,7 +60,9 @@ export type SessionEventOptions = {
 /** What a calendar shows for one session day: shared by the .ics file and Google links. */
 export function sessionEvent(course: PublicCourse, opts: SessionEventOptions): SessionEvent {
   const date = firstSessionDate(course.startDate, opts.session.weekday);
-  const url = `${opts.siteUrl}/`;
+  // The course's page by id: a calendar keeps it, and the id outlives a
+  // rename (the page redirects to the current slug).
+  const url = `${opts.siteUrl}/book/${encodeURIComponent(course.id)}`;
   const note = opts.session.note ? localized(opts.session.note, opts.locale) : null;
   return {
     count: course.weeks,

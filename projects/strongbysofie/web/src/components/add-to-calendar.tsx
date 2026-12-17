@@ -43,9 +43,9 @@ export function AddToCalendar(props: AddToCalendarProps) {
   const anchor = `--${popoverId}`;
   const single = props.sessions.length === 1;
   const icsPath = calendarFilePath({
+    courseRef: props.slug,
     locale: null,
     sessionIds: props.booked ? props.sessions.map((session) => session.id) : null,
-    slug: props.slug,
   });
   return (
     <div className={props.className} data-add-to-calendar="">
@@ -65,7 +65,11 @@ export function AddToCalendar(props: AddToCalendarProps) {
           {props.sessions.map((session) => (
             <li key={session.id}>
               <a
-                href={googleCalendarPath({ locale: null, sessionId: session.id, slug: props.slug })}
+                href={googleCalendarPath({
+                  courseRef: props.slug,
+                  locale: null,
+                  sessionId: session.id,
+                })}
                 rel="noopener"
                 target="_blank"
               >

@@ -32,6 +32,18 @@ export default defineSchema({
     .index("by_slug", ["slug"])
     .index("by_deletedAt_and_startDate", ["deletedAt", "startDate"]),
 
+  // The addresses a course had before its current slug (`courseSlugs.ts`),
+  // so old links (`/book/<old>`, calendar links in emails) still find it and
+  // the web app redirects them to the current one. A slug here stays its
+  // course's own while the course is live; a deleted course releases them.
+  courseSlugHistory: defineTable({
+    courseId: v.id("courses"),
+    createdAt: v.number(),
+    slug: v.string(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_courseId", ["courseId"]),
+
   // Every call an AI agent made to a tool of the admin MCP server
   // (`mcp.ts`), shown at `/admin/api-keys` as "Senaste API-anrop". Never
   // the token, never a course's contents: which token, which tool, which

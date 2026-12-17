@@ -58,7 +58,7 @@ test("a Google Calendar link adds one session day, weekly for the whole course, 
     ctz: "Europe/Stockholm",
     dates: "20270121T100000/20270121T110000",
     details:
-      "Six weeks of muay thai basics, strength and conditioning, with room for life with a baby exactly as it is. Babies are always welcome! 💕\n\nDads who've trained with us before are welcome too\n\nhttps://example.test/",
+      "Six weeks of muay thai basics, strength and conditioning, with room for life with a baby exactly as it is. Babies are always welcome! 💕\n\nDads who've trained with us before are welcome too\n\nhttps://example.test/book/placeholder-mamma-spring",
     location: "Malmö Muay Thai, Barkgatan 9, Malmö",
     recur: "RRULE:FREQ=WEEKLY;COUNT=6",
     text: "Postnatal training, spring – Strong by Sofie",

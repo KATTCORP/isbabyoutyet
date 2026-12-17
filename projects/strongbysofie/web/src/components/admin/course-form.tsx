@@ -652,7 +652,8 @@ function hasEnglish(values: CourseFormValues) {
  * the start time, a price per number of days a week the class days allow,
  * each status saying what it does, and the course's card as visitors will
  * see it beside the form. The course's address is never typed: the backend
- * makes it, and keeps it.
+ * makes it from the title and start year, holds it once the course is
+ * published, and redirects the old one when a published course is renamed.
  *
  * Every problem shows on its own input and the first one gets the focus;
  * what the backend refuses shows above the button, and nothing typed is

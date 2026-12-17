@@ -10,6 +10,8 @@ import { env, internalMutation } from "./_generated/server";
 const EMPTIED_BY_RESET = {
   bookings: true,
   courses: true,
+  // The old addresses of the courses the reset deletes.
+  courseSlugHistory: true,
   // The API calls name courses the reset deletes.
   mcpAuditLog: true,
   // People's own API keys, like their accounts: they made them, no seed does.

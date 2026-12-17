@@ -66,9 +66,11 @@ function bookingContext(opts: {
     },
     bookingUrl: `${opts.siteUrl.replace(/\/$/, "")}/booking/exempel`,
     course: {
+      // A made-up course has no id; its slug leads to the demo course on a
+      // local backend or a preview, as the real email's id does.
+      id: course.slug,
       kind: course.kind,
       sessions: course.sessions,
-      slug: course.slug,
       startDate: course.startDate,
       title: course.title,
       venue: course.venue,
@@ -109,8 +111,8 @@ function receiptContext(opts: {
   return {
     bookingUrl: booking.bookingUrl,
     calendar: {
+      courseRef: course.id,
       sessions: bookedSessions(course.sessions, booking.booking.sessionIds),
-      slug: course.slug,
     },
     locale: opts.locale,
     participant: booking.booking.participant,

@@ -1,4 +1,4 @@
-import { isNotFound } from "@tanstack/react-router";
+import { isNotFound, isRedirect } from "@tanstack/react-router";
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { expect, test, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { stubQueryClientResource } from "@/test/stubQueryClient";
 // @ts-expect-error — stub loader opts are the fields this route reads
 const loader: (opts: {
   context: { queryClient: AppQueryClient };
+  location: { searchStr: string };
   params: { slug: string };
 }) => Promise<object> = Route.options.loader;
 
@@ -18,25 +19,56 @@ const head: () => { meta: ReadonlyArray<object> } = Route.options.head;
 /** What the stub query client asks for each Convex read. */
 type QueryRunner = Parameters<typeof stubQueryClientResource>[0];
 
-test("a course's booking page loads it by slug", async () => {
-  const queryFn = vi.fn<QueryRunner>(async () => PLACEHOLDER_COURSES[0] ?? null);
+const COURSE = PLACEHOLDER_COURSES[0];
+
+test("a course's booking page loads it by its current slug", async () => {
+  const queryFn = vi.fn<QueryRunner>(async () => COURSE ?? null);
   await using client = stubQueryClientResource(queryFn);
 
   await expect(
     loader({
       context: { queryClient: client.queryClient },
+      location: { searchStr: "" },
       params: { slug: "mammatraning-var-2027" },
     }),
   ).resolves.toMatchObject({ course: expect.anything() });
-  expect(queryFn.mock.calls[0]?.[1]).toStrictEqual({ slug: "mammatraning-var-2027" });
+  expect(queryFn.mock.calls[0]?.[1]).toStrictEqual({ ref: "mammatraning-var-2027" });
 });
 
-test("a draft, deleted or unknown course is not found, from the loader", async () => {
-  await using client = stubQueryClientResource(async () => null);
+test("the course's id or an old slug redirects for good to its current slug, the query kept", async () => {
+  for (const ref of [COURSE?.id ?? "", "mammatraning-var-2026"]) {
+    const queryFn = vi.fn<QueryRunner>(async () => COURSE ?? null);
+    await using client = stubQueryClientResource(queryFn);
 
-  await expect(
-    loader({ context: { queryClient: client.queryClient }, params: { slug: "utkast" } }),
-  ).rejects.toSatisfy((error) => isNotFound(error));
+    await expect(
+      loader({
+        context: { queryClient: client.queryClient },
+        location: { searchStr: "?lang=en&utm=mail" },
+        params: { slug: ref },
+      }),
+    ).rejects.toSatisfy(
+      (thrown) =>
+        isRedirect(thrown) &&
+        thrown.status === 308 &&
+        thrown.headers.get("location") === "/book/mammatraning-var-2027?lang=en&utm=mail" &&
+        thrown.headers.get("cache-control") === "no-store",
+    );
+    expect(queryFn.mock.calls[0]?.[1]).toStrictEqual({ ref });
+  }
+});
+
+test("a draft, deleted or unknown course is not found by any address, from the loader", async () => {
+  for (const ref of ["utkast", "k57draftid"]) {
+    await using client = stubQueryClientResource(async () => null);
+
+    await expect(
+      loader({
+        context: { queryClient: client.queryClient },
+        location: { searchStr: "" },
+        params: { slug: ref },
+      }),
+    ).rejects.toSatisfy((error) => isNotFound(error));
+  }
 });
 
 test("the booking page asks search engines to leave it out", () => {

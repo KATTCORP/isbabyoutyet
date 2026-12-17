@@ -218,7 +218,7 @@ export const SERVER_INSTRUCTIONS = `Manage the courses of Strong by Sofie, Sofie
 - Participants book one or more of a course's session days; the price follows how many days a week (one price per number). spotsPerSession is the places on each day, counted per day.
 - Status: draft (only admins see it; new courses start here so a person reviews them), open (bookable), full (shown, not bookable), closed (finished). ${RECORDING_PAST_ROUNDS}
 - Texts are Swedish first ("sv"); English ("en") may be left out to repeat the Swedish. Write in Sofie's warm voice.
-- Each course's address (slug) is made from its Swedish title and start year, numbered if taken, and never changes.
+- Each course's address (slug) follows its Swedish title and start year. A draft's is provisional; publishing reserves it (numbered if another course has it), and renaming a published course moves it, while its old addresses keep redirecting. bookingUrl links by course id, the address that never changes.
 - You can only manage courses: nothing about bookings, participants or payments is available. Every call is logged and shown to the admins.`;
 
 /** A tool as `tools/list` lists it. */
@@ -241,7 +241,7 @@ const toolTexts = {
     title: "Create a course",
   },
   create_courses: {
-    description: `Add up to ${MAX_MCP_BATCH} courses at once, e.g. a term's rounds or Sofie's past rounds. All or nothing: every course is checked first; if any breaks a rule, none is created and each gets its result (created, rejected with problem codes, or not_created because another one was rejected), so fix those and send the whole batch again. Courses with the same title and year get numbered slugs (-2, -3, …). ${RECORDING_PAST_ROUNDS}`,
+    description: `Add up to ${MAX_MCP_BATCH} courses at once, e.g. a term's rounds or Sofie's past rounds. All or nothing: every course is checked first; if any breaks a rule, none is created and each gets its result (created, rejected with problem codes, or not_created because another one was rejected), so fix those and send the whole batch again. Courses with the same title and year get numbered slugs (-2, -3, …) once published; drafts may share one. ${RECORDING_PAST_ROUNDS}`,
     title: "Create several courses",
   },
   delete_course: {
@@ -266,7 +266,7 @@ const toolTexts = {
   },
   update_course: {
     description:
-      "Change some of a course's fields: only the keys in patch change. Arrays (sessions, prices) are replaced whole. The slug never changes. Checked with the same rules as the admin form; a rejected patch changes nothing.",
+      "Change some of a course's fields: only the keys in patch change. Arrays (sessions, prices) are replaced whole. The slug follows the Swedish title and start year: a published course renamed gets a new one, and its old address redirects. Checked with the same rules as the admin form; a rejected patch changes nothing.",
     title: "Update a course",
   },
 } as const satisfies Record<McpToolName, { description: string; title: string }>;

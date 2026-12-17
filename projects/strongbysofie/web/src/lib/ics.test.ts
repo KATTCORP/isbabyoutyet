@@ -53,7 +53,7 @@ test("a course becomes one weekly event per session day, from its first meeting"
 
   expect(events(ics)).toEqual([
     new Map([
-      ["UID", "mammatraning-var-2027-tue@strongbysofie"],
+      ["UID", "placeholder-mamma-spring-tue@strongbysofie"],
       ["DTSTAMP", "20261215T093012Z"],
       ["DTSTART;TZID=Europe/Stockholm", "20270119T100000"],
       ["DTEND;TZID=Europe/Stockholm", "20270119T110000"],
@@ -62,12 +62,12 @@ test("a course becomes one weekly event per session day, from its first meeting"
       ["LOCATION", String.raw`Malmö Muay Thai\, Barkgatan 9\, Malmö`],
       [
         "DESCRIPTION",
-        String.raw`Sex veckor med grunderna i thaiboxning\, styrka och kondition\, med plats för livet med bebis precis som det är. Bebisar är alltid välkomna! 💕\n\nBara mammor\n\nhttps://strongbysofie.se/`,
+        String.raw`Sex veckor med grunderna i thaiboxning\, styrka och kondition\, med plats för livet med bebis precis som det är. Bebisar är alltid välkomna! 💕\n\nBara mammor\n\nhttps://strongbysofie.se/book/placeholder-mamma-spring`,
       ],
-      ["URL", "https://strongbysofie.se/"],
+      ["URL", "https://strongbysofie.se/book/placeholder-mamma-spring"],
     ]),
     new Map([
-      ["UID", "mammatraning-var-2027-thu@strongbysofie"],
+      ["UID", "placeholder-mamma-spring-thu@strongbysofie"],
       ["DTSTAMP", "20261215T093012Z"],
       // Starts on a Tuesday, so the first Thursday is two days later.
       ["DTSTART;TZID=Europe/Stockholm", "20270121T100000"],
@@ -77,9 +77,9 @@ test("a course becomes one weekly event per session day, from its first meeting"
       ["LOCATION", String.raw`Malmö Muay Thai\, Barkgatan 9\, Malmö`],
       [
         "DESCRIPTION",
-        String.raw`Sex veckor med grunderna i thaiboxning\, styrka och kondition\, med plats för livet med bebis precis som det är. Bebisar är alltid välkomna! 💕\n\nPappor som varit med tidigare är också välkomna\n\nhttps://strongbysofie.se/`,
+        String.raw`Sex veckor med grunderna i thaiboxning\, styrka och kondition\, med plats för livet med bebis precis som det är. Bebisar är alltid välkomna! 💕\n\nPappor som varit med tidigare är också välkomna\n\nhttps://strongbysofie.se/book/placeholder-mamma-spring`,
       ],
-      ["URL", "https://strongbysofie.se/"],
+      ["URL", "https://strongbysofie.se/book/placeholder-mamma-spring"],
     ]),
   ]);
 });
@@ -90,7 +90,7 @@ test("a session day without a note leaves it out of the description", () => {
   const thursday = events(courseIcs(options(winter)))[1];
 
   expect(thursday?.get("DESCRIPTION")).toBe(
-    String.raw`Årets sista omgång! Fullbokad\, men hör av dig så sätter jag upp dig till nästa gång. 💛\n\nhttps://strongbysofie.se/`,
+    String.raw`Årets sista omgång! Fullbokad\, men hör av dig så sätter jag upp dig till nästa gång. 💛\n\nhttps://strongbysofie.se/book/placeholder-mamma-winter`,
   );
 });
 
@@ -220,14 +220,14 @@ test("a booking's file has only the days it booked, in its order, and a day the 
   const thursday = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["thu"] });
   const thursdayEvents = events(await thursday.text());
   expect(thursdayEvents.map((event) => event.get("UID"))).toEqual([
-    "mammatraning-var-2027-thu@strongbysofie",
+    "placeholder-mamma-spring-thu@strongbysofie",
   ]);
   expect(thursdayEvents[0]?.get("DTSTART;TZID=Europe/Stockholm")).toBe("20270121T100000");
 
   const both = events(courseIcs({ ...opts, sessionIds: ["thu", "tue"] }));
   expect(both.map((event) => event.get("UID"))).toEqual([
-    "mammatraning-var-2027-thu@strongbysofie",
-    "mammatraning-var-2027-tue@strongbysofie",
+    "placeholder-mamma-spring-thu@strongbysofie",
+    "placeholder-mamma-spring-tue@strongbysofie",
   ]);
 
   const unknown = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["tue", "sat"] });
