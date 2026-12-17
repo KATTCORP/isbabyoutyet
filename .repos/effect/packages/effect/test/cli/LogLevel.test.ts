@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Context, Effect, FileSystem, Layer, Logger, Option, Path, Stdio } from "effect"
 import { CliOutput, Command, Flag, GlobalFlag } from "effect/cli"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
-import * as MockTerminal from "./services/MockTerminal.ts"
+import { TestTerminal } from "effect/testing"
 
 interface Log {
   readonly message: unknown
@@ -41,7 +41,7 @@ const makeMockLogger = Effect.gen(function*() {
 
 const FileSystemLayer = FileSystem.layerNoop({})
 const PathLayer = Path.layer
-const TerminalLayer = MockTerminal.layer
+const TerminalLayer = TestTerminal.layer()
 const CliOutputLayer = CliOutput.layer(CliOutput.defaultFormatter({ colors: false }))
 const SpawnerLayer = Layer.succeed(
   ChildProcessSpawner.ChildProcessSpawner,
@@ -190,10 +190,14 @@ describe("LogLevel", () => {
         runCommand(["--log-level", "invalid"]).pipe(Effect.provide(TestLayer))
       )
 
-      assert.strictEqual(result._tag, "InvalidValue")
-      if (result._tag === "InvalidValue") {
-        assert.strictEqual(result.option, "log-level")
-        assert.strictEqual(result.value, "invalid")
+      assert.strictEqual(result._tag, "ShowHelp")
+      if (result._tag === "ShowHelp") {
+        const [error] = result.errors
+        assert.strictEqual(error._tag, "InvalidValue")
+        if (error._tag === "InvalidValue") {
+          assert.strictEqual(error.option, "log-level")
+          assert.strictEqual(error.value, "invalid")
+        }
       }
 
       const logs = yield* MockLogger.logs

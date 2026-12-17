@@ -33,6 +33,11 @@ const TestTool = Tool.make("TestTool", {
   success: Schema.String
 })
 
+const BooleanTool = Tool.make("BooleanTool", {
+  parameters: Tool.EmptyParams,
+  success: Schema.Boolean
+})
+
 const makeStructuredTool = (protocolVersion: string) =>
   Tool.make("StructuredTool", {
     parameters: Tool.EmptyParams,
@@ -56,8 +61,39 @@ const RequestMetadataTool = Tool.make("RequestMetadataTool", {
   dependencies: [McpSchema.McpRequestContext]
 })
 
+// Results whose schema-encoded value is not JSON; MCP carries their JSON-encoded form.
+const VoidFieldTool = Tool.make("VoidFieldTool", {
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({ reply: Schema.Void, version: Schema.Number })
+})
+
+const DateFieldTool = Tool.make("DateFieldTool", {
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({ at: Schema.Date })
+})
+
+const OptionalFieldTool = Tool.make("OptionalFieldTool", {
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({ note: Schema.optional(Schema.String) })
+})
+
+const NaNFieldTool = Tool.make("NaNFieldTool", {
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({ value: Schema.Number })
+})
+
 const makeTestToolkitLayer = (observations: Ref.Ref<Observations>, protocolVersion: string) => {
-  const TestToolkit = Toolkit.make(TestTool, makeStructuredTool(protocolVersion), LogLevelTool, RequestMetadataTool)
+  const TestToolkit = Toolkit.make(
+    TestTool,
+    BooleanTool,
+    makeStructuredTool(protocolVersion),
+    LogLevelTool,
+    RequestMetadataTool,
+    VoidFieldTool,
+    DateFieldTool,
+    OptionalFieldTool,
+    NaNFieldTool
+  )
   return McpServer.toolkit(TestToolkit).pipe(
     Layer.provide(TestToolkit.toLayer({
       TestTool: ({ value }) =>
@@ -65,10 +101,15 @@ const makeTestToolkitLayer = (observations: Ref.Ref<Observations>, protocolVersi
           ...current,
           toolInvocations: current.toolInvocations + 1
         })).pipe(Effect.as(value)),
+      BooleanTool: () => Effect.succeed(true),
       StructuredTool: () => Effect.succeed({ value: "structured" }),
       LogLevelTool: () => CurrentLogLevel,
       RequestMetadataTool: () =>
-        McpSchema.McpRequestContext.useSync((context) => JSON.stringify(context.requestMetadata))
+        McpSchema.McpRequestContext.useSync((context) => JSON.stringify(context.requestMetadata)),
+      VoidFieldTool: () => Effect.succeed({ reply: undefined, version: 1 }),
+      DateFieldTool: () => Effect.succeed({ at: new Date(0) }),
+      OptionalFieldTool: () => Effect.succeed({ note: undefined }),
+      NaNFieldTool: () => Effect.succeed({ value: NaN })
     }))
   )
 }
@@ -462,7 +503,8 @@ const ContextCompletionPrompt = McpServer.prompt({
 
 export const makeFeaturesServerLayer = (
   protocol: McpProtocol.ProtocolAdapter,
-  observations: Ref.Ref<Observations>
+  observations: Ref.Ref<Observations>,
+  mode?: "server" | "request"
 ) =>
   Layer.mergeAll(
     makeTestToolkitLayer(observations, protocol.protocolVersion),
@@ -549,6 +591,7 @@ export const makeFeaturesServerLayer = (
       name: "McpConformance",
       instructions: "Follow the test server instructions.",
       protocols: [protocol],
-      extensions: { "example/lifecycle": { enabled: true } }
+      extensions: { "example/lifecycle": { enabled: true } },
+      mode
     }))
   )

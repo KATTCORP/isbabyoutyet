@@ -4,6 +4,7 @@
  * atoms. Sharing one registry through React context lets components in the same
  * subtree read and write the same atom state.
  *
+ * @stability unstable
  * @since 4.0.0
  */
 "use client"
@@ -39,6 +40,7 @@ export function scheduleTask(f: () => void): () => void {
  *
  * @see {@link RegistryProvider} for creating and providing a registry for a React subtree
  *
+ * @stability unstable
  * @category context
  * @since 4.0.0
  */
@@ -46,6 +48,11 @@ export const RegistryContext = React.createContext<AtomRegistry.AtomRegistry>(At
   scheduleTask,
   defaultIdleTTL: 400
 }))
+
+// Insertion effects stay active while Activity hides the subtree. Fall back to
+// passive effects on React 19.0/19.1, which lack Activity and skip insertion
+// effect cleanup when a suspended subtree unmounts.
+const useUnmountEffect = "Activity" in (React as object) ? React.useInsertionEffect : React.useEffect
 
 /**
  * Provides a stable `AtomRegistry` to a React subtree, optionally seeding
@@ -64,46 +71,40 @@ export const RegistryContext = React.createContext<AtomRegistry.AtomRegistry>(At
  *
  * **Gotchas**
  *
- * Option changes after the first render do not rebuild the registry. When the
- * provider unmounts, registry disposal is delayed briefly and canceled if the
- * provider remounts before the timeout fires.
+ * Option changes after the first render do not rebuild the registry. The
+ * registry stays live while hidden under React `Activity` and is disposed
+ * 500 ms after unmount.
  *
  * @see {@link RegistryContext} for the React context supplied by this provider
  *
+ * @stability unstable
  * @category context
  * @since 4.0.0
  */
 export const RegistryProvider = (options: {
   readonly children?: React.ReactNode | undefined
-  readonly initialValues?: Iterable<readonly [Atom.Atom<any>, any]> | undefined
+  readonly initialValues?: Iterable<readonly [Atom.Atom<any>, any, Atom.InitialValueOptions?]> | undefined
   readonly scheduleTask?: ((f: () => void) => () => void) | undefined
   readonly timeoutResolution?: number | undefined
   readonly defaultIdleTTL?: number | undefined
 }) => {
   const ref = React.useRef<{
     readonly registry: AtomRegistry.AtomRegistry
-    timeout?: number | undefined
+    timeout?: ReturnType<typeof setTimeout> | undefined
   }>(null)
-  if (ref.current === null) {
-    ref.current = {
-      registry: AtomRegistry.make({
-        scheduleTask: options.scheduleTask ?? scheduleTask,
-        initialValues: options.initialValues,
-        timeoutResolution: options.timeoutResolution,
-        defaultIdleTTL: options.defaultIdleTTL
-      })
-    }
+  const state = ref.current ??= {
+    registry: AtomRegistry.make({
+      scheduleTask: options.scheduleTask ?? scheduleTask,
+      initialValues: options.initialValues,
+      timeoutResolution: options.timeoutResolution,
+      defaultIdleTTL: options.defaultIdleTTL
+    })
   }
-  React.useEffect(() => {
-    if (ref.current?.timeout !== undefined) {
-      clearTimeout(ref.current.timeout)
-    }
+  useUnmountEffect(() => {
+    clearTimeout(state.timeout)
     return () => {
-      ref.current!.timeout = setTimeout(() => {
-        ref.current?.registry.dispose()
-        ref.current = null
-      }, 500) as any
+      state.timeout = setTimeout(() => state.registry.dispose(), 500)
     }
-  }, [ref])
-  return React.createElement(RegistryContext.Provider, { value: ref.current.registry }, options?.children)
+  }, [state])
+  return React.createElement(RegistryContext.Provider, { value: state.registry }, options.children)
 }

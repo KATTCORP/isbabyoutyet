@@ -8,6 +8,7 @@
  * subscribers, message-taking helpers, capacity and shutdown operations, a
  * type guard, and low-level types for custom hub strategies.
  *
+ * @stability stable
  * @since 2.0.0
  */
 import * as Arr from "./Array.ts"
@@ -18,6 +19,7 @@ import * as Exit from "./Exit.ts"
 import type { LazyArg } from "./Function.ts"
 import { dual, identity } from "./Function.ts"
 import * as Count from "./internal/count.ts"
+import * as internalEffect from "./internal/effect.ts"
 import * as Latch from "./Latch.ts"
 import * as MutableList from "./MutableList.ts"
 import * as MutableRef from "./MutableRef.ts"
@@ -60,6 +62,7 @@ const TypeId = "~effect/PubSub"
  * actual // => ["Hello", "World"]
  * ```
  *
+ * @stability stable
  * @category models
  * @since 2.0.0
  */
@@ -81,6 +84,7 @@ export interface PubSub<in out A> extends Pipeable {
  * `PubSub`, including atomic implementations, backing subscriptions, replay
  * windows, and delivery strategies.
  *
+ * @stability stable
  * @since 2.0.0
  */
 export declare namespace PubSub {
@@ -162,12 +166,23 @@ export declare namespace PubSub {
     /**
      * Describes how publishers should signal to subscribers that they are
      * waiting for space to become available in the `PubSub`.
+     *
+     * **Details**
+     *
+     * The publisher may have yielded since `publish` checked `ended`, so it
+     * must be checked again before registering or publishing the surplus.
+     *
+     * `owner` is the `PubSub` being published to. A strategy that makes the
+     * publisher wait reports it to the publisher's `Supervisor` as what the
+     * publisher is blocked on (since 4.1.2).
      */
     handleSurplus(
       pubsub: Atomic<A>,
       subscribers: Subscribers<A>,
       elements: Iterable<A>,
-      isShutdown: MutableRef.MutableRef<boolean>
+      isShutdown: MutableRef.MutableRef<boolean>,
+      ended: MutableRef.MutableRef<Option.Option<A>>,
+      owner?: PubSub<A>
     ): Effect.Effect<boolean>
 
     /**
@@ -223,12 +238,27 @@ export declare namespace PubSub {
  * actual // => [true, false, false]
  * ```
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
 export const isPubSub = <A = unknown>(u: unknown): u is PubSub<A> => hasProperty(u, TypeId)
 
 const SubscriptionTypeId = "~effect/PubSub/Subscription"
+
+/**
+ * Checks whether a value is a `Subscription`.
+ *
+ * **When to use**
+ *
+ * Use to validate unknown values at runtime boundaries before treating them as
+ * `Subscription` values.
+ *
+ * @stability stable
+ * @category guards
+ * @since 4.1.2
+ */
+export const isSubscription = <A = unknown>(u: unknown): u is Subscription<A> => hasProperty(u, SubscriptionTypeId)
 
 /**
  * A subscription represents a consumer's connection to a PubSub, allowing them to take messages.
@@ -259,6 +289,7 @@ const SubscriptionTypeId = "~effect/PubSub/Subscription"
  * actual // => { message: "msg1", messages: ["msg2"], allMessages: ["msg3"] }
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -302,6 +333,7 @@ export interface Subscription<out A> extends Pipeable {
  * actual // => true
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -333,6 +365,8 @@ export const make = <A>(
  * them. When the capacity is full, publishers suspend until space is available.
  * Pass an options object to configure both `capacity` and an optional replay
  * buffer for late subscribers.
+ * The capacity must be a positive integer or `Infinity` for unbounded storage.
+ * Invalid capacities cause the effect to die.
  *
  * **Example** (Creating a bounded PubSub)
  *
@@ -359,6 +393,7 @@ export const make = <A>(
  * actual // => [100, 100]
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 2.0.0
  */
@@ -379,6 +414,8 @@ export const bounded = <A>(
  *
  * **Details**
  *
+ * The capacity must be a positive integer or `Infinity` for unbounded storage.
+ * Invalid capacities cause the effect to die.
  * For best performance use capacities that are powers of two.
  *
  * **Example** (Dropping messages when full)
@@ -406,6 +443,7 @@ export const bounded = <A>(
  * actual // => { dropped: true, messages: ["msg1", "msg2", "msg3"] }
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 2.0.0
  */
@@ -426,6 +464,8 @@ export const dropping = <A>(
  *
  * **Details**
  *
+ * The capacity must be a positive integer or `Infinity` for unbounded storage.
+ * Invalid capacities cause the effect to die.
  * For best performance use capacities that are powers of two.
  *
  * **Example** (Sliding old messages when full)
@@ -452,6 +492,7 @@ export const dropping = <A>(
  * actual // => ["msg2", "msg3", "msg4"]
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 2.0.0
  */
@@ -492,6 +533,7 @@ export const sliding = <A>(
  * actual // => ["message-0", "message-1", "message-2"]
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 2.0.0
  */
@@ -519,8 +561,9 @@ export const unbounded = <A>(options?: {
  *
  * **Gotchas**
  *
- * The capacity must be greater than zero; invalid capacities throw
- * synchronously before an atomic implementation is created.
+ * The capacity must be a positive integer or `Infinity` for unbounded storage;
+ * invalid capacities throw synchronously before an atomic implementation is
+ * created.
  *
  * @see {@link make} for constructing a `PubSub` from an atomic implementation and delivery strategy
  * @see {@link makeAtomicUnbounded} for an atomic implementation without a bounded capacity
@@ -528,6 +571,7 @@ export const unbounded = <A>(options?: {
  * @see {@link dropping} for the higher-level dropping constructor
  * @see {@link sliding} for the higher-level sliding constructor
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -569,6 +613,7 @@ export const makeAtomicBounded = <A>(
  * @see {@link make} for wrapping an atomic implementation with a delivery strategy
  * @see {@link unbounded} for the high-level effectful constructor for unbounded `PubSub` values
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -599,6 +644,7 @@ export const makeAtomicUnbounded = <A>(options?: {
  * actual // => [100, Number.MAX_SAFE_INTEGER]
  * ```
  *
+ * @stability stable
  * @category getters
  * @since 2.0.0
  */
@@ -639,6 +685,7 @@ export const capacity = <A>(self: PubSub<A>): number => self.pubsub.capacity
  * actual // => { initialSize: 0, afterPublish: 2, messages: ["msg1", "msg2"] }
  * ```
  *
+ * @stability stable
  * @category getters
  * @since 2.0.0
  */
@@ -671,6 +718,7 @@ export const size = <A>(self: PubSub<A>): Effect.Effect<number> => Effect.sync((
  * actual // => 0
  * ```
  *
+ * @stability stable
  * @category getters
  * @since 4.0.0
  */
@@ -714,6 +762,7 @@ export const sizeUnsafe = <A>(self: PubSub<A>): number => {
  * actual // => { initiallyFull: false, nowFull: true, messages: ["msg1", "msg2"] }
  * ```
  *
+ * @stability stable
  * @category predicates
  * @since 2.0.0
  */
@@ -748,6 +797,7 @@ export const isFull = <A>(self: PubSub<A>): Effect.Effect<boolean> =>
  * actual // => { initiallyEmpty: true, nowEmpty: false, message: "Hello" }
  * ```
  *
+ * @stability stable
  * @category predicates
  * @since 2.0.0
  */
@@ -785,6 +835,7 @@ export const isEmpty = <A>(self: PubSub<A>): Effect.Effect<boolean> => Effect.ma
  * actual // => { isShutdown: true, published: false }
  * ```
  *
+ * @stability stable
  * @category lifecycle
  * @since 2.0.0
  */
@@ -855,6 +906,7 @@ export const shutdown = <A>(self: PubSub<A>): Effect.Effect<void> =>
  *
  * @see {@link shutdown} for interrupting subscribers instead of delivering a final message
  *
+ * @stability stable
  * @category lifecycle
  * @since 4.0.0
  */
@@ -870,6 +922,7 @@ export const end: {
  *
  * See {@link end} for the semantics.
  *
+ * @stability stable
  * @category lifecycle
  * @since 4.0.0
  */
@@ -925,6 +978,7 @@ export const endUnsafe: {
  * actual // => [false, true]
  * ```
  *
+ * @stability stable
  * @category predicates
  * @since 2.0.0
  */
@@ -955,6 +1009,7 @@ export const isShutdown = <A>(self: PubSub<A>): Effect.Effect<boolean> => Effect
  * actual // => [false, true]
  * ```
  *
+ * @stability stable
  * @category predicates
  * @since 4.0.0
  */
@@ -992,6 +1047,7 @@ export const isShutdownUnsafe = <A>(self: PubSub<A>): boolean => self.shutdownFl
  * actual // => "PubSub has been shutdown!"
  * ```
  *
+ * @stability stable
  * @category lifecycle
  * @since 2.0.0
  */
@@ -1036,6 +1092,7 @@ export const awaitShutdown = <A>(self: PubSub<A>): Effect.Effect<void> => self.s
  *
  * @see {@link publishUnsafe} for a synchronous non-blocking attempt that does not run effectful surplus handling
  *
+ * @stability stable
  * @category publishing
  * @since 2.0.0
  */
@@ -1057,7 +1114,9 @@ export const publish: {
       self.pubsub,
       self.subscribers,
       [value],
-      self.shutdownFlag
+      self.shutdownFlag,
+      self.ended,
+      self
     )
   }))
 
@@ -1092,6 +1151,7 @@ export const publish: {
  *
  * @see {@link publish} for effectful publishing that honors the configured surplus strategy
  *
+ * @stability stable
  * @category publishing
  * @since 4.0.0
  */
@@ -1139,6 +1199,7 @@ export const publishUnsafe: {
  * actual // => { allPublished: true, firstBatch: ["msg1", "msg2"], result: true, secondBatch: ["msg3", "msg4"] }
  * ```
  *
+ * @stability stable
  * @category publishing
  * @since 2.0.0
  */
@@ -1159,7 +1220,9 @@ export const publishAll: {
       self.pubsub,
       self.subscribers,
       surplus,
-      self.shutdownFlag
+      self.shutdownFlag,
+      self.ended,
+      self
     )
   }))
 
@@ -1211,6 +1274,7 @@ export const publishAll: {
  * actual // => [["Hello", "World"], ["Broadcast", "Broadcast"]]
  * ```
  *
+ * @stability stable
  * @category subscriptions
  * @since 2.0.0
  */
@@ -1278,6 +1342,7 @@ const unsubscribe = <A>(self: Subscription<A>): Effect.Effect<void> =>
  * actual // => "Hello"
  * ```
  *
+ * @stability stable
  * @category subscriptions
  * @since 4.0.0
  */
@@ -1326,6 +1391,7 @@ export const take = <A>(self: Subscription<A>): Effect.Effect<A> =>
  * actual // => ["msg1", "msg2", "msg3"]
  * ```
  *
+ * @stability stable
  * @category subscriptions
  * @since 4.0.0
  */
@@ -1350,9 +1416,19 @@ export const takeAll = <A>(self: Subscription<A>): Effect.Effect<Arr.NonEmptyArr
   })
 
 const pollForItem = <A>(self: Subscription<A>) =>
-  Effect.callback<A>((resume) => {
+  internalEffect.callbackNoSignal<A>((resume) => {
     if (self.shutdownFlag.current) return resume(Effect.interrupt)
-    if (Option.isSome(self.ended.current)) return resume(Effect.succeed(self.ended.current.value))
+    if (Option.isSome(self.ended.current)) {
+      // Messages may have been published after the empty check, before this callback ran.
+      const message = self.pollers.length === 0
+        ? self.subscription.poll()
+        : MutableList.Empty
+      if (message !== MutableList.Empty) {
+        self.strategy.onPubSubEmptySpaceUnsafe(self.pubsub, self.subscribers)
+        return resume(Effect.succeed(message))
+      }
+      return resume(Effect.succeed(self.ended.current.value))
+    }
     const deferred = Deferred.makeUnsafe<A>()
     let set = self.subscribers.get(self.subscription)
     if (!set) {
@@ -1370,7 +1446,7 @@ const pollForItem = <A>(self: Subscription<A>) =>
     if (deferred.effect) return resume(deferred.effect)
     deferred.resumes = [resume]
     return Effect.sync(() => MutableList.remove(self.pollers, deferred))
-  })
+  }, self)
 
 /**
  * Takes up to the specified number of messages from the subscription without
@@ -1405,6 +1481,7 @@ const pollForItem = <A>(self: Subscription<A>) =>
  * actual // => [["msg1", "msg2", "msg3"], ["msg4", "msg5"], []]
  * ```
  *
+ * @stability stable
  * @category subscriptions
  * @since 4.0.0
  */
@@ -1414,16 +1491,16 @@ export const takeUpTo: {
 } = dual(2, <A>(self: Subscription<A>, max: number): Effect.Effect<Array<A>> =>
   Effect.suspend(() => {
     if (self.shutdownFlag.current) return Effect.interrupt
-    max = Count.normalize(max)
+    let limit = Count.normalize(max)
     let replay: Array<A> | undefined = undefined
-    if (self.replayWindow.remaining >= max) {
-      return Effect.succeed(self.replayWindow.takeN(max))
+    if (self.replayWindow.remaining >= limit) {
+      return Effect.succeed(self.replayWindow.takeN(limit))
     } else if (self.replayWindow.remaining > 0) {
       replay = self.replayWindow.takeAll()
-      max = max - replay.length
+      limit = limit - replay.length
     }
     const as = self.pollers.length === 0
-      ? self.subscription.pollUpTo(max)
+      ? self.subscription.pollUpTo(limit)
       : []
     self.strategy.onPubSubEmptySpaceUnsafe(self.pubsub, self.subscribers)
     return replay ? Effect.succeed(replay.concat(as)) : Effect.succeed(as)
@@ -1459,6 +1536,7 @@ export const takeUpTo: {
  * actual // => ["msg1", "msg2", "msg3"]
  * ```
  *
+ * @stability stable
  * @category subscriptions
  * @since 4.0.0
  */
@@ -1481,7 +1559,9 @@ const takeRemainderLoop = <A>(
     return Effect.succeed(acc)
   }
   return Effect.flatMap(takeUpTo(self, max), (bs) => {
-    acc.push(...bs)
+    for (let i = 0; i < bs.length; i++) {
+      acc.push(bs[i])
+    }
     const remaining = min - bs.length
     if (remaining === 1) {
       return Effect.map(take(self), (b) => {
@@ -1547,6 +1627,7 @@ const takeRemainderLoop = <A>(
  *
  * @see {@link remainingUnsafe} for a synchronous check that reports shutdown as `Option.none()`
  *
+ * @stability stable
  * @category getters
  * @since 4.0.0
  */
@@ -1583,6 +1664,7 @@ export const remaining = <A>(self: Subscription<A>): Effect.Effect<number> =>
  *
  * @see {@link remaining} for the effectful variant that interrupts on shutdown
  *
+ * @stability stable
  * @category getters
  * @since 4.0.0
  */
@@ -2470,7 +2552,7 @@ const makePubSubUnsafe = <A>(
 ): PubSub<A> => new PubSubImpl(pubsub, subscribers, scope, shutdownHook, shutdownFlag, strategy, ended)
 
 const ensureCapacity = (capacity: number): void => {
-  if (capacity <= 0) {
+  if (capacity <= 0 || (capacity !== Infinity && !Number.isInteger(capacity))) {
     throw new Error(`Cannot construct PubSub with capacity of ${capacity}`)
   }
 }
@@ -2501,6 +2583,7 @@ const ensureCapacity = (capacity: number): void => {
  * @see {@link DroppingStrategy} for dropping new messages when capacity is full
  * @see {@link SlidingStrategy} for evicting old messages when capacity is full
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2523,9 +2606,14 @@ export class BackPressureStrategy<in out A> implements PubSub.Strategy<A> {
     pubsub: PubSub.Atomic<A>,
     subscribers: PubSub.Subscribers<A>,
     elements: Iterable<A>,
-    isShutdown: MutableRef.MutableRef<boolean>
+    isShutdown: MutableRef.MutableRef<boolean>,
+    ended: MutableRef.MutableRef<Option.Option<A>>,
+    owner?: PubSub<A>
   ): Effect.Effect<boolean> {
-    return Effect.callback<boolean>((resume) => {
+    return internalEffect.callbackNoSignal<boolean>((resume) => {
+      // The publisher may have yielded since `publish` checked `ended`, and
+      // `end` only rejects publishers that are already registered.
+      if (Option.isSome(ended.current)) return resume(Effect.succeed(false))
       const deferred = Deferred.makeUnsafe<boolean>()
       this.offerUnsafe(elements, deferred)
       this.onPubSubEmptySpaceUnsafe(pubsub, subscribers)
@@ -2537,7 +2625,7 @@ export class BackPressureStrategy<in out A> implements PubSub.Strategy<A> {
       if (deferred.effect) return resume(deferred.effect)
       deferred.resumes = [resume]
       return Effect.sync(() => this.removeUnsafe(deferred))
-    })
+    }, owner)
   }
 
   onPubSubEmptySpaceUnsafe(
@@ -2550,14 +2638,13 @@ export class BackPressureStrategy<in out A> implements PubSub.Strategy<A> {
       if (publisher === MutableList.Empty) {
         keepPolling = false
       } else {
-        const [value, deferred] = publisher
+        const [value, deferred, last] = publisher
         const published = pubsub.publish(value)
-        if (published && publisher[2]) {
-          Deferred.doneUnsafe(deferred, Exit.succeed(true))
-        } else if (!published) {
-          MutableList.prepend(this.publishers, publisher)
-        }
+        if (!published) MutableList.prepend(this.publishers, publisher)
         this.completeSubscribersUnsafe(pubsub, subscribers)
+        // Resuming the publisher can synchronously end the PubSub, so notify
+        // waiting subscribers first.
+        if (published && last) Deferred.doneUnsafe(deferred, Exit.succeed(true))
       }
     }
   }
@@ -2642,6 +2729,7 @@ export class BackPressureStrategy<in out A> implements PubSub.Strategy<A> {
  * actual // => { published: [true, true, false], messages: ["msg1", "msg2"] }
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2725,6 +2813,7 @@ export class DroppingStrategy<in out A> implements PubSub.Strategy<A> {
  * actual // => ["msg3", "msg4"]
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2737,9 +2826,11 @@ export class SlidingStrategy<in out A> implements PubSub.Strategy<A> {
     pubsub: PubSub.Atomic<A>,
     subscribers: PubSub.Subscribers<A>,
     elements: Iterable<A>,
-    _isShutdown: MutableRef.MutableRef<boolean>
+    _isShutdown: MutableRef.MutableRef<boolean>,
+    ended: MutableRef.MutableRef<Option.Option<A>>
   ): Effect.Effect<boolean> {
     return Effect.sync(() => {
+      if (Option.isSome(ended.current)) return false
       this.slidingPublishUnsafe(pubsub, elements)
       this.completeSubscribersUnsafe(pubsub, subscribers)
       return true
@@ -2868,7 +2959,10 @@ class ReplayBuffer<A> {
     }
     this.tail = this.tail.next
     if (this.size === this.capacity) {
-      this.head = this.head.next!
+      const dropped = this.head
+      this.head = dropped.next!
+      dropped.next = null
+      dropped.value = AbsentValue
     } else {
       this.size += 1
     }

@@ -1,20 +1,37 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import type * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as Scope from "effect/Scope"
+import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
+import * as NodeFs from "node:fs"
+import { inspect } from "node:util"
 
 export interface Options {
   readonly processGroups: boolean
   readonly additionalFds?: boolean | undefined
+  readonly inheritedFds?: boolean | undefined
 }
+
+const sourceError = PlatformError.systemError({
+  _tag: "Unknown",
+  module: "FileSystem",
+  method: "read",
+  description: "source failed"
+})
+
+const failingInput = Stream.make(new TextEncoder().encode("first chunk\n")).pipe(
+  Stream.concat(Stream.fail(sourceError))
+)
 
 // Helper to collect stream output into a string
 const decodeByteStream = Effect.fnUntraced(
@@ -33,6 +50,18 @@ const decodeByteStream = Effect.fnUntraced(
   }
 )
 
+// Sink that records how many bytes it received and completes with a marker
+const countingSink = () => {
+  const received = { bytes: 0 }
+  const result = new Uint8Array([42])
+  const sink = Sink.forEach((chunk: Uint8Array) =>
+    Effect.sync(() => {
+      received.bytes += chunk.length
+    })
+  ).pipe(Sink.as(result))
+  return { received, result, sink }
+}
+
 export const suite = (
   name: string,
   layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path>,
@@ -50,6 +79,14 @@ export const suite = (
 
               assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
               assert.strictEqual(output, "portable")
+            }))
+
+          it.effect("should keep output when spawn is passed as a callback", () =>
+            Effect.gen(function*() {
+              const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+              const [handle] = yield* Effect.forEach([ChildProcess.make("sh", ["-c", "echo err >&2"])], spawner.spawn)
+
+              assert.strictEqual(yield* decodeByteStream(handle.stderr), "err")
             }))
 
           it.effect("should spawn echo command", () =>
@@ -123,6 +160,38 @@ export const suite = (
               assert.strictEqual(output, "one-two-three")
             }))
 
+          it.effect("should use only env by default", () =>
+            Effect.gen(function*() {
+              const handle = yield* ChildProcess.make("/bin/sh", ["-c", "echo $TEST_VAR-${HOME-unset}"], {
+                env: { TEST_VAR: "test_value" }
+              })
+              const output = yield* decodeByteStream(handle.stdout)
+
+              assert.strictEqual(output, "test_value-unset")
+            }))
+
+          it.effect("should remove variables set to undefined", () =>
+            Effect.gen(function*() {
+              const handle = yield* ChildProcess.make("sh", ["-c", "echo ${HOME-unset}"], {
+                env: { HOME: undefined },
+                extendEnv: true
+              })
+              const output = yield* decodeByteStream(handle.stdout)
+
+              assert.strictEqual(output, "unset")
+            }))
+
+          it.effect("should pass Redacted arguments and environment values", () =>
+            Effect.gen(function*() {
+              const handle = yield* ChildProcess.make("sh", ["-c", "echo $1-$SECRET", "sh", Redacted.make("arg")], {
+                env: { SECRET: Redacted.make("env") },
+                extendEnv: true
+              })
+              const output = yield* decodeByteStream(handle.stdout)
+
+              assert.strictEqual(output, "arg-env")
+            }))
+
           it.effect("should merge environment variables with setEnv", () =>
             Effect.gen(function*() {
               const command = ChildProcess.make("sh", ["-c", "echo $VAR1-$VAR2-$VAR3"], {
@@ -164,6 +233,21 @@ export const suite = (
               assert.strictEqual(output, "$HOME")
             }))
 
+          it.effect("should run the command as a shell script", () =>
+            Effect.gen(function*() {
+              const handle = yield* ChildProcess.make("echo hello | tr a-z A-Z", { shell: true })
+              const output = yield* decodeByteStream(handle.stdout)
+
+              assert.strictEqual(output, "HELLO")
+            }))
+
+          it.effect("should reject arguments together with shell", () =>
+            Effect.gen(function*() {
+              const error = yield* Effect.flip(ChildProcess.make("echo", ["a b"], { shell: true }))
+
+              assert.strictEqual(error.reason._tag, "BadArgument")
+            }))
+
           it.effect("should allow piping with shell", () =>
             Effect.gen(function*() {
               const handle = yield* ChildProcess.make("sh", ["-c", "echo hello | tr a-z A-Z"])
@@ -176,6 +260,14 @@ export const suite = (
         })
 
         describe("template literal forms", () => {
+          it.effect("should group quoted words", () =>
+            Effect.gen(function*() {
+              const handle = yield* ChildProcess.make`printf %s- "a  b" ${"c d"}`
+              const output = yield* decodeByteStream(handle.stdout)
+
+              assert.strictEqual(output, "a  b-c d-")
+            }))
+
           it.effect("should work with template literal form", () =>
             Effect.gen(function*() {
               const handle = yield* ChildProcess.make`echo hello`
@@ -443,6 +535,38 @@ export const suite = (
             }))
         })
 
+        describe("output sinks", () => {
+          it.effect("should only run a stdout sink while handle.stdout is consumed", () =>
+            Effect.gen(function*() {
+              const { received, result, sink } = countingSink()
+              const handle = yield* ChildProcess.make("sh", ["-c", "printf hello"], { stdout: sink })
+              const exitCode = yield* handle.exitCode
+
+              assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
+              assert.strictEqual(received.bytes, 0)
+
+              const emitted = yield* Stream.runCollect(handle.stdout)
+
+              assert.strictEqual(received.bytes, 5)
+              assert.deepStrictEqual(emitted, [result])
+            }))
+
+          it.effect("should only run a stderr sink while handle.stderr is consumed", () =>
+            Effect.gen(function*() {
+              const { received, result, sink } = countingSink()
+              const handle = yield* ChildProcess.make("sh", ["-c", "printf hello >&2"], { stderr: sink })
+              const exitCode = yield* handle.exitCode
+
+              assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
+              assert.strictEqual(received.bytes, 0)
+
+              const emitted = yield* Stream.runCollect(handle.stderr)
+
+              assert.strictEqual(received.bytes, 5)
+              assert.deepStrictEqual(emitted, [result])
+            }))
+        })
+
         describe("process control", () => {
           it.effect("should kill a process", () =>
             Effect.gen(function*() {
@@ -689,6 +813,81 @@ export const suite = (
             assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
             assert.strictEqual(output, "error")
           }))
+
+        it.effect("should not block on large unforwarded output from earlier stages", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("sh", ["-c", "head -c 2000000 /dev/zero >&2; echo payload"], {
+              stderr: {}
+            }).pipe(
+              ChildProcess.pipeTo(ChildProcess.make("sh", ["-c", "cat >&2; head -c 2000000 /dev/zero"])),
+              ChildProcess.pipeTo(ChildProcess.make`cat`, { from: "stderr" })
+            )
+
+            assert.strictEqual(yield* decodeByteStream(handle.stdout), "payload")
+          }))
+
+        it.effect("should feed an unforwarded output sink after the forwarded output ends", () =>
+          Effect.gen(function*() {
+            const received = yield* Deferred.make<void>()
+            let bytes = 0
+            const sink = Sink.forEach((chunk: Uint8Array) => {
+              bytes += chunk.length
+              return bytes === 2000000 ? Deferred.succeed(received, undefined) : Effect.void
+            }).pipe(Sink.as(new Uint8Array()))
+            const handle = yield* ChildProcess.make("sh", ["-c", "exec 1>&-; head -c 2000000 /dev/zero >&2"], {
+              stderr: sink
+            }).pipe(ChildProcess.pipeTo(ChildProcess.make`cat`))
+
+            assert.strictEqual(yield* decodeByteStream(handle.stdout), "")
+            yield* Deferred.await(received)
+          }))
+
+        it.effect("should drain an unforwarded output after its sink stops", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("sh", ["-c", "head -c 2000000 /dev/zero >&2; echo payload"], {
+              stderr: Sink.succeed(new Uint8Array())
+            }).pipe(ChildProcess.pipeTo(ChildProcess.make`cat`))
+
+            assert.strictEqual(yield* decodeByteStream(handle.stdout), "payload")
+            assert.strictEqual(yield* handle.exitCode, 0)
+          }))
+
+        it.effect("should fail the pipeline when an unforwarded output sink fails after the last stage exits", () =>
+          Effect.gen(function*() {
+            const sink = Sink.unwrap(
+              Effect.as(TestClock.withLive(Effect.sleep("100 millis")), Sink.fail(sourceError))
+            )
+            const handle = yield* ChildProcess.make("sh", ["-c", "exec 1>&-; echo error >&2"], {
+              stderr: sink
+            }).pipe(ChildProcess.pipeTo(ChildProcess.make`cat`))
+
+            assert.deepStrictEqual(yield* Effect.flip(handle.exitCode), sourceError)
+            assert.deepStrictEqual(yield* Effect.flip(handle.exitStatus), sourceError)
+          }))
+
+        it.effect("should report a sink defect without waiting for other sinks", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("echo", ["x"], { stderr: Sink.die("sink-defect") }).pipe(
+              ChildProcess.pipeTo(ChildProcess.make("cat", [], { stderr: Sink.unwrap(Effect.never) })),
+              ChildProcess.pipeTo(ChildProcess.make`cat`)
+            )
+
+            const defect = yield* Effect.catchDefect(Effect.as(handle.exitCode, undefined), Effect.succeed)
+            assert.strictEqual(defect, "sink-defect")
+          }))
+
+        it.effect("should keep a settled pipeline status when an earlier stage fails later", () =>
+          Effect.gen(function*() {
+            const gate = yield* Deferred.make<void>()
+            const handle = yield* ChildProcess.make("sh", ["-c", "exec 1>&-; cat >/dev/null"], {
+              stdin: Stream.unwrap(Effect.as(Deferred.await(gate), Stream.fail(sourceError)))
+            }).pipe(ChildProcess.pipeTo(ChildProcess.make`cat`))
+
+            assert.strictEqual(yield* handle.exitCode, 0)
+            yield* Deferred.succeed(gate, undefined)
+            yield* TestClock.withLive(Effect.sleep("100 millis"))
+            assert.strictEqual(yield* handle.exitCode, 0)
+          }))
       })
 
       describe("error handling", () => {
@@ -707,6 +906,26 @@ export const suite = (
             )
 
             assert.isTrue(exit._tag === "Failure")
+          }))
+
+        it.effect("should not expose Redacted values in errors", () =>
+          Effect.gen(function*() {
+            const secret = Redacted.make("hunter2\0")
+            const commands: Array<[() => ChildProcess.Command, string]> = [
+              [() => ChildProcess.make("nonexistent-command-12345", [Redacted.make("hunter2")]), "NotFound"],
+              [() => ChildProcess.make("echo", [secret]), "BadArgument"],
+              [() => ChildProcess.make`echo ${secret}`, "BadArgument"],
+              [() => ChildProcess.make("echo", [], { env: { SECRET: secret } }), "BadArgument"]
+            ]
+            for (const [command, reason] of commands) {
+              const error = yield* Effect.flip(Effect.scoped(Effect.gen(function*() {
+                return yield* command()
+              })))
+
+              assert.strictEqual(error.reason._tag, reason)
+              assert.notInclude(inspect(error, { depth: Infinity }), "hunter2")
+              assert.notInclude(JSON.stringify(error), "hunter2")
+            }
           }))
 
         it.effect("should handle spawn error with invalid cwd", () =>
@@ -744,6 +963,22 @@ export const suite = (
             assert.deepStrictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
             assert.strictEqual(output, input)
           }))
+
+        it.effect("fails the command when the stdin stream fails", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("cat", { stdin: failingInput })
+            const exit = yield* Effect.exit(handle.exitCode)
+
+            assert.deepStrictEqual(exit, Exit.fail(sourceError))
+          }))
+
+        it.effect("fails the command when the stdin stream fails and stdin is kept open", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("cat", { stdin: { stream: failingInput, endOnDone: false } })
+            const exit = yield* Effect.exit(handle.exitCode)
+
+            assert.deepStrictEqual(exit, Exit.fail(sourceError))
+          }))
       })
 
       describe.skipIf(options.additionalFds === false)("additionalFds", () => {
@@ -762,12 +997,30 @@ export const suite = (
             assert.strictEqual(fd3Output, "hello from fd3")
           }))
 
+        it.effect("should only run an output fd sink while the fd stream is consumed", () =>
+          Effect.gen(function*() {
+            const { received, result, sink } = countingSink()
+            const handle = yield* ChildProcess.make("sh", ["-c", "printf hello >&3"], {
+              additionalFds: { fd3: { type: "output", sink } }
+            })
+            const exitCode = yield* handle.exitCode
+
+            assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
+            assert.strictEqual(received.bytes, 0)
+
+            const emitted = yield* Stream.runCollect(handle.getOutputFd(3))
+
+            assert.strictEqual(received.bytes, 5)
+            assert.deepStrictEqual(emitted, [result])
+          }))
+
         it.effect("should write data to an input fd (fd3)", () =>
           Effect.gen(function*() {
-            // Use a shell script that reads from fd3 and echoes it to stdout
-            // The script reads from file descriptor 3 and outputs to stdout
+            // Delay the write so `cat` reads before data arrives and fails if fd3 is non-blocking
             const inputData = "data from parent"
-            const inputStream = Stream.make(new TextEncoder().encode(inputData))
+            const inputStream = Stream.fromEffect(
+              Effect.as(TestClock.withLive(Effect.sleep("100 millis")), new TextEncoder().encode(inputData))
+            )
 
             const handle = yield* ChildProcess.make("sh", ["-c", "cat <&3"], {
               additionalFds: {
@@ -780,6 +1033,17 @@ export const suite = (
 
             assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
             assert.strictEqual(stdout, inputData)
+          }))
+
+        it.effect("fails the command when an input fd stream fails", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("sh", ["-c", "cat <&3"], {
+              stdin: "ignore",
+              additionalFds: { fd3: { type: "input", stream: failingInput } }
+            })
+            const exit = yield* Effect.exit(handle.exitCode)
+
+            assert.deepStrictEqual(exit, Exit.fail(sourceError))
           }))
 
         it.effect("should handle multiple additional fds", () =>
@@ -885,18 +1149,78 @@ export const suite = (
             assert.strictEqual(stderr, "stderr")
             assert.strictEqual(fd3Output, "fd3")
           }))
+
+        it.effect("should not block on large unforwarded fds from an earlier stage", () =>
+          Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("sh", [
+              "-c",
+              "head -c 2000000 /dev/zero >&3 && head -c 2000000 /dev/zero >&4 && echo payload"
+            ], {
+              additionalFds: { fd3: { type: "output" }, fd4: { type: "duplex" } }
+            }).pipe(ChildProcess.pipeTo(ChildProcess.make`cat`))
+
+            assert.strictEqual(yield* decodeByteStream(handle.stdout), "payload")
+          }))
+
+        describe("duplex", () => {
+          const encode = (text: string) => new TextEncoder().encode(text)
+
+          it.effect("should read a reply on the same fd after pipeTo ends its input", () =>
+            Effect.gen(function*() {
+              // The child replies on fd3 only after reading EOF from it
+              const handle = yield* ChildProcess.make("echo", ["ping"]).pipe(
+                ChildProcess.pipeTo(
+                  ChildProcess.make("sh", ["-c", "req=$(cat <&3); echo \"pong:$req\" >&3"], {
+                    additionalFds: { fd3: { type: "duplex" } }
+                  }),
+                  { to: "fd3" }
+                )
+              )
+
+              const response = yield* decodeByteStream(handle.getOutputFd(3))
+
+              assert.strictEqual(response, "pong:ping")
+              assert.strictEqual(yield* handle.exitCode, ChildProcessSpawner.ExitCode(0))
+            }))
+
+          it.effect("should report a write failure to a later reader without an uncaught error", () =>
+            Effect.gen(function*() {
+              const uncaught: Array<unknown> = []
+              const onUncaught = (error: unknown) => uncaught.push(error)
+              yield* Effect.acquireRelease(
+                Effect.sync(() => process.on("uncaughtException", onUncaught)),
+                () => Effect.sync(() => process.off("uncaughtException", onUncaught))
+              )
+
+              // The child closes fd3 before signalling readiness on stdout
+              const handle = yield* ChildProcess.make("sh", ["-c", "exec 3>&-; echo ready; exec sleep 10"], {
+                additionalFds: { fd3: { type: "duplex" } }
+              })
+              yield* Stream.runDrain(Stream.take(handle.stdout, 1))
+
+              // Write before anyone reads fd3, and start reading only later
+              const writeError = yield* Effect.flip(Stream.run(Stream.make(encode("request")), handle.getInputFd(3)))
+              yield* TestClock.withLive(Effect.sleep("100 millis"))
+              const readError = yield* Effect.flip(
+                Stream.runDrain(handle.getOutputFd(3)).pipe(Effect.timeout("2 seconds"), TestClock.withLive)
+              )
+
+              assert.strictEqual(writeError._tag, "PlatformError")
+              assert.deepStrictEqual(uncaught, [])
+              assert.strictEqual(readError._tag, "PlatformError")
+            }))
+        })
       })
 
       describe("process supervision", { concurrent: false }, () => {
-        const countMatchingProcesses = (pattern: string) =>
-          Effect.gen(function*() {
-            const handle = yield* ChildProcess.make("bash", [
-              "-c",
-              `ps aux | grep '${pattern}' | grep -v grep | wc -l`
-            ])
-            const output = yield* decodeByteStream(handle.stdout)
-            return Number.parseInt(output.trim())
-          }).pipe(Effect.orElseSucceed(() => 0))
+        const countMatchingProcesses = Effect.fnUntraced(function*(pattern: string) {
+          const handle = yield* ChildProcess.make("bash", [
+            "-c",
+            `ps aux | grep '${pattern}' | grep -v grep | wc -l`
+          ])
+          const output = yield* decodeByteStream(handle.stdout)
+          return Number.parseInt(output.trim())
+        }, Effect.orElseSucceed(() => 0))
 
         const killMatchingProcesses = (pattern: string) => {
           if (!/^[A-Za-z0-9_-]+$/.test(pattern)) {
@@ -1074,28 +1398,45 @@ export const suite = (
           }).pipe(Effect.provide(layer)))
 
         it.effect.skipIf(!options.processGroups)(
-          "should cleanup descendants after an unrefed parent exits non-zero",
+          "should not cleanup descendants after an unrefed parent exits non-zero",
           () =>
             Effect.gen(function*() {
-              const path = yield* Path.Path
-              const cwd = yield* path.fromFileUrl(new URL("./fixtures/bash/", import.meta.url))
               const scope = yield* Scope.make()
 
-              const handle = yield* Scope.provide(scope)(Effect.gen(function*() {
-                return yield* ChildProcess.make({ cwd })`./parent-exits-early.sh`
-              })).pipe(Effect.provide(layer))
+              // The parent leaves a descendant behind and exits once stdin
+              // receives a line
+              const handle = yield* Scope.provide(scope)(
+                ChildProcess.make("sh", ["-c", "sleep 30 & read -r _; exit 1"])
+              ).pipe(Effect.provide(layer))
 
-              // @effect-diagnostics-next-line floatingEffect:off
-              yield* Scope.provide(scope)(handle.unref).pipe(Effect.provide(layer))
-              yield* Scope.close(scope, Exit.void)
+              // Live (non-zombie) members of the parent's process group
+              const countLiveGroupMembers = ChildProcess.make("sh", [
+                "-c",
+                `ps -A -o pgid= -o stat= | awk '$1 == ${handle.pid} && $2 !~ /^Z/' | wc -l`
+              ]).pipe(
+                Effect.flatMap((handle) => decodeByteStream(handle.stdout)),
+                Effect.map((output) => Number.parseInt(output))
+              )
 
-              const exitCode = yield* handle.exitCode
-              assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(1))
+              yield* Effect.gen(function*() {
+                // @effect-diagnostics-next-line floatingEffect:off
+                yield* Scope.provide(scope)(handle.unref).pipe(Effect.provide(layer))
+                yield* Stream.run(Stream.make(new TextEncoder().encode("\n")), handle.stdin)
 
-              yield* TestClock.withLive(Effect.sleep("100 millis"))
+                const exitCode = yield* handle.exitCode
+                assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(1))
 
-              const remaining = yield* countMatchingProcesses("parent-exits-early-")
-              assert.strictEqual(remaining, 0)
+                yield* TestClock.withLive(Effect.sleep("100 millis"))
+
+                assert.isAbove(yield* countLiveGroupMembers, 0)
+
+                yield* Scope.close(scope, Exit.void)
+
+                assert.isAbove(yield* countLiveGroupMembers, 0)
+              }).pipe(Effect.ensuring(Effect.ignore(handle.kill({ killSignal: "SIGKILL" }))))
+
+              // `handle.kill` still signals the unref'ed group
+              assert.strictEqual(yield* countLiveGroupMembers, 0)
             }).pipe(Effect.provide(layer))
         )
 
@@ -1138,6 +1479,17 @@ export const suite = (
               ], { discard: true })))
             )
           }).pipe(Effect.provide(layer)))
+
+        it.effect("ChildProcess.exitCode should not wait for descendants holding output pipes", () =>
+          Effect.gen(function*() {
+            const marker = "exit-code-open-pipes"
+            const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+            const exitCode = yield* spawner.exitCode(
+              ChildProcess.make("sh", ["-c", "sh -c 'while :; do sleep 0.1; done' \"$0\" &", marker])
+            ).pipe(Effect.ensuring(Effect.ignore(killMatchingProcesses(marker))))
+
+            assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
+          }).pipe(Effect.provide(layer)))
       })
 
       it.effect("should not deadlock on large stdout output", () =>
@@ -1169,5 +1521,128 @@ export const suite = (
           assert.strictEqual(lines[0], "1")
           assert.strictEqual(lines[99999], "100000")
         }), { timeout: 10_000 })
+
+      it.effect("ChildProcess.exitCode should not deadlock on large output", () =>
+        Effect.gen(function*() {
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+          const exitCode = yield* spawner.exitCode(ChildProcess.make("sh", ["-c", "seq 1 100000; seq 1 100000 >&2"]))
+          assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
+        }), { timeout: 10_000 })
+
+      it.effect("ChildProcess.string should not deadlock on large stderr output", () =>
+        Effect.gen(function*() {
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+          const output = yield* spawner.string(ChildProcess.make("sh", ["-c", "seq 1 100000 >&2; printf done"]))
+          assert.strictEqual(output, "done")
+        }), { timeout: 10_000 })
+    })
+    exitStatusSuite(layer)
+    if (options.inheritedFds ?? options.additionalFds !== false) {
+      inheritedFdSuite(layer)
+    }
+  })
+
+const exitCommand = (code: number) =>
+  "deno" in process.versions
+    ? ChildProcess.make(process.execPath, ["eval", `Deno.exit(${code})`])
+    : ChildProcess.make(process.execPath, ["-e", `process.exit(${code})`])
+
+export const exitStatusSuite = (
+  layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>
+) =>
+  describe("exitStatus", () => {
+    it.layer(layer)((it) => {
+      it.effect("returns Exited for a normal exit", () =>
+        Effect.gen(function*() {
+          const handle = yield* exitCommand(42)
+          const status = yield* handle.exitStatus
+
+          assert.deepStrictEqual(status, {
+            _tag: "Exited",
+            code: ChildProcessSpawner.ExitCode(42)
+          })
+        }))
+
+      it.effect.skipIf(process.platform === "win32")("returns Signaled when terminated by SIGTERM", () =>
+        Effect.gen(function*() {
+          const handle = yield* ChildProcess.make("sleep", ["10"])
+
+          yield* handle.kill({ killSignal: "SIGTERM" })
+
+          const status = yield* handle.exitStatus
+          assert.deepStrictEqual(status, {
+            _tag: "Signaled",
+            signal: "SIGTERM"
+          })
+        }))
+    })
+  })
+
+// `FileSystem.File` exposes no descriptor, so the file is opened with `node:fs`
+const openTempFd = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const file = path.join(yield* fs.makeTempDirectoryScoped(), "output")
+  const fd = yield* Effect.acquireRelease(
+    Effect.sync(() => NodeFs.openSync(file, "w+")),
+    (fd) => Effect.sync(() => NodeFs.closeSync(fd))
+  )
+  return { file, fd }
+})
+
+export const inheritedFdSuite = (
+  layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path>
+) =>
+  describe("inherited file descriptors", () => {
+    it.layer(layer)((it) => {
+      it.effect("routes stdout, stderr, and additionalFds directly to inherited file descriptors", () =>
+        Effect.gen(function*() {
+          const fs = yield* FileSystem.FileSystem
+          const { fd: logFd, file: logPath } = yield* openTempFd
+          const { fd: extraFd, file: extraPath } = yield* openTempFd
+
+          const exitCode = yield* Effect.scoped(Effect.gen(function*() {
+            const handle = yield* ChildProcess.make("sh", ["-c", "echo out; echo err >&2; printf 'hello fd3' >&3"], {
+              stdin: "ignore",
+              stdout: logFd,
+              stderr: logFd,
+              additionalFds: { fd3: extraFd }
+            })
+            const exitCode = yield* handle.exitCode
+
+            assert.strictEqual((yield* fs.readFileString(logPath)).trim(), "out\nerr")
+            assert.strictEqual(yield* fs.readFileString(extraPath), "hello fd3")
+            assert.strictEqual(yield* decodeByteStream(handle.all), "")
+            assert.strictEqual(yield* decodeByteStream(handle.getOutputFd(3)), "")
+            return exitCode
+          }))
+
+          assert.strictEqual(exitCode, ChildProcessSpawner.ExitCode(0))
+          assert.doesNotThrow(() => NodeFs.fstatSync(logFd))
+          assert.doesNotThrow(() => NodeFs.fstatSync(extraFd))
+        }))
+
+      it.effect("fails with BadArgument for invalid numeric file descriptors", () =>
+        Effect.gen(function*() {
+          const commands = [
+            ChildProcess.make("echo", ["test"], { stdout: -1 }),
+            ChildProcess.make("echo", ["test"], { stderr: 1.5 }),
+            ChildProcess.make("echo", ["test"], { stdin: Number.NaN }),
+            ChildProcess.make("echo", ["test"], { additionalFds: { fd3: -1 } })
+          ]
+          for (const command of commands) {
+            const error = yield* Effect.flip(Effect.scoped(command))
+            assert.strictEqual(error.reason._tag, "BadArgument")
+          }
+        }))
+
+      it.effect("fails with a typed PlatformError for an unopened file descriptor", () =>
+        Effect.gen(function*() {
+          const error = yield* Effect.flip(
+            Effect.scoped(ChildProcess.make("echo", ["test"], { stdout: 99999 }))
+          )
+          assert.strictEqual(error._tag, "PlatformError")
+          assert.strictEqual(error.reason.method, "spawn")
+        }))
     })
   })

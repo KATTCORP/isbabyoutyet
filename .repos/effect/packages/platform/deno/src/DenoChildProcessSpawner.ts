@@ -5,18 +5,20 @@
  * detached process groups, so killing a handle terminates only its direct child;
  * descendants spawned by that child are left running.
  *
+ * @stability unstable
  * @since 4.0.0
  */
 import type * as Arr from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
 import * as ChildProcess from "effect/process/ChildProcess"
-import type { ChildProcessHandle } from "effect/process/ChildProcessSpawner"
+import type { ChildProcessHandle, ExitStatus } from "effect/process/ChildProcessSpawner"
 import {
   ChildProcessSpawner,
   ExitCode,
@@ -24,13 +26,33 @@ import {
   makeHandle,
   ProcessId
 } from "effect/process/ChildProcessSpawner"
+import * as CommandLine from "effect/process/CommandLine"
+import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 
+const unwrap = (value: string | Redacted.Redacted<string>): string =>
+  Redacted.isRedacted(value) ? Redacted.value(value) : value
+
+// Deno cannot pass NUL characters to a process. They are rejected before
+// spawning so that the error does not depend on Deno's message.
+const findNulCharacter = (command: ChildProcess.StandardCommand): string | undefined => {
+  if (command.command.includes("\0")) return "The command contains a NUL character"
+  const index = command.args.findIndex((arg) => unwrap(arg).includes("\0"))
+  if (index !== -1) return `Argument ${index + 1} contains a NUL character`
+  for (const [name, value] of Object.entries(command.options.env ?? {})) {
+    if (value !== undefined && unwrap(value).includes("\0")) {
+      return `The environment variable ${name} contains a NUL character`
+    }
+  }
+  return undefined
+}
+
 const commandString = (command: ChildProcess.Command): string => {
   const { commands } = flattenCommand(command)
-  return commands.map((command) => `${command.command} ${command.args.join(" ")}`).join(" | ")
+  const format = Deno.build.os === "windows" ? "windows" : "posix"
+  return commands.map((command) => CommandLine.display([command.command, ...command.args], { format })).join(" | ")
 }
 
 const toPlatformError = (
@@ -51,17 +73,54 @@ const toPlatformError = (
     module: "ChildProcess",
     method,
     pathOrDescriptor: commandString(command),
-    syscall: `${method} ${commandString(command).trim()}`,
+    syscall: `${method} ${commandString(command)}`,
     cause
   })
 }
 
-const unsupported = (option: "additionalFds" | "detached") =>
+const unsupported = (option: "additionalFds" | "detached" | "file descriptor") =>
   PlatformError.badArgument({
     module: "ChildProcessSpawner",
     method: "spawn",
     description: `The ${option} option is unsupported because Deno has no equivalent`
   })
+
+// Shared by the stages of a pipeline: a failed input stream or sink in any
+// stage fails the pipeline, and success waits for the unforwarded output sinks.
+interface Pipeline {
+  readonly failure: Deferred.Deferred<never, PlatformError.PlatformError>
+  readonly feeders: Array<Fiber.Fiber<unknown>>
+}
+
+const makePipeline = (): Pipeline => ({ failure: Deferred.makeUnsafe(), feeders: [] })
+
+// Settles the pipeline's status once, so a later failure cannot change a
+// reported result. A known failure is reported without waiting for the sinks.
+const settlePipeline = (
+  pipeline: Pipeline,
+  exitStatus: Effect.Effect<ExitStatus, PlatformError.PlatformError>
+): Effect.Effect<Effect.Effect<ExitStatus, PlatformError.PlatformError>> =>
+  Effect.cached(
+    Effect.raceFirst(
+      Deferred.await(pipeline.failure),
+      Effect.tap(exitStatus, () => Fiber.awaitAll(pipeline.feeders))
+    ).pipe(
+      Effect.flatMap((status) =>
+        Deferred.isDoneUnsafe(pipeline.failure) ? Deferred.await(pipeline.failure) : Effect.succeed(status)
+      )
+    )
+  )
+
+const toExitCode = (
+  status: ExitStatus,
+  command: ChildProcess.Command
+): Effect.Effect<ExitCode, PlatformError.PlatformError> => {
+  if (status._tag === "Exited") {
+    return Effect.succeed(status.code)
+  }
+  const error = new globalThis.Error(`Process interrupted due to receipt of signal: '${status.signal}'`)
+  return Effect.fail(toPlatformError("exitCode", error, command))
+}
 
 const make = Effect.gen(function*() {
   const path = yield* Path.Path
@@ -69,13 +128,20 @@ const make = Effect.gen(function*() {
   const resolveWorkingDirectory = (options: ChildProcess.CommandOptions) =>
     options.cwd === undefined ? undefined : path.resolve(options.cwd)
 
-  const resolveEnvironment = (options: ChildProcess.CommandOptions) => {
+  const resolveEnvironment = (
+    options: ChildProcess.CommandOptions
+  ): { readonly env: Record<string, string>; readonly clearEnv: boolean } | undefined => {
     if (options.env === undefined) return undefined
-    const env: Record<string, string> = {}
+    const extend = options.extendEnv === true
+    // Deno can only add variables to the inherited environment, so removing
+    // one needs the whole environment.
+    const removes = Object.values(options.env).some((value) => value === undefined)
+    const env: Record<string, string> = extend && removes ? Deno.env.toObject() : {}
     for (const [key, value] of Object.entries(options.env)) {
-      if (value !== undefined) env[key] = value
+      if (value === undefined) delete env[key]
+      else env[key] = unwrap(value)
     }
-    return env
+    return { env, clearEnv: !extend || removes }
   }
 
   const resolveStdinOption = (options: ChildProcess.CommandOptions): ChildProcess.StdinConfig => {
@@ -83,10 +149,7 @@ const make = Effect.gen(function*() {
     if (options.stdin === undefined) {
       return defaultConfig
     }
-    if (typeof options.stdin === "string") {
-      return { ...defaultConfig, stream: options.stdin }
-    }
-    if (Stream.isStream(options.stdin)) {
+    if (typeof options.stdin !== "object" || Stream.isStream(options.stdin)) {
       return { ...defaultConfig, stream: options.stdin }
     }
     return {
@@ -102,7 +165,7 @@ const make = Effect.gen(function*() {
   ): ChildProcess.StdoutConfig => {
     const option = options[streamName]
     if (option === undefined) return { stream: "pipe" }
-    if (typeof option === "string" || Sink.isSink(option)) return { stream: option }
+    if (typeof option !== "object" || Sink.isSink(option)) return { stream: option }
     return { stream: option.stream }
   }
 
@@ -124,10 +187,54 @@ const make = Effect.gen(function*() {
       ? "null"
       : "inherit"
 
+  const isUnforwarded = (pipe: ChildProcess.PipeOptions | undefined, streamName: "stdout" | "stderr"): boolean => {
+    const from = pipe?.from ?? "stdout"
+    return pipe !== undefined && from !== "all" && from !== streamName
+  }
+
+  // Discard unforwarded output so a full pipe cannot block the stage.
+  const resolveStageOutput = (
+    options: ChildProcess.CommandOptions,
+    streamName: "stdout" | "stderr",
+    pipe: ChildProcess.PipeOptions | undefined
+  ): ChildProcess.StdoutConfig => {
+    const config = resolveOutputOption(options, streamName)
+    return isUnforwarded(pipe, streamName) && !Sink.isSink(config.stream) &&
+        outputToStdioOption(config.stream) === "piped"
+      ? { stream: "ignore" }
+      : config
+  }
+
+  // The pipeline handle cannot reach an unforwarded output, so its sink runs
+  // once here. The rest of the output is drained so the stage cannot block.
+  const feedUnforwardedSink = (
+    command: ChildProcess.StandardCommand,
+    streamName: "stdout" | "stderr",
+    readable: ReadableStream<Uint8Array>,
+    sink: Sink.Sink<unknown, Uint8Array, unknown, PlatformError.PlatformError>,
+    pipeline: Pipeline
+  ) =>
+    Stream.fromReadableStream({
+      evaluate: () => readable,
+      onError: (cause) => toPlatformError(`fromReadable(${streamName})`, cause, command),
+      releaseLockOnEnd: true
+    }).pipe(
+      Stream.run(sink),
+      Effect.catchCause((cause) => Deferred.failCause(pipeline.failure, cause)),
+      Effect.ensuring(Effect.sync(() => {
+        readable.pipeTo(new WritableStream()).catch(() => {})
+      })),
+      Effect.forkScoped,
+      Effect.map((fiber) => {
+        pipeline.feeders.push(fiber)
+      })
+    )
+
   const setupChildStdin = (
     command: ChildProcess.StandardCommand,
     childProcess: Deno.ChildProcess,
-    config: ChildProcess.StdinConfig
+    config: ChildProcess.StdinConfig,
+    inputFailure: Deferred.Deferred<never, PlatformError.PlatformError>
   ) =>
     Effect.suspend(() => {
       if (inputToStdioOption(config.stream) !== "piped") return Effect.succeed(Sink.drain)
@@ -137,7 +244,14 @@ const make = Effect.gen(function*() {
         closeOnDone: config.endOnDone
       })
       return Stream.isStream(config.stream)
-        ? Effect.as(Effect.forkScoped(Stream.run(config.stream, sink)), sink)
+        ? Effect.as(
+          Effect.forkScoped(
+            // Record a failure of the source stream so that it can be surfaced
+            // by the process exit code
+            Stream.run(Stream.tapError(config.stream, (error) => Deferred.fail(inputFailure, error)), sink)
+          ),
+          sink
+        )
         : Effect.succeed(sink)
     })
 
@@ -233,8 +347,14 @@ const make = Effect.gen(function*() {
   }
 
   const spawnCommand: (
-    command: ChildProcess.Command
-  ) => Effect.Effect<ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> = Effect.fnUntraced(function*(cmd) {
+    command: ChildProcess.Command,
+    pipe?: ChildProcess.PipeOptions | undefined,
+    parent?: Pipeline | undefined
+  ) => Effect.Effect<ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> = Effect.fnUntraced(function*(
+    cmd,
+    pipe,
+    parent
+  ) {
     switch (cmd._tag) {
       case "StandardCommand": {
         if (cmd.options.additionalFds !== undefined) {
@@ -245,15 +365,38 @@ const make = Effect.gen(function*() {
         }
 
         const stdinConfig = resolveStdinOption(cmd.options)
-        const stdoutConfig = resolveOutputOption(cmd.options, "stdout")
-        const stderrConfig = resolveOutputOption(cmd.options, "stderr")
+        const stdoutConfig = resolveStageOutput(cmd.options, "stdout", pipe)
+        const stderrConfig = resolveStageOutput(cmd.options, "stderr", pipe)
+        if (
+          typeof stdinConfig.stream === "number" ||
+          typeof stdoutConfig.stream === "number" ||
+          typeof stderrConfig.stream === "number"
+        ) {
+          return yield* Effect.fail(unsupported("file descriptor"))
+        }
         let isReferenced = true
 
+        if (cmd.options.shell !== undefined && cmd.options.shell !== false && cmd.args.length > 0) {
+          return yield* Effect.fail(PlatformError.badArgument({
+            module: "ChildProcess",
+            method: "spawn",
+            description: "The shell option cannot be combined with arguments; pass the whole script as the command"
+          }))
+        }
+        const nulCharacter = findNulCharacter(cmd)
+        if (nulCharacter !== undefined) {
+          return yield* Effect.fail(PlatformError.badArgument({
+            module: "ChildProcess",
+            method: "spawn",
+            description: nulCharacter
+          }))
+        }
+
         let executable = cmd.command
-        let args = cmd.args
+        let args: ReadonlyArray<string> = cmd.args.map(unwrap)
         let windowsRawArguments = false
         if (cmd.options.shell) {
-          const shellCommand = `${cmd.command} ${cmd.args.join(" ")}`
+          const shellCommand = cmd.command
           if (Deno.build.os === "windows") {
             executable = typeof cmd.options.shell === "string" ? cmd.options.shell : "cmd.exe"
             args = ["/d", "/s", "/c", shellCommand]
@@ -269,8 +412,8 @@ const make = Effect.gen(function*() {
         const [childProcess, exitSignal] = yield* Effect.acquireRelease(
           spawn(cmd, executable, args, {
             ...(cwd === undefined ? undefined : { cwd }),
-            ...(env === undefined ? undefined : { env }),
-            clearEnv: cmd.options.env !== undefined && cmd.options.extendEnv !== true,
+            ...(env === undefined ? undefined : { env: env.env }),
+            clearEnv: env?.clearEnv ?? false,
             stdin: inputToStdioOption(stdinConfig.stream),
             stdout: outputToStdioOption(stdoutConfig.stream),
             stderr: outputToStdioOption(stderrConfig.stream),
@@ -301,17 +444,32 @@ const make = Effect.gen(function*() {
           }
           return reref
         })
-        const stdin = yield* setupChildStdin(cmd, childProcess, stdinConfig)
+        const pipeline = parent ?? makePipeline()
+        const inputFailure = pipeline.failure
+        const stdin = yield* setupChildStdin(cmd, childProcess, stdinConfig, inputFailure)
         const { all, stderr, stdout } = setupChildOutputStreams(cmd, childProcess, stdoutConfig, stderrConfig)
+        for (const [streamName, config] of [["stdout", stdoutConfig], ["stderr", stderrConfig]] as const) {
+          if (isUnforwarded(pipe, streamName) && Sink.isSink(config.stream)) {
+            yield* feedUnforwardedSink(cmd, streamName, childProcess[streamName], config.stream, pipeline)
+          }
+        }
         const isRunning = Effect.map(Deferred.isDone(exitSignal), (done) => !done)
-        const exitCode = Effect.flatMap(Deferred.await(exitSignal), (status) =>
-          Predicate.isNull(status.signal)
-            ? Effect.succeed(ExitCode(status.code))
-            : Effect.fail(toPlatformError(
-              "exitCode",
-              new globalThis.Error(`Process interrupted due to receipt of signal: '${status.signal}'`),
-              cmd
-            )))
+        // A failed input stream truncates the input of the child process, so
+        // its failure takes precedence over the exit status and is surfaced
+        // without waiting for the child process to exit
+        const exitStatus = Effect.flatMap(
+          Effect.raceFirst(Deferred.await(exitSignal), Deferred.await(inputFailure)),
+          (status) => {
+            if (Deferred.isDoneUnsafe(inputFailure)) {
+              return Deferred.await(inputFailure)
+            }
+            if (Predicate.isNull(status.signal)) {
+              return Effect.succeed<ExitStatus>({ _tag: "Exited", code: ExitCode(status.code) })
+            }
+            return Effect.succeed<ExitStatus>({ _tag: "Signaled", signal: status.signal })
+          }
+        )
+        const exitCode = Effect.flatMap(exitStatus, (status) => toExitCode(status, cmd))
         const kill = (options?: ChildProcess.KillOptions | undefined) => {
           const killWithTimeout = withTimeout(childProcess, cmd, options)
           return killWithTimeout((command, childProcess, signal) =>
@@ -324,6 +482,7 @@ const make = Effect.gen(function*() {
         return makeHandle({
           pid: ProcessId(childProcess.pid),
           exitCode,
+          exitStatus,
           isRunning,
           kill,
           stdin,
@@ -338,7 +497,8 @@ const make = Effect.gen(function*() {
       case "PipedCommand": {
         const { commands, pipeOptions } = flattenCommand(cmd)
         const [root, ...pipeline] = commands
-        const handles = [yield* spawnCommand(root)]
+        const state = makePipeline()
+        const handles = [yield* spawnCommand(root, pipeOptions[0], state)]
 
         for (let i = 0; i < pipeline.length; i++) {
           const command = pipeline[i]
@@ -354,14 +514,19 @@ const make = Effect.gen(function*() {
           }
           const sourceStream = getSourceStream(handles[handles.length - 1], from)
           handles.push(
-            yield* spawnCommand(ChildProcess.make(command.command, command.args, {
-              ...command.options,
-              stdin: { ...stdinConfig, stream: sourceStream }
-            }))
+            yield* spawnCommand(
+              ChildProcess.make(command.command, command.args, {
+                ...command.options,
+                stdin: { ...stdinConfig, stream: sourceStream }
+              }),
+              pipeOptions[i + 1],
+              state
+            )
           )
         }
 
         const handle = handles[handles.length - 1]
+        const exitStatus = yield* settlePipeline(state, handle.exitStatus)
         const kill = (options?: ChildProcess.KillOptions | undefined) =>
           Effect.forEach([...handles].reverse(), (handle) => Effect.ignore(handle.kill(options)), { discard: true })
         const unref = Effect.gen(function*() {
@@ -372,7 +537,8 @@ const make = Effect.gen(function*() {
 
         return makeHandle({
           pid: handle.pid,
-          exitCode: handle.exitCode,
+          exitCode: Effect.flatMap(exitStatus, (status) => toExitCode(status, commands[commands.length - 1])),
+          exitStatus,
           isRunning: handle.isRunning,
           kill,
           stdin: handle.stdin,
@@ -387,12 +553,14 @@ const make = Effect.gen(function*() {
     }
   })
 
-  return makeSpawner(spawnCommand)
+  // Prevent callback arguments, such as an Effect.forEach index, from becoming stage options.
+  return makeSpawner((command) => spawnCommand(command))
 })
 
 /**
  * Layer that provides the Deno child process spawner.
  *
+ * @stability unstable
  * @category layers
  * @since 4.0.0
  */
@@ -401,6 +569,7 @@ export const layer: Layer.Layer<ChildProcessSpawner, never, Path.Path> = Layer.e
 /**
  * Result of flattening a pipeline of commands.
  *
+ * @stability unstable
  * @category models
  * @since 4.0.0
  */
@@ -412,6 +581,7 @@ export interface FlattenedPipeline {
 /**
  * Flattens a command into standard commands and their pipe options.
  *
+ * @stability unstable
  * @category transforming
  * @since 4.0.0
  */

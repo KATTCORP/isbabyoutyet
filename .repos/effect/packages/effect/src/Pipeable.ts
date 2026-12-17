@@ -8,6 +8,7 @@
  * to compose transformations, validations, and effectful operations while
  * keeping the original value as the starting point of the pipeline.
  *
+ * @stability stable
  * @since 2.0.0
  */
 
@@ -38,6 +39,7 @@
  * Effect.runSync(program) // => 4
  * ```
  *
+ * @stability stable
  * @category models
  * @since 2.0.0
  */
@@ -558,39 +560,14 @@ export interface Pipeable {
  * result // => 21
  * ```
  *
+ * @stability stable
  * @category combinators
  * @since 2.0.0
  */
 export const pipeArguments = <A>(self: A, args: IArguments): unknown => {
-  switch (args.length) {
-    case 0:
-      return self
-    case 1:
-      return args[0](self)
-    case 2:
-      return args[1](args[0](self))
-    case 3:
-      return args[2](args[1](args[0](self)))
-    case 4:
-      return args[3](args[2](args[1](args[0](self))))
-    case 5:
-      return args[4](args[3](args[2](args[1](args[0](self)))))
-    case 6:
-      return args[5](args[4](args[3](args[2](args[1](args[0](self))))))
-    case 7:
-      return args[6](args[5](args[4](args[3](args[2](args[1](args[0](self)))))))
-    case 8:
-      return args[7](args[6](args[5](args[4](args[3](args[2](args[1](args[0](self))))))))
-    case 9:
-      return args[8](args[7](args[6](args[5](args[4](args[3](args[2](args[1](args[0](self)))))))))
-    default: {
-      let ret = self
-      for (let i = 0, len = args.length; i < len; i++) {
-        ret = args[i](ret)
-      }
-      return ret
-    }
-  }
+  let ret: unknown = self
+  for (let i = 0; i < args.length; i++) ret = args[i](ret)
+  return ret
 }
 
 /**
@@ -601,6 +578,7 @@ export const pipeArguments = <A>(self: A, args: IArguments): unknown => {
  * Use when classes or object prototypes can reuse this value when they need the
  * standard pipe implementation backed by `pipeArguments`.
  *
+ * @stability stable
  * @category prototypes
  * @since 3.15.0
  */
@@ -619,6 +597,7 @@ export const Prototype: Pipeable = {
  * Use when you need to define a class that supports Effect-style method
  * chaining through `.pipe(...)`.
  *
+ * @stability stable
  * @category constructors
  * @since 3.15.0
  */
@@ -640,6 +619,7 @@ export const Class: new() => Pipeable = (function() {
  * @see {@link Class} for the base constructor
  * @see {@link Mixin} for wrapping an existing class constructor
  *
+ * @stability stable
  * @category models
  * @since 3.15.0
  */
@@ -663,6 +643,7 @@ export interface PipeableConstructor {
  *
  * @see {@link Prototype} for a reusable prototype object
  * @see {@link Class} for a base constructor to extend
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */

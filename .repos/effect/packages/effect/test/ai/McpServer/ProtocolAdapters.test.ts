@@ -94,7 +94,35 @@ const CapabilityGatedTool = Tool.make("capability-gated", {
     client.capabilities.roots !== undefined
 )
 
+class RootsUnavailable extends Schema.TaggedError<RootsUnavailable>()("RootsUnavailable", {}) {}
+
+const InputRequiredTool = Tool.make("input-required", {
+  parameters: Tool.EmptyParams,
+  success: Schema.String,
+  failure: McpSchema.InputRequired,
+  dependencies: [McpSchema.McpRequestContext]
+})
+
+const InputRequiredReturnTool = Tool.make("input-required-return", {
+  parameters: Tool.EmptyParams,
+  success: Schema.String,
+  failure: Schema.Union([McpSchema.InputRequired, RootsUnavailable]),
+  failureMode: "return",
+  dependencies: [McpSchema.McpRequestContext]
+})
+
+// Declares no failures, so a value shaped like InputRequired only encodes through the built-in ExecutionFailure.
+const UndeclaredInputRequiredTool = Tool.make("undeclared-input-required", {
+  parameters: Tool.EmptyParams,
+  failureMode: "return"
+})
+
 const TestToolkit = Toolkit.make(
+  Tool.make("preview", {
+    parameters: Schema.Struct({ caption: Schema.String }),
+    success: Schema.Struct({ caption: Schema.String, png: Schema.Uint8ArrayFromBase64 }),
+    failure: Schema.String
+  }),
   SharedTool,
   JsonArrayTool,
   StructuredOnlyTool,
@@ -104,7 +132,10 @@ const TestToolkit = Toolkit.make(
   CapabilityTool,
   InitializeMetadataTool,
   LogLevelTool,
-  CapabilityGatedTool
+  CapabilityGatedTool,
+  InputRequiredTool,
+  InputRequiredReturnTool,
+  UndeclaredInputRequiredTool
 )
 
 const FamilyResource = McpServer.resource({
@@ -173,6 +204,14 @@ const MrtrTool = new McpSchema.Tool({
   inputSchema: { type: "object" }
 })
 
+// Requests the client's roots on the first call and completes once the retry carries them.
+const requestRoots = () =>
+  McpSchema.McpRequestContext.use((request) =>
+    request.inputResponses?.roots === undefined
+      ? Effect.fail(new McpSchema.InputRequired({ inputRequests: { roots: { method: "roots/list" } } }))
+      : Effect.succeed("resumed")
+  )
+
 interface TestState {
   sharedInvocations: number
   structuredInvocations: number
@@ -187,8 +226,23 @@ const makeFixture = Effect.fnUntraced(function*(
     structuredInvocations: 0,
     capabilityInvocations: 0
   }
-  const toolkitLayer = McpServer.toolkit(TestToolkit).pipe(
+  const toolkitLayer = McpServer.toolkit(TestToolkit, {
+    content: {
+      preview: ({ caption, png }) => {
+        if (caption === "broken") throw new Error("private renderer error")
+        return [
+          { type: "text", text: caption },
+          { type: "image", data: png, mimeType: "image/png" },
+          { type: "resource", resource: { uri: "test://preview", text: caption } }
+        ]
+      }
+    }
+  }).pipe(
     Layer.provideMerge(TestToolkit.toLayer(TestToolkit.of({
+      preview: ({ caption }) =>
+        caption === "missing"
+          ? Effect.fail("not found")
+          : Effect.succeed({ caption, png: Uint8Array.of(137, 80, 78, 71) }),
       shared: () =>
         Effect.sync(() => {
           state.sharedInvocations++
@@ -213,7 +267,17 @@ const makeFixture = Effect.fnUntraced(function*(
       "initialize-metadata": () =>
         McpSchema.McpRequestContext.useSync((context) => JSON.stringify(context.requestMetadata)),
       "log-level": () => CurrentLogLevel,
-      "capability-gated": () => Effect.succeed("visible")
+      "capability-gated": () => Effect.succeed("visible"),
+      "input-required": requestRoots,
+      "input-required-return": requestRoots,
+      // Untyped handlers can still fail with a value the tool does not declare.
+      "undeclared-input-required": () =>
+        Effect.fail({
+          _tag: "InputRequired",
+          type: "execution-denied",
+          reason: "denied",
+          requestState: "state"
+        }) as Effect.Effect<never>
     })))
   )
   const mrtrToolLayer = Layer.effectDiscard(
@@ -340,6 +404,24 @@ const makeLowLevelFixture = Effect.fnUntraced(function*() {
           )
       })
 
+      yield* server.addTool({
+        tool: new McpSchema.Tool({
+          name: "boolean-properties",
+          inputSchema: {
+            type: "object",
+            properties: {
+              anything: true,
+              forbidden: false,
+              nested: { type: "object", properties: { unchanged: false } },
+              referenced: { $ref: "#/$defs/Referenced" }
+            },
+            additionalProperties: false,
+            $defs: { Referenced: { type: "string" } }
+          }
+        }),
+        annotations: Context.empty(),
+        handle: () => Effect.succeed(new McpSchema.CallToolResult({ content: [] }))
+      })
       yield* server.addTool({
         tool: new McpSchema.Tool({
           name: "title-precedence",
@@ -540,6 +622,17 @@ const makeLowLevelFixture = Effect.fnUntraced(function*() {
           Effect.succeed({
             content: [{ type: "text", text: "invalid" }],
             structuredContent: Symbol("not-json")
+          } as unknown as McpSchema.CallToolResult)
+      })
+      // JSON.stringify would silently turn these nested values into null or {}.
+      yield* server.addTool({
+        tool: makeTool("invalid-nested-json", "Nested non-JSON values"),
+        annotations: Context.empty(),
+        handle: () =>
+          Effect.succeed({
+            content: [{ type: "text", text: "invalid" }],
+            structuredContent: { count: Number.NaN },
+            _meta: { seen: new Map() }
           } as unknown as McpSchema.CallToolResult)
       })
       yield* server.addTool({
@@ -878,12 +971,11 @@ describe("McpServer protocol adapters", () => {
             handle: () =>
               McpServer.registerToolkit(sessionToolkit).pipe(
                 Effect.provide(sessionToolkit.toLayer({
-                  "session-owner": () =>
-                    Effect.gen(function*() {
-                      const request = yield* McpSchema.McpRequestContext
-                      const session = yield* Effect.serviceOption(McpSchema.McpServerClient)
-                      return { client: request.clientInfo!.name, hasSession: Option.isSome(session) }
-                    })
+                  "session-owner": Effect.fnUntraced(function*() {
+                    const request = yield* McpSchema.McpRequestContext
+                    const session = yield* Effect.serviceOption(McpSchema.McpServerClient)
+                    return { client: request.clientInfo!.name, hasSession: Option.isSome(session) }
+                  })
                 })),
                 Effect.provideService(McpServer.McpServer, server),
                 Effect.as(new McpSchema.CallToolResult({ content: [] }))
@@ -1031,7 +1123,7 @@ describe("McpServer protocol adapters", () => {
       )
 
       assert.isNull(modernResponse.headers.get("Mcp-Session-Id"))
-      assert.strictEqual(resultOf(modern).structuredContent, JSON.stringify({ sampling: {} }))
+      assert.strictEqual(textResult(modern), JSON.stringify({ sampling: {} }))
       assert.strictEqual(
         textResult(yield* legacy.request("tools/call", { name: "capability" })),
         JSON.stringify({ roots: {} })
@@ -1127,9 +1219,55 @@ describe("McpServer protocol adapters", () => {
     Effect.gen(function*() {
       const fixture = yield* makeFixture()
       const legacy = yield* initialize(fixture.post, "2025-11-25")
-      const legacyError = errorOf(yield* legacy.request("tools/call", { name: MrtrTool.name, arguments: {} }))
-      assert.strictEqual(legacyError.code, McpSchema.INVALID_PARAMS_ERROR_CODE)
-      assert.match(legacyError.message, /Client input is not supported/)
+      for (const name of [MrtrTool.name, "input-required", "input-required-return"]) {
+        const legacyError = errorOf(yield* legacy.request("tools/call", { name, arguments: {} }))
+        assert.strictEqual(legacyError.code, McpSchema.INVALID_PARAMS_ERROR_CODE, name)
+        assert.match(legacyError.message, /Client input is not supported/, name)
+      }
+    }))
+
+  it.effect("should request input and resume when a toolkit handler fails with InputRequired", () =>
+    Effect.gen(function*() {
+      const fixture = yield* makeFixture()
+      const call = (name: string, params: Record<string, unknown> = {}) =>
+        fixture.post(
+          modernRequest(50, "tools/call", { name, arguments: {}, ...params }, modernMetadata({ roots: {} })),
+          { ...modernHeaders("tools/call"), "Mcp-Name": name }
+        ).pipe(Effect.flatMap(readJsonRpcResponse), Effect.map(resultOf))
+      for (const name of ["input-required", "input-required-return"]) {
+        const pending = yield* call(name)
+        assert.strictEqual(pending.resultType, "input_required", name)
+        assert.deepStrictEqual(pending.inputRequests, { roots: { method: "roots/list" } }, name)
+
+        const resumed = yield* call(name, { inputResponses: { roots: { roots: [] } } })
+        assert.strictEqual(resumed.resultType, "complete", name)
+        assert.deepStrictEqual(resumed.content, [{ type: "text", text: "resumed" }], name)
+      }
+    }))
+
+  it.effect("should reject a toolkit input request when the client omits its capability", () =>
+    Effect.gen(function*() {
+      const fixture = yield* makeFixture()
+      const response = yield* fixture.post(
+        modernRequest(51, "tools/call", { name: "input-required", arguments: {} }),
+        { ...modernHeaders("tools/call"), "Mcp-Name": "input-required" }
+      )
+
+      assert.strictEqual(response.status, 400)
+      assert.strictEqual(errorOf(yield* readJsonRpcResponse(response)).code, -32021)
+    }))
+
+  it.effect("should keep an undeclared InputRequired-tagged failure as an error result", () =>
+    Effect.gen(function*() {
+      const fixture = yield* makeFixture()
+      const response = yield* fixture.post(
+        modernRequest(52, "tools/call", { name: "undeclared-input-required", arguments: {} }),
+        { ...modernHeaders("tools/call"), "Mcp-Name": "undeclared-input-required" }
+      )
+      const result = resultOf(yield* readJsonRpcResponse(response))
+
+      assert.strictEqual(result.resultType, "complete")
+      assert.strictEqual(result.isError, true)
     }))
 
   it.effect("should reject prompt content when the negotiated schema cannot represent it", () =>
@@ -1341,7 +1479,7 @@ describe("McpServer protocol adapters", () => {
         assert.instanceOf(error, McpSchema.McpReverseOperationUnsupported)
       }
       assert.strictEqual(sends, 0)
-    }).pipe(Effect.scoped))
+    }))
 
   it.effect("should reject direct reverse operations when the selected protocol is stateless", () =>
     Effect.gen(function*() {
@@ -1399,7 +1537,34 @@ describe("McpServer protocol adapters", () => {
         assert.strictEqual(error.protocolVersion, protocol.protocolVersion)
       }
       assert.strictEqual(sends, 0)
-    }).pipe(Effect.scoped))
+    }))
+
+  // Old wire projections map true to {} and false to { not: {} } without changing nested semantics,
+  // and keep root $defs while dropping other root keywords.
+  // https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2
+  it.effect("should project old tool input schemas", () =>
+    Effect.gen(function*() {
+      const fixture = yield* makeLowLevelFixture()
+
+      for (const protocolVersion of ["2024-11-05", "2025-03-26"] as const) {
+        const client = yield* initialize(fixture.post, protocolVersion)
+
+        const tool = listedTools(yield* client.request("tools/list"))
+          .find((tool) => tool.name === "boolean-properties")
+
+        assert.isDefined(tool)
+        assert.deepStrictEqual(tool.inputSchema, {
+          type: "object",
+          properties: {
+            anything: {},
+            forbidden: { not: {} },
+            nested: { type: "object", properties: { unchanged: false } },
+            referenced: { $ref: "#/$defs/Referenced" }
+          },
+          $defs: { Referenced: { type: "string" } }
+        })
+      }
+    }))
 
   it.effect("should omit June fields when projecting a March tool descriptor", () =>
     Effect.gen(function*() {
@@ -1469,6 +1634,21 @@ describe("McpServer protocol adapters", () => {
       assert.isDefined(currentShared)
       assert.notProperty(oldShared, "title")
       assert.strictEqual(currentShared.title, "Shared tool title")
+
+      const response = yield* fixture.post({ jsonrpc: "2.0", id: 2, method: "ping", params: {} }, {
+        "Mcp-Protocol-Version": "2025-11-25",
+        "Mcp-Session-Id": currentClient.sessionId
+      })
+
+      assert.strictEqual(response.status, 400)
+      assert.deepStrictEqual(yield* readJsonRpcResponse(response), {
+        jsonrpc: "2.0",
+        id: 2,
+        error: {
+          code: McpSchema.HEADER_MISMATCH_ERROR_CODE,
+          message: "MCP-Protocol-Version header '2025-11-25' does not match negotiated protocol version '2025-06-18'"
+        }
+      })
     }))
 
   for (const protocolVersion of ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] as const) {
@@ -1569,32 +1749,52 @@ describe("McpServer protocol adapters", () => {
           type: "object",
           properties: { value: { type: "string" } },
           required: ["value"],
-          additionalProperties: true,
-          $defs: {
-            IdentifiedResult: {
-              type: "object",
-              properties: { value: { type: "string" } },
-              required: ["value"],
-              additionalProperties: true
-            }
-          }
+          additionalProperties: true
         })
       }
     }))
 
-  it.effect("should project non-object JSON Toolkit outputs only for the July protocol", () =>
+  it.effect("should preserve declared failures and scrub content mapper defects", () =>
+    Effect.gen(function*() {
+      const { post } = yield* makeFixture()
+      const client = yield* initialize(post, "2025-11-25")
+      for (
+        const [caption, text] of [["missing", "\"not found\""], [
+          "broken",
+          "Tool execution failed due to an internal server error."
+        ]]
+      ) {
+        const result = resultOf(yield* client.request("tools/call", { name: "preview", arguments: { caption } }))
+        assert.isTrue(result.isError)
+        assert.deepStrictEqual(result.content, [{ type: "text", text }])
+      }
+    }))
+
+  it.effect("should project ordinary toolkit outputs per revision and preserve mapped content blocks", () =>
     Effect.gen(function*() {
       const fixture = yield* makeFixture()
+
+      const previewParams = { name: "preview", arguments: { caption: "example" } }
+      const assertPreview = (message: JsonRpcResponse) => {
+        const result = resultOf(message)
+        assert.deepStrictEqual(result.content, [
+          { type: "text", text: "example" },
+          { type: "image", data: "iVBORw==", mimeType: "image/png" },
+          { type: "resource", resource: { uri: "test://preview", text: "example" } }
+        ])
+        assert.notProperty(result, "structuredContent")
+      }
 
       for (const protocolVersion of ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] as const) {
         const client = yield* initialize(fixture.post, protocolVersion)
         const tools = listedTools(yield* client.request("tools/list"))
-        for (const name of ["shared", "json-array", "union-result"]) {
+        for (const name of ["shared", "json-array", "union-result", "preview"]) {
           const tool = tools.find((tool) => tool.name === name)
           assert.isDefined(tool)
           assert.notProperty(tool, "outputSchema")
         }
 
+        assertPreview(yield* client.request("tools/call", previewParams))
         for (const name of ["shared", "json-array"]) {
           const result = resultOf(yield* client.request("tools/call", { name }))
           assert.notProperty(result, "structuredContent")
@@ -1619,7 +1819,10 @@ describe("McpServer protocol adapters", () => {
           Effect.flatMap(decodeJsonRpcResponse)
         )
       )
-      assert.deepStrictEqual(listResult.find((tool) => tool.name === "shared")?.outputSchema, { type: "string" })
+      const preview = listResult.find((tool) => tool.name === "preview")
+      assert.isDefined(preview)
+      assert.notProperty(preview, "outputSchema")
+      assert.notProperty(listResult.find((tool) => tool.name === "shared"), "outputSchema")
       assert.deepStrictEqual(listResult.find((tool) => tool.name === "json-array")?.outputSchema, {
         type: "array",
         prefixItems: [{ type: "string" }, { type: "null" }],
@@ -1654,6 +1857,14 @@ describe("McpServer protocol adapters", () => {
         ]
       })
 
+      assertPreview(
+        yield* readJsonRpcResponse(
+          yield* fixture.post(
+            modernRequest(45, "tools/call", previewParams),
+            { ...modernHeaders("tools/call"), "Mcp-Name": "preview" }
+          )
+        )
+      )
       const callResponse = yield* fixture.post(
         modernRequest(43, "tools/call", { name: "shared", arguments: {} }),
         { ...modernHeaders("tools/call"), "Mcp-Name": "shared" }
@@ -1663,8 +1874,8 @@ describe("McpServer protocol adapters", () => {
           Effect.flatMap(decodeJsonRpcResponse)
         )
       )
-      assert.strictEqual(callResult.structuredContent, "shared-result")
-      assert.deepStrictEqual(callResult.content, [{ type: "text", text: JSON.stringify("shared-result") }])
+      assert.notProperty(callResult, "structuredContent")
+      assert.deepStrictEqual(callResult.content, [{ type: "text", text: "shared-result" }])
 
       const arrayCallResponse = yield* fixture.post(
         modernRequest(44, "tools/call", { name: "json-array", arguments: {} }),
@@ -1971,14 +2182,17 @@ describe("McpServer protocol adapters", () => {
   it.effect("should reject invalid structured content at the protocol serialization boundary", () =>
     Effect.gen(function*() {
       const fixture = yield* makeLowLevelFixture()
-      const response = yield* fixture.post(
-        modernRequest(50, "tools/call", { name: "invalid-structured-content", arguments: {} }),
-        { ...modernHeaders("tools/call"), "Mcp-Name": "invalid-structured-content" }
-      )
-      const message = yield* readJsonRpcResponse(response)
 
-      assert.strictEqual(response.status, 200)
-      assert.strictEqual(errorOf(message).code, McpSchema.INTERNAL_ERROR_CODE)
+      for (const name of ["invalid-structured-content", "invalid-nested-json"]) {
+        const response = yield* fixture.post(
+          modernRequest(50, "tools/call", { name, arguments: {} }),
+          { ...modernHeaders("tools/call"), "Mcp-Name": name }
+        )
+        const message = yield* readJsonRpcResponse(response)
+
+        assert.strictEqual(response.status, 200)
+        assert.strictEqual(errorOf(message).code, McpSchema.INTERNAL_ERROR_CODE)
+      }
     }))
 
   it("should reject a tool schema when inputSchema is not an object", () => {

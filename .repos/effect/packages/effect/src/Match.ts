@@ -8,8 +8,14 @@
  * patterns, and common checks such as strings, numbers, records, and class
  * instances.
  *
+ * Object patterns use their own enumerable string and symbol properties.
+ * Non-enumerable and inherited pattern properties are ignored. The selected
+ * properties may be non-enumerable or inherited on the value being matched.
+ *
+ * @stability stable
  * @since 4.0.0
  */
+import type * as Filter from "./Filter.ts"
 import * as internal from "./internal/matcher.ts"
 import type * as Option from "./Option.ts"
 import type { Pipeable } from "./Pipeable.ts"
@@ -24,21 +30,49 @@ const TypeId = internal.TypeId
 // intersection loses contextual typing for nested generic calls (microsoft/TypeScript#52864).
 type Contextual<P, Fallback> = [P] extends [never] ? Fallback : P
 
-type TagHandlers<D extends string, R, Ret> = {
-  readonly [Tag in Types.Tags<D, R> & string]: (_: Extract<R, Record<D, Tag>>) => Ret
+type TagHandlers<D extends string, R, Ret, Args extends Array<any>> = {
+  readonly [Tag in Types.Tags<D, R> & string]: (_: Extract<R, Record<D, Tag>>, ...args: Args) => Ret
 }
 
-type PartialTagHandlers<D extends string, R, Ret> = {
-  readonly [Tag in Types.Tags<D, R> & string]?: ((_: Extract<R, Record<D, Tag>>) => Ret) | undefined
+type PartialTagHandlers<D extends string, R, Ret, Args extends Array<any>> = {
+  readonly [Tag in Types.Tags<D, R> & string]?: ((_: Extract<R, Record<D, Tag>>, ...args: Args) => Ret) | undefined
 }
 
 type ValueTagHandlers<I> = {
   readonly [Tag in Types.Tags<"_tag", I> & string]: (_: Extract<I, { readonly _tag: Tag }>) => any
 }
 
+// Members of `R` that a literal record can dispatch on: finite string / number
+// literals whose runtime key no other string / number member can produce.
+// Widened `string` / `number` and template literals add no keys, and a literal
+// is dropped when another member spells the same key (`1` with `"1"` or
+// `string`, `"1"` or `"NaN"` with `number`).
+type LiteralKeys<R, All = Extract<R, string | number>> = R extends string | number
+  ? {} extends Record<R, unknown> ? never
+  : R extends number ? `${R}` extends All ? never : R
+  : R extends `${infer N extends number}` ? N extends All ? never : R
+  : R extends "NaN" | "Infinity" | "-Infinity" ? number extends All ? never : R
+  : R
+  : never
+
+type LiteralHandlers<R, Ret, Args extends Array<any>> = [Exclude<R, LiteralKeys<R>>] extends [never] ? {
+    readonly [K in LiteralKeys<R>]: (_: K, ...args: Args) => Ret
+  }
+  : never
+
+type PartialLiteralHandlers<R, Ret, Args extends Array<any>> = {
+  readonly [K in LiteralKeys<R>]?: ((_: K, ...args: Args) => Ret) | undefined
+}
+
+// Map keys separately so handler-map unions do not distribute.
+type HandledKeys<P, Keys extends keyof P = keyof P> = {
+  readonly [K in Keys]-?: undefined extends P[K] ? never : K
+}[Keys]
+
 /**
  * Marker used by `Matcher` to distinguish matchers created with `Match.value`.
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -77,6 +111,7 @@ export type ValueFlavor = "value"
  * result // => "string: some input"
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -118,6 +153,7 @@ export type Matcher<
  * matcher(42) // => "Number: 42"
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -170,6 +206,7 @@ export interface TypeMatcher<
  * result // => "User: Alice"
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -212,6 +249,7 @@ export interface ValueMatcher<
  * @see {@link When} for positive cases
  * @see {@link Not} for negative cases
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -242,6 +280,7 @@ export type Case = When | Not
  * stringMatcher(42) // => "Got number: 42"
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -276,6 +315,7 @@ export interface When {
  * matcher("forbidden") // => "This string is forbidden"
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -324,6 +364,7 @@ export interface Not {
  *
  * @see {@link value} for creating a matcher from a specific value.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -351,6 +392,7 @@ export const type: <I>() => Matcher<I, Types.Without<never>, I, never, never> = 
  * format("status", "a") // => "status: A"
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -398,6 +440,7 @@ export const fn: <Args extends Array<any>, I>(
  *
  * @see {@link type} for creating a matcher from a specific type.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -431,6 +474,7 @@ export const value: <const I>(
  * message // => "Success: Hello"
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -494,6 +538,7 @@ export const valueTags: {
  * processResult({ _tag: "Loading" }) // => { type: "pending" }
  * ```
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -547,6 +592,7 @@ export const typeTags: {
  * )
  * ```
  *
+ * @stability stable
  * @category utility types
  * @since 4.0.0
  */
@@ -554,6 +600,26 @@ export const withReturnType: <Ret>() => <I, F, R, A, Pr, _, Args extends Array<a
   self: Matcher<I, F, R, A, Pr, _, Args>
 ) => [Ret] extends [[A] extends [never] ? any : A] ? Matcher<I, F, R, A, Pr, Ret, Args>
   : "withReturnType constraint does not extend Result type" = internal.withReturnType
+
+// `P` is a const type parameter, so object literals skip excess-property checks.
+// Reject pattern keys that no object variant of the input has. Functions,
+// refinements, and array patterns are not checked.
+type PatternKey<K> = K extends number ? `${K}` : K
+
+type PatternKeys<A> = object extends A ? PropertyKey
+  : A extends object ? PatternKey<keyof A>
+  : never
+
+type ObjectPatternGuard<A, P> = [P] extends [Function | ReadonlyArray<any> | SafeRefinement<never, any>] ? unknown
+  : [P] extends [object] ? { readonly [K in Exclude<PatternKey<keyof P>, PatternKeys<A>>]: never }
+  : unknown
+
+type ExactPattern<R, P> = (Types.PatternPrimitive<R> | Types.PatternBase<R>) & ObjectPatternGuard<R, P>
+
+type ExactPatterns<R, P> = {
+  readonly [I in keyof P]: I extends number | `${number}` ? P[I] & ExactPattern<R, P[I]>
+    : P[I]
+}
 
 /**
  * Defines a condition for matching values.
@@ -569,6 +635,9 @@ export const withReturnType: <Ret>() => <I, F, R, A, Pr, _, Args extends Array<a
  * Supports both direct value comparisons and predicate functions. If the
  * pattern matches, the associated function is executed and the matched input is
  * removed from the remaining cases tracked by the matcher.
+ * Object patterns, including nested patterns, use only own enumerable string
+ * and symbol properties. Non-enumerable and inherited pattern properties are
+ * ignored. Selected properties on the input may be non-enumerable or inherited.
  *
  * **Example** (Matching with values and predicates)
  *
@@ -600,12 +669,13 @@ export const withReturnType: <Ret>() => <I, F, R, A, Pr, _, Args extends Array<a
  * @see {@link not} for handling inputs that do not match a pattern
  * @see {@link orElse} for providing a fallback when no pattern case matches
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
 export const when: <
   R,
-  const P extends Types.PatternPrimitive<R> | Types.PatternBase<R>,
+  const P extends ExactPattern<R, P>,
   Ret,
   Args extends Array<any>,
   Fn extends (_: Types.WhenMatch<R, P>, ...args: Args) => Ret
@@ -636,6 +706,9 @@ export const when: <
  * Unlike {@link when}, which requires separate conditions for each pattern,
  * this function enables combining them into a single statement, making the
  * matcher more concise.
+ * Object patterns, including nested patterns, use only own enumerable string
+ * and symbol properties. Non-enumerable and inherited pattern properties are
+ * ignored. Selected properties on the input may be non-enumerable or inherited.
  *
  * **Example** (Matching one of several patterns)
  *
@@ -662,6 +735,7 @@ export const when: <
  * handleError({ _tag: "ValidationError", field: "email" }) // => "Invalid field: email"
  * ```
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -672,7 +746,7 @@ export const whenOr: <
   Args extends Array<any>,
   Fn extends (_: Types.WhenMatch<R, P[number]>, ...args: Args) => Ret
 >(
-  ...args: [...patterns: P, f: Fn]
+  ...args: [...patterns: ExactPatterns<R, P>, f: Fn]
 ) => <I, F, A, Pr>(
   self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
@@ -683,7 +757,13 @@ export const whenOr: <
   Pr,
   Ret,
   Args
-> = internal.whenOr
+> = <
+  R,
+  const P extends ReadonlyArray<Types.PatternPrimitive<R> | Types.PatternBase<R>>,
+  Ret,
+  Args extends Array<any>,
+  Fn extends (_: Types.WhenMatch<R, P[number]>, ...args: Args) => Ret
+>(...args: [...patterns: ExactPatterns<R, P>, f: Fn]) => internal.whenOr<R, P, Ret, Args, Fn>(...args)
 
 /**
  * Matches a value that satisfies all provided patterns.
@@ -698,6 +778,9 @@ export const whenOr: <
  * ensures that multiple conditions are met before executing the callback. It is
  * useful when checking for values that need to fulfill multiple criteria at
  * once.
+ * Object patterns, including nested patterns, use only own enumerable string
+ * and symbol properties. Non-enumerable and inherited pattern properties are
+ * ignored. Selected properties on the input may be non-enumerable or inherited.
  *
  * **Example** (Matching all provided patterns)
  *
@@ -720,6 +803,7 @@ export const whenOr: <
  * checkUser({ age: 20, role: "user" }) // => "Access denied"
  * ```
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -730,7 +814,7 @@ export const whenAnd: <
   Args extends Array<any>,
   Fn extends (_: Types.WhenMatch<R, T.UnionToIntersection<P[number]>>, ...args: Args) => Ret
 >(
-  ...args: [...patterns: P, f: Fn]
+  ...args: [...patterns: ExactPatterns<R, P>, f: Fn]
 ) => <I, F, A, Pr>(
   self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
@@ -741,7 +825,74 @@ export const whenAnd: <
   Pr,
   Ret,
   Args
-> = internal.whenAnd
+> = <
+  R,
+  const P extends ReadonlyArray<Types.PatternPrimitive<R> | Types.PatternBase<R>>,
+  Ret,
+  Args extends Array<any>,
+  Fn extends (_: Types.WhenMatch<R, T.UnionToIntersection<P[number]>>, ...args: Args) => Ret
+>(...args: [...patterns: ExactPatterns<R, P>, f: Fn]) => internal.whenAnd<R, P, Ret, Args, Fn>(...args)
+
+/**
+ * Defines a case that extracts a value with a `Filter`.
+ *
+ * **When to use**
+ *
+ * Use when a case both decides whether the input matches and computes a value
+ * the handler needs, such as parsing or normalizing the input, so the work is
+ * not repeated inside the handler.
+ *
+ * **Details**
+ *
+ * The filter runs once when the case is reached, and never if an earlier case
+ * already matched. On success, the handler receives the filter's pass value.
+ * On failure, the failure value is discarded and matching continues with the
+ * original input.
+ *
+ * Because a filter can reject any input, this case does not remove anything
+ * from the remaining input, so it never makes {@link exhaustive} valid on its
+ * own.
+ *
+ * **Example** (Matching on a parsed value)
+ *
+ * ```ts import.meta.vitest
+ * import { Filter, Match, Option } from "effect"
+ *
+ * const domainLabel = Filter.fromPredicateOption((query: string) => {
+ *   const label = query.trim().toLowerCase()
+ *   return label.length > 0 ? Option.some(label) : Option.none()
+ * })
+ *
+ * const describeQuery = Match.type<string>().pipe(
+ *   Match.when("", () => "empty"),
+ *   Match.whenFilter(domainLabel, (label) => `search:${label}`),
+ *   Match.orElse(() => "invalid")
+ * )
+ *
+ * describeQuery("  ACME  ") // => "search:acme"
+ * describeQuery("") // => "empty"
+ * describeQuery("   ") // => "invalid"
+ * ```
+ *
+ * @see {@link when} for matching a pattern and receiving the original input
+ *
+ * @stability stable
+ * @category defining patterns
+ * @since 4.2.0
+ */
+export const whenFilter: <
+  Input,
+  Pass,
+  Fail,
+  Ret,
+  Args extends Array<any>,
+  Fn extends (_: Pass, ...args: Args) => Ret
+>(
+  filter: Filter.Filter<Input, Pass, Fail>,
+  f: Fn
+) => <I, F, R extends Input, A, Pr>(
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
+) => Matcher<I, F, R, A | ReturnType<Fn>, Pr, Ret, Args> = internal.whenFilter
 
 /**
  * Matches values based on a specified discriminant field.
@@ -781,22 +932,30 @@ export const whenAnd: <
  * @see {@link discriminators} for defining several discriminator handlers at once
  * @see {@link discriminatorStartsWith} for matching string discriminator values by prefix
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
 export const discriminator: <D extends string>(
   field: D
-) => <R, P extends Types.Tags<D, R> & string, Ret, Fn extends (_: Extract<R, Record<D, P>>) => Ret>(
+) => <
+  R,
+  P extends Types.Tags<D, R> & string,
+  Ret,
+  Fn extends (_: Extract<R, Record<D, P>>, ...args: Args) => Ret,
+  Args extends Array<any> = []
+>(
   ...pattern: [first: P, ...values: Array<P>, f: Fn]
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
   I,
   Types.AddWithout<F, Extract<R, Record<D, P>>>,
   Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<D, P>>>>,
   A | ReturnType<Fn>,
   Pr,
-  Ret
+  Ret,
+  Args
 > = internal.discriminator
 
 /**
@@ -832,23 +991,31 @@ export const discriminator: <D extends string>(
  *
  * @see {@link discriminator} for matching exact discriminator values
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
 export const discriminatorStartsWith: <D extends string>(
   field: D
-) => <R, P extends string, Ret, Fn extends (_: Extract<R, Record<D, `${P}${string}`>>) => Ret>(
+) => <
+  R,
+  P extends string,
+  Ret,
+  Fn extends (_: Extract<R, Record<D, `${P}${string}`>>, ...args: Args) => Ret,
+  Args extends Array<any> = []
+>(
   pattern: P,
   f: Fn
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
   I,
   Types.AddWithout<F, Extract<R, Record<D, `${P}${string}`>>>,
   Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<D, `${P}${string}`>>>>,
   A | ReturnType<Fn>,
   Pr,
-  Ret
+  Ret,
+  Args
 > = internal.discriminatorStartsWith
 
 /**
@@ -895,6 +1062,7 @@ export const discriminatorStartsWith: <D extends string>(
  * @see {@link discriminator} for adding one discriminator case to a matcher pipeline
  * @see {@link discriminatorsExhaustive} for handling every discriminator value and finalizing the matcher
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -904,19 +1072,21 @@ export const discriminators: <D extends string>(
   R,
   Ret,
   P extends
-    & PartialTagHandlers<D, R, Ret>
-    & { readonly [Tag in Exclude<keyof P, Types.Tags<D, R>>]: never }
+    & PartialTagHandlers<D, R, Ret, Args>
+    & { readonly [Tag in Exclude<keyof P, Types.Tags<D, R>>]: never },
+  Args extends Array<any> = []
 >(
-  fields: Contextual<P, PartialTagHandlers<D, R, Ret>>
+  fields: Contextual<P, PartialTagHandlers<D, R, Ret, Args>>
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
   I,
-  Types.AddWithout<F, Extract<R, Record<D, keyof P>>>,
-  Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<D, keyof P>>>>,
+  Types.AddWithout<F, Extract<R, Record<D, HandledKeys<P>>>>,
+  Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<D, HandledKeys<P>>>>>,
   A | ReturnType<P[keyof P] & {}>,
   Pr,
-  Ret
+  Ret,
+  Args
 > = internal.discriminators
 
 /**
@@ -958,6 +1128,7 @@ export const discriminators: <D extends string>(
  *
  * @see {@link discriminators} for defining discriminator handlers without finalizing the matcher
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -967,14 +1138,16 @@ export const discriminatorsExhaustive: <D extends string>(
   R,
   Ret,
   P extends
-    & TagHandlers<D, R, Ret>
-    & { readonly [Tag in Exclude<keyof P, Types.Tags<D, R>>]: never }
+    & TagHandlers<D, R, Ret, Args>
+    & { readonly [Tag in Exclude<keyof P, Types.Tags<D, R>>]: never },
+  Args extends Array<any> = []
 >(
-  fields: Contextual<P, TagHandlers<D, R, Ret>>
+  fields: Contextual<P, TagHandlers<D, R, Ret, Args>>
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
-) => [Pr] extends [never] ? (u: I) => Unify<A | ReturnType<P[keyof P]>> : Unify<A | ReturnType<P[keyof P]>> =
-  internal.discriminatorsExhaustive
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
+) => [Pr] extends [never] ? [Args] extends [[]] ? (u: I) => Unify<A | ReturnType<P[keyof P]>>
+  : (...args: Args) => Unify<A | ReturnType<P[keyof P]>>
+  : Unify<A | ReturnType<P[keyof P]>> = internal.discriminatorsExhaustive
 
 /**
  * Matches discriminated union members by their `_tag` field.
@@ -1015,6 +1188,7 @@ export const discriminatorsExhaustive: <D extends string>(
  * match({ _tag: "error", error: new Error("Oops!") }) // => "Error: Oops!"
  * ```
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -1065,6 +1239,7 @@ export const tag: <
  * match({ _tag: "A.A" }) // => 1
  * ```
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -1072,19 +1247,21 @@ export const tagStartsWith: <
   R,
   P extends string,
   Ret,
-  Fn extends (_: Extract<R, Record<"_tag", `${P}${string}`>>) => Ret
+  Fn extends (_: Extract<R, Record<"_tag", `${P}${string}`>>, ...args: Args) => Ret,
+  Args extends Array<any> = []
 >(
   pattern: P,
   f: Fn
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
   I,
   Types.AddWithout<F, Extract<R, Record<"_tag", `${P}${string}`>>>,
   Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<"_tag", `${P}${string}`>>>>,
   ReturnType<Fn> | A,
   Pr,
-  Ret
+  Ret,
+  Args
 > = internal.tagStartsWith
 
 /**
@@ -1120,6 +1297,7 @@ export const tagStartsWith: <
  * match({ _tag: "A", a: "ok" }) // => "ok"
  * ```
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -1127,19 +1305,21 @@ export const tags: <
   R,
   Ret,
   P extends
-    & PartialTagHandlers<"_tag", R, Ret>
-    & { readonly [Tag in Exclude<keyof P, Types.Tags<"_tag", R>>]: never }
+    & PartialTagHandlers<"_tag", R, Ret, Args>
+    & { readonly [Tag in Exclude<keyof P, Types.Tags<"_tag", R>>]: never },
+  Args extends Array<any> = []
 >(
-  fields: Contextual<P, PartialTagHandlers<"_tag", R, Ret>>
+  fields: Contextual<P, PartialTagHandlers<"_tag", R, Ret, Args>>
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
 ) => Matcher<
   I,
-  Types.AddWithout<F, Extract<R, Record<"_tag", keyof P>>>,
-  Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<"_tag", keyof P>>>>,
+  Types.AddWithout<F, Extract<R, Record<"_tag", HandledKeys<P>>>>,
+  Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, Record<"_tag", HandledKeys<P>>>>>,
   A | ReturnType<P[keyof P] & {}>,
   Pr,
-  Ret
+  Ret,
+  Args
 > = internal.tags
 
 /**
@@ -1175,6 +1355,7 @@ export const tags: <
  * match({ _tag: "B", b: 42 }) // => 42
  * ```
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
@@ -1182,14 +1363,122 @@ export const tagsExhaustive: <
   R,
   Ret,
   P extends
-    & TagHandlers<"_tag", R, Ret>
-    & { readonly [Tag in Exclude<keyof P, Types.Tags<"_tag", R>>]: never }
+    & TagHandlers<"_tag", R, Ret, Args>
+    & { readonly [Tag in Exclude<keyof P, Types.Tags<"_tag", R>>]: never },
+  Args extends Array<any> = []
 >(
-  fields: Contextual<P, TagHandlers<"_tag", R, Ret>>
+  fields: Contextual<P, TagHandlers<"_tag", R, Ret, Args>>
 ) => <I, F, A, Pr>(
-  self: Matcher<I, F, R, A, Pr, Ret>
-) => [Pr] extends [never] ? (u: I) => Unify<A | ReturnType<P[keyof P]>> : Unify<A | ReturnType<P[keyof P]>> =
-  internal.tagsExhaustive
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
+) => [Pr] extends [never] ? [Args] extends [[]] ? (u: I) => Unify<A | ReturnType<P[keyof P]>>
+  : (...args: Args) => Unify<A | ReturnType<P[keyof P]>>
+  : Unify<A | ReturnType<P[keyof P]>> = internal.tagsExhaustive
+
+/**
+ * Matches string and number literal values, mapping each literal to a
+ * corresponding handler.
+ *
+ * **Details**
+ *
+ * Each handler receives the matched literal. Handled literals are removed from
+ * the remaining input, while unhandled literals and any other members (such as
+ * `null`, objects, or widened `string` / `number` types) are left for later
+ * cases. Keys must be finite string or number literals of the remaining input;
+ * unions containing both a number and its string spelling, such as
+ * `1 | "1"`, are rejected because both share the same runtime key.
+ *
+ * **Example** (Mapping literal handlers)
+ *
+ * ```ts import.meta.vitest
+ * import { Match } from "effect"
+ *
+ * type Status = "draft" | "review" | "published"
+ *
+ * const isEditable = Match.type<Status>().pipe(
+ *   Match.literals({ draft: () => true, review: () => true }),
+ *   Match.orElse(() => false)
+ * )
+ *
+ * isEditable("review") // => true
+ * isEditable("published") // => false
+ * ```
+ *
+ * @see {@link literalsExhaustive} for handling every literal and finalizing the matcher
+ *
+ * @stability unstable
+ * @category defining patterns
+ * @since 4.1.0
+ */
+export const literals: <
+  R,
+  Ret,
+  P extends
+    & PartialLiteralHandlers<R, Ret, Args>
+    & { readonly [K in Exclude<keyof P, LiteralKeys<R>>]: never },
+  Args extends Array<any> = []
+>(
+  fields: Contextual<P, PartialLiteralHandlers<R, Ret, Args>>
+) => <I, F, A, Pr>(
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
+) => Matcher<
+  I,
+  Types.AddWithout<F, Extract<R, HandledKeys<P>>>,
+  Types.ApplyFilters<I, Types.AddWithout<F, Extract<R, HandledKeys<P>>>>,
+  A | ReturnType<P[keyof P] & {}>,
+  Pr,
+  Ret,
+  Args
+> = internal.literals
+
+/**
+ * Matches string and number literal values and requires handling of all
+ * remaining cases.
+ *
+ * **Details**
+ *
+ * This is the exhaustive variant of {@link literals}. Every remaining member
+ * must be a finite string or number literal with a corresponding handler, so a
+ * missing literal, a widened `string` / `number` type, or any other unhandled
+ * member is reported by TypeScript.
+ *
+ * **Example** (Handling all literal cases)
+ *
+ * ```ts import.meta.vitest
+ * import { Match } from "effect"
+ *
+ * type Status = "draft" | "review" | "published"
+ *
+ * const label = Match.type<Status>().pipe(
+ *   Match.literalsExhaustive({
+ *     draft: () => "Draft",
+ *     review: () => "In review",
+ *     published: () => "Live"
+ *   })
+ * )
+ *
+ * label("review") // => "In review"
+ * ```
+ *
+ * @see {@link literals} for defining literal handlers without finalizing the matcher
+ *
+ * @stability unstable
+ * @category defining patterns
+ * @since 4.1.0
+ */
+export const literalsExhaustive: <
+  R,
+  Ret,
+  P extends
+    & LiteralHandlers<R, Ret, Args>
+    & { readonly [K in Exclude<keyof P, LiteralKeys<R>>]: never },
+  Args extends Array<any> = []
+>(
+  fields: Contextual<P, LiteralHandlers<R, Ret, Args>>
+) => <I, F, A, Pr>(
+  self: Matcher<I, F, R, A, Pr, Ret, Args>
+) => [Pr] extends [never] ? [Args] extends [[]] ? (u: I) => Unify<A | ReturnType<P[keyof P]>>
+  : (...args: Args) => Unify<A | ReturnType<P[keyof P]>>
+  : Unify<A | ReturnType<P[keyof P]>> = internal.literalsExhaustive
 
 /**
  * Creates a pattern that excludes a specific value while allowing all others.
@@ -1203,6 +1492,9 @@ export const tagsExhaustive: <
  *
  * Any excluded value bypasses the provided function and continues matching
  * through later cases.
+ * Object patterns, including nested patterns, use only own enumerable string
+ * and symbol properties. Non-enumerable and inherited pattern properties are
+ * ignored. Selected properties on the input may be non-enumerable or inherited.
  *
  * **Example** (Ignoring a specific value)
  *
@@ -1224,12 +1516,13 @@ export const tagsExhaustive: <
  *
  * @see {@link when} for adding a positive pattern case
  *
+ * @stability stable
  * @category defining patterns
  * @since 4.0.0
  */
 export const not: <
   R,
-  const P extends Types.PatternPrimitive<R> | Types.PatternBase<R>,
+  const P extends ExactPattern<R, P>,
   Ret,
   Args extends Array<any>,
   Fn extends (_: Types.NotMatch<R, P>, ...args: Args) => Ret
@@ -1280,6 +1573,7 @@ export const not: <
  *
  * @see {@link string} for matching any string
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1321,6 +1615,7 @@ export const nonEmptyString: SafeRefinement<string, never> = internal.nonEmptySt
  * handleStatus("pending") // => "Unknown status: pending"
  * ```
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1353,6 +1648,7 @@ export const is: <
  * processValue(true) // => "Boolean: yes"
  * ```
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1394,6 +1690,7 @@ export const string: Predicate.Refinement<unknown, string> = Predicate.isString
  *
  * @see {@link bigint} for matching primitive bigint values
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1443,6 +1740,7 @@ export const number: Predicate.Refinement<unknown, number> = Predicate.isNumber
  * @see {@link defined} for matching only non-nullish values
  * @see {@link orElse} for providing a fallback after earlier cases
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1486,6 +1784,7 @@ export const any: SafeRefinement<unknown, any> = internal.any
  *
  * @see {@link any} for matching every value without excluding nullish inputs
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1527,6 +1826,7 @@ export const defined: <A>(u: A) => u is A & {} = internal.defined
  *
  * @see {@link is} for matching specific literal boolean values
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1549,6 +1849,7 @@ export {
    * @see {@link defined} for matching non-nullish values
    * @see {@link is} for matching literal values
    *
+   * @stability stable
    * @category guards
    * @since 4.0.0
    */
@@ -1572,6 +1873,7 @@ export {
    * @see {@link defined} for matching non-nullish values
    * @see {@link is} for matching literal values
    *
+   * @stability stable
    * @category guards
    * @since 4.0.0
    */
@@ -1614,6 +1916,7 @@ export {
  *
  * @see {@link number} for matching primitive number values
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1652,6 +1955,7 @@ export const bigint: Predicate.Refinement<unknown, bigint> = Predicate.isBigInt
  * handleSymbol("string") // => "Not a symbol"
  * ```
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1694,6 +1998,7 @@ export const symbol: Predicate.Refinement<unknown, symbol> = Predicate.isSymbol
  *
  * @see {@link instanceOf} for matching instances of any constructor
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1739,6 +2044,7 @@ export const date: Predicate.Refinement<unknown, Date> = Predicate.isDate
  *
  * @see {@link instanceOf} for matching a specific constructor
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1798,6 +2104,7 @@ export const record: Predicate.Refinement<unknown, { [x: PropertyKey]: unknown }
  * @see {@link instanceOfUnsafe} for constructor matching without the same type-safety guarantee
  * @see {@link record} for matching broad non-null, non-array objects
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1843,6 +2150,7 @@ export const instanceOf: <A extends abstract new(...args: any) => any>(
  *
  * @see {@link instanceOf} for type-safe constructor matching
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -1886,6 +2194,7 @@ export const instanceOfUnsafe: <A extends abstract new(...args: any) => any>(
  * @see {@link result} for returning unmatched input as a `Result` failure
  * @see {@link orElseAbsurd} for finalizing when unmatched input should be impossible
  *
+ * @stability stable
  * @category completion
  * @since 4.0.0
  */
@@ -1938,6 +2247,7 @@ export const orElse: <RA, Ret, Args extends Array<any>, F extends (_: RA, ...arg
  * @see {@link exhaustive} for compile-time exhaustive matcher finalization
  * @see {@link orElse} for providing a fallback for unmatched input
  *
+ * @stability stable
  * @category completion
  * @since 4.0.0
  */
@@ -1980,6 +2290,7 @@ export const orElseAbsurd: <I, R, RA, A, Pr, Ret, Args extends Array<any>>(
  * getRole({ role: "viewer" })._tag // => "Failure"
  * ```
  *
+ * @stability stable
  * @category completion
  * @since 4.0.0
  */
@@ -2029,6 +2340,7 @@ export const result: <I, F, R, A, Pr, Ret, Args extends Array<any>>(
  * @see {@link result} for preserving unmatched input as a `Result` failure
  * @see {@link orElse} for replacing unmatched input with a fallback value
  *
+ * @stability stable
  * @category completion
  * @since 4.0.0
  */
@@ -2067,6 +2379,7 @@ export const option: <I, F, R, A, Pr, Ret, Args extends Array<any>>(
  * )
  * ```
  *
+ * @stability stable
  * @category completion
  * @since 4.0.0
  */
@@ -2105,6 +2418,7 @@ const SafeRefinementId = "~effect/Match/SafeRefinement"
  * processValue(null) // => "Undefined or null"
  * ```
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2125,6 +2439,7 @@ type Fail = typeof Fail
  * application. These types enable the sophisticated type inference that makes
  * pattern matching both type-safe and ergonomic.
  *
+ * @stability stable
  * @since 4.0.0
  */
 export declare namespace Types {
@@ -2644,6 +2959,32 @@ export declare namespace Types {
 
   type Simplify<A> = { [K in keyof A]: A[K] } & {}
 
+  // Tuple patterns match a prefix at runtime. For inputs with a variadic part,
+  // narrow each position the pattern requires and keep the rest of the input.
+  type NarrowArrayPattern<I extends ReadonlyArray<any>, P extends ReadonlyArray<any>> = number extends I["length"]
+    ? number extends P["length"] ? MapArrayPattern<I, P>
+    : P["length"] extends Required<P>["length"] ? NarrowArrayPrefix<I, P>
+    : MapArrayPattern<I, P>
+    : MapArrayPattern<I, P>
+
+  type MapArrayPattern<I, P> = {
+    readonly [K in keyof I]: K extends keyof P ? ExtractAndNarrow<I[K], P[K]> : I[K]
+  } extends infer R ? Fail extends R[keyof R] ? never
+    : R
+    : never
+
+  type NarrowArrayPrefix<
+    I extends ReadonlyArray<any>,
+    P extends ReadonlyArray<any>,
+    Out extends ReadonlyArray<any> = readonly []
+  > = P extends readonly [infer PH, ...infer PT] ?
+    I extends readonly [infer IH, ...infer IT] ?
+      [ExtractAndNarrow<IH, PH>] extends [infer N] ? [N] extends [never] ? never
+        : NarrowArrayPrefix<IT, PT, readonly [...Out, N]>
+      : never
+    : NarrowArrayPrefix<readonly [I[number], ...Array<I[number]>], P, Out>
+    : readonly [...Out, ...I]
+
   type ExtractAndNarrow<Input, P> = P extends Predicate.Refinement<infer _In, infer _Out> ?
     _Out extends Input ? Extract<_Out, Input>
     : Extract<Input, _Out> :
@@ -2652,12 +2993,7 @@ export declare namespace Types {
       : Extract<Input, _In>
     : P extends Predicate.Predicate<infer _In> ? Extract<Input, _In>
     : Input extends infer I ? Exclude<
-        I extends ReadonlyArray<any> ? P extends ReadonlyArray<any> ? {
-              readonly [K in keyof I]: K extends keyof P ? ExtractAndNarrow<I[K], P[K]>
-                : I[K]
-            } extends infer R ? Fail extends R[keyof R] ? never
-              : R
-            : never
+        I extends ReadonlyArray<any> ? P extends ReadonlyArray<any> ? NarrowArrayPattern<I, P>
           : never
           : IsPlainObject<I> extends true ? string extends keyof I ? I extends P ? I
               : never

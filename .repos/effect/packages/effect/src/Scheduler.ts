@@ -7,10 +7,18 @@
  * for queued tasks, and references for tuning or disabling automatic scheduler
  * yields.
  *
+ * @stability stable
  * @since 2.0.0
  */
 import * as Context from "./Context.ts"
 import type * as Fiber from "./Fiber.ts"
+import {
+  defaultMaxOpsBeforeYield,
+  defaultPreventSchedulerYield,
+  MaxOpsBeforeYieldKey,
+  PreventSchedulerYieldKey,
+  SchedulerKey
+} from "./internal/fiberCachedKeys.ts"
 
 /**
  * A scheduler manages the execution of Effect fibers by controlling when queued
@@ -26,6 +34,7 @@ import type * as Fiber from "./Fiber.ts"
  * priorities, and decides when fibers should yield control after consuming
  * their operation budget.
  *
+ * @stability stable
  * @category services
  * @since 2.0.0
  */
@@ -51,6 +60,7 @@ export interface Scheduler {
  * already scheduled tasks. Lower priority numbers run first, and equal
  * priorities run in FIFO order.
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -58,6 +68,16 @@ export interface SchedulerDispatcher {
   scheduleTask(task: () => void, priority: number): void
   flush(): void
 }
+
+let defaultScheduler: Scheduler | undefined
+
+/**
+ * The scheduler of fibers whose context provides none. `Scheduler` resolves to
+ * the same instance, so a fiber and `Context.get` agree on the scheduler in use.
+ *
+ * @internal
+ */
+export const getDefaultScheduler = (): Scheduler => (defaultScheduler ??= new MixedScheduler())
 
 /**
  * Context reference for the scheduler used by the Effect runtime.
@@ -72,13 +92,16 @@ export interface SchedulerDispatcher {
  * The default value creates a `MixedScheduler`. Provide this service to
  * customize execution mode, task dispatching, or yield behavior.
  *
+ * @stability stable
  * @category services
  * @since 2.0.0
  */
-export const Scheduler: Context.Reference<Scheduler> = Context.Reference<Scheduler>("effect/Scheduler", {
-  fiberCached: true,
-  defaultValue: () => new MixedScheduler()
-})
+export const Scheduler: Context.Reference<Scheduler> = Context.shareDefaultValue(
+  Context.Reference<Scheduler>(SchedulerKey, {
+    defaultValue: () => new MixedScheduler()
+  }),
+  getDefaultScheduler
+)
 
 const setMicrotask = (f: () => void) => {
   let cancelled = false
@@ -90,53 +113,80 @@ const setMicrotask = (f: () => void) => {
   }
 }
 
-const setTimer: (f: () => void) => () => void = "setImmediate" in globalThis
-  ? (f) => {
-    // @ts-ignore
-    const timer = globalThis.setImmediate(f)
-    // @ts-ignore
-    return (): void => globalThis.clearImmediate(timer)
-  }
-  : (f) => {
-    const timer = setTimeout(f, 0)
-    return (): void => clearTimeout(timer)
-  }
+type TaskScheduler = { readonly postTask: (task: () => void) => unknown }
 
-// Some runtimes (e.g. Cloudflare Workers) throw when a timer is set in global
-// scope. Fall back to a microtask so effects can still yield at module load.
-const setImmediate = (f: () => void) => {
+// Browsers clamp nested `setTimeout(f, 0)` calls to 4ms, so a fiber that
+// yields repeatedly would wait that long on every yield. The Prioritized Task
+// Scheduling API queues an unclamped task, in FIFO order with other tasks of
+// the same priority.
+const postTask = (scheduler: TaskScheduler, f: () => void) => {
+  let cancelled = false
+  scheduler.postTask(() => {
+    if (cancelled) return
+    try {
+      f()
+    } catch (error) {
+      // A throw here would reject the promise `postTask` returns and be
+      // reported as an unhandled rejection. Rethrow it from a timer, so it is
+      // an uncaught error as it is with `setTimeout`.
+      setTimeout(() => {
+        throw error
+      }, 0)
+    }
+  })
+  return (): void => {
+    cancelled = true
+  }
+}
+
+let channel: TaskScheduler | undefined
+
+const makeChannel = (): TaskScheduler => {
+  const tasks: Array<() => void> = []
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => tasks.shift()!()
+  return {
+    postTask(task) {
+      port2.postMessage(0)
+      tasks.push(task)
+    }
+  }
+}
+
+const setTimer: (f: () => void) => () => void =
+  typeof (globalThis as { setImmediate?: unknown }).setImmediate === "function"
+    ? (f) => {
+      // @ts-ignore
+      const timer = globalThis.setImmediate(f)
+      // @ts-ignore
+      return (): void => globalThis.clearImmediate(timer)
+    }
+    : (f) => {
+      const scheduler = (globalThis as { scheduler?: Partial<TaskScheduler> }).scheduler
+      if (typeof scheduler?.postTask === "function") return postTask(scheduler as TaskScheduler, f)
+      // Pages and dedicated workers have `onmessage`; Cloudflare Workers do not, and
+      // stay on timers, which are unclamped there and throw in global scope to
+      // trigger the microtask fallback in `setImmediate` below.
+      if ("onmessage" in globalThis && typeof MessageChannel === "function") {
+        return postTask(channel ??= makeChannel(), f)
+      }
+      const timer = setTimeout(f, 0)
+      return (): void => clearTimeout(timer)
+    }
+
+/**
+ * Schedules `f` for the next macrotask and returns a cancellation function.
+ *
+ * Falls back to a microtask if the host rejects timer setup, as Cloudflare
+ * Workers can at module load.
+ *
+ * @internal
+ */
+export const setImmediate = (f: () => void): () => void => {
   try {
     return setTimer(f)
   } catch {
     return setMicrotask(f)
-  }
-}
-
-class PriorityBuckets {
-  buckets: Array<[priority: number, tasks: Array<() => void>]> = []
-
-  scheduleTask(task: () => void, priority: number): void {
-    const buckets = this.buckets
-    const len = buckets.length
-    let bucket: [number, Array<() => void>] | undefined
-    let index = 0
-    for (; index < len; index++) {
-      if (buckets[index][0] > priority) break
-      bucket = buckets[index]
-    }
-    if (bucket && bucket[0] === priority) {
-      bucket[1].push(task)
-    } else if (index === len) {
-      buckets.push([priority, [task]])
-    } else {
-      buckets.splice(index, 0, [priority, [task]])
-    }
-  }
-
-  drain() {
-    const buckets = this.buckets
-    this.buckets = []
-    return buckets
   }
 }
 
@@ -156,6 +206,16 @@ class PriorityBuckets {
  * operation counts to decide when fibers should yield, and is the default
  * scheduler implementation.
  *
+ * **Gotchas**
+ *
+ * On Cloudflare Workers, request-owned scheduler timers can be discarded,
+ * leaving shared fibers suspended. Use `new MixedScheduler("sync")` for the
+ * whole application; see `HttpRouter.toWebHandler` for a recipe.
+ * Sync mode does not yield to the event loop: CPU-heavy work delays other
+ * requests, and I/O-polling loops can exhaust the CPU limit. It does not fix
+ * request-owned timers (such as `Effect.sleep`) or request-bound async contexts.
+ *
+ * @stability stable
  * @category models
  * @since 2.0.0
  */
@@ -201,13 +261,12 @@ export class MixedScheduler implements Scheduler {
 }
 
 class MixedSchedulerDispatcher implements SchedulerDispatcher {
-  private tasks = new PriorityBuckets()
+  // Sorted by priority, each bucket holding its tasks in FIFO order
+  private buckets: Array<[priority: number, tasks: Array<() => void>]> = []
   private running: (() => void) | undefined = undefined
   readonly setImmediate: (f: () => void) => () => void
 
-  constructor(
-    setImmediateFn: (f: () => void) => () => void = setImmediate
-  ) {
+  constructor(setImmediateFn: (f: () => void) => () => void) {
     this.setImmediate = setImmediateFn
   }
 
@@ -215,10 +274,17 @@ class MixedSchedulerDispatcher implements SchedulerDispatcher {
    * @since 2.0.0
    */
   scheduleTask(task: () => void, priority: number) {
-    this.tasks.scheduleTask(task, priority)
-    if (this.running === undefined) {
-      this.running = this.setImmediate(this.afterScheduled)
+    const buckets = this.buckets
+    let index = 0
+    while (index < buckets.length && buckets[index][0] < priority) index++
+    if (index === buckets.length) {
+      buckets.push([priority, [task]])
+    } else if (buckets[index][0] === priority) {
+      buckets[index][1].push(task)
+    } else {
+      buckets.splice(index, 0, [priority, [task]])
     }
+    this.running ??= this.setImmediate(this.afterScheduled)
   }
 
   /**
@@ -233,7 +299,8 @@ class MixedSchedulerDispatcher implements SchedulerDispatcher {
    * @since 2.0.0
    */
   runTasks() {
-    const buckets = this.tasks.drain()
+    const buckets = this.buckets
+    this.buckets = []
     for (let i = 0; i < buckets.length; i++) {
       const toRun = buckets[i][1]
       for (let j = 0; j < toRun.length; j++) {
@@ -246,11 +313,9 @@ class MixedSchedulerDispatcher implements SchedulerDispatcher {
    * @since 2.0.0
    */
   flush() {
-    while (this.tasks.buckets.length > 0) {
-      if (this.running !== undefined) {
-        this.running()
-        this.running = undefined
-      }
+    while (this.buckets.length > 0) {
+      this.running?.()
+      this.running = undefined
       this.runTasks()
     }
   }
@@ -273,12 +338,12 @@ class MixedSchedulerDispatcher implements SchedulerDispatcher {
  *
  * @see {@link PreventSchedulerYield} for bypassing scheduler yield checks entirely rather than tuning the operation budget
  *
+ * @stability stable
  * @category services
  * @since 4.0.0
  */
-export const MaxOpsBeforeYield = Context.Reference<number>("effect/Scheduler/MaxOpsBeforeYield", {
-  fiberCached: true,
-  defaultValue: () => 2048
+export const MaxOpsBeforeYield = Context.Reference<number>(MaxOpsBeforeYieldKey, {
+  defaultValue: () => defaultMaxOpsBeforeYield
 })
 
 /**
@@ -299,10 +364,10 @@ export const MaxOpsBeforeYield = Context.Reference<number>("effect/Scheduler/Max
  * @see {@link MaxOpsBeforeYield} for tuning yield frequency without disabling yield checks
  * @see {@link Scheduler} for providing custom scheduler yield behavior
  *
+ * @stability stable
  * @category services
  * @since 4.0.0
  */
-export const PreventSchedulerYield = Context.Reference<boolean>("effect/Scheduler/PreventSchedulerYield", {
-  fiberCached: true,
-  defaultValue: () => false
+export const PreventSchedulerYield = Context.Reference<boolean>(PreventSchedulerYieldKey, {
+  defaultValue: () => defaultPreventSchedulerYield
 })
