@@ -67,8 +67,24 @@ function fillRequired() {
 }
 
 function submitButton() {
-  // While sending, the spinner's label joins the button's name.
-  return screen.getByRole<HTMLButtonElement>("button", { name: new RegExp(m.book_submit()) });
+  // While sending, the button says so, and the spinner's label joins its name.
+  return screen.getByRole<HTMLButtonElement>("button", {
+    name: new RegExp(`${m.book_submit()}|${m.book_sending()}`),
+  });
+}
+
+/** The bar along the bottom: the days picked, their price and the button. */
+function bar(view: { container: HTMLElement }) {
+  const element = view.container.querySelector<HTMLElement>("[data-booking-bar]");
+  if (!element) {
+    throw new Error("expected the booking bar");
+  }
+  return element;
+}
+
+/** How many of the form's steps are ticked off. */
+function stepsDone(view: { container: HTMLElement }) {
+  return view.container.querySelectorAll("[data-step-done]").length;
 }
 
 function submit() {
@@ -83,7 +99,13 @@ describe("what the form sends", () => {
   test("a mammaträning booking is bookings.start's args: days in course order, details, locale", async () => {
     const onBook = bookingSpy(MAMMA);
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="en" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="en"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     // Ticked Thursday first; the course's order (Tuesday, Thursday) wins.
@@ -122,7 +144,13 @@ describe("what the form sends", () => {
   test("tjejträning asks no baby age, says kindly it is without babies, and has its only day picked", async () => {
     const onBook = bookingSpy(TJEJ);
     using _view = await renderWithRouter(
-      <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={TJEJ}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     expect(screen.queryByLabelText(m.book_baby_age_label())).toBeNull();
@@ -147,7 +175,13 @@ describe("what the form sends", () => {
 
   test("mammaträning has its own terms and nothing about leaving the baby at home", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
 
     expect(screen.getByText(m.terms_binding())).toBeTruthy();
@@ -159,7 +193,13 @@ describe("what the form sends", () => {
 
   test("the days come first, then Sofie's own questions in her order, with her help texts", async () => {
     const view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
     using _view = view;
 
@@ -196,7 +236,13 @@ describe("what the form sends", () => {
 
   test("mammaträning says what is good to know, before the form", async () => {
     const view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
     using _view = view;
 
@@ -217,7 +263,13 @@ describe("what the form sends", () => {
 
   test("a full mammaträning shows no form, and nothing about it", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={FULL} locale="sv" onBook={bookingSpy(FULL)} testData={false} />,
+      <BookingPageView
+        course={FULL}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(FULL)}
+        testData={false}
+      />,
     );
     expect(screen.queryByText(m.book_info_title())).toBeNull();
   });
@@ -233,7 +285,13 @@ describe("days and price", () => {
     };
     const onBook = bookingSpy(tuesdayFull);
     using _view = await renderWithRouter(
-      <BookingPageView course={tuesdayFull} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={tuesdayFull}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     expect(day(/Tisdagar/).disabled).toBe(true);
@@ -252,6 +310,55 @@ describe("days and price", () => {
     expect(onBook.mock.calls[0]?.[0].sessionIds).toEqual(["thu"]);
   });
 
+  test("the whole card ticks its box: its words, its note and its padding, not just the box", async () => {
+    using _view = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
+    );
+    const card = day(/Torsdagar/).closest("label");
+    const words = card?.querySelector("span span");
+    if (!card || !words) {
+      throw new Error("expected the day's card and its words");
+    }
+
+    fireEvent.click(words);
+    expect(day(/Torsdagar/).checked).toBe(true);
+    fireEvent.click(card);
+    expect(day(/Torsdagar/).checked).toBe(false);
+    fireEvent.click(screen.getByText(m.book_ready_label()));
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_ready_label()).checked).toBe(true);
+  });
+
+  test("a full day's card ticks nothing", async () => {
+    const tuesdayFull: PublicCourse = {
+      ...MAMMA,
+      sessions: MAMMA.sessions.map((session) =>
+        session.id === "tue" ? { ...session, spotsLeft: 0 } : session,
+      ),
+    };
+    using _view = await renderWithRouter(
+      <BookingPageView
+        course={tuesdayFull}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(tuesdayFull)}
+        testData={false}
+      />,
+    );
+
+    const card = day(/Tisdagar/).closest("label");
+    if (!card) {
+      throw new Error("expected the day's card");
+    }
+    fireEvent.click(card);
+    expect(day(/Tisdagar/).checked).toBe(false);
+  });
+
   test("a day can be unticked again, and a day without a limit or a note is just its name", async () => {
     const plain: PublicCourse = {
       ...MAMMA,
@@ -260,7 +367,13 @@ describe("days and price", () => {
     };
     const onBook = bookingSpy(plain);
     const view = await renderWithRouter(
-      <BookingPageView course={plain} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={plain}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
     using _view = view;
 
@@ -291,7 +404,13 @@ describe("days and price", () => {
     };
     const onBook = bookingSpy(onePriceOnly);
     const view = await renderWithRouter(
-      <BookingPageView course={onePriceOnly} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={onePriceOnly}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
     using _view = view;
     const total = () => view.container.querySelector("[data-booking-total]")?.textContent;
@@ -313,11 +432,154 @@ describe("days and price", () => {
   });
 });
 
+describe("the bar and the steps", () => {
+  test("the bar names the days picked and their price, and holds the button", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    expect(bar(view).textContent).toContain(m.book_bar_no_days());
+    expect(bar(view).contains(submitButton())).toBe(true);
+    fireEvent.click(day(/Torsdagar/));
+    fireEvent.click(day(/Tisdagar/));
+    expect(bar(view).textContent).toContain("tisdagar och torsdagar");
+    expect(bar(view).textContent).toContain(priceLabel(1650, "sv"));
+  });
+
+  test("a count of days without a price asks for another pick", async () => {
+    const onePriceOnly: PublicCourse = {
+      ...MAMMA,
+      prices: [{ amountSek: 960, sessionsPerWeek: 1 }],
+    };
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={onePriceOnly}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(onePriceOnly)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    fireEvent.click(day(/Tisdagar/));
+    fireEvent.click(day(/Torsdagar/));
+    expect(bar(view).textContent).toContain(m.book_bar_unavailable());
+  });
+
+  test("the steps tick off from the top as they are filled in, without marking anything wrong", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    expect(stepsDone(view)).toBe(0);
+    fireEvent.click(day(/Torsdagar/));
+    expect(stepsDone(view)).toBe(1);
+    fillRequired();
+    // Days, about you, and the optional "before we train", then the terms.
+    expect(stepsDone(view)).toBe(4);
+    fill(m.book_instagram_label(), "not a handle!");
+    expect(stepsDone(view)).toBe(2);
+    expect(screen.queryByText(m.book_validation_instagram())).toBeNull();
+  });
+
+  test("a single day course starts with its day ticked off and its price in the bar", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={TJEJ}
+        focusDays={false}
+        locale="en"
+        onBook={bookingSpy(TJEJ)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    expect(stepsDone(view)).toBe(1);
+    expect(bar(view).textContent).not.toContain(m.book_bar_no_days());
+  });
+});
+
+describe("arriving from a Boka", () => {
+  test("with days to pick, the first day that can be picked gets the focus", async () => {
+    const tuesdayFull: PublicCourse = {
+      ...MAMMA,
+      sessions: MAMMA.sessions.map((session) =>
+        session.id === "tue" ? { ...session, spotsLeft: 0 } : session,
+      ),
+    };
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={tuesdayFull}
+        focusDays
+        locale="sv"
+        onBook={bookingSpy(tuesdayFull)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    expect(document.activeElement).toBe(day(/Torsdagar/));
+    expect(view.container.querySelector("#days")?.contains(day(/Torsdagar/))).toBe(true);
+  });
+
+  test("without the hash, nothing takes the focus", async () => {
+    using _view = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
+    );
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test("a course with one day has it picked and leaves the focus alone", async () => {
+    const view = await renderWithRouter(
+      <BookingPageView
+        course={TJEJ}
+        focusDays
+        locale="sv"
+        onBook={bookingSpy(TJEJ)}
+        testData={false}
+      />,
+    );
+    using _view = view;
+
+    expect(view.container.querySelector("[data-fixed-day]")).not.toBeNull();
+    expect(stepsDone(view)).toBe(1);
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 describe("checking before sending", () => {
   test("nothing is sent until the fields make sense, and each problem is on its field", async () => {
     const onBook = bookingSpy(MAMMA);
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fill(m.book_personal_number_label(), "18900101-9803");
@@ -348,7 +610,13 @@ describe("checking before sending", () => {
 
   test("the first problem from the top gets the focus: the days, then the name", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
 
     submit();
@@ -366,7 +634,13 @@ describe("checking before sending", () => {
   test("first and last name are each required, with their own message", async () => {
     const onBook = bookingSpy(MAMMA);
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -391,7 +665,13 @@ describe("checking before sending", () => {
 
   test("the name fields help autofill and stop at 60 characters", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
 
     const first = screen.getByLabelText<HTMLInputElement>(m.book_first_name_label());
@@ -403,7 +683,13 @@ describe("checking before sending", () => {
   test("health and injuries hold at most 2000 characters", async () => {
     const onBook = bookingSpy(MAMMA);
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -432,7 +718,13 @@ describe("the personnummer, when the field is left", () => {
     "the personnummer %s becomes ÅÅÅÅMMDD-NNNN",
     async (typed) => {
       using _view = await renderWithRouter(
-        <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+        <BookingPageView
+          course={MAMMA}
+          focusDays={false}
+          locale="sv"
+          onBook={bookingSpy(MAMMA)}
+          testData={false}
+        />,
       );
 
       expect(typeAndLeave(m.book_personal_number_label(), typed).value).toBe("18900101-9802");
@@ -441,7 +733,13 @@ describe("the personnummer, when the field is left", () => {
 
   test("a ten-digit personnummer gets the latest century, and one earlier with a plus", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
 
     // 850709-9805: a made-up number whose check digit holds.
@@ -452,7 +750,13 @@ describe("the personnummer, when the field is left", () => {
 
   test("a personnummer that isn't valid is left as typed, with the field's error on submit", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
 
     expect(typeAndLeave(m.book_personal_number_label(), "850709-98").value).toBe("850709-98");
@@ -481,7 +785,13 @@ describe("what bookings.start says no to", () => {
   test.each(fieldProblems)("%s lands on its own field", async (problem, label) => {
     const onBook = rejectingSpy({ fullSessionIds: [], problems: [problem] });
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -504,7 +814,13 @@ describe("what bookings.start says no to", () => {
   test.each(dayProblems)("%s lands on the days", async (problem) => {
     const onBook = rejectingSpy({ fullSessionIds: [], problems: [problem] });
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -523,7 +839,13 @@ describe("what bookings.start says no to", () => {
   test("a day that filled up is unticked and named, and the rest of the form is kept", async () => {
     const onBook = rejectingSpy({ fullSessionIds: ["tue"], problems: ["SESSION_FULL"] });
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Tisdagar/));
@@ -549,7 +871,13 @@ describe("what bookings.start says no to", () => {
   test.each(wholeBookingProblems)("%s shows above the button", async (problem, message) => {
     const onBook = rejectingSpy({ fullSessionIds: [], problems: [problem] });
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -566,7 +894,13 @@ describe("what bookings.start says no to", () => {
   test("an error of another shape from the backend says the booking wasn't sent", async () => {
     const onBook = vi.fn<OnBook>().mockRejectedValue(new ConvexError({ code: "SOMETHING_ELSE" }));
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -579,7 +913,13 @@ describe("what bookings.start says no to", () => {
   test("any other failure says the booking wasn't sent, without repeating what was typed", async () => {
     const onBook = vi.fn<OnBook>().mockRejectedValue(new Error("socket closed"));
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
 
     fireEvent.click(day(/Torsdagar/));
@@ -606,7 +946,13 @@ describe("a single class", () => {
     };
     const onBook = bookingSpy(single);
     const view = await renderWithRouter(
-      <BookingPageView course={single} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={single}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
     using _view = view;
 
@@ -641,7 +987,13 @@ describe("sending", () => {
       await sending.promise;
     });
     using _view = await renderWithRouter(
-      <BookingPageView course={TJEJ} locale="sv" onBook={onBook} testData={false} />,
+      <BookingPageView
+        course={TJEJ}
+        focusDays={false}
+        locale="sv"
+        onBook={onBook}
+        testData={false}
+      />,
     );
     fillRequired();
     const form = submitButton().closest("form");
@@ -658,6 +1010,8 @@ describe("sending", () => {
     await vi.waitFor(() => {
       expect(submitButton().disabled).toBe(true);
     });
+    expect(submitButton().textContent).toBe(m.book_sending());
+    expect(submitButton().hasAttribute("data-pending")).toBe(true);
     submit();
     expect(onBook).toHaveBeenCalledOnce();
 
@@ -672,7 +1026,13 @@ describe("sending", () => {
 describe("a course that can't be booked", () => {
   test("a full course offers Sofie's email instead of the form", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={FULL} locale="sv" onBook={bookingSpy(FULL)} testData={false} />,
+      <BookingPageView
+        course={FULL}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(FULL)}
+        testData={false}
+      />,
     );
 
     expect(screen.queryByRole("button", { name: m.book_submit() })).toBeNull();
@@ -690,6 +1050,7 @@ describe("a course that can't be booked", () => {
     using _view = await renderWithRouter(
       <BookingPageView
         course={soldOut}
+        focusDays={false}
         locale="sv"
         onBook={bookingSpy(soldOut)}
         testData={false}
@@ -705,6 +1066,7 @@ describe("a course that can't be booked", () => {
     using _view = await renderWithRouter(
       <BookingPageView
         course={finished}
+        focusDays={false}
         locale="sv"
         onBook={bookingSpy(finished)}
         testData={false}
@@ -723,6 +1085,7 @@ describe("the calendar", () => {
       using view = await renderWithRouter(
         <BookingPageView
           course={course}
+          focusDays={false}
           locale="sv"
           onBook={bookingSpy(course)}
           testData={false}
@@ -741,7 +1104,13 @@ describe("the calendar", () => {
 describe("the test data button", () => {
   test("isn't there unless the page is told it is a test deployment", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+      <BookingPageView
+        course={MAMMA}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testData={false}
+      />,
     );
 
     expect(screen.queryByRole("button", { name: m.test_data_fill() })).toBeNull();
@@ -757,7 +1126,7 @@ describe("the test data button", () => {
     };
     const onBook = bookingSpy(course);
     using _view = await renderWithRouter(
-      <BookingPageView course={course} locale="sv" onBook={onBook} testData />,
+      <BookingPageView course={course} focusDays={false} locale="sv" onBook={onBook} testData />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: m.test_data_fill() }));
@@ -792,7 +1161,13 @@ describe("the test data button", () => {
 
   test("keeps an email address the tester already typed", async () => {
     using _view = await renderWithRouter(
-      <BookingPageView course={TJEJ} locale="sv" onBook={bookingSpy(TJEJ)} testData />,
+      <BookingPageView
+        course={TJEJ}
+        focusDays={false}
+        locale="sv"
+        onBook={bookingSpy(TJEJ)}
+        testData
+      />,
     );
 
     fill(m.book_email_label(), "jag@example.org");

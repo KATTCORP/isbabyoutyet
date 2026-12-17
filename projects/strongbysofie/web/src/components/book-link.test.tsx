@@ -9,10 +9,21 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
+import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 
 import { BookLink } from "@/components/book-link";
 import { BUTTON, PendingArrow } from "@/components/site-ui";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
+
+/** Spring has two days to pick between, autumn one. */
+const COURSES = ["mammatraning-var-2027", "tjejtraning-var-2027"].map((slug) => {
+  const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
+  if (!course) {
+    throw new Error(`expected the placeholder course ${slug}`);
+  }
+  return course;
+});
+const [SPRING, AUTUMN] = COURSES;
 
 type BookingPageGate = AsyncDisposable & {
   /** Lets the booking page's loader finish. */
@@ -30,8 +41,13 @@ async function renderBookLinks(): Promise<BookingPageGate> {
   const homeRoute = createRoute({
     component: () => (
       <>
-        {["spring", "autumn"].map((slug) => (
-          <BookLink ariaLabel={slug} className={`group ${BUTTON}`} course={{ slug }} key={slug}>
+        {COURSES.map((course) => (
+          <BookLink
+            ariaLabel={course.slug}
+            className={`group ${BUTTON}`}
+            course={course}
+            key={course.slug}
+          >
             <PendingArrow />
           </BookLink>
         ))}
@@ -53,7 +69,7 @@ async function renderBookLinks(): Promise<BookingPageGate> {
   });
   await router.load();
   render(<RouterProvider router={router} />);
-  await screen.findByRole("link", { name: "spring" });
+  await screen.findByRole("link", { name: SPRING?.slug });
   return {
     open: () => gate.resolve(),
     async [Symbol.asyncDispose]() {
@@ -65,16 +81,21 @@ async function renderBookLinks(): Promise<BookingPageGate> {
 }
 
 describe("BookLink", () => {
-  it("links to the course's booking page", async () => {
+  it("links to the course's booking page, landing on the days when there are days to pick", async () => {
     await using _view = await renderBookLinks();
 
-    expect(screen.getByRole("link", { name: "spring" }).getAttribute("href")).toBe("/book/spring");
+    expect(screen.getByRole("link", { name: SPRING?.slug }).getAttribute("href")).toBe(
+      `/book/${SPRING?.slug}#days`,
+    );
+    expect(screen.getByRole("link", { name: AUTUMN?.slug }).getAttribute("href")).toBe(
+      `/book/${AUTUMN?.slug}`,
+    );
   });
 
   it("shows only the clicked link as pending while the booking page loads", async () => {
     await using view = await renderBookLinks();
-    const spring = screen.getByRole("link", { name: "spring" });
-    const autumn = screen.getByRole("link", { name: "autumn" });
+    const spring = screen.getByRole("link", { name: SPRING?.slug });
+    const autumn = screen.getByRole("link", { name: AUTUMN?.slug });
     expect(spring.hasAttribute("data-pending")).toBe(false);
 
     fireEvent.click(spring);

@@ -174,6 +174,15 @@ describe("how we train", () => {
     ).toBeNull();
   });
 
+  it("a course's Boka lands on its days when there are days to pick, and at the top when there is one", async () => {
+    const tjej = placeholder("tjejtraning-var-2027");
+    using _view = await renderHome([SPRING, tjej]);
+
+    expect(hrefs('a[href^="/book/"]')).toEqual(
+      expect.arrayContaining([`/book/${SPRING.slug}#days`, `/book/${tjej.slug}`]),
+    );
+  });
+
   it("links no class anywhere when there is nothing to book", async () => {
     using _view = await renderHome([]);
 
@@ -238,12 +247,12 @@ describe("home page with courses", () => {
     using _view = await renderHome([SPRING]);
 
     // The card's "Boka" and the first screen's row: both to the same form.
-    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(new Set([`/book/${SPRING.slug}`]));
+    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(new Set([`/book/${SPRING.slug}#days`]));
     expect(document.querySelectorAll('#courses a[href^="/book/"]')).toHaveLength(1);
     const bookLink = within(card(SPRING)).getByRole("link", {
       name: m.course_book_label({ course: SPRING.title.sv }),
     });
-    expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}`);
+    expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}#days`);
   });
 
   it("puts each course's days in a calendar from a popover on its card, open or full", async () => {
@@ -266,7 +275,7 @@ describe("home page with courses", () => {
 
     const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
     const rows = within(quick).getAllByRole("link");
-    expect(rows.map((link) => link.getAttribute("href"))).toEqual([`/book/${SPRING.slug}`]);
+    expect(rows.map((link) => link.getAttribute("href"))).toEqual([`/book/${SPRING.slug}#days`]);
     expect(rows[0]?.textContent).toContain(m.course_book());
   });
 
@@ -305,7 +314,7 @@ describe("home page with courses", () => {
         })
         .getAttribute("href"),
     ).toMatch(/^mailto:/);
-    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(new Set([`/book/${SPRING.slug}`]));
+    expect(new Set(hrefs('a[href^="/book/"]'))).toEqual(new Set([`/book/${SPRING.slug}#days`]));
   });
 
   it("treats an open course whose every day is full as full", async () => {
