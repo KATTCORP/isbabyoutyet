@@ -26,13 +26,11 @@ export type ReadPublicCourse = (
 const MOVED_STATUS = 308;
 
 /**
- * Not kept by browsers: a slug can be renamed back, and a cached redirect
- * from it would then loop.
+ * Cached as `cdn-cache.ts` says: on the CDN until the course changes, never
+ * by browsers (a slug can be renamed back, and a redirect a browser kept
+ * from it would then loop).
  */
-const MOVED_HEADERS = {
-  "Cache-Control": "no-store",
-  ...noIndexHeaders(),
-} as const satisfies Record<string, string>;
+const MOVED_HEADERS = noIndexHeaders();
 
 /** A request that named its course by `ref`, and its address with another slug. */
 type CourseAddressRequest = {

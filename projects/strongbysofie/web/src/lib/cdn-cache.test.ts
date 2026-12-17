@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { withCdnCache } from "@/lib/cdn-cache";
+import { finishCaching, sharedCacheFor } from "@/lib/cdn-cache";
 import type { CdnCacheOptions } from "@/lib/cdn-cache";
 
 function html(init: ResponseInit = {}) {
   return new Response("<!doctype html>", {
-    headers: { "content-type": "text/html; charset=utf-8" },
+    headers: { "content-type": "text/html; charset=utf-8", vary: "Cookie" },
     ...init,
   });
 }
 
-function request(headers: Record<string, string>, method = "GET") {
-  return new Request("https://sofie.test/", { headers, method });
+function request(path: string, init: RequestInit = {}) {
+  return new Request(`https://sofie.test${path}`, init);
 }
 
 type CacheHeaders = {
   cacheControl: string | null;
   cdnCacheControl: string | null;
+  tags: string | null;
   vary: string | null;
 };
 
@@ -24,153 +25,238 @@ function cacheHeaders(response: Response): CacheHeaders {
   return {
     cacheControl: response.headers.get("cache-control"),
     cdnCacheControl: response.headers.get("vercel-cdn-cache-control"),
+    tags: response.headers.get("vercel-cache-tag"),
     vary: response.headers.get("vary"),
   };
 }
 
-const notCached: CacheHeaders = { cacheControl: null, cdnCacheControl: null, vary: null };
+const COURSE_PAGE = "public, s-maxage=300, stale-while-revalidate=86400";
 
-describe("withCdnCache", () => {
-  it("caches a cookieless page per Accept-Language", async () => {
-    const response = withCdnCache(html(), {
+const privateHeaders = {
+  cacheControl: "private, no-store",
+  cdnCacheControl: null,
+  tags: null,
+  vary: "Cookie",
+} as const satisfies CacheHeaders;
+
+const sv = { "accept-language": "sv" } as const satisfies Record<string, string>;
+const anonymousSv = { keyedLocale: null, locale: "sv" } as const satisfies Omit<
+  CdnCacheOptions,
+  "request"
+>;
+
+describe("sharedCacheFor", () => {
+  it("shares the course pages per language, robots and sitemap with everyone, nothing else", () => {
+    for (const path of [
+      "/",
+      "/book/mammatraning-var-2027",
+      "/calendar/mammatraning-var-2027.ics",
+      "/calendar/mammatraning-var-2027/google/tue",
+    ]) {
+      expect(sharedCacheFor(path)).toMatchObject({ sameFor: "language", tags: ["courses"] });
+    }
+    for (const path of ["/robots.txt", "/sitemap.xml"]) {
+      expect(sharedCacheFor(path)).toMatchObject({ sameFor: "everyone", tags: [] });
+    }
+    for (const path of [
+      "/admin",
+      "/admin/courses",
+      "/auth/login",
+      "/booking/abc123",
+      "/api/mcp",
+      "/api/cache/purge",
+      "/_serverFn/abc",
+      "/book",
+      "/book/a/b",
+      "/calendar/x",
+    ]) {
+      expect(sharedCacheFor(path)).toBeNull();
+    }
+  });
+});
+
+describe("finishCaching", () => {
+  it("shares a cookieless course page per Accept-Language, tagged, without varying on Cookie", async () => {
+    const response = finishCaching(html(), {
       keyedLocale: null,
       locale: "en",
-      request: request({ "accept-language": "en-US,en;q=0.9" }),
+      request: request("/", { headers: { "accept-language": "en-US,en;q=0.9" } }),
     });
 
     expect(cacheHeaders(response)).toEqual({
       cacheControl: "public, max-age=0, must-revalidate",
-      cdnCacheControl: "max-age=60, stale-while-revalidate=31536000",
+      cdnCacheControl: COURSE_PAGE,
+      tags: "courses",
       vary: "Accept-Language",
     });
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("<!doctype html>");
   });
 
-  it("caches the base locale for a missing or unsupported Accept-Language", () => {
-    const missing = withCdnCache(html(), { keyedLocale: null, locale: "sv", request: request({}) });
-    const unsupported = withCdnCache(html(), {
-      keyedLocale: null,
-      locale: "sv",
-      request: request({ "accept-language": "fr" }),
+  it("shares the base locale for a missing or unsupported Accept-Language", () => {
+    const missing = finishCaching(html(), { ...anonymousSv, request: request("/book/x") });
+    const unsupported = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/book/x", { headers: { "accept-language": "fr" } }),
     });
 
-    expect(cacheHeaders(missing).vary).toBe("Accept-Language");
-    expect(cacheHeaders(unsupported).vary).toBe("Accept-Language");
+    expect(cacheHeaders(missing).cdnCacheControl).toBe(COURSE_PAGE);
+    expect(cacheHeaders(unsupported).cdnCacheControl).toBe(COURSE_PAGE);
   });
 
-  it("does not cache a page a cookie rendered in another locale than Accept-Language", () => {
-    const response = withCdnCache(html(), {
-      keyedLocale: null,
-      locale: "sv",
-      request: request({ "accept-language": "en", cookie: "PARAGLIDE_LOCALE=sv" }),
+  it("keeps private a page a cookie rendered in another locale than Accept-Language", () => {
+    const response = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/", {
+        headers: { "accept-language": "en", cookie: "PARAGLIDE_LOCALE=sv" },
+      }),
     });
 
-    expect(cacheHeaders(response)).toEqual(notCached);
+    expect(cacheHeaders(response)).toEqual(privateHeaders);
   });
 
-  it("caches a page keyed by its locale cookie without varying on Accept-Language", () => {
-    const response = withCdnCache(html(), {
+  it("shares a page keyed by its locale cookie without varying on Accept-Language", () => {
+    const response = finishCaching(html(), {
       keyedLocale: "sv",
       locale: "sv",
-      request: request({ "accept-language": "en", cookie: "PARAGLIDE_LOCALE=sv" }),
+      request: request("/book/x", {
+        headers: { "accept-language": "en", cookie: "PARAGLIDE_LOCALE=sv" },
+      }),
     });
 
     expect(cacheHeaders(response)).toEqual({
       cacheControl: "public, max-age=0, must-revalidate",
-      cdnCacheControl: "max-age=60, stale-while-revalidate=31536000",
+      cdnCacheControl: COURSE_PAGE,
+      tags: "courses",
       vary: null,
     });
   });
 
-  it("does not cache under a locale key the page was not rendered in", () => {
-    const forged = withCdnCache(html(), {
+  it("keeps private a render under a locale key it wasn't rendered in", () => {
+    const forged = finishCaching(html(), {
       keyedLocale: "en",
       locale: "sv",
-      request: request({ "accept-language": "sv" }),
+      request: request("/", { headers: sv }),
     });
-    const unknownCookie = withCdnCache(html(), {
+    const unknownCookie = finishCaching(html(), {
       keyedLocale: "_",
       locale: "sv",
-      request: request({ cookie: "PARAGLIDE_LOCALE=xx" }),
+      request: request("/", { headers: { cookie: "PARAGLIDE_LOCALE=xx" } }),
     });
 
-    expect(cacheHeaders(forged)).toEqual(notCached);
-    expect(cacheHeaders(unknownCookie)).toEqual(notCached);
+    expect(cacheHeaders(forged)).toEqual(privateHeaders);
+    expect(cacheHeaders(unknownCookie)).toEqual(privateHeaders);
   });
 
-  it("keeps an existing Vary entry", () => {
-    const response = withCdnCache(
-      html({ headers: { "content-type": "text/html", vary: "Accept-Encoding" } }),
-      { keyedLocale: null, locale: "sv", request: request({ "accept-language": "sv" }) },
+  it("keeps the other Vary entries", () => {
+    const response = finishCaching(
+      html({ headers: { "content-type": "text/html", vary: "Accept-Encoding, Cookie" } }),
+      { ...anonymousSv, request: request("/", { headers: sv }) },
     );
 
     expect(cacheHeaders(response).vary).toBe("Accept-Encoding, Accept-Language");
   });
 
-  it("only caches successful HTML responses to GET and HEAD", () => {
-    const sv = { "accept-language": "sv" } satisfies HeadersInit;
-    const options = { keyedLocale: null, locale: "sv" } satisfies Omit<CdnCacheOptions, "request">;
-
-    expect(
-      cacheHeaders(withCdnCache(html(), { ...options, request: request(sv, "HEAD") })).vary,
-    ).toBe("Accept-Language");
-    expect(
-      cacheHeaders(withCdnCache(html(), { ...options, request: request(sv, "POST") })),
-    ).toEqual(notCached);
-    expect(
-      cacheHeaders(withCdnCache(html({ status: 404 }), { ...options, request: request(sv) })),
-    ).toEqual(notCached);
-    expect(
-      cacheHeaders(
-        withCdnCache(new Response(null, { headers: { location: "/" }, status: 307 }), {
-          ...options,
-          request: request(sv),
-        }),
-      ),
-    ).toEqual(notCached);
-    expect(
-      cacheHeaders(
-        withCdnCache(Response.json({}), {
-          ...options,
-          request: request(sv),
-        }),
-      ),
-    ).toEqual(notCached);
-  });
-
-  it("never caches a signed-in render or a page that asks to stay private", () => {
-    const sv = { "accept-language": "sv" } satisfies HeadersInit;
-    const options = { keyedLocale: null, locale: "sv" } satisfies Omit<CdnCacheOptions, "request">;
-
-    expect(
-      cacheHeaders(
-        withCdnCache(html(), {
-          ...options,
-          request: request({ ...sv, cookie: "better-auth.session_token=abc" }),
-        }),
-      ),
-    ).toEqual(notCached);
-    const privatePage = withCdnCache(
-      html({ headers: { "cache-control": "private, no-store", "content-type": "text/html" } }),
-      { ...options, request: request(sv) },
-    );
-    expect(cacheHeaders(privatePage)).toEqual({
-      cacheControl: "private, no-store",
-      cdnCacheControl: null,
-      vary: null,
+  it("shares a course's redirect on the CDN, never in a browser", () => {
+    const moved = new Response(null, {
+      headers: { location: "/book/mammatraning-var-2027" },
+      status: 308,
     });
+    const response = finishCaching(moved, {
+      ...anonymousSv,
+      request: request("/book/mammatraning-2027", { headers: sv }),
+    });
+
+    expect(cacheHeaders(response)).toEqual({
+      cacheControl: "no-store",
+      cdnCacheControl: COURSE_PAGE,
+      tags: "courses",
+      vary: "Accept-Language",
+    });
+    expect(response.headers.get("location")).toBe("/book/mammatraning-var-2027");
   });
 
-  it("only shares the home page: other pages aren't keyed by the locale cookie", () => {
-    const booking = withCdnCache(html(), {
+  it("only shares successful reads", () => {
+    const options: CdnCacheOptions = { ...anonymousSv, request: request("/", { headers: sv }) };
+
+    expect(
+      cacheHeaders(
+        finishCaching(html(), {
+          ...anonymousSv,
+          request: request("/", { headers: sv, method: "HEAD" }),
+        }),
+      ).cdnCacheControl,
+    ).toBe(COURSE_PAGE);
+    expect(
+      cacheHeaders(
+        finishCaching(html(), {
+          ...anonymousSv,
+          request: request("/", { headers: sv, method: "POST" }),
+        }),
+      ),
+    ).toEqual(privateHeaders);
+    expect(cacheHeaders(finishCaching(html({ status: 404 }), options))).toEqual(privateHeaders);
+    expect(cacheHeaders(finishCaching(html({ status: 500 }), options))).toEqual(privateHeaders);
+    expect(
+      cacheHeaders(
+        finishCaching(
+          html({ headers: { "content-type": "text/html", "set-cookie": "a=b", vary: "Cookie" } }),
+          options,
+        ),
+      ),
+    ).toEqual(privateHeaders);
+  });
+
+  it("never shares a signed-in render or a page that asks to stay private", () => {
+    const signedIn = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/", {
+        headers: { ...sv, cookie: "__Secure-better-auth.session_token=abc" },
+      }),
+    });
+    const privatePage = finishCaching(
+      html({ headers: { "cache-control": "private, no-store", vary: "Cookie" } }),
+      { ...anonymousSv, request: request("/", { headers: sv }) },
+    );
+
+    expect(cacheHeaders(signedIn)).toEqual(privateHeaders);
+    expect(cacheHeaders(privatePage)).toEqual(privateHeaders);
+  });
+
+  it("makes every other path private, whatever its route set", () => {
+    for (const path of ["/admin", "/booking/abc123", "/api/mcp", "/auth/login"]) {
+      const response = finishCaching(
+        html({
+          headers: {
+            "cache-control": "public, max-age=600",
+            vary: "Cookie",
+            "vercel-cache-tag": "courses",
+            "vercel-cdn-cache-control": "max-age=60",
+          },
+        }),
+        { ...anonymousSv, request: request(path, { headers: sv }) },
+      );
+      expect(cacheHeaders(response)).toEqual(privateHeaders);
+    }
+  });
+
+  it("shares robots.txt and the sitemap with everyone until the next deploy", () => {
+    const text = new Response("User-agent: *", {
+      headers: { "content-type": "text/plain", vary: "Cookie" },
+    });
+    const response = finishCaching(text, {
       keyedLocale: null,
-      locale: "sv",
-      request: new Request("https://sofie.test/book/tjejtraning-var-2027", {
-        headers: { "accept-language": "sv" },
+      locale: "en",
+      request: request("/robots.txt", {
+        headers: { "accept-language": "sv", cookie: "PARAGLIDE_LOCALE=en" },
       }),
     });
 
-    expect(cacheHeaders(booking)).toStrictEqual(notCached);
+    expect(cacheHeaders(response)).toEqual({
+      cacheControl: "public, max-age=0, must-revalidate",
+      cdnCacheControl: "public, s-maxage=86400, stale-while-revalidate=31536000",
+      tags: null,
+      vary: null,
+    });
   });
 });

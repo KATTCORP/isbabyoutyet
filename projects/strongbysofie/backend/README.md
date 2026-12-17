@@ -25,6 +25,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                       | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                             | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
+| [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                       | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
 | [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                             | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
 | [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                           | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
 | [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                     | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
@@ -168,6 +169,35 @@ them, much like a baby's public id in
   published course moves only when its title or start year next changes,
   and a draft's slug is made again on its next save. No backfill: the
   history starts empty.
+
+## CDN purge
+
+The web app's CDN keeps the course pages for anonymous visitors
+([web: Caching](../web/README.md#caching)), tagged `courses`. Every write
+to a course that is or was public (`insertCourse`, `patchCourse`,
+`removeCourse`: the admin form, the MCP tools and the seeds; not a draft's)
+calls `requestCdnPurge` in its own transaction, and
+[`cdnPurge.ts`](convex/cdnPurge.ts) has the web app drop the tag
+(`POST <SITE_URL>/api/cache/purge`, [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)):
+
+- **Coalesced:** a write only marks the tag (`cdnPurgeTags`); one flush, at
+  most two seconds later, sends every mark in one call, so an agent's batch
+  of courses purges once.
+- **Durable and twice:** the flush is a scheduled mutation that sends, then
+  runs again a minute later while a mark is left. A mark goes once the
+  web app has purged its tag twice at its latest version, so a page
+  rendered from the old data that reached the CDN after the first purge
+  is dropped by the second. A write in between starts the count over.
+- **Failures** throw in `cdnPurge.send`, so Convex reports them
+  (Sentry), and are tried again every minute; a mark nobody could purge
+  for an hour is given up (`cdn_purge.given_up`), by when the CDN has
+  refreshed the pages itself.
+- **Nothing to configure:** the request is signed with a token derived
+  from `BETTER_AUTH_SECRET`, which the web function and Convex both have.
+  Where `SITE_URL` is `localhost` nothing is marked.
+
+Bookings change the places left without a purge; the pages read those
+live.
 
 ## MCP server for AI agents
 

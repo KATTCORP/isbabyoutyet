@@ -120,9 +120,11 @@ export type GoogleCalendarRequest = {
   readonly siteUrl: string;
 };
 
-/** Never kept: the redirect follows the course as it is now. Never indexed. */
+/**
+ * Never indexed. Cached as `cdn-cache.ts` says: on the CDN until the course
+ * changes (the redirect follows the course as it is now), never by browsers.
+ */
 const REDIRECT_HEADERS = {
-  "Cache-Control": "no-store",
   "X-Robots-Tag": "noindex, nofollow",
 } as const satisfies Record<string, string>;
 
