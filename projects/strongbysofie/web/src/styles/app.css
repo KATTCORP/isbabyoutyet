@@ -162,34 +162,12 @@ body {
   scroll-margin: calc(var(--header-height) + 4.5rem) 0 9rem;
 }
 
-/* Arrived from a "Boka" to pick a day (`#days`): the day picker glows blush for a moment. */
-[data-booking-form] fieldset:target {
-  animation: days-arrive 1.8s ease-out;
-}
-
-@keyframes days-arrive {
-  from {
-    outline: 0.5rem solid var(--color-blush);
-    outline-offset: 0.75rem;
-  }
-
-  to {
-    outline: 0.5rem solid transparent;
-    outline-offset: 0.75rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-booking-form] fieldset:target {
-    animation: none;
-  }
-}
-
 /*
   The booking form's tick-box cards (the days, the two consents): the whole
   card is the label. Hovered (pointer devices only), it gets a small ink
-  edge (no lift, so a pointer on its rim can't make it flicker); ticked, it is inked in with the full offset edge; pressed, it
-  sinks flat into the page. A full day stays flat and quiet.
+  edge (no lift, so a pointer on its rim can't make it flicker); ticked,
+  it is inked in with the full offset edge; pressed, it sinks flat into
+  the page. A full day stays flat and quiet.
 */
 [data-choice] {
   transition:

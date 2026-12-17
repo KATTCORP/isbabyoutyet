@@ -1,16 +1,9 @@
 import { load, swr } from "@raf-query/react";
-import {
-  createFileRoute,
-  notFound,
-  redirect,
-  useLocation,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { useAction } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
-import { DAYS_HASH } from "@/lib/booking-days";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
@@ -52,8 +45,6 @@ function BookingPage() {
   const course = usePublicCourse(Route.useLoaderData().course);
   // An action: it answers once the confirmation email is accepted.
   const startBooking = useAction(api.bookings.start);
-  // Never on the server (a hash isn't sent), and it changes no markup.
-  const hash = useLocation({ select: (location) => location.hash });
 
   // Gone since the page loaded (an admin deleted or unpublished it).
   if (!course) {
@@ -62,7 +53,6 @@ function BookingPage() {
   return (
     <BookingPageView
       course={course}
-      focusDays={hash === DAYS_HASH}
       locale={locale}
       onBook={async (args) => {
         const booked = await startBooking(args);

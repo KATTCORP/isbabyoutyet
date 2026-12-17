@@ -170,19 +170,12 @@ over says so, with how to reach Sofie, instead of the form. The page is
   being sent: `bookings.start` is an action (`useAction`) that answers
   only once Resend has accepted the confirmation, which takes a few
   seconds.
-- **Landing on the days.** Every "Boka" for a course
-  ([`BookLink`](src/components/book-link.tsx): the first screen's rows and
-  the course cards) links to `/book/<slug>#days` when there are days to
-  choose between (`bookingHash` in
-  [`booking-days.ts`](src/lib/booking-days.ts)). The
-  route reads the hash (never on the server, and it changes no markup) and
-  the form brings the days into view below the header and focuses the
-  first day that can be picked; the section glows blush for a moment
-  (`:target`). A course with one day has it picked already, so its link
-  carries no hash and the page starts at the top. The day cards and the
-  two consent boxes are whole `<label>`s: every part of the card ticks the
-  box, and on a pointer device a hovered card gets a small ink edge
-  (`[data-choice]` in `styles/app.css`).
+- **Whole-card choices.** The day cards and the two consent boxes are
+  whole `<label>`s: every part of the card ticks the box, and on a pointer
+  device a hovered card gets a small ink edge (`[data-choice]` in
+  `styles/app.css`). `/book/<slug>` opens at the top like any page; a day
+  not picked is a problem like any other, shown on the days when the
+  button is pressed (the first problem gets the focus).
 - **Good to know.** Above a mammaträning form, a short list from her form's
   description: be there at 9.45 for a round's first session, prams fit in
   the venue, the babies' age, and when to start after giving birth
