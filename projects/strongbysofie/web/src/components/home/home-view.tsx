@@ -44,9 +44,9 @@ type HomeViewProps = {
 
 /**
  * The home page. With a course that is open or full it
- * shows the courses: the open ones listed in the first screen, each a jump
- * to its card further down, and on each card the one "Boka", which leads to
- * the booking form. With none (finished courses don't count) it is the page
+ * shows the courses: the open ones listed in the first screen, each going
+ * straight to its booking form, and every open or full course's card
+ * further down, each with its "Boka" to the same form. With none (finished courses don't count) it is the page
  * that says what the training is and that you book by emailing Sofie or
  * writing to her on Instagram.
  *
@@ -68,7 +68,7 @@ function HomeWithCourses(props: HomeViewProps) {
     <div className={cn(SITE_PAGE, "min-h-dvh overflow-x-clip")}>
       <HomeHeader hasCourses />
       <main>
-        <Hero go="show" listed={quickBook(bookable)} locale={props.locale} />
+        <Hero listed={quickBook(bookable)} locale={props.locale} />
         <Ways classLink={{ cta: m.home_way_cta_book(), href: COURSES_HREF }} />
         <Values />
         <CourseList book="form" courses={props.courses} locale={props.locale} />
