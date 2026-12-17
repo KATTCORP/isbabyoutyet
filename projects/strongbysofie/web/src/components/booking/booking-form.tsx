@@ -33,6 +33,7 @@ import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui
 import { TestDataButton } from "@/components/test-data-button";
 import { bookingFieldErrors, bookingRejection } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
+import { DAYS_HASH } from "@/lib/booking-days";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { StartBookingArgs } from "@/lib/bookings";
 import { localized, priceLabel, sessionDayLabel, sessionDayName } from "@/lib/course-format";
@@ -208,11 +209,13 @@ const DESCRIPTION = "text-[0.9375rem] leading-[1.4]";
 const MESSAGE = "text-[0.9375rem] leading-[1.4] font-medium";
 
 /**
- * A tick box with its words: the whole row is the target. Ticked, it is
- * inked in with the site's offset ink edge; pressed, it sinks into the page.
+ * A tick box with its words, drawn as a card: the whole card is the
+ * `<label>`, so every part of it (padding, every line of text) ticks the
+ * box. How it looks hovered, ticked, pressed and disabled is in
+ * `styles/app.css` (`[data-choice]`), with the offset ink edge.
  */
 const CHOICE =
-  "flex min-h-12 cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] transition-[translate,box-shadow,background-color,border-color] duration-100 select-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none has-checked:border-ink has-checked:bg-cream has-checked:shadow-[0.25rem_0.25rem_0_var(--color-ink)] has-checked:active:shadow-none has-disabled:cursor-not-allowed has-disabled:bg-transparent has-disabled:text-ink-soft has-disabled:active:translate-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink motion-reduce:transition-none [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:accent-ink";
+  "flex min-h-12 w-full cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:cursor-pointer [&_input]:accent-ink";
 
 /** A session day: the main choice of the form, so a bigger card with a bigger box. */
 const DAY_CHOICE = cn(
@@ -285,9 +288,15 @@ function StepBadge(props: { step: Step }) {
   );
 }
 
-function Section(props: { children: ReactNode; legend: string; step: Step }) {
+function Section(props: {
+  children: ReactNode;
+  /** A place to land, for the days (`DAYS_HASH`). */
+  id: string | null;
+  legend: string;
+  step: Step;
+}) {
   return (
-    <fieldset className={SECTION_RULE}>
+    <fieldset className={SECTION_RULE} id={props.id ?? undefined}>
       <legend className="w-full">
         <span className="flex items-center gap-3">
           <StepBadge step={props.step} />
@@ -345,7 +354,24 @@ function SessionAside(props: { session: PublicCourseSession; target: BookingTarg
   );
 }
 
-function SessionChoices(props: { control: BookingFormControl; target: BookingTarget }) {
+/**
+ * For a visitor who came to pick a day (`DAYS_HASH`), once, when the day
+ * cards mount: brings the days' section into view (below the sticky
+ * header, by its `scroll-margin-top`) and focuses the first day that can
+ * be picked. The router doesn't scroll to the hash after a navigation from
+ * a scrolled page, so this does.
+ */
+function focusFirstDay(cards: HTMLDivElement | null) {
+  cards?.closest("fieldset")?.scrollIntoView({ block: "start" });
+  cards?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus({ preventScroll: true });
+}
+
+function SessionChoices(props: {
+  control: BookingFormControl;
+  /** Arrived to pick a day: focus the first one. */
+  focus: boolean;
+  target: BookingTarget;
+}) {
   const course = props.target.course;
   const [only] = course.sessions;
   // One day is nothing to choose between: it is what the booking is for.
@@ -354,7 +380,7 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
       <div
         className={cn(
           DAY_CHOICE,
-          "cursor-default border-ink bg-cream shadow-[0.25rem_0.25rem_0_var(--color-ink)] active:translate-none active:shadow-[0.25rem_0.25rem_0_var(--color-ink)]",
+          "cursor-default border-ink bg-cream shadow-[0.25rem_0.25rem_0_var(--color-ink)]",
         )}
         data-fixed-day=""
       >
@@ -374,11 +400,11 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
       render={(field) => (
         <FormItem>
           <p className="text-base text-muted-foreground">{m.book_days_hint()}</p>
-          <div className="grid gap-2.5">
+          <div className="grid gap-2.5" ref={props.focus ? focusFirstDay : undefined}>
             {course.sessions.map((session) => {
               const full = isSessionFull(session);
               return (
-                <label className={DAY_CHOICE} key={session.id}>
+                <label className={DAY_CHOICE} data-choice="" key={session.id}>
                   <input
                     checked={field.field.value.includes(session.id) && !full}
                     disabled={full}
@@ -506,7 +532,7 @@ function CheckboxField(props: {
           <FormDescription className="text-base leading-[1.4] text-foreground">
             {props.statement}
           </FormDescription>
-          <label className={CHOICE}>
+          <label className={CHOICE} data-choice="">
             <FormControl>
               <input
                 checked={field.field.value}
@@ -552,8 +578,10 @@ function BookingSubmit() {
     <SubmitButton
       className={cn(
         BUTTON,
-        "min-h-14 shrink-0 rounded-none px-4 tracking-[0.1em] active:translate-y-px sm:px-6 sm:tracking-[0.16em]",
+        // While sending: the shared pending look (dark, busy cursor), not the faded disabled one.
+        "min-h-14 shrink-0 rounded-none px-4 tracking-[0.1em] data-pending:disabled:opacity-100 sm:px-6 sm:tracking-[0.16em]",
       )}
+      data-pending={formState.isSubmitting ? "" : undefined}
       size="lg"
     >
       {formState.isSubmitting ? m.book_sending() : m.book_submit()}
@@ -642,6 +670,11 @@ const TEXT = {
  */
 export function BookingFormView(props: {
   course: PublicCourse;
+  /**
+   * Arrived from a "Boka" with days to pick (`#days`): the first day gets
+   * the focus. Only read when the day cards mount.
+   */
+  focusDays: boolean;
   locale: Locale;
   /** Makes the booking and moves on to its page; rejects with what `bookings.start` threw. */
   onBook: (args: StartBookingArgs) => Promise<void>;
@@ -715,15 +748,16 @@ export function BookingFormView(props: {
           />
         ) : null}
         <Section
+          id={DAYS_HASH}
           legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
           step={{ control, index: 0, target }}
         >
-          <SessionChoices control={control} target={target} />
+          <SessionChoices control={control} focus={props.focusDays} target={target} />
           <BookingTotal control={control} target={target} />
           {isMamma ? null : <p className={ASIDE}>{m.book_no_babies()}</p>}
         </Section>
 
-        <Section legend={m.book_about_you()} step={{ control, index: 1, target }}>
+        <Section id={null} legend={m.book_about_you()} step={{ control, index: 1, target }}>
           <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
             <TextField
               control={control}
@@ -792,7 +826,7 @@ export function BookingFormView(props: {
           />
         </Section>
 
-        <Section legend={m.book_training_legend()} step={{ control, index: 2, target }}>
+        <Section id={null} legend={m.book_training_legend()} step={{ control, index: 2, target }}>
           <TextField
             control={control}
             hint={m.book_instagram_hint()}
@@ -838,7 +872,7 @@ export function BookingFormView(props: {
           ) : null}
         </Section>
 
-        <Section legend={m.book_terms_legend()} step={{ control, index: 3, target }}>
+        <Section id={null} legend={m.book_terms_legend()} step={{ control, index: 3, target }}>
           <CheckboxField
             control={control}
             label={m.book_ready_label()}

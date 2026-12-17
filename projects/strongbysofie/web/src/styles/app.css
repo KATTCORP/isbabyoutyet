@@ -159,7 +159,90 @@ body {
   steps aside so it never rides on the keyboard over the field.
 */
 [data-booking-form] :is(input, textarea) {
-  scroll-margin: 7rem 0 9rem;
+  scroll-margin: calc(var(--header-height) + 4.5rem) 0 9rem;
+}
+
+/* Arrived from a "Boka" to pick a day (`#days`): the day picker glows blush for a moment. */
+[data-booking-form] fieldset:target {
+  animation: days-arrive 1.8s ease-out;
+}
+
+@keyframes days-arrive {
+  from {
+    outline: 0.5rem solid var(--color-blush);
+    outline-offset: 0.75rem;
+  }
+
+  to {
+    outline: 0.5rem solid transparent;
+    outline-offset: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-booking-form] fieldset:target {
+    animation: none;
+  }
+}
+
+/*
+  The booking form's tick-box cards (the days, the two consents): the whole
+  card is the label. Hovered (pointer devices only), it gets a small ink
+  edge (no lift, so a pointer on its rim can't make it flicker); ticked, it is inked in with the full offset edge; pressed, it
+  sinks flat into the page. A full day stays flat and quiet.
+*/
+[data-choice] {
+  transition:
+    translate 100ms ease,
+    box-shadow 100ms ease,
+    background-color 100ms ease,
+    border-color 100ms ease;
+}
+
+[data-choice]:has(:checked) {
+  border-color: var(--color-ink);
+  background-color: var(--color-cream);
+  box-shadow: 0.25rem 0.25rem 0 var(--color-ink);
+}
+
+@media (hover: hover) {
+  [data-choice]:hover {
+    border-color: var(--color-ink);
+    background-color: color-mix(in srgb, var(--color-cream) 55%, white);
+    box-shadow: 0.1875rem 0.1875rem 0 var(--color-ink);
+  }
+
+  [data-choice]:has(:checked):hover {
+    background-color: var(--color-cream);
+    box-shadow: 0.3125rem 0.3125rem 0 var(--color-ink);
+  }
+}
+
+[data-choice]:active,
+[data-choice]:has(:checked):active {
+  box-shadow: none;
+  translate: 2px 2px;
+}
+
+[data-choice]:has(:disabled),
+[data-choice]:has(:disabled):hover,
+[data-choice]:has(:disabled):active {
+  cursor: not-allowed;
+  border-color: var(--border);
+  background-color: transparent;
+  color: var(--color-ink-soft);
+  box-shadow: none;
+  translate: none;
+}
+
+[data-choice]:has(:disabled) input {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-choice] {
+    transition: none;
+  }
 }
 
 @media (pointer: coarse) {
