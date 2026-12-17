@@ -62,6 +62,13 @@ pnpm clean                            # wipe caches and reinstall
   In **Screenshots / video**, attach screenshots for visible UI changes and a
   short video for interactions. Otherwise write `None — <reason>`. Do not open
   a browser just to fill this section.
+  Write each PR body to a file only you use: a fresh `mktemp` file, or a
+  path named after the branch inside your own temp dir. Never a shared fixed
+  name like `pr.md` or `body.md` in a shared scratch directory: agents
+  working in parallel overwrite each other's file. After `gh pr create` or
+  `gh pr edit --body-file`, read the body back with
+  `gh pr view <n> --json title,body` and check it describes that PR's own
+  change before moving on.
 - **Effect:** before writing Effect code, read
   [`.repos/effect/LLMS.md`](.repos/effect/LLMS.md), then treat `.repos/effect/`
   (implementation, tests, and docs) as the source of truth for idiomatic
@@ -80,7 +87,7 @@ Source for this project's key dependencies is vendored under `.repos/`, pinned t
 
 ### Vendored packages
 
-- `effect@4.0.1` → `.repos/effect`
-- `@tanstack/react-start@1.168.60`, `@tanstack/react-router` → `.repos/router`
+- `effect@4.2.1` → `.repos/effect`
+- `@tanstack/react-start@1.170.1`, `@tanstack/react-router` → `.repos/router`
 
 <!-- vendor-src:end -->

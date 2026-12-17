@@ -1,7 +1,7 @@
 import { load, swr } from "@raf-query/react";
 import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
 import { publicCourseQuery, usePublicCourse } from "@/lib/bookings";
@@ -43,7 +43,8 @@ function BookingPage() {
   const router = useRouter();
   // Live in the browser: the places left count down while the form is open.
   const course = usePublicCourse(Route.useLoaderData().course);
-  const startBooking = useMutation(api.bookings.start);
+  // An action: it answers once the confirmation email is accepted.
+  const startBooking = useAction(api.bookings.start);
 
   // Gone since the page loaded (an admin deleted or unpublished it).
   if (!course) {

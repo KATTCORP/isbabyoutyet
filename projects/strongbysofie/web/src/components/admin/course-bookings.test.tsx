@@ -328,3 +328,55 @@ test("a course nobody has booked says so, and leads to its booking page", async 
     screen.getByRole("link", { name: m.admin_bookings_open_form() }).getAttribute("href"),
   ).toBe("/book/mammatraning-var-2027");
 });
+
+test("each email of a booking shows where it stands, and one that bounced stands out with Resend's reason", async () => {
+  const at = Date.parse("2027-01-12T09:30:04.000Z");
+  const reason = "Permanent/General: The email account that you tried to reach does not exist.";
+  using _view = await renderBookings({
+    bookings: [
+      adminBooking({
+        emails: [
+          {
+            kind: "confirmation",
+            problem: reason,
+            status: "bounced",
+            statusAt: at,
+            to: "anna@example.com",
+          },
+          {
+            kind: "notification",
+            problem: null,
+            status: "delivered",
+            statusAt: at,
+            to: "sofie@example.com",
+          },
+        ],
+      }),
+      { ...BEA_PAID, emails: [] },
+    ],
+    onCancel: vi.fn<Cancel>(),
+    onMarkPaid: paying(),
+  });
+
+  const bounced = document.querySelector<HTMLElement>('[data-email="confirmation"]');
+  expect(bounced?.getAttribute("data-email-status")).toBe("bounced");
+  expect(bounced?.className).toContain("text-destructive");
+  expect(bounced?.textContent).toContain(
+    m.admin_sent_email_line({
+      email: m.admin_sent_email_confirmation(),
+      status: m.admin_sent_email_status_bounced(),
+    }),
+  );
+  expect(bounced?.textContent).toContain(reason);
+  const delivered = document.querySelector<HTMLElement>('[data-email="notification"]');
+  expect(delivered?.className ?? "").not.toContain("text-destructive");
+  expect(delivered?.textContent).toContain(
+    m.admin_sent_email_line({
+      email: m.admin_sent_email_notification({ to: "sofie@example.com" }),
+      status: m.admin_sent_email_status_delivered(),
+    }),
+  );
+  // A booking from before emails were recorded says so.
+  const bea = document.querySelector<HTMLElement>('[data-booking="AB2222"]');
+  expect(bea?.textContent).toContain(m.admin_bookings_emails_none());
+});

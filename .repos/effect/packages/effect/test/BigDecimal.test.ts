@@ -338,7 +338,7 @@ describe("BigDecimal", () => {
     deepStrictEqual(BigDecimal.normalize($("12300000")), BigDecimal.makeNormalizedUnsafe(123n, -5))
   })
 
-  it("normalize caches results without changing the original value or scale", () => {
+  it("normalize caches results without changing the original's enumerable properties", () => {
     for (
       const [value, scale, expectedValue, expectedScale] of [
         [0n, Number.MAX_SAFE_INTEGER, 0n, 0],
@@ -357,7 +357,24 @@ describe("BigDecimal", () => {
       strictEqual(BigDecimal.normalize(normalized), normalized)
       strictEqual(decimal.value, value)
       strictEqual(decimal.scale, scale)
+      deepStrictEqual(Object.keys(decimal), ["value", "scale"])
+      deepStrictEqual(Object.keys(normalized), ["value", "scale"])
     }
+  })
+
+  it("normalize returns the same cached result through a proxy", () => {
+    const wrappers = new WeakMap<object, object>()
+    const handler: ProxyHandler<object> = {
+      get(target, key) {
+        const value = Reflect.get(target, key)
+        if (typeof value !== "object" || value === null) return value
+        let wrapper = wrappers.get(value)
+        if (wrapper === undefined) wrappers.set(value, wrapper = new Proxy(value, handler))
+        return wrapper
+      }
+    }
+    const decimal = new Proxy($("12.50"), handler) as BigDecimal.BigDecimal
+    strictEqual(BigDecimal.normalize(decimal), BigDecimal.normalize(decimal))
   })
 
   it("normalize rejects an unsafe resulting scale", () => {
@@ -391,6 +408,51 @@ describe("BigDecimal", () => {
     assertSomeBigDecimal(BigDecimal.fromString("0.00002e-5"), BigDecimal.make(2n, 10))
     assertNone(BigDecimal.fromString("0.0000e2e1"))
     assertNone(BigDecimal.fromString("0.1.2"))
+    assertNone(BigDecimal.fromString(".-1"))
+    assertNone(BigDecimal.fromString(".+1"))
+  })
+
+  it("fromString rejects scales beyond 10_000", () => {
+    assertSomeBigDecimal(BigDecimal.fromString("1e10000"), BigDecimal.make(1n, -10_000))
+    assertSomeBigDecimal(BigDecimal.fromString("1e-10000"), BigDecimal.make(1n, 10_000))
+    assertNone(BigDecimal.fromString("1e10001"))
+    assertNone(BigDecimal.fromString("1e-10001"))
+    assertNone(BigDecimal.fromString("0.1e-10000"))
+    assertNone(BigDecimal.fromString(`1.${"0".repeat(10_001)}`))
+    assertNone(BigDecimal.fromString("10e10000"))
+    assertNone(BigDecimal.fromString("1e300000000"))
+  })
+
+  it("arithmetic rejects scale alignment beyond 20_000", () => {
+    const throwsRangeError = (thunk: () => unknown) =>
+      throws(thunk, (e) => {
+        assertTrue(e instanceof RangeError)
+      })
+    const large = BigDecimal.make(1n, -20_001)
+    const small = BigDecimal.make(1n, 20_001)
+
+    throwsRangeError(() => BigDecimal.sum(large, $("1")))
+    throwsRangeError(() => BigDecimal.subtract($("1"), large))
+    throwsRangeError(() => BigDecimal.remainder(large, $("1")))
+    throwsRangeError(() => BigDecimal.scale(large, 0))
+    throwsRangeError(() => BigDecimal.truncate(small))
+    throwsRangeError(() => BigDecimal.round(small))
+
+    assertEquals(
+      BigDecimal.sum($("1e10000"), $("1e-10000")),
+      $(`1${"0".repeat(10_000)}.${"0".repeat(9_999)}1`)
+    )
+    assertEquals(BigDecimal.truncate(BigDecimal.make(1n, 20_000)), $("0"))
+
+    // no alignment needed
+    const huge = BigDecimal.make(1n, -300_000_000)
+    assertEquals(BigDecimal.sum(huge, $("0")), huge)
+    assertEquals(BigDecimal.scale(huge, huge.scale), huge)
+    assertEquals(BigDecimal.truncate(huge), huge)
+    assertEquals(BigDecimal.floor(huge), huge)
+    assertEquals(BigDecimal.ceil(huge), huge)
+    assertEquals(BigDecimal.round(huge), huge)
+    assertEquals(BigDecimal.round($("1e10000"), { mode: "half-even" }), $("1e10000"))
   })
 
   it("format", () => {
@@ -622,14 +684,14 @@ describe("BigDecimal", () => {
   })
 
   it("round: half-odd", () => {
-    assertEquals(BigDecimal.round($("321.123"), { mode: "half-even", scale: -3 }), $("0"))
-    assertEquals(BigDecimal.round($("145"), { mode: "half-even", scale: -1 }), $("140"))
-    assertEquals(BigDecimal.round($("-2.4"), { mode: "half-even", scale: 0 }), $("-2"))
-    assertEquals(BigDecimal.round($("-2.5"), { mode: "half-even", scale: 0 }), $("-2"))
-    assertEquals(BigDecimal.round($("1.95"), { mode: "half-even", scale: 1 }), $("2"))
-    assertEquals(BigDecimal.round($("-1.95"), { mode: "half-even", scale: 1 }), $("-2"))
-    assertEquals(BigDecimal.round($("0.1234567898765"), { mode: "half-even", scale: 12 }), $("0.123456789876"))
-    assertEquals(BigDecimal.round($("-0.1234567898765"), { mode: "half-even", scale: 12 }), $("-0.123456789876"))
+    assertEquals(BigDecimal.round($("321.123"), { mode: "half-odd", scale: -3 }), $("0"))
+    assertEquals(BigDecimal.round($("145"), { mode: "half-odd", scale: -1 }), $("150"))
+    assertEquals(BigDecimal.round($("-2.4"), { mode: "half-odd", scale: 0 }), $("-2"))
+    assertEquals(BigDecimal.round($("-2.5"), { mode: "half-odd", scale: 0 }), $("-3"))
+    assertEquals(BigDecimal.round($("1.95"), { mode: "half-odd", scale: 1 }), $("1.9"))
+    assertEquals(BigDecimal.round($("-1.95"), { mode: "half-odd", scale: 1 }), $("-1.9"))
+    assertEquals(BigDecimal.round($("0.1234567898765"), { mode: "half-odd", scale: 12 }), $("0.123456789877"))
+    assertEquals(BigDecimal.round($("-0.1234567898765"), { mode: "half-odd", scale: 12 }), $("-0.123456789877"))
   })
 })
 

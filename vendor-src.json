@@ -8,14 +8,20 @@
 				"effect"
 			],
 			"url": "https://github.com/Effect-TS/effect.git",
-			"version": "4.0.1",
-			"ref": "effect@4.0.1",
+			"version": "4.2.1",
+			"ref": "effect@4.2.1",
 			"ignore": [
 				"scratchpad/**",
 				"**/.github/**",
 				"**/.vscode/**",
 				"**/.changeset/**",
-				"**/pnpm-lock.yaml"
+				"**/pnpm-lock.yaml",
+				".agents/**",
+				"ai-docs/**",
+				"**/benchmark/**",
+				".envrc",
+				"flake.lock",
+				"flake.nix"
 			]
 		},
 		"router": {
@@ -24,8 +30,24 @@
 				"@tanstack/react-router"
 			],
 			"url": "https://github.com/TanStack/router.git",
-			"version": "1.168.60",
-			"ref": "@tanstack/react-start@1.168.60"
+			"version": "1.170.1",
+			"ref": "@tanstack/react-start@1.170.1",
+			"ignore": [
+				".agents/**",
+				"AGENTS.md",
+				"_artifacts/**",
+				"**/skills/**",
+				"gpt/**",
+				"**/.github/**",
+				"**/.changeset/**",
+				".devcontainer/**",
+				".nx/**",
+				".coderabbit.yaml",
+				"**/pnpm-lock.yaml",
+				"benchmarks/**",
+				"**/benchmarks/**",
+				"media/**"
+			]
 		}
 	}
 }

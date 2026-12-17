@@ -8,6 +8,7 @@
  * ASTs programmatically, change encoded or decoded views, collect issues, or
  * run low-level schema checks.
  *
+ * @stability stable
  * @since 4.0.0
  */
 
@@ -22,6 +23,7 @@ import * as InternalRecord from "./internal/record.ts"
 import * as InternalAnnotations from "./internal/schema/annotations.ts"
 import * as InternalSchemaCause from "./internal/schema/cause.ts"
 import * as InternalParser from "./internal/schema/parser.ts"
+import * as FlatTemplate from "./internal/schema/templateLiteral.ts"
 import * as Pipeable from "./Pipeable.ts"
 import * as Predicate from "./Predicate.ts"
 import * as Result from "./Result.ts"
@@ -46,6 +48,7 @@ import type * as Types from "./Types.ts"
  * - Discriminate on the `_tag` field (e.g. `"String"`, `"Objects"`, `"Union"`).
  *
  * @see {@link isAST}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -85,6 +88,7 @@ function makeGuard<T extends AST["_tag"]>(tag: T) {
  * objects.
  *
  * @see {@link AST}
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -102,6 +106,7 @@ export function isAST(u: unknown): u is AST {
  *
  * @see {@link Declaration} for the AST node type narrowed by this guard
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -119,6 +124,7 @@ export const isDeclaration = makeGuard("Declaration")
  * @see {@link null_ null} for the singleton `Null` AST instance
  * @see {@link isLiteral} for exact primitive literal AST nodes
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -134,6 +140,7 @@ export const isNull = makeGuard("Null")
  *
  * @see {@link isVoid} for narrowing AST nodes that represent TypeScript `void` instead of exact `undefined`
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -149,6 +156,7 @@ export const isUndefined = makeGuard("Undefined")
  *
  * @see {@link isUndefined} for narrowing AST nodes that represent the literal `undefined` value instead of TypeScript `void`
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -165,6 +173,7 @@ export const isVoid = makeGuard("Void")
  * @see {@link Never} for the AST node type narrowed by this guard
  * @see {@link never} for the singleton `Never` AST instance
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -180,6 +189,7 @@ export const isNever = makeGuard("Never")
  *
  * @see {@link isAny} for the guard for the `Any` node, whose parsed result is typed as `any` rather than `unknown`
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -195,6 +205,7 @@ export const isUnknown = makeGuard("Unknown")
  *
  * @see {@link isUnknown} for the guard for the `Unknown` node, whose parsed result is typed as `unknown` rather than `any`
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -212,6 +223,7 @@ export const isAny = makeGuard("Any")
  * @see {@link string} for the singleton `String` AST instance
  * @see {@link isLiteral} for exact primitive literal AST nodes, including exact string literals
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -225,6 +237,7 @@ export const isString = makeGuard("String")
  * Use to detect `Number` AST nodes while inspecting, traversing, or transforming
  * schema ASTs.
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -241,6 +254,7 @@ export const isNumber = makeGuard("Number")
  * @see {@link Boolean} for the AST node type matched by this guard
  * @see {@link boolean} for the singleton instance to use when constructing a boolean AST directly
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -256,6 +270,7 @@ export const isBoolean = makeGuard("Boolean")
  * @see {@link BigInt} for the AST node matched by this guard
  * @see {@link bigInt} for the singleton instance; use `isBigInt` when narrowing an existing `AST` value
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -271,6 +286,7 @@ export const isBigInt = makeGuard("BigInt")
  *
  * @see {@link isUniqueSymbol} for the sibling guard that narrows the `UniqueSymbol` variant for one exact symbol value
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -286,6 +302,7 @@ export const isSymbol = makeGuard("Symbol")
  * @see {@link Literal} for the AST node type narrowed by this guard
  * @see {@link LiteralValue} for the values stored by literal nodes
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -294,6 +311,7 @@ export const isLiteral = makeGuard("Literal")
 /**
  * Narrows an {@link AST} to {@link UniqueSymbol}.
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -311,6 +329,7 @@ export const isUniqueSymbol = makeGuard("UniqueSymbol")
  * @see {@link objectKeyword} for the singleton `ObjectKeyword` AST instance
  * @see {@link isObjects} for struct and record AST nodes
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -326,6 +345,7 @@ export const isObjectKeyword = makeGuard("ObjectKeyword")
  *
  * @see {@link Enum} for the AST node type narrowed by this guard
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -334,6 +354,7 @@ export const isEnum = makeGuard("Enum")
 /**
  * Narrows an {@link AST} to {@link TemplateLiteral}.
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -349,6 +370,7 @@ export const isTemplateLiteral = makeGuard("TemplateLiteral")
  *
  * @see {@link Arrays} for the AST node type narrowed by this guard
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -357,6 +379,7 @@ export const isArrays = makeGuard("Arrays")
 /**
  * Narrows an {@link AST} to {@link Objects}.
  *
+ * @stability stable
  * @category guards
  * @since 4.0.0
  */
@@ -365,6 +388,7 @@ export const isObjects = makeGuard("Objects")
 /**
  * Narrows an {@link AST} to {@link Union}.
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -373,6 +397,7 @@ export const isUnion = makeGuard("Union")
 /**
  * Narrows an {@link AST} to {@link Suspend}.
  *
+ * @stability stable
  * @category guards
  * @since 3.10.0
  */
@@ -394,6 +419,7 @@ export const isSuspend = makeGuard("Suspend")
  *
  * @see {@link Encoding}
  * @see {@link decodeTo}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -407,6 +433,7 @@ export interface Link {
 /**
  * Constructs a {@link Link}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -443,6 +470,7 @@ export const Link: new(
  *
  * @see {@link Link}
  * @see {@link toEncoded}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -453,7 +481,7 @@ export type Encoding = readonly [Link, ...Array<Link>]
  *
  * **Details**
  *
- * Pass to `Schema.decodeUnknown`, `Schema.encode`, and related APIs to customize
+ * Pass to `Schema.decodeUnknownEffect`, `Schema.encodeEffect`, and related APIs to customize
  * error reporting, excess property handling, check execution, and product
  * concurrency. Options apply throughout the parse; schema annotations do not
  * override them.
@@ -473,6 +501,7 @@ export type Encoding = readonly [Link, ...Array<Link>]
  * Object property order is unspecified, including in values passed to checks.
  * Decoding and encoding do not guarantee preservation of input key order.
  *
+ * @stability stable
  * @category options
  * @since 3.10.0
  */
@@ -591,6 +620,7 @@ export const defaultParseOptions: ParseOptions = {}
  *
  * @see `Schema.optionalKey`
  * @see {@link isOptional}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -605,6 +635,7 @@ export interface Context {
 /**
  * Constructs a {@link Context}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -646,6 +677,7 @@ export const Context: new(
  * @see {@link Check}
  * @see {@link Filter}
  * @see {@link FilterGroup}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -686,6 +718,14 @@ abstract class ASTNodeImpl implements ASTNode {
   }
 }
 
+function flipChecks<A extends Declaration | Arrays | Objects | Union>(ast: A): A {
+  return ast.checks === ast.encodingChecks ? ast : copy(ast, {
+    checks: ast.encodingChecks,
+    encodingChecks: ast.checks,
+    encoding: undefined
+  })
+}
+
 type DeclarationRun = (
   typeParameters: ReadonlyArray<AST>
 ) => (input: unknown, self: Declaration, options: ParseOptions) => Effect.Effect<any, SchemaIssue.Issue>
@@ -707,6 +747,7 @@ type DeclarationRun = (
  *   complete synchronously.
  *
  * @see {@link isDeclaration}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -737,6 +778,7 @@ export interface Declaration extends ASTNode {
 /**
  * Constructs a {@link Declaration}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -781,29 +823,28 @@ export const Declaration: new(
     let run: ReturnType<typeof this.run>
     return (input, options) => {
       if (input === InternalParser.missing) return InternalParser.missingExit
-      return (run ??= this.run(this.typeParameters))(input, this, options)
+      // Keep this declaration's initialization errors outside its callback catch.
+      run ??= this.run(this.typeParameters)
+      try {
+        return run(input, this, options)
+      } catch (error) {
+        return Effect.die(error)
+      }
     }
   }
-  private _rebuild(
-    recur: (ast: AST) => AST,
-    checks: Checks | undefined,
-    encodingChecks: Checks | undefined,
-    run: DeclarationRun,
-    encodingRun: DeclarationRun | undefined
-  ) {
-    const tps = mapOrSame(this.typeParameters, recur)
-    return tps === this.typeParameters && checks === this.checks && encodingChecks === this.encodingChecks &&
-        run === this.run && encodingRun === this.encodingRun ?
-      this :
-      new Declaration(tps, run, this.annotations, checks, undefined, this.context, encodingChecks, encodingRun)
+  /** @internal */
+  recur(recur: (ast: AST) => AST): Declaration {
+    const typeParameters = mapOrSame(this.typeParameters, recur)
+    return typeParameters === this.typeParameters ? this : copy(this, { typeParameters, encoding: undefined })
   }
   /** @internal */
-  recur(recur: (ast: AST) => AST) {
-    return this._rebuild(recur, this.checks, this.encodingChecks, this.run, this.encodingRun)
-  }
-  /** @internal */
-  flip(recur: (ast: AST) => AST) {
-    return this._rebuild(recur, this.encodingChecks, this.checks, this.encodingRun ?? this.run, this.run)
+  flip(recur: (ast: AST) => AST): Declaration {
+    const out = flipChecks(this.recur(recur))
+    return this.run === this.encodingRun ? out : copy(out, {
+      run: this.encodingRun ?? this.run,
+      encodingRun: this.run,
+      encoding: undefined
+    })
   }
   /** @internal */
   getExpected(): string {
@@ -822,6 +863,7 @@ export const Declaration: new(
  *
  * @see {@link null_ null}
  * @see {@link isNull}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -838,6 +880,7 @@ export interface Null extends ASTNode {
 /**
  * Constructs a {@link Null}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -868,6 +911,7 @@ export {
    * Use when you need the shared AST node for exact null values while inspecting
    * or constructing schema ASTs.
    *
+   * @stability stable
    * @category constants
    * @since 4.0.0
    */
@@ -883,6 +927,7 @@ export {
  *
  * @see {@link undefined}
  * @see {@link isUndefined}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -902,6 +947,7 @@ export interface Undefined extends ASTNode {
 /**
  * Constructs a {@link Undefined}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -944,6 +990,7 @@ export {
    * Use when you need the shared AST node for exact undefined values while
    * inspecting or constructing schema ASTs.
    *
+   * @stability stable
    * @category constants
    * @since 4.0.0
    */
@@ -967,6 +1014,7 @@ export {
  * @see {@link undefined} for the AST singleton that matches only exact `undefined`
  * @see {@link void_ void}
  * @see {@link isVoid}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -988,6 +1036,7 @@ export interface Void extends ASTNode {
 /**
  * Constructs a {@link Void}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1032,6 +1081,7 @@ export {
    * @see {@link undefined} for the sibling AST singleton that matches exactly `undefined`
    * @see {@link isVoid} for narrowing an AST to a `Void` node
    *
+   * @stability stable
    * @category constructors
    * @since 4.0.0
    */
@@ -1048,6 +1098,7 @@ export {
  *
  * @see {@link never}
  * @see {@link isNever}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1064,6 +1115,7 @@ export interface Never extends ASTNode {
 /**
  * Constructs a {@link Never}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1095,6 +1147,7 @@ export const Never: new(
  * @see {@link Never} for the AST node class
  * @see {@link isNever} for narrowing an AST to a `Never` node
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1106,6 +1159,7 @@ export const never = new Never()
  * @see {@link any}
  * @see {@link isAny}
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1122,6 +1176,7 @@ export interface Any extends ASTNode {
 /**
  * Constructs a {@link Any}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1152,6 +1207,7 @@ export const Any: new(
  *
  * @see {@link unknown} for the sibling AST singleton that also accepts every value while preserving the safer `unknown` type
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1167,6 +1223,7 @@ export const any = new Any()
  *
  * @see {@link unknown}
  * @see {@link isUnknown}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1183,6 +1240,7 @@ export interface Unknown extends ASTNode {
 /**
  * Constructs a {@link Unknown}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1213,6 +1271,7 @@ export const Unknown: new(
  *
  * @see {@link any} for the singleton that accepts every value as `any`
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1225,6 +1284,7 @@ export const unknown = new Unknown()
  * @see {@link objectKeyword}
  * @see {@link isObjectKeyword}
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1241,6 +1301,7 @@ export interface ObjectKeyword extends ASTNode {
 /**
  * Constructs a {@link ObjectKeyword}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1272,6 +1333,7 @@ export const ObjectKeyword: new(
  * @see {@link ObjectKeyword} for the AST node class
  * @see {@link isObjectKeyword} for narrowing an AST to an `ObjectKeyword` node
  *
+ * @stability stable
  * @category constructors
  * @since 3.10.0
  */
@@ -1286,6 +1348,7 @@ export const objectKeyword = new ObjectKeyword()
  * `string | number`. Parsing succeeds when the input matches any enum value.
  *
  * @see {@link isEnum}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1302,6 +1365,9 @@ export interface Enum extends ASTNode {
   getParser(): SchemaParser.Parser
   /** @internal */
 
+  matchPart(s: string, _options: ParseOptions): string | number | undefined
+  /** @internal */
+
   toCodecStringTree(): AST
   /** @internal */
 
@@ -1311,6 +1377,7 @@ export interface Enum extends ASTNode {
 /**
  * Constructs a {@link Enum}. Numeric values must be finite.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1353,6 +1420,10 @@ export const Enum: new(
     )
   }
   /** @internal */
+  matchPart(s: string, _options: ParseOptions): string | number | undefined {
+    return this.enums.find(([_, value]) => globalThis.String(value) === s)?.[1]
+  }
+  /** @internal */
   toCodecStringTree(): AST {
     if (this.enums.some(([_, v]) => typeof v === "number")) {
       const coercions = Object.fromEntries(this.enums.map(([_, v]) => [globalThis.String(v), v]))
@@ -1379,49 +1450,45 @@ type TemplateLiteralPart =
   | Number
   | BigInt
   | Literal
+  | Enum
   | TemplateLiteral
   | Union<TemplateLiteralPart>
 
-function formatTemplateLiteralPath(path: string | number): string {
-  return typeof path === "number" ? `parts[${path}]` : path
-}
-
 function isTemplateLiteralPart(
   ast: AST,
-  path: string | number,
+  path: string,
   validated: Set<AST>
 ): ast is TemplateLiteralPart {
   if (validated.has(ast)) return true
   if (ast.encoding) {
-    throw new Error(`TemplateLiteral parts cannot have an encoding at ${formatTemplateLiteralPath(path)}`)
+    throw new Error(`TemplateLiteral parts cannot have an encoding at ${path}`)
   }
-  let valid: boolean
   switch (ast._tag) {
     case "String":
     case "Number":
     case "BigInt":
-      valid = true
       break
     case "Literal":
-      valid = !ast.checks
+    case "Enum":
+      if (ast.checks) return false
       break
-    case "TemplateLiteral": {
-      const currentPath = formatTemplateLiteralPath(path)
-      valid = !ast.checks &&
-        ast.parts.every((part, index) => isTemplateLiteralPart(part, `${currentPath}.parts[${index}]`, validated))
+    case "TemplateLiteral":
+      if (
+        ast.checks ||
+        !ast.parts.every((part, index) => isTemplateLiteralPart(part, `${path}.parts[${index}]`, validated))
+      ) return false
       break
-    }
-    case "Union": {
-      const currentPath = formatTemplateLiteralPath(path)
-      valid = !ast.checks &&
-        ast.types.every((part, index) => isTemplateLiteralPart(part, `${currentPath}.types[${index}]`, validated))
+    case "Union":
+      if (
+        ast.checks ||
+        !ast.types.every((part, index) => isTemplateLiteralPart(part, `${path}.types[${index}]`, validated))
+      ) return false
       break
-    }
     default:
       return false
   }
-  if (valid) validated.add(ast)
-  return valid
+  validated.add(ast)
+  return true
 }
 
 /**
@@ -1434,6 +1501,7 @@ function isTemplateLiteralPart(
  * strings at runtime.
  *
  * @see {@link isTemplateLiteral}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1465,6 +1533,7 @@ export interface TemplateLiteral extends ASTNode {
  * Throws if a part contains an encoding, including inside unions or nested
  * template literals. Parts must describe their values without transformations.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1476,13 +1545,13 @@ export const TemplateLiteral: new(
   context?: Context
 ) => TemplateLiteral = class extends ASTNodeImpl {
   readonly _tag = "TemplateLiteral"
-  readonly parts: ReadonlyArray<AST>
+  declare readonly parts: ReadonlyArray<AST>
   /** @internal */
-  readonly encodedParts: ReadonlyArray<TemplateLiteralPart>
+  declare readonly encodedParts: ReadonlyArray<TemplateLiteralPart>
   /** @internal */
-  readonly literals: ReadonlyArray<string | undefined>
+  declare readonly literals: ReadonlyArray<string | undefined>
   /** @internal */
-  readonly suffixLengths: ReadonlyArray<number>
+  declare readonly suffixLengths: ReadonlyArray<number>
 
   constructor(
     parts: ReadonlyArray<AST>,
@@ -1497,36 +1566,37 @@ export const TemplateLiteral: new(
     const validated = new Set<AST>()
     for (let index = 0; index < parts.length; index++) {
       const part = parts[index]
-      if (!isTemplateLiteralPart(part, index, validated)) {
+      if (!isTemplateLiteralPart(part, `parts[${index}]`, validated)) {
         throw new Error(`Invalid TemplateLiteral part ${part._tag}`)
       }
       encodedParts.push(part)
       literals.push(part._tag === "Literal" ? globalThis.String(part.literal) : undefined)
     }
-    const suffixLengths = new Array<number>(encodedParts.length + 1)
-    suffixLengths[encodedParts.length] = 0
+    const suffixLengths = new Array<number>(encodedParts.length + 1).fill(0)
     for (let i = encodedParts.length - 1; i >= 0; i--) {
       suffixLengths[i] = suffixLengths[i + 1] + (literals[i]?.length ?? 0)
     }
-    this.parts = parts
+    this.parts = encodedParts
     this.encodedParts = encodedParts
     this.literals = literals
     this.suffixLengths = suffixLengths
   }
   /** @internal */
   getParser(compile: SchemaParser.Compiler): SchemaParser.Parser {
-    const tuple = new Arrays(false, this.parts.map(partFromString), [])
-    const parser = compile(decodeTo(string, tuple, templateLiteralTransformation(this)))
+    const link = new Link(string, templateLiteralTransformation(this))
+    const parser = compile(
+      new Arrays(false, this.encodedParts.map(plainPartFromString), [], undefined, undefined, [link])
+    )
     return (input, options) => {
       if (input === InternalParser.missing) return InternalParser.missingExit
       const result = parser(input, options)
       if ((result as Exit.Exit<unknown, unknown>)._tag === "Success") {
         return InternalParser.sameExit
       }
-      return Effect.mapBothEager(result, {
-        onSuccess: () => input,
-        onFailure: (issue) => new SchemaIssue.Composite(this, [issue], input, options)
-      })
+      return Effect.mapEager(
+        Effect.mapErrorEager(result, (issue) => new SchemaIssue.Composite(this, [issue], input, options)),
+        () => input
+      )
     }
   }
   /** @internal */
@@ -1588,6 +1658,7 @@ function templateLiteralTransformation(template: TemplateLiteral) {
  * `symbol`.
  *
  * @see {@link isUniqueSymbol}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1608,6 +1679,7 @@ export interface UniqueSymbol extends ASTNode {
 /**
  * Constructs a {@link UniqueSymbol}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1656,6 +1728,7 @@ export const UniqueSymbol: new(
  *
  * @see {@link Literal}
  *
+ * @stability stable
  * @category models
  * @since 3.10.0
  */
@@ -1684,6 +1757,7 @@ export type LiteralValue = string | number | boolean | bigint
  *
  * @see {@link LiteralValue}
  * @see {@link isLiteral}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1710,6 +1784,7 @@ export interface Literal extends ASTNode {
 /**
  * Constructs a {@link Literal}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1721,7 +1796,7 @@ export const Literal: new(
   context?: Context
 ) => Literal = class extends ASTNodeImpl {
   readonly _tag = "Literal"
-  readonly literal: LiteralValue
+  declare readonly literal: LiteralValue
 
   constructor(
     literal: LiteralValue,
@@ -1738,7 +1813,8 @@ export const Literal: new(
   }
   /** @internal */
   getParser() {
-    return fromConst(this, this.literal)
+    const literal = this.literal
+    return fromRefinement(this, (input): input is typeof literal => input === literal)
   }
   /** @internal */
   matchPart(s: string, _options: ParseOptions): LiteralValue | undefined {
@@ -1777,6 +1853,7 @@ function literalToString(ast: Literal): Literal {
  * @see {@link string}
  * @see {@link isString}
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1796,6 +1873,7 @@ export interface String extends ASTNode {
 /**
  * Constructs a {@link String}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1831,6 +1909,7 @@ export const String: new(
  * @see {@link String} for the AST node class
  * @see {@link isString} for narrowing an AST to a string node
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1852,11 +1931,15 @@ export const string = new String()
  *
  * @see {@link number}
  * @see {@link isNumber}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
 export interface Number extends ASTNode {
   readonly _tag: "Number"
+  /** @internal */
+  getPrefixEnd?(input: string, pos: number): number
+
   /** @internal */
 
   getParser(): SchemaParser.Parser
@@ -1880,6 +1963,7 @@ export interface Number extends ASTNode {
 /**
  * Constructs a {@link Number}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1901,6 +1985,11 @@ export const Number: new(
   /** @internal */
   matchPart(s: string, options: ParseOptions): number | undefined {
     return this._match(isStringFiniteRegExp, s, options)
+  }
+  /** @internal */
+  getPrefixEnd(input: string, pos: number): number {
+    templateNumberPrefix.lastIndex = pos
+    return templateNumberPrefix.test(input) ? templateNumberPrefix.lastIndex : pos - 1
   }
   private _match(regexp: RegExp, s: string, options: ParseOptions): number | undefined {
     if (!regexp.test(s)) return undefined
@@ -1949,6 +2038,7 @@ function hasCheck(checks: ReadonlyArray<Check<unknown>>, id: string): boolean {
  * @see {@link Number} for the AST node class and serialization behavior
  * @see {@link Literal} for exact finite numeric literal AST nodes
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -1960,6 +2050,7 @@ export const number = new Number()
  * @see {@link boolean}
  * @see {@link isBoolean}
  *
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -1976,6 +2067,7 @@ export interface Boolean extends ASTNode {
 /**
  * Constructs a {@link Boolean}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2007,6 +2099,7 @@ export const Boolean: new(
  * @see {@link Boolean} for the AST node class
  * @see {@link Literal} for exact boolean literal AST nodes
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2027,6 +2120,7 @@ export const boolean = new Boolean()
  *
  * @see {@link symbol}
  * @see {@link isSymbol}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2049,6 +2143,7 @@ export interface Symbol extends ASTNode {
 /**
  * Constructs a {@link Symbol}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2093,6 +2188,7 @@ export const Symbol: new(
  *
  * @see {@link UniqueSymbol} for an AST node that matches one specific symbol
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2108,6 +2204,7 @@ export const symbol = new Symbol()
  *
  * @see {@link bigInt}
  * @see {@link isBigInt}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2130,6 +2227,7 @@ export interface BigInt extends ASTNode {
 /**
  * Constructs a {@link BigInt}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2172,6 +2270,7 @@ export const BigInt: new(
  * @see {@link BigInt} for the AST node class and string-codec behavior
  * @see {@link isBigInt} for narrowing an AST to a `BigInt` node
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2216,6 +2315,7 @@ export const bigInt = new BigInt()
  *
  * @see {@link isArrays}
  * @see {@link Objects}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2245,6 +2345,7 @@ export interface Arrays extends ASTNode {
 /**
  * Constructs a {@link Arrays}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2309,6 +2410,8 @@ export const Arrays: new(
     type ElementParser = { readonly ast: AST; readonly parser: SchemaParser.Parser }
     let elements: Array<ElementParser> | undefined
     let rest: Array<ElementParser> | undefined
+    // Set when every item is checked by one refinement, as in `Array(String)`
+    let itemRefinement: ((input: unknown) => boolean) | undefined
     const elementLen = ast.elements.length
     const tailLen = Math.max(0, ast.rest.length - 1)
 
@@ -2329,13 +2432,8 @@ export const Arrays: new(
       if (ast.rest.length === 0 && len > elementLen) {
         for (let i = elementLen; i < len; i++) {
           const unexpected = new SchemaIssue.UnexpectedKey(ast, input[i], options)
-          const issue = new SchemaIssue.Pointer([i], unexpected)
-          if (options.errors === "all") {
-            if (state.issues) state.issues.push(issue)
-            else state.issues = [issue]
-          } else {
-            return Effect.fail(new SchemaIssue.Composite(ast, [issue], input, options))
-          }
+          const failure = addIssue(state, ast, new SchemaIssue.Pointer([i], unexpected))
+          if (failure) return failure
         }
       }
       if (state.issues) {
@@ -2349,20 +2447,35 @@ export const Arrays: new(
       options: ParseOptions
     ): Effect.Effect<unknown, SchemaIssue.Issue, any> => {
       const len = input.length
+      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency)
+      const output: Array<unknown> = []
+      const refinement = concurrency === 1 ? itemRefinement : undefined
+      let start = 0
+      let item: unknown
+      if (refinement !== undefined) {
+        // Leading items the refinement accepts are copied without a parser call
+        while (start < len && refinement(item = input[start])) output[start++] = item
+        if (start === len) return InternalParser.succeed(output)
+      }
       const state: ArrayParserState = {
         ast,
         getParser,
         input,
         len,
         tailThreshold: Math.max(elementLen, len - tailLen),
-        output: new globalThis.Array(len),
+        output,
         issues: undefined,
         options
       }
+      if (refinement !== undefined) {
+        // The rejected item goes to its parser here, so that it is read once
+        const exit = rest![0].parser(item, options) as Exit.Exit<unknown, SchemaIssue.Issue>
+        const terminal = stepArray(state, item, exit, start++)
+        if (terminal) return terminal
+      }
       const end = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen)
-      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency)
       const eff = concurrency === 1
-        ? parseArray(state, input, 0, end)
+        ? parseArray(state, input, start, end)
         : parseArrayConcurrent(state, input, { concurrency, end })
       if (!eff) return finish(state)
       if (effectIsExit(eff)) return Effect.flatMapEager(eff, () => finish(state))
@@ -2384,6 +2497,7 @@ export const Arrays: new(
         if (!elements) {
           elements = ast.elements.map((ast) => ({ ast, parser: compileField(ast) }))
           rest = ast.rest.map((ast) => ({ ast, parser: compileField(ast) }))
+          if (elementLen === 0 && rest.length === 1) itemRefinement = refinements.get(rest[0].parser)
         }
         return parse(input, options)
       } catch (error) {
@@ -2391,30 +2505,26 @@ export const Arrays: new(
       }
     }
   }
-  private _rebuild(recur: (ast: AST) => AST, checks: Checks | undefined, encodingChecks: Checks | undefined) {
+  /** @internal */
+  recur(recur: (ast: AST) => AST): Arrays {
     const elements = mapOrSame(this.elements, recur)
     const rest = mapOrSame(this.rest, recur)
-    return elements === this.elements && rest === this.rest && checks === this.checks &&
-        encodingChecks === this.encodingChecks ?
+    return elements === this.elements && rest === this.rest ?
       this :
       new Arrays(
         this.isMutable,
         elements,
         rest,
         this.annotations,
-        checks,
+        this.checks,
         undefined,
         this.context,
-        encodingChecks
+        this.encodingChecks
       )
   }
   /** @internal */
-  recur(recur: (ast: AST) => AST) {
-    return this._rebuild(recur, this.checks, this.encodingChecks)
-  }
-  /** @internal */
-  flip(recur: (ast: AST) => AST) {
-    return this._rebuild(recur, this.encodingChecks, this.checks)
+  flip(recur: (ast: AST) => AST): Arrays {
+    return flipChecks(this.recur(recur))
   }
   /** @internal */
   getExpected(): string {
@@ -2446,7 +2556,7 @@ export function stepArray(
   if (exit._tag === "Failure") {
     return wrapPropertyKeyIssue(s, s.ast, i, exit)
   }
-  const value = exit === InternalParser.sameExit
+  const value = InternalParser.isSameExit(exit)
     ? item
     : (exit as InternalParser.Success<unknown, SchemaIssue.Issue>)[InternalParser.args]
   if (value !== InternalParser.missing) {
@@ -2454,15 +2564,7 @@ export function stepArray(
   } else {
     const p = s.getParser(s.tailThreshold, i)
     if (isOptional(p.ast)) return
-    const issue = new SchemaIssue.Pointer([i], new SchemaIssue.MissingKey(p.ast.context?.annotations))
-    if (s.options.errors === "all") {
-      if (s.issues) s.issues.push(issue)
-      else s.issues = [issue]
-    } else {
-      return Exit.fail(
-        new SchemaIssue.Composite(s.ast, [issue], s.input, s.options)
-      )
-    }
+    return addIssue(s, s.ast, new SchemaIssue.Pointer([i], new SchemaIssue.MissingKey(p.ast.context?.annotations)))
   }
 }
 
@@ -2506,22 +2608,35 @@ const wrapPropertyKeyIssue = (
       )
     )
   }
-  const pointer = new SchemaIssue.Pointer([key], issue)
-  if (s.options.errors === "all") {
-    if (s.issues) s.issues.push(pointer)
-    else s.issues = [pointer]
-  } else {
-    return Exit.fail(
-      new SchemaIssue.Composite(ast, [pointer], s.input, s.options)
-    )
+  return addIssue(s, ast, new SchemaIssue.Pointer([key], issue))
+}
+
+// Keeps `issue` when the parse collects every error. Otherwise returns the
+// failure that ends the parse.
+const addIssue = (
+  s: {
+    readonly input: unknown
+    readonly options: ParseOptions
+    issues: Array<SchemaIssue.Issue> | undefined
+  },
+  ast: AST,
+  issue: SchemaIssue.Issue
+): Exit.Exit<never, SchemaIssue.Issue> | undefined => {
+  if (s.options.errors !== "all") {
+    return Exit.fail(new SchemaIssue.Composite(ast, [issue], s.input, s.options))
   }
+  if (s.issues) s.issues.push(issue)
+  else s.issues = [issue]
 }
 
 /**
  * floating point or integer, with optional exponent
+ *
+ * The mantissa alternation keeps rejection linear: `\d*\.?\d+` retries
+ * every split of a long digit run.
  * @internal
  */
-export const FINITE_PATTERN = "[+-]?\\d*\\.?\\d+(?:[Ee][+-]?\\d+)?"
+export const FINITE_PATTERN = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?"
 
 /**
  * Returns the object keys that match the index signature parameter schema.
@@ -2565,6 +2680,7 @@ export function getIndexSignatureKeys(
  * {@link Context}.
  *
  * @see {@link Objects}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2576,6 +2692,7 @@ export interface PropertySignature {
 /**
  * Constructs a {@link PropertySignature}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2648,11 +2765,14 @@ function isIndexSignatureParameter(ast: AST): ast is IndexSignatureParameter {
  *
  * **Gotchas**
  *
- * Using `Schema.optionalKey` on the value type is not allowed for index
- * signatures (throws at construction); use `Schema.optional` instead.
+ * Using `Schema.optionalKey` or `Schema.optional` on the value type is not
+ * allowed for index signatures (throws at construction). Index signatures
+ * already allow keys to be absent; use `Schema.UndefinedOr` to allow
+ * `undefined` values.
  *
  * @see {@link Objects}
  * @see {@link PropertySignature}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2664,6 +2784,7 @@ export interface IndexSignature {
 /**
  * Constructs a {@link IndexSignature}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2680,8 +2801,10 @@ export const IndexSignature: new(parameter: AST, type: AST) => IndexSignature = 
     }
     this.parameter = parameter
     this.type = type
-    if (isOptional(type) && !containsUndefined(type)) {
-      throw new Error("Cannot use `Schema.optionalKey` with index signatures, use `Schema.optional` instead.")
+    if (isOptional(type) || (type.encoding !== undefined && isOptional(toEncoded(type)))) {
+      throw new Error(
+        "Cannot use `Schema.optionalKey` or `Schema.optional` with index signatures. Index signatures already allow keys to be absent; use `Schema.UndefinedOr` to allow `undefined` values."
+      )
     }
   }
 }
@@ -2725,6 +2848,7 @@ export const IndexSignature: new(parameter: AST, type: AST) => IndexSignature = 
  * @see {@link PropertySignature}
  * @see {@link IndexSignature}
  * @see {@link Arrays}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -2753,6 +2877,7 @@ export interface Objects extends ASTNode {
 /**
  * Constructs a {@link Objects}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -2814,7 +2939,8 @@ export const Objects: new(
         properties = ast.propertySignatures.map((ps) => ({
           parser: compileField(ps.type),
           name: ps.name,
-          type: ps.type
+          type: ps.type,
+          ownOnly: requiresOwnProperty(ps.name)
         }))
         indexes = indexCount
           ? ast.indexSignatures.map((is) => ({
@@ -2841,7 +2967,7 @@ export const Objects: new(
         if (exitValue._tag === "Failure") {
           return wrapPropertyKeyIssue(s, ast, key, exitValue) ?? Exit.void
         }
-        const value = exitValue === InternalParser.sameExit
+        const value = InternalParser.isSameExit(exitValue)
           ? inputValue
           : (exitValue as InternalParser.Success<unknown, SchemaIssue.Issue>)[InternalParser.args]
         if (k2 !== InternalParser.missing && value !== InternalParser.missing) {
@@ -2869,7 +2995,7 @@ export const Objects: new(
         if (exitKey._tag === "Failure") {
           return wrapPropertyKeyIssue(s, ast, key, exitKey) ?? Exit.void
         }
-        const k2 = exitKey === InternalParser.sameExit
+        const k2 = InternalParser.isSameExit(exitKey)
           ? key
           : (exitKey as InternalParser.Success<PropertyKey, SchemaIssue.Issue>)[InternalParser.args]
         const inputValue = s.input[key]
@@ -2916,7 +3042,6 @@ export const Objects: new(
           issues: undefined as Arr.NonEmptyArray<SchemaIssue.Issue> | undefined,
           options
         }
-        const errorsAllOption = options.errors === "all"
         const onExcessPropertyError = options.onExcessProperty === "error"
         const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency)
 
@@ -2935,25 +3060,14 @@ export const Objects: new(
           }
           // Only enumerable own properties can be excess. Declared fields are
           // parsed separately, regardless of their enumerability.
-          const inputKeys = Reflect.ownKeys(record)
+          const inputKeys = InternalRecord.ownEnumerableKeys(record)
           for (let i = 0; i < inputKeys.length; i++) {
             const key = inputKeys[i]
-            if (!coveredKeys.has(key) && Object.prototype.propertyIsEnumerable.call(record, key)) {
+            if (!coveredKeys.has(key)) {
               // key is unexpected
               const unexpected = new SchemaIssue.UnexpectedKey(ast, record[key], options)
-              const issue = new SchemaIssue.Pointer([key], unexpected)
-              if (errorsAllOption) {
-                if (state.issues) {
-                  state.issues.push(issue)
-                } else {
-                  state.issues = [issue]
-                }
-                continue
-              } else {
-                return yield* Effect.fail(
-                  new SchemaIssue.Composite(ast, [issue], input, options)
-                )
-              }
+              const failure = addIssue(state, ast, new SchemaIssue.Pointer([key], unexpected))
+              if (failure) return yield* failure
             }
           }
         }
@@ -3015,12 +3129,14 @@ export const Objects: new(
     // Resumes at the property whose parser suspended, without replaying the
     // properties already parsed.
     const resume = (
-      state: ObjectParserState,
+      snapshot: ObjectParserState,
       index: number,
       pending: Effect.Effect<unknown, SchemaIssue.Issue, any>
     ): Effect.Effect<unknown, SchemaIssue.Issue, any> => {
       const property = properties![index]
-      return Effect.flatMap(Effect.exit(pending), (exit) => {
+      return Effect.flatMap(Effect.exit(pending), (exit): Effect.Effect<unknown, SchemaIssue.Issue, any> => {
+        // Copy the parsed prefix per execution so reruns cannot overwrite earlier results.
+        const state: ObjectParserState = { ...snapshot, out: { ...snapshot.out } }
         const terminal = stepProperty(state, property, exit)
         if (terminal) return terminal
         const done = () => InternalParser.succeed(state.out)
@@ -3051,13 +3167,13 @@ export const Objects: new(
         for (let index = 0; index < props.length; index++) {
           const property = props[index]
           const name = property.name
-          const hasKey = hasPropertySignature(record, name)
+          const hasKey = property.ownOnly ? Object.hasOwn(record, name) : name in record
           const value = hasKey ? record[name] : InternalParser.missing
           const exit = property.parser(value, options)
           if (!effectIsExit(exit)) {
             return resume(state, index, exit)
           }
-          if (exit === InternalParser.sameExit) {
+          if (InternalParser.isSameExit(exit)) {
             if (hasKey) InternalRecord.assignProperty(out, name, value)
             continue
           }
@@ -3070,12 +3186,8 @@ export const Objects: new(
       return InternalParser.succeed(out)
     }
   }
-  private _rebuild(
-    recur: (ast: AST) => AST,
-    recurParameter: (ast: AST) => AST,
-    checks: Checks | undefined,
-    encodingChecks: Checks | undefined
-  ): Objects {
+  /** @internal */
+  recur(recur: (ast: AST) => AST, recurParameter: (ast: AST) => AST = recur): Objects {
     const props = mapOrSame(this.propertySignatures, (ps) => {
       const t = recur(ps.type)
       return t === ps.type ? ps : new PropertySignature(ps.name, t)
@@ -3089,26 +3201,13 @@ export const Objects: new(
         : new IndexSignature(p, t)
     })
 
-    return props === this.propertySignatures && indexes === this.indexSignatures && checks === this.checks &&
-        encodingChecks === this.encodingChecks
-      ? this
-      : new Objects(
-        props,
-        indexes,
-        this.annotations,
-        checks,
-        undefined,
-        this.context,
-        encodingChecks
-      )
+    return props === this.propertySignatures && indexes === this.indexSignatures ?
+      this :
+      copy(this, { propertySignatures: props, indexSignatures: indexes, encoding: undefined })
   }
   /** @internal */
-  flip(recur: (ast: AST) => AST): AST {
-    return this._rebuild(recur, recur, this.encodingChecks, this.checks)
-  }
-  /** @internal */
-  recur(recur: (ast: AST) => AST, recurParameter: (ast: AST) => AST = recur): AST {
-    return this._rebuild(recur, recurParameter, this.checks, this.encodingChecks)
+  flip(recur: (ast: AST) => AST): Objects {
+    return flipChecks(this.recur(recur))
   }
   /** @internal */
   getExpected(): string {
@@ -3129,6 +3228,7 @@ type ParsedProperty = {
   readonly parser: SchemaParser.Parser
   readonly name: PropertyKey
   readonly type: AST
+  readonly ownOnly: boolean
 }
 
 /** @internal */
@@ -3140,7 +3240,7 @@ export function stepProperty(
   if (exit._tag === "Failure") {
     return wrapPropertyKeyIssue(s, s.ast, p.name, exit)
   }
-  if (exit === InternalParser.sameExit) return
+  if (InternalParser.isSameExit(exit)) return
   const value = (exit as InternalParser.Success<unknown, SchemaIssue.Issue>)[InternalParser.args]
   if (value !== InternalParser.missing) {
     InternalRecord.assignProperty(s.out, p.name, value)
@@ -3148,22 +3248,17 @@ export function stepProperty(
   }
   delete s.out[p.name]
   if (!isOptional(p.type)) {
-    const issue = new SchemaIssue.Pointer([p.name], new SchemaIssue.MissingKey(p.type.context?.annotations))
-    if (s.options.errors === "all") {
-      if (s.issues) s.issues.push(issue)
-      else s.issues = [issue]
-      return
-    } else {
-      return Exit.fail(
-        new SchemaIssue.Composite(s.ast, [issue], s.input, s.options)
-      )
-    }
+    return addIssue(
+      s,
+      s.ast,
+      new SchemaIssue.Pointer([p.name], new SchemaIssue.MissingKey(p.type.context?.annotations))
+    )
   }
 }
 
 const parsePropertiesOptions = {
   onItem(s: ObjectParserState, p: ParsedProperty) {
-    if (!hasPropertySignature(s.input, p.name)) {
+    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : p.name in s.input)) {
       return p.parser(InternalParser.missing, s.options)
     }
     const value = s.input[p.name]
@@ -3190,7 +3285,7 @@ export function struct<Fields extends Schema.Struct.Fields>(
   annotations?: Schema.Annotations.Annotations
 ): Objects {
   return new Objects(
-    Reflect.ownKeys(fields).map((key) => {
+    InternalRecord.ownEnumerableKeys(fields).map((key) => {
       return new PropertySignature(key, fields[key].ast)
     }),
     [],
@@ -3285,7 +3380,8 @@ export type Sentinel = {
   readonly literal: LiteralValue | symbol
 }
 
-const toCandidate = memoizeIdempotent((ast: AST): AST => {
+/** @internal */
+export const toCandidate = memoizeIdempotent((ast: AST): AST => {
   while (true) {
     if (isSuspend(ast)) return unknown
     const encoding = ast.encoding
@@ -3407,8 +3503,22 @@ const emptyCandidates: ReadonlyArray<never> = Object.freeze([])
 
 const getRuntimeType = (input: unknown): Type => input === null ? "null" : Array.isArray(input) ? "array" : typeof input
 
+// Snapshot once so parser initialization and code generation use the same policy.
+// Keep __proto__ own-only even when Node's --disable-proto=delete removes its accessor.
+// Avoid an iterable spread so bundles that do not use this policy can drop the snapshot.
+const objectPrototypeKeys = new Set<PropertyKey>(Reflect.ownKeys(Object.prototype)).add("__proto__")
+
+/**
+ * Fields named after `Object.prototype` members must be own properties.
+ *
+ * @internal
+ */
+export const requiresOwnProperty = (key: PropertyKey): boolean =>
+  objectPrototypeKeys.has(typeof key === "number" ? globalThis.String(key) : key)
+
+// Check own properties first so the name rule only runs for inherited keys.
 const hasPropertySignature = (input: object, key: PropertyKey): boolean =>
-  key === "__proto__" ? Object.hasOwn(input, key) : key in input
+  Object.hasOwn(input, key) || (key in input && !requiresOwnProperty(key))
 
 /** @internal */
 export function getCandidateIndex(types: ReadonlyArray<AST>): CandidateIndex {
@@ -3583,6 +3693,7 @@ export function getCandidateIndex(types: ReadonlyArray<AST>): CandidateIndex {
  * ```
  *
  * @see {@link isUnion}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -3611,6 +3722,7 @@ export interface Union<A extends AST = AST> extends ASTNode {
 /**
  * Local matching options stored on {@link Union} nodes.
  *
+ * @stability stable
  * @category options
  * @since 4.0.0
  */
@@ -3622,6 +3734,7 @@ export interface UnionOptions {
 /**
  * Constructs a {@link Union}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -3684,23 +3797,14 @@ export const Union: new<A extends AST = AST>(
       return parseUnionCandidates(ast, parser, candidates, input, options)
     }
   }
-  private _rebuild(
-    recur: (ast: AST) => AST,
-    checks: Checks | undefined,
-    encodingChecks: Checks | undefined
-  ): Union<AST> {
-    const types = mapOrSame(this.types, recur)
-    return types === this.types && checks === this.checks && encodingChecks === this.encodingChecks ?
-      this :
-      new Union(types, this.options, this.annotations, checks, undefined, this.context, encodingChecks)
-  }
   /** @internal */
   recur(recur: (ast: AST) => AST): Union<AST> {
-    return this._rebuild(recur, this.checks, this.encodingChecks)
+    const types = mapOrSame(this.types, recur)
+    return types === this.types ? this : copy<Union<AST>>(this, { types, encoding: undefined })
   }
   /** @internal */
   flip(recur: (ast: AST) => AST): Union<AST> {
-    return this._rebuild(recur, this.encodingChecks, this.checks)
+    return flipChecks(this.recur(recur))
   }
   /** @internal */
   matchPart(s: string, options: ParseOptions): LiteralValue | undefined {
@@ -3800,7 +3904,14 @@ function parseUnionCandidates(
     if (state.out) return state.out
     return Effect.fail(new SchemaIssue.AnyOf(ast, state.issues ?? [], input, options))
   }
-  return resumeUnion(eff, state)
+  if (effectIsExit(eff)) return resumeUnion(eff, state)
+  // Reparse on later runs to avoid reusing mutable traversal state.
+  let first = true
+  return Effect.suspend(() => {
+    if (!first) return parseUnionCandidates(ast, parser, candidates, input, options)
+    first = false
+    return resumeUnion(eff, state)
+  })
 }
 
 function resumeUnion(
@@ -3808,8 +3919,7 @@ function resumeUnion(
   state: UnionParserState
 ): Effect.Effect<unknown, SchemaIssue.Issue, any> {
   return Effect.flatMapEager(eff, (_) => {
-    if (state.out === InternalParser.sameExit) return Effect.succeed(state.input)
-    if (state.out) return state.out
+    if (state.out) return InternalParser.isSameExit(state.out) ? Effect.succeed(state.input) : state.out
     return Effect.fail(new SchemaIssue.AnyOf(state.ast, state.issues ?? [], state.input, state.options))
   })
 }
@@ -3883,6 +3993,7 @@ function formatIsOptional(isOptional: boolean | undefined): string {
  * ```
  *
  * @see {@link isSuspend}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -3903,6 +4014,7 @@ export interface Suspend extends ASTNode {
 /**
  * Constructs a {@link Suspend}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -3927,8 +4039,7 @@ export const Suspend: new(
       throw new Error("Cannot add checks to Suspend")
     }
     super(annotations, undefined, encoding, context)
-    let ast: AST
-    this.thunk = () => ast ??= thunk()
+    this.thunk = memoizeThunk(thunk)
   }
   /** @internal */
   getParser(compile: SchemaParser.Compiler): SchemaParser.Parser {
@@ -3949,6 +4060,11 @@ export const Suspend: new(
   getExpected(getExpected: (ast: AST) => string): string {
     return getExpected(this.thunk())
   }
+}
+
+function memoizeThunk(thunk: Suspend["thunk"]): Suspend["thunk"] {
+  let ast: AST
+  return () => ast ??= thunk()
 }
 
 // -----------------------------------------------------------------------------
@@ -3973,6 +4089,7 @@ export const Suspend: new(
  * @see {@link FilterGroup}
  * @see {@link Check}
  * @see {@link isPattern}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -3992,6 +4109,7 @@ export interface Filter<in E> extends Pipeable.Pipeable {
 /**
  * Constructs a {@link Filter}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -4046,6 +4164,7 @@ export const Filter: new<E>(
  *
  * @see {@link Filter}
  * @see {@link Check}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -4063,6 +4182,7 @@ export interface FilterGroup<in E> extends Pipeable.Pipeable {
 /**
  * Constructs a {@link FilterGroup}.
  *
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -4104,6 +4224,7 @@ export const FilterGroup: new<E>(
  *
  * @see {@link Filter}
  * @see {@link FilterGroup}
+ * @stability stable
  * @category models
  * @since 4.0.0
  */
@@ -4145,7 +4266,6 @@ export function isFinite(annotations?: Schema.Annotations.Filter) {
         payload: null
       },
       toJsonSchema: () => ({ type: "number" }),
-      toCode: () => ({ runtime: "Schema.isFinite()" }),
       arbitraryConstraint: {
         number: "finite"
       },
@@ -4175,7 +4295,7 @@ const numberToJson = new Link(
  *
  * **Details**
  *
- * The filter can be used with `Schema.filter` or attached directly to a
+ * The filter can be used with `Schema.check` or attached directly to a
  * `String` AST node through checks. The regular expression is cloned and its
  * `lastIndex` is reset before each test, so global and sticky expressions are
  * deterministic and the provided regular expression is not mutated. The
@@ -4202,6 +4322,7 @@ const numberToJson = new Link(
  * ```
  *
  * @see {@link Filter}
+ * @stability stable
  * @category constructors
  * @since 4.0.0
  */
@@ -4235,11 +4356,12 @@ export function isPattern(regExp: globalThis.RegExp, annotations?: Schema.Annota
 const bodyOwners = new WeakMap<AST, AST>()
 
 function copy<A extends AST>(ast: A, changes: Partial<AST>): A {
-  // AST copies preserve the prototype and enumerable values, not property descriptors.
-  const out = Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes) as A
-  if (Reflect.ownKeys(changes).every((key) => key === "context" || key === "encoding")) {
-    bodyOwners.set(out, getContextOwner(ast))
-  }
+  return Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes) as A
+}
+
+function copyBody<A extends AST>(ast: A, changes: Pick<Partial<AST>, "context" | "encoding">): A {
+  const out = copy(ast, changes)
+  bodyOwners.set(out, getContextOwner(ast))
   return out
 }
 
@@ -4249,14 +4371,14 @@ export function getContextOwner<A extends AST>(ast: A): A {
   if (existing !== undefined) return existing as A
   if (ast.encoding === undefined) return ast
   // A body representative must not expose or retain the node's own codec.
-  const owner = Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, { encoding: undefined }) as A
+  const owner = copy(ast, { encoding: undefined })
   bodyOwners.set(ast, owner)
   return owner
 }
 
 /** @internal */
 export function replaceEncoding<A extends AST>(ast: A, encoding: Encoding | undefined): A {
-  return ast.encoding === encoding ? ast : copy(ast, { encoding })
+  return ast.encoding === encoding ? ast : copyBody(ast, { encoding })
 }
 
 /** @internal */
@@ -4268,7 +4390,7 @@ export function replaceContext<A extends AST>(ast: A, context: Context | undefin
   if (owner.context === context && owner.encoding === ast.encoding) {
     return owner
   }
-  return copy(ast, { context })
+  return copyBody(ast, { context })
 }
 
 /** @internal */
@@ -4279,8 +4401,7 @@ export function getLastEncoding(ast: AST): AST {
 /** @internal */
 export function annotate<A extends AST>(ast: A, annotations: Schema.Annotations.Annotations): A {
   if (ast.checks) {
-    const last = ast.checks[ast.checks.length - 1]
-    return replaceChecks(ast, Arr.append(ast.checks.slice(0, -1), last.annotate(annotations)))
+    return replaceChecks(ast, mapLast(ast.checks, (check) => check.annotate(annotations)))
   }
   return copy(ast, { annotations: { ...ast.annotations, ...annotations } })
 }
@@ -4307,11 +4428,17 @@ export function mapLink(link: Link, f: (ast: AST) => AST): Link {
   return to === link.to ? link : new Link(to, link.transformation)
 }
 
+function mapLast<A>(items: readonly [A, ...Array<A>], f: (item: A) => A): readonly [A, ...Array<A>] {
+  const last = items[items.length - 1]
+  const out = f(last)
+  if (last === out) return items
+  const copy: [A, ...Array<A>] = [...items]
+  copy[copy.length - 1] = out
+  return copy
+}
+
 function updateLastLink(encoding: Encoding, f: (ast: AST) => AST): Encoding {
-  const links = encoding
-  const last = links[links.length - 1]
-  const out = mapLink(last, f)
-  return out === last ? encoding : Arr.append(encoding.slice(0, encoding.length - 1), out)
+  return mapLast(encoding, (link) => mapLink(link, f))
 }
 
 /** @internal */
@@ -4398,30 +4525,39 @@ export function mapOrSame<A>(as: ReadonlyArray<A>, f: (a: A) => A): ReadonlyArra
   return out ?? as
 }
 
-/** @internal */
-export function annotateKey<A extends AST>(ast: A, annotations: Schema.Annotations.Key<unknown>): A {
-  const context = ast.context ?
-    new Context(
-      ast.context.isOptional,
-      ast.context.isMutable,
-      ast.context.constructorDefault,
-      { ...ast.context.annotations, ...annotations }
-    ) :
-    new Context(false, false, undefined, annotations)
-  return replaceContext(ast, context)
+function updateContext<A extends AST>(
+  ast: A,
+  optional = isOptional(ast),
+  mutable = isMutable(ast),
+  constructorDefault = ast.context?.constructorDefault,
+  annotations = ast.context?.annotations
+): A {
+  return replaceContext(ast, new Context(optional, mutable, constructorDefault, annotations))
+}
+
+function setContextFlag(key: "isOptional" | "isMutable") {
+  const optional = key === "isOptional" ? true : undefined
+  const mutable = key === "isMutable" ? true : undefined
+  const set: <A extends AST>(ast: A) => A = memoizeIdempotent(<A extends AST>(ast: A): A =>
+    last(ast.context?.[key] ? ast : updateContext(ast, optional, mutable))
+  )
+  const last = applyToLastLink(set)
+  return set
 }
 
 /** @internal */
-export const optionalKey: <A extends AST>(ast: A) => A = memoizeIdempotent(<A extends AST>(ast: A): A => {
-  const context = ast.context ?
-    ast.context.isOptional === false ?
-      new Context(true, ast.context.isMutable, ast.context.constructorDefault, ast.context.annotations) :
-      ast.context :
-    new Context(true, false)
-  return optionalKeyLastLink(replaceContext(ast, context))
-})
+export function annotateKey<A extends AST>(ast: A, annotations: Schema.Annotations.Key<unknown>): A {
+  return updateContext(
+    ast,
+    undefined,
+    undefined,
+    undefined,
+    ast.context ? { ...ast.context.annotations, ...annotations } : annotations
+  )
+}
 
-const optionalKeyLastLink = applyToLastLink(optionalKey)
+/** @internal */
+export const optionalKey: <A extends AST>(ast: A) => A = setContextFlag("isOptional")
 
 /** @internal */
 export const optional = memoize(<A extends AST>(ast: A): Union<A | Undefined> =>
@@ -4429,26 +4565,14 @@ export const optional = memoize(<A extends AST>(ast: A): Union<A | Undefined> =>
 )
 
 /** @internal */
-export const mutableKey = memoizeIdempotent(<A extends AST>(ast: A): A => {
-  const context = ast.context ?
-    ast.context.isMutable === false ?
-      new Context(ast.context.isOptional, true, ast.context.constructorDefault, ast.context.annotations) :
-      ast.context :
-    new Context(false, true)
-  return mutableKeyLastLink(replaceContext(ast, context))
-})
-
-const mutableKeyLastLink = applyToLastLink(mutableKey)
+export const mutableKey = setContextFlag("isMutable")
 
 /** @internal */
 export function withConstructorDefault<A extends AST>(
   ast: A,
   defaultValue: Effect.Effect<unknown, SchemaIssue.Issue>
 ): A {
-  const context = ast.context ?
-    new Context(ast.context.isOptional, ast.context.isMutable, defaultValue, ast.context.annotations) :
-    new Context(false, false, defaultValue)
-  return replaceContext(ast, context)
+  return updateContext(ast, undefined, undefined, defaultValue)
 }
 
 /**
@@ -4465,6 +4589,7 @@ export function withConstructorDefault<A extends AST>(
  * @see {@link Link}
  * @see {@link Encoding}
  * @see {@link flip}
+ * @stability stable
  * @category transforming
  * @since 4.0.0
  */
@@ -4482,16 +4607,24 @@ function parseParameter(ast: AST): {
 } {
   const literals: Array<PropertyKey> = []
   const parameters: Array<AST> = []
+  function addLiteral(literal: PropertyKey) {
+    if (!literals.includes(literal)) {
+      literals.push(literal)
+    }
+  }
   function go(ast: AST) {
     switch (ast._tag) {
       case "Literal":
-        if (Predicate.isPropertyKey(ast.literal) && !literals.includes(ast.literal)) {
-          literals.push(ast.literal)
+        if (Predicate.isPropertyKey(ast.literal)) {
+          addLiteral(ast.literal)
         }
         return
       case "UniqueSymbol":
-        if (!literals.includes(ast.symbol)) {
-          literals.push(ast.symbol)
+        addLiteral(ast.symbol)
+        return
+      case "Enum":
+        for (const [, value] of ast.enums) {
+          addLiteral(value)
         }
         return
       case "Never":
@@ -4532,6 +4665,7 @@ export function record(key: AST, value: AST): Objects {
  *
  * @see `Schema.optionalKey`
  * @see {@link Context}
+ * @stability stable
  * @category predicates
  * @since 4.0.0
  */
@@ -4558,16 +4692,63 @@ function extractStructuralChecks(checks: Checks): Checks | undefined {
   return Arr.isArrayNonEmpty(out) ? out : undefined
 }
 
-function canPreserveEncodingChecks(ast: AST): boolean {
-  let preserve = true
+// Suspensions are leaves in this walk. Only resolving a suspension may call its thunk.
+function everyNode(root: AST, predicate: (ast: AST) => boolean, proven?: WeakSet<AST>): boolean {
+  const nodes = new Set([root])
+  for (const ast of nodes) {
+    if (proven?.has(ast)) continue
+    if (!predicate(ast)) return false
+    if (!isSuspend(ast) && "recur" in ast) ast.recur(visit)
+  }
+  if (proven) {
+    for (const ast of nodes) {
+      proven.add(ast)
+    }
+  }
+  return true
+
   function visit(child: AST): AST {
-    preserve = preserve && !child.encoding && !isSuspend(child)
-    if (preserve && "recur" in child) child.recur(visit)
+    nodes.add(child)
     return child
   }
-  if ("recur" in ast) ast.recur(visit)
-  return preserve
 }
+
+const preservesShape = new WeakSet<AST>()
+
+function projectChecks(ast: AST, checks: Checks): Checks | undefined {
+  const structural = isArrays(ast) || isObjects(ast) || isDeclaration(ast) && ast.typeParameters.length > 0
+  if (
+    structural && checks.every(isStructuralCheck) ||
+    everyNode(ast, (node) => !node.encoding && !isSuspend(node), preservesShape)
+  ) {
+    return checks
+  }
+  if (structural) return extractStructuralChecks(checks)
+}
+
+function hasDirectionalParser(ast: AST): boolean {
+  return isDeclaration(ast) && ast.encodingRun !== undefined && ast.encodingRun !== ast.run
+}
+
+function canReuse(root: AST, edge: Suspend["thunk"]): boolean {
+  function same(ast: AST): boolean {
+    if (isSuspend(ast)) return ast.thunk === edge
+    return !hasDirectionalParser(ast) &&
+      !("encodingChecks" in ast && ast.checks && projectChecks(ast, ast.checks) !== ast.checks)
+  }
+  return everyNode(root, same)
+}
+
+const types = new WeakMap<AST, AST>()
+const reversed = new WeakMap<AST, AST>()
+const encoded = new WeakSet<AST>()
+const reprojected = new WeakSet<AST>()
+const flippedFrom = new WeakMap<AST, AST>()
+interface FlippedSuspension {
+  readonly source: Suspend
+  project(ast: Suspend): Suspend
+}
+const flippedThunks = new WeakMap<Suspend["thunk"], FlippedSuspension>()
 
 /**
  * Strips all encoding transformations from an AST, returning the decoded
@@ -4591,29 +4772,56 @@ function canPreserveEncodingChecks(ast: AST): boolean {
  *
  * @see {@link toEncoded}
  * @see {@link flip}
+ * @stability stable
  * @category transforming
  * @since 4.0.0
  */
-export const toType = memoizeIdempotent(<A extends AST>(ast: A): A => {
+export const toType = <A extends AST>(ast: A): A => flippedFrom.has(ast) ? toFlippedType(ast) : stripEncoding(ast)
+
+const toFlippedType = memoize(<A extends AST>(ast: A): A => {
+  const source = flippedFrom.get(ast)
+  // The public encoded projection is idempotent, including when requested as toType(flip(ast)).
+  if (source && encoded.has(source)) return source as A
+  const out = stripEncoding(ast)
+  if (source) encoded.add(out)
+  return out
+})
+
+function stripEncoding<A extends AST>(ast: A): A {
+  const cached = types.get(ast)
+  if (cached) return cached as A
+  const source = flippedFrom.get(ast)
+  const wasProjected = source && types.get(source) === source
+  const out = source && reversed.get(source) || projectType(ast)
+  if (wasProjected) reversed.set(source, out)
+  types.set(ast, out)
+  // Projected nodes map to themselves, so the cache also identifies completed projections.
+  if (out !== ast) types.set(out, out)
+  return out as A
+}
+
+function projectOwner<A extends AST>(ast: A, project: (ast: A) => AST): A | undefined {
   const owner = getContextOwner(ast)
   if (owner !== ast) {
-    const type = toType(owner)
-    return type === owner && ast.encoding === undefined ? ast : replaceContext(type, ast.context)
+    const out = project(owner)
+    return out === owner && !ast.encoding ? ast : replaceContext(out, ast.context) as A
   }
-  const type = ("recur" in ast ? ast.recur(toType) : ast) as A
+}
+
+function projectType<A extends AST>(ast: A): A {
+  const owned = projectOwner(ast, stripEncoding)
+  if (owned) return owned
+  if (isSuspend(ast)) return (flippedThunks.get(ast.thunk)?.project(ast) ?? ast.recur(stripEncoding)) as A
+  const type = ("recur" in ast ? ast.recur(stripEncoding) : ast) as A
   if ("encodingChecks" in type && type.encodingChecks) {
-    const checks = canPreserveEncodingChecks(ast)
-      ? type.encodingChecks
-      : isArrays(type) || isObjects(type) || isDeclaration(type) && type.typeParameters.length > 0
-      ? extractStructuralChecks(type.encodingChecks)
-      : undefined
     return copy(type, {
       encodingChecks: undefined,
-      checks: combineChecks(type.checks, checks)
+      checks: combineChecks(projectChecks(ast, type.encodingChecks), type.checks)
     })
   }
-  return type
-})
+  // A flipped declaration and its encoded projection need distinct reverse parsers.
+  return type === ast && hasDirectionalParser(type) && flippedFrom.has(ast) ? copy(type, {}) : type
+}
 
 /**
  * Returns the encoded (wire-format) AST by flipping and then stripping
@@ -4638,29 +4846,21 @@ export const toType = memoizeIdempotent(<A extends AST>(ast: A): A => {
  *
  * @see {@link toType}
  * @see {@link flip}
+ * @stability stable
  * @category transforming
  * @since 4.0.0
  */
-export const toEncoded = memoizeIdempotent((ast: AST): AST => {
-  return toType(flip(ast))
-})
+export const toEncoded = (ast: AST): AST => toType(flip(ast))
 
 function flipEncoding(ast: AST, encoding: Encoding): AST {
-  const links = encoding
-  const len = links.length
-  const last = links[len - 1]
-  const ls: Arr.NonEmptyArray<Link> = [
-    new Link(flip(replaceEncoding(ast, undefined)), links[0].transformation.flip())
-  ]
-  for (let i = 1; i < len; i++) {
-    ls.unshift(new Link(flip(links[i - 1].to), links[i].transformation.flip()))
-  }
-  const to = flip(last.to)
-  if (to.encoding) {
-    return replaceEncoding(to, [...to.encoding, ...ls])
-  } else {
-    return replaceEncoding(to, ls)
-  }
+  let from = replaceEncoding(ast, undefined)
+  const reversed = encoding.map((link) => {
+    const out = new Link(flip(from), link.transformation.flip())
+    from = link.to
+    return out
+  }).reverse() as Arr.NonEmptyArray<Link>
+  const to = flip(from)
+  return replaceEncoding(to, to.encoding ? [...to.encoding, ...reversed] : reversed)
 }
 
 /**
@@ -4669,7 +4869,7 @@ function flipEncoding(ast: AST, encoding: Encoding): AST {
  * **Details**
  *
  * After flipping, what was decoding becomes encoding and vice versa. This is
- * the core operation behind `Schema.encode` — encoding a value is decoding
+ * the core operation behind `Schema.encodeEffect` — encoding a value is decoding
  * with a flipped SchemaAST.
  *
  * - Memoized: same input reference → same output reference.
@@ -4677,31 +4877,54 @@ function flipEncoding(ast: AST, encoding: Encoding): AST {
  *
  * @see {@link toType}
  * @see {@link toEncoded}
+ * @stability stable
  * @category transforming
  * @since 4.0.0
  */
 export const flip = memoize((ast: AST): AST => {
+  const out = flipAST(ast)
+  if (out !== ast) flippedFrom.set(out, ast)
+  return out
+})
+
+function flipAST(ast: AST): AST {
   if (ast.encoding) {
     return flipEncoding(ast, ast.encoding)
   }
-  const owner = getContextOwner(ast)
-  if (owner !== ast) {
-    const flipped = flip(owner)
-    return flipped === owner ? ast : replaceContext(flipped, ast.context)
+  const owned = projectOwner(ast, flip)
+  if (owned) return owned
+  if (isSuspend(ast)) {
+    const previous = flippedThunks.get(ast.thunk)
+    if (previous) return copy(ast, { thunk: previous.source.thunk })
+    const flipped = ast.recur(flip)
+    // Register the projection here so decoding alone does not pull in flip.
+    flippedThunks.set(flipped.thunk, {
+      source: ast,
+      project(node) {
+        const thunk = memoizeThunk(() => reverseBody(ast.thunk(), thunk))
+        return copy(node, { thunk })
+      }
+    })
+    return flipped
   }
-  return "flip" in ast ? ast.flip(flip) : "recur" in ast ? ast.recur(flip) : ast
-})
+  return "flip" in ast ? ast.flip(flip) : ast
+}
 
-/** @internal */
-export function containsUndefined(ast: AST): boolean {
-  switch (ast._tag) {
-    case "Undefined":
-      return true
-    case "Union":
-      return ast.types.some(containsUndefined)
-    default:
-      return false
+function reverseBody(body: AST, edge: Suspend["thunk"]): AST {
+  if (types.get(body) !== body) return stripEncoding(flip(body))
+  const existing = reversed.get(body)
+  if (existing) return existing
+  // A projected body can close its own cycle if all suspended edges lead back here
+  // and reversing it preserves the checks and declaration callbacks.
+  if (canReuse(body, edge)) {
+    reversed.set(body, body)
+    return body
   }
+  const out = stripEncoding(flip(body))
+  // The first reversal can discard checks. Further reversals can reuse the pair.
+  if (reprojected.has(body) && !reversed.has(out)) reversed.set(out, body)
+  reprojected.add(out)
+  return out
 }
 
 function fromConst<const T>(
@@ -4716,16 +4939,24 @@ function fromConst<const T>(
   }
 }
 
+// The refinement of each parser built by `fromRefinement`. Such a parser
+// returns a present input unchanged exactly when its refinement accepts it.
+const refinements = new WeakMap<SchemaParser.Parser, (input: unknown) => boolean>()
+
 function fromRefinement<T>(
   ast: AST,
   refinement: (input: unknown) => input is T
 ): SchemaParser.Parser {
-  return (input, options) => {
+  const parser: SchemaParser.Parser = (input, options) => {
     if (input === InternalParser.missing) return InternalParser.missingExit
     if (refinement(input)) return InternalParser.sameExit
     return Effect.fail(new SchemaIssue.InvalidType(ast, input, options))
   }
+  refinements.set(parser, refinement)
+  return parser
 }
+
+const templateNumberPrefix = new globalThis.RegExp(FINITE_PATTERN, "y")
 
 function segmentTemplateLiteralParts(
   ast: TemplateLiteral,
@@ -4735,50 +4966,74 @@ function segmentTemplateLiteralParts(
   const parts = ast.encodedParts
   const literals = ast.literals
   const inputLength = input.length
-  for (let i = 0; i < literals.length; i++) {
-    const literal = literals[i]
+  for (const literal of literals) {
     if (literal && !input.includes(literal)) return undefined
   }
   if (ast.suffixLengths[0] > inputLength) return undefined
 
   const out = new Array<string>(parts.length)
   let failures: Set<number> | undefined
+  let untried: Array<number> | undefined
+  let attemptsLeft = parts.length * 2
+  function canMatch(): boolean {
+    if (
+      --attemptsLeft < 0 &&
+      parts.some((part) => part.checks || (part._tag !== "String" && part._tag !== "Number" && part._tag !== "Literal"))
+    ) {
+      attemptsLeft = Infinity
+    }
+    return attemptsLeft >= 0
+  }
+
   function go(i: number, pos: number): boolean {
     if (i === parts.length) return pos === inputLength
     if (failures?.has(i * (inputLength + 1) + pos)) return false
     const part = parts[i]
-    if (i === parts.length - 1) {
-      const s = input.slice(pos)
-      if (part.matchPart(s, options) !== undefined) {
-        out[i] = s
-        return true
-      }
-    } else if (part._tag === "Literal") {
+    const anyString = part._tag === "String" && !part.checks
+    if (part._tag === "Literal") {
       const s = literals[i]!
       if (input.startsWith(s, pos) && go(i + 1, pos + s.length)) {
         out[i] = s
         return true
       }
+    } else if (i === parts.length - 1) {
+      const s = input.slice(pos)
+      if (anyString || canMatch() && part.matchPart(s, options) !== undefined) {
+        out[i] = s
+        return true
+      }
     } else {
-      const maximumEnd = inputLength - ast.suffixLengths[i + 1]
+      let maximumEnd = inputLength - ast.suffixLengths[i + 1]
+      if (part._tag === "Number" && parts[i + 1]._tag === "String" && part.getPrefixEnd) {
+        if (!canMatch()) return false
+        maximumEnd = Math.min(maximumEnd, part.getPrefixEnd(input, pos))
+      }
       // Splits preceding a literal only need to consider occurrences of that literal.
       const anchor = literals[i + 1]
-      let end = anchor === undefined ? maximumEnd : input.lastIndexOf(anchor, maximumEnd)
-      while (end >= pos) {
-        const s = input.slice(pos, end)
-        if (part.matchPart(s, options) !== undefined && go(i + 1, end)) {
-          out[i] = s
+      let end = (anyString ? untried?.[i] : undefined) ??
+        (anchor === undefined ? maximumEnd : input.lastIndexOf(anchor, maximumEnd))
+      while (end >= pos && attemptsLeft >= 0) {
+        if (
+          (anyString || canMatch() && part.matchPart(input.slice(pos, end), options) !== undefined) && go(i + 1, end)
+        ) {
+          out[i] = input.slice(pos, end)
           return true
         }
-        if (end === 0) break
-        end = anchor === undefined ? end - 1 : input.lastIndexOf(anchor, end - 1)
+        end = end === 0 || anchor === undefined ? end - 1 : input.lastIndexOf(anchor, end - 1)
       }
+      // The suffix only depends on the end position. Changing this string's
+      // start cannot rescue an end position whose suffix already failed.
+      if (anyString) (untried ??= [])[i] = end
     }
     failures ??= new Set()
     failures.add(i * (inputLength + 1) + pos)
     return false
   }
-  return go(0, 0) ? out : undefined
+  if (go(0, 0)) return out
+  if (attemptsLeft < 0) {
+    return FlatTemplate.segment(FlatTemplate.makeSteps(ast), input)
+  }
+  return undefined
 }
 
 /** @internal */
@@ -4806,12 +5061,19 @@ export const parameterFromString = applyToSelfOrLastLinkEncodingIdempotent((ast)
   }
 })
 
+// These parts have already been checked for encodings, including inside unions.
+const plainPartFromString = memoize((part: AST): AST => {
+  if ("toCodecStringTree" in part) return part.toCodecStringTree()
+  return "recur" in part ? part.recur(plainPartFromString) : part
+})
+
 const partFromString = applyToSelfOrLastLinkEncodingIdempotent((ast) => {
   switch (ast._tag) {
     default:
       return ast
     case "Number":
     case "Literal":
+    case "Enum":
     case "BigInt":
       return ast.toCodecStringTree()
     case "Union":
@@ -5001,7 +5263,7 @@ export function getConstructorDescriptor(ast: AST): ConstructorDescriptor | unde
  * **Details**
  *
  * If the node has {@link Checks}, returns annotations from the last check
- * (which is where user-supplied annotations end up after `.pipe(Schema.annotations(...))`).
+ * (which is where user-supplied annotations end up after `.pipe(Schema.annotate(...))`).
  * Otherwise returns the node's `annotations` directly.
  *
  * **Example** (Reading annotations)
@@ -5018,6 +5280,7 @@ export function getConstructorDescriptor(ast: AST): ConstructorDescriptor | unde
  * @see {@link resolveIdentifier}
  * @see {@link resolveTitle}
  * @see {@link resolveDescription}
+ * @stability stable
  * @category annotations
  * @since 4.0.0
  */
@@ -5032,6 +5295,7 @@ export const resolve: (ast: AST) => Schema.Annotations.Annotations | undefined =
  * are present. Returns `undefined` if the key is not found.
  *
  * @see {@link resolve}
+ * @stability stable
  * @category annotations
  * @since 4.0.0
  */
@@ -5042,11 +5306,12 @@ export const resolveAt: <A>(key: string) => (ast: AST) => A | undefined = Intern
  *
  * **Details**
  *
- * The identifier is typically set by `Schema.annotations({ identifier: "..." })`
+ * The identifier is typically set by `Schema.annotate({ identifier: "..." })`
  * and is used for error messages and schema identification.
  *
  * @see {@link resolve}
  * @see {@link resolveTitle}
+ * @stability stable
  * @category annotations
  * @since 4.0.0
  */
@@ -5059,6 +5324,7 @@ export const resolveIdentifier: (ast: AST) => string | undefined = InternalAnnot
  * @see {@link resolveIdentifier}
  * @see {@link resolveDescription}
  *
+ * @stability stable
  * @category annotations
  * @since 4.0.0
  */
@@ -5071,6 +5337,7 @@ export const resolveTitle: (ast: AST) => string | undefined = InternalAnnotation
  * @see {@link resolveTitle}
  * @see {@link resolveIdentifier}
  *
+ * @stability stable
  * @category annotations
  * @since 4.0.0
  */

@@ -23,6 +23,7 @@ import type * as courseValidators from "../courseValidators.js";
 import type * as courses from "../courses.js";
 import type * as crons from "../crons.js";
 import type * as demoReset from "../demoReset.js";
+import type * as emailDeliveries from "../emailDeliveries.js";
 import type * as emailPreview from "../emailPreview.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
@@ -33,6 +34,7 @@ import type * as mcpValidators from "../mcpValidators.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
+import type * as resendWebhook from "../resendWebhook.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
 
@@ -58,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   courses: typeof courses;
   crons: typeof crons;
   demoReset: typeof demoReset;
+  emailDeliveries: typeof emailDeliveries;
   emailPreview: typeof emailPreview;
   emailSender: typeof emailSender;
   http: typeof http;
@@ -68,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
+  resendWebhook: typeof resendWebhook;
   seed: typeof seed;
   settings: typeof settings;
 }>;

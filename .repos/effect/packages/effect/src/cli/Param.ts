@@ -12,6 +12,7 @@
  * @since 4.0.0
  */
 import * as Config from "../Config.ts"
+import * as Context from "../Context.ts"
 import * as Effect from "../Effect.ts"
 import { dual, identity, type LazyArg } from "../Function.ts"
 import * as Option from "../Option.ts"
@@ -20,11 +21,12 @@ import * as Predicate from "../Predicate.ts"
 import type * as Redacted_ from "../Redacted.ts"
 import * as Result from "../Result.ts"
 import * as Schema from "../Schema.ts"
-import type { Covariant } from "../Types.ts"
+import type { Covariant, NoInfer } from "../Types.ts"
 import * as CliError from "./CliError.ts"
 import type { Environment } from "./Command.ts"
 import * as Primitive from "./Primitive.ts"
 import * as Prompt from "./Prompt.ts"
+import * as TerminalCapabilities from "./TerminalCapabilities.ts"
 
 const TypeId = "~effect/cli/Param"
 
@@ -213,6 +215,20 @@ export interface Single<Kind extends ParamKind, out A> extends Param<Kind, A> {
   readonly primitiveType: Primitive.Primitive<A>
   readonly typeName?: string | undefined
   readonly hidden: boolean
+  /**
+   * Raw value used for a bare flag. See `withOptionalValue`.
+   */
+  readonly optionalValue?: string | undefined
+  /**
+   * Long name that sets a boolean flag to `false`. `undefined` means the
+   * default `no-<name>`, `false` means no negated form. See `withNegation`.
+   */
+  readonly negation?: string | false | undefined
+  /**
+   * User-defined annotations attached with `annotate`. Never read by the
+   * parser or by help; surfaced by `CommandSpec` for documentation tooling.
+   */
+  readonly annotations: Context.Context<never>
 }
 
 /**
@@ -248,7 +264,34 @@ export interface Transform<Kind extends ParamKind, in out A, out B> extends Para
     parse: Parse<A>,
     alternatives: ReadonlyArray<LazyArg<Parse<unknown>>>
   ) => Parse<B>
+  /**
+   * Structural description of the fallback this node adds when the parameter
+   * is missing, if any. Set by `withDefault`, `withFallbackConfig` and
+   * `withFallbackPrompt`; it is never evaluated, only reported.
+   */
+  readonly fallback?: Fallback | undefined
 }
+
+/**
+ * Describes, without evaluating it, how a parameter obtains a value when it is
+ * absent from the command line.
+ *
+ * **Details**
+ *
+ * `Default` carries the literal value given to `withDefault`. The other
+ * variants only record that a fallback exists: an effectful default, a
+ * `Config` lookup or an interactive prompt cannot be inspected without
+ * running them, so documentation tooling describes them by kind.
+ *
+ * @stability unstable
+ * @category models
+ * @since 4.1.3
+ */
+export type Fallback =
+  | { readonly _tag: "Default"; readonly value: unknown }
+  | { readonly _tag: "DefaultEffect" }
+  | { readonly _tag: "Config" }
+  | { readonly _tag: "Prompt" }
 
 /**
  * Parameter node that turns a missing argument or flag into `Option.none()` and
@@ -362,6 +405,9 @@ export const makeSingle = <const Kind extends ParamKind, A>(params: {
   readonly description?: Option.Option<string> | undefined
   readonly aliases?: ReadonlyArray<string> | undefined
   readonly hidden?: boolean | undefined
+  readonly optionalValue?: string | undefined
+  readonly negation?: string | false | undefined
+  readonly annotations?: Context.Context<never> | undefined
 }): Single<Kind, A> => {
   const parse: Parse<A> = (args) =>
     params.kind === argumentKind
@@ -373,6 +419,7 @@ export const makeSingle = <const Kind extends ParamKind, A>(params: {
     description: params.description ?? Option.none(),
     aliases: params.aliases ?? [],
     hidden: params.hidden ?? false,
+    annotations: params.annotations ?? Context.empty(),
     parse
   }, Proto)
 }
@@ -1063,6 +1110,64 @@ export const withHidden = <Kind extends ParamKind, A>(self: Param<Kind, A>): Par
     }))
 
 /**
+ * Attaches a user-defined annotation to a parameter.
+ *
+ * **When to use**
+ *
+ * Use when documentation tooling needs facts the parser cannot know, such as
+ * the environment variable behind a `withFallbackConfig`, or a deprecation
+ * note. Annotations are keyed by a `Context.Key`, exactly like
+ * `Command.annotate`.
+ *
+ * **Details**
+ *
+ * Annotations never affect parsing, help or completions. They are reported
+ * by `CommandSpec.resolve` on each flag and argument, and survive combinators
+ * applied before or after them.
+ *
+ * **Example** (Recording the environment variable behind a config fallback)
+ *
+ * ```ts import.meta.vitest
+ * import { Config, Context } from "effect"
+ * import { Param } from "effect/cli"
+ *
+ * const EnvVar = Context.Service<never, string>("app/EnvVar")
+ *
+ * const token = Param.String(Param.flagKind, "token").pipe(
+ *   Param.withFallbackConfig(Config.String("APP_TOKEN")),
+ *   Param.annotate(EnvVar, "APP_TOKEN")
+ * )
+ * token.kind // => "flag"
+ * ```
+ *
+ * @see {@link Single} for where annotations are stored
+ *
+ * @stability unstable
+ * @category metadata
+ * @since 4.1.3
+ */
+export const annotate: {
+  <I, S>(
+    key: Context.Key<I, S>,
+    value: NoInfer<S>
+  ): <Kind extends ParamKind, A>(self: Param<Kind, A>) => Param<Kind, A>
+  <Kind extends ParamKind, A, I, S>(
+    self: Param<Kind, A>,
+    key: Context.Key<I, S>,
+    value: NoInfer<S>
+  ): Param<Kind, A>
+} = dual(3, <Kind extends ParamKind, A, I, S>(
+  self: Param<Kind, A>,
+  key: Context.Key<I, S>,
+  value: NoInfer<S>
+): Param<Kind, A> =>
+  transformSingle(self, <X>(single: Single<Kind, X>) =>
+    makeSingle({
+      ...single,
+      annotations: Context.add(single.annotations, key, value)
+    })))
+
+/**
  * Transforms the parsed value of an option using a mapping function.
  *
  * **Example** (Mapping parsed values)
@@ -1104,7 +1209,8 @@ const transform = <Kind extends ParamKind, A, B>(
     parse: Parse<A>,
     alternatives: ReadonlyArray<LazyArg<Parse<unknown>>>
   ) => Parse<B>,
-  alternatives: ReadonlyArray<LazyArg<Param<Kind, unknown>>> = []
+  alternatives: ReadonlyArray<LazyArg<Param<Kind, unknown>>> = [],
+  fallback?: Fallback | undefined
 ): Transform<Kind, A, B> => {
   const alternativeParsers = alternatives.map((alternative) => () => alternative().parse)
   return Object.assign(Object.create(Proto), {
@@ -1113,6 +1219,7 @@ const transform = <Kind extends ParamKind, A, B>(
     param: self,
     alternatives,
     f,
+    fallback,
     parse: f(self.parse, alternativeParsers)
   })
 }
@@ -1134,6 +1241,7 @@ const transform = <Kind extends ParamKind, A, B>(
  *   Layer.succeed(Terminal.Terminal, Terminal.make({
  *     columns: Effect.succeed(80),
  *     rows: Effect.succeed(24),
+ *     size: Effect.die("unused"),
  *     readInput: Effect.die("unused"),
  *     readLine: Effect.die("unused"),
  *     display: () => Effect.void
@@ -1211,6 +1319,7 @@ export const mapEffect: {
  *   Layer.succeed(Terminal.Terminal, Terminal.make({
  *     columns: Effect.succeed(80),
  *     rows: Effect.succeed(24),
+ *     size: Effect.die("unused"),
  *     readInput: Effect.die("unused"),
  *     readLine: Effect.die("unused"),
  *     display: () => Effect.void
@@ -1256,30 +1365,12 @@ export const mapTryCatch: {
   self: Param<Kind, A>,
   f: (a: A) => B,
   onError: (error: unknown) => string
-) => {
-  const single = getUnderlyingSingleOrThrow(self)
-
-  return transform(
-    self,
-    (parse: Parse<A>) => (args: ParsedArgs) =>
-      Effect.flatMap(parse(args), ([leftover, a]) =>
-        Effect.try({
-          try: () => f(a),
-          catch: (error) => onError(error)
-        }).pipe(
-          Effect.mapError(
-            (error) =>
-              new CliError.InvalidValue({
-                option: single.name,
-                value: globalThis.String(a),
-                expected: error,
-                kind: single.kind
-              })
-          ),
-          Effect.map((b) => [leftover, b] as const)
-        ))
-  )
-})
+) =>
+  mapEffect(self, (a) =>
+    Effect.try({
+      try: () => f(a),
+      catch: (error) => invalidValue(self, a, onError(error))
+    })))
 
 /**
  * Makes a flag or positional argument optional.
@@ -1370,14 +1461,27 @@ export const withDefault: {
   defaultValue: B | Effect.Effect<B, CliError.CliError, Environment>
 ): Param<Kind, A | B> => {
   if (!Effect.isEffect(defaultValue)) {
-    return map(optional(self), Option.getOrElse(() => defaultValue))
+    return transform(
+      optional(self),
+      (parse) => (args) =>
+        Effect.map(
+          parse(args),
+          ([leftover, value]) => [leftover, Option.getOrElse(value, () => defaultValue)] as const
+        ),
+      [],
+      { _tag: "Default", value: defaultValue }
+    )
   }
-  return mapEffect(
-    optional(self as Param<Kind, A | B>),
-    Option.match({
-      onNone: () => defaultValue,
-      onSome: Effect.succeed
-    })
+  return transform(
+    optional(self),
+    (parse): Parse<A | B> => (args) =>
+      Effect.flatMap(parse(args), ([leftover, value]): ReturnType<Parse<A | B>> =>
+        Option.match(value, {
+          onNone: () => Effect.map(defaultValue, (b) => [leftover, b] as const),
+          onSome: (a) => Effect.succeed([leftover, a] as const)
+        })),
+    [],
+    { _tag: "DefaultEffect" }
   )
 })
 
@@ -1436,7 +1540,9 @@ export const withFallbackConfig: {
     (parse) => (args) =>
       parse(args).pipe(
         Effect.catchTag(["MissingOption", "MissingArgument"], (error) => runConfig(error, args))
-      )
+      ),
+    [],
+    { _tag: "Config" }
   )
 })
 
@@ -1457,6 +1563,9 @@ export const withFallbackConfig: {
  *
  * This only handles missing options and missing arguments. Invalid values do not
  * prompt, and prompt cancellation re-fails with the original missing error.
+ * When `TerminalCapabilities.canPrompt` is `false`, the fallback is skipped
+ * entirely: no prompt is built or shown, and the original missing error is
+ * returned.
  *
  * @see {@link FallbackPrompt} for accepted fallback prompt forms
  * @see {@link withFallbackConfig} for loading a fallback from config
@@ -1473,17 +1582,24 @@ export const withFallbackPrompt: {
   self: Param<Kind, A>,
   prompt: FallbackPrompt<B>
 ): Param<Kind, A | B> => {
-  const runPrompt = (error: CliError.MissingOption | CliError.MissingArgument, args: ParsedArgs) =>
-    Effect.flatMap(Prompt.isPrompt(prompt) ? Effect.succeed(prompt) : prompt, Prompt.run).pipe(
-      Effect.map((value) => [args.arguments, value as A | B] as const),
-      Effect.catchTag("QuitError", () => Effect.fail(error))
-    )
+  const runPrompt = Effect.fnUntraced(function*(
+    error: CliError.MissingOption | CliError.MissingArgument,
+    args: ParsedArgs
+  ) {
+    const { canPrompt } = yield* TerminalCapabilities.TerminalCapabilities
+    if (!canPrompt) return yield* Effect.fail(error)
+    const built = Prompt.isPrompt(prompt) ? prompt : yield* prompt
+    const value = yield* Effect.catchTag(Prompt.run(built), "QuitError", () => Effect.fail(error))
+    return [args.arguments, value as A | B] as const
+  })
   return transform(
     self,
     (parse) => (args) =>
       parse(args).pipe(
         Effect.catchTag(["MissingOption", "MissingArgument"], (error) => runPrompt(error, args))
-      )
+      ),
+    [],
+    { _tag: "Prompt" }
   )
 })
 
@@ -1736,13 +1852,7 @@ export const filterMap: {
       if (Option.isSome(result)) {
         return result.value
       }
-      const single = getUnderlyingSingleOrThrow(self)
-      return yield* new CliError.InvalidValue({
-        option: single.name,
-        value: globalThis.String(a),
-        expected: onNone(a),
-        kind: single.kind
-      })
+      return yield* invalidValue(self, a, onNone(a))
     })
   ))
 
@@ -1824,6 +1934,113 @@ export const withMetavar: {
     })))
 
 /**
+ * Lets a flag be given without a value, in which case `value` is used.
+ *
+ * **Details**
+ *
+ * Follows GNU-style optional values. An explicit value must be attached with
+ * `=` (`--watch=until-done`), and a bare `--watch` is parsed as
+ * `--watch=<value>`. The flag never consumes the next token. It is still
+ * required unless it is made optional or given a default.
+ *
+ * **Example** (Flag with an optional value)
+ *
+ * ```ts import.meta.vitest
+ * import { Param } from "effect/cli"
+ *
+ * const watch = Param.String(Param.flagKind, "watch").pipe(
+ *   Param.withOptionalValue("first-failure"),
+ *   Param.optional
+ * )
+ * watch.kind // => "flag"
+ * ```
+ *
+ * @stability unstable
+ * @category combinators
+ * @since 4.1.0
+ */
+export const withOptionalValue: {
+  (value: string): <A>(self: Param<typeof flagKind, A>) => Param<typeof flagKind, A>
+  <A>(self: Param<typeof flagKind, A>, value: string): Param<typeof flagKind, A>
+} = dual(2, <A>(
+  self: Param<typeof flagKind, A>,
+  value: string
+) =>
+  transformSingle(self, (single) =>
+    makeSingle({
+      ...single,
+      optionalValue: value
+    })))
+
+/**
+ * Renames the negated form of a boolean flag, which defaults to `--no-<name>`.
+ *
+ * **Details**
+ *
+ * The new name replaces the default, so `--no-<name>` is no longer accepted.
+ * Has no effect on non-boolean flags.
+ *
+ * **Example** (Renaming a boolean flag's negation)
+ *
+ * ```ts import.meta.vitest
+ * import { Param } from "effect/cli"
+ *
+ * // --validate sets true, --skip-validate sets false
+ * const validate = Param.Boolean(Param.flagKind, "validate").pipe(
+ *   Param.withNegation("skip-validate")
+ * )
+ * validate.kind // => "flag"
+ * ```
+ *
+ * @stability unstable
+ * @category combinators
+ * @since 4.1.0
+ */
+export const withNegation: {
+  (name: string): <A>(self: Param<typeof flagKind, A>) => Param<typeof flagKind, A>
+  <A>(self: Param<typeof flagKind, A>, name: string): Param<typeof flagKind, A>
+} = dual(2, <A>(
+  self: Param<typeof flagKind, A>,
+  name: string
+) =>
+  transformSingle(self, (single) =>
+    makeSingle({
+      ...single,
+      negation: name
+    })))
+
+/**
+ * Removes the negated `--no-<name>` form of a boolean flag.
+ *
+ * **Details**
+ *
+ * The negated form is then rejected as an unrecognized flag and left out of
+ * shell completions. Has no effect on non-boolean flags.
+ *
+ * **Example** (Disabling a boolean flag's negation)
+ *
+ * ```ts import.meta.vitest
+ * import { Param } from "effect/cli"
+ *
+ * // --unsafe sets true, --no-unsafe is rejected
+ * const unsafe = Param.Boolean(Param.flagKind, "unsafe").pipe(
+ *   Param.withoutNegation
+ * )
+ * unsafe.kind // => "flag"
+ * ```
+ *
+ * @stability unstable
+ * @category combinators
+ * @since 4.1.0
+ */
+export const withoutNegation = <A>(self: Param<typeof flagKind, A>): Param<typeof flagKind, A> =>
+  transformSingle(self, (single) =>
+    makeSingle({
+      ...single,
+      negation: false
+    }))
+
+/**
  * Validates parsed values against a Schema, providing detailed error messages.
  *
  * **Example** (Validating with schemas)
@@ -1831,7 +2048,7 @@ export const withMetavar: {
  * ```ts import.meta.vitest
  * import { Schema } from "effect"
  * import { Param } from "effect/cli"
- * const isEmail = Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
+ * const isEmail = Schema.isPattern(/^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]+$/)
  *
  * const Email = Schema.String.pipe(
  *   Schema.check(isEmail)
@@ -1863,15 +2080,10 @@ export const withSchema: {
 ) => {
   const decodeParam = Schema.decodeUnknownEffect(schema)
   return mapEffect(self, (value) =>
-    Effect.mapError(decodeParam(value), (error) => {
-      const single = getUnderlyingSingleOrThrow(self)
-      return new CliError.InvalidValue({
-        option: single.name,
-        value: globalThis.String(value),
-        expected: `Schema validation failed: ${error.message}`,
-        kind: single.kind
-      })
-    }))
+    Effect.mapError(
+      decodeParam(value),
+      (error) => invalidValue(self, value, `Schema validation failed: ${error.message}`)
+    ))
 })
 
 /**
@@ -1905,7 +2117,7 @@ export const orElse: {
   transform(
     self,
     (parse: Parse<A>, alternatives): Parse<A | B> => (args: ParsedArgs) =>
-      Effect.catch(parse(args), () => (alternatives[0]!() as Parse<B>)(args)),
+      Effect.catch(parse(args), (error) => parseAlternative(alternatives[0]!() as Parse<B>, args, error)),
     [orElse]
   ))
 
@@ -1951,9 +2163,9 @@ export const orElseResult: {
     (parse: Parse<A>, alternatives): Parse<Result.Result<A, B>> => (args: ParsedArgs) =>
       Effect.catch(
         Effect.map(parse(args), ([leftover, value]) => [leftover, Result.succeed(value)] as const),
-        () =>
+        (error) =>
           Effect.map(
-            (alternatives[0]!() as Parse<B>)(args),
+            parseAlternative(alternatives[0]!() as Parse<B>, args, error),
             ([leftover, value]) => [leftover, Result.fail(value)] as const
           )
       ),
@@ -1964,6 +2176,12 @@ export const orElseResult: {
 // =============================================================================
 // Parsing Utilities
 // =============================================================================
+
+// Preserve the primary validation error so an absent alternate cannot trigger a default.
+const parseAlternative = <A>(parse: Parse<A>, args: ParsedArgs, error: CliError.CliError): ReturnType<Parse<A>> =>
+  error._tag === "MissingOption" || error._tag === "MissingArgument"
+    ? parse(args)
+    : Effect.catchTag(parse(args), ["MissingOption", "MissingArgument"], () => Effect.fail(error))
 
 const parsePositional: <A>(
   name: string,
@@ -2008,7 +2226,15 @@ const parseFlag: <A>(
     return yield* new CliError.MissingOption({ option: name })
   }
 
-  // Parse the first value (later we can handle multiple)
+  if (providedValues.length > 1) {
+    return yield* new CliError.InvalidValue({
+      option: name,
+      value: `${providedValues.length} occurrences`,
+      expected: "at most 1 value",
+      kind: "flag"
+    })
+  }
+
   const arg = providedValues[0]
   const value = yield* Effect.mapError(
     primitiveType.parse(arg),
@@ -2174,7 +2400,8 @@ const transformSingle = <Kind extends ParamKind, A>(
       transform(
         transformSingle(mapped.param, f),
         mapped.f,
-        mapped.alternatives.map((alternative) => () => transformSingle(alternative(), f))
+        mapped.alternatives.map((alternative) => () => transformSingle(alternative(), f)),
+        mapped.fallback
       ),
     Optional: (p) => optional(transformSingle(p.param, f)) as Param<Kind, A>,
     Variadic: (p) =>
@@ -2207,6 +2434,26 @@ export const extractSingleParams = <Kind extends ParamKind, A>(
 }
 
 /**
+ * Alternative parameters do not identify the selected flag or argument for error reporting.
+ */
+const invalidValue = <Kind extends ParamKind, A>(
+  self: Param<Kind, A>,
+  value: unknown,
+  expected: string
+): CliError.InvalidValue | CliError.ValidationError => {
+  const singles = extractSingleParams(self)
+  if (singles.length !== 1) {
+    return new CliError.ValidationError({ message: expected })
+  }
+  return new CliError.InvalidValue({
+    option: singles[0].name,
+    value: globalThis.String(value),
+    expected,
+    kind: singles[0].kind
+  })
+}
+
+/**
  * Gets the underlying Single param from a potentially nested param structure.
  * Throws an error if there are no singles or multiple singles found.
  *
@@ -2231,36 +2478,58 @@ export const getUnderlyingSingleOrThrow = <Kind extends ParamKind, A>(
 }
 
 /**
- * Gets param metadata by traversing the structure.
+ * Structural facts about a param, gathered by traversing its combinator nodes.
  *
  * @internal
  */
-export const getParamMetadata = <Kind extends ParamKind, A>(
-  param: Param<Kind, A>
-): {
+export interface ParamMetadata {
   readonly isOptional: boolean
   readonly isVariadic: boolean
   readonly variadicMin: Option.Option<number>
   readonly variadicMax: Option.Option<number>
-} => {
-  return matchParam(param, {
+  /**
+   * Whether parsing fails when the parameter is absent and no fallback
+   * supplies a value: an `optional` wrapper or a zero-minimum variadic makes
+   * a param not required. Help additionally never displays boolean flags as
+   * required; that is a rendering choice, not a parsing one.
+   */
+  readonly isRequired: boolean
+}
+
+/**
+ * Gets param metadata by traversing the structure.
+ *
+ * @internal
+ */
+export const getParamMetadata = <Kind extends ParamKind, A>(param: Param<Kind, A>): ParamMetadata => {
+  const metadata = collectParamMetadata(param)
+  return {
+    ...metadata,
+    isRequired: !metadata.isOptional &&
+      (!metadata.isVariadic || Option.exists(metadata.variadicMin, (min) => min > 0))
+  }
+}
+
+const collectParamMetadata = <Kind extends ParamKind, A>(
+  param: Param<Kind, A>
+): Omit<ParamMetadata, "isRequired"> =>
+  matchParam(param, {
     Single: () => ({
       isOptional: false,
       isVariadic: false,
       variadicMin: Option.none(),
       variadicMax: Option.none()
     }),
-    Map: (mapped) => getParamMetadata(mapped.param),
-    Transform: (mapped) => getParamMetadata(mapped.param),
+    Map: (mapped) => collectParamMetadata(mapped.param),
+    Transform: (mapped) => collectParamMetadata(mapped.param),
     Optional: (optional) => ({
-      ...getParamMetadata(optional.param),
+      ...collectParamMetadata(optional.param),
       isOptional: true
     }),
     Variadic: (variadic) => ({
-      ...getParamMetadata(variadic.param),
+      ...collectParamMetadata(variadic.param),
       isVariadic: true,
       variadicMin: variadic.min,
       variadicMax: variadic.max
     })
   })
-}

@@ -28,6 +28,7 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
       health: "Lite ont i axeln",
       instagramHandle: "anna.tranar",
     },
+    emails: [],
     id: bookingId("booking-anna"),
     locale: "sv",
     paidOn: null,

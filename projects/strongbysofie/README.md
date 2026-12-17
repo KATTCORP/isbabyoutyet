@@ -173,7 +173,8 @@ Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then
 `build:vercel` and `configure:vercel` run side by side. Previews get a Convex
 preview deployment per branch.
 
-**Every variable is required** (but `PERSONAL_DATA_KEY` on previews). A
+**Every variable is required** (but `PERSONAL_DATA_KEY` on previews, and
+`RESEND_WEBHOOK_SECRET`). A
 build with one missing fails before it pushes or bundles anything, and names
 it:
 
@@ -182,5 +183,6 @@ it:
 | `CONVEX_DEPLOY_KEY` (prod key / preview key) | Vercel, Production / Preview | `backend/scripts/vercelEnv.ts` |
 | `BETTER_AUTH_SECRET`, `EMAIL_FROM`, `RESEND_API_KEY` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `PERSONAL_DATA_KEY` (`openssl rand -base64 32`; [never change it](backend/README.md#personal-data) once bookings exist) | Vercel, Production. Optional for Preview, which otherwise uses a public development key (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
+| `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at that target's backend; optional, without it delivery statuses stay "sent") | Vercel, Production (Preview too, with a Resend plan that allows a second webhook), written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
 | `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |

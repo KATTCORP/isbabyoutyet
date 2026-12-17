@@ -149,6 +149,28 @@ describe("configureVercel", () => {
     }),
   );
 
+  it.effect("a Resend webhook secret in the Vercel project is set; none, and nothing is", () =>
+    Effect.gen(function* () {
+      const withSecret = fakeConvex();
+      const without = fakeConvex();
+      const webhookSecret = "whsec_dGVzdA==";
+
+      yield* configureWith({
+        convex: withSecret,
+        env: { ...productionEnv, RESEND_WEBHOOK_SECRET: webhookSecret },
+      });
+      yield* configureWith({ convex: without, env: previewEnv });
+
+      expect(dotenv.parse(withSecret.calls[0]?.stdin ?? "")).toMatchObject({
+        RESEND_WEBHOOK_SECRET: webhookSecret,
+      });
+      expect(withSecret.calls[0]?.args.join(" ")).not.toContain(webhookSecret);
+      expect(dotenv.parse(without.calls[0]?.stdin ?? "")).not.toHaveProperty(
+        "RESEND_WEBHOOK_SECRET",
+      );
+    }),
+  );
+
   it.effect("preview: a backend that already has courses and the demo admin is left alone", () =>
     Effect.gen(function* () {
       const convex = fakeConvex({ bookings: 0, created: false, inserted: 0 });

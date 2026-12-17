@@ -107,7 +107,8 @@
       "entry": [
         "scripts/configureVercel.ts!",
         "scripts/deployVercel.ts!",
-        "scripts/ensureLocalEnv.ts!"
+        "scripts/ensureLocalEnv.ts!",
+        "scripts/setupResendWebhook.ts!"
       ]
     },
     "projects/isbabyoutyet/backend": {

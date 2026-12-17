@@ -35,6 +35,7 @@ type Env = {
   readonly NODE_ENV: string | undefined;
   readonly PERSONAL_DATA_KEY: string | undefined;
   readonly RESEND_API_KEY: string | undefined;
+  readonly RESEND_WEBHOOK_SECRET: string | undefined;
   readonly SITE_URL: string | undefined;
   readonly VERCEL_ENV: "production" | "preview" | undefined;
 };

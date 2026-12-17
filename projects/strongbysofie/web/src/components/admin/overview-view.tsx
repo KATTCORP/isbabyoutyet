@@ -1,12 +1,13 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
 import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/publish-course";
 import type { PublishCourses } from "@/components/admin/publish-course";
-import type { BookingSummary } from "@/lib/admin-bookings";
+import { emailStatusLabel, momentLabel, sentEmailLabel } from "@/lib/admin-bookings";
+import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
 import { courseWhenLabel } from "@/lib/admin-courses";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { localized, sessionDayLabel } from "@/lib/course-format";
@@ -92,13 +93,98 @@ function DraftsAttention(props: { todo: DraftsTodo }) {
   );
 }
 
-/** What needs Sofie: drafts to publish, seller details to fill in, and bookings waiting to be marked paid. */
-function NeedsAttention(props: { drafts: DraftsTodo; hasSeller: boolean; unpaid: number }) {
-  if (props.hasSeller && props.unpaid === 0 && props.drafts.drafts.length === 0) {
+/** The bookings' emails that didn't arrive, and what Sofie does about them. */
+type EmailProblemsTodo = {
+  readonly locale: Locale;
+  readonly onDismiss: (id: EmailProblem["id"]) => Promise<void>;
+  readonly problems: ReadonlyArray<EmailProblem>;
+};
+
+/**
+ * "Mejl som inte kom fram": each booking email that bounced, was marked as
+ * spam or couldn't be sent, with Resend's reason, a link to the booking's
+ * card and "Markera som klart" once Sofie has reached the person another
+ * way.
+ */
+function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
+  return (
+    <li className={`${CARD} border-destructive/60 bg-destructive/10`} data-attention="emails">
+      <p className="font-semibold">
+        {m.admin_overview_email_problems({ count: props.todo.problems.length })}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_email_problems_body()}</p>
+      <ul className="mt-3 divide-y divide-destructive/30 rounded-md border border-destructive/40 bg-background/60">
+        {props.todo.problems.map((problem) => (
+          <li
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
+            data-email-problem={problem.reference}
+            key={problem.id}
+          >
+            <span className="min-w-0 text-sm">
+              <span className="block font-semibold">
+                {m.admin_overview_email_problem_line({
+                  email: sentEmailLabel(problem),
+                  name: problem.participantName,
+                  status: emailStatusLabel(problem.status),
+                })}
+              </span>
+              <span className="block text-muted-foreground">
+                {momentLabel(problem.statusAt, props.todo.locale)}
+              </span>
+              {problem.problem === null ? null : (
+                <span className="block text-xs text-muted-foreground">{problem.problem}</span>
+              )}
+            </span>
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {problem.course.deleted ? null : (
+                <Link
+                  className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
+                  hash={problem.reference}
+                  params={{ courseId: problem.course.id }}
+                  to="/admin/courses/$courseId/bookings"
+                >
+                  {m.admin_overview_email_problem_open()}
+                </Link>
+              )}
+              <Button
+                className="h-11"
+                onClick={() => {
+                  void props.todo.onDismiss(problem.id);
+                }}
+                type="button"
+                variant="secondary"
+              >
+                {m.admin_overview_email_problem_dismiss()}
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/**
+ * What needs Sofie: emails that didn't arrive, drafts to publish, seller
+ * details to fill in, and bookings waiting to be marked paid.
+ */
+function NeedsAttention(props: {
+  drafts: DraftsTodo;
+  emails: EmailProblemsTodo;
+  hasSeller: boolean;
+  unpaid: number;
+}) {
+  if (
+    props.hasSeller &&
+    props.unpaid === 0 &&
+    props.drafts.drafts.length === 0 &&
+    props.emails.problems.length === 0
+  ) {
     return <p className="text-muted-foreground">{m.admin_overview_all_good()}</p>;
   }
   return (
     <ul className="space-y-3">
+      {props.emails.problems.length === 0 ? null : <EmailProblemsAttention todo={props.emails} />}
       {props.drafts.drafts.length === 0 ? null : <DraftsAttention todo={props.drafts} />}
       {props.hasSeller ? null : (
         <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="seller">
@@ -171,7 +257,7 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
 }
 
 /**
- * The admin's start page: what needs Sofie (drafts to review and publish,
+ * The admin's start page: what needs Sofie (emails that didn't arrive, drafts to review and publish,
  * bookings to mark paid, seller details to fill in), what is open for booking with the places left on
  * each day, and the latest bookings. Before there is anything, each part
  * says what it is for and what to do next.
@@ -185,9 +271,13 @@ export function OverviewView(props: {
   courseCount: number;
   /** The drafts, in the admin's order (soonest first). */
   drafts: ReadonlyArray<AdminCourseSummary>;
+  /** The bookings' emails that didn't arrive and aren't handled yet, newest first. */
+  emailProblems: ReadonlyArray<EmailProblem>;
   /** Whether the seller details receipts need are saved. */
   hasSeller: boolean;
   locale: Locale;
+  /** Marks an email problem handled (`bookings.dismissEmailProblem`). */
+  onDismissEmailProblem: (id: EmailProblem["id"]) => Promise<void>;
   onPublish: PublishCourses;
   /** The courses the site shows as open. */
   openCourses: ReadonlyArray<PublicCourse>;
@@ -205,6 +295,11 @@ export function OverviewView(props: {
         <h2 className="font-display text-2xl uppercase">{m.admin_overview_attention()}</h2>
         <NeedsAttention
           drafts={{ drafts: props.drafts, locale: props.locale, onPublish: props.onPublish }}
+          emails={{
+            locale: props.locale,
+            onDismiss: props.onDismissEmailProblem,
+            problems: props.emailProblems,
+          }}
           hasSeller={props.hasSeller}
           unpaid={unpaid}
         />

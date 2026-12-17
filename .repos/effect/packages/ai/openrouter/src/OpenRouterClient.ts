@@ -67,6 +67,10 @@ export interface Service {
     ],
     AiError.AiError
   >
+
+  readonly createTranscription: (
+    options: typeof Generated.STTRequest.Encoded
+  ) => Effect.Effect<typeof Generated.STTResponse.Type, AiError.AiError>
 }
 
 /**
@@ -238,20 +242,20 @@ export const make = Effect.fnUntraced(
     const createChatCompletion: Service["createChatCompletion"] = (payload) =>
       client.sendChatCompletionRequest({ payload, config: { includeResponse: true } }).pipe(
         Effect.catchTags({
-          SendChatCompletionRequest400: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest401: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest402: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest403: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest404: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest408: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest413: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest422: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest429: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest500: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest502: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest503: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest524: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
-          SendChatCompletionRequest529: (error) => Effect.fail(Errors.mapClientError(error, "createChatCompletion")),
+          SendChatCompletionRequest400: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest401: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest402: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest403: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest404: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest408: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest413: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest422: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest429: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest500: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest502: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest503: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest524: (error) => Errors.mapClientError(error, "createChatCompletion"),
+          SendChatCompletionRequest529: (error) => Errors.mapClientError(error, "createChatCompletion"),
           HttpClientError: (error) => Errors.mapHttpClientError(error, "createChatCompletion"),
           SchemaError: (error) => Effect.fail(Errors.mapSchemaError(error, "createChatCompletion"))
         })
@@ -296,11 +300,33 @@ export const make = Effect.fnUntraced(
         )
       )
 
+    const createTranscription: Service["createTranscription"] = (payload) =>
+      client.createAudioTranscriptions({ payload, config: undefined }).pipe(
+        Effect.catchTags({
+          CreateAudioTranscriptions400: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions401: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions402: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions403: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions404: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions413: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions429: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions500: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions502: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions503: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions504: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions524: (error) => Errors.mapClientError(error, "createTranscription"),
+          CreateAudioTranscriptions529: (error) => Errors.mapClientError(error, "createTranscription"),
+          HttpClientError: (error) => Errors.mapHttpClientError(error, "createTranscription"),
+          SchemaError: (error) => Effect.fail(Errors.mapSchemaError(error, "createTranscription"))
+        })
+      )
+
     return OpenRouterClient.of({
       client,
       createDecisions,
       createChatCompletion,
-      createChatCompletionStream
+      createChatCompletionStream,
+      createTranscription
     })
   }
 )

@@ -549,6 +549,23 @@ function FormProblem(props: { control: BookingFormControl }) {
   );
 }
 
+/**
+ * While the booking is being sent: that it waits for the confirmation email
+ * to go out, which takes a few seconds (`bookings.start` answers once Resend
+ * has accepted it). Read out by screen readers.
+ */
+function SendingNote() {
+  const formState = useFormState();
+  if (!formState.isSubmitting) {
+    return null;
+  }
+  return (
+    <p aria-live="polite" className="text-sm leading-[1.45] font-medium" role="status">
+      {m.book_sending_note()}
+    </p>
+  );
+}
+
 /** "Boka min plats", or that it is being sent: spinning, and pressed no more. */
 function BookingSubmit() {
   const formState = useFormState();
@@ -600,6 +617,7 @@ function BookingBar(props: { control: BookingFormControl; target: BookingTarget 
       data-booking-bar=""
     >
       <FormProblem control={props.control} />
+      <SendingNote />
       <div className="flex min-w-0 items-center justify-between gap-4">
         <p className="min-w-0">
           <span
