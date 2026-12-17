@@ -106,6 +106,15 @@ function startArgs(courseId: string, overrides: Partial<StartArgs> = {}): StartA
   };
 }
 
+/**
+ * A time written by a transaction at `iso`. convex-test runs each transaction
+ * at least 1 ms after the last, as the Convex backend does, so a write a tick
+ * lands on comes a few ms after it.
+ */
+function pinnedAt(iso: string) {
+  return expect.closeTo(Date.parse(iso), -3);
+}
+
 /** Books `name` onto `sessionIds` of the course. */
 async function book(
   t: TestConvex,
@@ -320,7 +329,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
   expect(listed?.[1]).toEqual({
     amountSek: 960,
     confirmationEmailedAt: expect.any(Number),
-    createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
+    createdAt: pinnedAt("2027-01-12T09:30:00.000Z"),
     details: startArgs(courseId).details,
     id: rows[0]?._id,
     locale: "sv",
@@ -340,7 +349,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
     sessionIds: ["tue"],
     sessionsPerWeek: 1,
     status: "booked",
-    updatedAt: Date.parse("2027-01-12T09:30:00.000Z"),
+    updatedAt: pinnedAt("2027-01-12T09:30:00.000Z"),
   });
   expect(await admin.query(api.bookings.listForCourse, { courseId: "not-an-id" })).toEqual([]);
 });
@@ -501,7 +510,10 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
     return emailsSent(env.log)[0]?.text ?? "";
   };
 
-  const [annaConfirmation] = emailsSent(env.log);
+  // The three confirmations are sent concurrently: find Anna's by address.
+  const annaConfirmation = emailsSent(env.log).find(
+    (email) => email.to === participant("Anna Andersson").email,
+  );
   const annaReceipt = await paid(anna.reference);
   for (const text of [annaConfirmation?.text ?? "", annaReceipt]) {
     expect(text).toContain(`(.ics): ${calendar}.ics?sessions=thu&lang=sv`);
@@ -611,7 +623,7 @@ test("admins list every booking across courses, newest first, without personnumm
         title: { en: "Women's muay thai", sv: "Tjejpasset" },
         weeks: 6,
       },
-      createdAt: Date.parse("2027-01-12T09:31:00.000Z"),
+      createdAt: pinnedAt("2027-01-12T09:31:00.000Z"),
       id: (await bookingRow(t, bea.reference))._id,
       paidOn: null,
       participant: {

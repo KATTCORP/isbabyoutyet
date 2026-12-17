@@ -91,7 +91,7 @@ function parseAuthUserFromReturned<TReturned>(returned: TReturned): AuthEndpoint
 }
 
 export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
-  return betterAuth({
+  const auth = betterAuth({
     // A fresh preview serves functions before configureVercel.ts sets its
     // branch URL. The Convex site URL is a safe bootstrap origin;
     // subsequent requests use the synced web preview URL.
@@ -184,8 +184,11 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
     plugins: [
       // The Convex plugin is required for Convex compatibility
       convex({ authConfig }),
-      // Order matters: reads the `convex_jwt` cookie the plugin above sets.
-      convexTokenInAuthResponse(),
+      // Order matters: last, so the session it signs a JWT for is final.
+      convexTokenInAuthResponse({
+        mintToken: async (headers): Promise<string | null> =>
+          (await auth.api.getConvexToken({ headers })).token,
+      }),
     ],
     rateLimit: {
       // The Convex backend itself fetches these to verify every JWT, all from
@@ -202,6 +205,7 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
       storage: "database",
     },
   });
+  return auth;
 };
 
 // Example function for getting the current user

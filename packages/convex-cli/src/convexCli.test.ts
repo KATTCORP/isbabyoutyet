@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Sink, Stdio, Stream } from "effect";
+import { Data, Effect, Layer, Sink, Stdio, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { ConvexCli, ConvexCliError } from "./convexCli";
+
+const ExitStatus = Data.taggedEnum<ChildProcessSpawner.ExitStatus>();
 
 const encoder = new TextEncoder();
 
@@ -32,6 +34,9 @@ function fakeProcesses(output: {
         return ChildProcessSpawner.makeHandle({
           all: Stream.empty,
           exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(output.exitCode)),
+          exitStatus: Effect.succeed(
+            ExitStatus.Exited({ code: ChildProcessSpawner.ExitCode(output.exitCode) }),
+          ),
           getInputFd: () => Sink.drain,
           getOutputFd: () => Stream.empty,
           isRunning: Effect.succeed(false),

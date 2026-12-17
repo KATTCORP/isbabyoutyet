@@ -6,6 +6,7 @@ import { CoParentsSettings } from "@/components/baby/co-parents-settings";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
 import { seedOwnedBaby, signUpTestUser } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
+import { swr } from "@raf-query/react";
 import { loadQuery } from "@/test/loadQuery";
 
 test("CoParentsSettings lists co-parents seeded through convex-test", async () => {
@@ -17,9 +18,12 @@ test("CoParentsSettings lists co-parents seeded through convex-test", async () =
     email: "bob@example.com",
   });
 
-  const listing = await loadQuery(harness.queryClient, convexQuery(api.coParents.listForBaby), {
-    babyId: baby.babyId,
-  });
+  const listing = await loadQuery(
+    harness.queryClient,
+    swr(convexQuery(api.coParents.listForBaby), {
+      babyId: baby.babyId,
+    }),
+  );
 
   await using view = await renderWithConvexTest({
     harness,
@@ -33,9 +37,12 @@ test("CoParentsSettings lists co-parents seeded through convex-test", async () =
 test("owner can invite a co-parent by email through real mutations", async () => {
   await using harness = await createConvexTestHarness({ identity: { subject: "alice" } });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
-  const listing = await loadQuery(harness.queryClient, convexQuery(api.coParents.listForBaby), {
-    babyId: baby.babyId,
-  });
+  const listing = await loadQuery(
+    harness.queryClient,
+    swr(convexQuery(api.coParents.listForBaby), {
+      babyId: baby.babyId,
+    }),
+  );
 
   await using view = await renderWithConvexTest({
     harness,
@@ -79,9 +86,12 @@ test("owner can remove co-parents and cancel pending invites", async () => {
     email: "newbie@example.com",
   });
 
-  const listing = await loadQuery(harness.queryClient, convexQuery(api.coParents.listForBaby), {
-    babyId: baby.babyId,
-  });
+  const listing = await loadQuery(
+    harness.queryClient,
+    swr(convexQuery(api.coParents.listForBaby), {
+      babyId: baby.babyId,
+    }),
+  );
 
   await using view = await renderWithConvexTest({
     harness,
@@ -124,9 +134,12 @@ test("co-parents see a read-only list without invite form", async () => {
   });
 
   await harness.withIdentity({ subject: bobId });
-  const listing = await loadQuery(harness.queryClient, convexQuery(api.coParents.listForBaby), {
-    babyId: baby.babyId,
-  });
+  const listing = await loadQuery(
+    harness.queryClient,
+    swr(convexQuery(api.coParents.listForBaby), {
+      babyId: baby.babyId,
+    }),
+  );
 
   await using view = await renderWithConvexTest({
     harness,

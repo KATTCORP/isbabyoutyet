@@ -11,6 +11,7 @@ import {
 } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { ScheduledNotificationToast } from "./scheduled-notification-toast";
+import { swr } from "@raf-query/react";
 import { loadQuery } from "@/test/loadQuery";
 
 async function renderToastResource(
@@ -31,15 +32,13 @@ test("runs with empty notifications and no subscriptions", async () => {
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
   const notifications = await loadQuery(
     harness.queryClient,
-    convexQuery(api.baby.getScheduledNotifications),
-    {
+    swr(convexQuery(api.baby.getScheduledNotifications), {
       babyId: baby.babyId,
-    },
+    }),
   );
   const subscriptionCount = await loadQuery(
     harness.queryClient,
-    convexQuery(api.pushSubscriptions.getSubscriptionCount),
-    { babyId: baby.babyId },
+    swr(convexQuery(api.pushSubscriptions.getSubscriptionCount), { babyId: baby.babyId }),
   );
 
   await using view = await renderToastResource(
@@ -72,15 +71,13 @@ test("treats forbidden notification data as empty", async () => {
 
   const notifications = await loadQuery(
     harness.queryClient,
-    convexQuery(api.baby.getScheduledNotifications),
-    {
+    swr(convexQuery(api.baby.getScheduledNotifications), {
       babyId: baby.babyId,
-    },
+    }),
   );
   const subscriptionCount = await loadQuery(
     harness.queryClient,
-    convexQuery(api.pushSubscriptions.getSubscriptionCount),
-    { babyId: baby.babyId },
+    swr(convexQuery(api.pushSubscriptions.getSubscriptionCount), { babyId: baby.babyId }),
   );
   await using view = await renderToastResource(
     harness,
@@ -108,15 +105,13 @@ test("shows the exact subscriber count in a pending notification toast", async (
 
   const notifications = await loadQuery(
     harness.queryClient,
-    convexQuery(api.baby.getScheduledNotifications),
-    {
+    swr(convexQuery(api.baby.getScheduledNotifications), {
       babyId: baby.babyId,
-    },
+    }),
   );
   const subscriptionCount = await loadQuery(
     harness.queryClient,
-    convexQuery(api.pushSubscriptions.getSubscriptionCount),
-    { babyId: baby.babyId },
+    swr(convexQuery(api.pushSubscriptions.getSubscriptionCount), { babyId: baby.babyId }),
   );
 
   await using view = await renderToastResource(
@@ -148,15 +143,13 @@ test("shows a pending notification countdown even with no subscribers", async ()
 
   const notifications = await loadQuery(
     harness.queryClient,
-    convexQuery(api.baby.getScheduledNotifications),
-    {
+    swr(convexQuery(api.baby.getScheduledNotifications), {
       babyId: baby.babyId,
-    },
+    }),
   );
   const subscriptionCount = await loadQuery(
     harness.queryClient,
-    convexQuery(api.pushSubscriptions.getSubscriptionCount),
-    { babyId: baby.babyId },
+    swr(convexQuery(api.pushSubscriptions.getSubscriptionCount), { babyId: baby.babyId }),
   );
 
   await using view = await renderToastResource(

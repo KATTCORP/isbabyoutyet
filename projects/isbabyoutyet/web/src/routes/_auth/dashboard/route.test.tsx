@@ -132,10 +132,7 @@ test("parent dashboard stays mounted while child routes render through its outle
     component: function TestRoot() {
       return (
         <QueryClientProvider client={loaderQueries.queryClient}>
-          <ConvexProvider
-            // @ts-expect-error — integration client is not ConvexReactClient
-            client={harness.convexClient}
-          >
+          <ConvexProvider client={harness.convexClient}>
             <LocaleProvider locale="en-GB">
               <TooltipProvider>
                 <Outlet />

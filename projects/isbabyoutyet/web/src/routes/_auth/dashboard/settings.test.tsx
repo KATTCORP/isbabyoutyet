@@ -1,4 +1,4 @@
-import { getData, removeAll } from "@raf-query/react";
+import { getData, removeAll, swr } from "@raf-query/react";
 import { fireEvent } from "@testing-library/react";
 import { convexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
@@ -141,14 +141,13 @@ test("DashboardSettingsSheet wires the preloaded profile into the view", async (
   });
   await harness.withIdentity({ subject: userId });
 
-  const profile = await loadQuery(harness.queryClient, convexQuery(api.profile.get), {});
+  const profile = await loadQuery(harness.queryClient, swr(convexQuery(api.profile.get), {}));
 
   await using view = await renderWithConvexTest({
     harness,
     ui: (
       <DashboardSettingsSheet
         adminPush={null}
-        // @ts-expect-error — integration client is not ConvexReactClient
         convexClient={harness.convexClient}
         profile={profile}
         queryClient={harness.queryClient}
@@ -351,11 +350,10 @@ test("the settings loader only prepares admin push for admins", async () => {
 });
 
 async function renderAdminSheet(harness: ConvexTestHarness) {
-  const profile = await loadQuery(harness.queryClient, convexQuery(api.profile.get), {});
+  const profile = await loadQuery(harness.queryClient, swr(convexQuery(api.profile.get), {}));
   const vapidPublicKey = await loadQuery(
     harness.queryClient,
-    convexQuery(api.pushSubscriptions.getPublicKey),
-    {},
+    swr(convexQuery(api.pushSubscriptions.getPublicKey), {}),
   );
 
   const browserPush = await seedAdminBrowserPushCapability(harness.queryClient, {
@@ -367,7 +365,6 @@ async function renderAdminSheet(harness: ConvexTestHarness) {
       <>
         <DashboardSettingsSheet
           adminPush={{ browserPush, vapidPublicKey }}
-          // @ts-expect-error — integration client is not ConvexReactClient
           convexClient={harness.convexClient}
           profile={profile}
           queryClient={harness.queryClient}

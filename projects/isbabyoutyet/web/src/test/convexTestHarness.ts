@@ -1,9 +1,9 @@
 import type { AppQueryClient } from "@/lib/query-client";
 import { removeAll } from "@raf-query/react";
-import type { ConvexWatchClient } from "@workspace/convex-query";
 import { makeTestConvexClient } from "@workspace/convex-query/testing";
 import { convexTest } from "convex-test";
-import type { FunctionReference, UserIdentity } from "convex/server";
+import { ConvexReactClient } from "convex/react";
+import type { FunctionReturnType, UserIdentity } from "convex/server";
 import type { Value } from "convex/values";
 import schema from "@isbabyoutyet/backend/convex/schema";
 import { makeAsyncResource } from "@isbabyoutyet/backend/convex/test.resource";
@@ -14,26 +14,17 @@ import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 type ConvexTestRoot = ReturnType<typeof convexTest>;
 type ConvexTestCaller = ConvexTestRoot | ReturnType<ConvexTestRoot["withIdentity"]>;
 
-type ConvexQueryRef = FunctionReference<"query">;
-type ConvexMutationRef = FunctionReference<"mutation">;
-type ConvexActionRef = FunctionReference<"action">;
-type ConvexAuthTokenFetcher = () => Promise<string | null | undefined>;
+type ConvexQueryRef = Parameters<ConvexReactClient["query"]>[0];
+type ConvexMutationRef = Parameters<ConvexReactClient["mutation"]>[0];
+type ConvexActionRef = Parameters<ConvexReactClient["action"]>[0];
 
 type ConvexCallerQuery = <TArgs>(query: ConvexQueryRef, args: TArgs) => Promise<Value>;
 type ConvexCallerMutation = <TArgs>(mutation: ConvexMutationRef, args: TArgs) => Promise<Value>;
 type ConvexCallerAction = <TArgs>(action: ConvexActionRef, args: TArgs) => Promise<Value>;
 
-export type IntegrationConvexClient = ConvexWatchClient & {
-  action: ConvexCallerAction;
-  clearAuth: () => void;
-  mutation: ConvexCallerMutation;
-  query: ConvexCallerQuery;
-  setAuth: (fetchToken: ConvexAuthTokenFetcher, onChange: (authenticated: boolean) => void) => void;
-};
-
 export type ConvexTestHarness = {
   client: ConvexTestCaller;
-  convexClient: IntegrationConvexClient;
+  convexClient: ConvexReactClient;
   queryClient: AppQueryClient;
   /** Re-run every live query, as the server would after a write made through `client`. */
   refresh: () => Promise<void>;
@@ -72,23 +63,28 @@ export async function createConvexTestHarness(opts: { identity: Partial<UserIden
 
   const backend = makeTestConvexClient(runQuery);
 
-  const convexClient: IntegrationConvexClient = {
-    action: async (action, args) => {
-      const result = await runAction(action, args);
-      await backend.refresh();
-      return result;
-    },
-    clearAuth: () => {},
-    mutation: async (mutation, args) => {
-      const result = await runMutation(mutation, args);
-      await backend.refresh();
-      return result;
-    },
-    query: runQuery,
-    setAuth: (_fetchToken, onChange) => {
-      onChange(opts.identity !== null);
-    },
-    watchQuery: backend.client.watchQuery,
+  // A real client never connects until a query or mutation needs its socket;
+  // every call the app makes through it is answered by the in-memory backend.
+  const convexClient = new ConvexReactClient("https://convex-test.convex.cloud");
+  convexClient.action = async (action, ...argsAndOptions) => {
+    const result = await runAction(action, argsAndOptions[0] ?? {});
+    await backend.refresh();
+    // SAFETY: convex-test ran this action, so the result is its return type.
+    return result as FunctionReturnType<typeof action>;
+  };
+  convexClient.clearAuth = () => {};
+  convexClient.mutation = async (mutation, ...argsAndOptions) => {
+    const result = await runMutation(mutation, argsAndOptions[0] ?? {});
+    await backend.refresh();
+    // SAFETY: convex-test ran this mutation, so the result is its return type.
+    return result as FunctionReturnType<typeof mutation>;
+  };
+  convexClient.query = async (query, ...args) => {
+    // SAFETY: convex-test ran this query, so the result is its return type.
+    return (await runQuery(query, args[0] ?? {})) as FunctionReturnType<typeof query>;
+  };
+  convexClient.setAuth = (_fetchToken, onChange) => {
+    onChange?.(opts.identity !== null);
   };
 
   // Its live sync runs while a `QueryClientProvider` has it mounted, as in the app.
@@ -116,6 +112,7 @@ export async function createConvexTestHarness(opts: { identity: Partial<UserIden
     // the module graph is still alive instead of after environment teardown.
     await t.finishAllScheduledFunctions(() => {});
     removeAll(queryClient);
+    await convexClient.close();
     jsdomWindow.restore();
   });
 }

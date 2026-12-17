@@ -8,7 +8,7 @@ import { PreviewShareDialog } from "@/components/baby/preview-share-dialog";
 import { getCurrentStatus, MILESTONE_FIELDS } from "@isbabyoutyet/backend/src/types";
 import { getThemeCss } from "@/components/baby/utils";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { translate, useI18n, getDetectedLocale } from "@/lib/i18n";
+import { translator, useI18n, getDetectedLocale } from "@/lib/i18n";
 import { closeOverlayLink, overlayCloseLinkProps } from "@/lib/overlay-nav";
 import { robotsNoIndexMeta } from "@/lib/seo";
 import { previewBabyFromSearch, previewSearchSchema } from "@/lib/preview-baby";
@@ -21,13 +21,12 @@ export const Route = createFileRoute("/preview")({
     return {
       meta: [
         {
-          title: translate(locale, "Preview – {{title}}", {
-            title: translate(locale, "Is Baby Out Yet? – Share Your Baby's Arrival"),
+          title: translator(locale)("Preview – {{title}}", {
+            title: translator(locale)("Is Baby Out Yet? – Share Your Baby's Arrival"),
           }),
         },
         {
-          content: translate(
-            locale,
+          content: translator(locale)(
             "Preview how your baby tracking page will look at different stages.",
           ),
           name: "description",

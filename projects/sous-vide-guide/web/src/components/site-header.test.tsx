@@ -8,7 +8,6 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import type { Router } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -76,17 +75,21 @@ const indexRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([indexRoute]);
 
+function createHeaderRouter(initialUrl: string) {
+  return createRouter({
+    history: createMemoryHistory({ initialEntries: [initialUrl] }),
+    routeTree,
+  });
+}
+
 /** The rendered header's router and `scrollTo` spy; disposing unmounts it. */
 type RenderedHeader = Disposable &
-  Pick<JsdomWindowStub, "scrollTo"> & { router: Router<typeof routeTree> };
+  Pick<JsdomWindowStub, "scrollTo"> & { router: ReturnType<typeof createHeaderRouter> };
 
 async function renderHeader(initialUrl = "/"): Promise<RenderedHeader> {
   cleanup();
   const jsdomWindow = stubJsdomWindow();
-  const router = createRouter({
-    history: createMemoryHistory({ initialEntries: [initialUrl] }),
-    routeTree,
-  });
+  const router = createHeaderRouter(initialUrl);
   render(<RouterProvider router={router} />);
   await screen.findByRole("banner");
   return {

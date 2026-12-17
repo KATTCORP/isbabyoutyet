@@ -10,7 +10,7 @@ import { GroupChatVersusLink } from "@/components/home/group-chat";
 import { ThemeGallery, ThemeStage, useHomeStage } from "@/components/home/theme-stage";
 import { LanguagePicker } from "@/components/language-picker";
 import { sharedCacheHeaders, untilDeploy } from "@/lib/cache";
-import { splitMessageList, translate, useI18n } from "@/lib/i18n";
+import { splitMessageList, translator, useI18n } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import { setLocale } from "@/lib/paraglide-setup";
 import { searchRobotsMeta } from "@/lib/robots";
@@ -29,9 +29,8 @@ export const Route = createFileRoute("/")({
   },
   head: (opts) => {
     const locale = opts.match.context.locale;
-    const title = translate(locale, "Is Baby Out Yet? – Share Your Baby's Arrival");
-    const description = translate(
-      locale,
+    const title = translator(locale)("Is Baby Out Yet? – Share Your Baby's Arrival");
+    const description = translator(locale)(
       "Stop answering 'any news yet?' texts. Create a simple page to keep everyone updated, let them send encouragement, and notify them the moment baby arrives.",
     );
     const imageUrl = absoluteUrl(homepageOgImagePath());

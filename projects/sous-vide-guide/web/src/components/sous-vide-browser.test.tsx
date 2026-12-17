@@ -9,7 +9,6 @@ import {
   createRouter,
   useLocation,
 } from "@tanstack/react-router";
-import type { Router } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -39,7 +38,15 @@ const indexRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([indexRoute]);
 
-type GuideRouter = Router<typeof routeTree>;
+function createGuideRouter(initialUrl: string) {
+  return createRouter({
+    defaultHashScrollIntoView: hashScrollIntoViewOptions(),
+    history: createMemoryHistory({ initialEntries: [initialUrl] }),
+    routeTree,
+  });
+}
+
+type GuideRouter = ReturnType<typeof createGuideRouter>;
 
 /** The rendered guide's router and scroll spies; disposing unmounts it. */
 type RenderedGuide = JsdomWindowStub & { router: GuideRouter };
@@ -62,11 +69,7 @@ function GuidePage() {
 async function renderGuide(initialUrl: string): Promise<RenderedGuide> {
   cleanup();
   const jsdomWindow = stubJsdomWindow();
-  const router = createRouter({
-    defaultHashScrollIntoView: hashScrollIntoViewOptions(),
-    history: createMemoryHistory({ initialEntries: [initialUrl] }),
-    routeTree,
-  });
+  const router = createGuideRouter(initialUrl);
   render(<RouterProvider router={router} />);
   // An open `#info-…` drawer aria-hides the page chrome; still wait on the field.
   await screen.findByRole("searchbox", { hidden: true });

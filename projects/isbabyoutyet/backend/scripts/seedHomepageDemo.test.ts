@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ConvexCliError, ConvexPreviewName, ConvexRunOutputError } from "@workspace/convex-cli";
 import type { ConvexCli } from "@workspace/convex-cli";
 import { fakeConvexCli as fakeConvexCliFrom } from "@workspace/convex-cli/testing";
-import { Effect, FileSystem, Layer, Option, Result, Schema, Sink, Stream } from "effect";
+import { Data, Effect, FileSystem, Layer, Option, Result, Schema, Sink, Stream } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -11,6 +11,8 @@ import { TestConsole } from "effect/testing";
 import sharp from "sharp";
 import { HOMEPAGE_DEMO_PHOTO_KEYS, homepageDemoLocales } from "../src/homepageDemoFeed";
 import { LfsPointersError, seedHomepageDemo, seedHomepageDemoPhotos } from "./seedHomepageDemo";
+
+const ExitStatus = Data.taggedEnum<ChildProcessSpawner.ExitStatus>();
 
 const UPLOAD_URL = "https://upload.convex.test/api/storage/upload";
 const LFS_POINTER = new TextEncoder().encode("version https://git-lfs.github.com/spec/v1\n");
@@ -127,6 +129,7 @@ function fakeSpawner(): FakeSpawner {
         return ChildProcessSpawner.makeHandle({
           all: Stream.empty,
           exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+          exitStatus: Effect.succeed(ExitStatus.Exited({ code: ChildProcessSpawner.ExitCode(0) })),
           getInputFd: () => Sink.drain,
           getOutputFd: () => Stream.empty,
           isRunning: Effect.succeed(false),

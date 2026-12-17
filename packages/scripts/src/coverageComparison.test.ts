@@ -1,6 +1,14 @@
-import { matchesGlob } from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option, Path, Result } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  PathFilter,
+  Result,
+} from "effect";
 import { TestConsole } from "effect/testing";
 import {
   compareCoverage,
@@ -29,10 +37,11 @@ function compare(options: { env: Record<string, string>; files: Record<string, s
     glob: (pattern, globOptions) =>
       Effect.sync(() => {
         const root = `${globOptions?.root ?? "."}/`;
+        const filter = PathFilter.fromInput(pattern);
         return [...files.keys()]
           .filter((file) => file.startsWith(root))
           .map((file) => file.slice(root.length))
-          .filter((file) => matchesGlob(file, pattern));
+          .filter((file) => !PathFilter.excludes(filter, file));
       }),
     readFileString: (path) =>
       Option.match(Option.fromUndefinedOr(files.get(path)), {

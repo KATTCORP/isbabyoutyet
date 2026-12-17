@@ -1,4 +1,4 @@
-import { requestHandler } from "@tanstack/react-start/server";
+import { createServerEntry } from "@tanstack/react-start/server";
 import { getFunctionName } from "convex/server";
 import { expect, test, vi } from "vitest";
 import { api } from "@marvetta/backend/convex/_generated/api";
@@ -38,12 +38,14 @@ function read(convex: ReturnType<typeof requestConvex>) {
 /** Runs `run` inside a TanStack Start server request carrying `cookie`, and returns its result. */
 async function duringRequest<T>(cookie: string | null, run: () => Promise<T> | T) {
   const results: Array<T> = [];
-  const handle = requestHandler(async () => {
-    results.push(await run());
-    return new Response(null, { status: 204 });
+  const entry = createServerEntry({
+    fetch: async () => {
+      results.push(await run());
+      return new Response(null, { status: 204 });
+    },
   });
   const headers = new Headers(cookie === null ? {} : { cookie });
-  await handle(new Request("https://example.test/studio", { headers }), {});
+  await entry.fetch(new Request("https://example.test/studio", { headers }), {});
   return results[0];
 }
 

@@ -34,6 +34,13 @@ async function seedDemo(): Promise<Demo> {
   return { studioId: demo.studio._id, t };
 }
 
+/**
+ * For the two tests that run a whole reset: it wipes and re-seeds about 900
+ * rows through convex-test. That takes under a second alone, but CI runs 19
+ * workspaces' coverage at once, and there it has taken over 5 s.
+ */
+const FULL_RESET_TIMEOUT_MS = 30_000;
+
 /** Tests below that start from a seeded demo studio, one backend each. */
 const SEEDED_DEMO_TESTS = 9;
 
@@ -109,59 +116,69 @@ async function studioRows(demo: Demo) {
 }
 
 describe("the nightly reset", () => {
-  test("wipes visitors' bookings and changes, and re-dates the seed around the new day", async () => {
-    using clock = frozenClock(NOW);
-    const demo = seededDemo();
-    const before = await studioRows(demo);
-    const session = await openClass(demo, clock.now);
-    const booked = await demo.t.mutation(api.booking.bookSession, {
-      customer: bookingCustomer({ email: "visitor@example.com", name: "Vera Visitor" }),
-      sessionId: session._id,
-    });
-    expect(
-      await demo.t.query(api.booking.byToken, { now: clock.now, token: booked.token }),
-    ).not.toBeNull();
-    // Someone who signed in as the owner (or a bug) changed the look and a class.
-    await demo.t.run(async (ctx) => {
-      await ctx.db.patch("studios", demo.studioId, { name: "Edited", theme: "stage" });
-      await ctx.db.patch("offerings", before.offerings[0]!._id, { priceOre: 1 });
-      const { _creationTime, _id, ...fields } = before.offerings[0]!;
-      await ctx.db.insert("offerings", { ...fields, title: { en: "Extra", sv: "Extra" } });
-    });
+  test(
+    "wipes visitors' bookings and changes, and re-dates the seed around the new day",
+    async () => {
+      using clock = frozenClock(NOW);
+      const demo = seededDemo();
+      const before = await studioRows(demo);
+      const session = await openClass(demo, clock.now);
+      const booked = await demo.t.mutation(api.booking.bookSession, {
+        customer: bookingCustomer({ email: "visitor@example.com", name: "Vera Visitor" }),
+        sessionId: session._id,
+      });
+      expect(
+        await demo.t.query(api.booking.byToken, { now: clock.now, token: booked.token }),
+      ).not.toBeNull();
+      // Someone who signed in as the owner (or a bug) changed the look and a class.
+      await demo.t.run(async (ctx) => {
+        await ctx.db.patch("studios", demo.studioId, { name: "Edited", theme: "stage" });
+        await ctx.db.patch("offerings", before.offerings[0]!._id, { priceOre: 1 });
+        const { _creationTime, _id, ...fields } = before.offerings[0]!;
+        await ctx.db.insert("offerings", { ...fields, title: { en: "Extra", sv: "Extra" } });
+      });
 
-    const night = setClock(NEXT_NIGHT);
-    await demo.t.action(internal.demoReset.nightly, {});
+      const night = setClock(NEXT_NIGHT);
+      await demo.t.action(internal.demoReset.nightly, {});
 
-    expect(await demo.t.query(api.booking.byToken, { now: night, token: booked.token })).toBeNull();
-    const after = await studioRows(demo);
-    expect(after.studio).toMatchObject({
-      _id: demo.studioId,
-      bookingState: "open",
-      handle: DEMO_STUDIO_HANDLE,
-      name: "Norrsken Studio",
-      placeholderId: before.studio!.placeholderId,
-      theme: "botanical",
-    });
-    expect(after.seed?.seededAt).toBe(night);
-    // The seed's offerings keep their ids; the extra one is gone.
-    expect(after.offerings.map((offering) => offering._id).toSorted()).toStrictEqual(
-      before.offerings.map((offering) => offering._id).toSorted(),
-    );
-    expect(
-      after.offerings.find((offering) => offering._id === before.offerings[0]!._id)?.priceOre,
-    ).toBe(before.offerings[0]!.priceOre);
-    expect(after.customers.map((customer) => customer.email)).not.toContain("visitor@example.com");
-    expect(after.customers).toHaveLength(before.customers.length);
-    // History just behind the new day, attended; upcoming just ahead.
-    const attended = after.bookings.filter((booking) => booking.status === "attended");
-    expect(Math.max(...attended.map((booking) => booking.startsAt))).toBeGreaterThan(
-      night - 3 * DAY,
-    );
-    expect(Math.max(...attended.map((booking) => booking.startsAt))).toBeLessThan(night);
-    expect(
-      after.bookings.some((booking) => booking.status === "confirmed" && booking.startsAt > night),
-    ).toBe(true);
-  });
+      expect(
+        await demo.t.query(api.booking.byToken, { now: night, token: booked.token }),
+      ).toBeNull();
+      const after = await studioRows(demo);
+      expect(after.studio).toMatchObject({
+        _id: demo.studioId,
+        bookingState: "open",
+        handle: DEMO_STUDIO_HANDLE,
+        name: "Norrsken Studio",
+        placeholderId: before.studio!.placeholderId,
+        theme: "botanical",
+      });
+      expect(after.seed?.seededAt).toBe(night);
+      // The seed's offerings keep their ids; the extra one is gone.
+      expect(after.offerings.map((offering) => offering._id).toSorted()).toStrictEqual(
+        before.offerings.map((offering) => offering._id).toSorted(),
+      );
+      expect(
+        after.offerings.find((offering) => offering._id === before.offerings[0]!._id)?.priceOre,
+      ).toBe(before.offerings[0]!.priceOre);
+      expect(after.customers.map((customer) => customer.email)).not.toContain(
+        "visitor@example.com",
+      );
+      expect(after.customers).toHaveLength(before.customers.length);
+      // History just behind the new day, attended; upcoming just ahead.
+      const attended = after.bookings.filter((booking) => booking.status === "attended");
+      expect(Math.max(...attended.map((booking) => booking.startsAt))).toBeGreaterThan(
+        night - 3 * DAY,
+      );
+      expect(Math.max(...attended.map((booking) => booking.startsAt))).toBeLessThan(night);
+      expect(
+        after.bookings.some(
+          (booking) => booking.status === "confirmed" && booking.startsAt > night,
+        ),
+      ).toBe(true);
+    },
+    FULL_RESET_TIMEOUT_MS,
+  );
 
   test("skips a studio a visitor used in the last hour, and catches it the next night", async () => {
     using clock = frozenClock(NOW);
@@ -220,32 +237,39 @@ describe("the nightly reset", () => {
     ).rejects.toThrow("no seed is registered");
   });
 
-  test("a reset that stopped half-way is finished by the next night's", async () => {
-    using _clock = frozenClock(NOW);
-    const demo = seededDemo();
-    const seeded = await studioRows(demo);
-    await demo.t.mutation(internal.demoReset.beginReset, { force: true, studioId: demo.studioId });
-    await demo.t.mutation(internal.demoReset.wipeBatch, { studioId: demo.studioId });
-    const halfWay = await studioRows(demo);
-    expect(halfWay.studio?.bookingState).toBe("paused");
-    expect(halfWay.seed?.seededAt).toBeNull();
-    expect(halfWay.bookings.length).toBeLessThan(seeded.bookings.length);
-    // Booking waits for the reset.
-    expect(
-      await errorCode(
-        demo.t.mutation(api.booking.bookSession, {
-          customer: bookingCustomer({}),
-          sessionId: seeded.sessions.at(-1)!._id,
-        }),
-      ),
-    ).toBe("BOOKING_PAUSED");
+  test(
+    "a reset that stopped half-way is finished by the next night's",
+    async () => {
+      using _clock = frozenClock(NOW);
+      const demo = seededDemo();
+      const seeded = await studioRows(demo);
+      await demo.t.mutation(internal.demoReset.beginReset, {
+        force: true,
+        studioId: demo.studioId,
+      });
+      await demo.t.mutation(internal.demoReset.wipeBatch, { studioId: demo.studioId });
+      const halfWay = await studioRows(demo);
+      expect(halfWay.studio?.bookingState).toBe("paused");
+      expect(halfWay.seed?.seededAt).toBeNull();
+      expect(halfWay.bookings.length).toBeLessThan(seeded.bookings.length);
+      // Booking waits for the reset.
+      expect(
+        await errorCode(
+          demo.t.mutation(api.booking.bookSession, {
+            customer: bookingCustomer({}),
+            sessionId: seeded.sessions.at(-1)!._id,
+          }),
+        ),
+      ).toBe("BOOKING_PAUSED");
 
-    setClock(NEXT_NIGHT);
-    await demo.t.action(internal.demoReset.nightly, {});
-    const after = await studioRows(demo);
-    expect(after.studio?.bookingState).toBe("open");
-    expect(after.bookings).toHaveLength(seeded.bookings.length);
-  });
+      setClock(NEXT_NIGHT);
+      await demo.t.action(internal.demoReset.nightly, {});
+      const after = await studioRows(demo);
+      expect(after.studio?.bookingState).toBe("open");
+      expect(after.bookings).toHaveLength(seeded.bookings.length);
+    },
+    FULL_RESET_TIMEOUT_MS,
+  );
 
   test("seeds only offerings the studio's seed has", async () => {
     using _clock = frozenClock(NOW);

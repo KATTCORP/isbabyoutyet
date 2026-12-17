@@ -18,6 +18,7 @@ import {
   OwnerMessageNotifyLiveSwitch,
   OwnerMessageNotifySwitchView,
 } from "./owner-message-notify-switch";
+import { swr } from "@raf-query/react";
 import { loadQuery } from "@/test/loadQuery";
 
 const ENDPOINT = "https://push.example/owner-messages";
@@ -39,8 +40,7 @@ async function renderLiveSwitch(opts: {
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
   const vapid = await loadQuery(
     harness.queryClient,
-    convexQuery(api.pushSubscriptions.getPublicKey),
-    {},
+    swr(convexQuery(api.pushSubscriptions.getPublicKey), {}),
   );
   const view = await renderWithConvexTest({
     harness,

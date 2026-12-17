@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth-client";
 import { convexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
+import { getDetectedLocale, translator } from "@/lib/i18n";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
 import type { ConvexTestHarness } from "@/test/convexTestHarness";
 import { signUpTestUser } from "@/test/convexTestSeed";
@@ -134,7 +135,6 @@ test("waitForMe waits until Convex answers with the new identity", async () => {
 test("setClientToken hands the inline JWT to Convex without a token round trip", async () => {
   await using clients = makeClients();
 
-  // @ts-expect-error — stand-in only implements setAuth
   setClientToken(clients.convexClient, "jwt-from-sign-in");
 
   const fetchToken = clients.setAuth.mock.lastCall?.[0];
@@ -151,7 +151,6 @@ test("setClientAnonymous answers Convex's token checks without asking the auth s
     fetch.mockRestore();
   });
 
-  // @ts-expect-error — stand-in only implements setAuth
   setClientAnonymous(clients.convexClient);
   const fetchToken = clients.setAuth.mock.lastCall?.[0];
 
@@ -165,8 +164,8 @@ test("clearClientToken drops the identity on the live socket instead of re-runni
   const clearAuth = vi.fn();
   const setAuth = vi.fn();
 
-  // @ts-expect-error — stand-in only implements clearAuth / setAuth
-  clearClientToken({ clearAuth, setAuth });
+  const client: Pick<ConvexReactClient, "clearAuth" | "setAuth"> = { clearAuth, setAuth };
+  clearClientToken(client);
 
   expect(clearAuth).toHaveBeenCalledTimes(1);
   expect(setAuth).not.toHaveBeenCalled();
@@ -284,7 +283,10 @@ test("a mutation made while an expired session refreshes is rejected instead of 
   expect(await refreshing).toBeNull();
 
   await expect(saving).rejects.toBeInstanceOf(SessionExpiredError);
-  await expect(saving).rejects.toThrow("Your session has expired. Please sign in again.");
+  // In the detected language: tests share one window, and with it the locale.
+  await expect(saving).rejects.toThrow(
+    translator(getDetectedLocale())("Your session has expired. Please sign in again."),
+  );
   await expect(
     client.convexClient.mutation(api.profile.updateTimeZone, { timeZone: "Europe/Stockholm" }),
   ).rejects.toBeInstanceOf(SessionExpiredError);
