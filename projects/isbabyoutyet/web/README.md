@@ -72,7 +72,8 @@ Vercel's CDN keeps server responses so most visitors never reach the server.
 2. **Shared means anonymous.** A session or language cookie makes a request
    _personal_: its response is rendered for that visitor and never stored.
    Vercel will not key its cache on `Cookie` (a response with `Vary: Cookie`
-   is not cached at all), so the CDN routes in
+   is not cached at all, so `finishCaching` drops the one Paraglide adds
+   from shared responses), so the CDN routes in
    [`src/lib/personal-cache-key.ts`](src/lib/personal-cache-key.ts) send
    personal requests to their own URL (`?__personal=1`, stripped in
    `server.ts`). A redirect, an error or a write is never shared either.
@@ -96,7 +97,11 @@ Vercel's CDN keeps server responses so most visitors never reach the server.
 [`triggers.ts`](../backend/convex/triggers.ts) purge it on any write to what
 the public page reads (the baby, its feed, its owner's language and time zone),
 through a durable job that calls `/api/cache/purge` here
-([`cacheInvalidation.ts`](../backend/convex/cacheInvalidation.ts)). A mutation
+([`cacheInvalidation.ts`](../backend/convex/cacheInvalidation.ts)), signed
+with a token both derive from `BETTER_AUTH_SECRET`
+([`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)). Without
+Vercel's purge API (outside a Vercel function) the route answers `503`, and
+the job is retried. A mutation
 that writes those tables must be a `mutationWithTriggers`. A migration is not,
 so a page it changes stays as it was until the day ends or the next deploy.
 

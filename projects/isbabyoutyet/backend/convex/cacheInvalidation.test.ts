@@ -1,8 +1,12 @@
 /// <reference types="vite/client" />
+import { cdnPurgeToken } from "@workspace/cdn-purge";
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { CDN_PURGE_APP } from "../src/cacheTags";
 import { api, internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import schema from "./schema";
+import { makeResource } from "./test.resource";
 import { modules, registerComponents, createBabyArgs, createEncouragementArgs } from "./test.setup";
 
 test("baby and related writes leave a durable targeted purge job", async () => {
@@ -124,4 +128,60 @@ test("a job purges twice: at once, and again when its watchdog first runs", asyn
     version: job.version,
   });
   expect(await pendingJob()).toBeNull();
+});
+
+/** A deployed backend whose web app answers each purge with `status`. */
+function deployedSite(status: number) {
+  vi.stubEnv("SITE_URL", "https://isbabyoutyet.example");
+  const purges = vi.fn<typeof fetch>(async () => new Response("answer", { status }));
+  vi.stubGlobal("fetch", purges);
+  return makeResource({ purges }, () => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+}
+
+type BabyWithJob = {
+  job: Doc<"cacheInvalidationJobs">;
+  t: ReturnType<typeof convexTest>;
+};
+
+async function babyWithJob(): Promise<BabyWithJob> {
+  const t = convexTest(schema, modules);
+  registerComponents(t);
+  await t
+    .withIdentity({ subject: "alice" })
+    .mutation(api.baby.create, createBabyArgs({ dueDate: "2026-09-01", name: "Baby Smith" }));
+  const job = await t.run(async (ctx) => await ctx.db.query("cacheInvalidationJobs").first());
+  if (!job) {
+    throw new Error("Expected a purge job");
+  }
+  return { job, t };
+}
+
+test("a job asks the web app to purge its tags, signed with the token both derive", async () => {
+  using site = deployedSite(200);
+  const { job, t } = await babyWithJob();
+
+  await t.action(internal.cacheInvalidation.purge, { jobId: job._id });
+
+  const [url, init] = site.purges.mock.calls[0] ?? [];
+  expect(String(url)).toBe("https://isbabyoutyet.example/api/cache/purge");
+  expect(init?.body).toBe(JSON.stringify({ tags: job.tags }));
+  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  expect(new Headers(init?.headers).get("authorization")).toBe(
+    `Bearer ${await cdnPurgeToken({ app: CDN_PURGE_APP, secret })}`,
+  );
+});
+
+test("a purge the web app refuses fails, and the job stays for the watchdog", async () => {
+  using _site = deployedSite(503);
+  const { job, t } = await babyWithJob();
+
+  await expect(t.action(internal.cacheInvalidation.purge, { jobId: job._id })).rejects.toThrow(
+    /answered 503: answer/,
+  );
+  expect(
+    await t.run(async (ctx) => await ctx.db.get("cacheInvalidationJobs", job._id)),
+  ).not.toBeNull();
 });

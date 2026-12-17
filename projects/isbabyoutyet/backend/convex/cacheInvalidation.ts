@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { deriveCachePurgeToken } from "../src/cacheTags";
+import { isLocalSiteUrl, sendCdnPurge } from "@workspace/cdn-purge";
+import { CDN_PURGE_APP } from "../src/cacheTags";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
@@ -21,11 +22,6 @@ const cacheInvalidationJobValidator = v.object({
 
 function retryDelay(attempts: number) {
   return Math.min(INITIAL_RETRY_DELAY_MS * 2 ** Math.min(attempts, 3), MAX_RETRY_DELAY_MS);
-}
-
-function isLocalSite(siteUrl: string) {
-  const hostname = new URL(siteUrl).hostname;
-  return hostname === "localhost" || hostname === "127.0.0.1";
 }
 
 /**
@@ -89,7 +85,7 @@ export const purge = internalAction({
       throw new Error("Cache purge requires BETTER_AUTH_SECRET and SITE_URL");
     }
 
-    if (isLocalSite(siteUrl)) {
+    if (isLocalSiteUrl(siteUrl)) {
       const completed: null = await ctx.runMutation(internal.cacheInvalidation.complete, {
         jobId: job._id,
         version: job.version,
@@ -97,17 +93,8 @@ export const purge = internalAction({
       return completed;
     }
 
-    const response = await fetch(new URL("/api/cache/purge", siteUrl), {
-      body: JSON.stringify({ tags: job.tags }),
-      headers: {
-        Authorization: `Bearer ${await deriveCachePurgeToken(secret)}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    });
-    if (!response.ok) {
-      throw new Error(`Cache purge failed with status ${response.status}`);
-    }
+    // Throws with the web app's status and answer unless it purged.
+    await sendCdnPurge({ app: CDN_PURGE_APP, secret, siteUrl, tags: job.tags });
 
     const completed: null = await ctx.runMutation(internal.cacheInvalidation.complete, {
       jobId: job._id,

@@ -108,6 +108,29 @@ describe("finishCaching", () => {
     expect(await response.text()).toBe("ok");
   });
 
+  test("drops Paraglide's Vary: Cookie from a shared response, which Vercel would not cache", () => {
+    const byLanguage = withSharedCache(new Response("ok"), forOneDay("language"));
+    byLanguage.headers.append("Vary", "Cookie");
+    const anonymous = sharedResponse({ headers: { Vary: "Cookie" } });
+
+    expect(
+      finish({ method: "GET", personal: false, response: byLanguage }).headers.get("Vary"),
+    ).toBe("Accept-Language");
+    expect(
+      finish({ method: "GET", personal: false, response: anonymous }).headers.get("Vary"),
+    ).toBeNull();
+  });
+
+  test("keeps Vary: Cookie on a private response", () => {
+    const personal = finish({
+      method: "GET",
+      personal: true,
+      response: sharedResponse({ headers: { Vary: "Cookie" } }),
+    });
+
+    expect(personal.headers.get("Vary")).toBe("Cookie");
+  });
+
   test.each([
     { name: "a response no route shared", response: () => new Response("ok") },
     { name: "a personal request", personal: true },

@@ -957,6 +957,9 @@ importers:
       '@isbabyoutyet/email':
         specifier: workspace:*
         version: link:../email
+      '@workspace/cdn-purge':
+        specifier: workspace:*
+        version: link:../../../packages/cdn-purge
       '@workspace/convex-cli':
         specifier: workspace:*
         version: link:../../../packages/convex-cli
@@ -1121,6 +1124,9 @@ importers:
       '@workspace/browser-support':
         specifier: workspace:*
         version: link:../../../packages/browser-support
+      '@workspace/cdn-purge':
+        specifier: workspace:*
+        version: link:../../../packages/cdn-purge
       '@workspace/convex-query':
         specifier: workspace:*
         version: link:../../../packages/convex-query
