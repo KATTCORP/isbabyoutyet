@@ -98,7 +98,6 @@ test("/calendar/<slug>/google/<session> redirects to Google with the day as the 
   });
 
   expect(response.status).toBe(302);
-  expect(response.headers.get("cache-control")).toBe("no-store");
   expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   const location = new URL(response.headers.get("location") ?? "");
   expect(location.origin + location.pathname).toBe("https://calendar.google.com/calendar/render");

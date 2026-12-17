@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+import { QueryClientProvider, dehydrate, hydrate, load, swr } from "@raf-query/react";
+import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRouteWithContext,
+  createRouter,
+} from "@tanstack/react-router";
+import { subscribingReader } from "@workspace/convex-query";
+import { makeTestConvexClient } from "@workspace/convex-query/testing";
+import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { expect, test } from "vitest";
+
+import { publicCourseQuery } from "@/lib/bookings";
+import { publicCoursesQuery } from "@/lib/public-courses";
+import { makeQueryClient } from "@/lib/query-client";
+import { m } from "@/paraglide/messages";
+import type { RouterContext } from "@/routes/__root";
+import { Route as BookRoute } from "@/routes/book/$slug";
+import { Route as HomeRoute } from "@/routes/index";
+import { stubJsdomWindow } from "@/test/stubJsdomWindow";
+
+/**
+ * A page from the CDN carries the places left as they were when it was
+ * rendered, up to a day ago. After it loads, the page reads them live, so
+ * the stale count gives way to Convex's at once: the dehydrated value is
+ * only the first frame.
+ */
+
+const MAMMA = PLACEHOLDER_COURSES.find((course) => course.slug === "mammatraning-var-2027");
+if (!MAMMA) {
+  throw new Error("expected the spring mammaträning placeholder");
+}
+const STALE: PublicCourse = MAMMA;
+/** Since the page was cached, Tuesdays filled up and two more booked Thursdays. */
+const LIVE: PublicCourse = {
+  ...MAMMA,
+  sessions: MAMMA.sessions.map((session) => ({
+    ...session,
+    spotsLeft: session.id === "tue" ? 0 : 3,
+  })),
+};
+
+/** What the cached HTML carries: the cache of a server render that read `course`. */
+async function cachedRender(course: PublicCourse) {
+  const server = makeTestConvexClient(async (_query, args) => ("ref" in args ? course : [course]));
+  const queryClient = makeQueryClient({
+    isServer: true,
+    live: null,
+    reader: subscribingReader(server.client),
+  });
+  await load(queryClient, {
+    course: swr(publicCourseQuery, { ref: course.slug }),
+    courses: swr(publicCoursesQuery, {}),
+  });
+  return dehydrate(queryClient);
+}
+
+/**
+ * The browser: hydrates `cached`, then renders `path` with the real route
+ * while Convex answers `live`.
+ */
+async function hydratedPage(opts: {
+  cached: Awaited<ReturnType<typeof cachedRender>>;
+  live: PublicCourse;
+  path: string;
+}) {
+  const window = stubJsdomWindow();
+  // Convex answers once the test lets it, so the first frame can be seen.
+  const connected = Promise.withResolvers<void>();
+  const convex = makeTestConvexClient(async (_query, args) => {
+    await connected.promise;
+    return "ref" in args ? opts.live : [opts.live];
+  });
+  const queryClient = makeQueryClient({
+    isServer: false,
+    live: convex.client,
+    reader: subscribingReader(convex.client),
+  });
+  hydrate(queryClient, opts.cached);
+
+  // The booking page's `useAction` needs a client; nothing books here, so
+  // it never connects.
+  const convexClient = new ConvexReactClient("https://example.invalid");
+  const root = createRootRouteWithContext<RouterContext>()({
+    component: () => (
+      <ConvexProvider client={convexClient}>
+        <QueryClientProvider client={queryClient}>
+          <Outlet />
+        </QueryClientProvider>
+      </ConvexProvider>
+    ),
+  });
+  const router = createRouter({
+    context: { convexClient, queryClient },
+    history: createMemoryHistory({ initialEntries: [opts.path] }),
+    // The real routes under a bare root, attached as `routeTree.gen.ts` does.
+    routeTree: root.addChildren([
+      // @ts-expect-error — the generated tree sets `getParentRoute` the same untyped way
+      HomeRoute.update({ getParentRoute: () => root, id: "/", path: "/" }),
+      // @ts-expect-error — as above
+      BookRoute.update({ getParentRoute: () => root, id: "/book/$slug", path: "/book/$slug" }),
+    ]),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+  const page: { connect: () => void } & Disposable = {
+    connect: () => connected.resolve(),
+    [Symbol.dispose]() {
+      cleanup();
+      window[Symbol.dispose]();
+    },
+  };
+  return page;
+}
+
+test("the home page shows the cached places left, then the live ones", async () => {
+  using page = await hydratedPage({ cached: await cachedRender(STALE), live: LIVE, path: "/" });
+  const courses = () => within(document.querySelector<HTMLElement>("#courses") ?? document.body);
+
+  expect(await courses().findByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
+  expect(courses().getByText(m.course_spots_left({ left: 1, total: 8 }))).toBeTruthy();
+
+  page.connect();
+
+  expect(await courses().findByText(m.course_spots_left({ left: 3, total: 8 }))).toBeTruthy();
+  expect(courses().queryByText(m.course_spots_left({ left: 5, total: 8 }))).toBeNull();
+  expect(courses().queryByText(m.course_spots_left({ left: 1, total: 8 }))).toBeNull();
+});
+
+test("the booking page turns full as soon as the live course says so", async () => {
+  using page = await hydratedPage({
+    cached: await cachedRender(STALE),
+    live: { ...LIVE, status: "full" },
+    path: `/book/${STALE.slug}`,
+  });
+
+  expect(await screen.findByRole("checkbox", { name: /tisdag/i })).toBeTruthy();
+  expect(screen.queryByText(m.book_full_title())).toBeNull();
+
+  page.connect();
+
+  expect(await screen.findByText(m.book_full_title())).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: /tisdag/i })).toBeNull();
+});

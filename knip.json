@@ -145,6 +145,7 @@
     },
     "packages/convex-cli": {},
     "packages/runtime": {},
+    "packages/cdn-purge": {},
     "packages/sentry": {},
     "packages/browser-support": {
       "ignoreDependencies": ["core-js"]

@@ -17,6 +17,7 @@ import type * as authIdentity from "../authIdentity.js";
 import type * as bookingEmail from "../bookingEmail.js";
 import type * as bookingValidators from "../bookingValidators.js";
 import type * as bookings from "../bookings.js";
+import type * as cdnPurge from "../cdnPurge.js";
 import type * as courseSlugs from "../courseSlugs.js";
 import type * as courseSpots from "../courseSpots.js";
 import type * as courseValidators from "../courseValidators.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   bookingEmail: typeof bookingEmail;
   bookingValidators: typeof bookingValidators;
   bookings: typeof bookings;
+  cdnPurge: typeof cdnPurge;
   courseSlugs: typeof courseSlugs;
   courseSpots: typeof courseSpots;
   courseValidators: typeof courseValidators;

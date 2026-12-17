@@ -32,6 +32,7 @@ import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
 import { Route as AdminEmailsIndexRouteImport } from './routes/admin/emails/index'
 import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$email'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCachePurgeRouteImport } from './routes/api/cache/purge'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
 import { Route as CalendarSlugGoogleSessionIdRouteImport } from './routes/calendar/$slug.google.$sessionId'
 
@@ -151,6 +152,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCachePurgeRoute = ApiCachePurgeRouteImport.update({
+  id: '/api/cache/purge',
+  path: '/api/cache/purge',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminCoursesCourseIdBookingsRoute =
   AdminCoursesCourseIdBookingsRouteImport.update({
     id: '/courses/$courseId_/bookings',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cache/purge': typeof ApiCachePurgeRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cache/purge': typeof ApiCachePurgeRoute
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cache/purge': typeof ApiCachePurgeRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/admin/courses/new'
     | '/admin/emails/$email'
     | '/api/auth/$'
+    | '/api/cache/purge'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/admin/courses/new'
     | '/admin/emails/$email'
     | '/api/auth/$'
+    | '/api/cache/purge'
     | '/admin/courses'
     | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/admin/courses/new'
     | '/admin/emails/$email'
     | '/api/auth/$'
+    | '/api/cache/purge'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
@@ -342,6 +354,7 @@ export interface RootRouteChildren {
   BookingTokenRoute: typeof BookingTokenRoute
   CalendarChar123slugChar125DoticsRoute: typeof CalendarChar123slugChar125DoticsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCachePurgeRoute: typeof ApiCachePurgeRoute
   CalendarSlugGoogleSessionIdRoute: typeof CalendarSlugGoogleSessionIdRoute
 }
 
@@ -508,6 +521,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cache/purge': {
+      id: '/api/cache/purge'
+      path: '/api/cache/purge'
+      fullPath: '/api/cache/purge'
+      preLoaderRoute: typeof ApiCachePurgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/courses/$courseId_/bookings': {
       id: '/admin/courses/$courseId_/bookings'
       path: '/courses/$courseId/bookings'
@@ -571,6 +591,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookingTokenRoute: BookingTokenRoute,
   CalendarChar123slugChar125DoticsRoute: CalendarChar123slugChar125DoticsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCachePurgeRoute: ApiCachePurgeRoute,
   CalendarSlugGoogleSessionIdRoute: CalendarSlugGoogleSessionIdRoute,
 }
 export const routeTree = rootRouteImport

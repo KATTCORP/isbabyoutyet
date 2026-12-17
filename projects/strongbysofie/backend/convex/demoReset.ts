@@ -9,6 +9,9 @@ import { env, internalMutation } from "./_generated/server";
  */
 const EMPTIED_BY_RESET = {
   bookings: true,
+  // Pending CDN purges finish by themselves; a deploy starts an empty cache anyway.
+  cdnPurgeFlush: false,
+  cdnPurgeTags: false,
   courses: true,
   // The old addresses of the courses the reset deletes.
   courseSlugHistory: true,

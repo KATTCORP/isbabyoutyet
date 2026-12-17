@@ -1,77 +1,196 @@
+/**
+ * How every server response is cached, in one place (the README's "Caching"
+ * section has the table):
+ *
+ * 1. **Private unless shared.** A response is `private, no-store` unless its
+ *    path is one {@link sharedCacheFor} names and it is the successful read
+ *    every visitor sharing its cache key gets.
+ * 2. **Shared per locale.** The course pages render in the visitor's
+ *    language, so Vercel's CDN keeps one copy per locale: keyed by the
+ *    locale cookie (`locale-cache-key.ts`) or, without one, by
+ *    `Accept-Language`. A signed-in render is never shared (its HTML carries
+ *    the visitor's Convex token).
+ * 3. **Until it changes.** Course pages are tagged `courses`, which a write
+ *    to a public course purges (`backend/convex/cdnPurge.ts`); places left
+ *    change with every booking without a purge, so the pages read them live
+ *    after the first load. A deploy starts an empty cache.
+ *
+ * Static files (`/assets`, `/photos`, …) never reach this: Vercel serves
+ * them, with the headers `vite.config.ts` gives them.
+ */
+import { COURSES_CACHE_TAG } from "@strongbysofie/backend/src/cacheTags";
+
+import { LOCALE_KEYED_PATHS } from "@/lib/locale-cache-key";
 import { mapAcceptLanguage } from "@/lib/map-language-tag";
 import { hasSessionCookie } from "@/lib/session-cookie";
 import { baseLocale } from "@/paraglide/runtime";
 
-/** Browsers revalidate every load, so a new deploy shows up immediately. */
-const BROWSER_CACHE_CONTROL = "public, max-age=0, must-revalidate";
+const FIVE_MINUTES_SECONDS = 300;
+const ONE_DAY_SECONDS = 86_400;
+/** The longest Vercel's CDN keeps anything. */
+const ONE_YEAR_SECONDS = 31_536_000;
+
+const PRIVATE = "private, no-store";
+/** The CDN holds the copy; a browser asks for it every time, so a deploy or a purge shows at once. */
+const BROWSER_REVALIDATES = "public, max-age=0, must-revalidate";
+/**
+ * Never kept by a browser: a slug can be renamed back, and a redirect a
+ * browser kept from it would then loop. The CDN's copy is purged instead.
+ */
+const BROWSER_NEVER_KEEPS = "no-store";
+
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 307, 308]);
+
+/** How the CDN shares a response. */
+export type SharedCache = {
+  /** Seconds the CDN serves its copy without asking the server. */
+  maxAgeSeconds: number;
+  /**
+   * Who gets the same copy: `everyone`, or every visitor with the same
+   * locale (`language`).
+   */
+  sameFor: "everyone" | "language";
+  /** Seconds more the CDN may serve its copy while it renders a new one. */
+  staleSeconds: number;
+  /** Purging any of these drops the copy early. */
+  tags: ReadonlyArray<string>;
+};
 
 /**
- * Vercel keys its CDN cache per deployment, but courses come from Convex and
- * change without a deploy, so the edge treats a page as fresh for a minute
- * and then refreshes it in the background while it keeps serving the old one.
+ * The home page, the booking pages, their calendar files and Google Calendar
+ * links, and their old addresses' redirects. Purged when a public course
+ * changes; otherwise fresh for five minutes, then served while a new render
+ * is made for a day. The places left in the HTML may be that old, which the
+ * page's live query corrects right after it loads.
  */
-const CDN_CACHE_CONTROL = "max-age=60, stale-while-revalidate=31536000";
+const COURSE_PAGES = {
+  maxAgeSeconds: FIVE_MINUTES_SECONDS,
+  sameFor: "language",
+  staleSeconds: ONE_DAY_SECONDS,
+  tags: [COURSES_CACHE_TAG],
+} as const satisfies SharedCache;
+
+/**
+ * Made from the site's address alone, which only a deploy changes, and a
+ * deploy starts an empty cache. Rendered again once a day in the
+ * background anyway, so a bad copy can't stay.
+ */
+const UNTIL_DEPLOY = {
+  maxAgeSeconds: ONE_DAY_SECONDS,
+  sameFor: "everyone",
+  staleSeconds: ONE_YEAR_SECONDS,
+  tags: [],
+} as const satisfies SharedCache;
+
+const LOCALE_KEYED = new RegExp(LOCALE_KEYED_PATHS);
+
+/**
+ * How the CDN may share what `pathname` answers, or `null` for never
+ * (`/admin`, `/auth`, `/booking/<token>`, `/api`, server functions, …).
+ *
+ * @internal Exported for tests.
+ */
+export function sharedCacheFor(pathname: string): SharedCache | null {
+  if (LOCALE_KEYED.test(pathname)) {
+    return COURSE_PAGES;
+  }
+  if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+    return UNTIL_DEPLOY;
+  }
+  return null;
+}
 
 export type CdnCacheOptions = {
   /** `takeLocaleCacheKey(request).locale`. */
   keyedLocale: string | null;
-  /** Locale the page was rendered in. */
+  /** Locale the response was rendered in. */
   locale: string;
+  /** The request without the cache-key param. */
   request: Request;
 };
 
-/** A route that sets `private` or `no-store` itself (`/admin`) is never shared. */
-function isPrivate(response: Response) {
+/** A route that sets `private` or `no-store` itself (`/booking/<token>`) is never shared. */
+function asksToStayPrivate(response: Response) {
   return /\b(?:private|no-store)\b/.test(response.headers.get("cache-control") ?? "");
 }
 
 /**
- * Only the home page is shared. Its cache key follows the locale cookie
- * (`localeCacheKeyRoutes` routes `/` by it); any other path would be keyed on
- * `Accept-Language` alone, so a visitor who chose English could be served a
- * Swedish render. Those pages (booking form, booking page) are cheap and rare
- * enough to render every time.
+ * Whether every request sharing this one's cache key gets this response:
+ * a successful read (or a course's redirect), nobody's own, rendered in the
+ * locale its key stands for.
  */
-function isHomePage(request: Request) {
-  return new URL(request.url).pathname === "/";
+function isShareable(response: Response, opts: CdnCacheOptions & { cache: SharedCache }) {
+  const request = opts.request;
+  const read = request.method === "GET" || request.method === "HEAD";
+  const answer =
+    response.status === 200 ||
+    (opts.cache.sameFor === "language" && REDIRECT_STATUSES.has(response.status));
+  if (
+    !read ||
+    !answer ||
+    response.headers.has("set-cookie") ||
+    asksToStayPrivate(response) ||
+    hasSessionCookie(request.headers.get("cookie"))
+  ) {
+    return false;
+  }
+  if (opts.cache.sameFor === "everyone") {
+    return true;
+  }
+  // Keyed by the locale cookie, it must have rendered that locale; keyed on
+  // `Accept-Language`, what that header alone picks, so a cookie the CDN
+  // routes did not see can never leak into the shared copy.
+  const keyLocale =
+    opts.keyedLocale ?? mapAcceptLanguage(request.headers.get("accept-language")) ?? baseLocale;
+  return keyLocale === opts.locale;
 }
 
-function isCacheableHtml(response: Response, request: Request) {
-  return (
-    (request.method === "GET" || request.method === "HEAD") &&
-    isHomePage(request) &&
-    response.status === 200 &&
-    (response.headers.get("content-type")?.includes("text/html") ?? false) &&
-    !isPrivate(response) &&
-    // A signed-in render carries the visitor's Convex token in its HTML (the
-    // router's dehydrated state), so it must never reach a shared cache.
-    !hasSessionCookie(request.headers.get("cookie"))
-  );
+/** `vary` without `Cookie`: the cache key already covers the cookies that matter. */
+function varyWithoutCookie(vary: string | null, add: ReadonlyArray<string>) {
+  const fields = (vary ?? "")
+    .split(",")
+    .map((field) => field.trim())
+    .filter((field) => field !== "" && field.toLowerCase() !== "cookie");
+  for (const field of add) {
+    if (!fields.some((existing) => existing.toLowerCase() === field.toLowerCase())) {
+      fields.push(field);
+    }
+  }
+  return fields.join(", ");
 }
 
 /**
- * Lets Vercel's CDN cache server-rendered HTML, but only when every request
- * sharing this one's cache key renders the same locale. Requests keyed by the
- * locale cookie must have rendered that locale. Requests keyed on
- * `Accept-Language` must have rendered what that header alone picks, so a
- * cookie the CDN routes did not see can never leak into the shared entry.
+ * The last word on every server response (`server.ts`, after Paraglide,
+ * which adds `Vary: Cookie`: Vercel's CDN caches nothing that varies on
+ * `Cookie`). A shared response gets the browser's and the CDN's headers and
+ * its tags; everything else `private, no-store`.
  */
-export function withCdnCache(response: Response, opts: CdnCacheOptions) {
-  if (!isCacheableHtml(response, opts.request)) {
-    return response;
+export function finishCaching(response: Response, opts: CdnCacheOptions) {
+  const finished = new Response(response.body, response);
+  const cache = sharedCacheFor(new URL(opts.request.url).pathname);
+  if (cache === null || !isShareable(response, { ...opts, cache })) {
+    finished.headers.set("Cache-Control", PRIVATE);
+    finished.headers.delete("Vercel-CDN-Cache-Control");
+    finished.headers.delete("Vercel-Cache-Tag");
+    return finished;
   }
-  const keyLocale =
-    opts.keyedLocale ??
-    mapAcceptLanguage(opts.request.headers.get("accept-language")) ??
-    baseLocale;
-  if (keyLocale !== opts.locale) {
-    return response;
+  const redirect = REDIRECT_STATUSES.has(response.status);
+  finished.headers.set("Cache-Control", redirect ? BROWSER_NEVER_KEEPS : BROWSER_REVALIDATES);
+  finished.headers.set(
+    "Vercel-CDN-Cache-Control",
+    `public, s-maxage=${cache.maxAgeSeconds}, stale-while-revalidate=${cache.staleSeconds}`,
+  );
+  if (cache.tags.length > 0) {
+    finished.headers.set("Vercel-Cache-Tag", cache.tags.join(","));
   }
-  const cached = new Response(response.body, response);
-  cached.headers.set("Cache-Control", BROWSER_CACHE_CONTROL);
-  cached.headers.set("Vercel-CDN-Cache-Control", CDN_CACHE_CONTROL);
-  if (opts.keyedLocale === null) {
-    cached.headers.append("Vary", "Accept-Language");
+  const vary = varyWithoutCookie(
+    finished.headers.get("vary"),
+    cache.sameFor === "language" && opts.keyedLocale === null ? ["Accept-Language"] : [],
+  );
+  if (vary === "") {
+    finished.headers.delete("Vary");
+  } else {
+    finished.headers.set("Vary", vary);
   }
-  return cached;
+  return finished;
 }
