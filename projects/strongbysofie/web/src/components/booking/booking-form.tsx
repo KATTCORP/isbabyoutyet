@@ -33,7 +33,6 @@ import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui
 import { TestDataButton } from "@/components/test-data-button";
 import { bookingFieldErrors, bookingRejection } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
-import { DAYS_HASH } from "@/lib/booking-days";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { StartBookingArgs } from "@/lib/bookings";
 import { localized, priceLabel, sessionDayLabel, sessionDayName } from "@/lib/course-format";
@@ -288,15 +287,9 @@ function StepBadge(props: { step: Step }) {
   );
 }
 
-function Section(props: {
-  children: ReactNode;
-  /** A place to land, for the days (`DAYS_HASH`). */
-  id: string | null;
-  legend: string;
-  step: Step;
-}) {
+function Section(props: { children: ReactNode; legend: string; step: Step }) {
   return (
-    <fieldset className={SECTION_RULE} id={props.id ?? undefined}>
+    <fieldset className={SECTION_RULE}>
       <legend className="w-full">
         <span className="flex items-center gap-3">
           <StepBadge step={props.step} />
@@ -355,15 +348,20 @@ function SessionAside(props: { session: PublicCourseSession; target: BookingTarg
 }
 
 /**
- * For a visitor who came to pick a day (`DAYS_HASH`), once, when the day
- * cards mount: brings the days' section into view (below the sticky
- * header, by its `scroll-margin-top`) and focuses the first day that can
- * be picked. The router doesn't scroll to the hash after a navigation from
- * a scrolled page, so this does.
+ * For a visitor who came to pick a day (`booking-days.ts`), once, when the
+ * day cards mount: brings the days' section into view below the sticky
+ * header, lets it glow blush for a moment (`data-arrived`, in
+ * `styles/app.css`) and focuses the first day that can be picked.
  */
 function focusFirstDay(cards: HTMLDivElement | null) {
-  cards?.closest("fieldset")?.scrollIntoView({ block: "start" });
-  cards?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus({ preventScroll: true });
+  const section = cards?.closest("fieldset");
+  if (!cards || !section) {
+    return;
+  }
+  section.setAttribute("data-arrived", "");
+  // Instant: the home page may have left smooth scrolling on.
+  section.scrollIntoView({ behavior: "instant", block: "start" });
+  cards.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus({ preventScroll: true });
 }
 
 function SessionChoices(props: {
@@ -671,8 +669,8 @@ const TEXT = {
 export function BookingFormView(props: {
   course: PublicCourse;
   /**
-   * Arrived from a "Boka" with days to pick (`#days`): the first day gets
-   * the focus. Only read when the day cards mount.
+   * Arrived from a "Boka" with days to pick (`booking-days.ts`): the first
+   * day gets the focus. Only read when the day cards mount.
    */
   focusDays: boolean;
   locale: Locale;
@@ -748,7 +746,6 @@ export function BookingFormView(props: {
           />
         ) : null}
         <Section
-          id={DAYS_HASH}
           legend={props.course.sessions.length > 1 ? m.book_days_legend() : m.book_day_fixed()}
           step={{ control, index: 0, target }}
         >
@@ -757,7 +754,7 @@ export function BookingFormView(props: {
           {isMamma ? null : <p className={ASIDE}>{m.book_no_babies()}</p>}
         </Section>
 
-        <Section id={null} legend={m.book_about_you()} step={{ control, index: 1, target }}>
+        <Section legend={m.book_about_you()} step={{ control, index: 1, target }}>
           <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
             <TextField
               control={control}
@@ -826,7 +823,7 @@ export function BookingFormView(props: {
           />
         </Section>
 
-        <Section id={null} legend={m.book_training_legend()} step={{ control, index: 2, target }}>
+        <Section legend={m.book_training_legend()} step={{ control, index: 2, target }}>
           <TextField
             control={control}
             hint={m.book_instagram_hint()}
@@ -872,7 +869,7 @@ export function BookingFormView(props: {
           ) : null}
         </Section>
 
-        <Section id={null} legend={m.book_terms_legend()} step={{ control, index: 3, target }}>
+        <Section legend={m.book_terms_legend()} step={{ control, index: 3, target }}>
           <CheckboxField
             control={control}
             label={m.book_ready_label()}

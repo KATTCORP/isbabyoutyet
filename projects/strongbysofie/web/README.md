@@ -169,14 +169,16 @@ over says so, with how to reach Sofie, instead of the form. The page is
   pressed again.
 - **Landing on the days.** Every "Boka" for a course
   ([`BookLink`](src/components/book-link.tsx): the first screen's rows and
-  the course cards) links to `/book/<slug>#days` when there are days to
-  choose between (`bookingHash` in
-  [`booking-days.ts`](src/lib/booking-days.ts)). The
-  route reads the hash (never on the server, and it changes no markup) and
-  the form brings the days into view below the header and focuses the
-  first day that can be picked; the section glows blush for a moment
-  (`:target`). A course with one day has it picked already, so its link
-  carries no hash and the page starts at the top. The day cards and the
+  the course cards) links to plain `/book/<slug>`. For a course with days
+  to choose between it also carries `bookDays` in the history state
+  ([`booking-days.ts`](src/lib/booking-days.ts)), never in the address, and
+  leaves the scrolling to the form: the route reads it (never on the
+  server, and it changes no markup), and the form brings the days into
+  view below the header, focuses the first day that can be picked, and
+  lets the section glow blush for a moment (`data-arrived`). A shared or
+  pasted `/book/<slug>` has no state and starts at the top, with the course
+  in brief. A course with one day has it picked already, so its links don't
+  ask and the page starts at the top. The day cards and the
   two consent boxes are whole `<label>`s: every part of the card ticks the
   box, and on a pointer device a hovered card gets a small ink edge
   (`[data-choice]` in `styles/app.css`).

@@ -1,13 +1,12 @@
 /**
- * The booking form's day picker, as a place to land: the `id` of its
- * section, and the hash a "Boka" link adds when there are days to choose
- * between. Arriving with it, the form focuses the first day that can be
- * picked; a course with one day has it picked already, so its links don't
- * add it and the form starts at the top as usual.
+ * Landing on the booking form's day picker. A "Boka" link (`BookLink`) for a
+ * course with days to choose between carries `bookDays` in its history
+ * state, never in the address: the form then brings the days into view and
+ * focuses the first one that can be picked. A shared or pasted
+ * `/book/<slug>` has no state and starts at the top, with the course in
+ * brief. A course with one day has it picked already, so its links don't
+ * ask.
  */
-export const DAYS_HASH = "days";
-
-/** The hash a "Boka" link to `course` carries: `days` when there is a day to pick, else none. */
-export function bookingHash(course: { readonly sessions: ReadonlyArray<unknown> }) {
-  return course.sessions.length > 1 ? DAYS_HASH : undefined;
+export function hasDaysToPick(course: { readonly sessions: ReadonlyArray<unknown> }) {
+  return course.sessions.length > 1;
 }
