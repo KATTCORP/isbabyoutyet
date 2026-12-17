@@ -92,5 +92,9 @@ decides the cache key, and Vercel will not vary on `Cookie`:
 - [`withCdnCache`](src/lib/cdn-cache.ts) only marks a response cacheable when
   its rendered locale matches its key, so a forged `__locale` cannot poison
   the cache.
+- Paraglide adds `Vary: Cookie` to every response, which would keep Vercel
+  from caching the page at all; `server.ts` drops it again from a response
+  `withCdnCache` shared (`withoutCookieVary`), since the cookie is already
+  in the cache key.
 
 Fingerprinted `/assets/*` are `immutable` (Nitro's default).

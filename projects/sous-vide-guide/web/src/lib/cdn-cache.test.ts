@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withCdnCache } from "@/lib/cdn-cache";
+import { withCdnCache, withoutCookieVary } from "@/lib/cdn-cache";
 import type { CdnCacheOptions } from "@/lib/cdn-cache";
 
 function html(init: ResponseInit = {}) {
@@ -137,5 +137,33 @@ describe("withCdnCache", () => {
         }),
       ),
     ).toEqual(notCached);
+  });
+});
+
+describe("withoutCookieVary", () => {
+  it("drops Cookie from a shared page's Vary, which Vercel's CDN would not cache", () => {
+    const shared = withCdnCache(html(), {
+      keyedLocale: "sv",
+      locale: "sv",
+      request: request({ cookie: "PARAGLIDE_LOCALE=sv" }),
+    });
+    shared.headers.set("vary", "Cookie");
+    const byLanguage = withCdnCache(html(), {
+      keyedLocale: null,
+      locale: "sv",
+      request: request({ "accept-language": "sv" }),
+    });
+    byLanguage.headers.set("vary", "Accept-Language, Cookie");
+
+    expect(withoutCookieVary(shared).headers.get("vary")).toBeNull();
+    expect(withoutCookieVary(byLanguage).headers.get("vary")).toBe("Accept-Language");
+  });
+
+  it("keeps Vary: Cookie on a response that isn't shared", () => {
+    const personal = html({ headers: { "content-type": "text/html", vary: "Cookie" } });
+    const unchanged = withoutCookieVary(personal);
+
+    expect(unchanged.headers.get("vary")).toBe("Cookie");
+    expect(withoutCookieVary(html()).headers.get("vary")).toBeNull();
   });
 });
