@@ -88,7 +88,11 @@ details, so receipts can be issued straight away.
   booking has to pay in. She saves them at `/admin`; they are not in this
   repo. With a bankgiro or Swish number saved, the confirmation email and
   the booking's page say what to pay, where, marked with the booking
-  reference, by when; without, they say the invoice comes by email.
+  reference, by when; without, they say the invoice comes by email. Her
+  VAT setting also puts a line under the prices on each course's booking
+  page and under its total: "Inkl. 6 % moms" (her rate) when registered,
+  "Ingen moms tillkommer" when not, nothing until the details are saved.
+  The home page's cards leave it out.
 - **Personnummer:** collected at booking for the invoice. Stored encrypted
   and shown only to admins; never in an email. See
   [Personal data](backend/README.md#personal-data).

@@ -38,7 +38,7 @@ import { bookingFieldErrors } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { OnBook, StartBookingArgs } from "@/lib/bookings";
-import { priceLabel, sessionDayLabel, sessionDayName } from "@/lib/course-format";
+import { priceLabel, priceVatNote, sessionDayLabel, sessionDayName } from "@/lib/course-format";
 import { isSessionFull } from "@/lib/course-spots";
 import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
@@ -331,14 +331,23 @@ function BookingTotal(props: { control: BookingFormControl; target: BookingTarge
       options: bookableCountsLabel(props.target.course.prices, props.target.locale),
     });
   }
+  const vatNote =
+    price === null ? null : priceVatNote(props.target.course.priceVat, props.target.locale);
   return (
-    <p
-      aria-live="polite"
-      className={price === null ? "text-base text-muted-foreground" : `${HEADING} text-[2rem]`}
-      data-booking-total=""
-    >
-      {text}
-    </p>
+    <div>
+      <p
+        aria-live="polite"
+        className={price === null ? "text-base text-muted-foreground" : `${HEADING} text-[2rem]`}
+        data-booking-total=""
+      >
+        {text}
+      </p>
+      {vatNote === null ? null : (
+        <p className="mt-1 text-sm text-muted-foreground" data-price-vat="">
+          {vatNote}
+        </p>
+      )}
+    </div>
   );
 }
 

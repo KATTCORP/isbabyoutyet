@@ -77,7 +77,7 @@ test("a new course starts at the venue it is given: the last added course's", ()
 });
 
 test("an existing course comes back out of the form as it went in", () => {
-  const { id: _id, slug: _slug, ...fields } = SPRING;
+  const { id: _id, priceVat: _priceVat, slug: _slug, ...fields } = SPRING;
   const values = courseFormValues(SPRING);
 
   expect(courseFormIssues(values)).toEqual([]);

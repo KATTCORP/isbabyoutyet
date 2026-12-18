@@ -36,6 +36,8 @@
   "course_where": "Where",
   "course_when": "When",
   "course_price_label": "Price",
+  "course_price_vat_included": "Incl. {rate}% VAT",
+  "course_price_vat_none": "No VAT added",
   "weekday_1": "Monday",
   "weekday_2": "Tuesday",
   "weekday_3": "Wednesday",

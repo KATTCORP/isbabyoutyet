@@ -432,11 +432,17 @@ describe("days and price", () => {
     using _view = view;
     const total = () => view.container.querySelector("[data-booking-total]")?.textContent;
 
+    // The VAT note goes with a price: in the course's prices, and under the total once there is one.
+    const vatNotes = () =>
+      [...view.container.querySelectorAll("[data-price-vat]")].map((note) => note.textContent);
     expect(total()).toBe(m.book_total_pick());
+    expect(vatNotes()).toEqual([m.course_price_vat_none()]);
     fireEvent.click(day(/Tisdagar/));
     expect(total()).toBe(m.book_total({ price: priceLabel(960, "sv") }));
+    expect(vatNotes()).toEqual([m.course_price_vat_none(), m.course_price_vat_none()]);
     fireEvent.click(day(/Torsdagar/));
     expect(total()).toContain(m.course_sessions_per_week_1());
+    expect(vatNotes()).toEqual([m.course_price_vat_none()]);
 
     fillRequired();
     submit();

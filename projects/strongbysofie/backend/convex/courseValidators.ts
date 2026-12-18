@@ -77,9 +77,16 @@ const publicCourseSessionValidator = courseSessionValidator.extend({
   spotsLeft: v.union(v.number(), v.null()),
 });
 
+/** `SellerVat` (`src/seller.ts`). */
+export const sellerVatValidator = v.union(
+  v.object({ registered: v.literal(false) }),
+  v.object({ ratePercent: v.number(), registered: v.literal(true) }),
+);
+
 /** `PublicCourse`, what `courses.listPublic` answers. */
 export const publicCourseValidator = courseFieldsValidator.omit("sessions", "status").extend({
   id: v.string(),
+  priceVat: v.union(sellerVatValidator, v.null()),
   sessions: v.array(publicCourseSessionValidator),
   status: publicCourseStatusValidator,
 });

@@ -4,6 +4,7 @@
  */
 
 import type { SupportedLocale } from "./i18n";
+import type { SellerVat } from "./seller";
 
 /** Text in both site languages. */
 export type Localized = {
@@ -107,6 +108,12 @@ export type PublicCourse = {
   readonly kind: CourseKind;
   /** Cheapest first, one entry per number of session days you can book. */
   readonly prices: ReadonlyArray<CoursePrice>;
+  /**
+   * Whether the prices include VAT (moms), from the seller details: with
+   * Sofie registered for it they do, at that rate; without, none is added.
+   * `null` until the seller details are saved, and the site says nothing.
+   */
+  readonly priceVat: SellerVat | null;
   readonly sessions: ReadonlyArray<PublicCourseSession>;
   readonly slug: string;
   /**
@@ -147,6 +154,7 @@ export const PLACEHOLDER_COURSES: ReadonlyArray<PublicCourse> = [
       { amountSek: 960, sessionsPerWeek: 1 },
       { amountSek: 1650, sessionsPerWeek: 2 },
     ],
+    priceVat: { registered: false },
     sessions: [
       {
         endTime: "11:00",
@@ -184,6 +192,7 @@ export const PLACEHOLDER_COURSES: ReadonlyArray<PublicCourse> = [
     id: "placeholder-tjej-spring",
     kind: "tjejtraning",
     prices: [{ amountSek: 1299, sessionsPerWeek: 1 }],
+    priceVat: { registered: false },
     sessions: [
       {
         endTime: "11:45",
@@ -216,6 +225,7 @@ export const PLACEHOLDER_COURSES: ReadonlyArray<PublicCourse> = [
       { amountSek: 960, sessionsPerWeek: 1 },
       { amountSek: 1650, sessionsPerWeek: 2 },
     ],
+    priceVat: { registered: false },
     sessions: [
       {
         endTime: "11:00",

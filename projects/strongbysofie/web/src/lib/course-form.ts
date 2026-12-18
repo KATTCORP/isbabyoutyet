@@ -399,6 +399,8 @@ export function previewCourse(values: CourseFormValues): PublicCourse | null {
   return {
     ...course,
     id: "preview",
+    // The seller details aren't on this page; the card says nothing about VAT.
+    priceVat: null,
     sessions: course.sessions.map((session) => ({ ...session, spotsLeft: course.spotsPerSession })),
     slug: "preview",
     status: "open",

@@ -142,6 +142,23 @@ export function priceLabel(amountSek: number, locale: Locale) {
     .replaceAll(" ", "\u00A0");
 }
 
+/**
+ * "Inkl. 6 % moms" / "Ingen moms tillkommer": whether a course's prices
+ * include VAT, as the seller details say. `null` (say nothing) until they
+ * are saved.
+ */
+export function priceVatNote(vat: PublicCourse["priceVat"], locale: Locale) {
+  if (vat === null) {
+    return null;
+  }
+  if (!vat.registered) {
+    return m.course_price_vat_none();
+  }
+  return m.course_price_vat_included({
+    rate: new Intl.NumberFormat(intlLocale[locale]).format(vat.ratePercent),
+  });
+}
+
 /** "1 gång i veckan" / "Twice a week". */
 export function sessionsPerWeekLabel(count: number) {
   if (count === 1) {

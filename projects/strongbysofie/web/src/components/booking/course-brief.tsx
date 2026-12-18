@@ -10,6 +10,7 @@ import {
   courseStartDate,
   isSingleClass,
   localized,
+  priceVatNote,
   sessionDayLabel,
 } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
@@ -17,10 +18,11 @@ import type { Locale } from "@/paraglide/runtime";
 
 /**
  * The course a booking page books, in brief: what it is, when, where and
- * what it costs. The places left are on the form's days, right below.
+ * what it costs, and whether that includes VAT. The places left are on the form's days, right below.
  */
 export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
   const course = props.course;
+  const vatNote = priceVatNote(course.priceVat, props.locale);
   return (
     <section aria-labelledby="course-title">
       <p className={cn(CAPS, "text-muted-foreground")}>
@@ -58,6 +60,11 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
         <dt>{m.course_price_label()}</dt>
         <dd>
           <CoursePrices course={course} locale={props.locale} />
+          {vatNote === null ? null : (
+            <p className="mt-1 text-muted-foreground" data-price-vat="">
+              {vatNote}
+            </p>
+          )}
         </dd>
       </dl>
     </section>
