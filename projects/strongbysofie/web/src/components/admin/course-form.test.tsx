@@ -407,6 +407,37 @@ test("saving a live course asks first: cancel keeps the edits, confirm saves onc
   expect(onSave.mock.calls[0]?.[0].title.sv).toBe("Mammaträning våren 2027");
 });
 
+test("a failed save's error stays after asking again and cancelling", async () => {
+  const onSave = vi.fn<Save>().mockRejectedValue(new Error("Adressen används redan."));
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: SPRING_LIVE,
+    onSave,
+    testData: false,
+  });
+
+  fill(m.admin_course_title(), "Ett nytt namn");
+  save();
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: m.admin_live_save_confirm(),
+    }),
+  );
+  expect((await screen.findByRole("alert")).textContent).toBe("Adressen används redan.");
+
+  save();
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: m.admin_live_save_cancel(),
+    }),
+  );
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  expect(onSave).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert").textContent).toBe("Adressen används redan.");
+});
+
 test("a full course asks too, without a booking line when nobody has booked", async () => {
   using _view = await renderForm({
     bookingCount: 0,

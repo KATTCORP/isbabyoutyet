@@ -148,11 +148,17 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
             await props.handleSubmit(values);
           });
           const { confirm } = props;
+          // `trigger()` drops a failed save's server error; keep it until a
+          // submit replaces it, so "no" leaves the form as it was.
+          const serverError = rest.formState.errors.root;
           // Asked outside RHF's submit: while it is open, and after "no", the
           // form is neither submitting nor submitted, so the guard keeps
           // protecting the edits. Invalid values go to `submit`, which shows them.
           const submitted = confirm
             ? rest.trigger().then(async (valid) => {
+                if (serverError) {
+                  rest.setError("root", { message: serverError.message });
+                }
                 if (valid && (await confirm()) !== true) {
                   return;
                 }

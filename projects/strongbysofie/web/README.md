@@ -384,12 +384,15 @@ Seven sections, in the header of every admin page:
   the site at once; drafts, closed courses and new ones save straight away.
   The question comes once the form checks out and before it submits:
   `Form`'s `confirm` prop `await`s it through
-  [`Ask`](../../../packages/ui-patterns/README.md#ask)
-  (`@workspace/ui-patterns/ask`). "Avbryt" or Esc submits nothing, so every
-  edit stays in the form and leaving still asks first. The slug is never typed: `courses.create` gets `slug:
-  null` and an edit never sends one. The backend makes it from the title
-  and start year, holds it once the course is published, and redirects
-  the old one when a published course is renamed.
+  [`Ask`](../../../packages/ui-patterns/src/ask/README.md)
+  (`@workspace/ui-patterns/ask`), as `<Form confirm={live ? () => ask() :
+  null} …>`; other forms pass `null`.
+  "Avbryt" or Esc submits nothing, so every edit (and a failed save's
+  error) stays in the form and leaving still asks first. The slug is never
+  typed: `courses.create` gets `slug: null` and an edit never sends one.
+  The backend makes it from the title and start year, holds it once the
+  course is published, and redirects the old one when a published course
+  is renamed.
 - **Emails** ([backend: Delivery status](../backend/README.md#delivery-status)):
   each booking's card lists the emails it sent (confirmation, the admins'
   notifications, receipt) and where each stands ("Bekräftelse:
