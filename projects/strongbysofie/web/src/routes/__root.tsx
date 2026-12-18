@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
+import { Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
@@ -7,6 +7,7 @@ import type { ConvexReactClient } from "convex/react";
 import type { AppQueryClient } from "@/lib/query-client";
 import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
+import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
 import { Logo } from "@/components/site-ui";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
@@ -69,11 +70,12 @@ function RootComponent() {
   return (
     <html lang={locale}>
       <head>
-        <HeadContent />
+        <PreviewHeadContent deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
       </head>
       <body className="min-h-dvh antialiased">
         <Outlet />
         <Toaster theme="dark" />
+        <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
         <Scripts />
       </body>
     </html>

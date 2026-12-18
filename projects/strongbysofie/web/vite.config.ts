@@ -15,6 +15,7 @@ import { PRODUCTION_SITE_URL, REDIRECTED_HOSTS } from "@strongbysofie/backend/sr
 import { hostRedirectRoutes } from "./src/lib/host-redirects.ts";
 import { localeCacheKeyRoutes } from "./src/lib/locale-cache-key.ts";
 import { PHOTO_WIDTHS } from "./src/lib/photo-url.ts";
+import { previewDeploymentDefine } from "./src/lib/preview-deployment.ts";
 
 const localeCookieName = "PARAGLIDE_LOCALE";
 
@@ -99,6 +100,11 @@ function requireBuildEnv(): Plugin {
 const config = defineConfig({
   plugins: [
     requireBuildEnv(),
+    {
+      // Marks a Vercel preview build: see src/lib/preview-deployment.ts.
+      config: () => ({ define: previewDeploymentDefine(process.env) }),
+      name: "preview-deployment",
+    },
     aliasUseSyncExternalStoreShim(),
     paraglideVitePlugin({
       cookieName: localeCookieName,
