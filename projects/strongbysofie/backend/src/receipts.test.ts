@@ -90,12 +90,48 @@ test("VAT is taken out of the price, to the öre", () => {
   });
 });
 
+test("a VAT of exactly half an öre rounds up", () => {
+  // 1 600 öre × 2,4 / 102,4 is 37,5 öre; floating point made it 37.
+  expect(receiptVat({ amountSek: 16, vat: { ratePercent: 2.4, registered: true } })).toEqual({
+    netSek: 15.62,
+    ratePercent: 2.4,
+    registered: true,
+    vatSek: 0.38,
+  });
+});
+
+test("VAT is the nearest öre, half up, and VAT plus net is the amount", () => {
+  const rates = [6, 12, 25, 0.5, 2.4, 7.5, 12.25, 33.33, 99.99];
+  for (const ratePercent of rates) {
+    const [whole = "", fraction = ""] = String(ratePercent).split(".");
+    const rateNumerator = BigInt(`${whole}${fraction}`);
+    const denominator = 100n * 10n ** BigInt(fraction.length) + rateNumerator;
+    for (let amountSek = 0; amountSek <= 20_000; amountSek += 7) {
+      const vat = receiptVat({ amountSek, vat: { ratePercent, registered: true } });
+      if (!vat.registered) {
+        throw new Error("expected VAT");
+      }
+      const vatOre = Math.round(vat.vatSek * 100);
+      const netOre = Math.round(vat.netSek * 100);
+      expect(vatOre / 100).toBe(vat.vatSek);
+      expect(netOre / 100).toBe(vat.netSek);
+      expect(vatOre + netOre).toBe(amountSek * 100);
+      // Twice the distance from the exact VAT is at most one öre, and a tie went up.
+      const twiceError =
+        2n * BigInt(vatOre) * denominator - 2n * BigInt(amountSek * 100) * rateNumerator;
+      expect(twiceError <= denominator && twiceError > -denominator).toBe(true);
+    }
+  }
+});
+
 test("amounts read as Swedish kronor in each language", () => {
   expect(formatSek("sv", 1650)).toBe("1 650,00 kr");
   expect(formatSek("en", 1650)).toBe("SEK 1,650.00");
   expect(formatSek("sv", 93.4)).toBe("93,40 kr");
   expect(formatSek("en", 1_234_567.5)).toBe("SEK 1,234,567.50");
   expect(formatSek("sv", 960)).toBe("960,00 kr");
+  expect(formatSek("sv", 0.07)).toBe("0,07 kr");
+  expect(formatSek("sv", 1556.6)).toBe("1 556,60 kr");
 });
 
 test("a receipt copies the seller, the buyer, the course and the payment", () => {
