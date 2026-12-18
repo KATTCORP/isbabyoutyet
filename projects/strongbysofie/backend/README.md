@@ -23,7 +23,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                |
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
-| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | The [admin calendar](#admin-calendar)'s token and the counts it shows                                                                                                                                             |
+| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
 | [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
@@ -1628,27 +1628,35 @@ bankgiro, no Swish and 10 days.
 
 ## Admin calendar
 
-Sofie subscribes to a calendar of every class at
+Each admin subscribes to a calendar of every class at their own
 `<site>/calendar/admin/<token>.ics`, which the web app serves
-([web](../web/README.md#sofies-calendar-of-every-class)). A calendar app
+([web](../web/README.md#the-admins-calendar-of-every-class)). A calendar app
 can't sign in, so the token is the key: 32 random bytes as base64url (43
-characters), in the one row of the `calendarFeed` table (`token`,
-`createdAt`), kept as it is because admins are shown the address.
+characters), one per admin in the `calendarFeeds` table (`profileId`,
+`token`, `createdAt`), kept as it is because the admin is shown the
+address. Every admin's feed shows the same courses; the token only says
+whose address it is, so one admin's new link leaves the others' working.
+A token whose profile is an admin's no longer (`userProfiles.isAdmin`
+unset) answers nothing, like an unknown one, and works again if they are
+made an admin again.
 
 - `calendarFeed.getToken({})` → `{ token: string | null, visitedAt: number | null } | null`:
-  admins only (`null` for anyone else), `token: null` until one is made;
-  `visitedAt` is when a calendar app first fetched that address, `null`
-  until one has. `/admin` lists a to-do while it is `null`.
+  admins only (`null` for anyone else), their own token, `token: null`
+  until they make one; `visitedAt` is when a calendar app first fetched
+  that address, `null` until one has. `/admin` lists a to-do for that
+  admin while it is `null`.
 - `calendarFeed.markVisited({ token })` → `null` (no sign-in: the token is
   the key): the web app calls it each time it serves the feed. Only the
-  first fetch of the current token writes (one `calendarFeedVisits` row:
-  `token`, `visitedAt`), so a calendar polling the feed writes nothing
-  after that; any other token is ignored. A separate table, not a field
-  on `calendarFeed`, so no existing row needs a new field.
-- `calendarFeed.rotate({})` → the new token (admins; `Not authenticated` /
-  `Not authorized` otherwise): the first, or one replacing the old, whose
-  address stops working at once. The old token's visit is deleted, so the
-  new address counts as never fetched.
+  first fetch of an admin's current token writes (one `calendarFeedVisits`
+  row: `token`, `visitedAt`), so a calendar polling the feed writes
+  nothing after that; any other token is ignored. A separate table, not a
+  field on `calendarFeeds`, since a row is made before anything has
+  fetched it and fields are never optional.
+- `calendarFeed.rotate({})` → the caller's new token (admins;
+  `Not authenticated` / `Not authorized` otherwise): their first, or one
+  replacing their old one, whose address stops working at once; other
+  admins' are left alone. The old token's visit is deleted, so the new
+  address counts as never fetched.
 - `calendarFeed.courses({ token })` → `Array<{ id, title, status, startDate,
   weeks, venue, spotsPerSession, sessions: Array<{ id, weekday, startTime,
   endTime, note, booked }> }> | null` (no sign-in: the token is the key):
@@ -1659,15 +1667,16 @@ characters), in the one row of the `calendarFeed` table (`token`,
   aren't read), earliest start first, each session day with how many
   bookings hold a place on it (`reserved` or `paid`,
   [The booking's machines](#the-bookings-machines)), counted as the places
-  left are (`spotHoldingBookings`). **Counts only**: nothing about who. `null` for
-  any other token; one without a token's shape is never looked up.
+  left are (`spotHoldingBookings`). **Counts only**: nothing about who.
+  `null` for any other token, or one whose admin is an admin no longer;
+  one without a token's shape is never looked up.
 
-The demo admin seed (`seed:seedDemoAdmin`) makes a token when there is
-none, so local backends and previews have an address to try; a preview
-reset keeps it (like API keys), so a subscription to a preview survives a
-push. It makes no visit, so a fresh local backend or preview shows the
+The demo admin seed (`seed:seedDemoAdmin`) makes the demo admin a token
+when it has none, so local backends and previews have an address to try;
+a preview reset keeps every admin's (like API keys), so a subscription to
+a preview survives a push. It makes no visit, so a fresh local backend or preview shows the
 "Lägg in kalendern i din telefon 📅" to-do until something fetches the
-feed; the reset keeps `calendarFeedVisits` along with the token.
+feed; the reset keeps `calendarFeedVisits` along with the tokens.
 
 ## Personal data
 
@@ -1743,7 +1752,7 @@ Skatteverket's published test numbers, the emails at example.com.
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                      | It does nothing once any course exists, deleted ones included                                         |
 | `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and the [admin calendar](#admin-calendar)'s token when there is none                                                                                                                                                                                                                                    | It keeps an existing account                                                                          |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                        | It keeps an existing account                                                                          |
 
 Seeded bookings send no email, but each has its emails recorded as
 delivered (a paid one's receipt too), except Petra's confirmation, which

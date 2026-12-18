@@ -12,10 +12,10 @@ const EMPTIED_BY_RESET = {
   // The demo bookings' emails, which the bookings seed makes again.
   bookingEmails: true,
   bookings: true,
-  // The calendar address Sofie may have subscribed to on a preview: kept,
-  // like API keys, so it keeps working after a push.
-  calendarFeed: false,
-  // Whether that address was ever fetched, kept with it.
+  // The calendar addresses admins may have subscribed to on a preview:
+  // kept, like API keys, so they keep working after a push.
+  calendarFeeds: false,
+  // Whether those addresses were ever fetched, kept with them.
   calendarFeedVisits: false,
   // Pending CDN purges finish by themselves; a deploy starts an empty cache anyway.
   cdnPurgeFlush: false,

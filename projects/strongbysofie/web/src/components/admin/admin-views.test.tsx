@@ -273,7 +273,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
   expect(screen.getByText(m.admin_overview_no_limit())).toBeTruthy();
 });
 
-test("until a calendar app has fetched Sofie's calendar address, the overview asks her to add it", async () => {
+test("until a calendar app has fetched the admin's own calendar address, the overview asks them to add it", async () => {
   for (const calendarFetched of [false, true]) {
     using _view = await renderWithRouter(
       <OverviewView

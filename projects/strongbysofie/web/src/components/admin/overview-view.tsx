@@ -299,8 +299,9 @@ export function OverviewView(props: {
   /** Every booking, newest first. */
   bookings: ReadonlyArray<BookingSummary>;
   /**
-   * Whether a calendar app has fetched the current address of Sofie's
-   * calendar (`calendarFeed.getToken`'s `visitedAt`); `false` while there is none.
+   * Whether a calendar app has fetched the signed-in admin's own current
+   * calendar address (`calendarFeed.getToken`'s `visitedAt`); `false`
+   * while they have none.
    */
   calendarFetched: boolean;
   /** How many courses there are in all, drafts included. */

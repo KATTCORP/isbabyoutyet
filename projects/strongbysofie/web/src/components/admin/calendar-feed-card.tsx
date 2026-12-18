@@ -183,13 +183,14 @@ function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<v
 }
 
 /**
- * "Kalender" at `/admin/settings`: the address of Sofie's calendar of every
- * class (`/calendar/admin/<token>.ics`), or a button to make it.
+ * "Kalender" at `/admin/settings`: the signed-in admin's own address of
+ * the calendar of every class (`/calendar/admin/<token>.ics`), or a button
+ * to make it.
  */
 export function CalendarFeedCard(props: {
-  /** `null` until an admin has made the address. */
+  /** `null` until this admin has made their address. */
   links: AdminCalendarLinks | null;
-  /** Makes a new address, replacing the old one. */
+  /** Makes this admin a new address, replacing their old one. */
   onRotate: () => Promise<void>;
 }) {
   return (

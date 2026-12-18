@@ -15,11 +15,11 @@ import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 /**
- * Sofie's calendar of every class, at `/calendar/admin/<token>.ics`
- * (`calendarFeed.ts` in the backend keeps the token): one event per class
- * of every course that isn't deleted, drafts too (titled "📝 Utkast"),
- * titled with how many are booked, for her calendar app to subscribe to.
- * Counts only, never who.
+ * The admins' calendar of every class, at `/calendar/admin/<token>.ics`
+ * (`calendarFeed.ts` in the backend keeps one token per admin): one event
+ * per class of every course that isn't deleted, drafts too (titled
+ * "📝 Utkast"), titled with how many are booked, for an admin's calendar
+ * app to subscribe to. The same for every admin. Counts only, never who.
  */
 
 /**
@@ -194,9 +194,10 @@ export type AdminCalendarRequest = {
 
 /**
  * `/calendar/admin/<token>.ics`: the feed in Swedish (or `?lang=en`), or
- * `404` for a token that isn't the current one. Serving it notes the
- * address's first fetch (`calendarFeed.markVisited`, which writes only
- * once), so `/admin` stops asking Sofie to add it to her calendar. The CDN
+ * `404` for a token that isn't an admin's current one (or whose admin is
+ * an admin no longer). Serving it notes the address's first fetch
+ * (`calendarFeed.markVisited`, which writes only once), so `/admin` stops
+ * asking that admin to add it to their calendar. The CDN
  * never keeps this route (`cdn-cache.ts`), so a calendar's first fetch
  * always reaches here.
  */
@@ -212,7 +213,7 @@ export async function adminCalendarRoute(feed: AdminFeedBackend, route: AdminCal
       status: 404,
     });
   }
-  // A failed note mustn't cost Sofie her calendar: the next fetch tries again.
+  // A failed note mustn't cost the admin their calendar: the next fetch tries again.
   await feed.markVisited(api.calendarFeed.markVisited, { token: route.token }).catch(() => null);
   const lang = new URL(route.request.url).searchParams.get("lang");
   const ics = adminCalendarIcs({

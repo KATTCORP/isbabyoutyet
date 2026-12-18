@@ -1,23 +1,24 @@
 /**
- * Sofie's own calendar of every class: the web app serves it at
- * `/calendar/admin/<token>.ics` for her calendar app to subscribe to. No
+ * Each admin's own calendar of every class: the web app serves it at
+ * `/calendar/admin/<token>.ics` for their calendar app to subscribe to. No
  * sign-in (a calendar app can't sign in), so the token in the address is
- * the key: 256 random bits, kept in the single `calendarFeed` row, shown
- * to admins only, and replaced (the old address stops working at once)
- * when an admin asks for a new one. The feed says how many are booked on
- * each day, never who. The first fetch at a token is noted
- * (`calendarFeedVisits`), so `/admin` can say when the current address
- * isn't in any calendar yet.
+ * the key: 256 random bits, one per admin (a `calendarFeeds` row by their
+ * profile), shown to that admin only, and replaced (their old address
+ * stops working at once; other admins' keep working) when they ask for a
+ * new one. Every admin's feed shows the same: every course, with how many
+ * are booked on each day, never who. A token whose admin is an admin no
+ * longer answers nothing. The first fetch at a token is noted
+ * (`calendarFeedVisits`), so `/admin` can tell each admin when their
+ * current address isn't in any calendar yet.
  */
-import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { calendarFeedEarliestDate } from "../src/calendarFeed";
 import { lastSessionDate } from "../src/courseRules";
 import { stockholmDate } from "../src/timeZone";
-import { isAdminCaller, requireAdmin } from "./adminAccess";
+import { adminProfile, requireAdminProfile } from "./adminAccess";
 import { listLiveCourses } from "./courses";
 import { spotHoldingBookings, spotsPerSession, takenBySession } from "./courseSpots";
 import {
@@ -38,8 +39,29 @@ function newFeedToken() {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-async function feedRow(ctx: Pick<QueryCtx, "db">) {
-  return await ctx.db.query("calendarFeed").first();
+/** The admin `profileId`'s feed row, or `null` before they made one. */
+async function feedOf(ctx: Pick<QueryCtx, "db">, profileId: Id<"userProfiles">) {
+  return await ctx.db
+    .query("calendarFeeds")
+    .withIndex("by_profileId", (q) => q.eq("profileId", profileId))
+    .unique();
+}
+
+/**
+ * The feed row with `token`, while the profile it belongs to is still an
+ * admin's; `null` for any other token, one without a token's shape never
+ * looked up.
+ */
+async function adminFeedByToken(ctx: Pick<QueryCtx, "db">, token: string) {
+  if (!TOKEN_PATTERN.test(token)) {
+    return null;
+  }
+  const row = await ctx.db
+    .query("calendarFeeds")
+    .withIndex("by_token", (q) => q.eq("token", token))
+    .unique();
+  const profile = row ? await ctx.db.get("userProfiles", row.profileId) : null;
+  return profile?.isAdmin === true ? row : null;
 }
 
 /** When a calendar app first fetched the feed at `token`, or `null` if none has. */
@@ -47,48 +69,47 @@ async function visitOf(ctx: Pick<QueryCtx, "db">, token: string) {
   return await ctx.db
     .query("calendarFeedVisits")
     .withIndex("by_token", (q) => q.eq("token", token))
-    .first();
+    .unique();
 }
 
 /**
- * A new token in the one row, replacing the old one; answers it. The old
- * token's visit goes with it: the new address hasn't been fetched yet.
+ * A new token for the admin `profileId`, replacing their old one (whose
+ * visit goes with it: the new address hasn't been fetched yet); answers it.
+ * Other admins' tokens are left alone.
  */
-async function replaceToken(ctx: MutationCtx, existing: Doc<"calendarFeed"> | null) {
-  if (existing) {
-    const visit = await visitOf(ctx, existing.token);
-    if (visit) {
-      await ctx.db.delete("calendarFeedVisits", visit._id);
-    }
-  }
+async function replaceToken(ctx: MutationCtx, profileId: Id<"userProfiles">) {
+  const existing = await feedOf(ctx, profileId);
   const token = newFeedToken();
-  const row: WithoutSystemFields<Doc<"calendarFeed">> = { createdAt: Date.now(), token };
-  if (existing) {
-    await ctx.db.replace("calendarFeed", existing._id, row);
-  } else {
-    await ctx.db.insert("calendarFeed", row);
+  if (!existing) {
+    await ctx.db.insert("calendarFeeds", { createdAt: Date.now(), profileId, token });
+    return token;
   }
+  const visit = await visitOf(ctx, existing.token);
+  if (visit) {
+    await ctx.db.delete("calendarFeedVisits", visit._id);
+  }
+  await ctx.db.patch("calendarFeeds", existing._id, { createdAt: Date.now(), token });
   return token;
 }
 
-/** The feed's token, made if there is none yet: for the demo seed. */
-export async function ensureCalendarFeedToken(ctx: MutationCtx) {
-  const existing = await feedRow(ctx);
-  return existing?.token ?? (await replaceToken(ctx, null));
+/** The admin `profileId`'s token, made if they have none yet: for the demo seed. */
+export async function ensureCalendarFeedToken(ctx: MutationCtx, profileId: Id<"userProfiles">) {
+  return (await feedOf(ctx, profileId))?.token ?? (await replaceToken(ctx, profileId));
 }
 
 /**
- * Admins: the feed's token, `{ token: null }` until one is made, and when a
- * calendar app first fetched it (`visitedAt`, ms; `null` if none has yet);
- * `null` for anyone else.
+ * Admins: their own feed's token, `{ token: null }` until they make one,
+ * and when a calendar app first fetched it (`visitedAt`, ms; `null` if
+ * none has yet); `null` for anyone else.
  */
 export const getToken = query({
   args: {},
   handler: async (ctx) => {
-    if (!(await isAdminCaller(ctx))) {
+    const profile = await adminProfile(ctx);
+    if (!profile) {
       return null;
     }
-    const token = (await feedRow(ctx))?.token ?? null;
+    const token = (await feedOf(ctx, profile._id))?.token ?? null;
     const visit = token === null ? null : await visitOf(ctx, token);
     return { token, visitedAt: visit?.visitedAt ?? null };
   },
@@ -102,33 +123,31 @@ export const getToken = query({
  * Notes that a calendar app fetched the feed at `token` (the web app calls
  * it when it serves `/calendar/admin/<token>.ics`): the first time only, so
  * the polling of a subscribed calendar writes nothing after that. A token
- * that isn't the current one is ignored. No sign-in: the token is the key.
+ * that isn't an admin's current one is ignored. No sign-in: the token is
+ * the key.
  */
 export const markVisited = mutation({
   args: { token: v.string() },
   handler: async (ctx, args) => {
-    if (!TOKEN_PATTERN.test(args.token)) {
+    const row = await adminFeedByToken(ctx, args.token);
+    if (!row || (await visitOf(ctx, row.token))) {
       return null;
     }
-    const row = await feedRow(ctx);
-    if (row?.token !== args.token || (await visitOf(ctx, args.token))) {
-      return null;
-    }
-    await ctx.db.insert("calendarFeedVisits", { token: args.token, visitedAt: Date.now() });
+    await ctx.db.insert("calendarFeedVisits", { token: row.token, visitedAt: Date.now() });
     return null;
   },
   returns: v.null(),
 });
 
 /**
- * Admins: a new token for the feed (the first, or one replacing the old,
- * whose address then answers `404`). Answers it.
+ * Admins: a new token for their own feed (the first, or one replacing
+ * their old one, whose address then answers `404`). Answers it.
  */
 export const rotate = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx);
-    return await replaceToken(ctx, await feedRow(ctx));
+    const profile = await requireAdminProfile(ctx);
+    return await replaceToken(ctx, profile._id);
   },
   returns: v.string(),
 });
@@ -139,7 +158,7 @@ const feedCourseValidator = v.object({
   sessions: v.array(courseSessionValidator.extend({ booked: v.number() })),
   spotsPerSession: spotsPerSessionValidator,
   startDate: v.string(),
-  /** A draft too: only Sofie sees this calendar, and she may want to see what she is planning. */
+  /** A draft too: only admins see this calendar, and they may want to see what is being planned. */
   status: courseStatusValidator,
   title: localizedValidator,
   venue: courseVenueValidator,
@@ -152,21 +171,14 @@ const feedCourseValidator = v.object({
  * last class is within the feed's reach (`calendarFeedEarliestDate`),
  * earliest start first, each session day with how many bookings hold a
  * place on it (`spotHoldingBookings`): what `/calendar/admin/<token>.ics`
- * shows. `null`
- * for a token that isn't the feed's current one. No sign-in: the token is
- * the key.
+ * shows, the same for every admin. `null` for a token that isn't an
+ * admin's current one, or whose admin is an admin no longer. No sign-in:
+ * the token is the key.
  */
 export const courses = query({
   args: { token: v.string() },
   handler: async (ctx, args) => {
-    if (!TOKEN_PATTERN.test(args.token)) {
-      return null;
-    }
-    const row = await ctx.db
-      .query("calendarFeed")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
-      .unique();
-    if (!row) {
+    if (!(await adminFeedByToken(ctx, args.token))) {
       return null;
     }
     const earliest = calendarFeedEarliestDate(stockholmDate(Date.now()));

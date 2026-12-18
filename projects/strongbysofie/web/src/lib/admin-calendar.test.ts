@@ -198,7 +198,7 @@ test("the route answers the feed for its token, privately cached and never index
   expect(ics).not.toMatch(/@example|personnummer|\b\d{8}-?\d{4}\b/i);
 });
 
-test("a wrong or replaced token is not found, and notes nothing", async () => {
+test("a wrong or replaced token, or one whose admin is an admin no longer, is not found, and notes nothing", async () => {
   const read = vi.fn<ReadFeedCourses>(async () => null);
   const markVisited = vi.fn<MarkFeedVisited>(async () => null);
   const response = await adminCalendarRoute(

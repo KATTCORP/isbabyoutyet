@@ -15,7 +15,7 @@ export function redactBookingTokens(text: string) {
 }
 
 /**
- * Sofie's calendar of every class is `/calendar/admin/<token>.ics`, and
+ * An admin's calendar of every class is `/calendar/admin/<token>.ics`, and
  * whoever has the address sees it, so its token is cut out the same way.
  */
 const CALENDAR_TOKEN_IN_PATH = /(\/calendar\/admin\/)[A-Za-z0-9_-]+/g;

@@ -56,17 +56,22 @@ export default defineSchema({
     ])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 
-  // At most one row (`calendarFeed.ts`): the token in the address of Sofie's
-  // calendar of every class, `/calendar/admin/<token>.ics`. Kept as it is
-  // (admins are shown the address); replaced when an admin asks for a new one.
-  calendarFeed: defineTable({
+  // One row per admin who made one (`calendarFeed.ts`): the token in the
+  // address of their own calendar of every class,
+  // `/calendar/admin/<token>.ics`. Kept as it is (the admin is shown the
+  // address); replaced when they ask for a new one. Answers nothing once
+  // the profile is an admin's no longer.
+  calendarFeeds: defineTable({
     createdAt: v.number(),
+    profileId: v.id("userProfiles"),
     token: v.string(),
-  }).index("by_token", ["token"]),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_token", ["token"]),
 
   // When a calendar app first fetched the feed at a token (`calendarFeed.markVisited`):
   // at most one row per token, written once. A new token has none, so
-  // `/admin` asks Sofie to add the new address to her calendar.
+  // `/admin` asks its admin to add the new address to their calendar.
   calendarFeedVisits: defineTable({
     token: v.string(),
     visitedAt: v.number(),

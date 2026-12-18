@@ -6,8 +6,9 @@ import type { AdminFeedBackend } from "@/lib/admin-calendar";
 import { siteOrigin } from "@/lib/site-url";
 
 /**
- * Sofie's calendar of every class, for her calendar app to subscribe to
- * (`adminCalendarRoute`). No sign-in: the token in the address is the key.
+ * An admin's calendar of every class, for their calendar app to subscribe
+ * to (`adminCalendarRoute`). No sign-in: the token in the address, one per
+ * admin, is the key.
  */
 export const Route = createFileRoute("/calendar/admin/{$token}.ics")({
   server: {
