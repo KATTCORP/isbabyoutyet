@@ -83,6 +83,7 @@ const problemErrors = {
       options: bookableCountsLabel(context.course.prices, context.locale),
     }),
   }),
+  SESSION_CANCELLED: () => ({ field: "sessionIds", message: m.book_problem_session_cancelled() }),
   SESSION_DUPLICATE: () => ({ field: "sessionIds", message: m.book_problem_sessions() }),
   SESSION_FULL: (context) => ({
     field: "sessionIds",

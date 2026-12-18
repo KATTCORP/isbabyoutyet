@@ -23,6 +23,8 @@ import type * as bookingValidators from "../bookingValidators.js";
 import type * as bookings from "../bookings.js";
 import type * as calendarFeed from "../calendarFeed.js";
 import type * as cdnPurge from "../cdnPurge.js";
+import type * as classCancellationMachine from "../classCancellationMachine.js";
+import type * as classCancellations from "../classCancellations.js";
 import type * as courseSlugs from "../courseSlugs.js";
 import type * as courseSpots from "../courseSpots.js";
 import type * as courseValidators from "../courseValidators.js";
@@ -68,6 +70,8 @@ declare const fullApi: ApiFromModules<{
   bookings: typeof bookings;
   calendarFeed: typeof calendarFeed;
   cdnPurge: typeof cdnPurge;
+  classCancellationMachine: typeof classCancellationMachine;
+  classCancellations: typeof classCancellations;
   courseSlugs: typeof courseSlugs;
   courseSpots: typeof courseSpots;
   courseValidators: typeof courseValidators;

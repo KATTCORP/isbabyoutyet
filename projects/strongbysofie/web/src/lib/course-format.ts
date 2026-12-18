@@ -119,18 +119,47 @@ export function sessionDayLabel(course: CourseSchedule, opts: SessionDayInput) {
   });
 }
 
+/** One class: a session day on one of its dates (`YYYY-MM-DD`). */
+export type ClassInput = {
+  readonly date: string;
+  readonly locale: Locale;
+  readonly session: Pick<CourseSession, "endTime" | "startTime">;
+};
+
+/** "Tisdag 2 februari 10:00–11:00" / "Tuesday 2 February 10:00–11:00": one class on one line. */
+export function classLabel(opts: ClassInput) {
+  const day = new Intl.DateTimeFormat(intlLocale[opts.locale], {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    weekday: "long",
+  }).format(new Date(`${opts.date}T00:00:00Z`));
+  return m.course_session_dated({
+    day: capitalized(day),
+    end: opts.session.endTime,
+    start: opts.session.startTime,
+  });
+}
+
+/** `2027-02-02` → "tis 2 feb." / "Tue 2 Feb": a class's day where space is tight. */
+export function shortDate(date: string, locale: Locale) {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+    weekday: "short",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
 /** "tis 29 dec." / "Tue 29 Dec": a single class's day where space is tight. */
 export function singleClassDaysShort(course: PublicCourse, locale: Locale) {
   return course.sessions
-    .map((session) => {
-      const date = firstSessionDate({ startDate: course.startDate, weekday: session.weekday });
-      return new Intl.DateTimeFormat(intlLocale[locale], {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-        weekday: "short",
-      }).format(new Date(`${date}T00:00:00Z`));
-    })
+    .map((session) =>
+      shortDate(
+        firstSessionDate({ startDate: course.startDate, weekday: session.weekday }),
+        locale,
+      ),
+    )
     .join(" & ");
 }
 

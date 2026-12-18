@@ -348,4 +348,49 @@ describe("home page with courses", () => {
     expect(quick.textContent).toContain("29 dec");
     expect(quick.textContent).not.toContain(m.course_starts({ date: "" }).trim());
   });
+  it("shows a cancelled class with the reason, and a cancelled single class as cancelled, not to book", async () => {
+    const cancelledAt = Date.parse("2026-12-17T11:00:00Z");
+    const spring: PublicCourse = {
+      ...SPRING,
+      cancelledClasses: [
+        { cancelledAt, date: "2027-02-02", reason: "Jag är sjuk 🤒", sessionId: "tue" },
+      ],
+    };
+    const single: PublicCourse = {
+      ...SINGLE_CLASS,
+      cancelledClasses: [
+        { cancelledAt, date: "2026-12-29", reason: "Gymmet är stängt", sessionId: "tue" },
+      ],
+    };
+    using _view = await renderHome([spring, single]);
+
+    // A round goes on: the one class says it is off, and why.
+    const springCard = card(spring);
+    expect(springCard.textContent).toContain(
+      m.course_class_cancelled({ class: "Tisdag 2 februari 10:00–11:00" }),
+    );
+    expect(springCard.textContent).toContain("Jag är sjuk 🤒");
+    expect(
+      within(springCard).getByRole("link", {
+        name: m.course_book_label({ course: spring.title.sv }),
+      }),
+    ).toBeTruthy();
+    // The single class is off altogether: no booking, no waiting list.
+    const singleCard = card(single);
+    expect(singleCard.textContent).toContain(m.course_status_cancelled());
+    expect(singleCard.textContent).toContain("Gymmet är stängt");
+    expect(
+      within(singleCard).queryByRole("link", {
+        name: m.course_book_label({ course: single.title.sv }),
+      }),
+    ).toBeNull();
+    expect(
+      within(singleCard).queryByRole("link", {
+        name: m.course_waitlist_label({ course: single.title.sv }),
+      }),
+    ).toBeNull();
+    // Nothing to put in a calendar: no menu. The round, with classes left, keeps its own.
+    expect(singleCard.querySelector("[data-add-to-calendar]")).toBeNull();
+    expect(springCard.querySelector("[data-add-to-calendar]")).not.toBeNull();
+  });
 });

@@ -106,16 +106,21 @@ export async function latestConfirmation(ctx: Pick<QueryCtx, "db">, bookingId: I
 /** The ctx of the machines' `internalMutation` (`machines.ts`), which may send `server` events. */
 export type MachineCtx = JobCtx<DataModel> & InternalCtx;
 
-/** One email a booking is to send. */
+/** One email a booking is to send, and how long its first attempt waits (ms). */
 type NewDelivery = {
+  readonly afterMs: number;
   readonly bookingId: Id<"bookings">;
   readonly kind: BookingEmailKind;
   readonly to: string;
 };
 
-/** Writes an email down as `sending`, its first attempt scheduled right away (the machine's `attempt` job). */
+/** Writes an email down as `sending`, its first attempt scheduled after `afterMs` (the machine's `attempt` job). */
 export async function queueDelivery(ctx: MachineCtx, delivery: NewDelivery) {
-  const created = await bookingEmail.create(ctx, delivery, { type: "EMAIL_REQUESTED" });
+  const created = await bookingEmail.create(
+    ctx,
+    { bookingId: delivery.bookingId, kind: delivery.kind, to: delivery.to },
+    { afterMs: delivery.afterMs, type: "EMAIL_REQUESTED" },
+  );
   return created.id;
 }
 
@@ -128,7 +133,7 @@ export async function queueDelivery(ctx: MachineCtx, delivery: NewDelivery) {
 export const queueEmail = internalMutation({
   args: { bookingId: v.id("bookings"), kind: bookingEmailKindValidator, to: v.string() },
   handler: async (ctx, args) => {
-    await queueDelivery(ctx, args);
+    await queueDelivery(ctx, { ...args, afterMs: 0 });
     return null;
   },
   returns: v.null(),
@@ -146,7 +151,7 @@ export const notifyAdmins = internalMutation({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
     for (const to of await adminNotificationEmails(ctx)) {
-      await queueDelivery(ctx, { bookingId: args.bookingId, kind: "notification", to });
+      await queueDelivery(ctx, { afterMs: 0, bookingId: args.bookingId, kind: "notification", to });
     }
     return null;
   },

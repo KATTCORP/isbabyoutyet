@@ -11,6 +11,7 @@
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderClassCancelledEmail,
   renderPasswordResetEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
@@ -18,9 +19,18 @@ import type { EmailEnvelope, RenderedEmail } from "@strongbysofie/email";
 
 import { bookedSessions } from "./calendarLinks";
 import type { CourseFields } from "./courseRules";
-import { DEMO_COURSES, DEMO_SELLER } from "./demoData";
-import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
-import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
+import { DEMO_CANCELLED_CLASS, DEMO_COURSES, DEMO_SELLER } from "./demoData";
+import {
+  classCancelledEmailInput,
+  confirmationEmailInput,
+  notificationEmailInput,
+  receiptEmailInput,
+} from "./emailInputs";
+import type {
+  BookingEmailContext,
+  ClassCancelledEmailContext,
+  ReceiptEmailContext,
+} from "./emailInputs";
 import { previewVariant } from "./emailPreviewCatalog";
 import type { EmailPreviewRequest } from "./emailPreviewCatalog";
 import type { SupportedLocale } from "./i18n";
@@ -158,6 +168,35 @@ export async function renderEmailPreview(
       const context = receiptContext({ ...common, single: variant === "single-vat" });
       return await renderReceiptEmail(receiptEmailInput(context, envelope));
     }
+    case "class-cancelled": {
+      // The spring course's third Tuesday, with a message; or the single class, without.
+      const single = variant === "single";
+      const context = bookingContext({ ...common, single, withPayment: false });
+      // The same as the cancel form's live preview renders.
+      return await renderClassCancelledPreview(
+        {
+          booking: context.booking,
+          bookingUrl: context.bookingUrl,
+          cancellation: single
+            ? {
+                date: context.course.startDate,
+                message: null,
+                reason: "Gymmet är stängt för reparation",
+                sessionId: "tue",
+              }
+            : {
+                date: DEMO_CANCELLED_CLASS.date,
+                message: DEMO_CANCELLED_CLASS.message,
+                reason: DEMO_CANCELLED_CLASS.reason,
+                sessionId: DEMO_CANCELLED_CLASS.sessionId,
+              },
+          course: { ...context.course, cancelledClasses: [] },
+          // Before the course starts: the rest of it is still to come.
+          today: context.course.startDate,
+        },
+        envelope,
+      );
+    }
     case "password-reset": {
       return await renderPasswordResetEmail({
         ...envelope,
@@ -166,4 +205,17 @@ export async function renderEmailPreview(
       });
     }
   }
+}
+
+/**
+ * The email about a class Sofie is cancelling, as it would go to someone
+ * booked on it: the admin's cancel form shows it while she writes the
+ * reason and her message (importing this module on demand), and the email
+ * preview's "Inställt pass" shows it with made-up data.
+ */
+export async function renderClassCancelledPreview(
+  context: ClassCancelledEmailContext,
+  envelope: EmailEnvelope,
+): Promise<RenderedEmail> {
+  return await renderClassCancelledEmail(classCancelledEmailInput(context, envelope));
 }

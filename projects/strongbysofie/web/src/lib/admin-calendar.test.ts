@@ -25,6 +25,7 @@ const VENUE = {
 
 /** Mammaträning on Tuesdays over the switch to summer time (Sunday 28 March 2027). */
 const SPRING: FeedCourse = {
+  cancelledClasses: [],
   id: courseId("course-spring"),
   sessions: [
     {
@@ -46,6 +47,7 @@ const SPRING: FeedCourse = {
 
 /** Sundays over the switch back to winter time (Sunday 31 October 2027), no limit. */
 const AUTUMN: FeedCourse = {
+  cancelledClasses: [],
   id: courseId("course-autumn"),
   sessions: [
     { booked: 11, endTime: "11:45", id: "sun", note: null, startTime: "10:30", weekday: 7 },
@@ -239,6 +241,39 @@ test("the card's links: the address, webcal:// for the calendar app, and Google'
     https: `${SITE}/calendar/admin/${TOKEN}.ics`,
     webcal: `webcal://strongbysofie.se/calendar/admin/${TOKEN}.ics`,
   });
+});
+
+test("a cancelled class stays in the admins' calendar, titled so, with the reason", () => {
+  const cancelledAt = Date.parse("2027-02-20T08:00:00.000Z");
+  const events = parsed(
+    adminCalendarIcs(
+      options({
+        courses: [
+          {
+            ...SPRING,
+            cancelledClasses: [
+              { cancelledAt, date: "2027-03-23", reason: "Jag är sjuk 🤒", sessionId: "tue" },
+            ],
+          },
+        ],
+      }),
+    ),
+  ).events;
+
+  expect(events.map((event) => event.summary)).toEqual([
+    "Mammaträning vår · 4/8 bokade",
+    "❌ Inställt: Mammaträning vår · 4/8 bokade",
+    "Mammaträning vår · 4/8 bokade",
+  ]);
+  const cancelled = events[1];
+  expect(cancelled?.uid).toBe("course-spring-tue-20270323@strongbysofie-admin");
+  expect(cancelled?.description.startsWith("Passet är inställt: Jag är sjuk 🤒\n\n")).toBe(true);
+  expect(cancelled?.sequence).toBe(1);
+  expect(cancelled?.component.getFirstPropertyValue("transp")).toBe("TRANSPARENT");
+  expect(String(cancelled?.component.getFirstPropertyValue("last-modified"))).toBe(
+    "2027-02-20T08:00:00Z",
+  );
+  expect(cancelled?.component.getFirstPropertyValue("status")).toBeNull();
 });
 
 test("a draft shows too, marked so; published, the same events lose the mark", () => {

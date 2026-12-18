@@ -7,6 +7,7 @@ import {
   checkBooking,
 } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingRequest } from "@strongbysofie/backend/src/bookingRules";
+import { everyClassCancelled } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
 import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
@@ -38,7 +39,7 @@ import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-err
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { OnBook, StartBookingArgs } from "@/lib/bookings";
 import { priceLabel, sessionDayLabel, sessionDayName } from "@/lib/course-format";
-import { isSessionFull } from "@/lib/course-spots";
+import { isDayClosed } from "@/lib/course-spots";
 import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -81,7 +82,7 @@ function bookingFormValues(course: PublicCourse): BookingFormValues {
     lastName: "",
     personalNumber: "",
     postalCode: "",
-    sessionIds: only && !isSessionFull(only) ? [only.id] : [],
+    sessionIds: only && !isDayClosed(course, only) ? [only.id] : [],
     street: "",
   };
 }
@@ -93,12 +94,12 @@ function optionalText(text: string) {
 
 /**
  * The days that are ticked, in the course's order whatever order they were
- * ticked in. A day that filled up while it was ticked shows unticked and
- * can't be changed, so it no longer counts.
+ * ticked in. A day that filled up (or was cancelled) while it was ticked
+ * shows unticked and can't be changed, so it no longer counts.
  */
 function pickedSessions(sessionIds: ReadonlyArray<string>, course: PublicCourse) {
   return course.sessions.filter(
-    (session) => sessionIds.includes(session.id) && !isSessionFull(session),
+    (session) => sessionIds.includes(session.id) && !isDayClosed(course, session),
   );
 }
 
@@ -402,7 +403,7 @@ function DayCards(props: {
   const { error, formItemId, formMessageId } = useFormField();
   const { field, target } = props;
   const course = target.course;
-  const firstOpen = course.sessions.find((session) => !isSessionFull(session));
+  const firstOpen = course.sessions.find((session) => !isDayClosed(course, session));
   const invalid = error !== undefined;
   const describedBy = invalid ? formMessageId : undefined;
   return (
@@ -414,7 +415,8 @@ function DayCards(props: {
       role="group"
     >
       {course.sessions.map((session) => {
-        const full = isSessionFull(session);
+        // Full, or every class of it cancelled: `bookings.start` would refuse it.
+        const full = isDayClosed(course, session);
         return (
           <label className={DAY_CHOICE} data-choice="" key={session.id}>
             <input
@@ -441,12 +443,16 @@ function DayCards(props: {
               <span className="block font-semibold">
                 {sessionDayLabel(course, { locale: target.locale, session })}
               </span>
-              <SessionAside
-                course={course}
-                locale={target.locale}
-                noteClassName="text-base"
-                session={session}
-              />
+              {everyClassCancelled(course, session) ? (
+                <span className="block font-medium text-ink">{m.course_status_cancelled()}</span>
+              ) : (
+                <SessionAside
+                  course={course}
+                  locale={target.locale}
+                  noteClassName="text-base"
+                  session={session}
+                />
+              )}
             </span>
           </label>
         );
@@ -737,7 +743,9 @@ export function BookingFormView(props: {
               void loadTestData().then((testData) => {
                 const typed = form.getValues();
                 const test = testData.testBooking(testData.testSuffix());
-                const free = props.course.sessions.find((session) => !isSessionFull(session));
+                const free = props.course.sessions.find(
+                  (session) => !isDayClosed(props.course, session),
+                );
                 form.reset(
                   {
                     ...typed,

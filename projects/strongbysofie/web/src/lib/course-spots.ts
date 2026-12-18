@@ -1,3 +1,4 @@
+import { everyClassCancelled } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
 
 import { m } from "@/paraglide/messages";
@@ -12,13 +13,40 @@ import { m } from "@/paraglide/messages";
 type SpotsOfDay = Pick<PublicCourseSession, "spotsLeft">;
 
 /** No place left on this day. A day without a limit is never full. */
-export function isSessionFull(session: SpotsOfDay) {
+function isSessionFull(session: SpotsOfDay) {
   return session.spotsLeft === 0;
 }
 
-/** Taking bookings: `open`, with a place left on at least one of its days. */
-export function isBookable(course: Pick<PublicCourse, "sessions" | "status">) {
-  return course.status === "open" && course.sessions.some((session) => !isSessionFull(session));
+/** What tells whether every class of a course is cancelled. */
+type CancellableCourse = Pick<
+  PublicCourse,
+  "cancelledClasses" | "sessions" | "startDate" | "weeks"
+>;
+
+/**
+ * Every class of the course is cancelled: in practice a single class Sofie
+ * cancelled. It is shown as cancelled, and can't be booked.
+ */
+export function isCancelled(course: CancellableCourse) {
+  return course.sessions.every((session) => everyClassCancelled(course, session));
+}
+
+/**
+ * A day the booking form can't take: full, or every class of it cancelled
+ * (which `bookings.start` refuses as `SESSION_CANCELLED`, by the same check).
+ */
+export function isDayClosed(
+  course: Pick<PublicCourse, "cancelledClasses" | "startDate" | "weeks">,
+  session: PublicCourseSession,
+) {
+  return isSessionFull(session) || everyClassCancelled(course, session);
+}
+
+/** Taking bookings: `open`, with a day it can take (a place left, a class not cancelled). */
+export function isBookable(course: CancellableCourse & Pick<PublicCourse, "status">) {
+  return (
+    course.status === "open" && course.sessions.some((session) => !isDayClosed(course, session))
+  );
 }
 
 /** On the home page: what can be booked, and what is full (to ask about a place). */

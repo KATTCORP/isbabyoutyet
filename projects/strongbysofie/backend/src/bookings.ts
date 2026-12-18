@@ -4,7 +4,7 @@
  * Bookings section for the whole flow.
  */
 import type { ConfirmationPhase } from "./emailDeliveries";
-import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
+import type { CancelledClass, CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
 import type { PaymentInstructions } from "./payment";
 
 /**
@@ -177,6 +177,12 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
   /**
+   * The classes of its days that Sofie cancelled, earliest first, each with
+   * her reason. When every class it booked is cancelled, `payment` is `null`:
+   * there is nothing left to pay for, and she sorts out any payment herself.
+   */
+  readonly cancelledClasses: Array<CancelledClass>;
+  /**
    * Whether the page offers to fix the address: unpaid, and its latest
    * confirmation refused or not arrived for its address (`undelivered`;
    * `bookings.changeConfirmationEmail` allows the same).
@@ -189,11 +195,14 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
    * (`bookings.changeConfirmationEmail`).
    */
   readonly confirmation: ConfirmationPhase;
+  /** Every class it booked is cancelled (a single class, say): nothing to come to, and `payment` is `null`. */
+  readonly nothingLeft: boolean;
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   readonly paidOn: string | null;
   /**
    * How to pay, while `booked` and only when Sofie has saved a bankgiro or
-   * Swish number; `null` otherwise (then the invoice comes by email).
+   * Swish number; `null` otherwise (then the invoice comes by email), and
+   * when every class it booked is cancelled.
    */
   readonly payment: PaymentInstructions | null;
   /** For example `SBS-2027-0001`; `null` unless `paid`. */

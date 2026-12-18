@@ -71,6 +71,15 @@ function EditCoursePage() {
             >
               {m.admin_course_booking_counts({ booked: bookingCount, paid: count?.paid ?? 0 })}
             </Link>
+            {course.status === "draft" ? null : (
+              <Link
+                className={TEXT_LINK}
+                params={{ courseId: id }}
+                to="/admin/courses/$courseId/classes"
+              >
+                {m.admin_course_classes_link()}
+              </Link>
+            )}
             <Link className={TEXT_LINK} params={{ slug: course.slug }} to="/book/$slug">
               {m.admin_course_public_link()}
             </Link>

@@ -40,6 +40,7 @@ import { Route as ApiCachePurgeRouteImport } from './routes/api/cache/purge'
 import { Route as ApiLogsConvexRouteImport } from './routes/api/logs/convex'
 import { Route as CalendarAdminChar123tokenChar125DoticsRouteImport } from './routes/calendar/admin/{$token}[.]ics'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
+import { Route as AdminCoursesCourseIdClassesRouteImport } from './routes/admin/courses/$courseId_.classes'
 import { Route as CalendarSlugGoogleSessionIdRouteImport } from './routes/calendar/$slug.google.$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -200,6 +201,12 @@ const AdminCoursesCourseIdBookingsRoute =
     path: '/courses/$courseId/bookings',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const AdminCoursesCourseIdClassesRoute =
+  AdminCoursesCourseIdClassesRouteImport.update({
+    id: '/courses/$courseId_/classes',
+    path: '/courses/$courseId/classes',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 const CalendarSlugGoogleSessionIdRoute =
   CalendarSlugGoogleSessionIdRouteImport.update({
     id: '/calendar/$slug/google/$sessionId',
@@ -239,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
+  '/admin/courses/$courseId/classes': typeof AdminCoursesCourseIdClassesRoute
   '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
 export interface FileRoutesByTo {
@@ -271,6 +279,7 @@ export interface FileRoutesByTo {
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
+  '/admin/courses/$courseId/classes': typeof AdminCoursesCourseIdClassesRoute
   '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
 export interface FileRoutesById {
@@ -306,6 +315,7 @@ export interface FileRoutesById {
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
+  '/admin/courses/$courseId_/classes': typeof AdminCoursesCourseIdClassesRoute
   '/calendar/$slug/google/$sessionId': typeof CalendarSlugGoogleSessionIdRoute
 }
 export interface FileRouteTypes {
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
+    | '/admin/courses/$courseId/classes'
     | '/calendar/$slug/google/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -374,6 +385,7 @@ export interface FileRouteTypes {
     | '/admin/courses'
     | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
+    | '/admin/courses/$courseId/classes'
     | '/calendar/$slug/google/$sessionId'
   id:
     | '__root__'
@@ -408,6 +420,7 @@ export interface FileRouteTypes {
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
+    | '/admin/courses/$courseId_/classes'
     | '/calendar/$slug/google/$sessionId'
   fileRoutesById: FileRoutesById
 }
@@ -650,6 +663,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCoursesCourseIdBookingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/courses/$courseId_/classes': {
+      id: '/admin/courses/$courseId_/classes'
+      path: '/courses/$courseId/classes'
+      fullPath: '/admin/courses/$courseId/classes'
+      preLoaderRoute: typeof AdminCoursesCourseIdClassesRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/calendar/$slug/google/$sessionId': {
       id: '/calendar/$slug/google/$sessionId'
       path: '/calendar/$slug/google/$sessionId'
@@ -688,6 +708,7 @@ interface AdminRouteRouteChildren {
   AdminCoursesIndexRoute: typeof AdminCoursesIndexRoute
   AdminEmailsIndexRoute: typeof AdminEmailsIndexRoute
   AdminCoursesCourseIdBookingsRoute: typeof AdminCoursesCourseIdBookingsRoute
+  AdminCoursesCourseIdClassesRoute: typeof AdminCoursesCourseIdClassesRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
@@ -703,6 +724,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminCoursesIndexRoute: AdminCoursesIndexRoute,
   AdminEmailsIndexRoute: AdminEmailsIndexRoute,
   AdminCoursesCourseIdBookingsRoute: AdminCoursesCourseIdBookingsRoute,
+  AdminCoursesCourseIdClassesRoute: AdminCoursesCourseIdClassesRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(

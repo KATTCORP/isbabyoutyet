@@ -78,6 +78,14 @@ details, so receipts can be issued straight away.
   own page, `/booking/<token>`, which the confirmation and receipt emails
   link to and which shows where it stands. _Avoid:_
   order, registration.
+- **Cancelled class:** one class (a session day on one of its dates, or a
+  single class) Sofie called off at `/admin/courses/<id>/classes`, with a
+  reason everyone sees: the course's card and booking page, the calendar
+  files and the booking pages say "❌ Inställt" with it. She may email
+  everyone booked on it, with a message of her own; refunds are hers to
+  decide. For a minute (ten seconds on a preview) she can take it back,
+  before anything happens; then it is final. See
+  [Cancelled classes](backend/README.md#cancelled-classes).
 - **Receipt:** what a booking gets when it is marked paid: a number in the
   year's series (`SBS-2027-0001`) and a fixed copy of who sold what to whom,
   emailed to the participant, also for friskvårdsbidrag. Not the invoice,
@@ -120,8 +128,9 @@ all of that account's keys too, and signs out its other sessions. Details, Claud
 
 ## The admins' calendar
 
-Every class of every course (drafts marked as such), with how many are
-booked, as a calendar each admin subscribes to in Google Calendar, on
+Every class of every course (drafts marked as such, cancelled ones as
+"❌ Inställt" with the reason), with how many are booked, as a calendar
+each admin subscribes to in Google Calendar, on
 their iPhone or Mac: the "Kalender" card at `/admin/settings` has the
 admin's own address, how to add it, and "Byt länk" to replace it (other
 admins' addresses keep working). No sign-in, but the address is a long

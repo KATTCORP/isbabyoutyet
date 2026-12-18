@@ -404,3 +404,43 @@ body {
 .machine-diagram [data-taken] > .pele-marker {
   fill: var(--primary);
 }
+
+/* The admin's undo window for a class just cancelled (`PendingCancellation`):
+   a countdown and a bar, driven by CSS from where the window is now. */
+@property --undo-left {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.undo-countdown {
+  animation: undo-countdown var(--undo-ms) linear var(--undo-delay) forwards;
+  counter-reset: undo-left var(--undo-left);
+}
+
+.undo-countdown::after {
+  content: counter(undo-left) " s";
+}
+
+.undo-bar {
+  animation: undo-bar var(--undo-ms) linear var(--undo-delay) forwards;
+  transform-origin: left;
+}
+
+@keyframes undo-countdown {
+  from {
+    --undo-left: var(--undo-from);
+  }
+  to {
+    --undo-left: 0;
+  }
+}
+
+@keyframes undo-bar {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

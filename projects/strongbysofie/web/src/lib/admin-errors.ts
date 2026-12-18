@@ -1,8 +1,12 @@
 import { SELLER_PROBLEMS } from "@strongbysofie/backend/src/seller";
 import type { McpTokenProblem } from "@strongbysofie/backend/src/mcpTokens";
 import type { SellerProblem } from "@strongbysofie/backend/src/seller";
+import type { ClassCancellationError } from "@strongbysofie/backend/convex/classCancellations";
+import { CANCEL_REASON_MAX_LENGTH } from "@strongbysofie/backend/src/courses";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
+
+import { m } from "@/paraglide/messages";
 
 /**
  * Reading what the admin mutations throw as `ConvexError` data, so each
@@ -57,4 +61,33 @@ export function mcpTokenProblem(error: Error): McpTokenProblem | null {
   }
   const parsed = mcpTokenRejection.safeParse(error.data);
   return parsed.success ? parsed.data.problem : null;
+}
+
+const CLASS_CANCELLATION_ERRORS = [
+  "CLASS_NOT_FOUND",
+  "CLASS_STARTED",
+  "COURSE_NOT_PUBLIC",
+  "MESSAGE_TOO_LONG",
+  "REASON_INVALID",
+] as const satisfies ReadonlyArray<ClassCancellationError["code"]>;
+
+/** Why `classCancellations.cancel` said no (`ClassCancellationError`). */
+type ClassCancellationErrorCode = (typeof CLASS_CANCELLATION_ERRORS)[number];
+
+const classCancellationError = z.object({ code: z.enum(CLASS_CANCELLATION_ERRORS) });
+
+const classCancellationMessages = {
+  CLASS_NOT_FOUND: m.admin_class_error_not_found,
+  CLASS_STARTED: m.admin_class_error_started,
+  COURSE_NOT_PUBLIC: m.admin_class_error_draft,
+  MESSAGE_TOO_LONG: m.admin_class_error_message,
+  REASON_INVALID: () => m.admin_class_error_reason({ max: CANCEL_REASON_MAX_LENGTH }),
+} as const satisfies Record<ClassCancellationErrorCode, () => string>;
+
+/** What the cancel sheet says when `classCancellations.cancel` said no, for whatever it threw. */
+export function classCancellationErrorMessage(error: Error) {
+  const parsed = classCancellationError.safeParse(error instanceof ConvexError ? error.data : null);
+  return parsed.success
+    ? classCancellationMessages[parsed.data.code]()
+    : m.admin_class_error_unknown();
 }

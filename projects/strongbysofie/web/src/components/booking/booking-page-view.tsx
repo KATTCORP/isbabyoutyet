@@ -15,7 +15,7 @@ import {
 } from "@/components/site-ui";
 import type { OnBook } from "@/lib/bookings";
 import { localized } from "@/lib/course-format";
-import { isBookable } from "@/lib/course-spots";
+import { isBookable, isCancelled } from "@/lib/course-spots";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -23,16 +23,24 @@ import type { Locale } from "@/paraglide/runtime";
 /** The home page's questions section. */
 const FAQ_HASH = "faq";
 
-/** What a course that is full or over shows instead of the form: how to reach Sofie. */
+/** What a course that is full, over or cancelled shows instead of the form: how to reach Sofie. */
 function NotBookable(props: { course: PublicCourse; locale: Locale }) {
+  // Why it can't be booked, as a heading and a line.
+  const cancelled = isCancelled(props.course);
   const isOver = props.course.status === "closed";
   const subject = encodeURIComponent(localized(props.course.title, props.locale));
   return (
     <section className={SECTION_RULE} data-not-bookable="">
       <h2 className={`${HEADING} text-[2rem]`}>
-        {isOver ? m.book_closed_title() : m.book_full_title()}
+        {cancelled
+          ? m.book_cancelled_title()
+          : isOver
+            ? m.book_closed_title()
+            : m.book_full_title()}
       </h2>
-      <p className="mt-3">{isOver ? m.book_closed_body() : m.book_full_body()}</p>
+      <p className="mt-3">
+        {cancelled ? m.book_cancelled_body() : isOver ? m.book_closed_body() : m.book_full_body()}
+      </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <a className={BUTTON} href={`mailto:${CONTACT_EMAIL}?subject=${subject}`}>
           {m.book_contact_cta()}

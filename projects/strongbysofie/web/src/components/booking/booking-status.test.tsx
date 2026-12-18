@@ -13,6 +13,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 function booking(overrides: Partial<BookingView>): BookingView {
   return {
     amountSek: 1650,
+    cancelledClasses: [],
     canChangeEmail: false,
     confirmation: "delivered",
     course: {
@@ -24,6 +25,7 @@ function booking(overrides: Partial<BookingView>): BookingView {
       venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
       weeks: 6,
     },
+    nothingLeft: false,
     paidOn: null,
     participant: { email: "anna@example.com", name: "Anna Andersson" },
     payment: null,
@@ -442,4 +444,52 @@ test("copying the link can fail, and says so", async () => {
   await vi.waitFor(() => {
     expect(writeText).toHaveBeenCalled();
   });
+});
+
+test("a class Sofie cancelled is said at the top, with the reason; with none left, there is nothing to pay", async () => {
+  const cancelledAt = Date.parse("2026-12-17T11:00:00Z");
+  {
+    using view = await renderWithRouter(
+      <BookingStatusView
+        booking={booking({
+          cancelledClasses: [
+            { cancelledAt, date: "2027-02-02", reason: "Jag är sjuk 🤒", sessionId: "tue" },
+          ],
+        })}
+        locale="sv"
+        onChangeEmail={noChange}
+      />,
+    );
+    const box = view.container.querySelector("[data-booking-cancelled-classes]")?.textContent;
+    expect(box).toContain(m.booking_cancelled_classes_title());
+    expect(box).toContain(m.course_class_cancelled({ class: "Tisdag 2 februari 10:00–11:00" }));
+    expect(box).toContain("Jag är sjuk 🤒");
+    // The rest goes on, in their calendar too.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
+    expect(calendarLinks(view.container)).toHaveLength(1);
+  }
+  using single = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({
+        cancelledClasses: [
+          { cancelledAt, date: "2026-12-29", reason: "Gymmet är stängt", sessionId: "tue" },
+        ],
+        course: { ...booking({}).course, startDate: "2026-12-29", weeks: 1 },
+        nothingLeft: true,
+        sessions: [{ endTime: "19:15", id: "tue", note: null, startTime: "18:00", weekday: 2 }],
+        sessionsPerWeek: 1,
+      })}
+      locale="sv"
+      onChangeEmail={noChange}
+    />,
+  );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    m.booking_class_cancelled_title(),
+  );
+  expect(single.container.textContent).toContain(
+    m.booking_class_cancelled_body({ email: CONTACT_EMAIL }),
+  );
+  expect(single.container.querySelector("[data-booking-payment]")).toBeNull();
+  // Nothing left to put in a calendar.
+  expect(calendarLinks(single.container)).toEqual([]);
 });

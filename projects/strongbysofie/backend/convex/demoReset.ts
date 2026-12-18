@@ -15,6 +15,9 @@ const EMPTIED_BY_RESET = {
   // The calendar addresses admins may have subscribed to on a preview:
   // kept, like API keys, so they keep working after a push.
   calendarFeeds: false,
+  // The demo course's cancelled class, which the bookings seed makes again, and its emails' links.
+  classCancellationEmails: true,
+  classCancellations: true,
   // Whether those addresses were ever fetched, kept with them.
   calendarFeedVisits: false,
   // Pending CDN purges finish by themselves; a deploy starts an empty cache anyway.

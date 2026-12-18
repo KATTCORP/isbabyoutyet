@@ -432,6 +432,8 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   // While it waits to be paid, it says how: the seller's bankgiro and Swish, ten days from booking.
   expect(page).toEqual({
     ...confirmed,
+    cancelledClasses: [],
+    nothingLeft: false,
     // Logged on a local backend: it reads as delivered.
     confirmation: "delivered",
     paidOn: null,

@@ -11,6 +11,7 @@
 import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
+  ClassCancelledEmailInput,
   EmailEnvelope,
   NotificationConfirmation,
   ReceiptEmailInput,
@@ -18,11 +19,12 @@ import type {
 import type { BookingDetails } from "./bookings";
 import { bookedSessions, bookingCalendarLinks } from "./calendarLinks";
 import type { BookedCalendar } from "./calendarLinks";
-import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
+import { classDates } from "./courses";
+import type { CancelledClass, CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
 import type { SupportedLocale } from "./i18n";
 import { paymentInstructions } from "./payment";
 import type { SellerPayment } from "./payment";
-import { formatDay, formatPrice, receiptView, sessionLines } from "./receipts";
+import { formatDay, formatPrice, formatWeekdayDate, receiptView, sessionLines } from "./receipts";
 import type { Receipt } from "./receipts";
 import { stockholmDate } from "./timeZone";
 
@@ -192,5 +194,80 @@ export function receiptEmailInput(
     receiptNumber: context.receipt.number,
     siteUrl: envelope.siteUrl,
     subjectPrefix: envelope.subjectPrefix,
+  };
+}
+
+/**
+ * A cancelled class and the booking on it, as `classCancellations.emailContext`
+ * hands them over: only what the email prints.
+ */
+export type ClassCancelledEmailContext = {
+  readonly booking: {
+    readonly locale: SupportedLocale;
+    readonly participant: { readonly name: string };
+    readonly sessionIds: ReadonlyArray<string>;
+  };
+  /** The booking's own page, `<site>/booking/<token>`. */
+  readonly bookingUrl: string;
+  readonly cancellation: {
+    /** `YYYY-MM-DD`. */
+    readonly date: string;
+    readonly message: string | null;
+    readonly reason: string;
+    readonly sessionId: string;
+  };
+  readonly course: {
+    /** The classes of it that are cancelled (this one may be among them). */
+    readonly cancelledClasses: ReadonlyArray<Pick<CancelledClass, "date" | "sessionId">>;
+    readonly sessions: ReadonlyArray<CourseSession>;
+    readonly startDate: string;
+    readonly title: Localized;
+    readonly venue: CourseVenue;
+    readonly weeks: number;
+  };
+  /** `YYYY-MM-DD` in Stockholm, when the email is written: what is still to come. */
+  readonly today: string;
+};
+
+/** The news that a class is cancelled, in the language the participant booked in. */
+export function classCancelledEmailInput(
+  context: ClassCancelledEmailContext,
+  envelope: EmailEnvelope,
+): ClassCancelledEmailInput {
+  const { booking, cancellation, course } = context;
+  const locale = booking.locale;
+  // What the booking still has to come besides this class: the rest of its days' classes,
+  // not past, not cancelled.
+  const classesLeft = bookedSessions(course.sessions, booking.sessionIds).flatMap((session) =>
+    classDates({
+      startDate: course.startDate,
+      weekday: session.weekday,
+      weeks: course.weeks,
+    }).filter(
+      (date) =>
+        date >= context.today &&
+        !(session.id === cancellation.sessionId && date === cancellation.date) &&
+        !course.cancelledClasses.some((cls) => cls.sessionId === session.id && cls.date === date),
+    ),
+  );
+  // The class's day: its times (none for a day the course no longer has).
+  const time = course.sessions
+    .filter((session) => session.id === cancellation.sessionId)
+    .map((session) => `${session.startTime}–${session.endTime}`)
+    .join("");
+  return {
+    bookingUrl: context.bookingUrl,
+    courseTitle: course.title[locale],
+    day: formatWeekdayDate(locale, cancellation.date),
+    firstName: firstName(booking.participant.name),
+    locale,
+    message: cancellation.message,
+    // Only when something really goes ahead.
+    otherClasses: classesLeft.length > 0,
+    place: `${course.venue.name}, ${course.venue.address}, ${course.venue.city}`,
+    reason: cancellation.reason,
+    siteUrl: envelope.siteUrl,
+    subjectPrefix: envelope.subjectPrefix,
+    time,
   };
 }

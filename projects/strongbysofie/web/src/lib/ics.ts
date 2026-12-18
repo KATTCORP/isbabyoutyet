@@ -1,15 +1,18 @@
 import { bookedSessions } from "@strongbysofie/backend/src/calendarLinks";
-import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import type { CancelledClass, PublicCourse } from "@strongbysofie/backend/src/courses";
 
-import { COURSE_TIME_ZONE, sessionEvent, sessionRecurrence } from "@/lib/calendar";
+import { COURSE_TIME_ZONE, localDateTime, sessionEvent, sessionRecurrence } from "@/lib/calendar";
 import { localized } from "@/lib/course-format";
 import { noIndexHeaders } from "@/lib/robots";
+import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 /**
  * A course as an iCalendar file (RFC 5545): one weekly repeating event per
- * session day, in Malmö time. Served at `/calendar/<slug>.ics`, optionally
- * with only a booking's days (`?sessions=tue,thu`).
+ * session day, in Malmö time, and each class Sofie cancelled as its own
+ * event in the series, titled "❌ Inställt", with the reason. Served at
+ * `/calendar/<slug>.ics`, optionally with only a booking's days
+ * (`?sessions=tue,thu`).
  */
 
 const CRLF = "\r\n";
@@ -84,8 +87,8 @@ const STOCKHOLM_TIMEZONE = [
 /**
  * How often a subscribed course file asks to be fetched again. Apple and
  * Outlook may honour it; Google ignores it and fetches a subscription when
- * it likes, about every 12–24 hours, so a change can take a day to show
- * there.
+ * it likes, about every 12–24 hours, so a cancelled class can take a day to
+ * show there (the email is what tells people in time).
  */
 const COURSE_REFRESH = "PT1H";
 
@@ -110,6 +113,7 @@ export function courseIcs(opts: CourseIcsOptions) {
   const stamp = utcDateTime(opts.now);
   const sessions =
     opts.sessionIds === null ? course.sessions : bookedSessions(course.sessions, opts.sessionIds);
+  const options = { locale: opts.locale } satisfies { locale: Locale };
   const events = sessions.flatMap((session) => {
     const event = sessionEvent(course, {
       locale: opts.locale,
@@ -117,20 +121,68 @@ export function courseIcs(opts: CourseIcsOptions) {
       siteUrl: opts.siteUrl,
     });
     const recurrence = sessionRecurrence(event);
-    return [
+    // By id: the same event after a rename, so importing again updates it.
+    const uid = `UID:${course.id}-${session.id}@strongbysofie`;
+    const cancelled = course.cancelledClasses.filter((cls) => cls.sessionId === session.id);
+    /**
+     * A class as it is: on, or cancelled. A cancelled class stays in the
+     * calendar, titled so, with the reason (never `STATUS:CANCELLED`, which
+     * Google takes as "delete": the reason would go with it), and no longer
+     * busy time; `SEQUENCE` and `LAST-MODIFIED` say it changed.
+     */
+    const lines = (cls: CancelledClass | undefined) =>
+      cls === undefined
+        ? [
+            `SUMMARY:${escapeText(event.summary)}`,
+            `LOCATION:${escapeText(event.location)}`,
+            `DESCRIPTION:${escapeText(event.description)}`,
+          ]
+        : [
+            "SEQUENCE:1",
+            `LAST-MODIFIED:${utcDateTime(new Date(cls.cancelledAt))}`,
+            "TRANSP:TRANSPARENT",
+            `SUMMARY:${escapeText(m.calendar_cancelled_summary({ summary: event.summary }, options))}`,
+            `LOCATION:${escapeText(event.location)}`,
+            `DESCRIPTION:${escapeText(
+              `${m.calendar_cancelled_description({ reason: cls.reason }, options)}\n\n${event.description}`,
+            )}`,
+          ];
+    const first = event.start.slice(0, 8);
+    const master = [
       "BEGIN:VEVENT",
-      // By id: the same event after a rename, so importing again updates it.
-      `UID:${course.id}-${session.id}@strongbysofie`,
+      uid,
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=${COURSE_TIME_ZONE}:${event.start}`,
       `DTEND;TZID=${COURSE_TIME_ZONE}:${event.end}`,
       ...(recurrence === null ? [] : [recurrence]),
-      `SUMMARY:${escapeText(event.summary)}`,
-      `LOCATION:${escapeText(event.location)}`,
-      `DESCRIPTION:${escapeText(event.description)}`,
+      // A single class is its one class: cancelled, the event itself says so.
+      ...lines(
+        recurrence === null
+          ? cancelled.find((cls) => cls.date.replaceAll("-", "") === first)
+          : undefined,
+      ),
       `URL:${event.url}`,
       "END:VEVENT",
     ];
+    // A class of a weekly series: its own event in the series (`RECURRENCE-ID`), changed.
+    const overrides =
+      recurrence === null
+        ? []
+        : cancelled.flatMap((cls) => {
+            const start = localDateTime(cls.date, session.startTime);
+            return [
+              "BEGIN:VEVENT",
+              uid,
+              `DTSTAMP:${stamp}`,
+              `RECURRENCE-ID;TZID=${COURSE_TIME_ZONE}:${start}`,
+              `DTSTART;TZID=${COURSE_TIME_ZONE}:${start}`,
+              `DTEND;TZID=${COURSE_TIME_ZONE}:${localDateTime(cls.date, session.endTime)}`,
+              ...lines(cls),
+              `URL:${event.url}`,
+              "END:VEVENT",
+            ];
+          });
+    return [...master, ...overrides];
   });
   return icsCalendar({
     events,

@@ -1,9 +1,10 @@
+import { everyClassCancelled } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { cn } from "@workspace/ui/lib/utils";
 
 import { SessionCalendarButton } from "@/components/add-to-calendar";
-import { CoursePrices, FACTS } from "@/components/course-card";
+import { CancelledClasses, CoursePrices, FACTS } from "@/components/course-card";
 import { CAPS, DOT_BEFORE, HEADING, MapsLink } from "@/components/site-ui";
 import {
   courseKindLabel,
@@ -40,7 +41,9 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
             {course.sessions.map((session) => (
               <li className="flex items-center gap-1 font-semibold" key={session.id}>
                 {sessionDayLabel(course, { locale: props.locale, session })}
-                <SessionCalendarButton course={course} locale={props.locale} session={session} />
+                {everyClassCancelled(course, session) ? null : (
+                  <SessionCalendarButton course={course} locale={props.locale} session={session} />
+                )}
               </li>
             ))}
           </ul>
@@ -50,6 +53,7 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
               <span className={DOT_BEFORE}>{m.course_weeks({ weeks: course.weeks })}</span>
             </p>
           )}
+          <CancelledClasses course={course} locale={props.locale} />
         </dd>
         <dt>{m.course_where()}</dt>
         <dd>

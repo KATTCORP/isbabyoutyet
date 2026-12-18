@@ -312,16 +312,17 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
 
 Seven sections, in the header of every admin page:
 
-| Route                                                                                                         | What                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                        |
-| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                     |
-| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                          |
-| `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                       |
-| `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                       |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)                          | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                           |
-| `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class))                                                                                               |
-| `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second |
+| Route                                                                                                         | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                                                                                                                                                                                                          |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/admin/courses/$courseId/classes`                                                                            | Every class of the course, with how many are booked and paid. "Ställ in" opens a sheet: who is booked and whether they paid (refunds are Sofie's), the reason (public), "Mejla de N bokade" and her message, and the email as it will go, rendered live ([backend: Cancelled classes](../backend/README.md#cancelled-classes)). For its undo window (a minute; ten seconds on previews) the row counts down, in CSS from where the window is, with "Ångra"; nothing has happened yet. Then it shows its reason, message and each email's status, with "Försök igen" |
+| `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)                          | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class))                                                                                                                                                                                                                                                                                                                                                 |
+| `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second                                                                                                                                                                                                                                                   |
 
 - **Machine diagrams** ([`machine-diagram.ts`](src/lib/machine-diagram.ts)):
   the backend's Mermaid source, made compact (states and events, and only
@@ -488,7 +489,13 @@ function Page() {
     isn't redirected on every refresh. `?sessions=tue,thu` keeps only those
     days, in that order (a booking's). A day the course no longer has is
     left out, so an old link keeps working for the booking's other days;
-    only none left is `404`. It asks a calendar that subscribes to it to
+    only none left is `404`. A class Sofie cancelled is its own event in
+    its series (`RECURRENCE-ID`; a single class's one event is changed
+    instead): "❌ Inställt: …", the reason first in the description,
+    `SEQUENCE:1`, `LAST-MODIFIED` and `TRANSP:TRANSPARENT`, never
+    `STATUS:CANCELLED` (Google takes that as "delete", and the reason
+    would go with it). A `?sessions=` file has it only for the days it
+    includes. It asks a calendar that subscribes to it to
     fetch it hourly (`REFRESH-INTERVAL`, `X-PUBLISHED-TTL`). The pure
     builder, with escaping, 75-octet folding and CRLFs, is
     [`src/lib/ics.ts`](src/lib/ics.ts).
@@ -497,7 +504,10 @@ function Page() {
     `googleCalendarResponse` in [`src/lib/calendar.ts`](src/lib/calendar.ts))
     answers `302` to Google Calendar's "add event" page for that day,
     repeating weekly for the whole course, or `404` for a day the course
-    doesn't have.
+    doesn't have. A copy never changes, so the event's details start with
+    each class of that day Sofie cancelled so far, "❌ Inställt tis 2 feb.
+    – <reason>", each reason cut to 80 characters and the whole block to
+    about 1,500 characters URL-encoded, so the link stays short enough.
 - [`add-to-calendar.tsx`](src/components/add-to-calendar.tsx) puts
   classes in a calendar the same way on every device, with no device
   detection:
@@ -508,12 +518,14 @@ function Page() {
     `<button popovertarget>` that opens a native `popover="auto"` for that
     day only: "Google Kalender" (`/calendar/<slug>/google/<sessionId>`) and
     "Apple, Outlook eller annan kalender" (the `.ics` with
-    `?sessions=<that day>`).
+    `?sessions=<that day>`). A day whose every class Sofie cancelled has
+    no icon.
   - `<BookingCalendarLink>`: on `/booking/<token>`, one link, "Lägg in dina
     pass i kalendern 📅", to the `.ics` with every day booked
     (`?sessions=`), so two days go in at once (a Google "add event" link
     holds only one weekly event, and Android's Google Kalender opens the
-    file too); nothing once the booking is cancelled.
+    file too); nothing once the booking is cancelled or every class it
+    booked is (`nothingLeft`).
 
   The browser opens and closes a day's popover (outside click,
   Escape, focus moves into it with Tab) with no state of ours, and draws it
@@ -545,7 +557,9 @@ all of them:
   and free, the course's status, the day's note and a link to
   `/admin/courses/<id>`; `LOCATION` is the venue. UIDs are
   `<course id>-<session id>-<YYYYMMDD>@strongbysofie-admin`, so an edited
-  count or time updates the same event. It asks for a refresh every 15
+  count or time updates the same event. A cancelled class stays, as
+  "❌ Inställt: …" with the reason, `SEQUENCE:1`, `LAST-MODIFIED` and
+  `TRANSP:TRANSPARENT`, never `STATUS:CANCELLED`. It asks for a refresh every 15
   minutes (`REFRESH-INTERVAL`, `X-PUBLISHED-TTL`), which Apple and
   Outlook may honour and Google ignores. Swedish; `?lang=en` for English.
 - **No personal data:** it reads `calendarFeed.courses`, which answers

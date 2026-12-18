@@ -5,6 +5,7 @@
 import type { EmailBlock, EmailContent, EmailEnvelope, EmailLocale, EmailRow } from "./content";
 import {
   CALENDAR_COPY,
+  CLASS_CANCELLED_COPY,
   CONFIRMATION_COPY,
   NOTIFICATION_COPY,
   PASSWORD_RESET_COPY,
@@ -267,6 +268,75 @@ export function receiptContent(input: ReceiptEmailInput): EmailContent {
     previewText: copy.previewText,
     siteUrl: input.siteUrl,
     subject: copy.subject(input.receiptNumber),
+    subjectPrefix: input.subjectPrefix,
+  };
+}
+
+/** A class Sofie cancelled, as the email to someone booked on it says it. */
+export type ClassCancelledEmailInput = EmailEnvelope & {
+  /** The booking's own page, `<site>/booking/<token>`, which says it too. */
+  readonly bookingUrl: string;
+  readonly courseTitle: string;
+  /** The class's day in a sentence: `tisdag 2 februari 2027` / `Tuesday 2 February 2027`. */
+  readonly day: string;
+  readonly firstName: string;
+  readonly locale: EmailLocale;
+  /** Sofie's own words for the people booked, if she wrote any; only this email says them. */
+  readonly message: string | null;
+  /** Whether the booking has classes besides this one, which go ahead. */
+  readonly otherClasses: boolean;
+  readonly place: string;
+  /** Why, as Sofie gave it (public: the site and the calendars say it too). */
+  readonly reason: string;
+  /** `10:00–11:00`. */
+  readonly time: string;
+};
+
+/**
+ * The news that a class is cancelled, in the participant's language: which
+ * class and why, Sofie's own words if she wrote any, that the rest goes
+ * ahead (when there is a rest), to take it out of their calendar, and who
+ * to ask about the payment. It never promises a calendar updates itself:
+ * an imported file doesn't.
+ */
+export function classCancelledContent(input: ClassCancelledEmailInput): EmailContent {
+  const copy = CLASS_CANCELLED_COPY[input.locale];
+  const labels = copy.labels;
+  const blocks: Array<EmailBlock> = [
+    { kind: "heading", text: copy.heading },
+    {
+      kind: "paragraph",
+      text: `${copy.greeting(input.firstName)}\n${copy.intro(`${input.day} ${input.time}`)}`,
+    },
+    {
+      kind: "facts",
+      rows: [
+        [labels.course, input.courseTitle],
+        [labels.class, `${input.day} ${input.time}`],
+        [labels.place, input.place],
+        [labels.reason, input.reason],
+      ],
+    },
+    ...lines(
+      input.message,
+      input.otherClasses ? copy.otherClasses : null,
+      copy.calendar,
+      copy.payment,
+    ).map((text): EmailBlock => ({ kind: "paragraph", text })),
+    {
+      intro: copy.bookingIntro,
+      kind: "button",
+      label: copy.bookingButton,
+      url: input.bookingUrl,
+    },
+    { kind: "paragraph", text: copy.signOff },
+  ];
+  return {
+    blocks,
+    locale: input.locale,
+    previewText: copy.previewText(input.day),
+    siteUrl: input.siteUrl,
+    subject: copy.subject({ day: input.day, title: input.courseTitle }),
     subjectPrefix: input.subjectPrefix,
   };
 }

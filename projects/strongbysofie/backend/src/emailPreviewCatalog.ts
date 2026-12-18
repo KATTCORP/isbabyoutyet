@@ -13,6 +13,7 @@ export const EMAIL_PREVIEW_IDS = [
   "booking-confirmation",
   "booking-notification",
   "receipt",
+  "class-cancelled",
   "password-reset",
 ] as const;
 
@@ -22,6 +23,7 @@ export type EmailPreviewId = (typeof EMAIL_PREVIEW_IDS)[number];
 export const EMAIL_PREVIEWS = {
   "booking-confirmation": ["course-payment", "course-invoice", "single-payment", "single-invoice"],
   "booking-notification": ["course", "single"],
+  "class-cancelled": ["course", "single"],
   "password-reset": ["default"],
   receipt: ["course", "single-vat"],
 } as const satisfies Record<EmailPreviewId, ReadonlyArray<string>>;

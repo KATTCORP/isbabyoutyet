@@ -1,5 +1,6 @@
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
+import ICAL from "ical.js";
 import { expect, test } from "vitest";
 
 import { courseIcs, courseIcsResponse, escapeText, foldLine } from "@/lib/ics";
@@ -247,6 +248,105 @@ test("a single class's event has no RRULE", () => {
 
   expect(events(ics)).toHaveLength(1);
   expect(events(ics)[0]?.has("RRULE")).toBe(false);
+});
+
+/** The spring mammaträning with its third Tuesday (2 February 2027) cancelled. */
+const CANCELLED: PublicCourse = {
+  ...MAMMA,
+  cancelledClasses: [
+    {
+      cancelledAt: Date.parse("2026-12-17T11:00:00Z"),
+      date: "2027-02-02",
+      reason: "Jag är sjuk 🤒",
+      sessionId: "tue",
+    },
+  ],
+};
+
+test("a cancelled class stays in the series as its own event, titled so, with the reason, never STATUS:CANCELLED", () => {
+  const ics = courseIcs(options(CANCELLED));
+  const found = events(ics);
+
+  // Tuesdays, the cancelled Tuesday, then Thursdays: the same UID as its series.
+  expect(found.map((event) => event.get("UID"))).toEqual([
+    "placeholder-mamma-spring-tue@strongbysofie",
+    "placeholder-mamma-spring-tue@strongbysofie",
+    "placeholder-mamma-spring-thu@strongbysofie",
+  ]);
+  const cancelled = found[1];
+  expect(cancelled?.get("RECURRENCE-ID;TZID=Europe/Stockholm")).toBe("20270202T100000");
+  expect(cancelled?.get("DTSTART;TZID=Europe/Stockholm")).toBe("20270202T100000");
+  expect(cancelled?.get("DTEND;TZID=Europe/Stockholm")).toBe("20270202T110000");
+  expect(cancelled?.get("SUMMARY")).toBe("❌ Inställt: Mammaträning vår – Strong by Sofie");
+  expect(cancelled?.get("DESCRIPTION")).toMatch(/^Passet är inställt: Jag är sjuk 🤒\\n\\n/);
+  // Changed, so a calendar that has it takes the change; no longer busy time.
+  expect(cancelled?.get("SEQUENCE")).toBe("1");
+  expect(cancelled?.get("LAST-MODIFIED")).toBe("20261217T110000Z");
+  expect(cancelled?.get("TRANSP")).toBe("TRANSPARENT");
+  expect(cancelled?.has("RRULE")).toBe(false);
+  // Google takes STATUS:CANCELLED as "delete", and the reason with it.
+  expect(ics).not.toContain("STATUS:");
+  // The series itself is as it was.
+  expect(found[0]?.get("SUMMARY")).toBe("Mammaträning vår – Strong by Sofie");
+  expect(found[0]?.has("SEQUENCE")).toBe(false);
+});
+
+test("a calendar app reads the cancelled class as that week's Tuesday of the series", () => {
+  const calendar = new ICAL.Component(ICAL.parse(courseIcs(options(CANCELLED))));
+  const zone = calendar.getFirstSubcomponent("vtimezone");
+  if (zone) {
+    ICAL.TimezoneService.register(zone);
+  }
+  const [series, ...exceptions] = calendar
+    .getAllSubcomponents("vevent")
+    .filter(
+      (event) =>
+        event.getFirstPropertyValue("uid") === "placeholder-mamma-spring-tue@strongbysofie",
+    )
+    .map((event) => new ICAL.Event(event));
+  for (const exception of exceptions) {
+    series?.relateException(exception);
+  }
+  const iterator = series?.iterator();
+  const titles: Array<string> = [];
+  for (let next = iterator?.next(); next; next = iterator?.next()) {
+    titles.push(series?.getOccurrenceDetails(next).item.summary ?? "");
+  }
+  expect(titles).toEqual([
+    "Mammaträning vår – Strong by Sofie",
+    "Mammaträning vår – Strong by Sofie",
+    "❌ Inställt: Mammaträning vår – Strong by Sofie",
+    "Mammaträning vår – Strong by Sofie",
+    "Mammaträning vår – Strong by Sofie",
+    "Mammaträning vår – Strong by Sofie",
+  ]);
+});
+
+test("a booking's file has a cancelled class only when it has that day", () => {
+  const thursdays = events(courseIcs({ ...options(CANCELLED), sessionIds: ["thu"] }));
+  expect(thursdays).toHaveLength(1);
+  expect(thursdays[0]?.has("RECURRENCE-ID;TZID=Europe/Stockholm")).toBe(false);
+
+  const tuesdays = events(courseIcs({ ...options(CANCELLED), locale: "en", sessionIds: ["tue"] }));
+  expect(tuesdays.map((event) => event.get("SUMMARY"))).toEqual([
+    String.raw`Postnatal training\, spring – Strong by Sofie`,
+    String.raw`❌ Cancelled: Postnatal training\, spring – Strong by Sofie`,
+  ]);
+});
+
+test("a cancelled single class is its one event, changed", () => {
+  const single: PublicCourse = {
+    ...MAMMA,
+    cancelledClasses: [{ ...CANCELLED.cancelledClasses[0]!, date: "2027-01-19" }],
+    sessions: MAMMA.sessions.slice(0, 1),
+    weeks: 1,
+  };
+  const [event, ...others] = events(courseIcs(options(single)));
+
+  expect(others).toEqual([]);
+  expect(event?.get("SUMMARY")).toBe("❌ Inställt: Mammaträning vår – Strong by Sofie");
+  expect(event?.get("SEQUENCE")).toBe("1");
+  expect(event?.has("RECURRENCE-ID;TZID=Europe/Stockholm")).toBe(false);
 });
 
 test("the file asks a calendar that subscribes to it to fetch it again every hour", () => {

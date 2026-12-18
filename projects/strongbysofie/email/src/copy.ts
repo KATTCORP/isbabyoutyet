@@ -185,6 +185,57 @@ export const CALENDAR_COPY = {
   },
 } as const satisfies Record<EmailLocale, CalendarCopy>;
 
+type ClassCancelledCopy = {
+  readonly bookingButton: string;
+  readonly bookingIntro: string;
+  /** For someone who put the class in a calendar: it won't go away by itself. */
+  readonly calendar: string;
+  readonly greeting: (name: string) => string;
+  readonly heading: string;
+  readonly intro: (day: string) => string;
+  readonly labels: Record<"class" | "course" | "place" | "reason", string>;
+  /** Only when the booking has other classes, which go ahead. */
+  readonly otherClasses: string;
+  readonly payment: string;
+  readonly previewText: (day: string) => string;
+  readonly signOff: string;
+  readonly subject: (opts: { day: string; title: string }) => string;
+};
+
+/** A cancelled class, to everyone booked on it. Payment is Sofie's to sort out person by person. */
+export const CLASS_CANCELLED_COPY = {
+  en: {
+    bookingButton: CONFIRMATION_COPY.en.bookingButton,
+    bookingIntro: CONFIRMATION_COPY.en.bookingIntro,
+    calendar:
+      "If you put the class in your calendar, please take it out, so you don't come along for nothing.",
+    greeting: (name: string) => `Hi ${name}!`,
+    heading: "Class cancelled",
+    intro: (day: string) => `I'm so sorry, but I have to cancel the class on ${day}. 💔`,
+    labels: { class: "Class", course: "Course", place: "Place", reason: "Why" },
+    otherClasses: "Your other classes go ahead as usual.",
+    payment: `Questions about your payment? Get in touch at ${CONTACT_EMAIL} and we'll sort it out together. 💛`,
+    previewText: (day: string) => `The class on ${day} is cancelled.`,
+    signOff: "Hugs, Sofie",
+    subject: (opts: { day: string; title: string }) => `Cancelled: ${opts.title}, ${opts.day}`,
+  },
+  sv: {
+    bookingButton: CONFIRMATION_COPY.sv.bookingButton,
+    bookingIntro: CONFIRMATION_COPY.sv.bookingIntro,
+    calendar:
+      "Har du lagt in passet i din kalender? Ta bort det därifrån, så att du inte går dit i onödan.",
+    greeting: (name: string) => `Hej ${name}!`,
+    heading: "Passet är inställt",
+    intro: (day: string) => `Tyvärr måste jag ställa in passet ${day}. 💔`,
+    labels: { class: "Pass", course: "Kurs", place: "Plats", reason: "Varför" },
+    otherClasses: "Dina andra pass blir av som vanligt.",
+    payment: `Har du frågor om betalningen? Hör av dig till mig på ${CONTACT_EMAIL} så löser vi det tillsammans. 💛`,
+    previewText: (day: string) => `Passet ${day} är inställt.`,
+    signOff: "Kram, Sofie",
+    subject: (opts: { day: string; title: string }) => `Inställt: ${opts.title}, ${opts.day}`,
+  },
+} as const satisfies Record<EmailLocale, ClassCancelledCopy>;
+
 type NotificationCopy = {
   readonly adminButton: string;
   readonly adminIntro: string;

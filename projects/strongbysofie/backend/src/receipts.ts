@@ -235,15 +235,20 @@ export function formatDay(locale: SupportedLocale, isoDate: string) {
   }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/** `Tisdag 29 december 2026` / `Tuesday 29 December 2026`, from `YYYY-MM-DD`. */
-function formatWeekdayAndDay(locale: SupportedLocale, isoDate: string) {
-  const day = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
+/** `tisdag 29 december 2026` / `Tuesday 29 December 2026`, from `YYYY-MM-DD`: a day in a sentence. */
+export function formatWeekdayDate(locale: SupportedLocale, isoDate: string) {
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     day: "numeric",
     month: "long",
     timeZone: "UTC",
     weekday: "long",
     year: "numeric",
   }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/** `Tisdag 29 december 2026` / `Tuesday 29 December 2026`, from `YYYY-MM-DD`. */
+function formatWeekdayAndDay(locale: SupportedLocale, isoDate: string) {
+  const day = formatWeekdayDate(locale, isoDate);
   return `${day.charAt(0).toUpperCase()}${day.slice(1)}`;
 }
 

@@ -777,6 +777,35 @@ describe("a single class", () => {
     });
     expect(onBook.mock.calls[0]?.[0].sessionIds).toEqual(["tue"]);
   });
+  test("cancelled, it says so instead of the form, with the reason in the brief", async () => {
+    const single: PublicCourse = {
+      ...TJEJ,
+      cancelledClasses: [
+        {
+          cancelledAt: Date.parse("2026-12-17T11:00:00Z"),
+          date: "2026-12-29",
+          reason: "Gymmet är stängt",
+          sessionId: "tue",
+        },
+      ],
+      sessions: [
+        { endTime: "19:15", id: "tue", note: null, spotsLeft: 9, startTime: "18:00", weekday: 2 },
+      ],
+      startDate: "2026-12-29",
+      weeks: 1,
+    };
+    using view = await renderWithRouter(
+      <BookingPageView course={single} locale="sv" onBook={bookingSpy(single)} testData={false} />,
+    );
+
+    expect(screen.getByRole("heading", { name: m.book_cancelled_title() })).toBeTruthy();
+    expect(view.container.querySelector("[data-cancelled-classes]")?.textContent).toContain(
+      "Gymmet är stängt",
+    );
+    expect(view.container.querySelector("form")).toBeNull();
+    // Nothing to put in a calendar: no menu.
+    expect(view.container.querySelector("[data-add-to-calendar]")).toBeNull();
+  });
 });
 
 describe("sending", () => {

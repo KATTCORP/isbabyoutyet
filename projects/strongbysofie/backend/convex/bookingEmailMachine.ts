@@ -344,6 +344,8 @@ async function markSent(ctx: JobCtx<DataModel>, row: Doc<"bookingEmails">) {
       });
       return;
     }
+    // The booking keeps when its confirmation and its receipt went; nothing else.
+    case "class_cancelled":
     case "notification": {
       return;
     }
@@ -384,7 +386,7 @@ export const bookingEmail = defineMachine(
   {
     callers: { admin: "Only an admin can do that." },
     description:
-      "One email a booking sends (its confirmation, an admin's notification, its receipt): its attempts and retries until Resend takes it, then what Resend's webhooks report.",
+      "One email a booking sends (its confirmation, an admin's notification, its receipt, news of a cancelled class): its attempts and retries until Resend takes it, then what Resend's webhooks report.",
     events: {
       admin: { ADMIN_MARKED_HANDLED: {}, ADMIN_RETRIED: {} },
       booking: {
@@ -399,7 +401,11 @@ export const bookingEmail = defineMachine(
         COMPLAINED: webhookEvent,
         DELIVERED: webhookEvent,
         DELIVERY_DELAYED: webhookEvent,
-        EMAIL_REQUESTED: {},
+        /**
+         * `afterMs`: how long its first attempt waits; `0` but for a cancelled class's
+         * emails, which go one after the other (`classCancellations.emailParticipants`).
+         */
+        EMAIL_REQUESTED: { afterMs: v.number() },
         FAILED: webhookEvent,
         LOGGED: {},
         SEND_ATTEMPT_FAILED: {
@@ -570,7 +576,7 @@ export const bookingEmail = defineMachine(
           },
           EMAIL_REQUESTED: {
             description:
-              "A booking's first confirmation (bookings.start) or an admin's notification (the booking's notifyAdmins job) is due: written down, and its first attempt scheduled.",
+              "A booking's first confirmation (bookings.start), an admin's notification (the booking's notifyAdmins job) or the news of a cancelled class (classCancellations.emailParticipants) is due: written down, and its first attempt scheduled, after afterMs.",
             effect: "begin",
             job: "attempt",
             to: "sending",
@@ -687,9 +693,11 @@ export const bookingEmail = defineMachine(
       triesLeft: (_ctx, { state }) => hasTriesLeft(state.attempts + 1),
     },
     jobs: {
-      // One attempt at the email, right away (`bookingEmail.attempt`).
-      attempt: async (ctx, { id }) => {
-        await ctx.scheduler.runAfter(0, internal.bookingEmail.attempt, { deliveryId: id });
+      // One attempt at the email (`bookingEmail.attempt`): right away, or for a new email at
+      // its `afterMs` (a cancelled class's go one after the other: Resend takes a few a second).
+      attempt: async (ctx, { event, id }) => {
+        const afterMs = event.type === "EMAIL_REQUESTED" ? event.afterMs : 0;
+        await ctx.scheduler.runAfter(afterMs, internal.bookingEmail.attempt, { deliveryId: id });
       },
       logSettled: async (ctx, { row, state }) => {
         // Only the booking's latest confirmation, as it settles (the same rule as its link).

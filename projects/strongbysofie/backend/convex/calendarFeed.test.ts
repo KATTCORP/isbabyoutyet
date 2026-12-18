@@ -97,6 +97,7 @@ test("the feed answers every course, drafts too, with counts, and nothing for a 
   expect(JSON.stringify(courses)).not.toContain("@example.com");
   expect(new Set(courses?.flatMap((course) => Object.keys(course)))).toEqual(
     new Set([
+      "cancelledClasses",
       "id",
       "sessions",
       "spotsPerSession",

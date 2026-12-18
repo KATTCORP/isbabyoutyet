@@ -10,6 +10,7 @@ import { hashAccessToken, newAccessToken } from "../src/accessToken";
 import { fullName } from "../src/bookings";
 import {
   DEMO_BOOKINGS,
+  DEMO_CANCELLED_CLASS,
   DEMO_CONFIRMATION_TROUBLE,
   DEMO_COURSES,
   DEMO_SELLER,
@@ -27,6 +28,7 @@ import type { BookingState } from "./bookingValidators";
 import { ensureCalendarFeedToken } from "./calendarFeed";
 import { issueReceipt } from "./bookings";
 import { insertCourse } from "./courses";
+import { spotHoldingBookings } from "./courseSpots";
 import { sealWithDeploymentKey } from "./personalData";
 import { ensureUserProfileForAuthUser } from "./profileBootstrap";
 import { getStoredSeller, saveCheckedSeller } from "./settings";
@@ -154,6 +156,7 @@ async function recordDemoHistory(
 function demoEmailSteps(delivery: DemoDelivery, state: BookingEmailState): Array<DemoStep> {
   const born = (
     {
+      class_cancelled: ["EMAIL_REQUESTED", "start", "sending", "server"],
       confirmation: ["EMAIL_REQUESTED", "start", "sending", "server"],
       notification: ["EMAIL_REQUESTED", "start", "sending", "server"],
       receipt: ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`],
@@ -354,6 +357,58 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
 }
 
 /**
+ * The demo course's cancelled class (`DEMO_CANCELLED_CLASS`), as
+ * `classCancellations.cancel` would have left it, with an email to each
+ * booking that holds a place on that day, as Resend would have left them
+ * (`emailTrouble`), and their history. Written round the machines, as a seed
+ * may: nothing was sent.
+ */
+async function insertDemoCancelledClass(ctx: MutationCtx) {
+  const demo = DEMO_CANCELLED_CLASS;
+  const course = await ctx.db
+    .query("courses")
+    .withIndex("by_slug", (q) => q.eq("slug", demo.courseSlug))
+    .first();
+  if (!course || course.deletedAt !== null) {
+    return;
+  }
+  const at = middayOn(demo.cancelledOn);
+  const cancellationId = await ctx.db.insert("classCancellations", {
+    courseId: course._id,
+    date: demo.date,
+    sessionId: demo.sessionId,
+    state: {
+      at,
+      emailParticipants: true,
+      kind: "cancelled",
+      message: demo.message,
+      reason: demo.reason,
+    },
+  });
+  await recordDemoHistory(ctx, {
+    machine: "classCancellation",
+    steps: [
+      ["ADMIN_CANCELLED_CLASS", "start", "pending", "admin"],
+      ["UNDO_WINDOW_PASSED", "pending", "cancelled", "timer"],
+    ],
+    subject: cancellationId,
+  });
+  const booked = (await spotHoldingBookings(ctx, course._id)).filter((booking) =>
+    booking.sessionIds.includes(demo.sessionId),
+  );
+  for (const booking of booked) {
+    const emailId = await insertDemoDelivery(ctx, {
+      bookingId: booking._id,
+      kind: "class_cancelled",
+      sentAt: at,
+      to: booking.participant.email,
+      trouble: demo.emailTrouble.get(booking.participant.name),
+    });
+    await ctx.db.insert("classCancellationEmails", { cancellationId, emailId });
+  }
+}
+
+/**
  * Makes previews and local backends ready to click through: saves the demo
  * seller details when none are saved (so "mark as paid" issues a receipt
  * straight away), and fills an empty `bookings` table with `DEMO_BOOKINGS`
@@ -384,6 +439,7 @@ export const seedDemoBookings = internalMutation({
         bookings += 1;
       }
     }
+    await insertDemoCancelledClass(ctx);
     return { bookings, seller };
   },
   returns: v.object({ bookings: v.number(), seller: v.boolean() }),

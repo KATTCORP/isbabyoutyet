@@ -24,6 +24,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
 | [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
+| [`convex/classCancellations.ts`](convex/classCancellations.ts), [`convex/classCancellationMachine.ts`](convex/classCancellationMachine.ts)                                                                                                                                                                                                                                                                         | [Cancelled classes](#cancelled-classes): cancelling one class with a reason, the `classCancellation` machine, and its emails to everyone booked on it                                                             |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
 | [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
@@ -49,6 +50,7 @@ with `weeks: 1` and one session. Emails and receipts name it by its date
 ```ts
 // src/courses.ts
 type PublicCourse = {
+  cancelledClasses: Array<{ sessionId: string; date: string; reason: string; cancelledAt: number }>; // the classes Sofie cancelled, earliest first (Cancelled classes)
   id: string;
   kind: "mammatraning" | "tjejtraning";
   prices: Array<{ amountSek: number; sessionsPerWeek: number }>; // cheapest first
@@ -571,36 +573,38 @@ the argument validator refuses (say, a box not ticked) still throws.
 }
 ```
 
-| `BookingProblem`              | When                                                                                         |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                              |
-| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                     |
-| `COURSE_ENDED`                | The course is `open`, but its last class was before today in Stockholm                       |
-| `SESSIONS_EMPTY`              | No session day chosen                                                                        |
-| `SESSION_DUPLICATE`           | The same session id twice                                                                    |
-| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                         |
-| `PRICE_MISSING`               | The course has no price for that number of days                                              |
-| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                 |
-| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                  |
-| `EMAIL_INVALID`               | Not an email address                                                                         |
-| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit       |
-| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                          |
-| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                         |
-| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                      |
-| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                     |
-| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                   |
-| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                           |
-| `TOO_MANY_ATTEMPTS`           | This email address has used its three bookings per ten minutes ([Rate limits](#rate-limits)) |
-| `BUSY`                        | 30 bookings site-wide in the last minute                                                     |
-| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused    |
+| `BookingProblem`              | When                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                                                    |
+| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                                           |
+| `COURSE_ENDED`                | The course is `open`, but its last class was before today in Stockholm                                             |
+| `SESSIONS_EMPTY`              | No session day chosen                                                                                              |
+| `SESSION_DUPLICATE`           | The same session id twice                                                                                          |
+| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                                               |
+| `PRICE_MISSING`               | The course has no price for that number of days                                                                    |
+| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                                       |
+| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                                        |
+| `EMAIL_INVALID`               | Not an email address                                                                                               |
+| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit                             |
+| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                                                |
+| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                                               |
+| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                                            |
+| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                                           |
+| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                                         |
+| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                                                 |
+| `TOO_MANY_ATTEMPTS`           | This email address has used its three bookings per ten minutes ([Rate limits](#rate-limits))                       |
+| `BUSY`                        | 30 bookings site-wide in the last minute                                                                           |
+| `SESSION_CANCELLED`           | Every class of a chosen day is cancelled (a single class Sofie cancelled), [Cancelled classes](#cancelled-classes) |
+| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused                          |
 
-The first sixteen come together from `checkBooking`, which the form can run
+The first seventeen come together from `checkBooking`, which the form can run
 itself before sending (`checkBooking({ course, request, today })`, with
 `today` from `stockholmDate(Date.now())` in
 [`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
 request that passes those, and the places only for one that passes the rate
 limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
-together), and `SESSION_FULL` always alone.
+together), and `SESSION_CANCELLED` (checked for every course, a limit or
+not) and `SESSION_FULL` always alone.
 
 A personnummer must be a real date that isn't in the future with the right
 (Luhn) check digit. A space may stand where the dash does. A ten-digit one
@@ -672,6 +676,7 @@ flowchart LR
   adminNotice["adminNotice<br/>bookings.adminNoticeState"]
   booking["booking<br/>bookings.state"]
   bookingEmail["bookingEmail<br/>bookingEmails.state"]
+  classCancellation["classCancellation<br/>classCancellations.state"]
   booking -.->|"BOOKING_CANCELLED (ignore)"| bookingEmail
   booking -.->|"HANDLED_BY_ADMIN (ignore)"| adminNotice
   booking -->|"creates 1+ by RECEIPT_REQUESTED"| bookingEmail
@@ -805,6 +810,7 @@ key) → `BookingView | null`, live:
   confirmation: "sending" | "accepted" | "retrying" | "sent" | "delivered" | "undelivered" | "held" | "unknown"; // the latest confirmation (ConfirmationPhase): undelivered is the address's trouble, held ours or Resend's, unknown a booking from before
   status: "reserved" | "confirmed" | "paid" | "cancelled"; // the booking's state; confirmed: reserved, its confirmation delivered
   canChangeEmail: boolean; // the page offers another address: unpaid, its latest confirmation undelivered for its address (a late bounce too)
+  cancelledClasses: Array<{ sessionId; date; reason; cancelledAt }>; // the classes of its days Sofie cancelled; when that is every class it booked, payment is null
   paidOn: string | null; // "YYYY-MM-DD"; null unless paid
   receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
   amountSek: number;
@@ -1057,6 +1063,10 @@ fared ([Delivery status](#delivery-status)).
   the demo one sends no notification.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
   participant, with the same link to the booking's page.
+- **When Sofie cancels a class** and chooses to email: to everyone booked
+  on it, in their language, which class and why, her message if she wrote
+  one, to take it out of their calendar, and to ask her about the payment
+  ([Cancelled classes](#cancelled-classes)).
 - **Calendar links**, in the confirmation and the receipt: for exactly the
   days booked, in the participant's language, as outlined buttons under
   the booking's link (and `Label: URL` lines in the text): one link, the
@@ -1075,7 +1085,8 @@ way, and one **state machine** runs it from start to end: `bookingEmail`
 ([`bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), on
 [`@convex-dev/state-machines`](https://www.convex.dev/components/state-machines)),
 whose state is the row's `state` in `bookingEmails`. It is born `sending`
-by `EMAIL_REQUESTED` (`emailDeliveries.queueEmail` for the first confirmation,
+by `EMAIL_REQUESTED` (with `afterMs`, how long its first attempt waits: `0`
+but for a cancelled class's emails; `emailDeliveries.queueEmail` for the first confirmation,
 `emailDeliveries.notifyAdmins` for the admins' notifications) or by its
 booking's step (`CONFIRMATION_REQUESTED` for another address, `RECEIPT_REQUESTED`
 when it is paid), whose `attempt` job
@@ -1449,7 +1460,7 @@ Its booking was cancelled while it was
 being tried: nothing more is sent.
   end note
   [*] --> sending : CONFIRMATION_REQUESTED from booking / begin, starts job attempt
-  [*] --> sending : EMAIL_REQUESTED (server) / begin, starts job attempt
+  [*] --> sending : EMAIL_REQUESTED(afterMs) (server) / begin, starts job attempt
   [*] --> sending : RECEIPT_REQUESTED from booking / begin, starts job attempt
   sending --> accepted : ACCEPTED(resendId) (server) / accept, starts job markSent
   sending --> logged : LOGGED (server) / log, sends CONFIRMATION_SETTLED to adminNotice (ignore), starts job markSent, starts job logSettled
@@ -1538,6 +1549,117 @@ ones the admin's email preview shows, and sends it to **the signed-in
 admin's own address**: it takes no address. It goes through
 `deliverEmail`, so a local backend logs it and a preview delivers it to
 the test inbox. Answers `{ to }`.
+
+## Cancelled classes
+
+Sofie can cancel one class: a session day on one of its dates (the third
+Tuesday of a round), or a single class, which is then the whole course.
+She gives a reason, which is **public**: the course's card and booking
+page, its calendar files, her own calendar and the booking pages say it.
+She may also email everyone booked on it, with a message of her own, which
+only the email says. Nothing is refunded by itself: the admin shows who
+has paid, and the rest is hers to decide. For a minute (ten seconds on a
+preview) she can take it back, and nothing has happened yet; after that a
+cancelled class stays cancelled, and the reason can't be edited.
+
+Each is a row of `classCancellations` (`courseId`, `sessionId`, `date`),
+whose `state` is the `classCancellation` machine's
+([`classCancellationMachine.ts`](convex/classCancellationMachine.ts)),
+born `pending` by `ADMIN_CANCELLED_CLASS`. While pending nothing has
+happened: the site, the calendars and the booking form don't know of it,
+nobody is emailed, nothing is purged, and bookings go on. She may take it
+back (`ADMIN_UNDID_CANCELLATION` → `undone`, final; the row and its history
+stay, and the class can be cancelled again as a new row). When its
+`UNDO_WINDOW_PASSED` timer fires (`effectiveAt`: `UNDO_WINDOW_MS`, a
+minute, or `PREVIEW_UNDO_WINDOW_MS`, ten seconds, where `VERCEL_ENV` is
+`preview`; a minute when unsure) it is `cancelled`, final, and everything
+happens at once: the CDN purge and the emails. The history the machines
+keep says when, by an admin. A step that keeps failing (a bug, say) leaves
+the cancellation `pending`, so still not public: the library's timer loop
+tries it again after 1, 5, 25 and 125 minutes, then every 6 hours
+(`machines.listFailingTimers` lists it, `retryFailingTimers` tries it at
+once once fixed), and "Ångra" still takes it back meanwhile. Its emails are booking emails of kind `class_cancelled`, one per
+booking, linked to it in `classCancellationEmails` (`cancellationId`,
+`emailId`).
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "pending" as pending
+  pending : at, emailParticipants, message, reason, effectiveAt
+  note right of pending
+Just cancelled: nothing has happened
+yet, and she can take it back until the
+window passes.
+  end note
+  state "cancelled" as cancelled
+  cancelled : at, emailParticipants, message, reason
+  note right of cancelled
+Cancelled, with its reason: the site,
+the calendars and the booking pages say
+so. Final.
+  end note
+  state "undone" as undone
+  undone : at, emailParticipants, message, reason
+  note right of undone
+Taken back before anything happened: the
+class goes ahead. Final.
+  end note
+  [*] --> pending : ADMIN_CANCELLED_CLASS(emailParticipants, message, reason) (admin) / cancel
+  pending --> undone : ADMIN_UNDID_CANCELLATION (admin) / undo
+  pending --> cancelled : UNDO_WINDOW_PASSED at effectiveAt / commit, starts job purgeCoursePages, starts job emailParticipants
+  cancelled --> [*]
+  undone --> [*]
+```
+
+- `classCancellations.cancel({ courseId, sessionId, date, reason,
+  emailParticipants, message })` → `{ cancellationId, alreadyCancelled }`
+  (admins; `Not authenticated` / `Not authorized` otherwise):
+  `ADMIN_CANCELLED_CLASS`: pending, its window starting.
+  The class must be one of the course's dates (`classDates` in
+  [`src/courses.ts`](src/courses.ts)) and not start before its undo
+  window is over (its start time in Stockholm, against now plus the
+  window); the reason 1–300 characters once trimmed, the
+  message at most 1000 (kept only when she emails). A class cancelled
+  already answers its row with `alreadyCancelled: true` and changes
+  nothing: nobody is emailed twice (one she took back doesn't count).
+  Refused with a `ConvexError` `{ code }`:
+  `CLASS_NOT_FOUND`, `COURSE_NOT_PUBLIC` (a draft), `CLASS_STARTED`,
+  `REASON_INVALID`, `MESSAGE_TOO_LONG`.
+- `classCancellations.undo({ cancellationId })` → `{ outcome: "undone" |
+  "already_undone" | "too_late" }` (admins): `ADMIN_UNDID_CANCELLATION`
+  while it is pending; `already_undone` for one taken back already (a
+  second click), `too_late` once it is final; neither changes anything.
+- **When it becomes final**, its `purgeCoursePages` job has the web app's
+  CDN drop the course's pages and calendar files, and with
+  `emailParticipants` its `emailParticipants` job (a nested mutation, in the
+  same transaction, as the admins' notifications are) writes one email to
+  each booking holding a place on that session day then (`reserved` or
+  `paid`, someone who booked during the window too; nobody, with
+  `class.cancellation_not_emailed` logged and why, when the course was
+  deleted during the window or an edit left the class off its dates), to the address on
+  the booking, by `EMAIL_REQUESTED` with `afterMs`. Their first attempts are
+  spaced `CANCELLATION_EMAIL_SPACING_MS` (700 ms) apart, so a class's
+  dozen emails don't reach Resend in the same instant; a 429 that comes
+  anyway is retried like any other. Sealed content, the idempotency key
+  `<bookingId>:class_cancelled:<emailId>`, retries, webhooks and to-dos are
+  those of every booking email ([Sending and retrying](#sending-and-retrying)).
+  The email never promises a calendar updates itself: it asks to take the
+  class out of one.
+- **Booking racing the cancel.** `bookings.start` reads the course's
+  cancellations whether or not the course has a limit, and the
+  cancellation reads its bookings, in serializable transactions: a booking
+  made before it became final is emailed, one made after sees the class cancelled
+  (`SESSION_CANCELLED` when every class of a chosen day is).
+- `classCancellations.listForCourse({ courseId })` → `{ bookings,
+  cancellations } | null` (admins; `null` for anyone else): who holds a
+  place on the course now (name, email, language, days, `booked` or
+  `paid`, amount), and every cancellation (those taken back left out) with
+  `effectiveAt` while it is pending, its reason, message and each email's
+  status (as on a booking's card, with `retryable` for
+  "Försök igen", `bookings.retryEmail`). `matches: false` is a
+  cancellation an edit of the course's dates left behind: it shows nowhere
+  else.
 
 ## Receipts
 
@@ -1658,7 +1780,7 @@ made an admin again.
   admins' are left alone. The old token's visit is deleted, so the new
   address counts as never fetched.
 - `calendarFeed.courses({ token })` → `Array<{ id, title, status, startDate,
-  weeks, venue, spotsPerSession, sessions: Array<{ id, weekday, startTime,
+  weeks, venue, spotsPerSession, cancelledClasses, sessions: Array<{ id, weekday, startTime,
   endTime, note, booked }> }> | null` (no sign-in: the token is the key):
   every live course, drafts included (marked so in the feed; no CDN keeps
   this feed, so a draft's writes need no purge), whose last class is within
@@ -1762,7 +1884,10 @@ the end of time, so it is never actually tried again; her booking's page
 shows the progress and "Din plats är reserverad"). The seed writes each state straight
 into its row, round the machine (nothing was sent), and the history those
 steps would have left ([Activity](#activity)), so the admin has a bounce, a
-delay and a retry to show (`DEMO_CONFIRMATION_TROUBLE`). **On previews** `configure:vercel`
+delay and a retry to show (`DEMO_CONFIRMATION_TROUBLE`). The spring
+mammaträning's third Tuesday (2 February 2027) is cancelled, with a reason
+and a message, and its emails delivered but for a bounce, a delay and a
+retry (`DEMO_CANCELLED_CLASS`), so the class list has one to show. **On previews** `configure:vercel`
 ([`configureVercel.ts`](scripts/configureVercel.ts)) runs all three, in that
 order, on every deploy, right after it has set the env (the bookings seed
 needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and

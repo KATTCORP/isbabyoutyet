@@ -154,8 +154,8 @@ async function stateNow(t: TestConvex, id: Id<"bookingEmails">) {
  * `bookingMachine.test.ts`.
  */
 const EVENTS = [
-  { type: "EMAIL_REQUESTED" },
-  { type: "EMAIL_REQUESTED" },
+  { afterMs: 0, type: "EMAIL_REQUESTED" },
+  { afterMs: 0, type: "EMAIL_REQUESTED" },
   { resendId: "re_new", type: "ACCEPTED" },
   { type: "LOGGED" },
   { reason: "Resend busy", retryAfterMs: null, type: "SEND_ATTEMPT_FAILED" },
@@ -428,7 +428,7 @@ test("an attempt that never answers gets ATTEMPT_STALLED after 15 minutes, which
         const created = await bookingEmail.create(
           inner,
           { bookingId, kind: "confirmation", to: "anna@example.com" },
-          { type: "EMAIL_REQUESTED" },
+          { afterMs: 0, type: "EMAIL_REQUESTED" },
         );
         return created.id;
       }),
@@ -596,7 +596,7 @@ test("each step an email takes is kept in its history", async () => {
         const created = await bookingEmail.create(
           inner,
           { bookingId, kind: "confirmation", to: "anna@example.com" },
-          { type: "EMAIL_REQUESTED" },
+          { afterMs: 0, type: "EMAIL_REQUESTED" },
         );
         return created.id;
       }),

@@ -181,6 +181,15 @@ export function confirmationPhase(state: BookingEmailState): ConfirmationPhase {
   }
 }
 
+/**
+ * Whether an admin may have an email tried again ("Försök igen",
+ * `bookings.retryEmail`): never sent for a reason of ours or Resend's
+ * (`rejected` but not for the address, or `gave_up`).
+ */
+export function isRetryable(state: BookingEmailState) {
+  return state.kind === "gave_up" || (state.kind === "rejected" && state.failure !== "recipient");
+}
+
 /** Whether a confirmation is done with: delivered, didn't arrive, or isn't to be tried again. */
 export function isSettled(phase: ConfirmationPhase) {
   return phase === "delivered" || phase === "undelivered" || phase === "held";

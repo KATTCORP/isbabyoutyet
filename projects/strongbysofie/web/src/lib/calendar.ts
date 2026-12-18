@@ -3,7 +3,7 @@ import { firstSessionDate } from "@strongbysofie/backend/src/courses";
 import type { CourseSession, PublicCourse } from "@strongbysofie/backend/src/courses";
 import { DEFAULT_TIME_ZONE } from "@strongbysofie/backend/src/timeZone";
 
-import { localized } from "@/lib/course-format";
+import { localized, shortDate } from "@/lib/course-format";
 import { venueLine } from "@/lib/maps";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -67,20 +67,65 @@ export function sessionRecurrence(event: SessionEvent) {
   return event.count > 1 ? `RRULE:FREQ=WEEKLY;COUNT=${event.count}` : null;
 }
 
+/** A reason in a Google event's details is cut to about this many characters. */
+const GOOGLE_REASON_MAX = 80;
+
+/**
+ * "❌ Inställt tis 2 feb. – Jag är sjuk 🤒": each class of a session day
+ * Sofie cancelled, in date order, for what can't show it as its own event:
+ * a one-off Google event. Each reason is cut to `GOOGLE_REASON_MAX`
+ * characters, ending in "…".
+ */
+function cancelledClassLines(course: PublicCourse, opts: Omit<SessionEventOptions, "siteUrl">) {
+  return course.cancelledClasses
+    .filter((cls) => cls.sessionId === opts.session.id)
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+    .map((cls) => {
+      const chars = Array.from(cls.reason);
+      const reason =
+        chars.length <= GOOGLE_REASON_MAX
+          ? cls.reason
+          : `${chars
+              .slice(0, GOOGLE_REASON_MAX - 1)
+              .join("")
+              .trimEnd()}…`;
+      return m.calendar_cancelled_class_line(
+        { day: shortDate(cls.date, opts.locale), reason },
+        { locale: opts.locale },
+      );
+    });
+}
+
+/**
+ * The cancelled classes in a Google event's details stop at about this
+ * many characters once URL-encoded (then "…"), so a long course can't make
+ * the link too long for Google or a browser.
+ */
+const GOOGLE_CANCELLED_MAX = 1500;
+
 /**
  * Google Calendar's "add event" page for one session day, repeating weekly
- * for the whole course, in Malmö time.
+ * for the whole course, in Malmö time: a copy that never updates, so its
+ * details name the classes Sofie cancelled so far.
  * https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs/blob/main/services/google.md
  *
  * @internal Exported for tests; the site links `googleCalendarResponse`'s route.
  */
 export function googleCalendarSessionUrl(course: PublicCourse, opts: SessionEventOptions) {
   const event = sessionEvent(course, opts);
+  // A one-off copy can't show a cancellation as its own event, so the
+  // details name each one first.
+  const lines = cancelledClassLines(course, { locale: opts.locale, session: opts.session });
+  const kept = lines.filter(
+    (_, index) =>
+      encodeURIComponent(lines.slice(0, index + 1).join("\n\n")).length <= GOOGLE_CANCELLED_MAX,
+  );
+  const cancelled = kept.length < lines.length ? [...kept, "…"] : kept;
   const params = new URLSearchParams({
     action: "TEMPLATE",
     ctz: COURSE_TIME_ZONE,
     dates: `${event.start}/${event.end}`,
-    details: event.description,
+    details: [...cancelled, event.description].join("\n\n"),
     location: event.location,
     text: event.summary,
   });

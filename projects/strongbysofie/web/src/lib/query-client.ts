@@ -1,4 +1,4 @@
-import { createQueryClient, recommended } from "@raf-query/react";
+import { bindQueryOptions, createQueryClient, recommended } from "@raf-query/react";
 import type { ConvexReader, ConvexWatchClient } from "@workspace/convex-query";
 import { convex } from "@workspace/convex-query";
 
@@ -10,9 +10,8 @@ import { convex } from "@workspace/convex-query";
  * `recommended()` adds retries and refetching stale queries on focus and
  * reconnect; Convex queries opt out of both (`retry: false`, never stale).
  *
- * Copied from Is Baby Out Yet?. Routes only read Convex queries so far
- * (`convexQuery` factories); add its `raf.ts` builders with the first query
- * of the app's own.
+ * Copied from Is Baby Out Yet?. Routes read Convex queries (`convexQuery`
+ * factories); the app's own queries are built with {@link queryOptions}.
  */
 export function makeQueryClient(opts: {
   isServer: boolean;
@@ -28,3 +27,6 @@ export function makeQueryClient(opts: {
 
 /** The app's query client: what loaders, the router context and tests pass around. */
 export type AppQueryClient = ReturnType<typeof makeQueryClient>;
+
+/** The builder of the app's own queries (not Convex's): `queryOptions({ queryKey, queryFn })`. */
+export const queryOptions = bindQueryOptions<typeof makeQueryClient>();

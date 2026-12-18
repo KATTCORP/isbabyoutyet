@@ -74,7 +74,7 @@ test("editing a course saves every field in the shape Convex takes, without an a
   await vi.waitFor(() => {
     expect(onSave).toHaveBeenCalledOnce();
   });
-  const { id: _id, slug: _slug, ...fields } = SPRING;
+  const { cancelledClasses: _cancelled, id: _id, slug: _slug, ...fields } = SPRING;
   expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
     ...fields,
     sessions: SPRING.sessions.map(({ spotsLeft: _spotsLeft, ...session }) => session),

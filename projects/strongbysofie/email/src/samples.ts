@@ -8,6 +8,7 @@ import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   CalendarLinks,
+  ClassCancelledEmailInput,
   PasswordResetEmailInput,
   ReceiptEmailInput,
 } from "./emails";
@@ -101,4 +102,19 @@ export const SAMPLE_PASSWORD_RESET: PasswordResetEmailInput = {
   resetUrl: `${SITE_URL}/auth/reset-password?token=preview`,
   siteUrl: SITE_URL,
   subjectPrefix: "",
+};
+
+export const SAMPLE_CLASS_CANCELLED: ClassCancelledEmailInput = {
+  bookingUrl: BOOKING_URL,
+  courseTitle: "Mammaträning vår",
+  day: "tisdag 2 februari 2027",
+  firstName: "Anna",
+  locale: "sv",
+  message: "Vi ses på torsdag i stället, då kör vi extra mycket mittsar! 🥊",
+  otherClasses: true,
+  place: "Malmö Muay Thai, Barkgatan 9, Malmö",
+  reason: "Jag har blivit sjuk och vill inte smitta någon 🤒",
+  siteUrl: SITE_URL,
+  subjectPrefix: "",
+  time: "10:00–11:00",
 };

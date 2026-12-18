@@ -150,6 +150,15 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
             paid: context.count.paid,
           })}
         </Link>
+        {context.group === "draft" ? null : (
+          <Link
+            className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
+            params={{ courseId: course._id }}
+            to="/admin/courses/$courseId/classes"
+          >
+            {m.admin_course_classes_link()}
+          </Link>
+        )}
         <Link
           className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
           search={{ copy: course._id }}

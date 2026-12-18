@@ -27,3 +27,15 @@ export function stockholmDate(instant: number) {
     parts.find((candidate) => candidate.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
+
+/** The local time it is in Stockholm at `instant` (ms), as `YYYY-MM-DDTHH:MM`: comparable with a class's start. */
+export function stockholmDateTime(instant: number) {
+  // Swedish writes the time as `HH:MM`, on a 24-hour clock.
+  const time = new Intl.DateTimeFormat("sv-SE", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+    timeZone: DEFAULT_TIME_ZONE,
+  }).format(instant);
+  return `${stockholmDate(instant)}T${time}`;
+}

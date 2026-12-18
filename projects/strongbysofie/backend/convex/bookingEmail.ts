@@ -23,6 +23,7 @@
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderClassCancelledEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
 import type { EmailEnvelope, NotificationConfirmation, RenderedEmail } from "@strongbysofie/email";
@@ -31,6 +32,7 @@ import { v } from "convex/values";
 import { z } from "zod";
 import { bookingPageUrl } from "../src/accessToken";
 import {
+  classCancelledEmailInput,
   confirmationEmailInput,
   notificationEmailInput,
   receiptEmailInput,
@@ -38,6 +40,7 @@ import {
 import type { BookingNotificationContext, ReceiptEmailContext } from "../src/emailInputs";
 import type { BookingEmailKind } from "../src/emailDeliveries";
 import { openedReceipt } from "../src/receipts";
+import { stockholmDate } from "../src/timeZone";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
@@ -116,6 +119,28 @@ async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
     await renderReceiptEmail(receiptEmailInput(context, envelope));
 }
 
+/** Renders the news of a cancelled class (`classCancellations.emailContext`) for the booking it goes to. */
+async function classCancelledRender(ctx: ActionCtx, emailId: Id<"bookingEmails">) {
+  const found = await ctx.runQuery(internal.classCancellations.emailContext, { emailId });
+  if (!found) {
+    throw new Error("The cancelled class or its booking to email is gone");
+  }
+  const bookingUrl = await bookingUrlFrom(found.accessTokenEncrypted);
+  return async (envelope: EmailEnvelope) =>
+    await renderClassCancelledEmail(
+      classCancelledEmailInput(
+        {
+          booking: found.booking,
+          bookingUrl,
+          cancellation: found.cancellation,
+          course: found.course,
+          today: stockholmDate(Date.now()),
+        },
+        envelope,
+      ),
+    );
+}
+
 /** An email to try, as `emailDeliveries.pending` answers it. */
 type PendingDelivery = {
   readonly bookingId: Id<"bookings">;
@@ -160,6 +185,9 @@ async function renderer(
     }
     case "receipt": {
       return await receiptRender(ctx, delivery.bookingId);
+    }
+    case "class_cancelled": {
+      return await classCancelledRender(ctx, delivery.id);
     }
     default: {
       const _exhaustive: never = delivery.kind;

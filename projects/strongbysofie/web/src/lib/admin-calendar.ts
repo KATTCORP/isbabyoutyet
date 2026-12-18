@@ -18,8 +18,9 @@ import type { Locale } from "@/paraglide/runtime";
  * The admins' calendar of every class, at `/calendar/admin/<token>.ics`
  * (`calendarFeed.ts` in the backend keeps one token per admin): one event
  * per class of every course that isn't deleted, drafts too (titled
- * "📝 Utkast"), titled with how many are booked, for an admin's calendar
- * app to subscribe to. The same for every admin. Counts only, never who.
+ * "📝 Utkast"), titled with how many are booked (and "❌ Inställt" with the
+ * reason, for a class Sofie cancelled), for an admin's calendar app to
+ * subscribe to. The same for every admin. Counts only, never who.
  */
 
 /**
@@ -117,19 +118,36 @@ function courseEvents(course: FeedCourse, opts: AdminCalendarOptions & { earlies
     });
     return dates
       .filter((date) => date >= opts.earliest)
-      .flatMap((date) => [
-        "BEGIN:VEVENT",
-        // Stable per class: an edited count or time updates the same event.
-        `UID:${course.id}-${session.id}-${date.replaceAll("-", "")}@strongbysofie-admin`,
-        `DTSTAMP:${utcDateTime(opts.now)}`,
-        `DTSTART;TZID=${COURSE_TIME_ZONE}:${localDateTime(date, session.startTime)}`,
-        `DTEND;TZID=${COURSE_TIME_ZONE}:${localDateTime(date, session.endTime)}`,
-        `SUMMARY:${escapeText(summary)}`,
-        `LOCATION:${escapeText(venueLine(course.venue))}`,
-        `DESCRIPTION:${escapeText(description)}`,
-        `URL:${adminUrl}`,
-        "END:VEVENT",
-      ]);
+      .flatMap((date) => {
+        const cancelled = course.cancelledClasses.find(
+          (cls) => cls.sessionId === session.id && cls.date === date,
+        );
+        // Cancelled, it stays, titled so and with the reason, no longer busy time.
+        const changed =
+          cancelled === undefined
+            ? [`SUMMARY:${escapeText(summary)}`, `DESCRIPTION:${escapeText(description)}`]
+            : [
+                "SEQUENCE:1",
+                `LAST-MODIFIED:${utcDateTime(new Date(cancelled.cancelledAt))}`,
+                "TRANSP:TRANSPARENT",
+                `SUMMARY:${escapeText(m.calendar_cancelled_summary({ summary }, options))}`,
+                `DESCRIPTION:${escapeText(
+                  `${m.calendar_cancelled_description({ reason: cancelled.reason }, options)}\n\n${description}`,
+                )}`,
+              ];
+        return [
+          "BEGIN:VEVENT",
+          // Stable per class: an edited count or time updates the same event.
+          `UID:${course.id}-${session.id}-${date.replaceAll("-", "")}@strongbysofie-admin`,
+          `DTSTAMP:${utcDateTime(opts.now)}`,
+          `DTSTART;TZID=${COURSE_TIME_ZONE}:${localDateTime(date, session.startTime)}`,
+          `DTEND;TZID=${COURSE_TIME_ZONE}:${localDateTime(date, session.endTime)}`,
+          ...changed,
+          `LOCATION:${escapeText(venueLine(course.venue))}`,
+          `URL:${adminUrl}`,
+          "END:VEVENT",
+        ];
+      });
   });
 }
 

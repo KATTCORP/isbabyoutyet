@@ -29,6 +29,7 @@ import type {
   BookingStartResult,
 } from "../src/bookingRules";
 import { bookedSessions } from "../src/calendarLinks";
+import { everyClassCancelled } from "../src/courses";
 import { isIsoDate } from "../src/courseRules";
 import { EMAIL_PROBLEM_STATUSES, isEmailProblem } from "../src/emailDeliveries";
 import { paymentInstructions } from "../src/payment";
@@ -53,6 +54,7 @@ import {
   bookingEmailStatusValidator,
   confirmationPhase,
   emailDeliveryProblemStatusValidator,
+  isRetryable,
 } from "./bookingEmailValidators";
 import { booking as bookingMachine } from "./bookingMachine";
 import type { BookingState } from "./bookingValidators";
@@ -79,8 +81,10 @@ import {
   courseSessionValidator,
   courseVenueValidator,
   localizedValidator,
+  publicCourseValidator,
   weekdayValidator,
 } from "./courseValidators";
+import { cancelledClassesOf } from "./classCancellations";
 import { getLiveCourse, listLiveCourses } from "./courses";
 import { supportedLocaleValidator } from "./i18n";
 import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
@@ -266,6 +270,18 @@ export const start = machineMutation({
     if (limited.length > 0) {
       return rejected({ fullSessionIds: [], problems: limited });
     }
+    // Read for every course, a limit or not: a booking made after a class was cancelled sees it.
+    const cancelled = await cancelledClassesOf(ctx, course);
+    if (
+      bookedSessions(course.sessions, accepted.sessionIds).some((session) =>
+        everyClassCancelled(
+          { cancelledClasses: cancelled, startDate: course.startDate, weeks: course.weeks },
+          session,
+        ),
+      )
+    ) {
+      return rejected({ fullSessionIds: [], problems: ["SESSION_CANCELLED"] });
+    }
     const full = await fullSessionIds(ctx, { course, sessionIds: accepted.sessionIds });
     if (full.length > 0) {
       return rejected({ fullSessionIds: full, problems: ["SESSION_FULL"] });
@@ -447,6 +463,10 @@ export const paymentInstructionsValidator = v.object({
 
 /** `BookingView` (`src/bookings.ts`): what `byToken` answers. */
 const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "status").extend({
+  /** The classes of its days Sofie cancelled (`CancelledClass`), earliest first. */
+  cancelledClasses: publicCourseValidator.fields.cancelledClasses,
+  /** Every class it booked is cancelled: nothing to come to, nothing to pay. */
+  nothingLeft: v.boolean(),
   /** Whether the page offers to fix the address (`canChangeEmail`). */
   canChangeEmail: v.boolean(),
   confirmation: v.union(
@@ -491,8 +511,18 @@ export const byToken = query({
     const confirmation = latest ? confirmationPhase(latest.state) : "unknown";
     const state = booking.state;
     const receipt = receiptOf(state);
+    const cancelledClasses = (await cancelledClassesOf(ctx, course)).filter((cls) =>
+      booking.sessionIds.includes(cls.sessionId),
+    );
+    // Every class it booked is cancelled (a single class, say): nothing to pay for.
+    const nothingLeft = bookedSessions(course.sessions, booking.sessionIds).every((session) =>
+      everyClassCancelled(
+        { cancelledClasses, startDate: course.startDate, weeks: course.weeks },
+        session,
+      ),
+    );
     const payment =
-      adminStatus(state) === "booked"
+      adminStatus(state) === "booked" && !nothingLeft
         ? paymentInstructions({
             amountSek: booking.amountSek,
             bookedOn: stockholmDate(booking.createdAt),
@@ -502,6 +532,7 @@ export const byToken = query({
         : null;
     return {
       amountSek: booking.amountSek,
+      cancelledClasses,
       canChangeEmail: canChangeEmail(state, latest),
       confirmation,
       course: {
@@ -513,6 +544,7 @@ export const byToken = query({
         venue: course.venue,
         weeks: course.weeks,
       },
+      nothingLeft,
       paidOn: receipt?.payment.paidOn ?? null,
       participant: { email: booking.participant.email, name: booking.participant.name },
       payment,
@@ -885,9 +917,7 @@ export const emailProblems = query({
           participantName: booking.participant.name,
           problem: status.problem,
           reference: booking.reference,
-          retryable:
-            delivery.state.kind === "gave_up" ||
-            (delivery.state.kind === "rejected" && delivery.state.failure !== "recipient"),
+          retryable: isRetryable(delivery.state),
           status: status.status,
           statusAt: status.statusAt,
           to: delivery.to,

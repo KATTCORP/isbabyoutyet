@@ -79,6 +79,15 @@ const publicCourseSessionValidator = courseSessionValidator.extend({
 
 /** `PublicCourse`, what `courses.listPublic` answers. */
 export const publicCourseValidator = courseFieldsValidator.omit("sessions", "status").extend({
+  /** `CancelledClass`: the classes Sofie cancelled, earliest first. */
+  cancelledClasses: v.array(
+    v.object({
+      cancelledAt: v.number(),
+      date: v.string(),
+      reason: v.string(),
+      sessionId: v.string(),
+    }),
+  ),
   id: v.string(),
   sessions: v.array(publicCourseSessionValidator),
   status: publicCourseStatusValidator,

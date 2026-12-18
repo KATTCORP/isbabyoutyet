@@ -11,6 +11,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { COURSES_CACHE_TAG } from "../src/cacheTags";
 import { requestCdnPurge } from "./cdnPurge";
+import { cancelledClassesOf } from "./classCancellations";
 import { findPublicCourseByRef, recordSlugChange, slugForSave, slugTaken } from "./courseSlugs";
 import { sessionsWithSpotsLeft, spotsPerSession, spotsTakenBySession } from "./courseSpots";
 import {
@@ -53,7 +54,8 @@ export async function listLiveCourses(ctx: Pick<QueryCtx, "db">) {
 
 /**
  * A stored course as the public site sees it (`PublicCourse`), with the
- * places left on each session day; `null` for drafts.
+ * places left on each session day and the classes Sofie cancelled; `null`
+ * for drafts.
  */
 async function toPublicCourse(
   ctx: Pick<QueryCtx, "db">,
@@ -65,6 +67,7 @@ async function toPublicCourse(
   }
   const taken = await spotsTakenBySession(ctx, course);
   return {
+    cancelledClasses: await cancelledClassesOf(ctx, course),
     id: course._id,
     kind: course.kind,
     // Cheapest first, as `PublicCourse` promises.

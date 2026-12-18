@@ -1,4 +1,9 @@
-import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
+import { everyClassCancelled } from "@strongbysofie/backend/src/courses";
+import type {
+  CourseSession,
+  PublicCourse,
+  PublicCourseSession,
+} from "@strongbysofie/backend/src/courses";
 
 import { cn } from "@workspace/ui/lib/utils";
 
@@ -17,6 +22,7 @@ import {
   SECTION_HEADING,
 } from "@/components/site-ui";
 import {
+  classLabel,
   courseKindLabel,
   courseStartDate,
   courseStatusLabel,
@@ -26,7 +32,7 @@ import {
   sessionDayLabel,
   sessionsPerWeekLabel,
 } from "@/lib/course-format";
-import { isBookable, spotsLabel } from "@/lib/course-spots";
+import { isBookable, isCancelled, spotsLabel } from "@/lib/course-spots";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -95,6 +101,46 @@ export function SessionAside(props: SessionAsideProps) {
         </span>
       )}
     </>
+  );
+}
+
+type CancelledClassesProps = {
+  readonly course: Pick<PublicCourse, "cancelledClasses"> & {
+    readonly sessions: ReadonlyArray<CourseSession>;
+  };
+  readonly locale: Locale;
+};
+
+/**
+ * The classes Sofie cancelled, each with her reason: "❌ Inställt: Tisdag
+ * 2 februari 10:00–11:00". On the course's card, its booking page and a
+ * booking's own page.
+ */
+export function CancelledClasses(props: CancelledClassesProps) {
+  const listed = props.course.cancelledClasses.flatMap((cls) => {
+    const session = props.course.sessions.find((candidate) => candidate.id === cls.sessionId);
+    return session === undefined ? [] : [{ cls, session }];
+  });
+  if (listed.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="mt-2 grid gap-1.5" data-cancelled-classes="">
+      {listed.map((entry) => (
+        <li key={`${entry.cls.sessionId}-${entry.cls.date}`}>
+          <span className="block font-semibold text-ink">
+            {m.course_class_cancelled({
+              class: classLabel({
+                date: entry.cls.date,
+                locale: props.locale,
+                session: entry.session,
+              }),
+            })}
+          </span>
+          <span className="block text-muted-foreground">{entry.cls.reason}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -174,6 +220,7 @@ export function CourseCard(props: CourseCardProps) {
   const title = localized(course.title, props.locale);
   const bookable = isBookable(course);
   const isOver = course.status === "closed";
+  const cancelled = isCancelled(course);
 
   return (
     <article className={COURSE_RULE} id={`book-${course.slug}`}>
@@ -181,7 +228,9 @@ export function CourseCard(props: CourseCardProps) {
         {courseKindLabel(course.kind)}
         {bookable ? null : (
           <span className={cn(DOT_BEFORE, "font-semibold text-foreground")}>
-            {courseStatusLabel(isOver ? "closed" : "full")}
+            {cancelled
+              ? m.course_status_cancelled()
+              : courseStatusLabel(isOver ? "closed" : "full")}
           </span>
         )}
       </p>
@@ -198,7 +247,8 @@ export function CourseCard(props: CourseCardProps) {
               <li key={session.id}>
                 <span className="flex items-center gap-1 font-semibold">
                   {sessionDayLabel(course, { locale: props.locale, session })}
-                  {props.book === "preview" ? null : (
+                  {/* A day whose every class is cancelled has nothing to put in a calendar. */}
+                  {props.book === "preview" || everyClassCancelled(course, session) ? null : (
                     <SessionCalendarButton
                       course={course}
                       locale={props.locale}
@@ -206,12 +256,15 @@ export function CourseCard(props: CourseCardProps) {
                     />
                   )}
                 </span>
-                <SessionAside
-                  course={course}
-                  locale={props.locale}
-                  noteClassName=""
-                  session={session}
-                />
+                {/* Cancelled, its places say nothing any more. */}
+                {cancelled ? null : (
+                  <SessionAside
+                    course={course}
+                    locale={props.locale}
+                    noteClassName=""
+                    session={session}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -221,6 +274,7 @@ export function CourseCard(props: CourseCardProps) {
               <span className={DOT_BEFORE}>{m.course_weeks({ weeks: course.weeks })}</span>
             </p>
           )}
+          <CancelledClasses course={course} locale={props.locale} />
         </dd>
 
         <dt>{m.course_where()}</dt>
@@ -245,7 +299,7 @@ export function CourseCard(props: CourseCardProps) {
 
       <div className="flex flex-col gap-x-6 gap-y-1 border-t border-border pt-3.5 sm:flex-row sm:items-start sm:pt-6">
         {bookable ? <BookButton book={props.book} course={course} title={title} /> : null}
-        {bookable || isOver ? null : (
+        {bookable || isOver || cancelled ? null : (
           <a
             aria-label={m.course_waitlist_label({ course: title })}
             className={cn(LINE_BUTTON, "max-sm:w-full")}

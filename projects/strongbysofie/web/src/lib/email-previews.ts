@@ -10,7 +10,10 @@ import type {
   EmailPreviewVariant,
   RenderedEmail,
 } from "@strongbysofie/backend/src/emailPreviewCatalog";
+import type { ClassCancelledEmailContext } from "@strongbysofie/backend/src/emailInputs";
 import { toast } from "sonner";
+
+import { queryOptions } from "@/lib/query-client";
 
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -36,6 +39,10 @@ export const emailNames = {
   "booking-notification": {
     hint: m.admin_email_booking_notification_hint,
     name: m.admin_email_booking_notification,
+  },
+  "class-cancelled": {
+    hint: m.admin_email_class_cancelled_hint,
+    name: m.admin_email_class_cancelled,
   },
   "password-reset": { hint: m.admin_email_password_reset_hint, name: m.admin_email_password_reset },
   receipt: { hint: m.admin_email_receipt_hint, name: m.admin_email_receipt },
@@ -106,6 +113,29 @@ export async function renderPreview(
     { siteUrl, subjectPrefix: "" },
   );
 }
+
+/**
+ * The cancel form's email preview as a query, rendered by `render` (the
+ * route passes the backend's own rendering, imported on demand; tests a
+ * stand-in). One factory per page, made once: raf-query keys its entries by
+ * the factory and the email's context, so each thing typed is one rendering,
+ * read with `waterfallHandle` (the input is only known while typing).
+ */
+export function classCancelledEmailQueryOf(
+  render: (context: ClassCancelledEmailContext) => Promise<RenderedEmail>,
+) {
+  return (context: ClassCancelledEmailContext) =>
+    queryOptions({
+      queryFn: async () => await render(context),
+      queryKey: ["classCancelledEmail", context],
+      // The same text renders the same email: never stale, and a failure isn't retried.
+      retry: false,
+      staleTime: Infinity,
+    });
+}
+
+/** The cancel form's email preview query (`classCancelledEmailQueryOf`). */
+export type ClassCancelledEmailQuery = ReturnType<typeof classCancelledEmailQueryOf>;
 
 /** Sends the test and says where it went, or that it failed. */
 export async function sendTestEmail(send: () => Promise<{ to: string }>) {

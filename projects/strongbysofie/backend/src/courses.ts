@@ -70,6 +70,52 @@ export function classDates(opts: ClassDatesInput) {
   });
 }
 
+/**
+ * One class Sofie cancelled: a session day on one of its dates, with the
+ * reason she gave. The reason is public: the site, the calendars and the
+ * email say it.
+ */
+export type CancelledClass = {
+  /** When she cancelled it (ms): the calendar's `LAST-MODIFIED`. */
+  readonly cancelledAt: number;
+  /** `YYYY-MM-DD`, Europe/Stockholm. */
+  readonly date: string;
+  readonly reason: string;
+  readonly sessionId: string;
+};
+
+/** The longest reason for a cancelled class, once trimmed: a line or two. */
+export const CANCEL_REASON_MAX_LENGTH = 300;
+
+/** The longest message to the people booked on a cancelled class, once trimmed. */
+export const CANCEL_MESSAGE_MAX_LENGTH = 1000;
+
+/** A course's schedule, and the classes of it Sofie cancelled. */
+export type CancelledSchedule = {
+  readonly cancelledClasses: ReadonlyArray<Pick<CancelledClass, "date" | "sessionId">>;
+  readonly startDate: string;
+  readonly weeks: number;
+};
+
+/**
+ * Whether every class of a session day is cancelled: such a day can't be
+ * booked (`bookings.start`'s `SESSION_CANCELLED`, and the booking form
+ * says so), and a booking with only such days has nothing left to pay for.
+ * In practice a single class whose one class is cancelled.
+ */
+export function everyClassCancelled(
+  course: CancelledSchedule,
+  session: Pick<CourseSession, "id" | "weekday">,
+) {
+  return classDates({
+    startDate: course.startDate,
+    weekday: session.weekday,
+    weeks: course.weeks,
+  }).every((date) =>
+    course.cancelledClasses.some((cls) => cls.sessionId === session.id && cls.date === date),
+  );
+}
+
 /** One weekday a course meets. Participants book one or more of them. */
 export type CourseSession = {
   readonly endTime: string;
@@ -103,6 +149,11 @@ export type CourseVenue = {
 };
 
 export type PublicCourse = {
+  /**
+   * The classes Sofie cancelled, earliest first: only those that are still
+   * one of the course's dates (an edit that moved the dates leaves the rest out).
+   */
+  readonly cancelledClasses: ReadonlyArray<CancelledClass>;
   readonly id: string;
   readonly kind: CourseKind;
   /** Cheapest first, one entry per number of session days you can book. */
@@ -141,6 +192,7 @@ export const MALMO_MUAY_THAI: CourseVenue = {
  */
 export const PLACEHOLDER_COURSES: ReadonlyArray<PublicCourse> = [
   {
+    cancelledClasses: [],
     id: "placeholder-mamma-spring",
     kind: "mammatraning",
     prices: [
@@ -181,6 +233,7 @@ export const PLACEHOLDER_COURSES: ReadonlyArray<PublicCourse> = [
     weeks: 6,
   },
   {
+    cancelledClasses: [],
     id: "placeholder-tjej-spring",
     kind: "tjejtraning",
     prices: [{ amountSek: 1299, sessionsPerWeek: 1 }],
@@ -210,6 +263,7 @@ export const PLACEHOLDER_COURSES: ReadonlyArray<PublicCourse> = [
     weeks: 12,
   },
   {
+    cancelledClasses: [],
     id: "placeholder-mamma-winter",
     kind: "mammatraning",
     prices: [

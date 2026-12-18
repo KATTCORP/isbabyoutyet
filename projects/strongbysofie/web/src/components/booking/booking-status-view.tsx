@@ -6,7 +6,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { BookingCalendarLink } from "@/components/add-to-calendar";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
-import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
+import { CancelledClasses, COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
 import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/components/site-ui";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
@@ -43,6 +43,9 @@ function BookingNotFound() {
 
 /** The heading: booked only once the confirmation has arrived (`confirmed`); reserved until then. */
 function title(booking: BookingView) {
+  if (booking.status !== "cancelled" && booking.nothingLeft) {
+    return m.booking_class_cancelled_title();
+  }
   switch (booking.status) {
     case "paid":
       return m.booking_paid_title();
@@ -63,6 +66,9 @@ function isUnpaid(booking: BookingView) {
 /** The line under the heading: thanks, thanks for paying, or what a cancelled booking means. */
 function intro(booking: BookingView) {
   const name = booking.participant.name;
+  if (booking.status !== "cancelled" && booking.nothingLeft) {
+    return m.booking_class_cancelled_body({ email: CONTACT_EMAIL });
+  }
   if (booking.status === "paid") {
     return m.booking_paid_body({ name });
   }
@@ -177,7 +183,22 @@ function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: O
         {title(booking)}
       </h1>
       <p className="mt-4">{intro(booking)}</p>
-      {isUnpaid(booking) ? (
+      {booking.cancelledClasses.length === 0 ? null : (
+        <section
+          aria-labelledby="booking-cancelled-classes"
+          className={cn(ASIDE, "mt-6")}
+          data-booking-cancelled-classes=""
+        >
+          <h2 className="font-semibold" id="booking-cancelled-classes">
+            {m.booking_cancelled_classes_title()}
+          </h2>
+          <CancelledClasses
+            course={{ cancelledClasses: booking.cancelledClasses, sessions: booking.sessions }}
+            locale={props.locale}
+          />
+        </section>
+      )}
+      {isUnpaid(booking) && !booking.nothingLeft ? (
         <BookingConfirmation
           canChangeEmail={booking.canChangeEmail}
           email={booking.participant.email}
@@ -227,7 +248,7 @@ function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: O
           {priceLabel(booking.amountSek, props.locale)}
         </dd>
       </dl>
-      {booking.status === "cancelled" ? null : (
+      {booking.status === "cancelled" || booking.nothingLeft ? null : (
         <BookingCalendarLink
           className="mt-4"
           sessionIds={booking.sessions.map((session) => session.id)}
@@ -238,7 +259,9 @@ function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: O
       {isUnpaid(booking) && booking.payment !== null ? (
         <HowToPay locale={props.locale} payment={booking.payment} />
       ) : null}
-      {isUnpaid(booking) ? <WhatHappensNext booking={booking} locale={props.locale} /> : null}
+      {isUnpaid(booking) && !booking.nothingLeft ? (
+        <WhatHappensNext booking={booking} locale={props.locale} />
+      ) : null}
       {booking.status === "cancelled" ? null : (
         <p className={cn(ASIDE, "mt-8")}>{m.booking_keep_link()}</p>
       )}

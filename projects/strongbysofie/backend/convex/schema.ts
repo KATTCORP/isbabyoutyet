@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import type { PropertyValidators } from "convex/values";
 import {
   bookingFieldsValidator,
   sellerPaymentValidator,
@@ -13,6 +14,18 @@ import {
 } from "./bookingEmailValidators";
 import { supportedLocaleValidator } from "./i18n";
 import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
+
+/** What every state of a class's cancellation holds (`classCancellationMachine.ts`). */
+const cancellationFields = {
+  /** When it got to this state (ms). */
+  at: v.number(),
+  /** Whether she chose to email everyone booked on it. */
+  emailParticipants: v.boolean(),
+  /** Her own words for the email; `null` for none. Never shown publicly. */
+  message: v.union(v.string(), v.null()),
+  /** Why: public, once it is cancelled for good. */
+  reason: v.string(),
+} satisfies PropertyValidators;
 
 export default defineSchema({
   // Each email a booking sends (confirmation, admin notifications, receipt)
@@ -69,6 +82,39 @@ export default defineSchema({
     .index("by_profileId", ["profileId"])
     .index("by_token", ["token"]),
 
+  // Classes Sofie cancels (`classCancellations.ts`): one row per time she
+  // cancels a class (a session day on one date), never deleted. Its `state`
+  // is the `classCancellation` machine's (`classCancellationMachine.ts`):
+  // `pending` for a short while she can take it back in (`undone`), then
+  // `cancelled`, with the reason (public: the site, the calendars and the
+  // email say it) and, when she chose to email the people booked on it, her
+  // optional message, which only the email says.
+  classCancellations: defineTable({
+    courseId: v.id("courses"),
+    /** `YYYY-MM-DD`, Europe/Stockholm: one of the session day's dates. */
+    date: v.string(),
+    sessionId: v.string(),
+    state: v.union(
+      /** Just cancelled; nothing has happened yet. `effectiveAt`: the `UNDO_WINDOW_PASSED` timer. */
+      v.object({ ...cancellationFields, effectiveAt: v.number(), kind: v.literal("pending") }),
+      /** Cancelled for good: public, and the emails written. */
+      v.object({ ...cancellationFields, kind: v.literal("cancelled") }),
+      /** Taken back before anything happened. */
+      v.object({ ...cancellationFields, kind: v.literal("undone") }),
+    ),
+  })
+    .index("by_courseId_and_sessionId_and_date", ["courseId", "sessionId", "date"])
+    .index("by_state_kind_and_effectiveAt", ["state.kind", "state.effectiveAt"]),
+
+  // Which booking emails told the people booked on a cancelled class
+  // (`classCancellations.ts`): the email's row is a `bookingEmails` row of
+  // kind `class_cancelled`, sent and followed like every other.
+  classCancellationEmails: defineTable({
+    cancellationId: v.id("classCancellations"),
+    emailId: v.id("bookingEmails"),
+  })
+    .index("by_cancellationId", ["cancellationId"])
+    .index("by_emailId", ["emailId"]),
   // When a calendar app first fetched the feed at a token (`calendarFeed.markVisited`):
   // at most one row per token, written once. A new token has none, so
   // `/admin` asks its admin to add the new address to their calendar.

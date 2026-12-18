@@ -3,11 +3,13 @@ import type { NotificationConfirmation } from "./emails";
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderClassCancelledEmail,
   renderPasswordResetEmail,
   renderReceiptEmail,
 } from "./render";
 import {
   SAMPLE_CALENDAR_URL,
+  SAMPLE_CLASS_CANCELLED,
   SAMPLE_CONFIRMATION,
   SAMPLE_NOTIFICATION,
   SAMPLE_PASSWORD_RESET,
@@ -321,4 +323,48 @@ test("in English the same one link, and a receipt for a course gone from the sit
   const gone = await renderReceiptEmail({ ...SAMPLE_RECEIPT, calendar: null });
   expect(gone.text).not.toContain("/calendar/");
   expect(gone.text).not.toContain("kalender");
+});
+
+test("a cancelled class says which and why, Sofie's own words, and to take it out of the calendar", async () => {
+  const email = await renderClassCancelledEmail(SAMPLE_CLASS_CANCELLED);
+
+  expect(email.subject).toBe("Inställt: Mammaträning vår, tisdag 2 februari 2027");
+  for (const body of [email.text, visibleText(email.html)]) {
+    for (const expected of [
+      "Hej Anna!",
+      "Tyvärr måste jag ställa in passet tisdag 2 februari 2027 10:00–11:00.",
+      "Jag har blivit sjuk och vill inte smitta någon",
+      "Vi ses på torsdag i stället",
+      "Dina andra pass blir av som vanligt.",
+      "Ta bort det därifrån",
+      "hej@strongbysofie.se",
+      "Kram, Sofie",
+    ]) {
+      expect(body).toContain(expected);
+    }
+    // An imported calendar file never updates by itself: nothing may promise it does.
+    expect(body).not.toMatch(/uppdatera/i);
+  }
+  expect(email.text).toContain(SAMPLE_CLASS_CANCELLED.bookingUrl);
+  expect(links(email.html)).toContain(SAMPLE_CLASS_CANCELLED.bookingUrl);
+});
+
+test("a cancelled single class, in English, without a message, says nothing of other classes", async () => {
+  const email = await renderClassCancelledEmail({
+    ...SAMPLE_CLASS_CANCELLED,
+    courseTitle: "Christmas class",
+    day: "Tuesday 29 December 2026",
+    locale: "en",
+    message: null,
+    otherClasses: false,
+    reason: "The gym is closed for repairs",
+  });
+
+  expect(email.subject).toBe("Cancelled: Christmas class, Tuesday 29 December 2026");
+  expect(email.text).toContain(
+    "I'm so sorry, but I have to cancel the class on Tuesday 29 December 2026 10:00–11:00.",
+  );
+  expect(email.text).toContain("The gym is closed for repairs");
+  expect(email.text).not.toContain("other classes");
+  expect(email.text).not.toContain("Vi ses på torsdag");
 });

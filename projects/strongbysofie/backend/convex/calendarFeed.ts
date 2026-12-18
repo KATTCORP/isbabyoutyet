@@ -19,6 +19,7 @@ import { calendarFeedEarliestDate } from "../src/calendarFeed";
 import { lastSessionDate } from "../src/courseRules";
 import { stockholmDate } from "../src/timeZone";
 import { adminProfile, requireAdminProfile } from "./adminAccess";
+import { cancelledClassesOf } from "./classCancellations";
 import { listLiveCourses } from "./courses";
 import { spotHoldingBookings, spotsPerSession, takenBySession } from "./courseSpots";
 import {
@@ -26,6 +27,7 @@ import {
   courseVenueValidator,
   localizedValidator,
   courseStatusValidator,
+  publicCourseValidator,
   spotsPerSessionValidator,
 } from "./courseValidators";
 
@@ -154,6 +156,8 @@ export const rotate = mutation({
 
 /** One course as the feed shows it: no participant, only how many hold a place on each day. */
 const feedCourseValidator = v.object({
+  /** The classes Sofie cancelled (`CancelledClass`), earliest first. */
+  cancelledClasses: publicCourseValidator.fields.cancelledClasses,
   id: v.string(),
   sessions: v.array(courseSessionValidator.extend({ booked: v.number() })),
   spotsPerSession: spotsPerSessionValidator,
@@ -170,10 +174,10 @@ const feedCourseValidator = v.object({
  * published keeps its events, as their ids don't depend on its status), and whose
  * last class is within the feed's reach (`calendarFeedEarliestDate`),
  * earliest start first, each session day with how many bookings hold a
- * place on it (`spotHoldingBookings`): what `/calendar/admin/<token>.ics`
- * shows, the same for every admin. `null` for a token that isn't an
- * admin's current one, or whose admin is an admin no longer. No sign-in:
- * the token is the key.
+ * place on it (`spotHoldingBookings`), and the classes Sofie cancelled:
+ * what `/calendar/admin/<token>.ics` shows, the same for every admin.
+ * `null` for a token that isn't an admin's current one, or whose admin is
+ * an admin no longer. No sign-in: the token is the key.
  */
 export const courses = query({
   args: { token: v.string() },
@@ -194,6 +198,7 @@ export const courses = query({
         const taken = takenBySession(await spotHoldingBookings(ctx, course._id));
         return [
           {
+            cancelledClasses: await cancelledClassesOf(ctx, course),
             id: course._id,
             sessions: course.sessions.map((session) => ({
               ...session,

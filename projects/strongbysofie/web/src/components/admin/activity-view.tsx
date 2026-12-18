@@ -28,6 +28,7 @@ export type ActivityFilter = {
 };
 
 const EMAIL_LABELS = {
+  class_cancelled: m.admin_activity_email_class_cancelled,
   confirmation: m.admin_activity_email_confirmation,
   notification: m.admin_activity_email_notification,
   receipt: m.admin_activity_email_receipt,

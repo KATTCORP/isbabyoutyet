@@ -398,6 +398,7 @@ export function previewCourse(values: CourseFormValues): PublicCourse | null {
   const course = courseInput(values);
   return {
     ...course,
+    cancelledClasses: [],
     id: "preview",
     sessions: course.sessions.map((session) => ({ ...session, spotsLeft: course.spotsPerSession })),
     slug: "preview",

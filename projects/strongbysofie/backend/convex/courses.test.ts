@@ -40,6 +40,7 @@ function fields(overrides: Partial<CourseArgs>): CourseArgs {
 function unbooked(course: CourseArgs): Omit<PublicCourse, "id" | "status"> {
   return {
     ...course,
+    cancelledClasses: [],
     sessions: course.sessions.map((session) => ({
       ...session,
       spotsLeft: course.spotsPerSession,

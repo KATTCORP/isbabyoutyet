@@ -419,3 +419,51 @@ export const DEMO_CONFIRMATION_TROUBLE: ReadonlyMap<number, DemoConfirmationTrou
   ],
   [20, { attempts: 1, problem: null, status: "delivery_delayed" }],
 ]);
+
+/** A class the demo cancelled, as `classCancellations.cancel` would have taken it. */
+export type DemoCancelledClass = {
+  /** `YYYY-MM-DD`: the day she cancelled it (at midday). */
+  readonly cancelledOn: string;
+  readonly courseSlug: string;
+  /** `YYYY-MM-DD`: one of the course's dates for `sessionId`. */
+  readonly date: string;
+  /** How an email didn't simply arrive, by the full name of whom it was for. */
+  readonly emailTrouble: ReadonlyMap<string, DemoConfirmationTrouble>;
+  readonly message: string;
+  readonly reason: string;
+  readonly sessionId: string;
+};
+
+/**
+ * A class Sofie cancelled on the spring mammaträning (its third Tuesday),
+ * emailing everyone booked on it with a message, so the admin's class list
+ * has a cancelled class whose emails stand in every way and the booking
+ * pages and calendars have one to show.
+ */
+export const DEMO_CANCELLED_CLASS: DemoCancelledClass = {
+  cancelledOn: "2026-12-17",
+  courseSlug: SPRING,
+  date: "2027-02-02",
+  emailTrouble: new Map<string, DemoConfirmationTrouble>([
+    [
+      "Maja Provdahl",
+      {
+        attempts: 1,
+        problem: "Permanent/General: The email account that you tried to reach does not exist.",
+        status: "bounced",
+      },
+    ],
+    ["Olivia Låtsasson", { attempts: 1, problem: null, status: "delivery_delayed" }],
+    [
+      "Rut Testander",
+      {
+        attempts: 2,
+        problem: "Resend rejected the message (429): rate_limit_exceeded: Too many requests",
+        status: "retrying",
+      },
+    ],
+  ]),
+  message: "Vi ses på torsdag i stället, då kör vi extra mycket mittsar! 🥊",
+  reason: "Jag är tyvärr sjuk och vill inte smitta någon 🤒",
+  sessionId: "tue",
+};

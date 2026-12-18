@@ -1,7 +1,8 @@
 import type { EmailEnvelope } from "@strongbysofie/email";
 import { expect, test } from "vitest";
 import { EMAIL_PREVIEWS, EMAIL_PREVIEW_IDS, previewVariant } from "./emailPreviewCatalog";
-import { renderEmailPreview } from "./emailPreviews";
+import type { ClassCancelledEmailContext } from "./emailInputs";
+import { renderClassCancelledPreview, renderEmailPreview } from "./emailPreviews";
 
 const ENVELOPE: EmailEnvelope = { siteUrl: "http://localhost:3004", subjectPrefix: "" };
 
@@ -74,4 +75,68 @@ test("the confirmation and the receipt previews link the booked days to a calend
     );
     expect(text).not.toContain("/google/");
   }
+});
+
+/** Six Tuesdays from 19 January 2027. */
+const COURSE: ClassCancelledEmailContext["course"] = {
+  cancelledClasses: [],
+  sessions: [{ endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 }],
+  startDate: "2027-01-19",
+  title: { en: "Postnatal training", sv: "Mammaträning" },
+  venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+  weeks: 6,
+};
+
+test("the cancel form's preview is the email as the person booked would get it", async () => {
+  const email = await renderClassCancelledPreview(
+    {
+      booking: { locale: "en", participant: { name: "Beth Berg" }, sessionIds: ["tue"] },
+      bookingUrl: "https://strongbysofie.se/booking/exempel",
+      cancellation: {
+        date: "2027-02-02",
+        message: "See you Thursday!",
+        reason: "I'm ill",
+        sessionId: "tue",
+      },
+      course: COURSE,
+      today: "2027-01-20",
+    },
+    { siteUrl: "https://strongbysofie.se", subjectPrefix: "" },
+  );
+
+  expect(email.subject).toBe("Cancelled: Postnatal training, Tuesday, 2 February 2027");
+  expect(email.text).toContain("Hi Beth!");
+  expect(email.text).toContain("I'm ill");
+  expect(email.text).toContain("See you Thursday!");
+  expect(email.text).toContain("Your other classes go ahead as usual.");
+});
+
+test("'the rest goes ahead' only when something does: not with the rest past or cancelled", async () => {
+  const say = async (context: Pick<ClassCancelledEmailContext, "course" | "today">) =>
+    (
+      await renderClassCancelledPreview(
+        {
+          booking: { locale: "en", participant: { name: "Beth Berg" }, sessionIds: ["tue"] },
+          bookingUrl: "https://strongbysofie.se/booking/exempel",
+          cancellation: { date: "2027-02-16", message: null, reason: "I'm ill", sessionId: "tue" },
+          ...context,
+        },
+        { siteUrl: "https://strongbysofie.se", subjectPrefix: "" },
+      )
+    ).text;
+  const goesAhead = "Your other classes go ahead as usual.";
+
+  // The last Tuesday (23 February) is still to come.
+  expect(await say({ course: COURSE, today: "2027-02-10" })).toContain(goesAhead);
+  // ...but not when it is cancelled too,
+  expect(
+    await say({
+      course: { ...COURSE, cancelledClasses: [{ date: "2027-02-23", sessionId: "tue" }] },
+      today: "2027-02-10",
+    }),
+  ).not.toContain(goesAhead);
+  // ...or the cancelled one is the last.
+  expect(await say({ course: { ...COURSE, weeks: 5 }, today: "2027-02-10" })).not.toContain(
+    goesAhead,
+  );
 });

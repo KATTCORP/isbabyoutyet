@@ -132,3 +132,53 @@ test("a calendar route reads ?lang= (else the visitor's language) and ?sessions=
     sessionIds: null,
   });
 });
+
+test("a Google link names each cancelled class first, reasons cut at 80 characters and the block capped", () => {
+  const thursday = MAMMA.sessions[1];
+  if (!thursday) {
+    throw new Error("expected a Thursday session");
+  }
+  const cancelledAt = Date.parse("2027-01-10T08:00:00Z");
+  const long =
+    "Gymmet har vattenläcka och håller stängt hela veckan, så vi ses igen nästa torsdag 💧 Ta hand om er!";
+  const one: PublicCourse = {
+    ...MAMMA,
+    cancelledClasses: [{ cancelledAt, date: "2027-02-04", reason: long, sessionId: "thu" }],
+  };
+  const details =
+    new URL(
+      googleCalendarSessionUrl(one, { locale: "sv", session: thursday, siteUrl: "https://x.test" }),
+    ).searchParams.get("details") ?? "";
+  const [first] = details.split("\n\n");
+  // Cut to 80 characters with "…".
+  expect(first).toBe(
+    `❌ Inställt tors 4 feb. – ${Array.from(long).slice(0, 79).join("").trimEnd()}…`,
+  );
+  expect(Array.from(first?.split(" – ")[1] ?? "")).toHaveLength(80);
+
+  // Many cancellations: the block stops at about 1,500 characters encoded, then "…".
+  const many: PublicCourse = {
+    ...MAMMA,
+    cancelledClasses: Array.from({ length: 40 }, (_, index) => ({
+      cancelledAt,
+      date: `2027-03-${String((index % 28) + 1).padStart(2, "0")}`,
+      reason: long,
+      sessionId: "thu",
+    })),
+  };
+  const capped =
+    new URL(
+      googleCalendarSessionUrl(many, {
+        locale: "sv",
+        session: thursday,
+        siteUrl: "https://x.test",
+      }),
+    ).searchParams.get("details") ?? "";
+  const blocks = capped.split("\n\n");
+  const ellipsis = blocks.indexOf("…");
+  expect(ellipsis).toBeGreaterThan(0);
+  expect(encodeURIComponent(blocks.slice(0, ellipsis).join("\n\n")).length).toBeLessThanOrEqual(
+    1500,
+  );
+  expect(blocks[ellipsis + 1]).toMatch(/^Sex veckor/);
+});
