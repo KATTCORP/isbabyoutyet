@@ -212,17 +212,25 @@ export async function insertCourse(ctx: MutationCtx, fields: Infer<typeof course
 }
 
 /**
- * Where a new course is unless it says otherwise: the venue of the course
- * added last (deleted ones skipped), since Sofie's classes are usually all
- * in one place, or Malmö Muay Thai before there is any course.
+ * Where a new course is unless it says otherwise, since Sofie's classes are
+ * usually all in one place: the venue of the live course that starts last,
+ * closed ones skipped (an agent may have recorded her past rounds, at old
+ * venues, after the current ones); the one that starts last of all when
+ * every course is closed; or Malmö Muay Thai before there is any course.
+ * Of courses that start the same day, the one added last.
  */
 export async function latestVenue(ctx: Pick<QueryCtx, "db">): Promise<CourseVenue> {
-  for await (const course of ctx.db.query("courses").order("desc")) {
-    if (course.deletedAt === null) {
+  let latestClosed: CourseVenue | null = null;
+  for await (const course of ctx.db
+    .query("courses")
+    .withIndex("by_deletedAt_and_startDate", (q) => q.eq("deletedAt", null))
+    .order("desc")) {
+    if (course.status !== "closed") {
       return course.venue;
     }
+    latestClosed ??= course.venue;
   }
-  return MALMO_MUAY_THAI;
+  return latestClosed ?? MALMO_MUAY_THAI;
 }
 
 /** Admins: the venue a new course starts with ({@link latestVenue}). `null` for anyone else. */

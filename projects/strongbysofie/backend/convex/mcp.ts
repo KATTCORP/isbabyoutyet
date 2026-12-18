@@ -95,7 +95,8 @@ export type McpCourse = Infer<typeof mcpCourseValidator>;
 
 /**
  * A new course from an agent: every field but the slug, which is always
- * made. `venue: null` is the venue of the course added last (`latestVenue`).
+ * made. `venue: null` is the venue of the open (or draft or full) course that
+ * starts last (`latestVenue`).
  */
 const mcpNewCourseValidator = courseFieldsValidator
   .omit("slug", "venue")
