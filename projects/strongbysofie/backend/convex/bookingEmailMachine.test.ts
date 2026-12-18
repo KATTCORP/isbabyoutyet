@@ -442,13 +442,20 @@ test("an attempt that never answers gets ATTEMPT_STALLED after 15 minutes, which
   await advanceTime(t, STALLED_AFTER_MS - 1000);
   expect(await stateNow(t, id)).toMatchObject({ attempts: 0, kind: "sending" });
   await advanceTime(t, 2000);
-  expect(await stateNow(t, id)).toMatchObject({ attempts: 1 });
+  // The retried attempt went: the fake sender took it.
+  expect(await stateNow(t, id)).toMatchObject({ attempts: 1, kind: "accepted" });
+  // And its webhook events settle it, delivered.
+  await advanceTime(t, 5000);
+  expect(await stateNow(t, id)).toMatchObject({ attempts: 1, kind: "delivered" });
   const history = await listHistoryOf(t, components.stateMachines, "bookingEmail", id);
+  // Its steps; telling its booking (paid already) comes after, ignored.
   const steps = history.filter((fact) => fact.kind === "step");
-  expect(steps.slice(0, 3).map((fact) => [fact.event, fact.from, fact.to])).toEqual([
+  expect(steps.map((fact) => [fact.event, fact.from, fact.to])).toEqual([
     ["EMAIL_REQUESTED", "start", "sending"],
     ["ATTEMPT_STALLED", "sending", "sending"],
     ["ACCEPTED", "sending", "accepted"],
+    ["SENT", "accepted", "sent"],
+    ["DELIVERED", "sent", "delivered"],
   ]);
 });
 

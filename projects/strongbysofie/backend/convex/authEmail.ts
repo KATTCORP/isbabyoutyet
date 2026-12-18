@@ -31,19 +31,26 @@ export type EmailDeliveryDeps = {
 export type ResolveEmailSenderOptions = Omit<EmailDeliveryDeps, "sender">;
 
 /**
- * Who sends, by where the backend runs. **Only production talks to
- * Resend**, with `RESEND_API_KEY` (without it every send throws a clear
- * setup error). Every other deployment (Vercel previews, local backends,
- * tests) gets the fake sender (`fakeEmailSender.ts`): no key, no Resend.
+ * Who sends, by where the backend runs. The fake sender
+ * (`fakeEmailSender.ts`: no key, no Resend) only on a positive signal: a
+ * Vercel preview (`VERCEL_ENV=preview`), or a backend that isn't on Vercel
+ * and says so (`EMAIL_SENDER=fake`: local backends and tests). Anything
+ * else, production and a deployment missing `VERCEL_ENV` included, sends
+ * through Resend with `RESEND_API_KEY`, and without one every send throws
+ * a clear setup error, so a misconfigured production fails loudly instead
+ * of showing fake deliveries.
  */
 export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender {
-  if (opts.env.VERCEL_ENV !== "production") {
+  const where = opts.env;
+  if (
+    where.VERCEL_ENV === "preview" ||
+    (where.VERCEL_ENV === undefined && where.EMAIL_SENDER === "fake")
+  ) {
     return createFakeEmailSender({ log: opts.log, scheduler: opts.scheduler });
   }
-  const apiKey = opts.env.RESEND_API_KEY;
+  const apiKey = where.RESEND_API_KEY;
   if (!apiKey) {
     return {
-      kind: "resend",
       async send() {
         throw new EmailNotConfiguredError();
       },
@@ -139,6 +146,7 @@ export function defaultEmailDeliveryDeps(
   return {
     env: {
       EMAIL_FROM: env.EMAIL_FROM ?? LOCAL_FROM_PLACEHOLDER,
+      EMAIL_SENDER: env.EMAIL_SENDER,
       RESEND_API_KEY: env.RESEND_API_KEY,
       VERCEL_ENV: env.VERCEL_ENV,
     },

@@ -1,6 +1,8 @@
 import { TEST_ADDRESSES, testAddress } from "@strongbysofie/backend/src/testAddresses";
 import type { TestAddressName } from "@strongbysofie/backend/src/testAddresses";
 
+import { useId } from "react";
+
 import { m } from "@/paraglide/messages";
 
 const CHIPS = {
@@ -23,13 +25,17 @@ const CHIPS = {
  * previews). Muted and dashed like the other test tools.
  */
 export function TestAddressPicker(props: { onPick: (address: string) => void }) {
+  const labelId = useId();
   return (
     <div
+      aria-labelledby={labelId}
       className="flex flex-wrap items-center gap-1.5 rounded-md border border-dashed border-current/40 px-2.5 py-2 text-xs"
       data-test-addresses=""
       role="group"
     >
-      <span className="mr-1 basis-full opacity-75">{m.test_address_label()}</span>
+      <span className="mr-1 basis-full opacity-75" id={labelId}>
+        {m.test_address_label()}
+      </span>
       {TEST_ADDRESSES.map((testCase) => (
         <button
           className="min-h-8 rounded-full border border-current/40 px-2.5 hover:bg-current/10"

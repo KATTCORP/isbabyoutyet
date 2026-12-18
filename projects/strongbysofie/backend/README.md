@@ -1557,7 +1557,22 @@ then the same log lines). So the machine, `/admin` and the booking's page
 can't tell a fake email from a real one: it goes `accepted`, `sent`,
 `delivered`, bounces, … and a bounce is a to-do with the page offering
 another address, exactly as in production. A password reset or a test
-email gets no events (no row follows them).
+email gets no events (no row follows them). A repeated send under one
+idempotency key answers the same `fake_` id, as Resend does.
+
+Only on a positive signal: a Vercel preview (`VERCEL_ENV=preview`), or a
+backend not on Vercel marked `EMAIL_SENDER=fake` (local backends, set by
+[`localDevEnv.ts`](src/localDevEnv.ts), and the tests). Anything else,
+production and a deployment missing `VERCEL_ENV` included, sends through
+Resend, and without `RESEND_API_KEY` every send is refused as a setup
+error (`config`), so a misconfigured production fails loudly instead of
+showing fake deliveries.
+
+**Previews log every email in full**, the address and the booking's link
+(its token) included, in the deployment's Convex logs
+(`email.fake_delivery`), as local backends do in the terminal. Previews
+have no log stream, so nothing of it reaches Sentry; it stays in the
+Convex dashboard of a deployment that only holds demo data.
 
 What happens follows the recipient's address. The cases live in one list,
 [`src/testAddresses.ts`](src/testAddresses.ts), which the web app's
@@ -1914,29 +1929,28 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   for preview deployments** (Convex dashboard → project settings), which
   every new preview deployment starts with until `configure:vercel`
   removes them (remove the Resend ones there).
-- **Resend's webhook**, per Vercel target, made and kept right by
+- **Resend's webhook**, production's only, made and kept right by
   [`setupResendWebhook.ts`](scripts/setupResendWebhook.ts) (safe to run
   again):
 
   ```sh
   RESEND_ADMIN_API_KEY=… VERCEL_TOKEN=… VERCEL_TEAM_ID=team_… VERCEL_PROJECT_ID=prj_… \
-    pnpm setup:resend-webhook --target production --site-url https://<prod>.convex.site
+    pnpm setup:resend-webhook --site-url https://<prod>.convex.site
   ```
 
-  It finds the target's webhook by its endpoint,
-  `<site-url>/resend/webhook?target=<target>` (the backend ignores the
+  It finds the webhook by its endpoint,
+  `<site-url>/resend/webhook?target=production` (the backend ignores the
   query), creates it or updates its URL, events and status, reads its
   signing secret and upserts it on Vercel as `RESEND_WEBHOOK_SECRET`
-  (Sensitive) for that target only; the next deploy's `configure:vercel`
-  copies it to Convex. Nothing secret is printed. `RESEND_ADMIN_API_KEY`
-  must be a full-access key (the sending key in `RESEND_API_KEY` can't
-  manage webhooks); `VERCEL_TOKEN` needs access to the project.
+  (Sensitive) for Production only; the next production deploy's
+  `configure:vercel` copies it to Convex. Nothing secret is printed.
+  `RESEND_ADMIN_API_KEY` must be a full-access key (the sending key in
+  `RESEND_API_KEY` can't manage webhooks); `VERCEL_TOKEN` needs access to
+  the project.
 
-  **Resend's plan allows one webhook endpoint**, so there is one: it
-  points at production (`--target production`). Previews need none: they
-  never send through Resend, and the [fake sender](#the-fake-sender)
-  plays their webhook events. (`--target preview` still exists for a plan
-  that allows more, but a preview build no longer sets its secret.)
+  **Resend's plan allows one webhook endpoint**, and production has it.
+  Previews need none: they never send through Resend, and the
+  [fake sender](#the-fake-sender) plays their webhook events.
 
   Clicking it in Resend works too: Webhooks → Add webhook, the endpoint
   above, the seven `email.*` events [Delivery status](#delivery-status)

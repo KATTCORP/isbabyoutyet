@@ -6,6 +6,12 @@ export const convexEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(1),
   EMAIL_FROM: z.email(),
   /**
+   * `fake` on local backends (and in tests): their email goes through the
+   * fake sender (`convex/fakeEmailSender.ts`). Previews get it by
+   * `VERCEL_ENV`; production never fakes, whatever this says.
+   */
+  EMAIL_SENDER: z.literal("fake").optional(),
+  /**
    * Seals personnummer in the database (`personalDataCrypto.ts`): 32 random
    * bytes as base64. Once a deployment has stored data under a key, changing
    * it makes that data unreadable.

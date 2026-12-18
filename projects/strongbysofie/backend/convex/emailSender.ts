@@ -2,9 +2,10 @@
  * Email delivery port + adapters.
  *
  * Better Auth and the booking emails depend on {@link EmailSender} rather
- * than Resend directly. Production sends through Resend; every other
- * deployment (Vercel previews, local backends, tests) through the fake
- * sender (`fakeEmailSender.ts`), which never calls Resend.
+ * than Resend directly. Previews (`VERCEL_ENV=preview`) and local
+ * backends and tests (`EMAIL_SENDER=fake`) send through the fake sender
+ * (`fakeEmailSender.ts`), which never calls Resend; anything else,
+ * production included, through Resend.
  * `resolveEmailSender` (`authEmail.ts`) picks one.
  */
 
@@ -57,8 +58,6 @@ export type SentEmail = {
 };
 
 export type EmailSender = {
-  /** `fake`: every deployment but production (`fakeEmailSender.ts`). */
-  readonly kind: "fake" | "resend";
   /**
    * Resolves once the message is accepted (by Resend, or the fake sender).
    * Rejects when it wasn't: {@link sendFailure} says why and whether to try again.
@@ -68,6 +67,8 @@ export type EmailSender = {
 
 export type EmailSenderEnv = {
   readonly EMAIL_FROM: string;
+  /** `fake` on local backends and in tests; see `resolveEmailSender`. */
+  readonly EMAIL_SENDER: "fake" | undefined;
   readonly RESEND_API_KEY: string | undefined;
   readonly VERCEL_ENV: "production" | "preview" | undefined;
 };
@@ -114,7 +115,6 @@ export class EmailNotConfiguredError extends Error {
 
 export function createResendEmailSender(opts: ResendEmailSenderOptions): EmailSender {
   return {
-    kind: "resend",
     async send(message) {
       const headers = new Headers({
         Authorization: `Bearer ${opts.apiKey}`,

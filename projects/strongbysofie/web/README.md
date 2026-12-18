@@ -405,7 +405,8 @@ Seven sections, in the header of every admin page:
   message is shown in an `<iframe sandbox="" srcdoc>`, so nothing in it runs
   or reaches the page. "Skicka test till mig" calls `emailPreview.sendTest`,
   which sends that email to the signed-in admin's own address only, through
-  the usual delivery: logged locally, Resend's test inbox on previews.
+  the usual delivery: Resend on production; on previews and locally the
+  backend's fake sender only logs it.
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
   name, last name (empty for a booking made before the form asked for
   them apart), personnummer, street, postal code, city and email first (Fortnox's

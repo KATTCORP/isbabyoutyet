@@ -684,7 +684,7 @@
   "admin_emails_subject": "Subject",
   "admin_emails_frame_title": "Preview: {name}",
   "admin_emails_send_test": "Send a test to me",
-  "admin_emails_send_hint": "Only ever to your own address. On previews it lands in Resend's test inbox, and locally it is only printed in the terminal.",
+  "admin_emails_send_hint": "Only ever to your own address. On previews and locally nothing is sent: it is only written to the logs.",
   "admin_emails_sent": "Sent to {to}! 📬",
   "admin_emails_send_failed": "It couldn't be sent. Try again!",
   "book_personal_number_hint": "With or without the century and the dash, it sorts itself out.",

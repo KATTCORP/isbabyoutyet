@@ -22,17 +22,18 @@ async function setup() {
     throw new Error("the fake sender must never call out");
   });
   vi.stubGlobal("fetch", fetchMock);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const quiet = [
     vi.spyOn(console, "log").mockImplementation(() => {}),
     vi.spyOn(console, "warn").mockImplementation(() => {}),
-    vi.spyOn(console, "error").mockImplementation(() => {}),
+    errors,
   ];
   // The backoff's jitter at its middle: a failed first try is tried again after 30 seconds.
   const jitter = vi.spyOn(Math, "random").mockReturnValue(0.5);
   const t = convexTest(schema, modules);
   registerComponents(t);
   await keepAppIdsApart(t);
-  return makeResource({ fetchMock, t }, () => {
+  return makeResource({ errors, fetchMock, t }, () => {
     for (const spy of quiet) {
       spy.mockRestore();
     }
@@ -177,6 +178,23 @@ test("a fake bounce carries a reason, and the page asks for another address as f
   });
   const page = await t.query(api.bookings.byToken, { token: bounced.accessToken });
   expect(page).toMatchObject({ canChangeEmail: true, confirmation: "undelivered" });
+  // Logged as a real webhook's bounce is (`resendWebhook.ts`): an error, by reference, no address.
+  const notDelivered = env.errors.mock.calls.filter(
+    ([line]) => line === "booking.email_not_delivered",
+  );
+  expect(notDelivered).toEqual([
+    [
+      "booking.email_not_delivered",
+      {
+        changed: true,
+        email: "confirmation",
+        reference: bounced.reference,
+        resendId: expect.stringMatching(/^fake_/u),
+        type: "email.bounced",
+      },
+    ],
+  ]);
+  expect(JSON.stringify(notDelivered)).not.toContain("@");
 });
 
 test("a refused test address is a recipient failure, and the page asks for another address", async () => {

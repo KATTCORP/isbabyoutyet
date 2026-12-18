@@ -1180,6 +1180,8 @@ describe("the test-address picker", () => {
       <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testAddresses testData={false} />,
     );
     const email = () => screen.getByLabelText<HTMLInputElement>(m.book_email_label()).value;
+    // A group named by its label, so a screen reader says what the chips are for.
+    expect(screen.getByRole("group", { name: m.test_address_label() })).toBeTruthy();
 
     for (const [chip, address] of [
       [m.test_address_delivered(), /^delivered\+[a-z0-9]{4}@resend\.dev$/u],

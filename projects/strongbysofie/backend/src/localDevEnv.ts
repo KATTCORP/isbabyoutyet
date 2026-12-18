@@ -11,6 +11,7 @@ import { DEV_PERSONAL_DATA_KEY } from "./personalDataCrypto";
 export const LOCAL_DEV_CONVEX_ENV = {
   BETTER_AUTH_SECRET: "localhost",
   EMAIL_FROM: "noreply@example.com",
+  EMAIL_SENDER: "fake",
   PERSONAL_DATA_KEY: DEV_PERSONAL_DATA_KEY,
   SITE_URL: "http://localhost:3004",
 } as const satisfies Omit<ConvexEnvInput, "VERCEL_ENV">;
@@ -22,7 +23,11 @@ const LOCAL_DEV_ENV_KEYS = Object.keys(LOCAL_DEV_CONVEX_ENV).filter(
 );
 
 function localFieldNeedsSet(key: LocalDevEnvKey, existing: string | undefined) {
-  return !convexEnvSchema.safeParse({ ...LOCAL_DEV_CONVEX_ENV, [key]: existing }).success;
+  // Missing counts too: an optional one (`EMAIL_SENDER`) must still be set locally.
+  return (
+    existing === undefined ||
+    !convexEnvSchema.safeParse({ ...LOCAL_DEV_CONVEX_ENV, [key]: existing }).success
+  );
 }
 
 /** The local values that are missing or invalid in `existing`; valid values are kept. */

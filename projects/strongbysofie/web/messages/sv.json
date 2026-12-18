@@ -684,7 +684,7 @@
   "admin_emails_subject": "Ämne",
   "admin_emails_frame_title": "Förhandsvisning: {name}",
   "admin_emails_send_test": "Skicka test till mig",
-  "admin_emails_send_hint": "Går bara till din egen adress. På förhandsversioner hamnar det i Resends testinkorg, och lokalt skrivs det bara ut i terminalen.",
+  "admin_emails_send_hint": "Går bara till din egen adress. På förhandsversioner och lokalt skickas ingenting: det skrivs bara till loggen.",
   "admin_emails_sent": "Skickat till {to}! 📬",
   "admin_emails_send_failed": "Det gick inte att skicka. Testa igen!",
   "book_personal_number_hint": "Med eller utan sekel och bindestreck, det ordnar sig.",

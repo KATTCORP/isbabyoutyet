@@ -9,6 +9,8 @@ const app = defineApp({
   env: {
     BETTER_AUTH_SECRET: v.optional(v.string()),
     EMAIL_FROM: v.optional(v.string()),
+    // `fake` on local backends and in tests (`src/localDevEnv.ts`): send through the fake sender.
+    EMAIL_SENDER: v.optional(v.literal("fake")),
     NODE_ENV: v.optional(v.string()),
     PERSONAL_DATA_KEY: v.optional(v.string()),
     RESEND_API_KEY: v.optional(v.string()),

@@ -113,7 +113,7 @@ export const bookingEmailFieldsValidator = v.object({
   bookingId: v.id("bookings"),
   kind: bookingEmailKindValidator,
   state: bookingEmailStateValidator,
-  /** Who it was for (on a preview Resend got the test inbox instead). */
+  /** Who it was for. */
   to: v.string(),
 });
 

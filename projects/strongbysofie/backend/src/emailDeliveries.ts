@@ -30,8 +30,8 @@ export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
  *   being tried; a new confirmation went to that one instead.
  * - `stopped`: its booking was cancelled while it was still being tried.
  * - `silent`: Resend took it, but no webhook said more within a couple of
- *   minutes (none on previews; a broken one in production): sent, as far
- *   as anyone knows. A later event still moves it along.
+ *   minutes (a broken one in production, or a `+silent` test address off
+ *   production): sent, as far as anyone knows. A later event still moves it along.
  *
  * Each is a state of the `bookingEmail` machine
  * (`convex/bookingEmailMachine.ts`), which decides which may follow which.

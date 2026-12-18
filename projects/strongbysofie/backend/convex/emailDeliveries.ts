@@ -235,8 +235,8 @@ function attemptEvent(outcome: AttemptOutcome): ServerEvent {
  * machine's event: it decides what follows (accepted, retried later,
  * rejected or given up on) and logs it. An attempt for an email no longer
  * `sending` (a late or repeated one) is refused by the machine and changes
- * nothing. A confirmation that settles here (logged, refused, or given
- * up on) tells its booking (`booking.CONFIRMATION_*`).
+ * nothing. A confirmation that settles here (refused, or given up on)
+ * tells its booking (`booking.CONFIRMATION_*`).
  */
 export const recordAttempt = internalMutation({
   args: { deliveryId: v.id("bookingEmails"), outcome: attemptOutcomeValidator },

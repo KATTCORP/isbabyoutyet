@@ -193,9 +193,8 @@ Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then
 `build:vercel` and `configure:vercel` run side by side. Previews get a Convex
 preview deployment per branch.
 
-**Every variable is required** (but `PERSONAL_DATA_KEY` on previews,
-`RESEND_API_KEY` on previews, which never get it, and
-`RESEND_WEBHOOK_SECRET`). **Only production talks to Resend:** previews and
+**Every variable is required** (except `PERSONAL_DATA_KEY` and
+`RESEND_API_KEY` on previews, and `RESEND_WEBHOOK_SECRET` anywhere). **Only production talks to Resend:** previews and
 local dev send through a fake sender that plays out each email's delivery
 by its address ([backend](backend/README.md#the-fake-sender)), and their
 booking forms offer test addresses for it. A

@@ -1,9 +1,10 @@
 /**
- * The fake email sender: every deployment but production (Vercel previews,
- * local backends, tests) sends through it, behind the same
+ * The fake email sender: Vercel previews, local backends and tests send
+ * through it (`resolveEmailSender` in `authEmail.ts`), behind the same
  * {@link EmailSender} port as Resend. It never calls Resend and needs no
  * key. It logs the message (`email.fake_delivery`, links on their own
- * lines), answers a made-up Resend id (`fake_<uuid>`), and schedules the
+ * lines), answers a made-up Resend id (`fake_<uuid>`, the same for a
+ * repeated send under one idempotency key), and schedules the
  * webhook events Resend would send for it into the webhook's own path after
  * the signature check (`resendWebhook.receiveFakeEvent`). So the machine,
  * admin and the booking's page see what they would for a real email.
@@ -26,7 +27,6 @@ export type FakeEmailSenderOptions = {
 
 export function createFakeEmailSender(opts: FakeEmailSenderOptions): EmailSender {
   return {
-    kind: "fake",
     async send(message) {
       const testCase = testAddressCase(message.to);
       if (testCase.send === "refused") {
@@ -51,7 +51,19 @@ export function createFakeEmailSender(opts: FakeEmailSenderOptions): EmailSender
         throw new EmailUnreachableError(timeout);
       }
       opts.log("email.fake_delivery", message);
-      const resendId = `fake_${crypto.randomUUID()}`;
+      // Like Resend, a repeated send under the same idempotency key answers the same id: a
+      // UUID-shaped SHA-256 of the key. Without a key, every send is its own.
+      let resendId = `fake_${crypto.randomUUID()}`;
+      if (message.idempotencyKey !== null) {
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(message.idempotencyKey),
+        );
+        const hex = Array.from(new Uint8Array(digest).slice(0, 16), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        resendId = `fake_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+      }
       for (const event of testCase.events) {
         await opts.scheduler?.runAfter(event.afterMs, internal.resendWebhook.receiveFakeEvent, {
           problem: event.problem,

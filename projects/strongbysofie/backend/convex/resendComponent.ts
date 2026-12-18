@@ -70,7 +70,7 @@ export function componentTracker(ctx: ActionCtx): EmailTracker {
 /** How long the component keeps an email it has heard the end of (delivered, bounced, …). */
 const FINALIZED_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
-/** How long it keeps any other (no webhook ever finished it, e.g. on a preview). */
+/** How long it keeps any other (no webhook ever finished it, e.g. a fake one off production). */
 const ABANDONED_RETENTION_MS = 60 * 24 * 60 * 60_000;
 
 /**
