@@ -55,7 +55,7 @@ import {
   receiptValidator,
   sellerPaymentValidator,
 } from "./bookingValidators";
-import type { BookingState } from "./bookingValidators";
+import type { AdminNoticeState, BookingState } from "./bookingValidators";
 import {
   MAX_COURSE_BOOKINGS,
   sessionsWithSpotsLeft,
@@ -368,6 +368,7 @@ export const insertBooking = internalMutation({
     const bookingId = await ctx.db.insert("bookings", {
       accessTokenEncrypted: await sealWithDeploymentKey(accessToken),
       accessTokenHash: await hashAccessToken(accessToken),
+      adminNoticeState: { kind: "pending", notifyBy: now + NOTIFY_ADMINS_WITHIN_MS },
       amountSek: accepted.amountSek,
       courseId: course._id,
       createdAt: now,
@@ -386,7 +387,7 @@ export const insertBooking = internalMutation({
       reference,
       sessionIds: [...accepted.sessionIds],
       sessionsPerWeek: accepted.sessionsPerWeek,
-      state: { kind: "reserved", notifyBy: now + NOTIFY_ADMINS_WITHIN_MS, since: now },
+      state: { kind: "reserved", since: now },
       status: "booked",
       updatedAt: now,
     });
@@ -445,10 +446,10 @@ export const confirmationAccepted = internalMutation({
     await ctx.db.patch("bookings", booking._id, {
       emails: { ...booking.emails, confirmationSentAt: booking.emails.confirmationSentAt ?? now },
       // The confirmation went, and the admins' notifications are scheduled just below.
-      state:
-        booking.state?.kind === "reserved"
-          ? { adminNotifiedAt: now, at: now, kind: "confirmed" }
-          : booking.state,
+      adminNoticeState:
+        booking.adminNoticeState?.kind === "sent"
+          ? booking.adminNoticeState
+          : { at: now, kind: "sent" },
     });
     await ctx.db.insert("emailDeliveries", {
       bookingId: booking._id,
@@ -1247,14 +1248,14 @@ export const markEmailed = internalMutation({
     const emails = booking.emails;
     const now = Date.now();
     await ctx.db.patch("bookings", booking._id, {
+      adminNoticeState:
+        args.email === "confirmation" && booking.adminNoticeState?.kind !== "sent"
+          ? { at: now, kind: "sent" }
+          : booking.adminNoticeState,
       emails:
         args.email === "confirmation"
           ? { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now }
           : { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
-      state:
-        args.email === "confirmation" && booking.state?.kind === "reserved"
-          ? { adminNotifiedAt: now, at: now, kind: "confirmed" }
-          : booking.state,
     });
     return null;
   },
@@ -1262,11 +1263,18 @@ export const markEmailed = internalMutation({
 });
 
 /**
- * Deploy step (`configure:vercel`, every target): writes `state` on
- * bookings from before it (`backfilledState`), so a later deploy can make
- * it required. Safe to run again; answers how many it wrote. A booking
- * cancelled or paid keeps that, one whose confirmation went is confirmed,
- * and the rest are announced (reserved, with no word to the admins due).
+ * Deploy step (`configure:vercel`, every target): brings every booking's
+ * `state` and `adminNoticeState` to their current shape, so a later deploy
+ * can make them required. Safe to run again; answers how many it changed.
+ *
+ * - `state`: written from `status` where missing (cancelled, paid with its
+ *   receipt, else reserved since booking); the first shape rewritten
+ *   (`reserved` without its deadline, `announced` and `confirmed` as
+ *   `reserved`).
+ * - `adminNoticeState`: the first shape's `adminNotifiedAt`, or the
+ *   confirmation's going (when the admins were told before), as `sent`;
+ *   a reserved booking whose admins are due to hear keeps its deadline as
+ *   `pending`; any other as `sent` when booked (they see it on /admin).
  */
 export const backfillState = internalMutation({
   args: {},
@@ -1274,23 +1282,40 @@ export const backfillState = internalMutation({
     let written = 0;
     // Production has a handful of bookings: one pass over them all.
     for await (const booking of ctx.db.query("bookings")) {
-      if (booking.state !== undefined) {
-        continue;
-      }
-      const sentAt = booking.emails.confirmationSentAt;
+      const old = booking.state;
       let state: BookingState;
-      if (booking.status === "cancelled") {
-        state = { at: booking.updatedAt, kind: "cancelled" };
-      } else if (booking.status === "paid" && booking.receipt !== null) {
-        state = { at: booking.updatedAt, kind: "paid", receipt: booking.receipt };
-      } else if (sentAt === null) {
-        // Nobody is to tell the admins of it any more: they see it on /admin.
-        state = { adminNotifiedAt: booking.createdAt, kind: "announced", since: booking.createdAt };
+      if (old === undefined) {
+        if (booking.status === "cancelled") {
+          state = { at: booking.updatedAt, kind: "cancelled" };
+        } else if (booking.status === "paid" && booking.receipt) {
+          state = { at: booking.updatedAt, kind: "paid", receipt: booking.receipt };
+        } else {
+          state = { kind: "reserved", since: booking.createdAt };
+        }
+      } else if (old.kind === "announced" || old.kind === "confirmed" || old.kind === "reserved") {
+        state = { kind: "reserved", since: "since" in old ? old.since : booking.createdAt };
       } else {
-        state = { adminNotifiedAt: sentAt, at: sentAt, kind: "confirmed" };
+        state = old;
       }
-      await ctx.db.patch("bookings", booking._id, { state });
-      written += 1;
+      let notice: AdminNoticeState;
+      if (booking.adminNoticeState) {
+        notice = booking.adminNoticeState;
+      } else if (old && "adminNotifiedAt" in old) {
+        notice = { at: old.adminNotifiedAt, kind: "sent" };
+      } else if (old && "notifyBy" in old) {
+        notice = { kind: "pending", notifyBy: old.notifyBy };
+      } else {
+        notice = { at: booking.emails.confirmationSentAt ?? booking.createdAt, kind: "sent" };
+      }
+      const current =
+        old !== undefined &&
+        (old.kind === "paid" || old.kind === "cancelled" || !("notifyBy" in old)) &&
+        old.kind !== "announced" &&
+        old.kind !== "confirmed";
+      if (!current || booking.adminNoticeState === undefined) {
+        await ctx.db.patch("bookings", booking._id, { adminNoticeState: notice, state });
+        written += 1;
+      }
     }
     return { written };
   },

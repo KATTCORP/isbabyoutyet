@@ -199,25 +199,44 @@ export const NOTIFY_ADMINS_WITHIN_MS = 15 * 60_000;
  * Where a booking is in its lifecycle: the union the booking machine will
  * own, one member per state, each holding only its own data.
  *
- * - `reserved`: the place is held, and the admins haven't heard of it yet:
- *   they do by `notifyBy` at the latest.
- * - `announced`: still reserved, and the admins have heard of it
- *   (`adminNotifiedAt`): its confirmation hasn't arrived yet.
- * - `confirmed`: the confirmation arrived; the admins have heard of it.
+ * - `reserved`: its places are held (since `since`), not paid yet. Whether
+ *   its confirmation arrived is the confirmation's, not the booking's.
  * - `paid`: marked paid, with the receipt's fixed copy.
  * - `cancelled`: its places are free again.
- *
- * @todo Optional while production's rows from before it are backfilled
- * (`bookings.backfillState`, run by `configure:vercel`); written alongside
- * `status` until the booking machine takes over and makes it required.
  */
 export const bookingStateValidator = v.union(
-  v.object({ kind: v.literal("reserved"), notifyBy: v.number(), since: v.number() }),
-  v.object({ adminNotifiedAt: v.number(), kind: v.literal("announced"), since: v.number() }),
-  v.object({ adminNotifiedAt: v.number(), at: v.number(), kind: v.literal("confirmed") }),
+  v.object({ kind: v.literal("reserved"), since: v.number() }),
   v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
   v.object({ at: v.number(), kind: v.literal("cancelled") }),
 );
+
+/**
+ * The lifecycle's first shape: `reserved` with the admins' deadline in it,
+ * `announced` and `confirmed`, which the admin notice
+ * (`adminNoticeStateValidator`) and the confirmation now say instead.
+ *
+ * @todo Remove once production has no rows with it: `bookings.backfillState`
+ * (`configure:vercel`) rewrites them into `bookingStateValidator`'s.
+ */
+const legacyBookingStateValidator = v.union(
+  v.object({ kind: v.literal("reserved"), notifyBy: v.number(), since: v.number() }),
+  v.object({ adminNotifiedAt: v.number(), kind: v.literal("announced"), since: v.number() }),
+  v.object({ adminNotifiedAt: v.number(), at: v.number(), kind: v.literal("confirmed") }),
+);
+
+/**
+ * Whether the admins have heard of a booking: the union an admin-notice
+ * machine will own beside the booking's.
+ *
+ * - `pending`: not yet; they do by `notifyBy` at the latest.
+ * - `sent`: their notification went (`at`).
+ */
+export const adminNoticeStateValidator = v.union(
+  v.object({ kind: v.literal("pending"), notifyBy: v.number() }),
+  v.object({ at: v.number(), kind: v.literal("sent") }),
+);
+
+export type AdminNoticeState = Infer<typeof adminNoticeStateValidator>;
 
 export type BookingState = Infer<typeof bookingStateValidator>;
 
@@ -249,8 +268,20 @@ export const bookingFieldsValidator = v.object({
   /** Session ids of the course, in the order chosen. */
   sessionIds: v.array(v.string()),
   sessionsPerWeek: v.number(),
-  /** The lifecycle (`bookingStateValidator`); see its `@todo`. */
-  state: v.optional(bookingStateValidator),
+  /**
+   * Whether the admins have heard of it (`adminNoticeStateValidator`).
+   *
+   * @todo Require once every row has it (`bookings.backfillState`, README,
+   * Schema changes).
+   */
+  adminNoticeState: v.optional(adminNoticeStateValidator),
+  /**
+   * The lifecycle (`bookingStateValidator`), or its first shape.
+   *
+   * @todo Require, and only the current shape, once every row has it
+   * (`bookings.backfillState`, README, Schema changes).
+   */
+  state: v.optional(v.union(bookingStateValidator, legacyBookingStateValidator)),
   status: bookingStatusValidator,
   updatedAt: v.number(),
 });

@@ -1114,7 +1114,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   `RESEND_API_KEY`, `PERSONAL_DATA_KEY` and, when the Vercel project has it
   for the target, `RESEND_WEBHOOK_SECRET` from the Vercel project, plus
   `SITE_URL` and `VERCEL_ENV` from the deployment. It then writes
-  `bookings.state` on bookings from before it (`bookings:backfillState`, see
+  `bookings.state` and `adminNoticeState` on bookings from before them (`bookings:backfillState`, see
   [Schema changes](#schema-changes)). On previews it then empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
   accounts, and never on production) and runs the three
@@ -1267,19 +1267,30 @@ API never shows the difference. To finish it: backfill `null` into rows
 without the field (a migration step in `configureVercel.ts`, as its header
 says), ship that, then make the field required in a later PR.
 
-`bookings.state` is optional (`bookingFieldsValidator` in
-[`bookingValidators.ts`](convex/bookingValidators.ts)) for one deploy: the
-booking's lifecycle as a discriminated union on `kind`: `reserved`
-(`since`, `notifyBy`: tell the admins by then), `announced` (still
-reserved, the admins told: `since`, `adminNotifiedAt`), `confirmed` (`at`,
-`adminNotifiedAt`), `paid` (`at`, `receipt`) or `cancelled` (`at`). It is what the booking state machine runs on. Every
-write of `status` writes it too (`insertBooking`, the confirmation going,
-`markPaid`, `cancel`, the demo seed), and the `bookings:backfillState` step
-in [`configureVercel.ts`](scripts/configureVercel.ts) writes it on rows from
-before it, on every target, safe to run again: cancelled and paid keep
-that, a booking whose confirmation went is confirmed, and the rest are
-announced (nobody is to tell the admins of them any more). Nothing reads it yet. **The next PR makes it required** and
-moves the readers of `status` onto it.
+`bookings.state` and `bookings.adminNoticeState` are optional
+(`bookingFieldsValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) for one deploy each:
+
+- `state`, the booking's lifecycle, a union on `kind`: `reserved`
+  (`since`), `paid` (`at`, `receipt`) or `cancelled` (`at`). Whether its
+  confirmation arrived is the confirmation's to say, not the booking's.
+  Its first shape (`reserved` with the admins' deadline, `announced`,
+  `confirmed`) is still accepted, as production has rows of it
+  (`legacyBookingStateValidator`).
+- `adminNoticeState`, whether the admins have heard of it: `pending`
+  (`notifyBy`: they hear by then at the latest) or `sent` (`at`).
+
+These are what the booking and admin-notice state machines will run on.
+Every write of `status` writes `state` too, and a booking is born with its
+notice `pending`, `sent` when its confirmation goes (when the admins hear
+of it, before the machines). The `bookings:backfillState` step in
+[`configureVercel.ts`](scripts/configureVercel.ts) brings every row to the
+current shape on every target, safe to run again: `state` from `status`
+where missing, the first shape rewritten as `reserved`; the notice from
+the first shape's `adminNotifiedAt` or deadline, else `sent` when the
+confirmation went (or when booked). Nothing reads them yet. **The next PR
+makes both required**, with only the current shape, and moves the readers
+of `status` onto them.
 
 Once production has data, read
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)
