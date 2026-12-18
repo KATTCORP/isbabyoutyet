@@ -1,9 +1,11 @@
 /**
  * Email delivery port + adapters.
  *
- * Better Auth (and future transactional mail) depend on {@link EmailSender}
- * rather than Resend or `console` directly. Local backends always log;
- * Vercel production/preview send through Resend when configured.
+ * Better Auth and the booking emails depend on {@link EmailSender} rather
+ * than Resend directly. Production sends through Resend; every other
+ * deployment (Vercel previews, local backends, tests) through the fake
+ * sender (`fakeEmailSender.ts`), which never calls Resend.
+ * `resolveEmailSender` (`authEmail.ts`) picks one.
  */
 
 import { z } from "zod";
@@ -23,6 +25,12 @@ export type EmailAddress = {
 };
 
 export type EmailMessage = {
+  /**
+   * Which try at this message this is, from 1. Only the fake sender reads
+   * it (`+flaky` fails the first); a message that is never retried is
+   * always 1.
+   */
+  readonly attempt: number;
   readonly from: EmailAddress;
   readonly html: string;
   /**
@@ -38,23 +46,22 @@ export type EmailMessage = {
 };
 
 /**
- * What happened to a message the sender took. `log`: a local backend
- * printed it and sent nothing. `resend`: Resend accepted it, under `id`
- * (the id its webhooks name the message by; `null` only if Resend's answer
- * had none).
+ * A message the sender took: Resend accepted it under `resendId` (the id its
+ * webhooks name the message by; `null` only if Resend's answer had none),
+ * or the fake sender made one up (`fake_<uuid>`).
  */
 export type SentEmail = {
   /** The Resend component's id of it (`resendComponent.ts`); `null` when it wasn't tracked there. */
   readonly emailId: string | null;
   readonly resendId: string | null;
-  readonly via: "log" | "resend";
 };
 
 export type EmailSender = {
-  readonly kind: "log" | "resend";
+  /** `fake`: every deployment but production (`fakeEmailSender.ts`). */
+  readonly kind: "fake" | "resend";
   /**
-   * Resolves once the message is logged, or accepted by Resend. Rejects when
-   * it wasn't: {@link sendFailure} says why and whether to try again.
+   * Resolves once the message is accepted (by Resend, or the fake sender).
+   * Rejects when it wasn't: {@link sendFailure} says why and whether to try again.
    */
   send(message: EmailMessage): Promise<SentEmail>;
 };
@@ -69,24 +76,6 @@ export type ResendEmailSenderOptions = {
   readonly apiKey: string;
   readonly fetchImpl: typeof fetch;
 };
-
-export type ResolveEmailSenderOptions = {
-  readonly env: EmailSenderEnv;
-  readonly fetchImpl: typeof fetch;
-  readonly log: (message: string, details: EmailMessage) => void;
-};
-
-export function createLogEmailSender(
-  log: (message: string, details: EmailMessage) => void,
-): EmailSender {
-  return {
-    kind: "log",
-    async send(message) {
-      log("email.skipped_local_delivery", message);
-      return { emailId: null, resendId: null, via: "log" };
-    },
-  };
-}
 
 function formatResendFrom(from: EmailAddress) {
   return `${from.name} <${from.address}>`;
@@ -115,10 +104,10 @@ export class EmailUnreachableError extends Error {
   }
 }
 
-/** No `RESEND_API_KEY` on a deployment that sends: ours to fix, then it goes. */
+/** No `RESEND_API_KEY` on production: ours to fix, then it goes. */
 export class EmailNotConfiguredError extends Error {
   constructor() {
-    super("Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).");
+    super("Resend is not configured (set RESEND_API_KEY on Vercel Production).");
     this.name = "EmailNotConfiguredError";
   }
 }
@@ -154,7 +143,7 @@ export function createResendEmailSender(opts: ResendEmailSenderOptions): EmailSe
       if (!response.ok) {
         throw await resendRefusal(response);
       }
-      return { emailId: null, resendId: await resendIdFrom(response), via: "resend" };
+      return { emailId: null, resendId: await resendIdFrom(response) };
     },
   };
 }
@@ -353,84 +342,10 @@ export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
   };
 }
 
-/**
- * Where previews deliver every message: Resend's test inbox, which accepts
- * and discards. The message still shows in Resend's log, nothing reaches a
- * stranger, and nothing bounces off the sending domain.
- */
-export const PREVIEW_TEST_INBOX = "delivered@resend.dev";
-
-/**
- * Resend's test addresses (`delivered@`, `bounced@`, `complained@`,
- * `suppressed@resend.dev`, with any `+label`): they reach nobody, and each
- * makes Resend report what its name says, so a preview can try a bounce.
- */
-const RESEND_TEST_ADDRESS = /^[a-z]+(\+[^@\s]*)?@resend\.dev$/u;
-
-/**
- * The message as it actually goes out. **Only production delivers to the
- * recipient.** On a preview it goes to {@link PREVIEW_TEST_INBOX} instead,
- * whoever it was for (a participant, an admin, a password reset), and says
- * who that was in its subject and first line, so a tester can tell. One
- * already for a Resend test address (`bounced@resend.dev`, …) keeps it.
- */
-export function deliveredMessage(
-  message: EmailMessage,
-  vercelEnv: EmailSenderEnv["VERCEL_ENV"],
-): EmailMessage {
-  if (vercelEnv !== "preview" || RESEND_TEST_ADDRESS.test(message.to)) {
-    return message;
-  }
-  const intended = `To: ${message.to}`;
-  return {
-    ...message,
-    html: `<p>${escapeForHtml(intended)}</p>\n${message.html}`,
-    subject: `${message.subject} [${intended}]`,
-    text: `${intended}\n\n${message.text}`,
-    to: PREVIEW_TEST_INBOX,
-  };
-}
-
-function escapeForHtml(text: string) {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-/**
- * Who sends, by where the backend runs. Local backends always log and send
- * nothing. Production and previews send through Resend when
- * `RESEND_API_KEY` is present (otherwise the sender throws a clear setup
- * error when `send` is called), each message as {@link deliveredMessage}
- * makes it: to the recipient on production, to the test inbox on a preview.
- */
-export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender {
-  const vercelEnv = opts.env.VERCEL_ENV;
-  if (vercelEnv !== "production" && vercelEnv !== "preview") {
-    return createLogEmailSender(opts.log);
-  }
-
-  const apiKey = opts.env.RESEND_API_KEY;
-  if (!apiKey) {
-    return {
-      kind: "resend",
-      async send() {
-        throw new EmailNotConfiguredError();
-      },
-    };
-  }
-
-  const resend = createResendEmailSender({ apiKey, fetchImpl: opts.fetchImpl });
-  return {
-    kind: "resend",
-    async send(message) {
-      return await resend.send(deliveredMessage(message, vercelEnv));
-    },
-  };
-}
-
 const HTTP_URL_IN_TEXT = /https?:\/\/[^\s<>"']+/g;
 
 /**
- * Pulls http(s) callback URLs out of plaintext so local backends can log
+ * Pulls http(s) callback URLs out of plaintext so the fake sender can log
  * them on their own lines (terminals treat a lone URL as clickable).
  */
 export function callbackUrlsFromEmailText(text: string) {

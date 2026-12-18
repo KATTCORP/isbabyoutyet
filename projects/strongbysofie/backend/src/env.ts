@@ -13,10 +13,14 @@ export const convexEnvSchema = z.object({
   PERSONAL_DATA_KEY: z
     .string()
     .refine((value) => personalDataKeyProblem(value) === null, "must be 32 bytes as base64"),
-  RESEND_API_KEY: z.string().min(1),
   /**
-   * The signing secret (`whsec_…`) of the Resend webhook that points at this
-   * deployment (`convex/resendWebhook.ts`). Without it the endpoint answers
+   * Resend's sending key: production only. Every other deployment sends
+   * through the fake sender (`convex/fakeEmailSender.ts`) and never has it.
+   */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /**
+   * The signing secret (`whsec_…`) of the Resend webhook that points at
+   * production (`convex/resendWebhook.ts`). Without it the endpoint answers
    * `503` and delivery statuses stay at what the send answered.
    */
   RESEND_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),

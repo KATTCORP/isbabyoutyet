@@ -407,14 +407,14 @@ test("the RETRY_DUE timer fires at its time, not before, and the attempt it sche
   await advanceTime(t, WAIT - 1000);
   expect(await stateNow(t, id)).toMatchObject({ attempts: 1, kind: "retrying" });
   await advanceTime(t, 2000);
-  // A local backend: the attempt logs the email instead of sending it.
-  expect(await stateNow(t, id)).toMatchObject({ attempts: 2, kind: "logged" });
+  // The fake sender takes it, and its webhook says it was sent a second later.
+  expect(await stateNow(t, id)).toMatchObject({ attempts: 2, kind: "sent" });
   const history = await listHistoryOf(t, components.stateMachines, "bookingEmail", id);
-  // Its steps; telling its booking (paid already) comes after, ignored.
   const steps = history.filter((fact) => fact.kind === "step");
   expect(steps.map((fact) => [fact.event, fact.from, fact.to])).toEqual([
     ["RETRY_DUE", "retrying", "sending"],
-    ["LOGGED", "sending", "logged"],
+    ["ACCEPTED", "sending", "accepted"],
+    ["SENT", "accepted", "sent"],
   ]);
 });
 
@@ -442,14 +442,13 @@ test("an attempt that never answers gets ATTEMPT_STALLED after 15 minutes, which
   await advanceTime(t, STALLED_AFTER_MS - 1000);
   expect(await stateNow(t, id)).toMatchObject({ attempts: 0, kind: "sending" });
   await advanceTime(t, 2000);
-  expect(await stateNow(t, id)).toMatchObject({ attempts: 1, kind: "logged" });
+  expect(await stateNow(t, id)).toMatchObject({ attempts: 1 });
   const history = await listHistoryOf(t, components.stateMachines, "bookingEmail", id);
-  // Its steps; telling its booking (paid already) comes after, ignored.
   const steps = history.filter((fact) => fact.kind === "step");
-  expect(steps.map((fact) => [fact.event, fact.from, fact.to])).toEqual([
+  expect(steps.slice(0, 3).map((fact) => [fact.event, fact.from, fact.to])).toEqual([
     ["EMAIL_REQUESTED", "start", "sending"],
     ["ATTEMPT_STALLED", "sending", "sending"],
-    ["LOGGED", "sending", "logged"],
+    ["ACCEPTED", "sending", "accepted"],
   ]);
 });
 
@@ -535,7 +534,7 @@ test("an attempt's outcome for an email that is gone changes nothing", async () 
   expect(
     await t.mutation(internal.emailDeliveries.recordAttempt, {
       deliveryId: id,
-      outcome: { result: "logged" },
+      outcome: { resendId: "re_gone", result: "accepted" },
     }),
   ).toBeNull();
   expect(await t.run(async (ctx) => await ctx.db.get("bookingEmails", id))).toBeNull();

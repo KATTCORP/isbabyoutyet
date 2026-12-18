@@ -307,6 +307,17 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   which is only fetched when the button is pressed
   ([`load-test-data.ts`](src/lib/load-test-data.ts)), so never on
   production.
+- **Test addresses:** on `vite dev` and previews (`showTestAddresses` in
+  [`test-addresses.ts`](src/lib/test-addresses.ts), the preview badge's
+  gate), a dashed row of chips under the email field (and the booking
+  page's "fix the address" field):
+  [`TestAddressPicker`](src/components/test-address-picker.tsx). ✅
+  Levereras · ⏳ Försenad · ↩️ Studsar · ⚠️ Spam · 🔁 Lyckas andra gången
+  · ⛔ Avvisas · 🤐 Tyst: each fills in that case's test address with a
+  unique label (`bounced+k3f9@resend.dev`), which the backend's
+  [fake sender](../backend/README.md#the-fake-sender) plays out, so a
+  bounce, a delay or a refused address can be tried. The cases are the
+  backend's one list, `src/testAddresses.ts`.
 
 ### Admin
 

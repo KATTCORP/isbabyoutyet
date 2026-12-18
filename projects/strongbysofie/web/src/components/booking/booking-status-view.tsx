@@ -164,7 +164,12 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
 /** Another address for a confirmation that didn't arrive (`bookings.changeConfirmationEmail`). */
 type OnChangeEmail = (email: string) => Promise<ConfirmationEmailChange>;
 
-function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: OnChangeEmail }) {
+function Booking(props: {
+  booking: BookingView;
+  locale: Locale;
+  onChangeEmail: OnChangeEmail;
+  testAddresses: boolean;
+}) {
   const booking = props.booking;
   const course = booking.course;
   return (
@@ -184,6 +189,7 @@ function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: O
           onChangeEmail={props.onChangeEmail}
           phase={booking.confirmation}
           reference={booking.reference}
+          testAddresses={props.testAddresses}
         />
       ) : null}
 
@@ -268,6 +274,8 @@ export function BookingStatusView(props: {
   booking: BookingView | null;
   locale: Locale;
   onChangeEmail: OnChangeEmail;
+  /** Offer the test-address picker when fixing the address: local dev and previews only. */
+  testAddresses: boolean;
 }) {
   return (
     <BookingShell>
@@ -278,6 +286,7 @@ export function BookingStatusView(props: {
           booking={props.booking}
           locale={props.locale}
           onChangeEmail={props.onChangeEmail}
+          testAddresses={props.testAddresses}
         />
       )}
     </BookingShell>

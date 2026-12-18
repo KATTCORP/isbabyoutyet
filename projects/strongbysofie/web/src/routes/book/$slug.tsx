@@ -7,6 +7,7 @@ import { BookingPageView } from "@/components/booking/booking-page-view";
 import { book, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
+import { showTestAddresses } from "@/lib/test-addresses";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
@@ -55,6 +56,7 @@ function BookingPage() {
       course={course}
       locale={locale}
       onBook={async (args) => await book(args, { convex, router })}
+      testAddresses={showTestAddresses}
       testData={hasDemoLogin}
     />
   );

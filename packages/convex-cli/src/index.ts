@@ -6,7 +6,7 @@ export {
   ConvexSchemaValidationError,
   deploy,
 } from "./deploy";
-export { ConvexEnvEncodingError, listEnv, setEnv } from "./env";
+export { ConvexEnvEncodingError, listEnv, removeEnv, setEnv } from "./env";
 export type { ConvexEnvVars } from "./env";
 export { ConvexPreviewName, previewNameArgs } from "./previewName";
 export { ConvexRunOutputError, runFunction } from "./runFunction";

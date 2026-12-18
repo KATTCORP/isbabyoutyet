@@ -6,6 +6,7 @@ import { useMutation } from "convex/react";
 import { BookingStatusView } from "@/components/booking/booking-status-view";
 import { bookingByTokenQuery, useBookingByToken } from "@/lib/bookings";
 import { noIndexHeaders, noIndexMeta } from "@/lib/robots";
+import { showTestAddresses } from "@/lib/test-addresses";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
@@ -47,6 +48,7 @@ function BookingStatusPage() {
       booking={booking}
       locale={locale}
       onChangeEmail={async (email) => await changeEmail({ email, token })}
+      testAddresses={showTestAddresses}
     />
   );
 }

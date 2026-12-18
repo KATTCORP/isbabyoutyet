@@ -24,9 +24,9 @@ import type { ActionCtx } from "./_generated/server";
 export function resendComponent() {
   return new Resend(components.resend, {
     apiKey: env.RESEND_API_KEY ?? "",
-    // Its test mode allows only Resend's test addresses. Previews already
-    // send only to those (`deliveredMessage`), and local backends never
-    // reach the component.
+    // Its test mode allows only Resend's test addresses. Only production
+    // calls Resend; elsewhere the fake sender answers, and the component
+    // only keeps its ledger.
     testMode: false,
     webhookSecret: env.RESEND_WEBHOOK_SECRET ?? "",
   });
@@ -62,7 +62,7 @@ export function componentTracker(ctx: ActionCtx): EmailTracker {
       },
     );
     // `sendEmailManually` only returns once the send above has answered.
-    const sent: SentEmail = { emailId, resendId: answers[0]?.resendId ?? null, via: "resend" };
+    const sent: SentEmail = { emailId, resendId: answers[0]?.resendId ?? null };
     return sent;
   };
 }

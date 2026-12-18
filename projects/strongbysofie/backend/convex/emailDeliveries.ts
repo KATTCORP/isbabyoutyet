@@ -172,6 +172,7 @@ export const pending = internalQuery({
       .withIndex("by_emailId", (q) => q.eq("emailId", delivery._id))
       .first();
     return {
+      attempt: delivery.state.attempts + 1,
       bookingId: delivery.bookingId,
       content: content?.sealed ?? null,
       id: delivery._id,
@@ -181,6 +182,8 @@ export const pending = internalQuery({
   },
   returns: v.union(
     v.object({
+      /** Which try this is, from 1: the tries made so far, plus this one. */
+      attempt: v.number(),
       bookingId: v.id("bookings"),
       /** The sealed `RenderedEmail` an earlier attempt wrote; `null` before the first. */
       content: v.union(v.string(), v.null()),
@@ -217,9 +220,6 @@ type ServerEvent = Infer<typeof bookingEmail.events.server>;
 
 /** The machine's event for how an attempt went. */
 function attemptEvent(outcome: AttemptOutcome): ServerEvent {
-  if (outcome.result === "logged") {
-    return { type: "LOGGED" };
-  }
   if (outcome.result === "accepted") {
     return { resendId: outcome.resendId, type: "ACCEPTED" };
   }

@@ -188,7 +188,7 @@ async function receiptCounters(t: TestConvex) {
 
 function emailsSent(log: Awaited<ReturnType<typeof setup>>["log"]) {
   return log.mock.calls.flatMap(([message, details]) =>
-    message === "email.skipped_local_delivery" ? [details] : [],
+    message === "email.fake_delivery" ? [details] : [],
   );
 }
 
@@ -352,6 +352,8 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
   const first = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   await tick(t, 60_000);
   const second = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
+  // The fake sender's webhook events say each email was delivered.
+  await runAll(t);
 
   const rows = await bookingRows(t);
   expect(JSON.stringify(rows)).not.toContain(PERSONAL_NUMBER);
@@ -373,7 +375,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
         attempts: 1,
         kind: "confirmation",
         problem: null,
-        status: "logged",
+        status: "delivered",
         statusAt: expect.any(Number),
         to: "anna.andersson@example.com",
       },
@@ -381,7 +383,7 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
         attempts: 1,
         kind: "notification",
         problem: null,
-        status: "logged",
+        status: "delivered",
         statusAt: expect.any(Number),
         to: "sofie@example.com",
       },
@@ -426,13 +428,14 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   expect(row.accessTokenEncrypted).toMatch(/^v1\./);
   expect(JSON.stringify(await bookingRows(t))).not.toContain(anna.accessToken);
 
+  // The fake sender's webhook events say the confirmation was delivered.
+  await runAll(t);
   // No sign-in: the token is the key.
   const page = await t.query(api.bookings.byToken, { token: anna.accessToken });
   const { accessToken: _token, ...confirmed } = anna;
   // While it waits to be paid, it says how: the seller's bankgiro and Swish, ten days from booking.
   expect(page).toEqual({
     ...confirmed,
-    // Logged on a local backend: it reads as delivered.
     confirmation: "delivered",
     paidOn: null,
     payment: {
@@ -1024,12 +1027,12 @@ test("an attempt recorded for a booking that is gone changes no booking", async 
 
   await t.mutation(internal.emailDeliveries.recordAttempt, {
     deliveryId: confirmationId,
-    outcome: { result: "logged" },
+    outcome: { failure: "recipient", reason: "refused", result: "failed", retryAfterMs: null },
   });
   expect(await bookingRows(t)).toEqual([]);
   // Nobody to notify: the admins hear of no booking that isn't there.
   expect(await deliveries(t)).toEqual([
-    { kind: "confirmation", resendId: null, status: "logged", to: "anna.andersson@example.com" },
+    { kind: "confirmation", resendId: null, status: "rejected", to: "anna.andersson@example.com" },
   ]);
 });
 
@@ -1082,12 +1085,18 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   expect(everything).not.toContain("211 34");
   expect(everything).not.toContain("v1.");
 
-  // Each is recorded as logged: a local backend sends nothing.
+  // Each is delivered, as the fake sender's webhook events say: nothing reached Resend.
   const row = await bookingRow(t, booked.reference);
   expect(row.emails.confirmationSentAt).not.toBeNull();
+  const fakeId = expect.stringMatching(/^fake_/u);
   expect(await deliveries(t)).toEqual([
-    { kind: "confirmation", resendId: null, status: "logged", to: "anna.andersson@example.com" },
-    { kind: "notification", resendId: null, status: "logged", to: "sofie@example.com" },
+    {
+      kind: "confirmation",
+      resendId: fakeId,
+      status: "delivered",
+      to: "anna.andersson@example.com",
+    },
+    { kind: "notification", resendId: fakeId, status: "delivered", to: "sofie@example.com" },
   ]);
   // Running an attempt again, as a repeated job would, sends nothing more.
   const ids = await t.run(async (ctx) => await ctx.db.query("bookingEmails").collect());

@@ -1,20 +1,16 @@
 import { expect, test, vi } from "vitest";
 import { makeResource } from "./test.resource";
-import { sendPasswordResetEmail } from "./authEmail";
+import { resolveEmailSender, sendPasswordResetEmail } from "./authEmail";
 import {
   LOCAL_FROM_PLACEHOLDER,
   PREVIEW_SUBJECT_PREFIX,
   PRODUCTION_FROM_NAME,
-  createLogEmailSender,
   createResendEmailSender,
   defaultEmailLog,
   EmailNotConfiguredError,
   EmailUnreachableError,
-  PREVIEW_TEST_INBOX,
   RESEND_TIMEOUT_MS,
-  deliveredMessage,
   resolveEmailIdentity,
-  resolveEmailSender,
   retryAfterMs,
   sendFailure,
   type EmailMessage,
@@ -52,6 +48,7 @@ test("production identity uses EMAIL_FROM", () => {
 });
 
 const MESSAGE: EmailMessage = {
+  attempt: 1,
   from: { address: PRODUCTION_FROM, name: "Strong by Sofie" },
   html: "<p>Hej!</p>",
   idempotencyKey: null,
@@ -67,24 +64,17 @@ type Sent = {
   log: ReturnType<typeof vi.fn<(message: string, details: EmailMessage) => void>>;
 };
 
-async function sentThroughResend(
-  message: EmailMessage,
-  vercelEnv: EmailSenderEnv["VERCEL_ENV"],
-): Promise<Sent> {
+async function sentThrough(message: EmailMessage, env: EmailSenderEnv): Promise<Sent> {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
   const log = vi.fn<(message: string, details: EmailMessage) => void>();
-  const sender = resolveEmailSender({
-    env: configuredEnv({ VERCEL_ENV: vercelEnv }),
-    fetchImpl: fetchMock,
-    log,
-  });
+  const sender = resolveEmailSender({ env, fetchImpl: fetchMock, log, scheduler: null });
   await sender.send(message);
   const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
   return { bodies, log };
 }
 
 test("only production delivers to the recipient", async () => {
-  const { bodies, log } = await sentThroughResend(MESSAGE, "production");
+  const { bodies, log } = await sentThrough(MESSAGE, configuredEnv());
 
   expect(bodies).toEqual([
     expect.objectContaining({ subject: "Din bokning", to: ["anna@example.com"] }),
@@ -92,72 +82,49 @@ test("only production delivers to the recipient", async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
-test.each(["anna@example.com", "sofie@example.com", "test@example.com", "stranger@gmail.com"])(
-  "a preview delivers a message for %s to the test inbox, and says who it was for",
-  async (to) => {
-    const { bodies } = await sentThroughResend({ ...MESSAGE, to }, "preview");
+test.each(["preview", undefined] as const)(
+  "a %s deployment never calls Resend, even with a key: the fake sender logs the message",
+  async (vercelEnv) => {
+    const { bodies, log } = await sentThrough(MESSAGE, configuredEnv({ VERCEL_ENV: vercelEnv }));
 
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toMatchObject({
-      subject: `Din bokning [To: ${to}]`,
-      to: [PREVIEW_TEST_INBOX],
-    });
-    expect(bodies[0]?.text).toBe(`To: ${to}\n\nHej!`);
-    expect(bodies[0]?.html).toContain(`<p>To: ${to}</p>`);
-    expect(JSON.stringify(bodies[0]?.to)).not.toContain(to);
+    expect(bodies).toEqual([]);
+    expect(log).toHaveBeenCalledExactlyOnceWith("email.fake_delivery", MESSAGE);
   },
 );
 
-test.each(["bounced@resend.dev", "complained+booking@resend.dev", "delivered@resend.dev"])(
-  "a preview sends to Resend's test address %s as it is, so a bounce can be tried",
-  async (to) => {
-    const { bodies } = await sentThroughResend({ ...MESSAGE, to }, "preview");
-
-    expect(bodies[0]).toMatchObject({ subject: "Din bokning", to: [to] });
-  },
-);
-
-test("a preview never keeps another address at resend.dev", async () => {
-  const { bodies } = await sentThroughResend({ ...MESSAGE, to: "a.b@resend.dev" }, "preview");
-
-  expect(bodies[0]?.to).toEqual([PREVIEW_TEST_INBOX]);
-});
-
-test("a send answers Resend's id, and a local one none", async () => {
+test("a send answers Resend's id, and the fake sender a made-up one", async () => {
   const resend = resolveEmailSender({
     env: configuredEnv(),
     fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "re_123" })),
     log: vi.fn(),
+    scheduler: null,
   });
-  const local = createLogEmailSender(vi.fn());
-
-  expect(await resend.send(MESSAGE)).toEqual({ emailId: null, resendId: "re_123", via: "resend" });
-  expect(await local.send(MESSAGE)).toEqual({ emailId: null, resendId: null, via: "log" });
-});
-
-test("a local backend logs the message and sends nothing", async () => {
-  const { bodies, log } = await sentThroughResend(MESSAGE, undefined);
-
-  expect(bodies).toEqual([]);
-  expect(log).toHaveBeenCalledExactlyOnceWith("email.skipped_local_delivery", MESSAGE);
-});
-
-test("what a preview adds to the HTML can't break out of it", () => {
-  const delivered = deliveredMessage({ ...MESSAGE, to: "<b>&@example.com" }, "preview");
-
-  expect(delivered.html).toContain("<p>To: &lt;b&gt;&amp;@example.com</p>");
-  expect(deliveredMessage(MESSAGE, "production")).toBe(MESSAGE);
-  expect(deliveredMessage(MESSAGE, undefined)).toBe(MESSAGE);
-});
-
-test("local backends resolve to the log sender", () => {
-  const sender = resolveEmailSender({
-    env: configuredEnv({ VERCEL_ENV: undefined }),
+  const fake = resolveEmailSender({
+    env: configuredEnv({ RESEND_API_KEY: undefined, VERCEL_ENV: "preview" }),
     fetchImpl: vi.fn<typeof fetch>(),
     log: vi.fn(),
+    scheduler: null,
   });
-  expect(sender.kind).toBe("log");
+
+  expect(await resend.send(MESSAGE)).toEqual({ emailId: null, resendId: "re_123" });
+  expect(await fake.send(MESSAGE)).toEqual({
+    emailId: null,
+    resendId: expect.stringMatching(/^fake_[0-9a-f-]{36}$/u),
+  });
 });
+
+test.each(["preview", undefined] as const)(
+  "a %s deployment resolves to the fake sender, and needs no Resend key",
+  (vercelEnv) => {
+    const sender = resolveEmailSender({
+      env: configuredEnv({ RESEND_API_KEY: undefined, VERCEL_ENV: vercelEnv }),
+      fetchImpl: vi.fn<typeof fetch>(),
+      log: vi.fn(),
+      scheduler: null,
+    });
+    expect(sender.kind).toBe("fake");
+  },
+);
 
 test("sends password reset email through Resend", async () => {
   await using _cleanup = makeResource({}, () => {
@@ -171,6 +138,7 @@ test("sends password reset email through Resend", async () => {
       env: configuredEnv(),
       fetchImpl: fetchMock,
       log: vi.fn(),
+      scheduler: null,
       sender: null,
     },
     locale: "sv",
@@ -192,14 +160,16 @@ test("sends password reset email through Resend", async () => {
   });
 });
 
-test("preview sends with prefixed subject and that environment's EMAIL_FROM", async () => {
-  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
+test("a preview's password reset is logged with its prefixed subject, never sent", async () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const log = vi.fn<(message: string, details: EmailMessage) => void>();
 
   await sendPasswordResetEmail({
     deps: {
       env: configuredEnv({ EMAIL_FROM: PREVIEW_FROM, VERCEL_ENV: "preview" }),
       fetchImpl: fetchMock,
-      log: vi.fn(),
+      log,
+      scheduler: null,
       sender: null,
     },
     locale: "sv",
@@ -207,12 +177,15 @@ test("preview sends with prefixed subject and that environment's EMAIL_FROM", as
     resetUrl: "https://preview.example/auth/reset-password?token=secret",
   });
 
-  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
-    from: "Strong by Sofie (Preview) <preview@strongbysofie.se>",
-    subject: "[Preview] Återställ ditt lösenord till Strong by Sofie [To: sofie@example.com]",
-    // A password reset on a preview goes to the test inbox like everything else.
-    to: [PREVIEW_TEST_INBOX],
-  });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(log).toHaveBeenCalledExactlyOnceWith(
+    "email.fake_delivery",
+    expect.objectContaining({
+      from: { address: PREVIEW_FROM, name: "Strong by Sofie (Preview)" },
+      subject: "[Preview] Återställ ditt lösenord till Strong by Sofie",
+      to: "sofie@example.com",
+    }),
+  );
 });
 
 test("fails when Resend rejects the email", async () => {
@@ -224,6 +197,7 @@ test("fails when Resend rejects the email", async () => {
         env: configuredEnv(),
         fetchImpl: fetchMock,
         log: vi.fn(),
+        scheduler: null,
         sender: null,
       },
       locale: "sv",
@@ -251,6 +225,7 @@ test("says why Resend rejected the email when it answers a reason", async () => 
       env: configuredEnv(),
       fetchImpl: fetchMock,
       log: vi.fn(),
+      scheduler: null,
       sender: null,
     },
     locale: "sv",
@@ -322,6 +297,7 @@ async function refusal(status: number, body: ResendErrorBody | null): Promise<Re
   });
   const caught = await sender
     .send({
+      attempt: 1,
       from: { address: PRODUCTION_FROM, name: PRODUCTION_FROM_NAME },
       html: "<p>Hej</p>",
       idempotencyKey: null,
@@ -460,7 +436,7 @@ test("an email that can't even be written is a bug of ours", () => {
   expect(sendFailure(new EmailNotConfiguredError())).toMatchObject({ kind: "config" });
 });
 
-test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {
+test("fails clearly when RESEND_API_KEY is missing on production", async () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   await expect(
@@ -469,6 +445,7 @@ test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {
         env: configuredEnv({ RESEND_API_KEY: undefined }),
         fetchImpl: fetchMock,
         log: vi.fn(),
+        scheduler: null,
         sender: null,
       },
       locale: "sv",
@@ -479,7 +456,7 @@ test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("local delivery logs instead of calling Resend", async () => {
+test("a local backend logs the reset email instead of calling Resend", async () => {
   const fetchMock = vi.fn<typeof fetch>();
   const log = vi.fn();
 
@@ -488,7 +465,8 @@ test("local delivery logs instead of calling Resend", async () => {
       env: configuredEnv({ VERCEL_ENV: undefined }),
       fetchImpl: fetchMock,
       log,
-      sender: createLogEmailSender(log),
+      scheduler: null,
+      sender: null,
     },
     locale: "sv",
     recipient: "sofie@example.com",
@@ -497,7 +475,7 @@ test("local delivery logs instead of calling Resend", async () => {
 
   expect(fetchMock).not.toHaveBeenCalled();
   expect(log).toHaveBeenCalledWith(
-    "email.skipped_local_delivery",
+    "email.fake_delivery",
     expect.objectContaining({
       subject: "Återställ ditt lösenord till Strong by Sofie",
       to: "sofie@example.com",
@@ -511,7 +489,8 @@ test("defaultEmailLog writes a structured console line", async () => {
     log.mockRestore();
   });
 
-  defaultEmailLog("email.skipped_local_delivery", {
+  defaultEmailLog("email.fake_delivery", {
+    attempt: 1,
     from: { address: LOCAL_FROM_PLACEHOLDER, name: PRODUCTION_FROM_NAME },
     html: "<p>Reset</p>",
     idempotencyKey: null,
@@ -521,7 +500,7 @@ test("defaultEmailLog writes a structured console line", async () => {
   });
 
   expect(log).toHaveBeenCalledWith(
-    "email.skipped_local_delivery",
+    "email.fake_delivery",
     expect.objectContaining({
       subject: "Återställ ditt lösenord till Strong by Sofie",
       to: "sofie@example.com",
@@ -530,7 +509,7 @@ test("defaultEmailLog writes a structured console line", async () => {
   expect(log).toHaveBeenCalledWith("http://localhost:3004/auth/reset-password?token=secret");
 });
 
-test("omitted deps read Convex env and log on local backends", async () => {
+test("omitted deps read Convex env and use the fake sender on local backends", async () => {
   const previousVercelEnv = process.env.VERCEL_ENV;
   await using _env = makeResource({}, () => {
     if (previousVercelEnv === undefined) {
@@ -554,7 +533,7 @@ test("omitted deps read Convex env and log on local backends", async () => {
   });
 
   expect(log).toHaveBeenCalledWith(
-    "email.skipped_local_delivery",
+    "email.fake_delivery",
     expect.objectContaining({
       to: "sofie@example.com",
     }),
@@ -562,7 +541,7 @@ test("omitted deps read Convex env and log on local backends", async () => {
   expect(log).toHaveBeenCalledWith("http://localhost:3004/auth/reset-password?token=secret");
 });
 
-/** The reset email as a local backend "sends" it: logged, with what it says. */
+/** The reset email as the fake sender "sends" it: logged, with what it says. */
 async function loggedResetEmail(opts: { locale: "en" | "sv"; resetUrl: string }) {
   const log = vi.fn<(message: string, details: EmailMessage) => void>();
   await sendPasswordResetEmail({
@@ -570,7 +549,8 @@ async function loggedResetEmail(opts: { locale: "en" | "sv"; resetUrl: string })
       env: configuredEnv({ VERCEL_ENV: undefined }),
       fetchImpl: vi.fn<typeof fetch>(),
       log,
-      sender: createLogEmailSender(log),
+      scheduler: null,
+      sender: null,
     },
     locale: opts.locale,
     recipient: "sofie@example.com",

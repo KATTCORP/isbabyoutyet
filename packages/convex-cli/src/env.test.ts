@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Option, Redacted } from "effect";
 import { TestConsole } from "effect/testing";
-import { ConvexEnvEncodingError, listEnv, setEnv } from "./env";
+import { ConvexEnvEncodingError, listEnv, removeEnv, setEnv } from "./env";
 import { ConvexPreviewName } from "./previewName";
 import { fakeConvexCli } from "./testing";
 
@@ -81,6 +81,31 @@ describe("setEnv", () => {
       expect(error).toStrictEqual(new ConvexEnvEncodingError({ names: ["CRLF"] }));
       expect(error.message).not.toContain("line");
       expect(convex.calls).toStrictEqual([]);
+    }),
+  );
+});
+
+describe("removeEnv", () => {
+  it.effect("unsets each variable by name on the preview deployment", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvexCli(() => Effect.succeed(""));
+
+      yield* removeEnv(["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET"]).pipe(
+        Effect.provideService(ConvexPreviewName, Option.some("pr-123")),
+        Effect.provide(convex.layer),
+      );
+
+      expect(convex.calls).toStrictEqual([
+        { args: ["env", "remove", "RESEND_API_KEY", "--preview-name", "pr-123"], stdin: undefined },
+        {
+          args: ["env", "remove", "RESEND_WEBHOOK_SECRET", "--preview-name", "pr-123"],
+          stdin: undefined,
+        },
+      ]);
+      expect(yield* TestConsole.logLines).toStrictEqual([
+        "convex env remove RESEND_API_KEY",
+        "convex env remove RESEND_WEBHOOK_SECRET",
+      ]);
     }),
   );
 });

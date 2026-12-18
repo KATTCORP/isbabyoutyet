@@ -19,7 +19,7 @@ function setup() {
 
 function emailsSent(log: ReturnType<typeof setup>["log"]): Array<EmailMessage> {
   return log.mock.calls.flatMap(([message, details]) =>
-    message === "email.skipped_local_delivery" ? [details] : [],
+    message === "email.fake_delivery" ? [details] : [],
   );
 }
 

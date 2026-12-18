@@ -18,6 +18,7 @@ import { z } from "zod";
 
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { ASIDE, BUTTON, HEADING } from "@/components/site-ui";
+import { TestAddressPicker } from "@/components/test-address-picker";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { useHeldValue } from "@/lib/use-held-value";
 import { m } from "@/paraglide/messages";
@@ -156,6 +157,7 @@ const FIX_PROBLEMS = {
  */
 function FixEmailForm(props: {
   onChangeEmail: (email: string) => Promise<ConfirmationEmailChange>;
+  testAddresses: boolean;
 }) {
   const form = useZodForm({
     defaultValues: { email: "" },
@@ -199,6 +201,16 @@ function FixEmailForm(props: {
             {m.booking_fix_email_submit()}
           </SubmitButton>
         </div>
+        {props.testAddresses ? (
+          <div className="mt-3">
+            <TestAddressPicker
+              onPick={(address) => {
+                form.clearErrors("email");
+                form.setValue("email", address, { shouldDirty: true });
+              }}
+            />
+          </div>
+        ) : null}
       </Form>
       <p className={cn(ASIDE, "mt-3")}>
         {m.booking_fix_email_or()}{" "}
@@ -256,6 +268,8 @@ export function BookingConfirmation(props: {
   onChangeEmail: (email: string) => Promise<ConfirmationEmailChange>;
   phase: ConfirmationPhase;
   reference: string;
+  /** Offer the test-address picker when fixing the address: local dev and previews only. */
+  testAddresses: boolean;
 }) {
   if (props.phase === "unknown") {
     // A booking from before confirmations were followed: its email went long ago, say nothing.
@@ -274,7 +288,9 @@ export function BookingConfirmation(props: {
         <p className="font-semibold text-destructive" role="alert">
           {m.booking_confirmation_failed({ email: props.email })}
         </p>
-        {props.canChangeEmail ? <FixEmailForm onChangeEmail={props.onChangeEmail} /> : null}
+        {props.canChangeEmail ? (
+          <FixEmailForm onChangeEmail={props.onChangeEmail} testAddresses={props.testAddresses} />
+        ) : null}
         <SaveLink />
       </div>
     );

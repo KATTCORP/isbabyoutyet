@@ -32,6 +32,7 @@ import type * as demoReset from "../demoReset.js";
 import type * as emailDeliveries from "../emailDeliveries.js";
 import type * as emailPreview from "../emailPreview.js";
 import type * as emailSender from "../emailSender.js";
+import type * as fakeEmailSender from "../fakeEmailSender.js";
 import type * as http from "../http.js";
 import type * as i18n from "../i18n.js";
 import type * as machines from "../machines.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   emailDeliveries: typeof emailDeliveries;
   emailPreview: typeof emailPreview;
   emailSender: typeof emailSender;
+  fakeEmailSender: typeof fakeEmailSender;
   http: typeof http;
   i18n: typeof i18n;
   machines: typeof machines;

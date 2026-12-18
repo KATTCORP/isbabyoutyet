@@ -14,7 +14,7 @@
  * The facts are formatted by `src/emailInputs.ts` and laid out by
  * `@strongbysofie/email`. No email carries a personnummer or the
  * participant's address. Delivered through `deliverEmail` like the
- * password-reset email (logged on local backends, Resend on Vercel), each
+ * password-reset email (Resend on production, the fake sender elsewhere), each
  * attempt recorded in the Resend component (`resendComponent.ts`) and sent
  * with the idempotency key `<bookingId>:<kind>:<emailId>`, so a retry never
  * sends twice; what the first attempt wrote is kept (sealed), so every retry
@@ -118,6 +118,8 @@ async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
 
 /** An email to try, as `emailDeliveries.pending` answers it. */
 type PendingDelivery = {
+  /** Which try this is, from 1. */
+  readonly attempt: number;
   readonly bookingId: Id<"bookings">;
   /** The sealed `RenderedEmail` an earlier attempt wrote; `null` before the first. */
   readonly content: string | null;
@@ -215,9 +217,6 @@ async function keptRenderer(
 async function attemptOutcome(send: () => Promise<SentEmail>): Promise<AttemptOutcome> {
   try {
     const sent = await send();
-    if (sent.via === "log") {
-      return { result: "logged" };
-    }
     if (sent.resendId === null) {
       // Resend always answers an id; without one no webhook could find the email.
       return {
@@ -259,7 +258,8 @@ export const attempt = internalAction({
     }
     const outcome = await attemptOutcome(async () =>
       deliverEmail({
-        deps: defaultEmailDeliveryDeps(),
+        attempt: delivery.attempt,
+        deps: defaultEmailDeliveryDeps(ctx.scheduler),
         idempotencyKey: idempotencyKey(delivery),
         render: await keptRenderer(ctx, delivery),
         to: delivery.to,

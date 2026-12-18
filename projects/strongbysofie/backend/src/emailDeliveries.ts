@@ -16,7 +16,8 @@ export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
  * - `retrying`: an attempt failed for a reason that may pass (Resend busy,
  *   down or unreachable); the next is due after a wait
  *   ({@link retryDelayMs}).
- * - `logged`: a local backend printed it; nothing was sent.
+ * - `logged`: a local backend printed it, before the fake sender; nothing
+ *   was sent, and no new email ends here.
  * - `rejected`: Resend refused it for good (the address, our API key or
  *   domain, or a bug of ours), so it isn't tried again by itself; an admin
  *   may ask for it again once ours is fixed.
@@ -63,7 +64,7 @@ export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number];
  * `accepted` (Resend took it, waiting for delivery), `retrying` (a try
  * failed, or Resend reports a delay), `sent` (Resend took it and no
  * webhook said more: sent, as far as anyone knows), `delivered` (or
- * logged, on a local backend), `undelivered` (it didn't arrive: the page
+ * logged, by a local backend before the fake sender), `undelivered` (it didn't arrive: the page
  * offers to fix the address).
  */
 export type ConfirmationPhase =

@@ -13,7 +13,6 @@ export default defineConfig({
       NODE_ENV: "test",
       // The public development key (`DEV_PERSONAL_DATA_KEY`).
       PERSONAL_DATA_KEY: "c3Ryb25nYnlzb2ZpZS1sb2NhbC1kZXYta2V5LTAwMDA=",
-      RESEND_API_KEY: "test-resend-key",
       SITE_URL: "http://localhost:3004",
     },
     environment: "edge-runtime",

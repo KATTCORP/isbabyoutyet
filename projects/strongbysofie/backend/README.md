@@ -14,13 +14,14 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | Path                                                                                                                                                                                                                                                                                                                                                                                                               | What                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                                                                                                                                                                                                                 | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                                                                                                                                                                                                                     | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                                           |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                                                                                                                                                                                                                     | Email port (Resend on production, the fake sender elsewhere), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                         |
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                                                                                                                                                                                                               | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                                                                                                                                                                                                           | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                     |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                                                                                                                                                                                                                       | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start` and `bookings.byToken` (public), the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`, and the `booking` state machine                                 |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                                                                                                                                                                                                                     | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
 | [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                |
+| [`convex/fakeEmailSender.ts`](convex/fakeEmailSender.ts), [`src/testAddresses.ts`](src/testAddresses.ts)                                                                                                                                                                                                                                                                                                           | The [fake sender](#the-fake-sender) every deployment but production sends through, and the test addresses it (and the web app's picker) reads                                                                     |
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
 | [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
@@ -465,7 +466,8 @@ reports the confirmation delivered; the place is held throughout.
    answers the booking with its token: the only handle the browser gets.
 2. **First try** (`bookingEmail.attempt`, scheduled): it sends the
    participant's [confirmation](#emails) (at most 15 seconds for Resend,
-   `RESEND_TIMEOUT_MS`). A local backend logs it.
+   `RESEND_TIMEOUT_MS`). Off production the [fake sender](#the-fake-sender)
+   takes it instead.
 3. **The booking's page** (`bookings.byToken`, live) shows where the
    confirmation is ([The booking's page](#the-bookings-page)):
    "Din plats är reserverad" while it is on its way, "Du är bokad!" once
@@ -1016,15 +1018,14 @@ dates, amounts, the receipt's rows, how to pay) and calls the package's
 the sender. Links, the logo and the fonts are on the deployment's
 `SITE_URL`.
 
-**Only production delivers email to its recipient**
-([`deliveredMessage`](convex/emailSender.ts), one rule for every email:
+**Only production talks to Resend** (`resolveEmailSender` in
+[`authEmail.ts`](convex/authEmail.ts), one rule for every email:
 bookings, receipts, admin notifications and password resets):
 
-| Where           | What happens to a message                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Production      | Sent through Resend to the recipient                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Vercel previews | Sent through Resend to its test inbox, `delivered@resend.dev`, which accepts and discards: it shows in Resend's log, reaches nobody and never bounces. The subject keeps `[Preview]` and ends with `[To: <who it was for>]`, which is also the body's first line. A message already for one of Resend's test addresses (`bounced@resend.dev`, `complained@resend.dev`, `suppressed@resend.dev`, `delivered@resend.dev`, with any `+label`) keeps it, so a preview booking can try a bounce |
-| Local backends  | Logged (`email.skipped_local_delivery`), never sent                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Where                                     | What happens to a message                                                                                                                                                                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production                                | Sent through Resend to the recipient                                                                                                                                                                                             |
+| Vercel previews, local backends and tests | The [fake sender](#the-fake-sender): logged (`email.fake_delivery`, with links on their own lines), never sent, and its delivery played out by the recipient's address. Previews keep `[Preview]` in the subject and sender name |
 
 Sent through the same `EmailSender` as the password reset, each a row of
 `bookingEmails` that its state machine tries until it goes ([Sending and
@@ -1091,8 +1092,10 @@ invalid_idempotent_request`). The kept content goes after 25 hours
 writes it again. `emailDeliveries.recordAttempt` hands the outcome to the
 machine as an event, by `sendFailure`
 ([`emailSender.ts`](convex/emailSender.ts)): `ACCEPTED` (with Resend's id),
-`LOGGED`, `SEND_ATTEMPT_FAILED` (`transient`) or `SEND_ATTEMPT_REFUSED` (`recipient`,
-`config` or `payload`). The machine decides what follows:
+`SEND_ATTEMPT_FAILED` (`transient`) or `SEND_ATTEMPT_REFUSED` (`recipient`,
+`config` or `payload`). (`LOGGED` is from before the fake sender, when a
+local backend only printed an email; nothing sends it now.) The machine
+decides what follows:
 
 | First try                                                                                                            | Tried again?                                                                                                            | Participant sees                                                                | Booking                                                                                |
 | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -1157,8 +1160,8 @@ which email, the attempt and Resend's reason as attributes. The one
 mechanism for being told is a **Sentry Logs alert** in the
 `personal-strongbysofie` project (Alerts → Create alert → Logs): level
 `error`, message `booking.email_not_sent` or `email.webhook_silent`,
-notify on any. (Previews have no webhook, so their emails go silent by
-design; they have no log stream either.) A function that only throws to be reported would make a
+notify on any. (Previews have no log stream, and their webhook events are
+the fake sender's.) A function that only throws to be reported would make a
 Sentry issue of something that hadn't failed, and repeat the log line; the alert lives where the line already is. Preview backends have no
 log stream: their lines stay in the Convex dashboard.
 
@@ -1197,7 +1200,6 @@ stateDiagram-v2
   direction LR
   [*] --> sending : EMAIL_REQUESTED (first attempt scheduled)
   sending --> accepted : ACCEPTED (Resend's id)
-  sending --> logged : LOGGED (local backend)
   sending --> retrying : SEND_ATTEMPT_FAILED [triesLeft]
   sending --> gave_up : SEND_ATTEMPT_FAILED (the 12th)
   sending --> rejected : SEND_ATTEMPT_REFUSED (an address, or our bug)
@@ -1234,8 +1236,9 @@ could be shown; its backoff is fixed at doubling from 30 seconds; and one
 refused message fails its whole batch. So the component is only the
 sending client's ledger and the webhook's checker; the lifecycle and the
 retries are the machine's. Its test mode is off
-(`testMode: false`): previews already send only to Resend's test
-addresses ([above](#emails)), and local backends never reach it.
+(`testMode: false`): only production calls Resend. Elsewhere the fake
+sender's sends are written in its ledger the same way, with their made-up
+ids; their webhook events skip it (they need no signature check).
 
 #### Delivery status
 
@@ -1252,7 +1255,7 @@ when); the rest is its own:
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | `sending`                                       | A try is being made; nothing heard from it yet                                                                                                                                                                                       | `staleAt` (the `ATTEMPT_STALLED` timer)            |
 | `retrying`                                      | A try failed for a reason that may pass; the next is due at `nextAt` ("försöker igen (3/12)", with the reason)                                                                                                                       | `nextAt` (the `RETRY_DUE` timer), `lastProblem`    |
-| `logged`                                        | A local backend printed it; nothing was sent                                                                                                                                                                                         | –                                                  |
+| `logged`                                        | A local backend printed it, before the [fake sender](#the-fake-sender); nothing was sent. No new email ends here                                                                                                                     | –                                                  |
 | `rejected`                                      | Resend refused it for good: the address (`recipient`: the page offers another), or ours (`config`, `payload`: an admin tries it again, `ADMIN_RETRIED`); its booking stands                                                          | `failure`, `problem`, `handledAt`                  |
 | `gave_up`                                       | All twelve tries failed: it was never sent                                                                                                                                                                                           | `lastProblem`, `handledAt`                         |
 | `accepted`                                      | Resend took it and answered its id; nothing heard since. After 2 minutes with no webhook it is `silent`                                                                                                                              | `resendId`                                         |
@@ -1397,10 +1400,10 @@ Resend sent it on.
   silent : at, attempts, resendId
   note right of silent
 Resend took it, and no webhook said more
-in 2 minutes (none on previews, a broken
-one in production): sent, as far as
-anyone knows. A later event still moves
-it along.
+in 2 minutes (a broken one in
+production, or a +silent test address):
+sent, as far as anyone knows. A later
+event still moves it along.
   end note
   state "delivery_delayed" as delivery_delayed
   delivery_delayed : at, attempts, resendId
@@ -1536,8 +1539,54 @@ being tried: nothing more is sent.
 of [`emailPreviews.ts`](src/emailPreviews.ts)'s made-up emails, the same
 ones the admin's email preview shows, and sends it to **the signed-in
 admin's own address**: it takes no address. It goes through
-`deliverEmail`, so a local backend logs it and a preview delivers it to
-the test inbox. Answers `{ to }`.
+`deliverEmail`, so only production sends it; a preview or a local backend
+logs it (the fake sender, which plays out no webhook events for it: no
+row follows a test email). Answers `{ to }`.
+
+#### The fake sender
+
+**Previews and local backends never talk to Resend, and never have its
+key.** Every deployment but production sends through
+[`fakeEmailSender.ts`](convex/fakeEmailSender.ts), behind the same
+`EmailSender` port: it logs the message (`email.fake_delivery`, with links
+on their own lines), answers a made-up Resend id (`fake_<uuid>`), and
+schedules (`ctx.scheduler.runAfter`) the webhook events Resend would send
+for it into `resendWebhook.receiveFakeEvent`: the path a genuine webhook
+event takes after its signature is checked (`emailDeliveries.recordEvent`,
+then the same log lines). So the machine, `/admin` and the booking's page
+can't tell a fake email from a real one: it goes `accepted`, `sent`,
+`delivered`, bounces, … and a bounce is a to-do with the page offering
+another address, exactly as in production. A password reset or a test
+email gets no events (no row follows them).
+
+What happens follows the recipient's address. The cases live in one list,
+[`src/testAddresses.ts`](src/testAddresses.ts), which the web app's
+test-address picker reads too:
+
+| Address                                    | What happens                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| any other address (`delivered@resend.dev`) | `sent` after 1 s, `delivered` after 3 s                                                                                                            |
+| `bounced@resend.dev`                       | `sent`, then `bounced` after 4 s, with a reason                                                                                                    |
+| `complained@resend.dev`                    | `sent`, `delivered`, then `complained` after 6 s                                                                                                   |
+| a `+delay` label                           | `sent`, `delivery_delayed` after 3 s, `delivered` after 20 s                                                                                       |
+| a `+reject` label                          | refused at once as Resend refuses an address (422 about `to`): `rejected`, a `recipient` failure; the page asks for another address                |
+| a `+flaky` label                           | the first try times out (`transient`, retried), the retry goes and is delivered. Only an email that is retried: a password reset with it just goes |
+| a `+silent` label                          | taken, then no events: `silent` after 2 minutes                                                                                                    |
+
+An address is `<base>[+<label>…]@<domain>`. A label counts anywhere after
+the first `+`, on any domain (`anna+delay@example.com`); `bounced` and
+`complained` count as the base on `resend.dev`, with any labels
+(`bounced+k3f9@resend.dev`); a label wins over a base. The web app's
+picker (under the booking form's email field, and the booking page's
+"fix the address" field, on `vite dev` and previews) fills in a case's
+address with a unique four-character label, e.g.
+`delivered+delay+k3f9@resend.dev`, so one test booking after another
+stays under the per-address [rate limit](#rate-limits); no case's own
+label is four characters, so it never changes the case. `+flaky` knows the
+first try from the attempt number the machine hands each try
+(`emailDeliveries.pending`'s `attempt`), not from any state of its own.
+[`fakeEmailSender.test.ts`](convex/fakeEmailSender.test.ts) plays every
+case on a fake clock.
 
 ## Receipts
 
@@ -1817,9 +1866,10 @@ app) runs an anonymous local Convex backend on ports **3230** (API) and
 [demo data](#demo-data) (`pnpm seed` runs the seeds again); every later
 `pnpm dev` fills in anything missing from the env.
 
-- Local backends never send email. The password-reset, booking and receipt
-  emails are logged in the `pnpm dev` output
-  (`email.skipped_local_delivery`), with links on their own lines.
+- Local backends never send email and have no Resend key: every email
+  goes through the [fake sender](#the-fake-sender), logged in the `pnpm
+  dev` output (`email.fake_delivery`), with links on their own lines, and
+  its delivery played out by the recipient's address.
 - `pnpm reset-dev` deletes the local backend's data.
 
 ## Deploy (Vercel)
@@ -1835,9 +1885,12 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   production and in the merge queue).
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
-  `RESEND_API_KEY`, `PERSONAL_DATA_KEY` and, when the Vercel project has it
-  for the target, `RESEND_WEBHOOK_SECRET` from the Vercel project, plus
-  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then empties
+  `PERSONAL_DATA_KEY` and, on production only, `RESEND_API_KEY` and (when
+  the Vercel project has it) `RESEND_WEBHOOK_SECRET` from the Vercel
+  project, plus `SITE_URL` and `VERCEL_ENV` from the deployment. On
+  previews it then removes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`
+  from the deployment (`convex env remove`, a no-op when absent), for a
+  preview deployed before the fake sender, and empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
   accounts, and never on production) and runs the three
   [demo data](#demo-data) seeds again, so each push shows the seed its own
@@ -1846,8 +1899,21 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   missing one fails `deploy:vercel` before anything is pushed. The
   exceptions: `PERSONAL_DATA_KEY` on previews, which falls back to the
   development key (see [Personal data](#personal-data)); production must
-  have its own. And `RESEND_WEBHOOK_SECRET`, which is optional: without
-  it the webhook endpoint answers `503` and statuses stay `accepted`.
+  have its own. `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` are
+  production's alone (`PRODUCTION_ONLY_ENV`): a preview build never reads
+  them, even when the Vercel project has them for Preview, and needs
+  neither. And `RESEND_WEBHOOK_SECRET` is optional: without it
+  production's webhook endpoint answers `503` and statuses stay
+  `accepted`.
+- **Where the Resend key lives:** only in the Vercel project's Production
+  variables, and from there on the production Convex deployment. Code
+  can't reach two places that may still hold it for previews: a
+  `RESEND_API_KEY` (or `RESEND_WEBHOOK_SECRET`) on Vercel for **Preview**,
+  which the build now ignores (delete it in Vercel → Settings →
+  Environment Variables), and Convex's **default environment variables
+  for preview deployments** (Convex dashboard → project settings), which
+  every new preview deployment starts with until `configure:vercel`
+  removes them (remove the Resend ones there).
 - **Resend's webhook**, per Vercel target, made and kept right by
   [`setupResendWebhook.ts`](scripts/setupResendWebhook.ts) (safe to run
   again):
@@ -1867,25 +1933,18 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   manage webhooks); `VERCEL_TOKEN` needs access to the project.
 
   **Resend's plan allows one webhook endpoint**, so there is one: it
-  points at production (`--target production`), and previews get no
-  webhook, so their statuses stay `accepted`. Creating another answers
-  `403 … webhook endpoint limit of your plan` (the script says so). With a
-  plan that allows more, `--target preview` makes the preview one, pointed
-  at one preview backend at a time (each branch has its own, recreated
-  when a schema change rejects its data): run it again with another
-  backend's `.convex.site` to move it. To try the webhook on a preview
-  meanwhile, point production's at the preview backend for the test
-  (Resend → Webhooks → edit the endpoint, keeping `?target=production`),
-  put the same secret on Vercel Preview, redeploy the preview, and
-  afterwards run the script for production again, which points it back,
-  and remove the Preview variable.
+  points at production (`--target production`). Previews need none: they
+  never send through Resend, and the [fake sender](#the-fake-sender)
+  plays their webhook events. (`--target preview` still exists for a plan
+  that allows more, but a preview build no longer sets its secret.)
 
   Clicking it in Resend works too: Webhooks → Add webhook, the endpoint
   above, the seven `email.*` events [Delivery status](#delivery-status)
   records; then copy its signing secret into the Vercel variable.
 
-- Preview backends send through Resend, but only ever to its test inbox
-  (see [Emails](#emails)), with `[Preview]` in the subject and sender name.
+- Preview backends never send through Resend (see [Emails](#emails)):
+  the [fake sender](#the-fake-sender) logs each message, with `[Preview]`
+  in the subject and sender name.
 - **Resend's sending domain** must be verified in the Resend account that
   owns `RESEND_API_KEY`: the DKIM TXT (`resend._domainkey`) and the `send`
   subdomain's MX and SPF TXT from Resend → Domains, at the DNS host

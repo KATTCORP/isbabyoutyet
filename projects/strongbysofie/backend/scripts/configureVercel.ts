@@ -3,7 +3,9 @@
  * `configure:vercel`: runs on Vercel once `deploy:vercel` has pushed the
  * backend, while the web app builds. It sets the runtime environment
  * variables in one `convex env set` (stdin, so secrets never reach argv or
- * the build log), then, on previews only, empties the demo data
+ * the build log), then, on previews only, removes the Resend secrets
+ * (`PRODUCTION_ONLY_ENV`: a preview never talks to Resend, and one deployed
+ * before that may still have them), empties the demo data
  * (`demoReset:resetDemoData`, which keeps accounts) and seeds it again: the
  * demo courses, the demo seller details and bookings, and the demo admin
  * (test@example.com / password, which the preview's login form fills in).
@@ -19,9 +21,15 @@
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { ConvexCli, ConvexPreviewName, runFunction, setEnv } from "@workspace/convex-cli";
+import {
+  ConvexCli,
+  ConvexPreviewName,
+  removeEnv,
+  runFunction,
+  setEnv,
+} from "@workspace/convex-cli";
 import { Console, Effect, Layer, Option, Schema } from "effect";
-import { convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
+import { PRODUCTION_ONLY_ENV, convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
@@ -98,6 +106,7 @@ export const configureVercel = Effect.gen(function* () {
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
     if (deployment.isPreview) {
+      yield* removeEnv(PRODUCTION_ONLY_ENV);
       yield* resetDemoData;
       yield* seedPlaceholderCourses;
       yield* seedDemoBookings;

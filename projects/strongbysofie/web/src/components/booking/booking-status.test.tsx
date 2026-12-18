@@ -54,7 +54,12 @@ function page() {
 
 test("a booking's page says what was booked, what it costs and that the invoice comes by email", async () => {
   using _view = await renderWithRouter(
-    <BookingStatusView booking={booking({})} locale="sv" onChangeEmail={noChange} />,
+    <BookingStatusView
+      booking={booking({})}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
   );
 
   expect(page().dataset["bookingStatus"]).toBe("confirmed");
@@ -87,6 +92,7 @@ test("until the confirmation has arrived, the place is reserved, not booked, and
         booking={booking({ confirmation: phase, status: "reserved" })}
         locale="sv"
         onChangeEmail={noChange}
+        testAddresses={false}
       />,
     );
 
@@ -114,6 +120,7 @@ test("sent with no word since (no webhook): says it was sent, not booked, and to
       booking={booking({ confirmation: "sent", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
 
@@ -132,6 +139,7 @@ test("until delivered, the page asks to save its link, and copies it", async () 
       booking={booking({ confirmation: "accepted", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
 
@@ -144,7 +152,12 @@ test("until delivered, the page asks to save its link, and copies it", async () 
 
 test("delivered: booked, with where the confirmation went", async () => {
   using _view = await renderWithRouter(
-    <BookingStatusView booking={booking({})} locale="sv" onChangeEmail={noChange} />,
+    <BookingStatusView
+      booking={booking({})}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
   );
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
@@ -166,6 +179,7 @@ test("didn't arrive: says so, offers to fix the address, or Sofie's email, and s
       booking={booking({ canChangeEmail: true, confirmation: "undelivered", status: "reserved" })}
       locale="sv"
       onChangeEmail={onChangeEmail}
+      testAddresses={false}
     />,
   );
 
@@ -184,6 +198,29 @@ test("didn't arrive: says so, offers to fix the address, or Sofie's email, and s
     expect(onChangeEmail).toHaveBeenCalledWith("anna@example.org");
   });
   expect(await screen.findByText(m.booking_fix_email_too_many())).toBeTruthy();
+});
+
+test("fixing the address offers the test-address picker where the page asks for it", async () => {
+  const onChangeEmail = vi.fn<(email: string) => Promise<ConfirmationEmailChange>>(async () => ({
+    outcome: "changed",
+  }));
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({ canChangeEmail: true, confirmation: "undelivered", status: "reserved" })}
+      locale="sv"
+      onChangeEmail={onChangeEmail}
+      testAddresses
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: m.test_address_delayed() }));
+  expect(screen.getByLabelText<HTMLInputElement>(m.booking_fix_email_label()).value).toMatch(
+    /^delivered\+delay\+[a-z0-9]{4}@resend\.dev$/u,
+  );
+  fireEvent.click(screen.getByRole("button", { name: m.booking_fix_email_submit() }));
+  await vi.waitFor(() => {
+    expect(onChangeEmail).toHaveBeenCalledWith(expect.stringMatching(/\+delay\+/u));
+  });
 });
 
 test("the light lines come in a fixed order per booking, the first first, none twice", () => {
@@ -212,7 +249,12 @@ test("each step says where the confirmation is, and fills the bar further", () =
 
 test("a booking's page has the site's header, leading back to the home page and its courses", async () => {
   using _view = await renderWithRouter(
-    <BookingStatusView booking={booking({})} locale="sv" onChangeEmail={noChange} />,
+    <BookingStatusView
+      booking={booking({})}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
   );
 
   const header = within(screen.getByRole("banner"));
@@ -236,6 +278,7 @@ test("with a bankgiro and Swish to pay to, it says what to pay, where, marked wi
       })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
 
@@ -266,6 +309,7 @@ test("with only Swish, it names only Swish", async () => {
       })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
 
@@ -282,6 +326,7 @@ test("once paid, it says when, with the receipt number, and no longer talks abou
       booking={booking({ paidOn: "2027-01-14", receiptNumber: "SBS-2027-0001", status: "paid" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
 
@@ -301,6 +346,7 @@ test("a cancelled booking says so, with how to reach Sofie", async () => {
       booking={booking({ status: "cancelled" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
 
@@ -320,7 +366,12 @@ test("a single class is shown by its date, and a women's class says it is withou
     sessionsPerWeek: 1,
   });
   using _view = await renderWithRouter(
-    <BookingStatusView booking={single} locale="sv" onChangeEmail={noChange} />,
+    <BookingStatusView
+      booking={single}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
   );
 
   const text = page().textContent ?? "";
@@ -345,7 +396,12 @@ test("one calendar link has exactly the days booked, until the booking is cancel
   });
   for (const status of ["confirmed", "paid"] as const) {
     using view = await renderWithRouter(
-      <BookingStatusView booking={{ ...thursday, status }} locale="sv" onChangeEmail={noChange} />,
+      <BookingStatusView
+        booking={{ ...thursday, status }}
+        locale="sv"
+        onChangeEmail={noChange}
+        testAddresses={false}
+      />,
     );
     expect(calendarLinks(view.container)).toEqual([
       "/calendar/mammatraning-var-2027.ics?sessions=thu",
@@ -354,7 +410,12 @@ test("one calendar link has exactly the days booked, until the booking is cancel
 
   {
     using both = await renderWithRouter(
-      <BookingStatusView booking={booking({})} locale="sv" onChangeEmail={noChange} />,
+      <BookingStatusView
+        booking={booking({})}
+        locale="sv"
+        onChangeEmail={noChange}
+        testAddresses={false}
+      />,
     );
     // Two days booked: still one link, both days in one file, and no Google link per day.
     expect(calendarLinks(both.container)).toEqual([
@@ -369,6 +430,7 @@ test("one calendar link has exactly the days booked, until the booking is cancel
       booking={booking({ status: "cancelled" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
   expect(calendarLinks(cancelled.container)).toEqual([]);
@@ -376,7 +438,7 @@ test("one calendar link has exactly the days booked, until the booking is cancel
 
 test("a link to no booking says so plainly, with how to reach Sofie", async () => {
   using _view = await renderWithRouter(
-    <BookingStatusView booking={null} locale="sv" onChangeEmail={noChange} />,
+    <BookingStatusView booking={null} locale="sv" onChangeEmail={noChange} testAddresses={false} />,
   );
 
   expect(document.querySelector("[data-booking-page]")).toBeNull();
@@ -392,6 +454,7 @@ test("a booking from before confirmations were followed says nothing of its emai
       booking={booking({ confirmation: "unknown", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
   expect(document.querySelector("[data-confirmation]")).toBeNull();
@@ -405,6 +468,7 @@ test("not sent for a reason of ours: reserved, sent as soon as we can, and no ot
       booking={booking({ confirmation: "held", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
   expect(page().textContent).toContain(m.booking_confirmation_held({ email: "anna@example.com" }));
@@ -420,6 +484,7 @@ test("didn't arrive but another address isn't offered: no form", async () => {
       booking={booking({ canChangeEmail: false, confirmation: "undelivered", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
   expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
@@ -436,6 +501,7 @@ test("copying the link can fail, and says so", async () => {
       booking={booking({ confirmation: "accepted", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
+      testAddresses={false}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: m.booking_copy_link() }));
