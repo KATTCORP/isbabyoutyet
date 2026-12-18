@@ -67,7 +67,7 @@ export async function markEmailVerifiedAfterPasswordReset(
  * a reset also revokes the account's MCP API keys (`mcpTokens.ts`). Someone
  * who was signed in as an admin could have made a key that never expires,
  * and taking the account back must cut that off too. The admin makes new
- * keys at `/admin/api-keys` afterwards. A signed-in `/change-password` does
+ * keys at `/admin/advanced/api-keys` afterwards. A signed-in `/change-password` does
  * the same (see `hooks` below). Convex JWTs already signed for a deleted
  * session can't make new keys: `adminAccess.ts` checks the session.
  */
@@ -163,7 +163,8 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
     plugins: [
       // The Convex plugin is required for Convex compatibility
       convex({ authConfig }),
-      // Order matters: last, so the session it signs a JWT for is final.
+      // Order matters: last, so the session it signs a JWT for is final
+      // (authConvexToken.test.ts checks it).
       convexTokenInAuthResponse({
         mintToken: async (headers): Promise<string | null> =>
           (await auth.api.getConvexToken({ headers })).token,

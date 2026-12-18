@@ -1,10 +1,16 @@
-import type { BookingRejection } from "@strongbysofie/backend/src/bookingRules";
+import type { BookingRejection, BookingStartResult } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingConfirmation } from "@strongbysofie/backend/src/bookings";
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { expect, test, vi } from "vitest";
+import type { Mock } from "vitest";
 
-import { bookingAnswer } from "@/lib/bookings";
-import type { BookingPageNavigation } from "@/lib/bookings";
+import { book } from "@/lib/bookings";
+import type {
+  BookingClient,
+  BookingDeps,
+  BookingPageNavigation,
+  StartBookingArgs,
+} from "@/lib/bookings";
 
 const COURSE = PLACEHOLDER_COURSES[0];
 if (!COURSE) {
@@ -30,10 +36,43 @@ const BOOKING: BookingConfirmation = {
   status: "booked",
 };
 
-test("a booking moves on to its page in place of the form, which gets nothing to show", async () => {
-  const navigate = vi.fn<(to: BookingPageNavigation) => Promise<void>>(async () => {});
+/** What the form sends; `book` only hands it on. */
+const ARGS: StartBookingArgs = {
+  acceptedResponsibility: true,
+  acceptedTerms: true,
+  courseId: COURSE.id,
+  details: { babyAge: null, health: "", instagramHandle: null },
+  locale: "sv",
+  participant: {
+    address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
+    email: "anna@example.com",
+    firstName: "Anna",
+    lastName: "Andersson",
+    personalNumber: "18900101-9802",
+  },
+  sessionIds: ["tue"],
+};
 
-  expect(await bookingAnswer({ booking: BOOKING, outcome: "booked" }, { navigate })).toBeNull();
+/** `book`'s deps, and the spies in them. */
+type Deps = {
+  readonly bookingDeps: BookingDeps;
+  readonly mutation: Mock<BookingClient["mutation"]>;
+  readonly navigate: Mock<(to: BookingPageNavigation) => Promise<void>>;
+};
+
+/** A Convex client whose `bookings.start` answers `started`, and the router's `navigate` spy. */
+function deps(started: BookingStartResult): Deps {
+  const mutation = vi.fn<BookingClient["mutation"]>(async () => started);
+  const navigate = vi.fn<(to: BookingPageNavigation) => Promise<void>>(async () => {});
+  const bookingDeps: BookingDeps = { convex: { mutation }, router: { navigate } };
+  return { bookingDeps, mutation, navigate };
+}
+
+test("booked: the booking's page replaces the form at once, where the confirmation shows live", async () => {
+  const { bookingDeps, mutation, navigate } = deps({ booking: BOOKING, outcome: "booked" });
+
+  expect(await book(ARGS, bookingDeps)).toBeNull();
+  expect(mutation).toHaveBeenCalledOnce();
   expect(navigate).toHaveBeenCalledWith({
     params: { token: BOOKING.accessToken },
     replace: true,
@@ -41,14 +80,14 @@ test("a booking moves on to its page in place of the form, which gets nothing to
   });
 });
 
-test("a rejection stays on the form, for it to show", async () => {
-  const navigate = vi.fn<(to: BookingPageNavigation) => Promise<void>>(async () => {});
+test("a rejection from bookings.start stays on the form, for it to show", async () => {
   const rejection: BookingRejection = {
     code: "BOOKING_REJECTED",
-    fullSessionIds: [],
-    problems: ["EMAIL_UNDELIVERABLE"],
+    fullSessionIds: ["tue"],
+    problems: ["SESSION_FULL"],
   };
+  const { bookingDeps, navigate } = deps({ outcome: "rejected", rejection });
 
-  expect(await bookingAnswer({ outcome: "rejected", rejection }, { navigate })).toBe(rejection);
+  expect(await book(ARGS, bookingDeps)).toBe(rejection);
   expect(navigate).not.toHaveBeenCalled();
 });

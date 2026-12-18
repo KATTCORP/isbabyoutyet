@@ -22,6 +22,9 @@ import type { MutationCtx } from "./_generated/server";
 import { env, internalMutation } from "./_generated/server";
 import { setAdminForUser } from "./admins";
 import { createAuth } from "./auth";
+import type { BookingEmailState } from "./bookingEmailValidators";
+import type { BookingState } from "./bookingValidators";
+import { ensureCalendarFeedToken } from "./calendarFeed";
 import { issueReceipt } from "./bookings";
 import { insertCourse } from "./courses";
 import { sealWithDeploymentKey } from "./personalData";
@@ -87,25 +90,160 @@ type DemoInsert = {
 /** One of a demo booking's emails. */
 type DemoDelivery = {
   readonly bookingId: Id<"bookings">;
-  readonly kind: Doc<"emailDeliveries">["kind"];
+  readonly kind: Doc<"bookingEmails">["kind"];
   readonly sentAt: number;
   readonly to: string;
   readonly trouble: DemoConfirmationTrouble | undefined;
 };
 
-/** A demo email as Resend's webhooks would have left it, a few seconds after it was sent. */
-async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
+/** Where a demo email stands, as its attempts and Resend's webhooks would have left it. */
+function demoEmailState(delivery: DemoDelivery): BookingEmailState {
+  const at = delivery.sentAt + 4000;
   const trouble = delivery.trouble;
-  await ctx.db.insert("emailDeliveries", {
+  if (trouble?.status === "retrying") {
+    return {
+      at,
+      attempts: trouble.attempts,
+      kind: "retrying",
+      lastProblem: trouble.problem ?? "",
+      // Never: a seeded email is never sent, so its `RETRY_DUE` timer never fires.
+      nextAt: Number.MAX_SAFE_INTEGER,
+    };
+  }
+  // Made up: no webhook will ever name them.
+  const resendId = `seed-${delivery.bookingId}-${delivery.kind}`;
+  const attempts = trouble?.attempts ?? 1;
+  if (trouble?.status === "bounced") {
+    return { at, attempts, handledAt: null, kind: "bounced", problem: trouble.problem, resendId };
+  }
+  return { at, attempts, kind: trouble?.status ?? "delivered", resendId };
+}
+
+/** One step in a demo row's history: event, from, to, and who sent it. */
+type DemoStep = readonly [event: string, from: string, to: string, by: string];
+
+/**
+ * Writes the steps a demo row would have taken into its history in the
+ * `stateMachines` component, so the admin's activity log ("Avancerat →
+ * Aktivitet") and its diagrams have a path to show. They are written now,
+ * so they carry the seed's time, not the booking's.
+ */
+async function recordDemoHistory(
+  ctx: MutationCtx,
+  row: {
+    readonly machine: string;
+    readonly steps: ReadonlyArray<DemoStep>;
+    readonly subject: string;
+  },
+) {
+  await ctx.runMutation(components.stateMachines.lib.record, {
+    facts: row.steps.map(([event, from, to, by]) => ({
+      by,
+      event,
+      from,
+      kind: "step" as const,
+      machine: row.machine,
+      reasons: [],
+      subject: row.subject,
+      to,
+    })),
+  });
+}
+
+/** The steps a demo email took to the state `demoEmailState` gives it. */
+function demoEmailSteps(delivery: DemoDelivery, state: BookingEmailState): Array<DemoStep> {
+  const born: DemoStep =
+    delivery.kind === "receipt"
+      ? ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`]
+      : ["EMAIL_REQUESTED", "start", "sending", "server"];
+  if (state.kind === "retrying") {
+    const tries = Array.from({ length: state.attempts - 1 }, (): Array<DemoStep> => [
+      ["SEND_ATTEMPT_FAILED", "sending", "retrying", "server"],
+      ["RETRY_DUE", "retrying", "sending", "timer"],
+    ]).flat();
+    return [born, ...tries, ["SEND_ATTEMPT_FAILED", "sending", "retrying", "server"]];
+  }
+  const accepted: Array<DemoStep> = [born, ["ACCEPTED", "sending", "accepted", "server"]];
+  if (state.kind === "bounced") {
+    return [...accepted, ["BOUNCED", "accepted", "bounced", "server"]];
+  }
+  if (state.kind === "delivery_delayed") {
+    return [...accepted, ["DELIVERY_DELAYED", "accepted", "delivery_delayed", "server"]];
+  }
+  return [...accepted, ["DELIVERED", "accepted", "delivered", "server"]];
+}
+
+/**
+ * A demo email as Resend's webhooks would have left it, a few seconds after
+ * it was sent. Written straight into its state, round the `bookingEmail`
+ * machine, as a seed may (nothing was sent), with the history those steps
+ * would have left (`recordDemoHistory`). Answers its id.
+ */
+async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
+  const state = demoEmailState(delivery);
+  const id = await ctx.db.insert("bookingEmails", {
     bookingId: delivery.bookingId,
-    dismissedAt: null,
     kind: delivery.kind,
-    problem: trouble?.problem ?? null,
-    // Made up: no webhook will ever name them.
-    resendId: null,
-    status: trouble?.status ?? "delivered",
-    statusAt: delivery.sentAt + 4000,
+    state,
     to: delivery.to,
+  });
+  await recordDemoHistory(ctx, {
+    machine: "bookingEmail",
+    steps: demoEmailSteps(delivery, state),
+    subject: id,
+  });
+  return id;
+}
+
+/** The steps a demo booking's own machine took to its state. */
+function demoBookingSteps(kind: BookingState["kind"]): Array<DemoStep> {
+  const booked: DemoStep = ["PARTICIPANT_BOOKED", "start", "reserved", "participant"];
+  if (kind === "paid") {
+    return [booked, ["ADMIN_MARKED_PAID", "reserved", "paid", "admin"]];
+  }
+  if (kind === "cancelled") {
+    return [booked, ["ADMIN_CANCELLED", "reserved", "cancelled", "admin"]];
+  }
+  return [booked];
+}
+
+/**
+ * The steps a demo booking's admin notice took to `sent`: told by its
+ * confirmation `confirmationId` once it settled (delivered or bounced), or
+ * by its 15-minute timer while it was delayed or retried.
+ */
+function demoNoticeSteps(
+  confirmationId: string,
+  trouble: DemoConfirmationTrouble | undefined,
+): Array<DemoStep> {
+  const settled = trouble === undefined || trouble.status === "bounced";
+  return [
+    ["PARTICIPANT_BOOKED", "start", "pending", "participant"],
+    settled
+      ? ["CONFIRMATION_SETTLED", "pending", "sent", `bookingEmail:${confirmationId}`]
+      : ["SETTLE_DEADLINE_PASSED", "pending", "sent", "timer"],
+  ];
+}
+
+/** A demo booking's history on both its machines (`demoBookingSteps`, `demoNoticeSteps`). */
+async function recordDemoBookingHistory(
+  ctx: MutationCtx,
+  row: {
+    readonly bookingId: string;
+    readonly confirmationId: string;
+    readonly kind: BookingState["kind"];
+    readonly trouble: DemoConfirmationTrouble | undefined;
+  },
+) {
+  await recordDemoHistory(ctx, {
+    machine: "booking",
+    steps: demoBookingSteps(row.kind),
+    subject: row.bookingId,
+  });
+  await recordDemoHistory(ctx, {
+    machine: "adminNotice",
+    steps: demoNoticeSteps(row.confirmationId, row.trouble),
+    subject: row.bookingId,
   });
 }
 
@@ -124,6 +262,11 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     throw new Error(`Demo booking ${index} has no price or no seller to be made with`);
   }
   const createdAt = middayOn(demo.bookedOn);
+  // Before it is paid (`bookingMachine.ts`): reserved, or cancelled.
+  const state: BookingState =
+    demo.state.kind === "cancelled"
+      ? { at: createdAt, kind: "cancelled" }
+      : { kind: "reserved", since: createdAt };
   // Its own page works like a real booking's; the token is only in the (unsent) emails.
   const accessToken = newAccessToken();
   const booking = {
@@ -133,7 +276,12 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     courseId: course._id,
     createdAt,
     details: demo.details,
-    emails: { confirmationSentAt: createdAt, receiptSentAt: null },
+    emails: {
+      // One still being retried hasn't gone out: its page says the place is reserved, with the progress.
+      confirmationSentAt:
+        DEMO_CONFIRMATION_TROUBLE.get(index)?.status === "retrying" ? null : createdAt,
+      receiptSentAt: null,
+    },
     locale: demo.locale,
     participant: {
       address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
@@ -143,7 +291,6 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       name: fullName(demo),
       personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
     },
-    receipt: null,
     reference:
       `SBSDEM${DEMO_REFERENCE_LETTERS.charAt(index % DEMO_REFERENCE_LETTERS.length)}${String(index).padStart(2, "2")}`.padEnd(
         11,
@@ -151,7 +298,9 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       ),
     sessionIds: [...demo.sessionIds],
     sessionsPerWeek,
-    status: demo.state.kind,
+    state,
+    // The admins heard of every demo booking long ago.
+    adminNoticeState: { at: createdAt, kind: "sent" },
     updatedAt: createdAt,
   } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
   const confirmation = {
@@ -162,7 +311,13 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   } as const satisfies Omit<DemoDelivery, "bookingId">;
   if (demo.state.kind !== "paid") {
     const bookingId = await ctx.db.insert("bookings", booking);
-    await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+    const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+    await recordDemoBookingHistory(ctx, {
+      bookingId,
+      confirmationId,
+      kind: state.kind,
+      trouble: confirmation.trouble,
+    });
     return;
   }
   const issuedAt = middayOn(demo.state.paidOn);
@@ -176,16 +331,22 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   const bookingId = await ctx.db.insert("bookings", {
     ...booking,
     emails: { confirmationSentAt: createdAt, receiptSentAt: issuedAt },
-    receipt,
+    state: { at: issuedAt, kind: "paid", receipt },
     updatedAt: issuedAt,
   });
-  await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+  const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
   await insertDemoDelivery(ctx, {
     ...confirmation,
     bookingId,
     kind: "receipt",
     sentAt: issuedAt,
     trouble: undefined,
+  });
+  await recordDemoBookingHistory(ctx, {
+    bookingId,
+    confirmationId,
+    kind: "paid",
+    trouble: confirmation.trouble,
   });
 }
 
@@ -228,7 +389,8 @@ export const seedDemoBookings = internalMutation({
 /**
  * Makes sure the demo admin (`DEMO_ADMIN`, test@example.com / password)
  * exists and is an admin: signs it up through Better Auth if the email is
- * free, makes its profile if it has none, and sets `isAdmin`. A password
+ * free, makes its profile if it has none, and sets `isAdmin`. Also makes
+ * the admin calendar's address (`calendarFeed`) when there is none. A password
  * changed since is left alone. Safe to run on every deploy.
  */
 export const seedDemoAdmin = internalMutation({
@@ -243,6 +405,8 @@ export const seedDemoAdmin = internalMutation({
     const userId = created ? await signUpDemoAdmin(ctx) : String(existing._id);
     await ensureUserProfileForAuthUser(ctx, { localeHint: null, timeZoneHint: null, userId });
     await setAdminForUser(ctx, { isAdmin: true, userId });
+    // So the calendar card at `/admin/settings` has an address to try.
+    await ensureCalendarFeedToken(ctx);
     return { created, email: DEMO_ADMIN.email };
   },
   returns: v.object({ created: v.boolean(), email: v.string() }),

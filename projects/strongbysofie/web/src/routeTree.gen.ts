@@ -14,6 +14,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAdvancedRouteRouteImport } from './routes/admin/advanced/route'
 import { Route as AdminApiKeysRouteImport } from './routes/admin/api-keys'
 import { Route as AdminBookingsRouteImport } from './routes/admin/bookings'
 import { Route as AdminCustomersRouteImport } from './routes/admin/customers'
@@ -26,6 +27,9 @@ import { Route as AuthSignupRouteImport } from './routes/auth/signup'
 import { Route as BookSlugRouteImport } from './routes/book/$slug'
 import { Route as BookingTokenRouteImport } from './routes/booking/$token'
 import { Route as CalendarChar123slugChar125DoticsRouteImport } from './routes/calendar/{$slug}[.]ics'
+import { Route as AdminAdvancedIndexRouteImport } from './routes/admin/advanced/index'
+import { Route as AdminAdvancedActivityRouteImport } from './routes/admin/advanced/activity'
+import { Route as AdminAdvancedApiKeysRouteImport } from './routes/admin/advanced/api-keys'
 import { Route as AdminCoursesIndexRouteImport } from './routes/admin/courses/index'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
@@ -34,6 +38,7 @@ import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$ema
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCachePurgeRouteImport } from './routes/api/cache/purge'
 import { Route as ApiLogsConvexRouteImport } from './routes/api/logs/convex'
+import { Route as CalendarAdminChar123tokenChar125DoticsRouteImport } from './routes/calendar/admin/{$token}[.]ics'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
 import { Route as CalendarSlugGoogleSessionIdRouteImport } from './routes/calendar/$slug.google.$sessionId'
 
@@ -60,6 +65,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminAdvancedRouteRoute = AdminAdvancedRouteRouteImport.update({
+  id: '/advanced',
+  path: '/advanced',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminApiKeysRoute = AdminApiKeysRouteImport.update({
@@ -123,6 +133,21 @@ const CalendarChar123slugChar125DoticsRoute =
     path: '/calendar/{$slug}.ics',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminAdvancedIndexRoute = AdminAdvancedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminAdvancedRouteRoute,
+} as any)
+const AdminAdvancedActivityRoute = AdminAdvancedActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AdminAdvancedRouteRoute,
+} as any)
+const AdminAdvancedApiKeysRoute = AdminAdvancedApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
+  getParentRoute: () => AdminAdvancedRouteRoute,
+} as any)
 const AdminCoursesIndexRoute = AdminCoursesIndexRouteImport.update({
   id: '/courses/',
   path: '/courses/',
@@ -163,6 +188,12 @@ const ApiLogsConvexRoute = ApiLogsConvexRouteImport.update({
   path: '/api/logs/convex',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CalendarAdminChar123tokenChar125DoticsRoute =
+  CalendarAdminChar123tokenChar125DoticsRouteImport.update({
+    id: '/calendar/admin/{$token}.ics',
+    path: '/calendar/admin/{$token}.ics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminCoursesCourseIdBookingsRoute =
   AdminCoursesCourseIdBookingsRouteImport.update({
     id: '/courses/$courseId_/bookings',
@@ -181,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/advanced': typeof AdminAdvancedRouteRouteWithChildren
   '/admin/api-keys': typeof AdminApiKeysRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/customers': typeof AdminCustomersRoute
@@ -194,12 +226,16 @@ export interface FileRoutesByFullPath {
   '/booking/$token': typeof BookingTokenRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/advanced/activity': typeof AdminAdvancedActivityRoute
+  '/admin/advanced/api-keys': typeof AdminAdvancedApiKeysRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
   '/api/logs/convex': typeof ApiLogsConvexRoute
+  '/calendar/admin/{$token}.ics': typeof CalendarAdminChar123tokenChar125DoticsRoute
+  '/admin/advanced/': typeof AdminAdvancedIndexRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -222,12 +258,16 @@ export interface FileRoutesByTo {
   '/booking/$token': typeof BookingTokenRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/advanced/activity': typeof AdminAdvancedActivityRoute
+  '/admin/advanced/api-keys': typeof AdminAdvancedApiKeysRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
   '/api/logs/convex': typeof ApiLogsConvexRoute
+  '/calendar/admin/{$token}.ics': typeof CalendarAdminChar123tokenChar125DoticsRoute
+  '/admin/advanced': typeof AdminAdvancedIndexRoute
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -239,6 +279,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/advanced': typeof AdminAdvancedRouteRouteWithChildren
   '/admin/api-keys': typeof AdminApiKeysRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/customers': typeof AdminCustomersRoute
@@ -252,12 +293,16 @@ export interface FileRoutesById {
   '/booking/$token': typeof BookingTokenRoute
   '/calendar/{$slug}.ics': typeof CalendarChar123slugChar125DoticsRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/advanced/activity': typeof AdminAdvancedActivityRoute
+  '/admin/advanced/api-keys': typeof AdminAdvancedApiKeysRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
   '/api/logs/convex': typeof ApiLogsConvexRoute
+  '/calendar/admin/{$token}.ics': typeof CalendarAdminChar123tokenChar125DoticsRoute
+  '/admin/advanced/': typeof AdminAdvancedIndexRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -270,6 +315,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/admin/advanced'
     | '/admin/api-keys'
     | '/admin/bookings'
     | '/admin/customers'
@@ -283,12 +329,16 @@ export interface FileRouteTypes {
     | '/booking/$token'
     | '/calendar/{$slug}.ics'
     | '/admin/'
+    | '/admin/advanced/activity'
+    | '/admin/advanced/api-keys'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
     | '/api/auth/$'
     | '/api/cache/purge'
     | '/api/logs/convex'
+    | '/calendar/admin/{$token}.ics'
+    | '/admin/advanced/'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
@@ -311,12 +361,16 @@ export interface FileRouteTypes {
     | '/booking/$token'
     | '/calendar/{$slug}.ics'
     | '/admin'
+    | '/admin/advanced/activity'
+    | '/admin/advanced/api-keys'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
     | '/api/auth/$'
     | '/api/cache/purge'
     | '/api/logs/convex'
+    | '/calendar/admin/{$token}.ics'
+    | '/admin/advanced'
     | '/admin/courses'
     | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
@@ -327,6 +381,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/admin/advanced'
     | '/admin/api-keys'
     | '/admin/bookings'
     | '/admin/customers'
@@ -340,12 +395,16 @@ export interface FileRouteTypes {
     | '/booking/$token'
     | '/calendar/{$slug}.ics'
     | '/admin/'
+    | '/admin/advanced/activity'
+    | '/admin/advanced/api-keys'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
     | '/api/auth/$'
     | '/api/cache/purge'
     | '/api/logs/convex'
+    | '/calendar/admin/{$token}.ics'
+    | '/admin/advanced/'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
@@ -368,6 +427,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCachePurgeRoute: typeof ApiCachePurgeRoute
   ApiLogsConvexRoute: typeof ApiLogsConvexRoute
+  CalendarAdminChar123tokenChar125DoticsRoute: typeof CalendarAdminChar123tokenChar125DoticsRoute
   CalendarSlugGoogleSessionIdRoute: typeof CalendarSlugGoogleSessionIdRoute
 }
 
@@ -406,6 +466,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/advanced': {
+      id: '/admin/advanced'
+      path: '/advanced'
+      fullPath: '/admin/advanced'
+      preLoaderRoute: typeof AdminAdvancedRouteRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/api-keys': {
@@ -492,6 +559,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendarChar123slugChar125DoticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/advanced/': {
+      id: '/admin/advanced/'
+      path: '/'
+      fullPath: '/admin/advanced/'
+      preLoaderRoute: typeof AdminAdvancedIndexRouteImport
+      parentRoute: typeof AdminAdvancedRouteRoute
+    }
+    '/admin/advanced/activity': {
+      id: '/admin/advanced/activity'
+      path: '/activity'
+      fullPath: '/admin/advanced/activity'
+      preLoaderRoute: typeof AdminAdvancedActivityRouteImport
+      parentRoute: typeof AdminAdvancedRouteRoute
+    }
+    '/admin/advanced/api-keys': {
+      id: '/admin/advanced/api-keys'
+      path: '/api-keys'
+      fullPath: '/admin/advanced/api-keys'
+      preLoaderRoute: typeof AdminAdvancedApiKeysRouteImport
+      parentRoute: typeof AdminAdvancedRouteRoute
+    }
     '/admin/courses/': {
       id: '/admin/courses/'
       path: '/courses'
@@ -548,6 +636,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLogsConvexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calendar/admin/{$token}.ics': {
+      id: '/calendar/admin/{$token}.ics'
+      path: '/calendar/admin/{$token}.ics'
+      fullPath: '/calendar/admin/{$token}.ics'
+      preLoaderRoute: typeof CalendarAdminChar123tokenChar125DoticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/courses/$courseId_/bookings': {
       id: '/admin/courses/$courseId_/bookings'
       path: '/courses/$courseId/bookings'
@@ -565,7 +660,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminAdvancedRouteRouteChildren {
+  AdminAdvancedActivityRoute: typeof AdminAdvancedActivityRoute
+  AdminAdvancedApiKeysRoute: typeof AdminAdvancedApiKeysRoute
+  AdminAdvancedIndexRoute: typeof AdminAdvancedIndexRoute
+}
+
+const AdminAdvancedRouteRouteChildren: AdminAdvancedRouteRouteChildren = {
+  AdminAdvancedActivityRoute: AdminAdvancedActivityRoute,
+  AdminAdvancedApiKeysRoute: AdminAdvancedApiKeysRoute,
+  AdminAdvancedIndexRoute: AdminAdvancedIndexRoute,
+}
+
+const AdminAdvancedRouteRouteWithChildren =
+  AdminAdvancedRouteRoute._addFileChildren(AdminAdvancedRouteRouteChildren)
+
 interface AdminRouteRouteChildren {
+  AdminAdvancedRouteRoute: typeof AdminAdvancedRouteRouteWithChildren
   AdminApiKeysRoute: typeof AdminApiKeysRoute
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminCustomersRoute: typeof AdminCustomersRoute
@@ -580,6 +691,7 @@ interface AdminRouteRouteChildren {
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminAdvancedRouteRoute: AdminAdvancedRouteRouteWithChildren,
   AdminApiKeysRoute: AdminApiKeysRoute,
   AdminBookingsRoute: AdminBookingsRoute,
   AdminCustomersRoute: AdminCustomersRoute,
@@ -613,6 +725,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCachePurgeRoute: ApiCachePurgeRoute,
   ApiLogsConvexRoute: ApiLogsConvexRoute,
+  CalendarAdminChar123tokenChar125DoticsRoute:
+    CalendarAdminChar123tokenChar125DoticsRoute,
   CalendarSlugGoogleSessionIdRoute: CalendarSlugGoogleSessionIdRoute,
 }
 export const routeTree = rootRouteImport

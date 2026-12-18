@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { TableNames } from "./_generated/dataModel";
+import { components } from "./_generated/api";
 import { env, internalMutation } from "./_generated/server";
 
 /**
@@ -8,19 +9,25 @@ import { env, internalMutation } from "./_generated/server";
  * new one can't be added without deciding.
  */
 const EMPTIED_BY_RESET = {
+  // The demo bookings' emails, which the bookings seed makes again.
+  bookingEmails: true,
   bookings: true,
+  // The calendar address Sofie may have subscribed to on a preview: kept,
+  // like API keys, so it keeps working after a push.
+  calendarFeed: false,
   // Pending CDN purges finish by themselves; a deploy starts an empty cache anyway.
   cdnPurgeFlush: false,
   cdnPurgeTags: false,
   courses: true,
   // The old addresses of the courses the reset deletes.
   courseSlugHistory: true,
-  // The demo bookings' emails, which the bookings seed makes again.
-  emailDeliveries: true,
+  // The demo bookings' emails' written content, and webhook events none claimed.
+  bookingEmailContents: true,
   // The API calls name courses the reset deletes.
   mcpAuditLog: true,
   // People's own API keys, like their accounts: they made them, no seed does.
   mcpTokens: false,
+  parkedWebhookEvents: true,
   // The receipt number series starts over with the demo bookings' receipts.
   receiptCounters: true,
   // The demo seller details; the bookings seed saves them again.
@@ -63,6 +70,14 @@ export const resetDemoData = internalMutation({
         await ctx.db.delete(table, row._id);
       }
       deleted += rows.length;
+    }
+    // The machines' history of those rows (`stateMachines` component), which the seed writes again.
+    let more = true;
+    while (more) {
+      const pruned = await ctx.runMutation(components.stateMachines.lib.prune, {
+        before: Date.now() + 1,
+      });
+      more = pruned.more;
     }
     return { deleted };
   },

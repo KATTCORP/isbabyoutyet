@@ -11,13 +11,15 @@ const handle: (opts: { request: Request }) => Promise<Response> =
 const SECRET = "test-secret";
 
 /** Vercel's runtime with a purge API (`purge`), or none, and the shared secret set. */
-function vercelRuntime(purge: { dangerouslyDeleteByTag: () => Promise<void> } | null): Disposable {
+function vercelRuntime(
+  purge: { dangerouslyDeleteByTag: () => Promise<void> } | null,
+): AsyncDisposable {
   vi.stubEnv("BETTER_AUTH_SECRET", SECRET);
   if (purge) {
     vi.stubGlobal(Symbol.for("@vercel/request-context"), { get: () => ({ purge }) });
   }
   return {
-    [Symbol.dispose]() {
+    async [Symbol.asyncDispose]() {
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
     },
@@ -34,7 +36,7 @@ function purgeRequest(token: string) {
 
 test("rejects callers without the deployment-derived bearer token", async () => {
   const dangerouslyDeleteByTag = vi.fn(async () => {});
-  using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
+  await using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
 
   const response = await handle({ request: purgeRequest("wrong") });
 
@@ -45,7 +47,7 @@ test("rejects callers without the deployment-derived bearer token", async () => 
 
 test("deletes matching Vercel cache tags in the foreground", async () => {
   const dangerouslyDeleteByTag = vi.fn(async () => {});
-  using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
+  await using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
 
   const response = await handle({
     request: purgeRequest(await cdnPurgeToken({ app: CDN_PURGE_APP, secret: SECRET })),
@@ -58,7 +60,7 @@ test("deletes matching Vercel cache tags in the foreground", async () => {
 });
 
 test("says so where there is no CDN to purge, instead of claiming a purge", async () => {
-  using _runtime = vercelRuntime(null);
+  await using _runtime = vercelRuntime(null);
 
   const response = await handle({
     request: purgeRequest(await cdnPurgeToken({ app: CDN_PURGE_APP, secret: SECRET })),

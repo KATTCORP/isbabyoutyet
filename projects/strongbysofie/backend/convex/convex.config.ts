@@ -1,6 +1,9 @@
 import { defineApp } from "convex/server";
 import { v } from "convex/values";
 import betterAuth from "@convex-dev/better-auth/convex.config";
+import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
+import resend from "@convex-dev/resend/convex.config";
+import stateMachines from "@convex-dev/state-machines/convex.config.js";
 
 const app = defineApp({
   env: {
@@ -15,5 +18,11 @@ const app = defineApp({
   },
 });
 app.use(betterAuth);
+// Every booking email Resend accepted, and its webhook events (`resendComponent.ts`).
+app.use(resend);
+// The booking rate limits (`bookings.ts`, `bookingRateLimiter`).
+app.use(rateLimiter);
+// The booking emails' machine: its history, and the timers that retry them (`machines.ts`).
+app.use(stateMachines);
 
 export default app;

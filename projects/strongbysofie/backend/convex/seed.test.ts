@@ -110,18 +110,21 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   );
 
   const rows = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
-  const statuses = rows.map((row) => row.status);
-  expect(statuses.filter((status) => status === "paid")).toHaveLength(12);
-  expect(statuses.filter((status) => status === "cancelled")).toHaveLength(1);
-  expect(statuses.filter((status) => status === "booked")).toHaveLength(8);
+  const kinds = rows.map((row) => row.state.kind);
+  expect(kinds.filter((kind) => kind === "paid")).toHaveLength(12);
+  expect(kinds.filter((kind) => kind === "cancelled")).toHaveLength(1);
+  expect(kinds.filter((kind) => kind === "reserved")).toHaveLength(8);
+  // The admins heard of every demo booking.
+  expect(rows.every((row) => row.adminNoticeState.kind === "sent")).toBe(true);
   // Paid ones have receipts from the real series, with no gaps; nothing else does.
-  expect(rows.flatMap((row) => row.receipt?.number ?? []).toSorted()).toEqual(
+  expect(
+    rows.flatMap((row) => (row.state.kind === "paid" ? [row.state.receipt.number] : [])).toSorted(),
+  ).toEqual(
     Array.from(
       { length: 12 },
       (_unused, index) => `SBS-2026-${String(index + 1).padStart(4, "0")}`,
     ),
   );
-  expect(rows.every((row) => (row.status === "paid") === (row.receipt !== null))).toBe(true);
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // Personnummer are sealed here too.
   expect(JSON.stringify(rows)).not.toContain("19881101");
@@ -146,7 +149,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
   expect(await t.run(async (ctx) => await ctx.db.query("settings").collect())).toHaveLength(1);
   expect(await admin.query(api.settings.getSeller, {})).toEqual({ seller: DEMO_SELLER });
 
-  const unpaid = before.find((row) => row.status === "booked");
+  const unpaid = before.find((row) => row.state.kind === "reserved");
   if (!unpaid) {
     throw new Error("expected an unpaid demo booking");
   }

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Infer } from "convex/values";
 import { courseKindValidator, localizedValidator, weekdayValidator } from "./courseValidators";
 import { supportedLocaleValidator } from "./i18n";
 
@@ -188,6 +189,38 @@ export const receiptValidator = v.object({
   ),
 });
 
+/**
+ * Where a booking is in its lifecycle: the `booking` machine's state
+ * (`bookingMachine.ts`), one member per state, each holding only its own
+ * data. Only the machine writes it.
+ *
+ * - `reserved`: its places are held (since `since`), not paid yet. Whether
+ *   its confirmation arrived is the confirmation's to say.
+ * - `paid`: marked paid, with the receipt's fixed copy.
+ * - `cancelled`: its places are free again.
+ */
+export const bookingStateValidator = v.union(
+  v.object({ kind: v.literal("reserved"), since: v.number() }),
+  v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
+  v.object({ at: v.number(), kind: v.literal("cancelled") }),
+);
+
+/**
+ * Whether the admins have heard of a booking: the `adminNotice` machine's
+ * state (`bookingMachine.ts`), on the same row.
+ *
+ * - `pending`: not yet; they do by `notifyBy` at the latest.
+ * - `sent`: their notification went (`at`).
+ * - `skipped`: an admin marked it paid or cancelled it first (`at`).
+ */
+export const adminNoticeStateValidator = v.union(
+  v.object({ kind: v.literal("pending"), notifyBy: v.number() }),
+  v.object({ at: v.number(), kind: v.literal("sent") }),
+  v.object({ at: v.number(), kind: v.literal("skipped") }),
+);
+
+export type BookingState = Infer<typeof bookingStateValidator>;
+
 /** A stored booking, without system fields. */
 export const bookingFieldsValidator = v.object({
   /**
@@ -209,13 +242,14 @@ export const bookingFieldsValidator = v.object({
   }),
   locale: supportedLocaleValidator,
   participant: storedParticipantValidator,
-  /** Issued when the booking is marked paid; `null` until then. */
-  receipt: v.union(receiptValidator, v.null()),
   /** Short and unique, e.g. `Q2MXHP`. */
   reference: v.string(),
   /** Session ids of the course, in the order chosen. */
   sessionIds: v.array(v.string()),
   sessionsPerWeek: v.number(),
-  status: bookingStatusValidator,
+  /** Where it is in its lifecycle (`bookingStateValidator`). */
+  state: bookingStateValidator,
+  /** Whether the admins have heard of it (`adminNoticeStateValidator`). */
+  adminNoticeState: adminNoticeStateValidator,
   updatedAt: v.number(),
 });

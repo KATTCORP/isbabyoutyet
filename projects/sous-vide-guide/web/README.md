@@ -104,5 +104,9 @@ decides the cache key, and Vercel will not vary on `Cookie`:
   from caching the page at all; `server.ts` drops it again from a response
   `withCdnCache` shared (`withoutCookieVary`), since the cookie is already
   in the cache key.
+- Sentry writes the request's trace into the page's `<head>`;
+  `server.ts` takes it out of a page the CDN shares
+  (`withoutSharedTraceMeta`, [`@workspace/cdn-purge/trace-meta`](../../../packages/cdn-purge/README.md#shared-pages-and-sentry-traces)),
+  or every visitor who got the copy would join that one trace.
 
 Fingerprinted `/assets/*` are `immutable` (Nitro's default).

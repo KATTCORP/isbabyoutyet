@@ -104,17 +104,18 @@ export const CONFIRMATION_COPY = {
     },
     payment: {
       intro: (words: PaymentWords) =>
-        `Pay ${words.amount} to ${payTo(words, "or")} by ${words.dueDate}, and mark the payment with ${words.reference} so I know it's yours.`,
+        `Pay ${words.amount} to ${payTo(words, "or")} by ${words.dueDate}, and mark the payment with ${words.reference} so I know it's yours. The date is the latest; the sooner, the surer your spot.`,
       labels: {
         amount: "Amount",
         bankgiro: "Bankgiro",
-        dueDate: "Pay by",
+        dueDate: "At the latest",
         reference: "Mark it with",
         swish: "Swish",
       },
       outro:
         "Once it's in I'll send you a receipt, which also works for a wellness allowance (friskvårdsbidrag).",
-      title: "How to pay 💳",
+      // Prominent: paying is what secures the spot; the date is only the latest.
+      title: "Pay as soon as you can to secure your spot 💕",
     },
     previewText: (title: string) => `Your place on ${title} is booked. Here's everything you need.`,
     signOff: "See you on the mat! 🥊\nHugs, Sofie",
@@ -149,7 +150,7 @@ export const CONFIRMATION_COPY = {
     },
     payment: {
       intro: (words: PaymentWords) =>
-        `Betala ${words.amount} till ${payTo(words, "eller")} senast ${words.dueDate}, och märk betalningen med ${words.reference} så att jag vet att den är din.`,
+        `Betala ${words.amount} till ${payTo(words, "eller")} senast ${words.dueDate}, och märk betalningen med ${words.reference} så att jag vet att den är din. Datumet är det senaste – ju förr, desto säkrare är din plats.`,
       labels: {
         amount: "Belopp",
         bankgiro: "Bankgiro",
@@ -159,7 +160,8 @@ export const CONFIRMATION_COPY = {
       },
       outro:
         "När pengarna har kommit in skickar jag ett kvitto, som också funkar för friskvårdsbidrag.",
-      title: "Så betalar du 💳",
+      // Prominent: paying is what secures the spot; the date is only the latest.
+      title: "Betala så snart du kan för att säkra din plats 💕",
     },
     previewText: (title: string) => `Din plats på ${title} är bokad. Här är allt du behöver veta.`,
     signOff: "Vi ses på mattan! 🥊\nKram, Sofie",
@@ -191,6 +193,10 @@ export const CALENDAR_COPY = {
 type NotificationCopy = {
   readonly adminButton: string;
   readonly adminIntro: string;
+  readonly confirmation: Record<
+    "delivered" | "pending" | "sent" | "undelivered",
+    (email: string) => string
+  >;
   readonly heading: string;
   readonly intro: (title: string) => string;
   readonly labels: Record<
@@ -216,6 +222,13 @@ type NotificationCopy = {
 export const NOTIFICATION_COPY = {
   adminButton: "Öppna admin",
   adminIntro: "Personnummer och adress till fakturan hittar du i admin:",
+  confirmation: {
+    delivered: (email: string) => `Bekräftelsen är levererad till ${email}.`,
+    pending: (email: string) => `Bekräftelsen till ${email} skickas fortfarande.`,
+    sent: (email: string) => `Bekräftelsen är skickad till ${email} (ingen leveransrapport än).`,
+    undelivered: (email: string) =>
+      `Bekräftelsen kom inte fram till ${email}. Hör av dig till hen på annat sätt, så att fakturan också når fram.`,
+  },
   heading: "Ny bokning! 🎉",
   intro: (title: string) => `Ny bokning till ${title}! 🎉`,
   labels: {

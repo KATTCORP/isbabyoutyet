@@ -1,10 +1,14 @@
 /// <reference types="vite/client" />
 import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
+import { register as registerResend } from "@convex-dev/resend/test";
+import { register as registerStateMachines } from "@convex-dev/state-machines/test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { isJsonObjectValue, parseOptionalString } from "@workspace/runtime/json";
 import type { UserIdentity } from "convex/server";
 import { components } from "./_generated/api";
 import { createAuth } from "./auth";
+import type { FunctionReference } from "convex/server";
 import type schema from "./schema";
 import type { BookingStartResult } from "../src/bookingRules";
 
@@ -59,6 +63,34 @@ type ComponentSchema = Parameters<TestConvex["registerComponent"]>[1];
 export function registerComponents(t: TestConvex) {
   // SAFETY: Test fixture is a subset of the production type.
   t.registerComponent("betterAuth", betterAuthSchema as ComponentSchema, betterAuthModules);
+  // The Resend component (`resendComponent.ts`) and the components it uses.
+  registerResend(t, "resend");
+  // The booking rate limits (`bookingRateLimiter`).
+  registerRateLimiter(t, "rateLimiter");
+  // The state machines' history and timers (`machines.ts`), with their Batch Worker.
+  registerStateMachines(t);
+}
+
+/** How far ahead of the components' document ids {@link keepAppIdsApart} puts the app's. */
+const APP_ID_HEAD_START = 2000;
+
+/**
+ * Moves the app's document ids well ahead of its components'. convex-test
+ * numbers each component's documents from the same 10000, and refuses a
+ * scheduled function's cancel of a job whose id equals its own, without
+ * looking at the component: so when a scheduled `bookingEmail.attempt` (an
+ * app job) steps the machine into a timed state, the state machines' Batch
+ * Worker cancelling its own sleeping job (a component job with the same
+ * number) fails with `ScheduledFunctionCancelingItself`. Real Convex ids
+ * never collide; this only keeps the test harness from thinking they do.
+ */
+export async function keepAppIdsApart(t: TestConvex) {
+  await t.run(async (ctx) => {
+    for (let index = 0; index < APP_ID_HEAD_START; index += 1) {
+      const id = await ctx.db.insert("receiptCounters", { next: 0, year: 0 });
+      await ctx.db.delete("receiptCounters", id);
+    }
+  });
 }
 
 /**
@@ -149,4 +181,24 @@ export async function rejectionOf(call: Promise<BookingStartResult>) {
     throw new Error(`expected a rejection, got booking ${result.booking.reference}`);
   }
   return result.rejection;
+}
+
+/** The Resend component's internal query by Resend's id, which its generated API leaves out. */
+type EmailByResendId = FunctionReference<
+  "query",
+  "internal",
+  { resendId: string },
+  { _id: string } | null
+>;
+
+/**
+ * The Resend component's id of the email Resend knows as `resendId`, to
+ * read its copy (`components.resend.lib.get`): the app keeps only Resend's.
+ */
+export async function resendComponentEmailId(t: TestConvex, resendId: string) {
+  // SAFETY: `getEmailByResendId` is in `@convex-dev/resend`'s lib.ts; its generated API omits internal functions.
+  const lib = components.resend.lib as typeof components.resend.lib & {
+    getEmailByResendId: EmailByResendId;
+  };
+  return (await t.query(lib.getEmailByResendId, { resendId }))?._id ?? "";
 }

@@ -12,6 +12,7 @@ import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   EmailEnvelope,
+  NotificationConfirmation,
   ReceiptEmailInput,
 } from "@strongbysofie/email";
 import type { BookingDetails } from "./bookings";
@@ -141,7 +142,12 @@ export function confirmationEmailInput(
 
 /** The admins' notification, always in Swedish. `adminUrl` is `<SITE_URL>/admin`. */
 export function notificationEmailInput(
-  input: { readonly adminUrl: string; readonly context: BookingNotificationContext },
+  input: {
+    readonly adminUrl: string;
+    /** Where the participant's confirmation is when the notification goes. */
+    readonly confirmation: NotificationConfirmation;
+    readonly context: BookingNotificationContext;
+  },
   envelope: EmailEnvelope,
 ): BookingNotificationEmailInput {
   const { booking, course } = input.context;
@@ -151,6 +157,7 @@ export function notificationEmailInput(
     amount: formatPrice("sv", booking.amountSek),
     babyAge: details.babyAge,
     bookingLocale: booking.locale,
+    confirmation: input.confirmation,
     courseKind: course.kind,
     courseTitle: course.title.sv,
     days: chosenDays(input.context, "sv"),

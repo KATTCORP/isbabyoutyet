@@ -102,14 +102,16 @@ server. Server responses are decided in one place,
 step in [`src/server.ts`](src/server.ts)); static files in
 [`vercel.json`](vercel.json).
 
-| What                                                                                                       | Browser (`Cache-Control`)                              | CDN (`Vercel-CDN-Cache-Control`)                            | Shared by                               | Dropped when                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `/`, `/book/<slug>`, `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>`                               | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=86400`, tag `courses` | anonymous visitors with the same locale | a public course is written, or five minutes pass (then the next visitor gets the old copy while a new one renders) |
-| Their old-address redirects (`308`) and Google Calendar's `302`                                            | `no-store`                                             | as above                                                    | as above                                | as above                                                                                                           |
-| `/robots.txt`, `/sitemap.xml`                                                                              | `public, max-age=0, must-revalidate`                   | `s-maxage=86400, stale-while-revalidate=31536000`           | everyone                                | the next deploy                                                                                                    |
-| `/assets/*` (hashed by the build)                                                                          | `public, max-age=31536000, immutable` (Vercel's own)   | the deployment                                              | everyone                                | never: a new build has new names                                                                                   |
-| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                           | `public, max-age=86400, stale-while-revalidate=604800` | `max-age=31536000`                                          | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                |
-| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes | `private, no-store`                                    | not kept                                                    | nobody                                  |                                                                                                                    |
+| What                                                                                                               | Browser (`Cache-Control`)                                       | CDN (`Vercel-CDN-Cache-Control`)                            | Shared by                               | Dropped when                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/book/<slug>`                                                                                                | `public, max-age=0, must-revalidate`                            | `s-maxage=300, stale-while-revalidate=86400`, tag `courses` | anonymous visitors with the same locale | a public course is written, or five minutes pass (then the next visitor within a day gets the old copy while a new one renders) |
+| Their old-address redirects (`308`)                                                                                | `no-store`                                                      | as above                                                    | as above                                | as above                                                                                                                        |
+| `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>` (Google Calendar's `302`), and their old-address redirects | `public, max-age=0, must-revalidate`; `no-store` for a redirect | `s-maxage=300, stale-while-revalidate=600`, tag `courses`   | as above                                | as above, but the old copy is served for ten minutes at most: nothing corrects a calendar entry after it loads                  |
+| `/robots.txt`, `/sitemap.xml`                                                                                      | `public, max-age=0, must-revalidate`                            | `s-maxage=86400, stale-while-revalidate=31536000`           | everyone                                | the next deploy                                                                                                                 |
+| `/assets/*` (hashed by the build)                                                                                  | `public, max-age=31536000, immutable` (Vercel's own)            | the deployment                                              | everyone                                | never: a new build has new names                                                                                                |
+| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                   | `public, max-age=86400, stale-while-revalidate=604800`          | `max-age=31536000`                                          | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                             |
+| `/calendar/admin/<token>.ics` ([Sofie's calendar](#sofies-calendar-of-every-class))                                | `private, max-age=300` (the route's own)                        | not kept                                                    | nobody                                  | five minutes pass                                                                                                               |
+| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes         | `private, no-store`                                             | not kept                                                    | nobody                                  |                                                                                                                                 |
 
 - **Per locale.** The course pages render in the visitor's language: the
   locale cookie, else `Accept-Language`. Vercel won't key its cache on
@@ -130,6 +132,10 @@ step in [`src/server.ts`](src/server.ts)); static files in
   [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)), which
   deletes the tag with Vercel's own purge API. No token to set up: the
   request is signed with a token both derive from `BETTER_AUTH_SECRET`.
+- **No shared Sentry trace.** Sentry writes the request's trace into each
+  page's `<head>`; `server.ts` takes it out of a page the CDN shares
+  (`withoutSharedTraceMeta`, [`@workspace/cdn-purge/trace-meta`](../../../packages/cdn-purge/README.md#shared-pages-and-sentry-traces)),
+  or every visitor who got the copy would join that one trace.
 - **Places left change with every booking**, which purges nothing: the
   cached HTML may show a count up to five minutes (or, the first visitor
   after a quiet day, a day) old. The home page and the booking page read
@@ -213,10 +219,9 @@ over says so, with how to reach Sofie, instead of the form. The page is
   rides on the keyboard. A focused field, also the first problem after a
   press, stops under its label and clear of the bar (`scroll-margin`, in
   `styles/app.css`). While sending, the button says so and can't be
-  pressed again, and a line on the bar says the confirmation email is
-  being sent: `bookings.start` is an action (`useAction`) that answers
-  only once Resend has accepted the confirmation, which takes a few
-  seconds.
+  pressed again: `book` ([`lib/bookings.ts`](src/lib/bookings.ts)) calls
+  the `bookings.start` mutation and goes straight to the booking's page,
+  where the confirmation's progress shows.
 - **Whole-card choices.** The day cards and the two consent boxes are
   whole `<label>`s: every part of the card ticks the box, and on a pointer
   device a hovered card gets a small ink edge (`[data-choice]` in
@@ -233,11 +238,9 @@ over says so, with how to reach Sofie, instead of the form. The page is
   whoever found it, is placed by
   [`src/lib/booking-errors.ts`](src/lib/booking-errors.ts): on its field,
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
-  `BUSY`, and `CONFIRMATION_NOT_SENT`: the confirmation couldn't be sent,
-  so the booking was undone; try again, or email Sofie at the address in
-  `site.ts`). `EMAIL_UNDELIVERABLE` (Resend wouldn't send to that
-  address, so the booking was undone) shows on the email field: check the
-  spelling. `SESSION_FULL` unticks the day and names it; the live course
+  `BUSY`). Trouble with the confirmation never stops the booking: the
+  backend retries it in the background, and the booking's page shows it
+  ([backend Emails](../backend/README.md#emails)). `SESSION_FULL` unticks the day and names it; the live course
   then shows it as full. `bookings.start` answers a rejection rather than
   throwing it, so the route's `onBook` hands it back to the form
   (`OnBook` in [`src/lib/bookings.ts`](src/lib/bookings.ts)); only a call
@@ -252,8 +255,20 @@ over says so, with how to reach Sofie, instead of the form. The page is
   what was booked and where it stands, live from `bookings.byToken`:
   booked (with how to pay, by when, when Sofie has a bankgiro or Swish
   number saved; otherwise that the invoice comes by email), paid (receipt
-  number and day) or cancelled. The emails link to
-  it. The address is the key to the booking, so the page is `noindex`,
+  number and day) or cancelled. While booked it follows the confirmation
+  ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
+  on its way, "Din plats är reserverad 💕" with a progress block (the
+  step, held at least 600 ms by
+  [`use-held-value.ts`](src/lib/use-held-value.ts) and read out by screen
+  readers; a bar that fills; after about 8 seconds light lines in turn,
+  pure CSS `.wait-line` in `styles/app.css`, no fading with reduced
+  motion); sent with no webhook since (2 minutes), "Bekräftelsen är skickad
+  till …"; until delivered, a box to save the page's link with a copy
+  button; delivered, "Du är bokad! Bekräftelse skickad till …"; didn't
+  arrive, "Vi kunde inte skicka till …" with a form to fix the address
+  (`bookings.changeConfirmationEmail`) or Sofie's email. Only "Du är
+  bokad" once Resend reports it delivered.
+  The emails link to it. The address is the key to the booking, so the page is `noindex`,
   `Cache-Control: private, no-store`, sends no referrer, and its token is
   cut out of everything sent to Sentry
   ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in
@@ -276,16 +291,31 @@ over says so, with how to reach Sofie, instead of the form. The page is
 
 Seven sections, in the header of every admin page:
 
-| Route                                                                                             | What                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                          | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings |
-| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId` | The course list with bookings per course, and the course form                                                                                                                    |
-| `/admin/courses/$courseId/bookings`                                                               | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                         |
-| `/admin/bookings` (`?course=`, `?status=`)                                                        | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                      |
-| `/admin/customers`                                                                                | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                      |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)              | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                          |
-| `/admin/settings`                                                                                 | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give                                                 |
+| Route                                                                                                         | What                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings                                                                                                                                  |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                     |
+| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                          |
+| `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                       |
+| `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                       |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)                          | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                           |
+| `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([Sofie's calendar](#sofies-calendar-of-every-class))                                                                                                       |
+| `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second |
 
+- **Machine diagrams** ([`machine-diagram.ts`](src/lib/machine-diagram.ts)):
+  the backend's Mermaid source, made compact (states and events, and only
+  the part the row has been in: the ways out of the states it went through
+  and where it is, and where they lead; the README has the whole), drawn by
+  [Pele](https://pele.run) in the admin's colours (its CSS variables, set
+  in `styles/app.css`): the current state filled, the states visited and
+  the transitions taken drawn in the accent; a state the diagram doesn't
+  have (history from before a rename) is left unmarked. At its own size,
+  scrolled sideways on a phone, where shrunk to fit it can't be read. Pele's
+  core and its state diagram only (`pele/core`, `pele/diagrams/state`) are
+  imported the first time a diagram renders (`loadPele`), so no public
+  page ships it. The
+  drawing is hidden from screen readers; the steps are listed in words
+  beside it.
 - **Course order** ([`admin-courses.ts`](src/lib/admin-courses.ts)): every
   admin list of courses (the course list, the bookings page's course filter)
   goes drafts first (soonest start first), then open courses by start date,
@@ -456,3 +486,46 @@ function Page() {
   [`add-to-calendar.test.tsx`](src/components/add-to-calendar.test.tsx)
   and the pages' tests check the markup and the links through
   [`src/test/calendarPopover.ts`](src/test/calendarPopover.ts).
+
+### Sofie's calendar of every class
+
+`/calendar/admin/<token>.ics`
+([`src/routes/calendar/admin/{$token}[.]ics.ts`](src/routes/calendar/admin/{$token}[.]ics.ts),
+[`src/lib/admin-calendar.ts`](src/lib/admin-calendar.ts)) is a calendar
+for Sofie's own calendar app to subscribe to (Google Calendar "From URL",
+iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
+
+- **What:** one event per class (each session day of each week) of every
+  course that isn't a draft or deleted (open, full and closed), from six
+  months back on, in `Europe/Stockholm` with its `VTIMEZONE` (the same
+  `ics.ts` as the course files). Titled `Mammaträning vår · 4/8 bokade`
+  (`· 4 bokade` without a limit); the description has the places booked
+  and free, the course's status, the day's note and a link to
+  `/admin/courses/<id>`; `LOCATION` is the venue. UIDs are
+  `<course id>-<session id>-<YYYYMMDD>@strongbysofie-admin`, so an edited
+  count or time updates the same event. It asks for a refresh every 15
+  minutes (`REFRESH-INTERVAL`, `X-PUBLISHED-TTL`), which Apple and
+  Outlook may honour and Google ignores. Swedish; `?lang=en` for English.
+- **No personal data:** it reads `calendarFeed.courses`, which answers
+  counts only (no names, emails or personnummer).
+- **The token is the key:** no sign-in (calendar apps can't), but the
+  address has 256 random bits, kept in the backend's `calendarFeed` row
+  ([backend](../backend/README.md#admin-calendar)). A wrong or replaced
+  token answers `404`. It is cut out of what Sentry gets, like a
+  booking's token, and the answers say `noindex`.
+- **Cache:** `Cache-Control: private, max-age=300` (the calendar app may
+  keep it five minutes), never on the CDN (`finishCaching` keeps this
+  route's own `private, max-age`, see [Caching](#caching)). A CDN copy
+  keyed by the secret would keep the old address working after "Byt
+  länk", and a tag purge for it would be machinery for a feed fetched a
+  few times an hour at most; each fetch is one Convex query.
+- **Admin:** the "Kalender" card at `/admin/settings`
+  ([`calendar-feed-card.tsx`](src/components/admin/calendar-feed-card.tsx))
+  makes the address on first use ("Skapa kalenderlänk"), then shows it
+  with "Kopiera", a `webcal://` link that opens the device's calendar
+  app, a link to Google Calendar's subscribe page, how to subscribe on
+  iPhone, Google, Mac and Outlook (subscribe, never import: an import is
+  a copy that never updates), and that the app decides when it fetches
+  again (Google every few hours or more, so the exact count is in admin).
+  "Byt länk" (asked first) makes a new address; the old one stops
+  working at once. Previews have one from the seed.

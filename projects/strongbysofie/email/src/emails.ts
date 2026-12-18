@@ -150,6 +150,14 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
   };
 }
 
+/**
+ * Where the participant's confirmation is when the admins' notification
+ * goes (when it settles, or 15 minutes after booking at the latest):
+ * delivered, sent (no delivery report), still on its way, or didn't arrive
+ * (the invoice won't reach them there either).
+ */
+export type NotificationConfirmation = "delivered" | "pending" | "sent" | "undelivered";
+
 /** A new booking, as the admins' notification says it: who, what, and how to reach them. */
 export type BookingNotificationEmailInput = EmailEnvelope & {
   /** The admin pages, `<site>/admin`, where the personnummer and address are. */
@@ -159,6 +167,8 @@ export type BookingNotificationEmailInput = EmailEnvelope & {
   readonly babyAge: string | null;
   /** The language the participant booked in, and gets their emails in. */
   readonly bookingLocale: EmailLocale;
+  /** Where the participant's confirmation is when the notification goes. */
+  readonly confirmation: NotificationConfirmation;
   readonly courseKind: CourseKind;
   readonly courseTitle: string;
   readonly days: ReadonlyArray<string>;
@@ -203,6 +213,7 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
     blocks: [
       { kind: "heading", text: copy.heading },
       { kind: "paragraph", text: copy.intro(input.courseTitle) },
+      { kind: "paragraph", text: copy.confirmation[input.confirmation](input.email) },
       { kind: "facts", rows },
       { intro: copy.adminIntro, kind: "button", label: copy.adminButton, url: input.adminUrl },
     ],

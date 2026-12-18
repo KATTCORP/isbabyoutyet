@@ -104,7 +104,7 @@ details, so receipts can be issued straight away.
 An admin can let an AI agent such as Claude add and edit courses, many at
 once (a term's rounds, or Sofie's past rounds as `closed` courses), through
 the MCP server at `https://strongbysofie.se/api/mcp`. Make a personal API
-key at `/admin/api-keys` ("API-nycklar"; it is shown once), then for
+key at `/admin/advanced/api-keys` ("Avancerat → API-nycklar"; it is shown once), then for
 Claude Code:
 
 ```sh
@@ -117,6 +117,18 @@ bookings or anyone's details; every call is listed on that page under
 and it stops working at once; resetting or changing the password revokes
 all of that account's keys too, and signs out its other sessions. Details, Claude Desktop and the limits:
 [MCP server](backend/README.md#mcp-server-for-ai-agents).
+
+## Sofie's calendar
+
+Every class of every course (not drafts), with how many are booked, as a
+calendar Sofie subscribes to in Google Calendar, on her iPhone or Mac:
+the "Kalender" card at `/admin/settings` has the address, how to add it,
+and "Byt länk" to replace it. No sign-in, but the address is a long
+secret, and the calendar holds counts only, never names. Calendar apps
+fetch it again on their own schedule (Google every few hours), so the
+exact numbers are in admin. Details:
+[web](web/README.md#sofies-calendar-of-every-class),
+[backend](backend/README.md#admin-calendar).
 
 ## Photos
 
@@ -163,7 +175,7 @@ production in `eu-west-1`. Sentry project
 | --- | --- | --- |
 | The browser | Errors, the router's caught errors, traces. Not its `console`: nothing there is worth shipping from every visitor | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`) |
 | The Vercel functions (pages, server functions, `/api/mcp`) | Errors, traces, and every `console` line as Sentry Logs | `web/src/instrument.server.ts`, `wrapFetchWithSentry` in `web/src/server.ts`, the global middleware in `web/src/start.ts` |
-| Convex: failures | Every function that fails, e.g. an email Resend refused for a reason of ours (with Resend's reason). Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing | Convex's Sentry exception integration, per deployment ([backend Deploy](backend/README.md#deploy-vercel)) |
+| Convex: failures | Every function that fails. Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing. A booking email that failed for a reason of ours is an error-level log line (next row), which a Sentry Logs alert watches ([backend Alerts](backend/README.md#alerts)) | Convex's Sentry exception integration, per deployment ([backend Deploy](backend/README.md#deploy-vercel)) |
 | Convex: log lines (production) | Every `console` line (`booking.confirmation_undeliverable`, `email.webhook_event`, …) as Sentry Logs, with `runtime: convex`, `convex.function`, `convex.request_id`, `convex.event` and the deployment as attributes | Convex's webhook log stream → `/api/logs/convex` on the site ([web](web/README.md#convex-logs)), set up by `pnpm setup:log-stream` ([backend Deploy](backend/README.md#deploy-vercel)) |
 | The build | Source maps for each release | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md)) |
 

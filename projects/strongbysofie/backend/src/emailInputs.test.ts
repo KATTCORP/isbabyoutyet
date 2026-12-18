@@ -150,7 +150,11 @@ test("only the women's class is confirmed as being without babies", async () => 
 test("what a participant typed is escaped in HTML", async () => {
   const notification = await renderBookingNotificationEmail(
     notificationEmailInput(
-      { adminUrl: "https://strongbysofie.se/admin", context: context() },
+      {
+        adminUrl: "https://strongbysofie.se/admin",
+        confirmation: "delivered",
+        context: context(),
+      },
       PRODUCTION,
     ),
   );

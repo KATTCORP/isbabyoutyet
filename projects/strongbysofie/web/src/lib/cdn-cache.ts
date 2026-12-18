@@ -4,7 +4,8 @@
  *
  * 1. **Private unless shared.** A response is `private, no-store` unless its
  *    path is one {@link sharedCacheFor} names and it is the successful read
- *    every visitor sharing its cache key gets.
+ *    every visitor sharing its cache key gets. The one exception is the admin
+ *    calendar feed's own `private, max-age=…`, which it keeps.
  * 2. **Shared per locale.** The course pages render in the visitor's
  *    language, so Vercel's CDN keeps one copy per locale: keyed by the
  *    locale cookie (`locale-cache-key.ts`) or, without one, by
@@ -13,7 +14,9 @@
  * 3. **Until it changes.** Course pages are tagged `courses`, which a write
  *    to a public course purges (`backend/convex/cdnPurge.ts`); places left
  *    change with every booking without a purge, so the pages read them live
- *    after the first load. A deploy starts an empty cache.
+ *    after the first load. The calendar files and links, which nothing
+ *    corrects after they load, are served stale for minutes, not a day. A
+ *    deploy starts an empty cache.
  *
  * Static files (`/assets`, `/photos`, …) never reach this: Vercel serves
  * them, with the headers `vite.config.ts` gives them.
@@ -26,6 +29,7 @@ import { hasSessionCookie } from "@/lib/session-cookie";
 import { baseLocale } from "@/paraglide/runtime";
 
 const FIVE_MINUTES_SECONDS = 300;
+const TEN_MINUTES_SECONDS = 600;
 const ONE_DAY_SECONDS = 86_400;
 /** The longest Vercel's CDN keeps anything. */
 const ONE_YEAR_SECONDS = 31_536_000;
@@ -57,16 +61,29 @@ export type SharedCache = {
 };
 
 /**
- * The home page, the booking pages, their calendar files and Google Calendar
- * links, and their old addresses' redirects. Purged when a public course
- * changes; otherwise fresh for five minutes, then served while a new render
- * is made for a day. The places left in the HTML may be that old, which the
- * page's live query corrects right after it loads.
+ * The home page, the booking pages, and their old addresses' redirects.
+ * Purged when a public course changes; otherwise fresh for five minutes,
+ * then served while a new render is made for a day. The places left in the
+ * HTML may be that old, which the page's live query corrects right after it
+ * loads.
  */
 const COURSE_PAGES = {
   maxAgeSeconds: FIVE_MINUTES_SECONDS,
   sameFor: "language",
   staleSeconds: ONE_DAY_SECONDS,
+  tags: [COURSES_CACHE_TAG],
+} as const satisfies SharedCache;
+
+/**
+ * A course's calendar file and Google Calendar links (and their old
+ * addresses' redirects). Purged like the pages, but nothing corrects them
+ * after they load, so a copy a purge missed is served stale for ten minutes
+ * at most, not a day.
+ */
+const COURSE_CALENDAR = {
+  maxAgeSeconds: FIVE_MINUTES_SECONDS,
+  sameFor: "language",
+  staleSeconds: TEN_MINUTES_SECONDS,
   tags: [COURSES_CACHE_TAG],
 } as const satisfies SharedCache;
 
@@ -92,7 +109,7 @@ const LOCALE_KEYED = new RegExp(LOCALE_KEYED_PATHS);
  */
 export function sharedCacheFor(pathname: string): SharedCache | null {
   if (LOCALE_KEYED.test(pathname)) {
-    return COURSE_PAGES;
+    return pathname.startsWith("/calendar/") ? COURSE_CALENDAR : COURSE_PAGES;
   }
   if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
     return UNTIL_DEPLOY;
@@ -112,6 +129,24 @@ export type CdnCacheOptions = {
 /** A route that sets `private` or `no-store` itself (`/booking/<token>`) is never shared. */
 function asksToStayPrivate(response: Response) {
   return /\b(?:private|no-store)\b/.test(response.headers.get("cache-control") ?? "");
+}
+
+/** The paths whose route may set its own `private, max-age=…`. */
+const OWN_PRIVATE_CACHE_PATH = /^\/calendar\/admin\/[^/]+\.ics$/;
+
+/**
+ * The admin calendar feed's own `private, max-age=…` (a calendar app may
+ * keep it for minutes), or `null`. Only for {@link OWN_PRIVATE_CACHE_PATH},
+ * so no other personal page can be kept by a browser by mistake; never
+ * with `no-store`, and never anything the CDN could keep.
+ */
+function ownPrivateCache(response: Response, pathname: string) {
+  const cacheControl = response.headers.get("cache-control") ?? "";
+  return OWN_PRIVATE_CACHE_PATH.test(pathname) &&
+    /^private\b/.test(cacheControl) &&
+    !/\bno-store\b/.test(cacheControl)
+    ? cacheControl
+    : null;
 }
 
 /**
@@ -167,9 +202,10 @@ function varyWithoutCookie(vary: string | null, add: ReadonlyArray<string>) {
  */
 export function finishCaching(response: Response, opts: CdnCacheOptions) {
   const finished = new Response(response.body, response);
-  const cache = sharedCacheFor(new URL(opts.request.url).pathname);
+  const pathname = new URL(opts.request.url).pathname;
+  const cache = sharedCacheFor(pathname);
   if (cache === null || !isShareable(response, { ...opts, cache })) {
-    finished.headers.set("Cache-Control", PRIVATE);
+    finished.headers.set("Cache-Control", ownPrivateCache(response, pathname) ?? PRIVATE);
     finished.headers.delete("Vercel-CDN-Cache-Control");
     finished.headers.delete("Vercel-Cache-Tag");
     return finished;

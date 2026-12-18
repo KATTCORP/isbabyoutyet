@@ -96,12 +96,12 @@ function BookingEmails(props: { emails: ReadonlyArray<BookingEmail>; locale: Loc
           >
             {m.admin_sent_email_line({
               email: sentEmailLabel(email),
-              status: emailStatusLabel(email.status),
+              status: emailStatusLabel(email),
             })}
             <span className="block text-xs font-normal text-muted-foreground">
               {momentLabel(email.statusAt, props.locale)}
             </span>
-            {problem && email.problem !== null ? (
+            {(problem || email.status === "retrying") && email.problem !== null ? (
               <span className="block text-xs font-normal">{email.problem}</span>
             ) : null}
           </li>
@@ -157,7 +157,16 @@ function BookingCard(props: {
         </Fact>
         <Fact label={m.admin_bookings_amount()}>{priceLabel(booking.amountSek, props.locale)}</Fact>
         <Fact label={m.admin_bookings_reference()}>
-          <span className="font-mono">{booking.reference}</span>
+          <span className="font-mono">{booking.reference}</span>{" "}
+          {/* Its machines' steps and diagrams (Avancerat → Aktivitet). */}
+          <Link
+            className={TEXT_LINK}
+            data-booking-history=""
+            search={{ reference: booking.reference }}
+            to="/admin/advanced/activity"
+          >
+            {m.admin_booking_history()}
+          </Link>
         </Fact>
         <Fact label={m.admin_bookings_created_at()}>
           {momentLabel(booking.createdAt, props.locale)}

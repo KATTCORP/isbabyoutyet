@@ -97,6 +97,8 @@ function DraftsAttention(props: { todo: DraftsTodo }) {
 type EmailProblemsTodo = {
   readonly locale: Locale;
   readonly onDismiss: (id: EmailProblem["id"]) => Promise<void>;
+  /** Tries an email that was never sent again (`bookings.retryEmail`). */
+  readonly onRetry: (id: EmailProblem["id"]) => Promise<void>;
   readonly problems: ReadonlyArray<EmailProblem>;
 };
 
@@ -125,7 +127,7 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
                 {m.admin_overview_email_problem_line({
                   email: sentEmailLabel(problem),
                   name: problem.participantName,
-                  status: emailStatusLabel(problem.status),
+                  status: emailStatusLabel(problem),
                 })}
               </span>
               <span className="block text-muted-foreground">
@@ -146,6 +148,19 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
                   {m.admin_overview_email_problem_open()}
                 </Link>
               )}
+              {problem.retryable ? (
+                // Never sent for a reason of ours (our key or domain, a bug, Resend down): once fixed.
+                <Button
+                  className="h-11"
+                  data-email-problem-retry=""
+                  onClick={() => {
+                    void props.todo.onRetry(problem.id);
+                  }}
+                  type="button"
+                >
+                  {m.admin_email_problem_retry()}
+                </Button>
+              ) : null}
               <Button
                 className="h-11"
                 onClick={() => {
@@ -279,6 +294,8 @@ export function OverviewView(props: {
   /** Marks an email problem handled (`bookings.dismissEmailProblem`). */
   onDismissEmailProblem: (id: EmailProblem["id"]) => Promise<void>;
   onPublish: PublishCourses;
+  /** Tries an email that was never sent again (`bookings.retryEmail`). */
+  onRetryEmail: (id: EmailProblem["id"]) => Promise<void>;
   /** The courses the site shows as open. */
   openCourses: ReadonlyArray<PublicCourse>;
 }) {
@@ -298,6 +315,7 @@ export function OverviewView(props: {
           emails={{
             locale: props.locale,
             onDismiss: props.onDismissEmailProblem,
+            onRetry: props.onRetryEmail,
             problems: props.emailProblems,
           }}
           hasSeller={props.hasSeller}

@@ -6,25 +6,70 @@ import {
   storedSellerValidator,
 } from "./bookingValidators";
 import { storedCourseFieldsValidator } from "./courseValidators";
-import { emailDeliveryFieldsValidator } from "./emailDeliveries";
+import {
+  bookingEmailContentFieldsValidator,
+  bookingEmailFieldsValidator,
+  parkedWebhookEventFieldsValidator,
+} from "./bookingEmailValidators";
 import { supportedLocaleValidator } from "./i18n";
 import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
 
 export default defineSchema({
+  // Each email a booking sends (confirmation, admin notifications, receipt)
+  // and where it stands: its `state` is the `bookingEmail` machine's
+  // (`bookingEmailMachine.ts`), moved by each attempt, by its own timers
+  // while it is retried, then by Resend's webhook events
+  // (`emailDeliveries.ts`). Resend's id is in the states that have one, and
+  // indexed there, so an event finds its email. The three timers' deadlines
+  // are indexed for the library's timers' loop. Never the message itself.
+  // Each accepted attempt is also in the Resend component's own tables
+  // (`resendComponent.ts`).
+  bookingEmails: defineTable(bookingEmailFieldsValidator)
+    .index("by_bookingId_and_kind", ["bookingId", "kind"])
+    .index("by_state_resendId", ["state.resendId"])
+    .index("by_state_kind_and_handledAt", ["state.kind", "state.handledAt"])
+    .index("by_state_kind_and_staleAt", ["state.kind", "state.staleAt"])
+    .index("by_state_kind_and_nextAt", ["state.kind", "state.nextAt"])
+    .index("by_state_kind_and_quietAt", ["state.kind", "state.quietAt"]),
+
+  // What a booking email's first attempt wrote, sealed, so its retries send the same
+  // (`bookingEmailContentFieldsValidator`). Pruned after Resend's idempotency window.
+  bookingEmailContents: defineTable(bookingEmailContentFieldsValidator).index("by_emailId", [
+    "emailId",
+  ]),
+
+  // Webhook events about a Resend id no booking email has yet, replayed when one records it
+  // (`parkedWebhookEventFieldsValidator`). Pruned after 48 hours.
+  parkedWebhookEvents: defineTable(parkedWebhookEventFieldsValidator).index("by_resendId", [
+    "resendId",
+  ]),
+
   // One participant's place on a course (`bookings.ts`). Never deleted: a
   // cancelled booking keeps its row. The personnummer is stored sealed.
   bookings: defineTable(bookingFieldsValidator)
     .index("by_reference", ["reference"])
     .index("by_accessTokenHash", ["accessTokenHash"])
-    .index("by_courseId_and_status", ["courseId", "status"])
+    .index("by_courseId_and_state_kind", ["courseId", "state.kind"])
+    .index("by_adminNoticeState_kind_and_notifyBy", [
+      "adminNoticeState.kind",
+      "adminNoticeState.notifyBy",
+    ])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
+
+  // At most one row (`calendarFeed.ts`): the token in the address of Sofie's
+  // calendar of every class, `/calendar/admin/<token>.ics`. Kept as it is
+  // (admins are shown the address); replaced when an admin asks for a new one.
+  calendarFeed: defineTable({
+    createdAt: v.number(),
+    token: v.string(),
+  }).index("by_token", ["token"]),
 
   // Tags to drop from the web app's CDN (`cdnPurge.ts`): one row per tag
   // until the web app has purged it twice at its latest version.
   cdnPurgeTags: defineTable({
     // Purges the web app has confirmed at `version`.
     acks: v.number(),
-    // When it was last asked for; given up on an hour later.
+    // When it was last asked for; given up on 25 hours later.
     requestedAt: v.number(),
     tag: v.string(),
     // Bumped by every request, so a purge sent before a write doesn't count.
@@ -64,17 +109,8 @@ export default defineSchema({
     .index("by_slug", ["slug"])
     .index("by_courseId", ["courseId"]),
 
-  // Each email a booking sent (confirmation, admin notifications, receipt)
-  // and where it stands: what Resend answered, then its webhook events
-  // (`emailDeliveries.ts`). Found by Resend's id when an event arrives. Never
-  // the message itself; `problem` is Resend's bounce or failure text.
-  emailDeliveries: defineTable(emailDeliveryFieldsValidator)
-    .index("by_bookingId_and_kind", ["bookingId", "kind"])
-    .index("by_resendId", ["resendId"])
-    .index("by_status_and_dismissedAt", ["status", "dismissedAt"]),
-
   // Every call an AI agent made to a tool of the admin MCP server
-  // (`mcp.ts`), shown at `/admin/api-keys` as "Senaste API-anrop". Never
+  // (`mcp.ts`), shown at `/admin/advanced/api-keys` as "Senaste API-anrop". Never
   // the token, never a course's contents: which token, which tool, which
   // courses and how it ended. Kept 90 days (`crons.ts`).
   mcpAuditLog: defineTable({
