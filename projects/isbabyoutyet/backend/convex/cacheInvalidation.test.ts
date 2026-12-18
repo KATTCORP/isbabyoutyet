@@ -6,7 +6,7 @@ import { CDN_PURGE_APP } from "../src/cacheTags";
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import schema from "./schema";
-import { makeResource } from "./test.resource";
+import { makeAsyncResource } from "./test.resource";
 import { modules, registerComponents, createBabyArgs, createEncouragementArgs } from "./test.setup";
 
 test("baby and related writes leave a durable targeted purge job", async () => {
@@ -135,7 +135,7 @@ function deployedSite(status: number) {
   vi.stubEnv("SITE_URL", "https://isbabyoutyet.example");
   const purges = vi.fn<typeof fetch>(async () => new Response("answer", { status }));
   vi.stubGlobal("fetch", purges);
-  return makeResource({ purges }, () => {
+  return makeAsyncResource({ purges }, async () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -160,7 +160,7 @@ async function babyWithJob(): Promise<BabyWithJob> {
 }
 
 test("a job asks the web app to purge its tags, signed with the token both derive", async () => {
-  using site = deployedSite(200);
+  await using site = deployedSite(200);
   const { job, t } = await babyWithJob();
 
   await t.action(internal.cacheInvalidation.purge, { jobId: job._id });
@@ -175,7 +175,7 @@ test("a job asks the web app to purge its tags, signed with the token both deriv
 });
 
 test("a purge the web app refuses fails, and the job stays for the watchdog", async () => {
-  using _site = deployedSite(503);
+  await using _site = deployedSite(503);
   const { job, t } = await babyWithJob();
 
   await expect(t.action(internal.cacheInvalidation.purge, { jobId: job._id })).rejects.toThrow(

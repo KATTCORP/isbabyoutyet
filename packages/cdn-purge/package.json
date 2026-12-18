@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/cdnPurge.ts"
+    ".": "./src/cdnPurge.ts",
+    "./trace-meta": "./src/traceMeta.ts"
   },
   "scripts": {
     "lint": "oxlint",
@@ -19,6 +20,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@sentry/tanstackstart-react": "catalog:",
+    "@vercel/functions": "catalog:",
     "@workspace/tsconfig": "workspace:*",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
