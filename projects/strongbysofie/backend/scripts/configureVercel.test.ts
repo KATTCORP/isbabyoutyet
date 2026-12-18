@@ -48,13 +48,23 @@ function fakeConvex(
     inserted: 4,
   },
 ) {
+  // Two batches of old email rows: 500, then 3.
+  let deliveryBatches = 0;
   return fakeConvexCli((call) => {
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set") {
       return Effect.succeed("");
     }
     if (command === "run emailDeliveries:deleteLegacyDeliveries") {
-      return Effect.succeed(JSON.stringify({ deleted: 3 }));
+      deliveryBatches += 1;
+      return Effect.succeed(
+        JSON.stringify(
+          deliveryBatches === 1 ? { deleted: 500, more: true } : { deleted: 3, more: false },
+        ),
+      );
+    }
+    if (command === "run machines:wakeTimerLoop") {
+      return Effect.succeed("null");
     }
     if (command === "run bookings:dropLegacyFields") {
       return Effect.succeed(JSON.stringify({ changed: 2 }));
@@ -103,9 +113,11 @@ describe("configureVercel", () => {
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force"],
           ["run", "emailDeliveries:deleteLegacyDeliveries", "{}"],
+          ["run", "emailDeliveries:deleteLegacyDeliveries", "{}"],
           ["run", "bookings:dropLegacyFields", "{}"],
+          ["run", "machines:wakeTimerLoop", "{}"],
         ]);
-        expect(yield* TestConsole.logLines).toContain("Deleted 3 old emailDeliveries rows");
+        expect(yield* TestConsole.logLines).toContain("Deleted 503 old emailDeliveries rows");
         expect(yield* TestConsole.logLines).toContain(
           "Took the old status and receipt off 2 bookings",
         );
@@ -133,7 +145,9 @@ describe("configureVercel", () => {
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
           ["run", "emailDeliveries:deleteLegacyDeliveries", "{}", "--preview-name", "feat/demo"],
+          ["run", "emailDeliveries:deleteLegacyDeliveries", "{}", "--preview-name", "feat/demo"],
           ["run", "bookings:dropLegacyFields", "{}", "--preview-name", "feat/demo"],
+          ["run", "machines:wakeTimerLoop", "{}", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],

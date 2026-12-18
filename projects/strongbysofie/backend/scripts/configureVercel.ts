@@ -29,14 +29,31 @@ import { convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
-/** `emailDeliveries:deleteLegacyDeliveries`: the old table's rows go. */
+/** `emailDeliveries:deleteLegacyDeliveries`, a batch at a time until none are left. */
 const deleteLegacyDeliveries = Effect.gen(function* () {
-  const deletion = yield* runFunction({
-    args: {},
-    functionName: "emailDeliveries:deleteLegacyDeliveries",
-    returns: Schema.Struct({ deleted: Schema.Number }),
-  });
-  yield* Console.log(`Deleted ${deletion.deleted} old emailDeliveries rows`);
+  let deleted = 0;
+  let more = true;
+  while (more) {
+    const batch = yield* runFunction({
+      args: {},
+      functionName: "emailDeliveries:deleteLegacyDeliveries",
+      returns: Schema.Struct({ deleted: Schema.Number, more: Schema.Boolean }),
+    });
+    deleted += batch.deleted;
+    more = batch.more;
+  }
+  yield* Console.log(`Deleted ${deleted} old emailDeliveries rows`);
+});
+
+/**
+ * `machines:wakeTimerLoop`: the state machines' timers' loop hears of a
+ * deadline only from the library's own steps, so after rows were written
+ * round it (the backfilled lifecycle's deadlines) it is woken once, as the
+ * library's README asks.
+ */
+const wakeTimerLoop = Effect.gen(function* () {
+  yield* runFunction({ args: {}, functionName: "machines:wakeTimerLoop", returns: Schema.Null });
+  yield* Console.log("Woke the state machines' timers");
 });
 
 /** `bookings:dropLegacyFields`: bookings' old `status` and `receipt` go. */
@@ -123,6 +140,7 @@ export const configureVercel = Effect.gen(function* () {
     });
     yield* deleteLegacyDeliveries;
     yield* dropLegacyBookingFields;
+    yield* wakeTimerLoop;
     if (deployment.isPreview) {
       yield* resetDemoData;
       yield* seedPlaceholderCourses;

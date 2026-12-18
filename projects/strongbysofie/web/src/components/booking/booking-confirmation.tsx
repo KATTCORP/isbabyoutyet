@@ -255,6 +255,10 @@ export function BookingConfirmation(props: {
   phase: ConfirmationPhase;
   reference: string;
 }) {
+  if (props.phase === "unknown") {
+    // A booking from before confirmations were followed: its email went long ago, say nothing.
+    return null;
+  }
   if (props.phase === "delivered") {
     return (
       <p className="mt-4 font-semibold" data-confirmation="delivered">

@@ -977,9 +977,11 @@ test("every deploy deletes the rows of the table before bookingEmails", async ()
 
   expect(await t.mutation(internal.emailDeliveries.deleteLegacyDeliveries, {})).toEqual({
     deleted: 1,
+    more: false,
   });
   expect(await t.mutation(internal.emailDeliveries.deleteLegacyDeliveries, {})).toEqual({
     deleted: 0,
+    more: false,
   });
   expect(await t.run(async (ctx) => await ctx.db.query("emailDeliveries").collect())).toEqual([]);
   // The new table's rows stay.

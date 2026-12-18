@@ -380,3 +380,16 @@ test("a link to no booking says so plainly, with how to reach Sofie", async () =
     `mailto:${CONTACT_EMAIL}`,
   );
 });
+
+test("a booking from before confirmations were followed says nothing of its email", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({ confirmation: "unknown", status: "reserved" })}
+      locale="sv"
+      onChangeEmail={noChange}
+    />,
+  );
+  expect(document.querySelector("[data-confirmation]")).toBeNull();
+  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
+});

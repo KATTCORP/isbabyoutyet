@@ -536,8 +536,8 @@ test("an attempt's outcome for an email that is gone changes nothing", async () 
 
 test("a replaced confirmation reads as still on its way: the newer one answers for the booking", () => {
   expect(confirmationPhase(stateOf("replaced"))).toBe("sending");
-  // A booking from before confirmations were rows: the admins' email reads it as delivered.
-  expect(notificationConfirmationStatus(null)).toBe("delivered");
+  // A booking from before confirmations were rows (its notification left scheduled by a deploy): sent.
+  expect(notificationConfirmationStatus(null)).toBe("sent");
 });
 
 test("a webhook silent for 2 minutes: sent, as far as anyone knows, logged as an error; a later event still counts", async () => {

@@ -72,12 +72,13 @@ export async function bookingEmailStatuses(
 /**
  * Where the confirmation is, as the admins' notification says it
  * (`NotificationConfirmation`). `null` (a booking from before confirmations
- * were rows) reads as delivered.
+ * were rows, whose notification a deploy left scheduled) reads as sent:
+ * then, the notification went only once the confirmation was accepted.
  */
 export function notificationConfirmationStatus(
   state: BookingEmailState | null,
 ): NotificationConfirmation {
-  const phase = state === null ? "delivered" : confirmationPhase(state);
+  const phase = state === null ? "sent" : confirmationPhase(state);
   if (phase === "delivered" || phase === "sent" || phase === "undelivered") {
     return phase;
   }
@@ -276,7 +277,8 @@ const LEGACY_DELETE_BATCH = 500;
  * Deploy step (`configure:vercel`, every target): deletes the rows of
  * `emailDeliveries`, the table before `bookingEmails`. Production's are
  * test bookings' only, so they are dropped rather than copied. Safe to run
- * again; answers how many it deleted and whether any are left. A follow-up
+ * again; answers how many it deleted and whether any may be left (`more`:
+ * the deploy step runs it again until there are none). A follow-up
  * removes the table and this step once production has run it.
  */
 export const deleteLegacyDeliveries = rawInternalMutation({
@@ -286,7 +288,51 @@ export const deleteLegacyDeliveries = rawInternalMutation({
     for (const row of rows) {
       await ctx.db.delete("emailDeliveries", row._id);
     }
-    return { deleted: rows.length };
+    // The deploy step calls it again while `more` (`configureVercel.ts`), so the table empties.
+    return { deleted: rows.length, more: rows.length === LEGACY_DELETE_BATCH };
   },
-  returns: v.object({ deleted: v.number() }),
+  returns: v.object({ deleted: v.number(), more: v.boolean() }),
+});
+
+/**
+ * A notification or receipt a job scheduled before the machines asks for
+ * (`bookingEmail.sendAdminNotifications`, `sendReceiptEmail`): queued
+ * through the machine unless the booking already has that email, or isn't
+ * there, or (a receipt) isn't paid. Logged either way, by reference.
+ *
+ * @todo Remove with the old email table (backend README, Schema changes).
+ */
+export const queueLegacy = internalMutation({
+  args: {
+    bookingId: v.id("bookings"),
+    kind: v.union(v.literal("notification"), v.literal("receipt")),
+  },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    const existing = await ctx.db
+      .query("bookingEmails")
+      .withIndex("by_bookingId_and_kind", (q) =>
+        q.eq("bookingId", args.bookingId).eq("kind", args.kind),
+      )
+      .first();
+    const reference = booking?.reference ?? "(gone)";
+    if (!booking || existing || (args.kind === "receipt" && booking.state.kind !== "paid")) {
+      console.warn("booking.legacy_email_skipped", { email: args.kind, reference });
+      return null;
+    }
+    if (args.kind === "receipt") {
+      await queueDelivery(ctx, {
+        bookingId: booking._id,
+        kind: "receipt",
+        to: booking.participant.email,
+      });
+    } else {
+      for (const to of await adminNotificationEmails(ctx)) {
+        await queueDelivery(ctx, { bookingId: booking._id, kind: "notification", to });
+      }
+    }
+    console.log("booking.legacy_email_queued", { email: args.kind, reference });
+    return null;
+  },
+  returns: v.null(),
 });

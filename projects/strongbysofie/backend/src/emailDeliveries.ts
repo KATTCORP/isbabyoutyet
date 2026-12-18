@@ -70,7 +70,9 @@ export type ConfirmationPhase =
   | "retrying"
   | "sending"
   | "sent"
-  | "undelivered";
+  | "undelivered"
+  // A booking from before confirmations were rows: nothing is known of its email.
+  | "unknown";
 
 /** The statuses that mean the email didn't reach its reader: Sofie should get in touch another way. */
 export const EMAIL_PROBLEM_STATUSES = [
