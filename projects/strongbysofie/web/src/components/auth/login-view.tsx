@@ -48,7 +48,7 @@ export function LoginView(props: {
           {m.auth_demo_login_hint({ email: DEMO_ADMIN.email })}
         </p>
       ) : null}
-      <Form form={form} handleSubmit={props.onSignIn}>
+      <Form confirm={null} form={form} handleSubmit={props.onSignIn}>
         <div className="space-y-5">
           <FormField
             control={form.control}

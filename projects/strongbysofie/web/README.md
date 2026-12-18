@@ -379,10 +379,20 @@ Seven sections, in the header of every admin page:
   end time follows the start time; one price per number of days a week the
   class days allow; each status says what it does; a warning once the
   course has bookings; and the course's card as visitors will see it,
-  beside the form. The slug is never typed: `courses.create` gets `slug:
-  null` and an edit never sends one. The backend makes it from the title
-  and start year, holds it once the course is published, and redirects
-  the old one when a published course is renamed.
+  beside the form. Saving a course that is live as saved (`open` or
+  `full`) asks first ("Kursen är publicerad"), since the changes show on
+  the site at once; drafts, closed courses and new ones save straight away.
+  The question comes once the form checks out and before it submits:
+  `Form`'s `confirm` prop `await`s it through
+  [`Ask`](../../../packages/ui-patterns/src/ask/README.md)
+  (`@workspace/ui-patterns/ask`), as `<Form confirm={live ? () => ask() :
+  null} …>`; other forms pass `null`.
+  "Avbryt" or Esc submits nothing, so every edit (and a failed save's
+  error) stays in the form and leaving still asks first. The slug is never
+  typed: `courses.create` gets `slug: null` and an edit never sends one.
+  The backend makes it from the title and start year, holds it once the
+  course is published, and redirects the old one when a published course
+  is renamed.
 - **Emails** ([backend: Delivery status](../backend/README.md#delivery-status)):
   each booking's card lists the emails it sent (confirmation, the admins'
   notifications, receipt) and where each stands ("Bekräftelse:

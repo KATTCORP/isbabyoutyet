@@ -211,6 +211,7 @@ function CreateKeyForm(props: { endpoint: string; onCreate: ApiKeyActions["onCre
     <section className="space-y-4 rounded-lg border border-border p-4 sm:p-6" data-create-key="">
       <h2 className="font-display text-2xl uppercase">{m.admin_api_create_title()}</h2>
       <Form
+        confirm={null}
         form={form}
         handleSubmit={async (input) => {
           await props.onCreate(input).then(

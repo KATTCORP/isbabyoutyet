@@ -309,6 +309,7 @@ export function SettingsView(props: {
         </p>
       ) : null}
       <Form
+        confirm={null}
         form={form}
         handleSubmit={async (seller) => {
           await props.onSave(seller).then(

@@ -126,6 +126,7 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
       </summary>
       <div className="border-t border-border p-4">
         <Form
+          confirm={null}
           form={form}
           handleSubmit={async (values) => {
             await props.actions.onMarkPaid({ bookingId: props.booking.id, ...values }).then(
@@ -212,6 +213,7 @@ export function CancelBookingButton(props: { actions: BookingActions; booking: A
           <AlertDialogDescription>{m.admin_booking_cancel_description()}</AlertDialogDescription>
         </AlertDialogHeader>
         <Form
+          confirm={null}
           form={form}
           handleSubmit={async () => {
             await props.actions.onCancel(props.booking.id).catch((error) => {

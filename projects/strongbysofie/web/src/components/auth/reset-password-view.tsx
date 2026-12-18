@@ -45,7 +45,7 @@ export function ResetPasswordView(props: {
       title={m.auth_reset_title()}
     >
       {props.onResetPassword ? (
-        <Form form={form} handleSubmit={props.onResetPassword}>
+        <Form confirm={null} form={form} handleSubmit={props.onResetPassword}>
           <div className="space-y-5">
             <FormField
               control={form.control}

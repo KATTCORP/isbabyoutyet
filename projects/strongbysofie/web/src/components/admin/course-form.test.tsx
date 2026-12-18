@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { CourseFormView } from "@/components/admin/course-form";
-import { blankCourseFormValues, courseFormValues } from "@/lib/course-form";
+import { blankCourseFormValues, copiedCourseFormValues, courseFormValues } from "@/lib/course-form";
 import type { CourseFormValues, CourseInput } from "@/lib/course-form";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
@@ -55,11 +55,17 @@ if (!SPRING) {
   throw new Error("expected a placeholder course");
 }
 
+/** The spring course as a draft: it saves without the question a live course asks. */
+const SPRING_DRAFT: CourseFormValues = { ...courseFormValues(SPRING), status: "draft" };
+
+/** The spring course as it is published: open, so saving it asks first. */
+const SPRING_LIVE = courseFormValues(SPRING);
+
 test("editing a course saves every field in the shape Convex takes, without an address", async () => {
   const onSave = saving();
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: courseFormValues(SPRING),
+    defaultValues: SPRING_DRAFT,
     onSave,
     testData: false,
   });
@@ -173,7 +179,7 @@ test("with several class days the start must be one of them, and saving says so 
   const onSave = saving();
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: courseFormValues(SPRING),
+    defaultValues: SPRING_DRAFT,
     onSave,
     testData: false,
   });
@@ -324,7 +330,7 @@ test("what the backend refuses shows above the button, and what was typed stays"
   const onSave = vi.fn<Save>().mockRejectedValue(new Error("Adressen används redan."));
   using _view = await renderForm({
     bookingCount: 0,
-    defaultValues: courseFormValues(SPRING),
+    defaultValues: SPRING_DRAFT,
     onSave,
     testData: false,
   });
@@ -364,4 +370,170 @@ test("the test data button fills in a course that can be saved, without saving i
     expect(onSave).toHaveBeenCalledOnce();
   });
   expect(onSave.mock.calls[0]?.[0].sessions.map((session) => session.weekday)).toEqual([2, 4]);
+});
+
+test("saving a live course asks first: cancel keeps the edits, confirm saves once", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 3,
+    defaultValues: courseFormValues(SPRING),
+    onSave,
+    testData: false,
+  });
+
+  fill(m.admin_course_title(), "Mammaträning våren 2027");
+  save();
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain(m.admin_live_save_title());
+  expect(dialog.textContent).toContain(m.admin_live_save_description());
+  expect(dialog.textContent).toContain(m.admin_live_save_booked({ count: 3 }));
+
+  fireEvent.click(within(dialog).getByRole("button", { name: m.admin_live_save_cancel() }));
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  expect(onSave).not.toHaveBeenCalled();
+  expect(valueOf(m.admin_course_title())).toBe("Mammaträning våren 2027");
+
+  save();
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: m.admin_live_save_confirm(),
+    }),
+  );
+  await vi.waitFor(() => {
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+  expect(onSave.mock.calls[0]?.[0].title.sv).toBe("Mammaträning våren 2027");
+});
+
+test("a failed save's error stays after asking again and cancelling", async () => {
+  const onSave = vi.fn<Save>().mockRejectedValue(new Error("Adressen används redan."));
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: SPRING_LIVE,
+    onSave,
+    testData: false,
+  });
+
+  fill(m.admin_course_title(), "Ett nytt namn");
+  save();
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: m.admin_live_save_confirm(),
+    }),
+  );
+  expect((await screen.findByRole("alert")).textContent).toBe("Adressen används redan.");
+
+  save();
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: m.admin_live_save_cancel(),
+    }),
+  );
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  expect(onSave).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert").textContent).toBe("Adressen används redan.");
+});
+
+test("a full course asks too, without a booking line when nobody has booked", async () => {
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: { ...courseFormValues(SPRING), status: "full" },
+    onSave: saving(),
+    testData: false,
+  });
+
+  save();
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).not.toContain(m.admin_live_save_booked({ count: 0 }));
+});
+
+test("drafts, closed courses and new courses save straight away, without the question", async () => {
+  for (const defaultValues of [
+    SPRING_DRAFT,
+    { ...courseFormValues(SPRING), status: "closed" } satisfies CourseFormValues,
+    // A copy of a live course starts as a draft; it only needs its start date.
+    { ...copiedCourseFormValues(SPRING), startDate: SPRING.startDate },
+  ]) {
+    const onSave = saving();
+    using _view = await renderForm({ bookingCount: 0, defaultValues, onSave, testData: false });
+
+    save();
+    await vi.waitFor(() => {
+      expect(onSave).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  }
+});
+
+test("a live course with a problem shows it on its input and never asks", async () => {
+  const onSave = saving();
+  using _view = await renderForm({
+    bookingCount: 0,
+    defaultValues: courseFormValues(SPRING),
+    onSave,
+    testData: false,
+  });
+
+  fill(m.admin_course_title(), "");
+  save();
+
+  expect(await screen.findByText(m.admin_validation_required())).toBeTruthy();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+/** The live course with an edit, waiting on the question its save asks. */
+async function askToSaveLiveEdit() {
+  const onSave = saving();
+  const view = await renderForm({
+    bookingCount: 0,
+    defaultValues: SPRING_LIVE,
+    onSave,
+    testData: false,
+  });
+  fill(m.admin_course_title(), "Mammaträning våren 2027");
+  save();
+  const question = await screen.findByRole("alertdialog");
+  return Object.assign(view, { onSave, question });
+}
+
+function discardPrompt() {
+  return screen
+    .queryAllByRole("alertdialog")
+    .find((dialog) => dialog.textContent?.includes(m.admin_discard_title()));
+}
+
+test("after cancelling the question, leaving the page still asks before dropping the edits", async () => {
+  using view = await askToSaveLiveEdit();
+
+  fireEvent.click(within(view.question).getByRole("button", { name: m.admin_live_save_cancel() }));
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  void view.router.navigate({ to: "/admin/courses" });
+
+  await vi.waitFor(() => {
+    expect(discardPrompt()).toBeTruthy();
+  });
+  expect(view.router.state.location.pathname).toBe("/");
+  expect(view.onSave).not.toHaveBeenCalled();
+});
+
+test("while the question is open nothing is saving yet, and leaving asks before dropping the edits", async () => {
+  using view = await askToSaveLiveEdit();
+
+  const button = screen.getByRole("button", { name: new RegExp(m.admin_save_course()) });
+  expect(button.getAttribute("aria-busy")).not.toBe("true");
+  expect(button.hasAttribute("disabled")).toBe(false);
+  void view.router.navigate({ to: "/admin/courses" });
+
+  await vi.waitFor(() => {
+    expect(discardPrompt()).toBeTruthy();
+  });
+  expect(view.router.state.location.pathname).toBe("/");
+  expect(view.onSave).not.toHaveBeenCalled();
 });

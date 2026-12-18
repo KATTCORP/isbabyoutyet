@@ -92,6 +92,7 @@ export function PublishCourseButton(props: {
           <AlertDialogDescription>{m.admin_publish_description()}</AlertDialogDescription>
         </AlertDialogHeader>
         <Form
+          confirm={null}
           form={form}
           handleSubmit={async () => {
             await props.onPublish([props.course._id]).then(
@@ -151,6 +152,7 @@ export function PublishDraftsButton(props: {
           <AlertDialogDescription>{m.admin_publish_many_description()}</AlertDialogDescription>
         </AlertDialogHeader>
         <Form
+          confirm={null}
           form={form}
           handleSubmit={async (values) => {
             const ids = props.drafts
