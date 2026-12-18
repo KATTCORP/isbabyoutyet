@@ -14,8 +14,9 @@
  * open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
- * Is Baby Out Yet?'s version also runs migrations; add that step here with
- * the first migration.
+ * On every target it then writes the lifecycle `state` on bookings from
+ * before it (`bookings:backfillState`, safe to run again), until the
+ * booking machine makes it required.
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
@@ -24,6 +25,16 @@ import { Console, Effect, Layer, Option, Schema } from "effect";
 import { convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
+
+/** `bookings:backfillState`: `state` on bookings from before it. */
+const backfillBookingState = Effect.gen(function* () {
+  const backfill = yield* runFunction({
+    args: {},
+    functionName: "bookings:backfillState",
+    returns: Schema.Struct({ written: Schema.Number }),
+  });
+  yield* Console.log(`Wrote the lifecycle state on ${backfill.written} bookings`);
+});
 
 /** `demoReset:resetDemoData`: every demo row goes, accounts stay. */
 const resetDemoData = Effect.gen(function* () {
@@ -97,6 +108,7 @@ export const configureVercel = Effect.gen(function* () {
       SITE_URL: deployment.siteUrl,
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
+    yield* backfillBookingState;
     if (deployment.isPreview) {
       yield* resetDemoData;
       yield* seedPlaceholderCourses;

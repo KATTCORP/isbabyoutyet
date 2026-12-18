@@ -151,6 +151,10 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       ),
     sessionIds: [...demo.sessionIds],
     sessionsPerWeek,
+    state:
+      demo.state.kind === "cancelled"
+        ? { at: createdAt, kind: "cancelled" }
+        : { adminNotifiedAt: createdAt, at: createdAt, kind: "confirmed" },
     status: demo.state.kind,
     updatedAt: createdAt,
   } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
@@ -177,6 +181,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     ...booking,
     emails: { confirmationSentAt: createdAt, receiptSentAt: issuedAt },
     receipt,
+    state: { at: issuedAt, kind: "paid", receipt },
     updatedAt: issuedAt,
   });
   await insertDemoDelivery(ctx, { ...confirmation, bookingId });

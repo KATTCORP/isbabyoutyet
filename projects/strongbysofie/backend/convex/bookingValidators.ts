@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Infer } from "convex/values";
 import { courseKindValidator, localizedValidator, weekdayValidator } from "./courseValidators";
 import { supportedLocaleValidator } from "./i18n";
 
@@ -188,6 +189,38 @@ export const receiptValidator = v.object({
   ),
 });
 
+/**
+ * How long after booking the admins hear of it at the latest (the booking
+ * machine's `NOTIFY_ADMINS` timer, `notifyBy`).
+ */
+export const NOTIFY_ADMINS_WITHIN_MS = 15 * 60_000;
+
+/**
+ * Where a booking is in its lifecycle: the union the booking machine will
+ * own, one member per state, each holding only its own data.
+ *
+ * - `reserved`: the place is held, and the admins haven't heard of it yet:
+ *   they do by `notifyBy` at the latest.
+ * - `announced`: still reserved, and the admins have heard of it
+ *   (`adminNotifiedAt`): its confirmation hasn't arrived yet.
+ * - `confirmed`: the confirmation arrived; the admins have heard of it.
+ * - `paid`: marked paid, with the receipt's fixed copy.
+ * - `cancelled`: its places are free again.
+ *
+ * @todo Optional while production's rows from before it are backfilled
+ * (`bookings.backfillState`, run by `configure:vercel`); written alongside
+ * `status` until the booking machine takes over and makes it required.
+ */
+export const bookingStateValidator = v.union(
+  v.object({ kind: v.literal("reserved"), notifyBy: v.number(), since: v.number() }),
+  v.object({ adminNotifiedAt: v.number(), kind: v.literal("announced"), since: v.number() }),
+  v.object({ adminNotifiedAt: v.number(), at: v.number(), kind: v.literal("confirmed") }),
+  v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
+  v.object({ at: v.number(), kind: v.literal("cancelled") }),
+);
+
+export type BookingState = Infer<typeof bookingStateValidator>;
+
 /** A stored booking, without system fields. */
 export const bookingFieldsValidator = v.object({
   /**
@@ -216,6 +249,8 @@ export const bookingFieldsValidator = v.object({
   /** Session ids of the course, in the order chosen. */
   sessionIds: v.array(v.string()),
   sessionsPerWeek: v.number(),
+  /** The lifecycle (`bookingStateValidator`); see its `@todo`. */
+  state: v.optional(bookingStateValidator),
   status: bookingStatusValidator,
   updatedAt: v.number(),
 });
