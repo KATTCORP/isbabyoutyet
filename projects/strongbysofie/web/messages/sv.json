@@ -889,7 +889,7 @@
   "admin_activity_by_booking": "Bokningen",
   "admin_activity_by_adminNotice": "Aviseringen",
   "admin_activity_by_bookingEmail": "Mejlet",
-  "admin_activity_ignored": "Inte tagen: {reasons}",
+  "admin_activity_ignored": "Ingen ändring hos den andra maskinen (väntat, inget fel): {reasons}",
   "admin_activity_problem": "Problem",
   "admin_diagrams_title": "Förloppet för {reference}",
   "admin_diagrams_intro": "Ritat från reglerna koden kör. Där den är nu är markerad, och de steg den tagit är listade under.",

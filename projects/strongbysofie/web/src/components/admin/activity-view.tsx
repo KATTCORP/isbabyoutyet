@@ -158,9 +158,9 @@ function ActivityItem(props: { readonly locale: Locale; readonly row: ActivityRo
       </span>
       <span>
         {row.from} → {row.to}
-        {row.kind === "ignored" ? (
-          <span className="block text-muted-foreground">
-            {m.admin_activity_ignored({ reasons: row.reasons.join(" ") })}
+        {row.ignored.length > 0 ? (
+          <span className="block text-xs text-muted-foreground" data-activity-ignored="">
+            {m.admin_activity_ignored({ reasons: row.ignored.join(" ") })}
           </span>
         ) : null}
       </span>

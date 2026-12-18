@@ -97,10 +97,17 @@ const activityRowValidator = v.object({
   email: v.union(bookingEmailKindValidator, v.null()),
   event: v.string(),
   from: v.string(),
-  /** `step`, or `ignored`: a link the other machine refused, with why in `reasons`. */
+  /**
+   * A step's links the other machine didn't take, in the library's words
+   * without the row's id (`adminNotice refused HANDLED_BY_ADMIN: sent is
+   * final. …`). Every link here is `onRefused: "ignore"`, so they are a
+   * designed no-op, not a problem: kept on the step, not a row of their own.
+   */
+  ignored: v.array(v.string()),
+  /** `step`, or what else the history recorded (`refused`: an event this machine didn't take). */
   kind: v.string(),
   machine: machineValidator,
-  /** Something went wrong: a refused link, a failed try, an email that didn't arrive. */
+  /** Something went wrong: a refused event, a failed try, an email that didn't arrive. */
   problem: v.boolean(),
   reasons: v.array(v.string()),
   reference: v.string(),
@@ -140,31 +147,67 @@ async function emailsOf(ctx: QueryCtx, bookingId: Id<"bookings">) {
   return rows.toSorted((a, b) => a._creationTime - b._creationTime);
 }
 
+/**
+ * A row's facts, newest first, with each `ignored` fact (the library records
+ * one after a step whose `onRefused: "ignore"` links were refused: same event,
+ * from and to) folded into that step's `ignored`, so a step is one row of the
+ * log. One whose step is past {@link MAX_STEPS_PER_ROW} stays as it is.
+ */
+function foldIgnored(facts: ReadonlyArray<HistoryEntry>) {
+  const folded: Array<HistoryEntry & { ignored: Array<string> }> = [];
+  for (const fact of facts.toReversed()) {
+    // `<machine> <id> refused <event>: …`: the row's id says nothing to the admin.
+    const ignored = fact.reasons.map((reason) =>
+      reason.replace(/^(\S+) \S+ refused /, "$1 refused "),
+    );
+    const step =
+      fact.kind === "ignored"
+        ? folded.findLast(
+            (earlier) =>
+              earlier.kind === "step" &&
+              earlier.event === fact.event &&
+              earlier.from === fact.from &&
+              earlier.to === fact.to,
+          )
+        : undefined;
+    if (step) {
+      step.ignored.push(...ignored);
+    } else {
+      folded.push({ ...fact, ignored: fact.kind === "ignored" ? ignored : [] });
+    }
+  }
+  return folded.toReversed();
+}
+
 /** Every step of a booking and its emails, as log rows. */
 async function bookingActivity(ctx: QueryCtx, booking: Doc<"bookings">) {
   const own = await Promise.all(
     (["booking", "adminNotice"] as const).map(async (machine) =>
-      (await stepsOf(ctx, { id: booking._id, machine })).map((fact): ActivityRow => ({
+      foldIgnored(await stepsOf(ctx, { id: booking._id, machine })).map((fact): ActivityRow => ({
         ...fact,
         bookingId: booking._id,
         email: null,
         machine,
-        problem: fact.kind !== "step",
+        problem: fact.kind !== "step" && fact.kind !== "ignored",
         reference: booking.reference,
       })),
     ),
   );
   const emails = await Promise.all(
     (await emailsOf(ctx, booking._id)).map(async (email) =>
-      (await stepsOf(ctx, { id: email._id, machine: "bookingEmail" })).map((fact): ActivityRow => ({
-        ...fact,
-        bookingId: booking._id,
-        email: email.kind,
-        machine: "bookingEmail",
-        problem:
-          fact.kind !== "step" || PROBLEM_EVENTS.has(fact.event) || PROBLEM_STATES.has(fact.to),
-        reference: booking.reference,
-      })),
+      foldIgnored(await stepsOf(ctx, { id: email._id, machine: "bookingEmail" })).map(
+        (fact): ActivityRow => ({
+          ...fact,
+          bookingId: booking._id,
+          email: email.kind,
+          machine: "bookingEmail",
+          problem:
+            (fact.kind !== "step" && fact.kind !== "ignored") ||
+            PROBLEM_EVENTS.has(fact.event) ||
+            PROBLEM_STATES.has(fact.to),
+          reference: booking.reference,
+        }),
+      ),
     ),
   );
   return [...own.flat(), ...emails.flat()];
