@@ -19,8 +19,6 @@ function isoWeekday(date: Date) {
  * The first `YYYY-MM-DD` on or after `startDate` that falls on `weekday`:
  * the first meeting of that session day. Calendar dates only, so no time
  * zone or DST can shift it.
- *
- * @internal Exported for tests.
  */
 export function firstSessionDate(startDate: string, weekday: Weekday) {
   const date = new Date(`${startDate}T00:00:00Z`);
@@ -28,11 +26,7 @@ export function firstSessionDate(startDate: string, weekday: Weekday) {
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * `2027-01-19` + `10:00` → `20270119T100000`, a floating local time for TZID / `ctz`.
- *
- * @internal Exported for tests.
- */
+/** `2027-01-19` + `10:00` → `20270119T100000`, a floating local time for TZID / `ctz`. */
 export function localDateTime(date: string, time: string) {
   return `${date.replaceAll("-", "")}T${time.replace(":", "")}00`;
 }

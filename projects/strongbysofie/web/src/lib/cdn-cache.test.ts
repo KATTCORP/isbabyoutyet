@@ -81,6 +81,7 @@ describe("sharedCacheFor", () => {
       "/book",
       "/book/a/b",
       "/calendar/x",
+      "/calendar/admin/abc123.ics",
     ]) {
       expect(sharedCacheFor(path)).toBeNull();
     }
@@ -268,6 +269,22 @@ describe("finishCaching", () => {
       );
       expect(cacheHeaders(response)).toEqual(privateHeaders);
     }
+  });
+
+  it("keeps a route's own private max-age (the admin calendar), but never on the CDN", () => {
+    const feed = finishCaching(
+      new Response("BEGIN:VCALENDAR", {
+        headers: { "cache-control": "private, max-age=300", vary: "Cookie" },
+      }),
+      { ...anonymousSv, request: request("/calendar/admin/abc123.ics", { headers: sv }) },
+    );
+    expect(cacheHeaders(feed)).toEqual({ ...privateHeaders, cacheControl: "private, max-age=300" });
+
+    const noStore = finishCaching(
+      html({ headers: { "cache-control": "private, max-age=60, no-store", vary: "Cookie" } }),
+      { ...anonymousSv, request: request("/admin", { headers: sv }) },
+    );
+    expect(cacheHeaders(noStore)).toEqual(privateHeaders);
   });
 
   it("shares robots.txt and the sitemap with everyone until the next deploy", () => {

@@ -118,6 +118,18 @@ and it stops working at once; resetting or changing the password revokes
 all of that account's keys too, and signs out its other sessions. Details, Claude Desktop and the limits:
 [MCP server](backend/README.md#mcp-server-for-ai-agents).
 
+## Sofie's calendar
+
+Every class of every course (not drafts), with how many are booked, as a
+calendar Sofie subscribes to in Google Calendar, on her iPhone or Mac:
+the "Kalender" card at `/admin/settings` has the address, how to add it,
+and "Byt länk" to replace it. No sign-in, but the address is a long
+secret, and the calendar holds counts only, never names. Calendar apps
+fetch it again on their own schedule (Google every few hours), so the
+exact numbers are in admin. Details:
+[web](web/README.md#sofies-calendar-of-every-class),
+[backend](backend/README.md#admin-calendar).
+
 ## Photos
 
 Sofie's own photos and clips, from her classes at Malmö Muay Thai. Both

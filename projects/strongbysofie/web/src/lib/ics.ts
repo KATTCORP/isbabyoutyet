@@ -18,11 +18,7 @@ const MAX_LINE_OCTETS = 75;
 
 const encoder = new TextEncoder();
 
-/**
- * RFC 5545 §3.3.11 TEXT: backslash, semicolon, comma and newlines are escaped.
- *
- * @internal Exported for tests.
- */
+/** RFC 5545 §3.3.11 TEXT: backslash, semicolon, comma and newlines are escaped. */
 export function escapeText(text: string) {
   return text
     .replaceAll("\\", String.raw`\\`)
@@ -56,7 +52,7 @@ export function foldLine(line: string) {
 }
 
 /** `2026-12-15T09:30:12.345Z` → `20261215T093012Z`. */
-function utcDateTime(date: Date) {
+export function utcDateTime(date: Date) {
   return `${date.toISOString().slice(0, 19).replaceAll(/[-:]/g, "")}Z`;
 }
 
@@ -128,16 +124,36 @@ export function courseIcs(opts: CourseIcsOptions) {
       "END:VEVENT",
     ];
   });
+  return icsCalendar({
+    events,
+    headers: [],
+    name: localized(course.title, opts.locale),
+  });
+}
+
+/** A calendar's content lines, before folding. */
+export type IcsCalendar = {
+  /** Every VEVENT's lines, `BEGIN:VEVENT` to `END:VEVENT`. */
+  readonly events: ReadonlyArray<string>;
+  /** More calendar properties, e.g. how often to refresh a subscription. */
+  readonly headers: ReadonlyArray<string>;
+  /** What a calendar app names it (`X-WR-CALNAME`). */
+  readonly name: string;
+};
+
+/** A whole `.ics` file in Malmö time: CRLF line endings, folded, ending in CRLF. */
+export function icsCalendar(calendar: IcsCalendar) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Strong by Sofie//Courses//SV",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${escapeText(localized(course.title, opts.locale))}`,
+    `X-WR-CALNAME:${escapeText(calendar.name)}`,
     `X-WR-TIMEZONE:${COURSE_TIME_ZONE}`,
+    ...calendar.headers,
     ...STOCKHOLM_TIMEZONE,
-    ...events,
+    ...calendar.events,
     "END:VCALENDAR",
   ];
   return lines.map((line) => foldLine(line)).join(CRLF) + CRLF;

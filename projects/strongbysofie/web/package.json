@@ -57,6 +57,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "ical.js": "catalog:",
     "jsdom": "catalog:",
     "nitro": "latest",
     "npm-run-all": "catalog:",

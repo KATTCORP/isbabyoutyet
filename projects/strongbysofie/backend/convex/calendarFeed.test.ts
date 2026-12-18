@@ -1,0 +1,109 @@
+import { convexTest } from "convex-test";
+import { expect, test } from "vitest";
+import { DEMO_COURSES } from "../src/demoData";
+import { api, internal } from "./_generated/api";
+import { insertCourse } from "./courses";
+import schema from "./schema";
+import { modules, registerComponents, signedInUser } from "./test.setup";
+
+function setup() {
+  const t = convexTest(schema, modules);
+  registerComponents(t);
+  return t;
+}
+
+/** The demo courses and bookings, and one draft that must never show. */
+async function seeded(t: ReturnType<typeof setup>) {
+  await t.mutation(internal.seed.seedPlaceholderCourses, {});
+  await t.mutation(internal.seed.seedDemoBookings, {});
+  const first = DEMO_COURSES[0];
+  if (!first) {
+    throw new Error("no demo course");
+  }
+  await t.run(async (ctx) => {
+    await insertCourse(ctx, {
+      ...first,
+      prices: [...first.prices],
+      sessions: [...first.sessions],
+      slug: "utkast",
+      status: "draft",
+      title: { en: "Draft", sv: "Utkast" },
+    });
+  });
+}
+
+test("only admins read and rotate the token; the first rotate makes it", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const visitor = await signedInUser(t, { email: "someone@example.com", isAdmin: false });
+
+  expect(await t.query(api.calendarFeed.getToken, {})).toBeNull();
+  expect(await visitor.query(api.calendarFeed.getToken, {})).toBeNull();
+  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({ token: null });
+  await expect(t.mutation(api.calendarFeed.rotate, {})).rejects.toThrow("Not authenticated");
+  await expect(visitor.mutation(api.calendarFeed.rotate, {})).rejects.toThrow("Not authorized");
+
+  const token = await admin.mutation(api.calendarFeed.rotate, {});
+  expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({ token });
+});
+
+test("the feed answers every non-draft course with counts, and nothing for a wrong or old token", async () => {
+  const t = setup();
+  await seeded(t);
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const token = await admin.mutation(api.calendarFeed.rotate, {});
+
+  const courses = await t.query(api.calendarFeed.courses, { token });
+  expect(courses?.map((course) => course.status).toSorted()).toEqual([
+    "full",
+    "open",
+    "open",
+    "open",
+  ]);
+  expect(courses?.some((course) => course.title.sv === "Utkast")).toBe(false);
+  // The autumn mammaträning is full on both days in the demo data.
+  const full = courses?.find((course) => course.status === "full");
+  expect(full?.sessions.map((session) => session.booked)).toEqual(
+    full?.sessions.map(() => full.spotsPerSession),
+  );
+  // Counts only: nobody's name, email or personnummer.
+  expect(JSON.stringify(courses)).not.toContain("@example.com");
+  expect(new Set(courses?.flatMap((course) => Object.keys(course)))).toEqual(
+    new Set([
+      "id",
+      "sessions",
+      "spotsPerSession",
+      "startDate",
+      "status",
+      "title",
+      "venue",
+      "weeks",
+    ]),
+  );
+  expect(
+    new Set(
+      courses?.flatMap((course) => course.sessions.flatMap((session) => Object.keys(session))),
+    ),
+  ).toEqual(new Set(["booked", "endTime", "id", "note", "startTime", "weekday"]));
+
+  expect(await t.query(api.calendarFeed.courses, { token: "x".repeat(43) })).toBeNull();
+  expect(await t.query(api.calendarFeed.courses, { token: "short" })).toBeNull();
+
+  const next = await admin.mutation(api.calendarFeed.rotate, {});
+  expect(next).not.toBe(token);
+  expect(await t.query(api.calendarFeed.courses, { token })).toBeNull();
+  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(4);
+  const rows = await t.run(async (ctx) => await ctx.db.query("calendarFeed").collect());
+  expect(rows).toHaveLength(1);
+});
+
+test("the demo admin seed makes a token once and keeps it", async () => {
+  const t = setup();
+  await t.mutation(internal.seed.seedDemoAdmin, {});
+  const first = await t.run(async (ctx) => await ctx.db.query("calendarFeed").collect());
+  await t.mutation(internal.seed.seedDemoAdmin, {});
+  const again = await t.run(async (ctx) => await ctx.db.query("calendarFeed").collect());
+  expect(first).toHaveLength(1);
+  expect(again.map((row) => row.token)).toEqual(first.map((row) => row.token));
+});

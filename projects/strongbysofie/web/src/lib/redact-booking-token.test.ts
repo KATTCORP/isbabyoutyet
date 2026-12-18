@@ -49,6 +49,17 @@ test("an API key is cut out of an event, alongside a booking's token", () => {
   });
 });
 
+test("the admin calendar's token is cut out of its address", () => {
+  const sent = redactSecrets(
+    `GET https://strongbysofie.se/calendar/admin/q7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv.ics?lang=en`,
+  );
+
+  expect(sent).toBe("GET https://strongbysofie.se/calendar/admin/[token].ics?lang=en");
+  expect(redactSecrets("/calendar/mammatraning-var-2027.ics")).toBe(
+    "/calendar/mammatraning-var-2027.ics",
+  );
+});
+
 test("personal data is cut out too: email addresses, personnummer, reset links", () => {
   const sent = redactSecrets(
     JSON.stringify({

@@ -34,6 +34,7 @@ import { Route as AdminEmailsEmailRouteImport } from './routes/admin/emails/$ema
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCachePurgeRouteImport } from './routes/api/cache/purge'
 import { Route as ApiLogsConvexRouteImport } from './routes/api/logs/convex'
+import { Route as CalendarAdminChar123tokenChar125DoticsRouteImport } from './routes/calendar/admin/{$token}[.]ics'
 import { Route as AdminCoursesCourseIdBookingsRouteImport } from './routes/admin/courses/$courseId_.bookings'
 import { Route as CalendarSlugGoogleSessionIdRouteImport } from './routes/calendar/$slug.google.$sessionId'
 
@@ -163,6 +164,12 @@ const ApiLogsConvexRoute = ApiLogsConvexRouteImport.update({
   path: '/api/logs/convex',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CalendarAdminChar123tokenChar125DoticsRoute =
+  CalendarAdminChar123tokenChar125DoticsRouteImport.update({
+    id: '/calendar/admin/{$token}.ics',
+    path: '/calendar/admin/{$token}.ics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminCoursesCourseIdBookingsRoute =
   AdminCoursesCourseIdBookingsRouteImport.update({
     id: '/courses/$courseId_/bookings',
@@ -200,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
   '/api/logs/convex': typeof ApiLogsConvexRoute
+  '/calendar/admin/{$token}.ics': typeof CalendarAdminChar123tokenChar125DoticsRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -228,6 +236,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
   '/api/logs/convex': typeof ApiLogsConvexRoute
+  '/calendar/admin/{$token}.ics': typeof CalendarAdminChar123tokenChar125DoticsRoute
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -258,6 +267,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cache/purge': typeof ApiCachePurgeRoute
   '/api/logs/convex': typeof ApiLogsConvexRoute
+  '/calendar/admin/{$token}.ics': typeof CalendarAdminChar123tokenChar125DoticsRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cache/purge'
     | '/api/logs/convex'
+    | '/calendar/admin/{$token}.ics'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
@@ -317,6 +328,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cache/purge'
     | '/api/logs/convex'
+    | '/calendar/admin/{$token}.ics'
     | '/admin/courses'
     | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
@@ -346,6 +358,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cache/purge'
     | '/api/logs/convex'
+    | '/calendar/admin/{$token}.ics'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
@@ -368,6 +381,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCachePurgeRoute: typeof ApiCachePurgeRoute
   ApiLogsConvexRoute: typeof ApiLogsConvexRoute
+  CalendarAdminChar123tokenChar125DoticsRoute: typeof CalendarAdminChar123tokenChar125DoticsRoute
   CalendarSlugGoogleSessionIdRoute: typeof CalendarSlugGoogleSessionIdRoute
 }
 
@@ -548,6 +562,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLogsConvexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calendar/admin/{$token}.ics': {
+      id: '/calendar/admin/{$token}.ics'
+      path: '/calendar/admin/{$token}.ics'
+      fullPath: '/calendar/admin/{$token}.ics'
+      preLoaderRoute: typeof CalendarAdminChar123tokenChar125DoticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/courses/$courseId_/bookings': {
       id: '/admin/courses/$courseId_/bookings'
       path: '/courses/$courseId/bookings'
@@ -613,6 +634,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCachePurgeRoute: ApiCachePurgeRoute,
   ApiLogsConvexRoute: ApiLogsConvexRoute,
+  CalendarAdminChar123tokenChar125DoticsRoute:
+    CalendarAdminChar123tokenChar125DoticsRoute,
   CalendarSlugGoogleSessionIdRoute: CalendarSlugGoogleSessionIdRoute,
 }
 export const routeTree = rootRouteImport

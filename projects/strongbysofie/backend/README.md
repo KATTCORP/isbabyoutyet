@@ -23,6 +23,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts), [`src/webhookSignature.ts`](src/webhookSignature.ts) | Where each booking email stands ([Delivery status](#delivery-status)): what Resend answered, then its signed webhook events                                                                                       |
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                           | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs (by course id) for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                       | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
+| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                       | The [admin calendar](#admin-calendar)'s token and the counts it shows                                                                                                                                             |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                           | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                             | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
 | [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                       | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
@@ -928,6 +929,33 @@ bankgiro, no Swish and 10 days.
 | `SWISH_INVALID`               | Neither a Swish number (`123` + 7 digits) nor a Swedish mobile       |
 | `PAYMENT_TERMS_INVALID`       | Not a whole number of days from 1 to 60                              |
 
+## Admin calendar
+
+Sofie subscribes to a calendar of every class at
+`<site>/calendar/admin/<token>.ics`, which the web app serves
+([web](../web/README.md#sofies-calendar-of-every-class)). A calendar app
+can't sign in, so the token is the key: 32 random bytes as base64url (43
+characters), in the one row of the `calendarFeed` table (`token`,
+`createdAt`), kept as it is because admins are shown the address.
+
+- `calendarFeed.getToken({})` → `{ token: string | null } | null`:
+  admins only (`null` for anyone else), `token: null` until one is made.
+- `calendarFeed.rotate({})` → the new token (admins; `Not authenticated` /
+  `Not authorized` otherwise): the first, or one replacing the old, whose
+  address stops working at once.
+- `calendarFeed.courses({ token })` → `Array<{ id, title, status, startDate,
+  weeks, venue, spotsPerSession, sessions: Array<{ id, weekday, startTime,
+  endTime, note, booked }> }> | null` (no sign-in: the token is the key):
+  every live course that isn't a draft, earliest start first, each session
+  day with how many `booked` and `paid` bookings hold a place on it
+  (`spotHoldingBookings`). **Counts only**: nothing about who. `null` for
+  any other token; one without a token's shape is never looked up.
+
+The demo admin seed (`seed:seedDemoAdmin`) makes a token when there is
+none, so local backends and previews have an address to try; a preview
+reset keeps it (like API keys), so a subscription to a preview survives a
+push.
+
 ## Personal data
 
 A participant's **personnummer** and the seller's **organisation number**
@@ -1002,7 +1030,7 @@ Skatteverket's published test numbers, the emails at example.com.
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                      | It does nothing once any course exists, deleted ones included                                         |
 | `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin)                                                                                                                                                                                                                                                                                                          | It keeps an existing account                                                                          |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and the [admin calendar](#admin-calendar)'s token when there is none                                                                                                                                                                                                                                    | It keeps an existing account                                                                          |
 
 Seeded bookings send no email, but each has its emails recorded as
 delivered (a paid one's receipt too), except Petra's confirmation, which

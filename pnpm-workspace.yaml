@@ -81,6 +81,7 @@ catalog:
   embla-carousel-react: ^8.6.0
   eslint-plugin-no-only-tests: ^3.4.0
   eslint-plugin-perfectionist: ^5.14.0
+  ical.js: ^2.2.1
   input-otp: ^1.5.0
   # Held at 30: jsdom 31 stops animation frames after fake timers, so isbabyoutyet dialog tests time out.
   jsdom: ^30.1.3

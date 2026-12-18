@@ -5,14 +5,18 @@ import { convexQuery } from "@workspace/convex-query";
 import { useMutation } from "convex/react";
 import { use } from "react";
 
+import { CalendarFeedCard } from "@/components/admin/calendar-feed-card";
 import { SettingsView } from "@/components/admin/settings-view";
+import { adminCalendarLinks } from "@/lib/admin-calendar";
 import { hasDemoLogin } from "@/lib/has-demo-login";
+import { siteOrigin } from "@/lib/site-url";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/settings")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
+      calendar: swr(convexQuery(api.calendarFeed.getToken), {}),
       seller: swr(convexQuery(api.settings.getSeller), {}),
     });
     return handles;
@@ -24,23 +28,32 @@ export const Route = createFileRoute("/admin/settings")({
 function SettingsPage() {
   // Re-render on an in-place language switch.
   useLocale();
-  const [sellerThenable] = useQuery(
-    convexQuery(api.settings.getSeller),
-    Route.useLoaderData().seller,
-  );
+  const handles = Route.useLoaderData();
+  const [sellerThenable] = useQuery(convexQuery(api.settings.getSeller), handles.seller);
+  const [calendarThenable] = useQuery(convexQuery(api.calendarFeed.getToken), handles.calendar);
   // `null` only for non-admins, whom the layout never shows this page.
   const seller = use(sellerThenable)?.seller ?? null;
   const saveSeller = useMutation(api.settings.saveSeller);
+  const token = use(calendarThenable)?.token ?? null;
+  const rotateCalendar = useMutation(api.calendarFeed.rotate);
 
   return (
-    <SettingsView
-      // A fresh form once the details exist, so it starts from what is saved.
-      key={seller === null ? "new" : "saved"}
-      onSave={async (next) => {
-        await saveSeller({ seller: next });
-      }}
-      seller={seller}
-      testData={hasDemoLogin}
-    />
+    <div className="space-y-12">
+      <SettingsView
+        // A fresh form once the details exist, so it starts from what is saved.
+        key={seller === null ? "new" : "saved"}
+        onSave={async (next) => {
+          await saveSeller({ seller: next });
+        }}
+        seller={seller}
+        testData={hasDemoLogin}
+      />
+      <CalendarFeedCard
+        links={token === null ? null : adminCalendarLinks({ siteUrl: siteOrigin(), token })}
+        onRotate={async () => {
+          await rotateCalendar({});
+        }}
+      />
+    </div>
   );
 }
