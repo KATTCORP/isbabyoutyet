@@ -105,10 +105,15 @@ export class EmailUnreachableError extends Error {
   }
 }
 
-/** No `RESEND_API_KEY` on production: ours to fix, then it goes. */
+/**
+ * No `RESEND_API_KEY` on a backend that sends through Resend: ours to fix,
+ * then it goes. A local backend lands here when it lacks `EMAIL_SENDER=fake`.
+ */
 export class EmailNotConfiguredError extends Error {
   constructor() {
-    super("Resend is not configured (set RESEND_API_KEY on Vercel Production).");
+    super(
+      "Resend is not configured: set RESEND_API_KEY on Vercel Production. A local backend needs EMAIL_SENDER=fake instead, which `pnpm dev` sets.",
+    );
     this.name = "EmailNotConfiguredError";
   }
 }

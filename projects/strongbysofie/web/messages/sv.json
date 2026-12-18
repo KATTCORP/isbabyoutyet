@@ -696,6 +696,7 @@
   "test_address_delayed": "⏳ Försenad",
   "test_address_bounced": "↩️ Studsar",
   "test_address_complained": "⚠️ Spam",
+  "test_address_suppressed": "🚫 Spärrad",
   "test_address_flaky": "🔁 Lyckas andra gången",
   "test_address_rejected": "⛔ Avvisas",
   "test_address_silent": "🤐 Tyst",

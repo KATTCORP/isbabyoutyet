@@ -312,7 +312,7 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   gate), a dashed row of chips under the email field (and the booking
   page's "fix the address" field):
   [`TestAddressPicker`](src/components/test-address-picker.tsx). ✅
-  Levereras · ⏳ Försenad · ↩️ Studsar · ⚠️ Spam · 🔁 Lyckas andra gången
+  Levereras · ⏳ Försenad · ↩️ Studsar · ⚠️ Spam · 🚫 Spärrad · 🔁 Lyckas andra gången
   · ⛔ Avvisas · 🤐 Tyst: each fills in that case's test address with a
   unique label (`bounced+k3f9@resend.dev`), which the backend's
   [fake sender](../backend/README.md#the-fake-sender) plays out, so a

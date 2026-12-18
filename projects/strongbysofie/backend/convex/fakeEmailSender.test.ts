@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { TEST_ADDRESSES, testAddress } from "../src/testAddresses";
 import type { TestAddressName } from "../src/testAddresses";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import { bookedOf, keepAppIdsApart, modules, registerComponents, signedInUser } from "./test.setup";
@@ -131,6 +131,11 @@ const TIMELINES = {
     [2, "sent"],
     [4, "delivered"],
   ],
+  // Resend sends nothing to an address on its suppression list: straight to `suppressed`.
+  suppressed: [
+    [0.5, "accepted"],
+    [2, "suppressed"],
+  ],
   // Its first try times out (`transient`); the retry, 30 seconds on, goes.
   flaky: [
     [0.5, "retrying"],
@@ -217,4 +222,33 @@ test("a label works on any address: a +delay one is delayed, then delivered", as
     [4, "delivery_delayed"],
     [21, "delivered"],
   ]);
+});
+
+test("a fake event that comes before its attempt is recorded is parked, then replayed", async () => {
+  await using env = await setup();
+  const t = env.t;
+  await bookAs(t, "anna@example.com");
+  // The booking's first attempt is scheduled but hasn't run: the confirmation is still `sending`.
+  const sending = await confirmation(t);
+  expect(sending.state.kind).toBe("sending");
+
+  await t.action(internal.resendWebhook.receiveFakeEvent, {
+    problem: null,
+    resendId: "fake_early",
+    status: "delivered",
+  });
+  const parked = async () =>
+    await t.run(async (ctx) => await ctx.db.query("parkedWebhookEvents").collect());
+  expect(await parked()).toMatchObject([{ resendId: "fake_early", status: "delivered" }]);
+  expect((await confirmation(t)).state.kind).toBe("sending");
+
+  await t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: sending._id,
+    outcome: { resendId: "fake_early", result: "accepted" },
+  });
+  expect((await confirmation(t)).state).toMatchObject({
+    kind: "delivered",
+    resendId: "fake_early",
+  });
+  expect(await parked()).toEqual([]);
 });

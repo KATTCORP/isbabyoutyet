@@ -14,7 +14,8 @@
  * The facts are formatted by `src/emailInputs.ts` and laid out by
  * `@strongbysofie/email`. No email carries a personnummer or the
  * participant's address. Delivered through `deliverEmail` like the
- * password-reset email (Resend on production, the fake sender elsewhere), each
+ * password-reset email (the fake sender on previews and backends marked
+ * `EMAIL_SENDER=fake`, Resend elsewhere), each
  * attempt recorded in the Resend component (`resendComponent.ts`) and sent
  * with the idempotency key `<bookingId>:<kind>:<emailId>`, so a retry never
  * sends twice; what the first attempt wrote is kept (sealed), so every retry

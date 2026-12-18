@@ -7,6 +7,8 @@ test.each([
   ["bounced@resend.dev", "bounced"],
   ["Bounced+k3f9@Resend.dev", "bounced"],
   ["complained+x1y2@resend.dev", "complained"],
+  ["suppressed@resend.dev", "suppressed"],
+  ["suppressed+k3f9@resend.dev", "suppressed"],
   ["delivered+delay+k3f9@resend.dev", "delayed"],
   ["anna+delay@example.com", "delayed"],
   ["anna+flaky@example.com", "flaky"],
@@ -17,6 +19,9 @@ test.each([
   // A base counts only on Resend's test domain, and only before the first `+`.
   ["bounced@example.com", "delivered"],
   ["anna+bounced@resend.dev", "delivered"],
+  // With several labels the list's order decides, not where they stand.
+  ["anna+reject+delay@example.com", "delayed"],
+  ["anna+delay+reject@example.com", "delayed"],
   // A label is a whole label, not part of one.
   ["anna+delayed@example.com", "delivered"],
   ["not an address", "delivered"],
@@ -35,6 +40,7 @@ test("every case's address, with a unique label, is recognised as that case", ()
     "delivered+delay+k3f9@resend.dev",
     "bounced+k3f9@resend.dev",
     "complained+k3f9@resend.dev",
+    "suppressed+k3f9@resend.dev",
     "delivered+flaky+k3f9@resend.dev",
     "delivered+reject+k3f9@resend.dev",
     "delivered+silent+k3f9@resend.dev",

@@ -13,6 +13,7 @@ const CHIPS = {
   flaky: m.test_address_flaky,
   rejected: m.test_address_rejected,
   silent: m.test_address_silent,
+  suppressed: m.test_address_suppressed,
 } as const satisfies Record<TestAddressName, () => string>;
 
 /**

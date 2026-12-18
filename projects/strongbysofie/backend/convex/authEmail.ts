@@ -75,8 +75,9 @@ export type EmailDelivery = {
 
 /**
  * Renders a message through `@strongbysofie/email` and hands it to the
- * resolved {@link EmailSender}: through Resend on production, the fake
- * sender everywhere else.
+ * resolved {@link EmailSender} (`resolveEmailSender`): the fake sender on
+ * previews (`VERCEL_ENV=preview`) and backends marked `EMAIL_SENDER=fake`
+ * (local dev), Resend everywhere else.
  */
 export async function deliverEmail(delivery: EmailDelivery): Promise<SentEmail> {
   const deps = delivery.deps;
@@ -136,9 +137,10 @@ export async function sendPasswordResetEmail(opts: {
 }
 
 /**
- * Env-resolved delivery: Resend on production, the fake sender elsewhere,
- * which schedules its webhook events with `scheduler` (`null`: none, for
- * an email nothing follows).
+ * Env-resolved delivery (`resolveEmailSender`): the fake sender on previews
+ * (`VERCEL_ENV=preview`) and backends marked `EMAIL_SENDER=fake` (local
+ * dev), which schedules its webhook events with `scheduler` (`null`: none,
+ * for an email nothing follows); Resend everywhere else.
  */
 export function defaultEmailDeliveryDeps(
   scheduler: Pick<Scheduler, "runAfter"> | null,

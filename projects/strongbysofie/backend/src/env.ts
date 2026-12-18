@@ -20,8 +20,9 @@ export const convexEnvSchema = z.object({
     .string()
     .refine((value) => personalDataKeyProblem(value) === null, "must be 32 bytes as base64"),
   /**
-   * Resend's sending key: production only. Every other deployment sends
-   * through the fake sender (`convex/fakeEmailSender.ts`) and never has it.
+   * Resend's sending key: production only. Previews (`VERCEL_ENV=preview`)
+   * and backends marked `EMAIL_SENDER=fake` (local dev) send through the
+   * fake sender (`convex/fakeEmailSender.ts`) and never have it.
    */
   RESEND_API_KEY: z.string().min(1).optional(),
   /**

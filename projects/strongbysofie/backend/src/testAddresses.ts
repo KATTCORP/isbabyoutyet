@@ -1,15 +1,18 @@
 /**
  * The test addresses: what the fake email sender (`convex/fakeEmailSender.ts`)
- * does with a message, by who it is for. Every deployment but production
- * sends through it, and the web app's test-address picker offers one chip
- * per case, so both read this one list.
+ * does with a message, by who it is for. Previews (`VERCEL_ENV=preview`)
+ * and backends marked `EMAIL_SENDER=fake` (local dev) send through it, and
+ * the web app's test-address picker offers one chip per case, so both read
+ * this one list.
  *
  * An address is `<base>[+<label>…]@<domain>`. A case with a `label` is
  * recognised by that label anywhere after the first `+`, on any domain
  * (`anna+delay@example.com`, `delivered+delay+k3f9@resend.dev`); one
  * without is recognised by its base on `resend.dev` (`bounced@resend.dev`,
  * `bounced+k3f9@resend.dev`), like Resend's own test addresses. A label wins
- * over a base. Anything else is `delivered`. The picker adds a unique
+ * over a base. With several case labels, this list's order decides, not
+ * where they stand in the address: `anna+reject+delay@…` is `delayed`, as
+ * `delay` comes first here. Anything else is `delivered`. The picker adds a unique
  * label of four characters, which never spells a case's label (all longer),
  * so repeated bookings don't trip the per-address limit.
  */
@@ -23,6 +26,7 @@ export const TEST_ADDRESS_NAMES = [
   "delayed",
   "bounced",
   "complained",
+  "suppressed",
   "flaky",
   "rejected",
   "silent",
@@ -98,6 +102,20 @@ export const TEST_ADDRESSES = [
     events: [SENT, DELIVERED, { afterMs: 6 * SECOND, problem: null, status: "complained" }],
     label: null,
     name: "complained",
+    send: "accepted",
+  },
+  {
+    // Resend sends nothing to an address on its suppression list: no `sent`, only this.
+    base: "suppressed",
+    events: [
+      {
+        afterMs: SECOND,
+        problem: "The address is on the suppression list (a test address)",
+        status: "suppressed",
+      },
+    ],
+    label: null,
+    name: "suppressed",
     send: "accepted",
   },
   {

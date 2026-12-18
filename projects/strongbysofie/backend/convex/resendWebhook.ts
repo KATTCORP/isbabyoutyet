@@ -6,7 +6,8 @@
  * records the event in its own tables (`handleResendEventWebhook`); then
  * the event moves the booking email's delivery along
  * (`emailDeliveries.recordEvent`), `email.suppressed` too, which the
- * component doesn't know. Off production the fake sender's events join
+ * component doesn't know. On previews (`VERCEL_ENV=preview`) and backends
+ * marked `EMAIL_SENDER=fake` (local dev), the fake sender's events join
  * that path after the signature check (`receiveFakeEvent`).
  *
  * | Answer | When |
@@ -174,8 +175,9 @@ async function recordWebhookEvent(ctx: ActionCtx, event: EmailEvent) {
 
 /**
  * The fake sender's webhook events (`fakeEmailSender.ts`, scheduled when it
- * takes a message on a deployment that isn't production): the path a
- * genuine event takes once its signature is checked, timed now.
+ * takes a message on a preview, `VERCEL_ENV=preview`, or a backend marked
+ * `EMAIL_SENDER=fake`, local dev): the path a genuine event takes once its
+ * signature is checked, timed now.
  */
 export const receiveFakeEvent = internalAction({
   args: {

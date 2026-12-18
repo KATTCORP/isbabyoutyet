@@ -1188,6 +1188,7 @@ describe("the test-address picker", () => {
       [m.test_address_delayed(), /^delivered\+delay\+[a-z0-9]{4}@resend\.dev$/u],
       [m.test_address_bounced(), /^bounced\+[a-z0-9]{4}@resend\.dev$/u],
       [m.test_address_complained(), /^complained\+[a-z0-9]{4}@resend\.dev$/u],
+      [m.test_address_suppressed(), /^suppressed\+[a-z0-9]{4}@resend\.dev$/u],
       [m.test_address_flaky(), /^delivered\+flaky\+[a-z0-9]{4}@resend\.dev$/u],
       [m.test_address_rejected(), /^delivered\+reject\+[a-z0-9]{4}@resend\.dev$/u],
       [m.test_address_silent(), /^delivered\+silent\+[a-z0-9]{4}@resend\.dev$/u],

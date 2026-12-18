@@ -25,7 +25,7 @@ export function resendComponent() {
   return new Resend(components.resend, {
     apiKey: env.RESEND_API_KEY ?? "",
     // Its test mode allows only Resend's test addresses. Only production
-    // calls Resend; elsewhere the fake sender answers, and the component
+    // calls Resend; where the fake sender answers, the component
     // only keeps its ledger.
     testMode: false,
     webhookSecret: env.RESEND_WEBHOOK_SECRET ?? "",
@@ -70,7 +70,7 @@ export function componentTracker(ctx: ActionCtx): EmailTracker {
 /** How long the component keeps an email it has heard the end of (delivered, bounced, …). */
 const FINALIZED_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
-/** How long it keeps any other (no webhook ever finished it, e.g. a fake one off production). */
+/** How long it keeps any other (no webhook ever finished it, e.g. a fake sender's). */
 const ABANDONED_RETENTION_MS = 60 * 24 * 60 * 60_000;
 
 /**

@@ -696,6 +696,7 @@
   "test_address_delayed": "⏳ Delayed",
   "test_address_bounced": "↩️ Bounces",
   "test_address_complained": "⚠️ Spam",
+  "test_address_suppressed": "🚫 Suppressed",
   "test_address_flaky": "🔁 Succeeds second time",
   "test_address_rejected": "⛔ Rejected",
   "test_address_silent": "🤐 Silent",

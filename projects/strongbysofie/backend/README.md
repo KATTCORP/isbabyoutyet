@@ -14,14 +14,14 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | Path                                                                                                                                                                                                                                                                                                                                                                                                               | What                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                                                                                                                                                                                                                 | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                                                                                                                                                                                                                     | Email port (Resend on production, the fake sender elsewhere), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                         |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                                                                                                                                                                                                                     | Email port (the fake sender on previews and `EMAIL_SENDER=fake` backends, Resend elsewhere), `deliverEmail`, and the password-reset email in `sv` / `en`                                                          |
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                                                                                                                                                                                                               | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                                                                                                                                                                                                           | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                     |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                                                                                                                                                                                                                       | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start` and `bookings.byToken` (public), the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`, and the `booking` state machine                                 |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                                                                                                                                                                                                                     | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
 | [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                |
-| [`convex/fakeEmailSender.ts`](convex/fakeEmailSender.ts), [`src/testAddresses.ts`](src/testAddresses.ts)                                                                                                                                                                                                                                                                                                           | The [fake sender](#the-fake-sender) every deployment but production sends through, and the test addresses it (and the web app's picker) reads                                                                     |
+| [`convex/fakeEmailSender.ts`](convex/fakeEmailSender.ts), [`src/testAddresses.ts`](src/testAddresses.ts)                                                                                                                                                                                                                                                                                                           | The [fake sender](#the-fake-sender) previews and local backends send through, and the test addresses it (and the web app's picker) reads                                                                          |
 | [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
 | [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
@@ -466,8 +466,8 @@ reports the confirmation delivered; the place is held throughout.
    answers the booking with its token: the only handle the browser gets.
 2. **First try** (`bookingEmail.attempt`, scheduled): it sends the
    participant's [confirmation](#emails) (at most 15 seconds for Resend,
-   `RESEND_TIMEOUT_MS`). Off production the [fake sender](#the-fake-sender)
-   takes it instead.
+   `RESEND_TIMEOUT_MS`). On previews and local backends the
+   [fake sender](#the-fake-sender) takes it instead.
 3. **The booking's page** (`bookings.byToken`, live) shows where the
    confirmation is ([The booking's page](#the-bookings-page)):
    "Din plats är reserverad" while it is on its way, "Du är bokad!" once
@@ -1546,7 +1546,8 @@ row follows a test email). Answers `{ to }`.
 #### The fake sender
 
 **Previews and local backends never talk to Resend, and never have its
-key.** Every deployment but production sends through
+key.** Previews (`VERCEL_ENV=preview`) and backends marked
+`EMAIL_SENDER=fake` (local dev) send through
 [`fakeEmailSender.ts`](convex/fakeEmailSender.ts), behind the same
 `EmailSender` port: it logs the message (`email.fake_delivery`, with links
 on their own lines), answers a made-up Resend id (`fake_<uuid>`), and
@@ -1558,7 +1559,9 @@ can't tell a fake email from a real one: it goes `accepted`, `sent`,
 `delivered`, bounces, … and a bounce is a to-do with the page offering
 another address, exactly as in production. A password reset or a test
 email gets no events (no row follows them). A repeated send under one
-idempotency key answers the same `fake_` id, as Resend does.
+idempotency key answers the same `fake_` id, as Resend does. The Resend
+component's ledger rows for fake emails stay `sent` (their events skip
+it) until its 60-day cleanup of unfinished emails; nothing reads them.
 
 Only on a positive signal: a Vercel preview (`VERCEL_ENV=preview`), or a
 backend not on Vercel marked `EMAIL_SENDER=fake` (local backends, set by
@@ -1572,7 +1575,9 @@ showing fake deliveries.
 (its token) included, in the deployment's Convex logs
 (`email.fake_delivery`), as local backends do in the terminal. Previews
 have no log stream, so nothing of it reaches Sentry; it stays in the
-Convex dashboard of a deployment that only holds demo data.
+Convex dashboard. But a preview is a public URL: a real visitor who books
+there has their email, with its address and booking link, logged in full
+too. Previews are meant for demo data; don't point real people at one.
 
 What happens follows the recipient's address. The cases live in one list,
 [`src/testAddresses.ts`](src/testAddresses.ts), which the web app's
@@ -1583,6 +1588,7 @@ test-address picker reads too:
 | any other address (`delivered@resend.dev`) | `sent` after 1 s, `delivered` after 3 s                                                                                                            |
 | `bounced@resend.dev`                       | `sent`, then `bounced` after 4 s, with a reason                                                                                                    |
 | `complained@resend.dev`                    | `sent`, `delivered`, then `complained` after 6 s                                                                                                   |
+| `suppressed@resend.dev`                    | `suppressed` after 1 s (no `sent`: Resend sends nothing to an address on its suppression list); the page asks for another address                  |
 | a `+delay` label                           | `sent`, `delivery_delayed` after 3 s, `delivered` after 20 s                                                                                       |
 | a `+reject` label                          | refused at once as Resend refuses an address (422 about `to`): `rejected`, a `recipient` failure; the page asks for another address                |
 | a `+flaky` label                           | the first try times out (`transient`, retried), the retry goes and is delivered. Only an email that is retried: a password reset with it just goes |
@@ -1591,7 +1597,10 @@ test-address picker reads too:
 An address is `<base>[+<label>…]@<domain>`. A label counts anywhere after
 the first `+`, on any domain (`anna+delay@example.com`); `bounced` and
 `complained` count as the base on `resend.dev`, with any labels
-(`bounced+k3f9@resend.dev`); a label wins over a base. The web app's
+(`bounced+k3f9@resend.dev`); a label wins over a base. With several case
+labels the list's order decides, not where they stand in the address:
+`anna+reject+delay@example.com` is delayed (`delay` comes before
+`reject` in the list). The web app's
 picker (under the booking form's email field, and the booking page's
 "fix the address" field, on `vite dev` and previews) fills in a case's
 address with a unique four-character label, e.g.
@@ -1881,7 +1890,9 @@ app) runs an anonymous local Convex backend on ports **3230** (API) and
 [demo data](#demo-data) (`pnpm seed` runs the seeds again); every later
 `pnpm dev` fills in anything missing from the env.
 
-- Local backends never send email and have no Resend key: every email
+- Local backends never send email and need no Resend key (`pnpm dev`
+  removes the old `RESEND_API_KEY=placeholder` from a backend set up
+  before the fake sender, and sets `EMAIL_SENDER=fake`): every email
   goes through the [fake sender](#the-fake-sender), logged in the `pnpm
   dev` output (`email.fake_delivery`), with links on their own lines, and
   its delivery played out by the recipient's address.

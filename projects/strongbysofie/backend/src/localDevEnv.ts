@@ -30,6 +30,20 @@ function localFieldNeedsSet(key: LocalDevEnvKey, existing: string | undefined) {
   );
 }
 
+/**
+ * Values earlier local setups wrote that no longer belong: the Resend
+ * placeholder key from before the fake sender. Removed only while they
+ * still hold exactly that value, so a key someone set by hand stays.
+ */
+const STALE_LOCAL_ENV = { RESEND_API_KEY: "placeholder" } as const satisfies Record<string, string>;
+
+/** The names in `existing` that still hold a stale local value ({@link STALE_LOCAL_ENV}). */
+export function staleLocalEnvNames(existing: Readonly<Record<string, string | undefined>>) {
+  return Object.entries(STALE_LOCAL_ENV)
+    .filter(([name, value]) => existing[name] === value)
+    .map(([name]) => name);
+}
+
 /** The local values that are missing or invalid in `existing`; valid values are kept. */
 export function localConvexEnvUpdates(existing: Readonly<Record<string, string | undefined>>) {
   return Object.fromEntries(
