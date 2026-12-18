@@ -147,3 +147,41 @@ test("the demo admin seed makes a token once and keeps it", async () => {
   expect(first).toHaveLength(1);
   expect(again.map((row) => row.token)).toEqual(first.map((row) => row.token));
 });
+
+test("reserved and paid bookings count on the feed; a cancelled one gives its places back", async () => {
+  using backend = setup();
+  const t = backend.t;
+  await seeded(t);
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const token = await admin.mutation(api.calendarFeed.rotate, {});
+  const bookings = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
+  const kinds = (courseId: string) =>
+    new Set(bookings.filter((b) => b.courseId === courseId).map((b) => b.state.kind));
+  const before = (await t.query(api.calendarFeed.courses, { token }))?.find(
+    (course) => kinds(course.id).has("reserved") && kinds(course.id).has("paid"),
+  );
+  const holding = bookings.filter(
+    (booking) => booking.courseId === before?.id && booking.state.kind !== "cancelled",
+  );
+  const reserved = holding.find((booking) => booking.state.kind === "reserved");
+  if (!before || !reserved) {
+    throw new Error("expected a demo course with reserved and paid bookings");
+  }
+  // Both hold places: every booking of the course but a cancelled one counts on its days.
+  expect(before.sessions.map((session) => session.booked)).toEqual(
+    before.sessions.map(
+      (session) => holding.filter((booking) => booking.sessionIds.includes(session.id)).length,
+    ),
+  );
+
+  await admin.mutation(api.bookings.cancel, { bookingId: reserved._id });
+
+  const after = (await t.query(api.calendarFeed.courses, { token }))?.find(
+    (course) => course.id === before.id,
+  );
+  expect(after?.sessions.map((session) => session.booked)).toEqual(
+    before.sessions.map((session) =>
+      reserved.sessionIds.includes(session.id) ? session.booked - 1 : session.booked,
+    ),
+  );
+});

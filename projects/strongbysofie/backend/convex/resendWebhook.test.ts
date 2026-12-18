@@ -286,3 +286,28 @@ test("without RESEND_WEBHOOK_SECRET the endpoint says it isn't set up", async ()
   expect((await post(env, { body })).status).toBe(503);
   expect(env.logs.error).toHaveBeenCalledWith("email.webhook_not_configured");
 });
+
+test("an event that may be about an email whose attempt isn't recorded yet is answered 503, for Resend to send again", async () => {
+  await using env = await setup(SECRET);
+  // A receipt being sent: its attempt has asked Resend, but not recorded the answer yet.
+  await env.t.run(async (ctx) => {
+    const booking = await ctx.db.query("bookings").first();
+    if (!booking) {
+      throw new Error("expected the booking");
+    }
+    await ctx.db.insert("bookingEmails", {
+      bookingId: booking._id,
+      kind: "receipt",
+      state: { at: Date.now(), attempts: 0, kind: "sending", staleAt: Date.now() + 60_000 },
+      to: "anna@example.com",
+    });
+  });
+  const early = await post(env, {
+    body: event({ at: "2027-01-12T09:31:00.000Z", emailId: "re_not_yet", type: "email.sent" }),
+  });
+  expect(early.status).toBe(503);
+  expect(env.logs.warn).toHaveBeenCalledWith("email.webhook_retry_later", {
+    resendId: "re_not_yet",
+    type: "email.sent",
+  });
+});

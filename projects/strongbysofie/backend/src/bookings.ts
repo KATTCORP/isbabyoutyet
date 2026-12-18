@@ -177,6 +177,12 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
   /**
+   * Whether the page offers to fix the address: unpaid, and its latest
+   * confirmation being retried or not arrived (`bookings.changeConfirmationEmail`
+   * allows the same).
+   */
+  readonly canChangeEmail: boolean;
+  /**
    * Where the confirmation email stands (`ConfirmationPhase`), which the
    * page follows live while the booking is `reserved`: `sending`, `accepted`
    * and `retrying` show the progress; `undelivered` offers to fix the address

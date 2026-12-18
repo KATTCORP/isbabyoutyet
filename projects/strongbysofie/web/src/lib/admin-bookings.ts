@@ -122,6 +122,7 @@ const emailStatusLabels = {
   sending: m.admin_sent_email_status_sending,
   sent: m.admin_sent_email_status_sent,
   silent: m.admin_sent_email_status_silent,
+  stopped: m.admin_sent_email_status_stopped,
   suppressed: m.admin_sent_email_status_suppressed,
 } as const satisfies Record<EmailDeliveryStatus, (email: EmailStanding) => string>;
 

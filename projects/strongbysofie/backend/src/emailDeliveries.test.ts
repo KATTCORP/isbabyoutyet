@@ -99,21 +99,22 @@ test("a wait is jittered between 0 and its ceiling", () => {
   }
 });
 
-test("Resend's Retry-After is waited at least, up to the attempt's ceiling", () => {
+test("Resend's Retry-After is waited at least, even past the attempt's ceiling", () => {
   const at = (retryAfterMs: number | null) =>
     retryDelayMs({ attempts: 3, random: 0.1, retryAfterMs });
   // Ceiling 4 minutes; the jittered wait 24 s.
   expect(at(null)).toBe(24_000);
   expect(at(5000)).toBe(24_000);
   expect(at(60_000)).toBe(60_000);
-  expect(at(10 * 60_000)).toBe(4 * 60_000);
+  // Sooner would only be refused again.
+  expect(at(10 * 60_000)).toBe(10 * 60_000);
 });
 
-test("an email is tried over most of a day, inside Resend's 24-hour idempotency window", () => {
+test("without a Retry-After, an email is tried over most of a day, inside Resend's 24-hour idempotency window", () => {
   const HOUR = 60 * 60_000;
   let worst = 0;
   for (let attempts = 1; attempts < EMAIL_MAX_ATTEMPTS; attempts += 1) {
-    worst += retryDelayMs({ attempts, random: 0.999999999, retryAfterMs: 24 * HOUR });
+    worst += retryDelayMs({ attempts, random: 0.999999999, retryAfterMs: null });
   }
   // At worst under 23 hours, and more than 18: most of a day.
   expect(worst).toBeLessThan(23 * HOUR);

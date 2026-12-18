@@ -392,8 +392,8 @@ function SessionChoices(props: { control: BookingFormControl; target: BookingTar
 /**
  * The day cards, each a tick box. The field's ref is on the first day
  * that isn't full, so focusing the first problem lands on one that can be
- * ticked; the group and each box say when the choice is wrong, and point
- * at the message.
+ * ticked (the form isn't shown when every day is full); each box says when
+ * the choice is wrong, and the group and the boxes point at the message.
  */
 function DayCards(props: {
   field: ControllerRenderProps<BookingFormValues, "sessionIds">;
@@ -408,7 +408,6 @@ function DayCards(props: {
   return (
     <div
       aria-describedby={describedBy}
-      aria-invalid={invalid}
       aria-label={m.book_days_hint()}
       className="grid gap-2.5"
       id={formItemId}

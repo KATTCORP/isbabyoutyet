@@ -63,6 +63,8 @@ export async function bookingEmailStatuses(
   const rows = await ctx.db
     .query("bookingEmails")
     .withIndex("by_bookingId_and_kind", (q) => q.eq("bookingId", bookingId))
+    // The newest 20 (a booking has a handful), shown oldest first.
+    .order("desc")
     .take(20);
   return rows
     .toSorted((a, b) => a._creationTime - b._creationTime)
@@ -81,6 +83,10 @@ export function notificationConfirmationStatus(
   const phase = state === null ? "sent" : confirmationPhase(state);
   if (phase === "delivered" || phase === "sent" || phase === "undelivered") {
     return phase;
+  }
+  // Not sent for a reason of ours: it didn't arrive, and is the admins' to see to.
+  if (phase === "held") {
+    return "undelivered";
   }
   return "pending";
 }
@@ -152,6 +158,11 @@ export const pending = internalQuery({
   handler: async (ctx, args) => {
     const delivery = await ctx.db.get("bookingEmails", args.deliveryId);
     if (!delivery || delivery.state.kind !== "sending") {
+      return null;
+    }
+    // A cancelled booking's emails stop (its `BOOKING_CANCELLED`); nothing goes for one.
+    const booking = await ctx.db.get("bookings", delivery.bookingId);
+    if (booking?.state.kind === "cancelled") {
       return null;
     }
     // Which of the booking's emails of this kind it is (1 for the first), for its idempotency key.
@@ -231,7 +242,9 @@ export const recordAttempt = internalMutation({
  * The machine takes it only when it is newer news; a repeated, late or
  * out-of-order event is refused and changes nothing (`changed: false`).
  * Answers what it was about, for the log: `null` for an email that isn't a
- * booking's (another deployment's, a password reset, …).
+ * booking's (another deployment's, a password reset, …), and `retry_later`
+ * when it may be one whose attempt isn't recorded yet (any of ours still
+ * `sending`): the webhook answers `503` and Resend sends it again.
  */
 export const recordEvent = internalMutation({
   args: {
@@ -246,7 +259,13 @@ export const recordEvent = internalMutation({
       .withIndex("by_state_resendId", (q) => q.eq("state.resendId", args.resendId))
       .unique();
     if (!email) {
-      return null;
+      // Resend may answer its webhook before the attempt that sent it is recorded (`ACCEPTED`):
+      // while any of ours is still `sending`, the event may be its, so Resend is asked to retry.
+      const sending = await ctx.db
+        .query("bookingEmails")
+        .withIndex("by_state_kind_and_staleAt", (q) => q.eq("state.kind", "sending"))
+        .first();
+      return sending ? "retry_later" : null;
     }
     const booking = await ctx.db.get("bookings", email.bookingId);
     const result = await bookingEmail.trySend(ctx, email._id, {
@@ -266,6 +285,7 @@ export const recordEvent = internalMutation({
       kind: bookingEmailKindValidator,
       reference: v.union(v.string(), v.null()),
     }),
+    v.literal("retry_later"),
     v.null(),
   ),
 });

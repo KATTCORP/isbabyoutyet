@@ -96,6 +96,10 @@ export async function handleResendWebhook(ctx: ActionCtx, request: Request): Pro
   if (recorded === null) {
     return answer(200, "Not a booking's email");
   }
+  if (recorded === "retry_later") {
+    console.warn("email.webhook_retry_later", { resendId: event.resendId, type: event.type });
+    return answer(503, "Not recorded yet; send it again");
+  }
   const details: WebhookLogDetails = {
     changed: recorded.changed,
     email: recorded.kind,

@@ -2,7 +2,7 @@
  * Places on a course's session days. A course with `spotsPerSession` takes
  * that many participants on each of its session days, counted per day; a
  * booking holds a place on every day it chose from the moment it is made
- * (`reserved`, `announced`, `confirmed`, `paid`), and gives them back when
+ * (`reserved`, `paid`), and gives them back when
  * it is cancelled.
  */
 import type { CourseSession, PublicCourseSession } from "../src/courses";
@@ -13,7 +13,7 @@ import type { QueryCtx } from "./_generated/server";
 export const MAX_COURSE_BOOKINGS = 1000;
 
 /** The states whose bookings hold a place (`bookingMachine.ts`); a cancelled booking holds none. */
-const SPOT_HOLDING_STATES = ["reserved", "announced", "confirmed", "paid"] as const;
+const SPOT_HOLDING_STATES = ["reserved", "paid"] as const;
 
 /** A course's limit per session day; `null` (also for rows from before the field) is no limit. */
 export function spotsPerSession(course: Pick<Doc<"courses">, "spotsPerSession">) {

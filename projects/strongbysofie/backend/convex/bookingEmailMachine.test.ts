@@ -75,9 +75,10 @@ function stateOf(kind: EmailDeliveryStatus, at = AT): BookingEmailState {
       };
     case "logged":
     case "replaced":
+    case "stopped":
       return { at, attempts: 1, kind };
     case "rejected":
-      return { at, attempts: 1, handledAt: null, kind, problem: "refused" };
+      return { at, attempts: 1, failure: "payload", handledAt: null, kind, problem: "refused" };
     case "gave_up":
       return {
         at,
@@ -165,6 +166,7 @@ const EVENTS = [
     type: EVENT_BY_STATUS[status],
   })),
   { type: "ADMIN_MARKED_HANDLED" },
+  { type: "ADMIN_RETRIED" },
 ] as const;
 
 type EventType = (typeof EVENTS)[number]["type"];
@@ -216,10 +218,11 @@ const EXPECTED = {
     FAILED: "failed",
     SUPPRESSED: "suppressed",
   },
-  gave_up: { ADMIN_MARKED_HANDLED: "gave_up" },
+  gave_up: { ADMIN_MARKED_HANDLED: "gave_up", ADMIN_RETRIED: "sending" },
   logged: {},
-  rejected: { ADMIN_MARKED_HANDLED: "rejected" },
+  rejected: { ADMIN_MARKED_HANDLED: "rejected", ADMIN_RETRIED: "sending" },
   replaced: {},
+  stopped: {},
   // REPLACED comes only from the booking machine (`bookingMachine.test.ts`).
   retrying: {},
   sending: {
@@ -266,7 +269,7 @@ test("every event in every state: the state it leads to, or refused as one the s
       const result = await admin.run(
         async (ctx) =>
           await runAsInternal(machines, ctx, async (inner) =>
-            event.type === "ADMIN_MARKED_HANDLED"
+            event.type === "ADMIN_MARKED_HANDLED" || event.type === "ADMIN_RETRIED"
               ? await bookingEmail.trySend(inner, id, event)
               : // SAFETY: start events are sent to a born row on purpose, to see them refused.
                 await bookingEmail.trySend(inner, id, event as never),
@@ -319,8 +322,13 @@ test("out of order, repeated or late: a webhook event moves an email exactly whe
           statusAt: at,
         });
         const rank = RANK[status] - RANK[kind];
-        const expected = rank > 0 || (rank === 0 && at > AT);
-        expect(recorded?.changed, `${kind} + ${status} at ${at - AT}`).toBe(expected);
+        // But `sent` after `accepted` whenever it comes: Resend's clock and ours differ.
+        const expected =
+          rank > 0 || (rank === 0 && at > AT) || (kind === "accepted" && status === "sent");
+        expect(
+          recorded !== null && recorded !== "retry_later" && recorded.changed,
+          `${kind} + ${status} at ${at - AT}`,
+        ).toBe(expected);
         expect(await stateNow(t, id)).toMatchObject(
           expected
             ? { at, attempts: 1, kind: status, resendId: `re_${kind}_${status}_${at}` }
@@ -618,11 +626,11 @@ test("each step an email takes is kept in its history", async () => {
     ["step", "ACCEPTED", "sending", "accepted", "server"],
     ["step", "SENT", "accepted", "sent", "server"],
     ["step", "DELIVERED", "sent", "delivered", "server"],
-    // It told its booking, which is paid already, so took no notice.
+    // It told its booking's admin notice, which went long ago, so took no notice.
     ["ignored", "DELIVERED", "sent", "delivered", "server"],
   ]);
   expect(history.at(-1)?.reasons).toEqual([
-    expect.stringContaining("refused CONFIRMATION_DELIVERED: paid is final"),
+    expect.stringContaining("refused CONFIRMATION_SETTLED: sent is final"),
   ]);
 });
 

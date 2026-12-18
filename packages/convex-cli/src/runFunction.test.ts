@@ -49,4 +49,22 @@ describe("runFunction", () => {
       expect(error.message).toBe("Could not decode `convex run demo:isComplete` output:\nmaybe");
     }),
   );
+
+  it.effect(
+    "decodes no output as `null`: what `convex run` prints for a function that returns it",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvexCli(() => Effect.succeed("\n"));
+        const wake = runFunction({
+          args: {},
+          functionName: "machines:wakeTimerLoop",
+          returns: Schema.Null,
+        });
+
+        expect(yield* wake.pipe(Effect.provide(convex.layer))).toBeNull();
+        // Anything else still has to print a value.
+        const error = yield* isComplete.pipe(Effect.flip, Effect.provide(convex.layer));
+        expect(error).toBeInstanceOf(ConvexRunOutputError);
+      }),
+  );
 });

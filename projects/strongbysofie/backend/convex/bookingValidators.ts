@@ -194,20 +194,29 @@ export const receiptValidator = v.object({
  * (`bookingMachine.ts`), one member per state, each holding only its own
  * data. Only the machine writes it.
  *
- * - `reserved`: the place is held, and the admins haven't heard of it yet:
- *   they do by `notifyBy` at the latest.
- * - `announced`: still reserved, and the admins have heard of it
- *   (`adminNotifiedAt`): its confirmation hasn't arrived yet.
- * - `confirmed`: the confirmation arrived; the admins have heard of it.
+ * - `reserved`: its places are held (since `since`), not paid yet. Whether
+ *   its confirmation arrived is the confirmation's to say.
  * - `paid`: marked paid, with the receipt's fixed copy.
  * - `cancelled`: its places are free again.
  */
 export const bookingStateValidator = v.union(
-  v.object({ kind: v.literal("reserved"), notifyBy: v.number(), since: v.number() }),
-  v.object({ adminNotifiedAt: v.number(), kind: v.literal("announced"), since: v.number() }),
-  v.object({ adminNotifiedAt: v.number(), at: v.number(), kind: v.literal("confirmed") }),
+  v.object({ kind: v.literal("reserved"), since: v.number() }),
   v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
   v.object({ at: v.number(), kind: v.literal("cancelled") }),
+);
+
+/**
+ * Whether the admins have heard of a booking: the `adminNotice` machine's
+ * state (`bookingMachine.ts`), on the same row.
+ *
+ * - `pending`: not yet; they do by `notifyBy` at the latest.
+ * - `sent`: their notification went (`at`).
+ * - `skipped`: an admin marked it paid or cancelled it first (`at`).
+ */
+export const adminNoticeStateValidator = v.union(
+  v.object({ kind: v.literal("pending"), notifyBy: v.number() }),
+  v.object({ at: v.number(), kind: v.literal("sent") }),
+  v.object({ at: v.number(), kind: v.literal("skipped") }),
 );
 
 export type BookingState = Infer<typeof bookingStateValidator>;
@@ -246,6 +255,8 @@ export const bookingFieldsValidator = v.object({
   sessionsPerWeek: v.number(),
   /** Where it is in its lifecycle (`bookingStateValidator`). */
   state: bookingStateValidator,
+  /** Whether the admins have heard of it (`adminNoticeStateValidator`). */
+  adminNoticeState: adminNoticeStateValidator,
   /**
    * The status before `state`: nothing reads or writes it.
    *

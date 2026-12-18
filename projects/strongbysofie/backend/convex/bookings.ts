@@ -90,9 +90,9 @@ import { getSellerPayment, getStoredSeller } from "./settings";
  * The booking rate limits (`@convex-dev/rate-limiter`, mounted in
  * `convex.config.ts`), token buckets that refill evenly: 3 bookings per
  * email address per 10 minutes (`TOO_MANY_ATTEMPTS`), and 30 site-wide per
- * minute (`BUSY`). Only a booking that is made takes a token
- * (`bookings.start`), and one removed for an address Resend refused gives
- * its tokens back (`emailDeliveries.recordAttempt`).
+ * minute (`BUSY`), and 3 changes of address per booking per hour
+ * (`changeConfirmationEmail`). Only a booking that is made takes a token
+ * (`bookings.start`); none is ever given back, as no booking is removed.
  */
 export const bookingRateLimiter = new RateLimiter(components.rateLimiter, {
   bookingsPerEmail: { capacity: 3, kind: "token bucket", period: 10 * 60_000, rate: 3 },
@@ -358,11 +358,7 @@ export const changeConfirmationEmail = machineMutation({
       return { outcome: "rejected", problem: "NOT_FOUND" };
     }
     const latest = await latestConfirmation(ctx, booking._id);
-    const unsettled = booking.state.kind === "reserved" || booking.state.kind === "announced";
-    if (
-      !unsettled ||
-      (latest && !["retrying", "undelivered"].includes(confirmationPhase(latest.state)))
-    ) {
+    if (!canChangeEmail(booking.state, latest)) {
       return { outcome: "rejected", problem: "NOT_NEEDED" };
     }
     const email = normalizeEmail(args.email);
@@ -400,7 +396,7 @@ export const changeConfirmationEmail = machineMutation({
 
 /**
  * A booking's status as the admin pages show it: `booked` while it holds
- * its places unpaid (`reserved`, `announced`, `confirmed`), then `paid` or
+ * its places unpaid (`reserved`), then `paid` or
  * `cancelled`.
  */
 function adminStatus(state: BookingState): BookingStatus {
@@ -410,6 +406,21 @@ function adminStatus(state: BookingState): BookingStatus {
 /** A booking's receipt: the `paid` state's, `null` before. */
 function receiptOf(state: BookingState) {
   return state.kind === "paid" ? state.receipt : null;
+}
+
+/**
+ * Whether the participant may give another address, as the page offers it
+ * (`byToken`'s `canChangeEmail`) and `changeConfirmationEmail` allows it:
+ * not paid or cancelled, and its latest confirmation being retried or not
+ * arrived (a bounce after it was delivered too). A booking from before
+ * confirmations were rows has none to fix.
+ */
+function canChangeEmail(state: BookingState, latest: Doc<"bookingEmails"> | null) {
+  if (state.kind !== "reserved" || latest === null) {
+    return false;
+  }
+  const phase = confirmationPhase(latest.state);
+  return phase === "retrying" || phase === "undelivered";
 }
 
 /** The booking a page's token names; `null` for anything that isn't one (never hashed then). */
@@ -435,9 +446,12 @@ export const paymentInstructionsValidator = v.object({
 
 /** `BookingView` (`src/bookings.ts`): what `byToken` answers. */
 const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "status").extend({
+  /** Whether the page offers to fix the address (`canChangeEmail`). */
+  canChangeEmail: v.boolean(),
   confirmation: v.union(
     v.literal("accepted"),
     v.literal("delivered"),
+    v.literal("held"),
     v.literal("retrying"),
     v.literal("sending"),
     v.literal("sent"),
@@ -487,6 +501,7 @@ export const byToken = query({
         : null;
     return {
       amountSek: booking.amountSek,
+      canChangeEmail: canChangeEmail(state, latest),
       confirmation,
       course: {
         id: course._id,
@@ -506,8 +521,8 @@ export const byToken = query({
         (id) => course.sessions.find((session) => session.id === id) ?? [],
       ),
       sessionsPerWeek: booking.sessionsPerWeek,
-      // Announced is still reserved: the admins hearing of it is nothing to the participant.
-      status: state.kind === "announced" ? "reserved" : state.kind,
+      // "Du är bokad!" once its confirmation arrived; until then reserved.
+      status: state.kind === "reserved" && confirmation === "delivered" ? "confirmed" : state.kind,
     };
   },
   returns: v.union(bookingViewValidator, v.null()),
@@ -817,6 +832,11 @@ const emailProblemValidator = v.object({
   /** Resend's explanation, or the send's error. */
   problem: v.union(v.string(), v.null()),
   reference: v.string(),
+  /**
+   * Whether an admin may have it tried again (`retryEmail`): never sent for a
+   * reason of ours or Resend's (`rejected` but not for the address, `gave_up`).
+   */
+  retryable: v.boolean(),
   status: emailDeliveryProblemStatusValidator,
   statusAt: v.number(),
   to: v.string(),
@@ -864,6 +884,9 @@ export const emailProblems = query({
           participantName: booking.participant.name,
           problem: status.problem,
           reference: booking.reference,
+          retryable:
+            delivery.state.kind === "gave_up" ||
+            (delivery.state.kind === "rejected" && delivery.state.failure !== "recipient"),
           status: status.status,
           statusAt: status.statusAt,
           to: delivery.to,
@@ -889,6 +912,26 @@ export const dismissEmailProblem = machineMutation({
     if (await ctx.db.get("bookingEmails", args.id)) {
       // Already handled, or not a problem: the machine refuses, and nothing changes.
       await bookingEmail.trySend(ctx, args.id, { type: "ADMIN_MARKED_HANDLED" });
+    }
+    return null;
+  },
+  returns: v.null(),
+});
+
+/**
+ * Admins: try an email that was never sent again (`ADMIN_RETRIED`), once
+ * what stopped it is fixed (the API key or domain, a bug): a fresh run of
+ * attempts. Not for an address Resend refused (the participant gives
+ * another). Throws `Not authenticated` / `Not authorized` for anyone else;
+ * an email that can't be retried changes nothing.
+ */
+export const retryEmail = machineMutation({
+  args: { id: v.id("bookingEmails") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    if (await ctx.db.get("bookingEmails", args.id)) {
+      const result = await bookingEmail.trySend(ctx, args.id, { type: "ADMIN_RETRIED" });
+      console.log("booking.email_retried_by_admin", { retried: result.status === "done" });
     }
     return null;
   },

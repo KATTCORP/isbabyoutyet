@@ -817,7 +817,7 @@
   "admin_publish_many_description": "De du bockar i syns då på startsidan och går att boka direkt. Kolla datum och pris först! Du kan ändra status igen när du vill.",
   "book_wait_sending": "Skickar bekräftelsen till {email}…",
   "book_wait_delivering": "Nästan klart – väntar på att mejlet ska komma fram…",
-  "book_wait_reserved": "Din plats är reserverad 💕 Du kan lämna sidan, länken till din bokning kommer i mejlet.",
+  "book_wait_reserved": "Din plats är reserverad 💕 Länken till din bokning kommer i mejlet, och den här sidan visar alltid hur det går.",
   "book_wait_playful_1": "Det tar lite längre tid än vanligt – mejlet värmer upp… 🥊",
   "book_wait_playful_2": "Skuggboxas genom internet…",
   "book_wait_playful_3": "Bebisen sov precis, mejlet också tydligen 😴",
@@ -844,5 +844,9 @@
   "booking_copy_link": "Kopiera länken",
   "booking_link_copied": "Länken är kopierad 💕",
   "booking_link_copy_failed": "Det gick inte att kopiera. Spara sidan som bokmärke i stället!",
-  "admin_sent_email_status_silent": "skickad, ingen leveransrapport"
+  "admin_sent_email_status_silent": "skickad, ingen leveransrapport",
+  "booking_confirmation_held": "Din plats är reserverad 💕 Vi skickar bekräftelsen till {email} så snart vi kan – du behöver inte göra något.",
+  "admin_sent_email_status_stopped": "stoppat (bokningen avbokad)",
+  "admin_email_problem_retry": "Försök igen",
+  "admin_email_problem_retried": "Skickas igen"
 }

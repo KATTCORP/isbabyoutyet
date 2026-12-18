@@ -11,9 +11,16 @@ export class ConvexRunOutputError extends Schema.TaggedError<ConvexRunOutputErro
   }
 }
 
-/** `convex run` prints the return value as JSON, sometimes after log lines; take the last line that decodes. */
+/**
+ * `convex run` prints the return value as JSON, sometimes after log lines; take the last line
+ * that decodes. It prints nothing at all for `null` (convex's `runFunctionAndLog`), so empty
+ * output is `null`.
+ */
 function jsonCandidates(stdout: string) {
   const trimmed = stdout.trim();
+  if (trimmed === "") {
+    return ["null"];
+  }
   const lines = trimmed
     .split("\n")
     .map((line) => line.trim())

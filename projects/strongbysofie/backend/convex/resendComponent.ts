@@ -7,9 +7,9 @@
  * Every attempt goes through `sendEmailManually`, which writes the email in
  * the component's `emails` table and then runs our own send (`emailSender.ts`),
  * marking it `sent` with Resend's id, or `failed` with our (address-free)
- * reason. Its queue (`sendEmail`) isn't used: it treats 401/403 as final,
- * calls back on no failure, shows no attempt count and fails a whole batch
- * for one bad message, so retrying is the `bookingEmail` machine's
+ * reason. Its queue (`sendEmail`) isn't used: it calls back on no failure,
+ * shows no attempt count, backs off on a fixed schedule and fails a whole
+ * batch for one bad message, so retrying is the `bookingEmail` machine's
  * (`bookingEmailMachine.ts`).
  * The backend README's Emails section says more.
  */

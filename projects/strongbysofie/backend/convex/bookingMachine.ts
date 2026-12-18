@@ -1,41 +1,38 @@
 /**
- * A booking, as a state machine (`@convex-dev/state-machines`): the `state`
- * of a `bookings` row, from the form to paid or cancelled. Its emails are
- * machines of their own (`bookingEmailMachine.ts`), which this one creates
- * and hears from:
+ * A booking, as two state machines on its row (`@convex-dev/state-machines`,
+ * the library's "two independent things on one row"), and its emails as
+ * machines of their own (`bookingEmailMachine.ts`), which these create and
+ * hear from:
  *
- * - **Reserved, then confirmed.** A booking is born `reserved` (`PARTICIPANT_BOOKED`):
- *   its places are held, and its confirmation is on its way. It is
- *   `confirmed` once the confirmation is delivered
- *   (`CONFIRMATION_DELIVERED`, which the confirmation's machine sends when
- *   it gets there), and only then does its page say "Du är bokad!".
- * - **The admins hear of it once.** When the confirmation settles
- *   (delivered, or didn't arrive), or 15 minutes after booking (the
- *   `SETTLE_DEADLINE_PASSED` timer), whichever comes first, the `notifyAdmins` job
- *   emails every admin, the confirmation's status in it. Only a step out of
- *   `reserved` does that, and nothing goes back there, so it happens
- *   exactly once: still unconfirmed, a booking the admins have heard of is
- *   `announced`. A confirmation that fails after that is a to-do on
- *   `/admin`, never a second email.
- * - **Another address.** While the confirmation hasn't arrived, the
- *   participant may give another address on the page (`PARTICIPANT_CHANGED_EMAIL`): a
- *   new confirmation goes there, and the old one is `REPLACED`.
- * - **Paid or cancelled**, by an admin (`ADMIN_MARKED_PAID` sends the receipt,
- *   `ADMIN_CANCELLED` frees the places). Both are final.
+ * - **`booking`** (`state`): its own lifecycle. Born `reserved`
+ *   (`PARTICIPANT_BOOKED`), its places held; `paid` (`ADMIN_MARKED_PAID`,
+ *   which requests the receipt) or `cancelled` (`ADMIN_CANCELLED`, which
+ *   frees its places and stops its emails still being tried). Whether its
+ *   confirmation arrived is the confirmation's to say: the page says "Du är
+ *   bokad!" once it was delivered. While it hasn't arrived, the participant
+ *   may give another address (`PARTICIPANT_CHANGED_EMAIL`): a new
+ *   confirmation goes there, and the one before is `REPLACED`.
+ * - **`adminNotice`** (`adminNoticeState`): whether the admins have heard of
+ *   it. Born `pending`; `sent` when its confirmation settles (delivered or
+ *   didn't arrive: `CONFIRMATION_SETTLED`, from the confirmation's machine)
+ *   or 15 minutes after booking (`SETTLE_DEADLINE_PASSED`), whichever comes
+ *   first, its `notifyAdmins` job emailing every admin once. Nothing goes
+ *   back to `pending`, so it happens exactly once; a confirmation that fails
+ *   later is a to-do on `/admin`, never a second email. A booking an admin
+ *   marks paid or cancels first needs no notice (`HANDLED_BY_ADMIN`:
+ *   `skipped`).
  *
- * Every state but `cancelled` holds the booking's places. The diagrams in
- * the backend README are drawn from these rules (`bookingMachine.test.ts`
- * checks they are up to date).
+ * Events name what happened (a fact, or what a person did); what follows is
+ * the transition's effect or job. The diagrams in the backend README are
+ * drawn from these rules (`bookingMachine.test.ts` checks they are up to
+ * date).
  */
 import { defineMachine } from "@convex-dev/state-machines";
-import type { JobCtx } from "@convex-dev/state-machines";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { DataModel, Id } from "./_generated/dataModel";
 import { hasAdminProfile } from "./adminAccess";
 import { bookingEmail } from "./bookingEmailMachine";
 import { receiptValidator } from "./bookingValidators";
-import type { BookingState } from "./bookingValidators";
 import schema from "./schema";
 
 /** At most how long after booking the admins hear of it, should its confirmation not settle first. */
@@ -52,75 +49,15 @@ const REPLACEABLE: ReadonlySet<string> = new Set([
   "suppressed",
 ]);
 
-/** One transition in the rules, as `defineMachine` reads it. */
-type Transition = {
-  readonly creates?: { readonly event: string; readonly machine: string };
-  readonly description?: string;
-  readonly effect?: string;
-  readonly sends?: ReadonlyArray<{
-    readonly event: string;
-    readonly machine: string;
-    readonly onRefused: "ignore";
-  }>;
-  readonly to?: BookingState["kind"];
-};
+/** The emails' states still being tried, which a cancelled booking stops (`BOOKING_CANCELLED`). */
+const STILL_TRYING: ReadonlySet<string> = new Set(["retrying", "sending"]);
 
-/** Another address for a confirmation that hasn't arrived: from `reserved` and `announced`, which it keeps. */
-const changeEmail = {
-  creates: { event: "CONFIRMATION_REQUESTED", machine: "bookingEmail" },
-  description:
-    "The participant gave another address on the booking's page: a new confirmation goes there, and the one before is replaced.",
-  effect: "changeEmail",
-  sends: [{ event: "REPLACED", machine: "bookingEmail", onRefused: "ignore" }],
-} as const satisfies Transition;
-
-/** An admin marked it paid: the receipt goes out. */
-const markPaid = {
-  creates: { event: "RECEIPT_REQUESTED", machine: "bookingEmail" },
-  description: "An admin marked it paid (bookings.markPaid): the receipt is issued and emailed.",
-  effect: "markPaid",
-  to: "paid",
-} as const satisfies Transition;
-
-/** An admin cancelled it: its places are free again. */
-const cancel = {
-  description: "An admin cancelled it (bookings.cancel): its places are free again.",
-  effect: "cancel",
-  to: "cancelled",
-} as const satisfies Transition;
-
-/**
- * The `notifyAdmins` job: one email to every admin, saying where the
- * confirmation is (`emailDeliveries.notifyAdmins`). A nested mutation, as
- * only a function can read who the admins are (Better Auth's component),
- * and an effect can't call one.
- */
-async function notifyAdmins(ctx: JobCtx<DataModel>, bookingId: Id<"bookings">) {
-  await ctx.runMutation(internal.emailDeliveries.notifyAdmins, { bookingId });
-}
-
-/**
- * The `logSettled` job: how long the confirmation took from booking to
- * delivered or didn't arrive (`booking.confirmation_settled`: milliseconds,
- * outcome, attempts; never an address), for p50/p90/p99 in Sentry Logs
- * (backend README, Confirmation latency).
- */
-async function logSettled(
-  ctx: JobCtx<DataModel>,
-  opts: { readonly emailId: string; readonly reference: string; readonly since: number },
-) {
-  const emailId = ctx.db.normalizeId("bookingEmails", opts.emailId);
-  const email = emailId ? await ctx.db.get("bookingEmails", emailId) : null;
-  if (!email) {
-    return;
-  }
-  console.log("booking.confirmation_settled", {
-    attempts: email.state.attempts,
-    latencyMs: Math.max(0, email.state.at - opts.since),
-    outcome: email.state.kind,
-    reference: opts.reference,
-  });
-}
+/** An admin acted on it before the admins' notice went: none is needed. */
+const toldTheNotice = {
+  event: "HANDLED_BY_ADMIN",
+  machine: "adminNotice",
+  onRefused: "ignore",
+} as const satisfies { event: string; machine: string; onRefused: "ignore" };
 
 export const booking = defineMachine(
   schema,
@@ -130,74 +67,42 @@ export const booking = defineMachine(
       participant: "Only the booking form or the booking's own page can do that.",
     },
     description:
-      "A booking: its places held from the form on, confirmed once its confirmation arrives, then paid or cancelled. The admins hear of it once.",
+      "A booking: its places held from the form on, then paid or cancelled. Its confirmation's progress is the confirmation's.",
     events: {
       admin: { ADMIN_CANCELLED: {}, ADMIN_MARKED_PAID: { receipt: receiptValidator } },
-      bookingEmail: { CONFIRMATION_DELIVERED: {}, CONFIRMATION_FAILED: {} },
       participant: { PARTICIPANT_BOOKED: {}, PARTICIPANT_CHANGED_EMAIL: { to: v.string() } },
     },
     name: "booking",
     states: {
-      announced: {
-        description:
-          "Still reserved, its confirmation not arrived yet, and the admins have heard of it.",
-        on: {
-          ADMIN_CANCELLED: cancel,
-          ADMIN_MARKED_PAID: markPaid,
-          CONFIRMATION_DELIVERED: {
-            description: "The confirmation arrived, after the admins heard of the booking.",
-            effect: "confirmAnnounced",
-            job: "logSettled",
-            to: "confirmed",
-          },
-          CONFIRMATION_FAILED: {
-            description:
-              "The confirmation didn't arrive: a to-do on /admin. The admins have heard already, so no second email.",
-            job: "logSettled",
-          },
-          PARTICIPANT_CHANGED_EMAIL: changeEmail,
-        },
-      },
       cancelled: { description: "An admin cancelled it; its places are free again. Final." },
-      confirmed: {
-        description: 'Its confirmation arrived: "Du är bokad!". The admins have heard of it.',
-        on: { ADMIN_CANCELLED: cancel, ADMIN_MARKED_PAID: markPaid },
-      },
       paid: { description: "Marked paid, with its receipt's fixed copy. Final." },
       reserved: {
-        description:
-          "Its places are held and its confirmation is on its way; the admins haven't heard of it yet.",
+        description: "Its places are held; not paid yet.",
         on: {
-          ADMIN_CANCELLED: cancel,
-          ADMIN_MARKED_PAID: markPaid,
-          CONFIRMATION_DELIVERED: {
+          ADMIN_CANCELLED: {
             description:
-              "The confirmation arrived: confirmed, and the admins hear of it, delivered.",
-            effect: "confirm",
-            job: ["notifyAdmins", "logSettled"],
-            to: "confirmed",
+              "An admin cancelled it (bookings.cancel): its places are free again, and its emails still being tried stop.",
+            effect: "cancel",
+            sends: [
+              { event: "BOOKING_CANCELLED", machine: "bookingEmail", onRefused: "ignore" },
+              toldTheNotice,
+            ],
+            to: "cancelled",
           },
-          CONFIRMATION_FAILED: {
+          ADMIN_MARKED_PAID: {
+            creates: { event: "RECEIPT_REQUESTED", machine: "bookingEmail" },
             description:
-              "The confirmation didn't arrive: the admins hear of the booking now, with that in it.",
-            effect: "announce",
-            job: ["notifyAdmins", "logSettled"],
-            to: "announced",
+              "An admin marked it paid (bookings.markPaid): the receipt is issued and emailed.",
+            effect: "markPaid",
+            sends: [toldTheNotice],
+            to: "paid",
           },
-          PARTICIPANT_CHANGED_EMAIL: changeEmail,
-          SETTLE_DEADLINE_PASSED: {
+          PARTICIPANT_CHANGED_EMAIL: {
+            creates: { event: "CONFIRMATION_REQUESTED", machine: "bookingEmail" },
             description:
-              "Its confirmation hasn't settled in 15 minutes: the admins hear of it anyway, with where it is.",
-            effect: "announce",
-            job: "notifyAdmins",
-            to: "announced",
-          },
-        },
-        timers: {
-          SETTLE_DEADLINE_PASSED: {
-            after: NOTIFY_ADMINS_WITHIN_MS,
-            at: "notifyBy",
-            description: "15 minutes after booking.",
+              "The participant gave another address on the booking's page: a new confirmation goes there, and the one before is replaced.",
+            effect: "changeEmail",
+            sends: [{ event: "REPLACED", machine: "bookingEmail", onRefused: "ignore" }],
           },
         },
       },
@@ -221,11 +126,6 @@ export const booking = defineMachine(
       participant: () => true,
     },
     effects: {
-      announce: async (_ctx, { state }) => ({
-        adminNotifiedAt: Date.now(),
-        kind: "announced",
-        since: state.since,
-      }),
       book: async () => ({ kind: "reserved", since: Date.now() }),
       cancel: async () => ({ at: Date.now(), kind: "cancelled" }),
       changeEmail: async (_ctx, { create, event, id, state }) => {
@@ -236,15 +136,6 @@ export const booking = defineMachine(
         );
         return state;
       },
-      confirm: async () => {
-        const now = Date.now();
-        return { adminNotifiedAt: now, at: now, kind: "confirmed" };
-      },
-      confirmAnnounced: async (_ctx, { state }) => ({
-        adminNotifiedAt: state.adminNotifiedAt,
-        at: Date.now(),
-        kind: "confirmed",
-      }),
       markPaid: async (_ctx, { create, event, id, row }) => {
         await create(
           bookingEmail,
@@ -254,27 +145,110 @@ export const booking = defineMachine(
         return { at: Date.now(), kind: "paid", receipt: event.receipt };
       },
     },
-    jobs: {
-      logSettled: async (ctx, { from, row, state }) =>
-        await logSettled(ctx, {
-          emailId: from.id,
-          reference: row.reference,
-          since: state.since,
-        }),
-      notifyAdmins: async (ctx, { id }) => await notifyAdmins(ctx, id),
-    },
     links: {
-      // The confirmation before the new one, wherever it was left: it stops, or its to-do is handled.
-      "bookingEmail.REPLACED": async ({ db, id }) => {
-        const confirmations = await db
-          .query("bookingEmails")
-          .withIndex("by_bookingId_and_kind", (q) =>
-            q.eq("bookingId", id).eq("kind", "confirmation"),
-          )
-          .take(20);
-        return confirmations
+      // Its emails still being tried: they stop.
+      "bookingEmail.BOOKING_CANCELLED": async ({ db, id }) =>
+        (
+          await db
+            .query("bookingEmails")
+            .withIndex("by_bookingId_and_kind", (q) => q.eq("bookingId", id))
+            .order("desc")
+            .take(20)
+        )
+          .filter((email) => STILL_TRYING.has(email.state.kind))
+          .map((email) => email._id),
+      // The confirmations before the new one, wherever they were left: they stop, or their to-do is handled.
+      "bookingEmail.REPLACED": async ({ db, id }) =>
+        (
+          await db
+            .query("bookingEmails")
+            .withIndex("by_bookingId_and_kind", (q) =>
+              q.eq("bookingId", id).eq("kind", "confirmation"),
+            )
+            .order("desc")
+            .take(20)
+        )
           .filter((email) => REPLACEABLE.has(email.state.kind))
-          .map((email) => email._id);
+          .map((email) => email._id),
+      // The same row's notice.
+      "adminNotice.HANDLED_BY_ADMIN": ({ id }) => id,
+    },
+  },
+);
+
+export const adminNotice = defineMachine(
+  schema,
+  {
+    callers: { participant: "Only the booking form can do that." },
+    description:
+      "Whether the admins have heard of a booking: once, when its confirmation settles or 15 minutes after booking, whichever comes first.",
+    events: {
+      booking: { HANDLED_BY_ADMIN: {} },
+      bookingEmail: { CONFIRMATION_SETTLED: {} },
+      participant: { PARTICIPANT_BOOKED: {} },
+    },
+    field: "adminNoticeState",
+    name: "adminNotice",
+    states: {
+      pending: {
+        description: "The admins haven't heard of it yet.",
+        on: {
+          CONFIRMATION_SETTLED: {
+            description:
+              "Its confirmation was delivered, or didn't arrive: the admins hear of the booking now, saying which.",
+            effect: "send",
+            job: "notifyAdmins",
+            to: "sent",
+          },
+          HANDLED_BY_ADMIN: {
+            description: "An admin marked it paid or cancelled it first: no notice needed.",
+            effect: "skip",
+            to: "skipped",
+          },
+          SETTLE_DEADLINE_PASSED: {
+            description:
+              "Its confirmation hasn't settled in 15 minutes: the admins hear of it anyway, saying where it is.",
+            effect: "send",
+            job: "notifyAdmins",
+            to: "sent",
+          },
+        },
+        timers: {
+          SETTLE_DEADLINE_PASSED: {
+            after: NOTIFY_ADMINS_WITHIN_MS,
+            at: "notifyBy",
+            description: "15 minutes after booking.",
+          },
+        },
+      },
+      sent: { description: "The admins' notification went. Final: never a second." },
+      skipped: { description: "An admin acted on it before the notice was due. Final." },
+      start: {
+        on: {
+          PARTICIPANT_BOOKED: {
+            description: "Booked: the admins are to hear of it.",
+            effect: "await",
+            to: "pending",
+          },
+        },
+      },
+    },
+    table: "bookings",
+  },
+  {
+    callers: {
+      // As the booking's: `bookings.start` checks the request first.
+      participant: () => true,
+    },
+    effects: {
+      await: async () => ({ kind: "pending" }),
+      send: async () => ({ at: Date.now(), kind: "sent" }),
+      skip: async () => ({ at: Date.now(), kind: "skipped" }),
+    },
+    jobs: {
+      // A nested mutation: who the admins are is Better Auth's, which only a function can ask.
+      notifyAdmins: async (ctx, { id }) => {
+        await ctx.runMutation(internal.emailDeliveries.notifyAdmins, { bookingId: id });
       },
     },
   },

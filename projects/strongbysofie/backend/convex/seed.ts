@@ -148,14 +148,11 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     throw new Error(`Demo booking ${index} has no price or no seller to be made with`);
   }
   const createdAt = middayOn(demo.bookedOn);
-  // Before it is paid (`bookingMachine.ts`): confirmed once its confirmation arrived, else
-  // announced (the admins heard long ago; a bounced, delayed or retried confirmation).
-  let state: BookingState = { adminNotifiedAt: createdAt, at: createdAt, kind: "confirmed" };
-  if (demo.state.kind === "cancelled") {
-    state = { at: createdAt, kind: "cancelled" };
-  } else if (DEMO_CONFIRMATION_TROUBLE.has(index)) {
-    state = { adminNotifiedAt: createdAt, kind: "announced", since: createdAt };
-  }
+  // Before it is paid (`bookingMachine.ts`): reserved, or cancelled.
+  const state: BookingState =
+    demo.state.kind === "cancelled"
+      ? { at: createdAt, kind: "cancelled" }
+      : { kind: "reserved", since: createdAt };
   // Its own page works like a real booking's; the token is only in the (unsent) emails.
   const accessToken = newAccessToken();
   const booking = {
@@ -188,6 +185,8 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     sessionIds: [...demo.sessionIds],
     sessionsPerWeek,
     state,
+    // The admins heard of every demo booking long ago.
+    adminNoticeState: { at: createdAt, kind: "sent" },
     updatedAt: createdAt,
   } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
   const confirmation = {

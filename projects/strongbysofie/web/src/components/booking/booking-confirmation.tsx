@@ -250,6 +250,8 @@ function SaveLink() {
  * Sofie's email. Until delivered, {@link SaveLink} too.
  */
 export function BookingConfirmation(props: {
+  /** Whether another address may be given (`BookingView.canChangeEmail`). */
+  canChangeEmail: boolean;
   email: string;
   onChangeEmail: (email: string) => Promise<ConfirmationEmailChange>;
   phase: ConfirmationPhase;
@@ -272,7 +274,16 @@ export function BookingConfirmation(props: {
         <p className="font-semibold text-destructive" role="alert">
           {m.booking_confirmation_failed({ email: props.email })}
         </p>
-        <FixEmailForm onChangeEmail={props.onChangeEmail} />
+        {props.canChangeEmail ? <FixEmailForm onChangeEmail={props.onChangeEmail} /> : null}
+        <SaveLink />
+      </div>
+    );
+  }
+  if (props.phase === "held") {
+    // Not sent for a reason that isn't the address: an admin sees to it. Never "fix your address".
+    return (
+      <div data-confirmation="held">
+        <p className="mt-4 font-semibold">{m.booking_confirmation_held({ email: props.email })}</p>
         <SaveLink />
       </div>
     );

@@ -168,24 +168,36 @@ async function bookingHistory(t: TestConvex, id: Id<"bookings">) {
   return history.map((fact) => [fact.kind, fact.event, fact.from, fact.to, fact.by.split(":")[0]]);
 }
 
-test("delivered first: confirmed, and the admins hear of it at once, saying so; the timer finds nothing to do", async () => {
+async function noticeHistory(t: TestConvex, id: Id<"bookings">) {
+  const history = await listHistoryOf(t, components.stateMachines, "adminNotice", id);
+  return history.map((fact) => [fact.kind, fact.event, fact.from, fact.to, fact.by.split(":")[0]]);
+}
+
+async function noticeOf(t: TestConvex, id: Id<"bookings">) {
+  return (await t.run(async (ctx) => await ctx.db.get("bookings", id)))?.adminNoticeState;
+}
+
+async function pageOf(t: TestConvex, token: string) {
+  return await t.query(api.bookings.byToken, { token });
+}
+
+test("delivered first: the page says booked, and the admins hear of it at once, saying so; the timer finds nothing to do", async () => {
   await using env = setup(acceptsAll);
   const t = env.t;
   await keepAppIdsApart(t);
   const { courseId } = await openCourse(t);
   const anna = await book(t, startArgs(courseId));
   expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
-  expect((await t.query(api.bookings.byToken, { token: anna.accessToken }))?.status).toBe(
-    "reserved",
-  );
+  expect(await noticeOf(t, anna.id)).toMatchObject({ kind: "pending" });
+  expect((await pageOf(t, anna.accessToken))?.status).toBe("reserved");
 
   await webhook(t, { status: "delivered", to: "anna@example.com" });
   await runDueNow(t);
-  const confirmed = await stateOf(t, anna.id);
-  expect(confirmed).toMatchObject({ kind: "confirmed" });
-  expect((await t.query(api.bookings.byToken, { token: anna.accessToken }))?.status).toBe(
-    "confirmed",
-  );
+  // The booking is still just reserved; "booked" is its confirmation's having arrived.
+  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
+  expect((await pageOf(t, anna.accessToken))?.status).toBe("confirmed");
+  const sent = await noticeOf(t, anna.id);
+  expect(sent).toMatchObject({ kind: "sent" });
   expect(notifications(env.sent)).toEqual([
     expect.stringContaining("Bekräftelsen är levererad till anna@example.com"),
   ]);
@@ -196,14 +208,17 @@ test("delivered first: confirmed, and the admins hear of it at once, saying so; 
 
   await advanceTime(t, NOTIFY_ADMINS_WITHIN_MS + 60_000);
   expect(notifications(env.sent)).toHaveLength(1);
-  expect(await stateOf(t, anna.id)).toEqual(confirmed);
+  expect(await noticeOf(t, anna.id)).toEqual(sent);
   expect(await bookingHistory(t, anna.id)).toEqual([
     ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
-    ["step", "CONFIRMATION_DELIVERED", "reserved", "confirmed", "bookingEmail"],
+  ]);
+  expect(await noticeHistory(t, anna.id)).toEqual([
+    ["step", "PARTICIPANT_BOOKED", "start", "pending", "participant"],
+    ["step", "CONFIRMATION_SETTLED", "pending", "sent", "bookingEmail"],
   ]);
 });
 
-test("the timer first: announced at 15 minutes, saying the confirmation is on its way; delivered later, confirmed, no second email", async () => {
+test("the timer first: the admins hear at 15 minutes that the confirmation is on its way; delivered later, no second email", async () => {
   let down = true;
   await using env = setup((to) =>
     down && to === "anna@example.com" ? unavailable() : acceptsAll(to),
@@ -214,12 +229,11 @@ test("the timer first: announced at 15 minutes, saying the confirmation is on it
   const anna = await book(t, startArgs(courseId));
 
   await advanceTime(t, NOTIFY_ADMINS_WITHIN_MS - 10_000);
-  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
+  expect(await noticeOf(t, anna.id)).toMatchObject({ kind: "pending" });
   expect(notifications(env.sent)).toEqual([]);
   await advanceTime(t, 20_000);
   await runDueNow(t);
-  const announced = await stateOf(t, anna.id);
-  expect(announced).toMatchObject({ kind: "announced" });
+  expect(await noticeOf(t, anna.id)).toMatchObject({ kind: "sent" });
   expect(notifications(env.sent)).toEqual([
     expect.stringContaining("Bekräftelsen till anna@example.com skickas fortfarande."),
   ]);
@@ -229,20 +243,15 @@ test("the timer first: announced at 15 minutes, saying the confirmation is on it
   await advanceTime(t, 6 * 60 * 60_000);
   await webhook(t, { status: "delivered", to: "anna@example.com" });
   await runDueNow(t);
-  expect(await stateOf(t, anna.id)).toEqual({
-    adminNotifiedAt: announced?.kind === "announced" ? announced.adminNotifiedAt : 0,
-    at: expect.any(Number),
-    kind: "confirmed",
-  });
+  expect((await pageOf(t, anna.accessToken))?.status).toBe("confirmed");
   expect(notifications(env.sent)).toHaveLength(1);
-  expect(await bookingHistory(t, anna.id)).toEqual([
-    ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
-    ["step", "SETTLE_DEADLINE_PASSED", "reserved", "announced", "timer"],
-    ["step", "CONFIRMATION_DELIVERED", "announced", "confirmed", "bookingEmail"],
+  expect(await noticeHistory(t, anna.id)).toEqual([
+    ["step", "PARTICIPANT_BOOKED", "start", "pending", "participant"],
+    ["step", "SETTLE_DEADLINE_PASSED", "pending", "sent", "timer"],
   ]);
 });
 
-test("a bounce first: announced at once, saying it didn't arrive; the timer finds nothing to do", async () => {
+test("a bounce first: the admins hear at once that it didn't arrive; the timer finds nothing to do", async () => {
   await using env = setup(acceptsAll);
   const t = env.t;
   await keepAppIdsApart(t);
@@ -251,19 +260,21 @@ test("a bounce first: announced at once, saying it didn't arrive; the timer find
 
   await webhook(t, { status: "bounced", to: "anna@example.com" });
   await runDueNow(t);
-  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "announced" });
+  expect(await noticeOf(t, anna.id)).toMatchObject({ kind: "sent" });
   expect(notifications(env.sent)).toEqual([
     expect.stringContaining("Bekräftelsen kom inte fram till anna@example.com"),
   ]);
   await advanceTime(t, NOTIFY_ADMINS_WITHIN_MS + 60_000);
   expect(notifications(env.sent)).toHaveLength(1);
-  // The booking stands, its place held: Sofie, or a fixed address, takes it from here.
-  expect((await t.query(api.bookings.byToken, { token: anna.accessToken }))?.status).toBe(
-    "reserved",
-  );
+  // The booking stands, its place held, and the page offers to fix the address.
+  expect(await pageOf(t, anna.accessToken)).toMatchObject({
+    canChangeEmail: true,
+    confirmation: "undelivered",
+    status: "reserved",
+  });
 });
 
-test("settled while the timer is already overdue: the step out of reserved takes its deadline, so the admins hear once", async () => {
+test("settled while the timer is already overdue: leaving pending takes its deadline, so the admins hear once", async () => {
   await using env = setup(acceptsAll);
   const t = env.t;
   await keepAppIdsApart(t);
@@ -275,14 +286,25 @@ test("settled while the timer is already overdue: the step out of reserved takes
   await webhook(t, { status: "delivered", to: "anna@example.com" });
   await advanceTime(t, 60_000);
   await runDueNow(t);
-  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "confirmed" });
   expect(notifications(env.sent)).toEqual([
     expect.stringContaining("Bekräftelsen är levererad till anna@example.com"),
   ]);
-  expect((await bookingHistory(t, anna.id)).map((fact) => fact[1])).toEqual([
+  expect((await noticeHistory(t, anna.id)).map((fact) => fact[1])).toEqual([
     "PARTICIPANT_BOOKED",
-    "CONFIRMATION_DELIVERED",
+    "CONFIRMATION_SETTLED",
   ]);
+});
+
+test("an admin who marks it paid or cancels it first needs no notice", async () => {
+  await using env = setup((to) => (to === "anna@example.com" ? unavailable() : acceptsAll(to)));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { admin, courseId } = await openCourse(t);
+  const anna = await book(t, startArgs(courseId));
+  await admin.mutation(api.bookings.cancel, { bookingId: anna.id });
+  await advanceTime(t, NOTIFY_ADMINS_WITHIN_MS + 60_000);
+  expect(await noticeOf(t, anna.id)).toMatchObject({ kind: "skipped" });
+  expect(notifications(env.sent)).toEqual([]);
 });
 
 /** A paid booking's receipt, from a booking the demo seed paid. */
@@ -310,11 +332,7 @@ function bookingStateOf(
   const at = Date.now();
   switch (kind) {
     case "reserved":
-      return { kind, notifyBy: Number.MAX_SAFE_INTEGER, since: at };
-    case "announced":
-      return { adminNotifiedAt: at, kind, since: at };
-    case "confirmed":
-      return { adminNotifiedAt: at, at, kind };
+      return { kind, since: at };
     case "paid":
       return { at, kind, receipt };
     case "cancelled":
@@ -324,13 +342,7 @@ function bookingStateOf(
 
 /** What the participant's and the admins' events do in each state: the state after, or refused. */
 const EXPECTED = {
-  announced: {
-    ADMIN_CANCELLED: "cancelled",
-    ADMIN_MARKED_PAID: "paid",
-    PARTICIPANT_CHANGED_EMAIL: "announced",
-  },
   cancelled: {},
-  confirmed: { ADMIN_CANCELLED: "cancelled", ADMIN_MARKED_PAID: "paid" },
   paid: {},
   reserved: {
     ADMIN_CANCELLED: "cancelled",
@@ -427,12 +439,11 @@ test("another address: a new confirmation goes there, and the one before is repl
     kind: "bounced",
   });
   expect(after["anna.fixed@example.com"]?.state.kind).toBe("accepted");
-  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "announced" });
+  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
   expect(await bookingHistory(t, anna.id)).toEqual([
     ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
     ["step", "PARTICIPANT_CHANGED_EMAIL", "reserved", "reserved", "participant"],
-    ["step", "CONFIRMATION_FAILED", "reserved", "announced", "bookingEmail"],
-    ["step", "PARTICIPANT_CHANGED_EMAIL", "announced", "announced", "participant"],
+    ["step", "PARTICIPANT_CHANGED_EMAIL", "reserved", "reserved", "participant"],
   ]);
   const first = after["anna@example.com"];
   const fixed = after["anna.fixed@example.com"];
@@ -450,11 +461,21 @@ test("another address: a new confirmation goes there, and the one before is repl
   // Delivered: confirmed, and no other address may be given.
   await webhook(t, { status: "delivered", to: "anna.fixed@example.com" });
   await runDueNow(t);
-  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "confirmed" });
+  expect((await pageOf(t, anna.accessToken))?.status).toBe("confirmed");
   expect(await change("someone.else@example.com")).toEqual({
     outcome: "rejected",
     problem: "NOT_NEEDED",
   });
+
+  // A bounce after it was delivered: the page offers another address again, and it is taken.
+  vi.advanceTimersByTime(60_000);
+  await webhook(t, { status: "bounced", to: "anna.fixed@example.com" });
+  expect(await pageOf(t, anna.accessToken)).toMatchObject({
+    canChangeEmail: true,
+    confirmation: "undelivered",
+    status: "reserved",
+  });
+  expect(await change("anna.third@example.com")).toEqual({ outcome: "changed" });
 });
 
 test("marking paid sends the receipt through its own email machine; cancelling frees the place", async () => {
@@ -723,4 +744,82 @@ test("jobs the code before the machines scheduled still do their work, once, and
     email: "receipt",
     reference: anna.reference,
   });
+});
+
+test("refused for a reason of ours (403): the page says it comes as soon as it can, offers no other address, and an admin tries it again", async () => {
+  let refused = true;
+  await using env = setup((to) =>
+    refused && to === "anna@example.com"
+      ? Response.json(
+          { message: "The domain is not verified.", name: "validation_error" },
+          { status: 403 },
+        )
+      : acceptsAll(to),
+  );
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { admin, courseId } = await openCourse(t);
+  const anna = await book(t, startArgs(courseId));
+  expect(await pageOf(t, anna.accessToken)).toMatchObject({
+    canChangeEmail: false,
+    confirmation: "held",
+    status: "reserved",
+  });
+  const [problem] = (await admin.query(api.bookings.emailProblems, {})) ?? [];
+  expect(problem).toMatchObject({ kind: "confirmation", retryable: true, status: "rejected" });
+  if (!problem) {
+    throw new Error("expected the to-do");
+  }
+  // The domain verified: an admin asks for it again, and it goes.
+  refused = false;
+  await admin.mutation(api.bookings.retryEmail, { id: problem.id });
+  await runDueNow(t);
+  expect((await pageOf(t, anna.accessToken))?.confirmation).toBe("accepted");
+});
+
+test("a refused address can't be retried by an admin: the participant gives another", async () => {
+  await using env = setup((to) =>
+    to === "anna@example.com"
+      ? Response.json({ message: "Invalid `to` field.", name: "validation_error" }, { status: 422 })
+      : acceptsAll(to),
+  );
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { admin, courseId } = await openCourse(t);
+  const anna = await book(t, startArgs(courseId));
+  expect(await pageOf(t, anna.accessToken)).toMatchObject({
+    canChangeEmail: true,
+    confirmation: "undelivered",
+  });
+  const [problem] = (await admin.query(api.bookings.emailProblems, {})) ?? [];
+  expect(problem).toMatchObject({ retryable: false, status: "rejected" });
+});
+
+test("cancelling a booking stops its emails still being tried, and nothing more is sent for it", async () => {
+  await using env = setup((to) => (to === "anna@example.com" ? unavailable() : acceptsAll(to)));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { admin, courseId } = await openCourse(t);
+  const anna = await book(t, startArgs(courseId));
+  await admin.mutation(api.bookings.cancel, { bookingId: anna.id });
+  const sentBefore = env.sent.length;
+  await advanceTime(t, 24 * 60 * 60_000);
+  const [confirmation] = await t.run(async (ctx) => await ctx.db.query("bookingEmails").collect());
+  expect(confirmation?.state.kind).toBe("stopped");
+  expect(env.sent).toHaveLength(sentBefore);
+});
+
+test("Resend's sent may carry an earlier time than ours for accepted: it still moves it along", async () => {
+  await using env = setup(acceptsAll);
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { courseId } = await openCourse(t);
+  await book(t, startArgs(courseId));
+  const recorded = await t.mutation(internal.emailDeliveries.recordEvent, {
+    problem: null,
+    resendId: "re_anna@example.com",
+    status: "sent",
+    statusAt: Date.now() - 60_000,
+  });
+  expect(recorded).toMatchObject({ changed: true });
 });

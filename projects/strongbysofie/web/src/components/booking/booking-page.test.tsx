@@ -977,8 +977,10 @@ describe("problems with the days, for every way of reaching them", () => {
     });
     const message = screen.getByText(m.book_validation_days());
     const group = screen.getByRole("group", { name: m.book_days_hint() });
+    expect(day(/Torsdagar/).getAttribute("aria-invalid")).toBe("true");
+    // A group isn't a field: it points at the message, and only the boxes are invalid.
+    expect(group.getAttribute("aria-invalid")).toBeNull();
     for (const element of [group, day(/Torsdagar/)]) {
-      expect(element.getAttribute("aria-invalid")).toBe("true");
       expect(element.getAttribute("aria-describedby")).toBe(message.id);
     }
     // Read before the cards, and seen with the first.

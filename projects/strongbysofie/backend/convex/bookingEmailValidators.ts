@@ -75,6 +75,8 @@ export const bookingEmailStateValidator = v.union(
     at,
     attempts,
     handledAt,
+    /** Whose to fix: the address (`recipient`), our setup (`config`) or our email (`payload`). */
+    failure: v.union(v.literal("config"), v.literal("payload"), v.literal("recipient")),
     kind: v.literal("rejected"),
     /** Why Resend refused it, or why it couldn't be written. */
     problem: v.string(),
@@ -100,6 +102,8 @@ export const bookingEmailStateValidator = v.union(
   v.object({ ...trouble, kind: v.literal("suppressed") }),
   /** Another address was given while it was being tried; a new confirmation went there. */
   v.object({ at, attempts, kind: v.literal("replaced") }),
+  /** Its booking was cancelled while it was being tried: it stops. */
+  v.object({ at, attempts, kind: v.literal("stopped") }),
 );
 
 export type BookingEmailState = Infer<typeof bookingEmailStateValidator>;
@@ -179,12 +183,22 @@ export function confirmationPhase(state: BookingEmailState): ConfirmationPhase {
     // A replaced one never answers for a booking: the newer confirmation does.
     case "replaced":
       return "sending";
-    default:
+    // The address: the participant can fix it.
+    case "bounced":
+    case "suppressed":
       return "undelivered";
+    case "rejected":
+      return state.failure === "recipient" ? "undelivered" : "held";
+    // Not the address's fault (our setup, our bug, Resend's own failure, every try spent, or
+    // the booking cancelled): an admin sees to it.
+    case "failed":
+    case "gave_up":
+    case "stopped":
+      return "held";
   }
 }
 
-/** Whether a confirmation is done with: delivered, or didn't arrive. */
+/** Whether a confirmation is done with: delivered, didn't arrive, or isn't to be tried again. */
 export function isSettled(phase: ConfirmationPhase) {
-  return phase === "delivered" || phase === "undelivered";
+  return phase === "delivered" || phase === "undelivered" || phase === "held";
 }

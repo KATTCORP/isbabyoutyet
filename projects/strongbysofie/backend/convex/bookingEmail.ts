@@ -6,9 +6,9 @@
  *
  * - when it is made, a confirmation to the participant in their language
  *   (their lasting record, with how to pay when Sofie has saved a bankgiro
- *   or Swish number), whose first attempt the booking form waits for, so a
- *   mistyped address is caught while they are on it; then a notification
- *   to every admin account;
+ *   or Swish number), which the booking's page follows live, so a mistyped
+ *   address can be fixed there; then, once, a notification to every admin
+ *   account (the booking's `adminNotice`);
  * - when Sofie marks it paid, the receipt to the participant.
  *
  * The facts are formatted by `src/emailInputs.ts` and laid out by

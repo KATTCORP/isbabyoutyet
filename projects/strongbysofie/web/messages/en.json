@@ -817,7 +817,7 @@
   "admin_publish_many_description": "The ones you tick then show on the home page and can be booked right away. Check the dates and prices first! You can change the status again whenever you like.",
   "book_wait_sending": "Sending your confirmation to {email}…",
   "book_wait_delivering": "Almost there – waiting for the email to arrive…",
-  "book_wait_reserved": "Your spot is reserved 💕 You can leave this page, the link to your booking comes in the email.",
+  "book_wait_reserved": "Your spot is reserved 💕 The link to your booking comes in the email, and this page always shows how it's going.",
   "book_wait_playful_1": "It's taking a little longer than usual – the email is warming up… 🥊",
   "book_wait_playful_2": "Shadowboxing its way through the internet…",
   "book_wait_playful_3": "The baby just fell asleep, and so did the email, apparently 😴",
@@ -844,5 +844,9 @@
   "booking_copy_link": "Copy the link",
   "booking_link_copied": "Link copied 💕",
   "booking_link_copy_failed": "Couldn't copy it. Bookmark the page instead!",
-  "admin_sent_email_status_silent": "sent, no delivery report"
+  "admin_sent_email_status_silent": "sent, no delivery report",
+  "booking_confirmation_held": "Your spot is reserved 💕 We'll send your confirmation to {email} as soon as we can – there's nothing you need to do.",
+  "admin_sent_email_status_stopped": "stopped (booking cancelled)",
+  "admin_email_problem_retry": "Try again",
+  "admin_email_problem_retried": "Sending again"
 }

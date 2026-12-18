@@ -630,7 +630,7 @@ test("an answer from Resend without an id can't be followed: rejected as ours, a
   ]);
 });
 
-test("retries run out after the eighth try: given up, Sentry, and a to-do", async () => {
+test("retries run out after the twelfth try: given up, Sentry, and a to-do", async () => {
   await using env = setup((to) =>
     to === "anna@example.com" ? unavailable() : accepted("re_sofie"),
   );
@@ -666,8 +666,10 @@ test("retries run out after the eighth try: given up, Sentry, and a to-do", asyn
     }),
   ]);
   // The booking stands, its places held, and the admins heard of it at 15 minutes: Sofie
-  // gets in touch another way.
-  expect((await rows(t)).bookings.map((booking) => booking.state.kind)).toEqual(["announced"]);
+  // gets in touch another way (or tries it again once Resend is back).
+  expect(
+    (await rows(t)).bookings.map((booking) => [booking.state.kind, booking.adminNoticeState.kind]),
+  ).toEqual([["reserved", "sent"]]);
 });
 
 test("an attempt for an email no longer being tried sends nothing and changes nothing", async () => {

@@ -64,7 +64,8 @@ function fakeConvex(
       );
     }
     if (command === "run machines:wakeTimerLoop") {
-      return Effect.succeed("null");
+      // It returns null, for which `convex run` prints nothing.
+      return Effect.succeed("");
     }
     if (command === "run bookings:dropLegacyFields") {
       return Effect.succeed(JSON.stringify({ changed: 2 }));

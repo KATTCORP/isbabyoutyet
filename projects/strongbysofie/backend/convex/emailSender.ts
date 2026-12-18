@@ -93,9 +93,8 @@ function formatResendFrom(from: EmailAddress) {
 }
 
 /**
- * How long a send waits for Resend before giving up on it. `bookings.start`
- * waits for the first one while the person looks at the form; a timed-out
- * send is tried again later with the same idempotency key.
+ * How long a send waits for Resend before giving up on it; a timed-out send
+ * is tried again later with the same idempotency key.
  */
 export const RESEND_TIMEOUT_MS = 15_000;
 
@@ -209,6 +208,8 @@ function refusesRecipient(opts: { readonly message: string; readonly status: num
  */
 export class EmailRefusedError extends Error {
   readonly detail: string | null;
+  /** Resend's error name (`validation_error`, `invalid_idempotent_request`, …), when it gave one. */
+  readonly resendName: string | null;
   readonly recipientRefused: boolean;
   /** How long Resend asked us to wait (`Retry-After`, on a 429), in ms; `null` when it didn't say. */
   readonly retryAfterMs: number | null;
@@ -222,6 +223,7 @@ export class EmailRefusedError extends Error {
     const name = opts.reason?.name ?? null;
     super(`Resend rejected the message (${opts.status})${name === null ? "" : `: ${name}`}`);
     this.name = "EmailRefusedError";
+    this.resendName = name;
     this.detail =
       opts.reason === null
         ? null
@@ -268,7 +270,7 @@ export function retryAfterMs(opts: { readonly header: string | null; readonly no
  * Why a send didn't go, and so what happens next (backend README, Emails):
  *
  * - `recipient`: Resend won't take the address (a typo). Not retried, and
- *   not an incident: `bookings.start` asks for the address again.
+ *   not an incident: the booking's page asks for another address.
  * - `transient`: a rate limit (429), Resend down (5xx), a timeout or the
  *   network. Retried with backoff.
  * - `config`: ours to fix outside the code: a bad API key (401), the domain
@@ -294,7 +296,12 @@ function refusalKind(error: EmailRefusedError): SendFailureKind {
   if (error.status === 401 || error.status === 403) {
     return "config";
   }
-  // 409: Resend still working on an earlier request with the same idempotency key.
+  // 409 with `invalid_idempotent_request`: the same key with another payload, which no retry
+  // under that key can send (a bug of ours). Any other 409: Resend still working on an earlier
+  // request with the same key (`concurrent_idempotent_requests`), which passes.
+  if (error.status === 409 && error.resendName === "invalid_idempotent_request") {
+    return "payload";
+  }
   if (error.status === 408 || error.status === 409 || error.status === 429 || error.status >= 500) {
     return "transient";
   }

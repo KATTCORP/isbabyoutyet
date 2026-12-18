@@ -14,6 +14,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 function booking(overrides: Partial<BookingView>): BookingView {
   return {
     amountSek: 1650,
+    canChangeEmail: false,
     confirmation: "delivered",
     course: {
       id: "course-mamma",
@@ -163,7 +164,7 @@ test("didn't arrive: says so, offers to fix the address, or Sofie's email, and s
   }));
   using _view = await renderWithRouter(
     <BookingStatusView
-      booking={booking({ confirmation: "undelivered", status: "reserved" })}
+      booking={booking({ canChangeEmail: true, confirmation: "undelivered", status: "reserved" })}
       locale="sv"
       onChangeEmail={onChangeEmail}
     />,
@@ -392,4 +393,49 @@ test("a booking from before confirmations were followed says nothing of its emai
   expect(document.querySelector("[data-confirmation]")).toBeNull();
   expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
+});
+
+test("not sent for a reason of ours: reserved, sent as soon as we can, and no other address asked for", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({ confirmation: "held", status: "reserved" })}
+      locale="sv"
+      onChangeEmail={noChange}
+    />,
+  );
+  expect(page().textContent).toContain(m.booking_confirmation_held({ email: "anna@example.com" }));
+  expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
+  expect(page().textContent).not.toContain(
+    m.booking_confirmation_failed({ email: "anna@example.com" }),
+  );
+});
+
+test("didn't arrive but another address isn't offered: no form", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({ canChangeEmail: false, confirmation: "undelivered", status: "reserved" })}
+      locale="sv"
+      onChangeEmail={noChange}
+    />,
+  );
+  expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
+});
+
+test("copying the link can fail, and says so", async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>(async () => {
+    throw new Error("denied");
+  });
+  using _clipboard: Disposable = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({ confirmation: "accepted", status: "reserved" })}
+      locale="sv"
+      onChangeEmail={noChange}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: m.booking_copy_link() }));
+  await vi.waitFor(() => {
+    expect(writeText).toHaveBeenCalled();
+  });
 });

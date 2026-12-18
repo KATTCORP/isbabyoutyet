@@ -179,6 +179,7 @@ function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: O
       <p className="mt-4">{intro(booking)}</p>
       {isUnpaid(booking) ? (
         <BookingConfirmation
+          canChangeEmail={booking.canChangeEmail}
           email={booking.participant.email}
           onChangeEmail={props.onChangeEmail}
           phase={booking.confirmation}

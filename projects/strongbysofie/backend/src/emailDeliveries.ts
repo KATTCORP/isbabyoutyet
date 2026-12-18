@@ -18,8 +18,8 @@ export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
  *   ({@link retryDelayMs}).
  * - `logged`: a local backend printed it; nothing was sent.
  * - `rejected`: Resend refused it for good (the address, our API key or
- *   domain, or a bug of ours), so it isn't tried again. A confirmation whose
- *   address is refused while the form waits undoes its booking instead.
+ *   domain, or a bug of ours), so it isn't tried again by itself; an admin
+ *   may ask for it again once ours is fixed.
  * - `gave_up`: every one of its {@link EMAIL_MAX_ATTEMPTS} attempts failed.
  * - `accepted`: Resend took it; nothing heard since (previews and
  *   deployments without a webhook stay here).
@@ -27,6 +27,7 @@ export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
  *   `delivered`, `bounced`, `complained`, `failed`, `suppressed`.
  * - `replaced`: the participant gave another address while it was still
  *   being tried; a new confirmation went to that one instead.
+ * - `stopped`: its booking was cancelled while it was still being tried.
  * - `silent`: Resend took it, but no webhook said more within a couple of
  *   minutes (none on previews; a broken one in production): sent, as far
  *   as anyone knows. A later event still moves it along.
@@ -50,6 +51,7 @@ export const EMAIL_DELIVERY_STATUSES = [
   "suppressed",
   "replaced",
   "silent",
+  "stopped",
 ] as const;
 
 export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number];
@@ -71,6 +73,9 @@ export type ConfirmationPhase =
   | "sending"
   | "sent"
   | "undelivered"
+  // Not sent, for a reason that isn't the address (our setup or our bug, or Resend
+  // down for every try): an admin tries again; the page says it comes as soon as it can.
+  | "held"
   // A booking from before confirmations were rows: nothing is known of its email.
   | "unknown";
 
@@ -145,9 +150,10 @@ export function backoffCeilingMs(attempts: number) {
  * backoff with full jitter, a random wait between 0 and
  * {@link backoffCeilingMs}, so emails that failed together (Resend down for
  * everyone) don't all come back at once. When Resend said how long to wait
- * (`Retry-After`, on a 429), it waits at least that, but never past the
- * ceiling, so every email is given up on within Resend's 24-hour
- * idempotency window. The `bookingEmail` machine's `retryLater` effect
+ * (`Retry-After`, on a 429), it waits at least that, even past the ceiling:
+ * trying sooner would only be refused again. Without one, every email is
+ * given up on within Resend's 24-hour idempotency window. The
+ * `bookingEmail` machine's `retryLater` effect
  * (`convex/bookingEmailMachine.ts`) calls it with `Math.random()`.
  */
 export function retryDelayMs(opts: {
@@ -160,7 +166,7 @@ export function retryDelayMs(opts: {
 }) {
   const ceiling = backoffCeilingMs(opts.attempts);
   const jittered = Math.floor(opts.random * ceiling);
-  return Math.min(ceiling, Math.max(opts.retryAfterMs ?? 0, jittered));
+  return Math.max(opts.retryAfterMs ?? 0, jittered);
 }
 
 /** The most characters of Resend's explanation kept with a delivery. */

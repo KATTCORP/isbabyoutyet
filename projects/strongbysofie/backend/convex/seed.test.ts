@@ -113,9 +113,9 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   const kinds = rows.map((row) => row.state.kind);
   expect(kinds.filter((kind) => kind === "paid")).toHaveLength(12);
   expect(kinds.filter((kind) => kind === "cancelled")).toHaveLength(1);
-  // Unpaid: confirmed, or announced while its confirmation is in trouble (bounced, delayed, retried).
-  expect(kinds.filter((kind) => kind === "confirmed")).toHaveLength(5);
-  expect(kinds.filter((kind) => kind === "announced")).toHaveLength(3);
+  expect(kinds.filter((kind) => kind === "reserved")).toHaveLength(8);
+  // The admins heard of every demo booking.
+  expect(rows.every((row) => row.adminNoticeState.kind === "sent")).toBe(true);
   // Paid ones have receipts from the real series, with no gaps; nothing else does.
   expect(
     rows.flatMap((row) => (row.state.kind === "paid" ? [row.state.receipt.number] : [])).toSorted(),
@@ -151,7 +151,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
   expect(await t.run(async (ctx) => await ctx.db.query("settings").collect())).toHaveLength(1);
   expect(await admin.query(api.settings.getSeller, {})).toEqual({ seller: DEMO_SELLER });
 
-  const unpaid = before.find((row) => row.state.kind === "confirmed");
+  const unpaid = before.find((row) => row.state.kind === "reserved");
   if (!unpaid) {
     throw new Error("expected an unpaid demo booking");
   }

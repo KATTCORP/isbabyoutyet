@@ -443,7 +443,8 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
       swish: "070-174 06 99",
     },
     receiptNumber: null,
-    // Delivered: confirmed ("Du är bokad!").
+    // Delivered: confirmed ("Du är bokad!"), so no other address is offered.
+    canChangeEmail: false,
     status: "confirmed",
   });
   const everything = JSON.stringify(page);
@@ -1422,7 +1423,7 @@ test("no receipt is issued until the seller details are saved", async () => {
     admin.mutation(api.bookings.markPaid, { bookingId, method: "bankgiro", paidOn: "2027-01-11" });
 
   expect(await errorData(pay())).toEqual({ code: "SELLER_MISSING" });
-  expect((await bookingRow(t, anna.reference)).state.kind).toBe("confirmed");
+  expect((await bookingRow(t, anna.reference)).state.kind).toBe("reserved");
   expect(await receiptCounters(t)).toEqual([]);
 
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
@@ -1506,7 +1507,7 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
   await expect(visitor.mutation(api.bookings.cancel, { bookingId })).rejects.toThrow(
     "Not authorized",
   );
-  expect((await bookingRow(t, anna.reference)).state.kind).toBe("confirmed");
+  expect((await bookingRow(t, anna.reference)).state.kind).toBe("reserved");
   expect(await admin.query(api.bookings.counts, {})).toEqual([
     { booked: 1, courseId, paid: 0, sessions: NO_LIMIT_DAYS },
   ]);

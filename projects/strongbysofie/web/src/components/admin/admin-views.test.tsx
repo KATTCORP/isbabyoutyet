@@ -176,6 +176,7 @@ test("a brand new site's overview says what each part is for and what to do firs
       locale="sv"
       onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
+      onRetryEmail={vi.fn()}
       openCourses={[]}
     />,
   );
@@ -206,6 +207,7 @@ test("the overview shows what needs Sofie, what is open with the places left, an
       locale="sv"
       onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
+      onRetryEmail={vi.fn()}
       openCourses={open}
     />,
   );
@@ -243,6 +245,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
         locale="sv"
         onDismissEmailProblem={vi.fn()}
         onPublish={vi.fn<PublishCourses>()}
+        onRetryEmail={vi.fn()}
         openCourses={[]}
       />,
     );
@@ -259,6 +262,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
       locale="sv"
       onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
+      onRetryEmail={vi.fn()}
       openCourses={[unlimited]}
     />,
   );
@@ -267,6 +271,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
 
 test("emails that didn't arrive are the first to-do, each leading to its booking and marked done from there", async () => {
   const onDismiss = vi.fn<(id: EmailProblem["id"]) => Promise<void>>().mockResolvedValue(undefined);
+  const onRetry = vi.fn<(id: EmailProblem["id"]) => Promise<void>>().mockResolvedValue(undefined);
   const problem: EmailProblem = {
     attempts: 1,
     bookingId: bookingId("booking-anna"),
@@ -277,6 +282,7 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
     participantName: "Anna Andersson",
     problem: "Permanent/General: The email account that you tried to reach does not exist.",
     reference: "NA2222",
+    retryable: false,
     status: "bounced",
     statusAt: Date.parse("2027-01-12T09:30:04.000Z"),
     to: "anna@example.com",
@@ -308,6 +314,7 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
           problem:
             "Gave up after 12 attempts: Resend rejected the message (503): internal_server_error",
           reference: "GAVEUP",
+          retryable: true,
           status: "gave_up",
         },
       ]}
@@ -315,6 +322,7 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
       locale="sv"
       onDismissEmailProblem={onDismiss}
       onPublish={vi.fn<PublishCourses>()}
+      onRetryEmail={onRetry}
       openCourses={[]}
     />,
   );
@@ -353,6 +361,14 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
   }
   fireEvent.click(first);
   expect(onDismiss).toHaveBeenCalledExactlyOnceWith("delivery-1");
+  // Only the one never sent for a reason of ours can be tried again, from here.
+  const retries = document.querySelectorAll<HTMLButtonElement>("[data-email-problem-retry]");
+  expect(retries).toHaveLength(1);
+  expect(retries[0]?.closest("[data-email-problem]")?.getAttribute("data-email-problem")).toBe(
+    "GAVEUP",
+  );
+  retries[0]?.click();
+  expect(onRetry).toHaveBeenCalledWith("delivery-3");
 });
 
 type BookingsProps = {

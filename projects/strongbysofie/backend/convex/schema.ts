@@ -37,7 +37,10 @@ export default defineSchema({
     .index("by_reference", ["reference"])
     .index("by_accessTokenHash", ["accessTokenHash"])
     .index("by_courseId_and_state_kind", ["courseId", "state.kind"])
-    .index("by_state_kind_and_notifyBy", ["state.kind", "state.notifyBy"])
+    .index("by_adminNoticeState_kind_and_notifyBy", [
+      "adminNoticeState.kind",
+      "adminNoticeState.notifyBy",
+    ])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 
   // At most one row (`calendarFeed.ts`): the token in the address of Sofie's
