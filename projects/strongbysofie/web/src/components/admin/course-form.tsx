@@ -701,7 +701,7 @@ export function CourseFormView(props: {
 
   return (
     <FormGuardProvider guard={guard}>
-      <Ask<boolean>
+      <Ask
         renderModal={(question) => (
           <AlertDialog
             onOpenChange={(open) => {

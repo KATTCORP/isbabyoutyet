@@ -7,7 +7,7 @@ by its subpath.
 | Export                              | What                                                                          | Docs                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
 | `@workspace/ui-patterns/form-guard` | "May we leave this unsaved form?" for overlay dismissal and in-app navigation | [`src/form-guard/`](src/form-guard/README.md) |
-| `@workspace/ui-patterns/ask`        | `await` a modal's answer: `const ok = await ask()` from a render prop         | [`src/ask/`](src/ask/README.md)               |
+| `@workspace/ui-patterns/ask`        | `await` a yes/no modal: `const yes = await ask()` from a render prop          | [`src/ask/`](src/ask/README.md)               |
 
 **Adding a pattern:** put it in `src/<name>/` with its tests and a `README.md`
 (plus an `AGENTS.md` symlink), and export it as `./<name>` in `package.json`.

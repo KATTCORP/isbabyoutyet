@@ -111,13 +111,13 @@ function FormDiscardDialog(props: DiscardPromptProps) {
  * needs one).
  *
  * `confirm`, unless `null`, runs once the values are valid and before anything
- * submits; anything but `true` submits nothing and leaves the form as it was,
+ * submits; "no" (`false`) submits nothing and leaves the form as it was,
  * still guarded. Invalid values skip it and submit as usual, so the errors show.
  */
 export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
   children: ReactNode;
   /** Asked before a valid submit, e.g. "are you sure?"; `null` submits straight away. */
-  confirm: (() => Promise<boolean | undefined>) | null;
+  confirm: (() => Promise<boolean>) | null;
   form: UseZodForm<TInput, TContext, TOutput>;
   handleSubmit: (values: TOutput) => Promise<void>;
 }) => {
@@ -159,7 +159,7 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
                 if (serverError) {
                   rest.setError("root", { message: serverError.message });
                 }
-                if (valid && (await confirm()) !== true) {
+                if (valid && !(await confirm())) {
                   return;
                 }
                 await submit(event);

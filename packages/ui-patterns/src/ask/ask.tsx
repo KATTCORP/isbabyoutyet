@@ -2,31 +2,31 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 /** What `renderModal` gets: whether to show, and how to answer. */
-export type Question<T> = { readonly answer: (value: T) => void; readonly open: boolean };
+export type Question = { readonly answer: (yes: boolean) => void; readonly open: boolean };
 
 /**
- * Something to `await` before acting: `children` gets `ask()`, which shows
- * `renderModal` and resolves with what it passes to `answer`, or `undefined` if
- * the question ends without one (a newer one replaces it, or this unmounts),
- * and at once when asked while unmounted.
+ * A yes/no question to `await` before acting: `children` gets `ask()`, which
+ * shows `renderModal` and resolves with what it passes to `answer`, or `false`
+ * if the question ends without one (a newer one replaces it, or this
+ * unmounts), and at once when asked while unmounted.
  */
-export function Ask<T>(props: {
-  children: (ask: () => Promise<T | undefined>) => ReactNode;
-  renderModal: (question: Question<T>) => ReactNode;
+export function Ask(props: {
+  children: (ask: () => Promise<boolean>) => ReactNode;
+  renderModal: (question: Question) => ReactNode;
 }) {
   // The open question, kept outside rendering so a newer `ask()` or unmounting
   // ends it at once, even before any render commits. Resolving twice does nothing.
   const [slot] = useState(() => {
-    let current: PromiseWithResolvers<T | undefined> | null = null;
+    let current: PromiseWithResolvers<boolean> | null = null;
     let mounted = false;
     return {
       /** Whether `question` is the open one. */
-      holds: (question: PromiseWithResolvers<T | undefined>) => current === question,
+      holds: (question: PromiseWithResolvers<boolean>) => current === question,
       /** Whether the effects are connected: false before mount, after unmount, and while hidden. */
       isMounted: () => mounted,
-      /** Ends the open question `undefined`, and opens `next` (if any) in its place. */
-      replace: (next: PromiseWithResolvers<T | undefined> | null) => {
-        current?.resolve(undefined);
+      /** Ends the open question `false`, and opens `next` (if any) in its place. */
+      replace: (next: PromiseWithResolvers<boolean> | null) => {
+        current?.resolve(false);
         current = next;
       },
       setMounted: (value: boolean) => {
@@ -44,33 +44,33 @@ export function Ask<T>(props: {
     };
   }, [slot]);
   // The same question, to render the modal from.
-  const [shown, setShown] = useState<PromiseWithResolvers<T | undefined> | null>(null);
+  const [shown, setShown] = useState<PromiseWithResolvers<boolean> | null>(null);
 
   async function ask() {
     // Nothing would ever answer it.
     if (!slot.isMounted()) {
-      return undefined;
+      return false;
     }
-    const question = Promise.withResolvers<T | undefined>();
+    const question = Promise.withResolvers<boolean>();
     slot.replace(question);
     setShown(question);
     // Never rejects, so this always runs. The effect cleanup may have ended
     // the question without unmounting, so hide it whether or not it's open.
-    const value = await question.promise;
+    const yes = await question.promise;
     if (slot.holds(question)) {
       slot.replace(null);
     }
     setShown((current) => (current === question ? null : current));
-    return value;
+    return yes;
   }
 
   return (
     <>
       {props.children(ask)}
       {props.renderModal({
-        answer: (value) => shown?.resolve(value),
+        answer: (yes) => shown?.resolve(yes),
         open: shown !== null,
-      } satisfies Question<T>)}
+      } satisfies Question)}
     </>
   );
 }
