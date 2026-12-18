@@ -81,9 +81,9 @@ export const CONFIRMATION_COPY = {
     bookingIntro: "See your booking, and where it stands, any time:",
     bring: {
       mammatraning:
-        "Bring comfy workout clothes, a water bottle and a blanket or bouncer for your little one. Babies are always welcome, and we pause for feeds, nappy changes and cuddles whenever needed. No experience needed: we start from the basics. 🥊",
+        "Bring comfy workout clothes, a water bottle and a blanket or bouncer for your little one. You can always borrow gear. Babies are always welcome, and we pause for feeds, nappy changes and cuddles whenever needed. No experience needed: we start from the basics. 🥊",
       tjejtraning:
-        "This is proper muay thai at a higher pace, so expect to get sweaty! Bring workout clothes, a water bottle and a towel. No gloves of your own? You can borrow a pair. 🔥\n\nThis class is your own time, so you come to it without your baby. 💛",
+        "This is proper muay thai at a higher pace, so expect to get sweaty! Bring workout clothes, a water bottle and a towel. Borrowing gloves is fine for your first class or two; after that you'll need your own to keep going. To spar, you'll also need your own shin guards and a mouthguard. 🔥\n\nThis class is your own time, so you come to it without your baby. 💛",
     },
     greeting: (name: string) => `Hi ${name}!`,
     groupChatWithHandle: (handle: string) =>
@@ -127,9 +127,9 @@ export const CONFIRMATION_COPY = {
     bookingIntro: "Se din bokning, och hur det går med den, när du vill:",
     bring: {
       mammatraning:
-        "Ta med bekväma träningskläder, en vattenflaska och gärna en filt eller babysitter till din lilla. Bebisar är alltid välkomna, och vi pausar för amning, blöjbyten och gos när det behövs. Inga förkunskaper krävs: vi börjar från grunden. 🥊",
+        "Ta med bekväma träningskläder, en vattenflaska och gärna en filt eller babysitter till din lilla. Utrustning finns alltid att låna. Bebisar är alltid välkomna, och vi pausar för amning, blöjbyten och gos när det behövs. Inga förkunskaper krävs: vi börjar från grunden. 🥊",
       tjejtraning:
-        "Det här är vanlig thaiboxning i högre tempo, så räkna med att bli svettig! Ta med träningskläder, en vattenflaska och en handduk. Har du inga egna handskar finns det att låna. 🔥\n\nTjejpasset är din egen stund, så dit kommer du utan bebis. 💛",
+        "Det här är vanlig thaiboxning i högre tempo, så räkna med att bli svettig! Ta med träningskläder, en vattenflaska och en handduk. Handskar går bra att låna första passet eller två, sen behöver du egna för att fortsätta. Vill du sparras behöver du också egna benskydd och tandskydd. 🔥\n\nTjejpasset är din egen stund, så dit kommer du utan bebis. 💛",
     },
     greeting: (name: string) => `Hej ${name}!`,
     groupChatWithHandle: (handle: string) =>
