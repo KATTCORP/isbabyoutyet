@@ -5,7 +5,7 @@
  * two rules, and every link is written out in full.
  */
 import type { EmailBlock, EmailContent, EmailRow } from "./content";
-import { BRAND_COPY, CONTACT_EMAIL, INSTAGRAM_HANDLE, VENUE_LINE } from "./copy";
+import { BRAND_COPY, CONTACT_EMAIL, INSTAGRAM_HANDLE } from "./copy";
 
 function rowsText(rows: ReadonlyArray<EmailRow>) {
   return rows
@@ -66,7 +66,6 @@ function footerText(content: EmailContent) {
     "--",
     `Strong by Sofie · ${BRAND_COPY[content.locale].tagline}`,
     `${CONTACT_EMAIL} · Instagram @${INSTAGRAM_HANDLE}`,
-    VENUE_LINE,
     content.siteUrl.replace(/\/$/, ""),
   ].join("\n");
 }

@@ -252,6 +252,22 @@ test("the password reset links to the reset page, escaped in HTML, in the accoun
   expect(en.text).toContain("expires in 30 minutes");
 });
 
+test("only a course's own place is named: the footer names no venue", async () => {
+  const elsewhere = await renderBookingConfirmationEmail({
+    ...SAMPLE_CONFIRMATION,
+    place: "Folkets Park, Möllevångsgatan 1, Malmö",
+  });
+  const reset = await renderPasswordResetEmail(SAMPLE_PASSWORD_RESET);
+
+  for (const body of [elsewhere.text, visibleText(elsewhere.html)]) {
+    expect(body).toContain("Folkets Park, Möllevångsgatan 1, Malmö");
+    expect(body).not.toContain("Barkgatan");
+  }
+  for (const body of [reset.text, visibleText(reset.html)]) {
+    expect(body).not.toContain("Barkgatan");
+  }
+});
+
 test("every email has the logo and the fonts from the site, and a preview banner only on previews", async () => {
   const siteUrl = "https://strongbysofie.se/";
   const production = await renderPasswordResetEmail({ ...SAMPLE_PASSWORD_RESET, siteUrl });
