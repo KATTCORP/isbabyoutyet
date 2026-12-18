@@ -46,7 +46,7 @@ After a successful save, close with `guard.close()`. Never save from
 `DialogClose` / `PopoverClose`: they unmount the overlay before the mutation
 finishes and skip the guard. Controls that persist immediately (language
 select, notification switches) are not forms. Library internals are in
-[`packages/ui-patterns`](../../../packages/ui-patterns/README.md#form-guard).
+[`packages/ui-patterns/src/form-guard`](../../../packages/ui-patterns/src/form-guard/README.md).
 
 ## i18n
 
