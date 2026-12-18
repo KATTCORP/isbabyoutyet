@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { parseBuildEnv } from "./src/lib/build-env.ts";
 import { PRODUCTION_SITE_URL, REDIRECTED_HOSTS } from "@strongbysofie/backend/src/site";
 
+import { emailAssetCors } from "./src/lib/email-asset-cors.ts";
 import { hostRedirectRoutes } from "./src/lib/host-redirects.ts";
 import { localeCacheKeyRoutes } from "./src/lib/locale-cache-key.ts";
 import { PHOTO_WIDTHS } from "./src/lib/photo-url.ts";
@@ -106,6 +107,8 @@ const config = defineConfig({
       name: "preview-deployment",
     },
     aliasUseSyncExternalStoreShim(),
+    // The email fonts for the admin's sandboxed preview: see src/lib/email-asset-cors.ts.
+    emailAssetCors(),
     paraglideVitePlugin({
       cookieName: localeCookieName,
       emitTsDeclarations: true,

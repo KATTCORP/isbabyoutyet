@@ -93,6 +93,7 @@
         "src/start.ts!",
         "vite.config.ts!",
         "src/lib/build-env.ts!",
+        "src/lib/email-asset-cors.ts!",
         "src/lib/host-redirects.ts!",
         "src/lib/preview-deployment.ts!",
         "src/test/stubJsdomWindow.ts!",
