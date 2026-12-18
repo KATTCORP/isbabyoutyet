@@ -1,0 +1,18 @@
+BEGIN:VEVENT
+UID:k57c2f70thgnnfy76he2pqd3qd8mbs82-tue@strongbysofie
+DTSTAMP:20261218T091725Z
+RECURRENCE-ID;TZID=Europe/Stockholm:20270202T100000
+DTSTART;TZID=Europe/Stockholm:20270202T100000
+DTEND;TZID=Europe/Stockholm:20270202T110000
+SEQUENCE:1
+LAST-MODIFIED:20261217T110000Z
+TRANSP:TRANSPARENT
+SUMMARY:❌ Inställt: Mammaträning vår – Strong by Sofie
+LOCATION:Malmö Muay Thai\, Barkgatan 9\, Malmö
+DESCRIPTION:Passet är inställt: Jag är tyvärr sjuk och vill inte smitta
+  någon 🤒\n\nSex veckor med grunderna i thaiboxning\, styrka och kondit
+ ion\, med plats för livet med bebis precis som det är. Bebisar är allti
+ d välkomna! 💕\n\nBara mammor\n\nhttp://localhost:3004/book/k57c2f70thg
+ nnfy76he2pqd3qd8mbs82
+URL:http://localhost:3004/book/k57c2f70thgnnfy76he2pqd3qd8mbs82
+END:VEVENT
