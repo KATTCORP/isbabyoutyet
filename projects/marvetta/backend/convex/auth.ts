@@ -122,7 +122,8 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
     plugins: [
       // The Convex plugin is required for Convex compatibility
       convex({ authConfig }),
-      // Order matters: last, so the session it signs a JWT for is final.
+      // Order matters: last, so the session it signs a JWT for is final
+      // (authConvexToken.test.ts checks it).
       convexTokenInAuthResponse({
         mintToken: async (headers): Promise<string | null> =>
           (await auth.api.getConvexToken({ headers })).token,

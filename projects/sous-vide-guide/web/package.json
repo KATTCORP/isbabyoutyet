@@ -35,14 +35,14 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "^3.5.1",
+    "@inlang/paraglide-js": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "catalog:",
     "jsdom": "catalog:",
     "nitro": "latest",
     "oxfmt": "catalog:",
