@@ -6,6 +6,6 @@ export default defineConfig({
     coverage: workspaceCoverage(["src/**/*.ts"]),
     environment: "jsdom",
     include: ["src/**/*.test.ts"],
-    name: "form-guard",
+    name: "ui-patterns",
   },
 });

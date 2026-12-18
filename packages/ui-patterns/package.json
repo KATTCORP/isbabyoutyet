@@ -1,10 +1,10 @@
 {
-  "name": "@workspace/form-guard",
+  "name": "@workspace/ui-patterns",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    "./form-guard": "./src/form-guard/index.ts"
   },
   "scripts": {
     "lint": "oxlint",

@@ -32,13 +32,13 @@ import {
   useRegisterFormState,
   type DiscardPromptProps,
   type FormGuardHandle,
-} from "@workspace/form-guard";
+} from "@workspace/ui-patterns/form-guard";
 
 export {
   shouldBlockOverlayDismiss,
   useFormGuard,
   type FormGuardHandle,
-} from "@workspace/form-guard";
+} from "@workspace/ui-patterns/form-guard";
 
 export interface UseZodForm<TInput extends FieldValues, TContext, TOutput> extends UseFormReturn<
   TInput,

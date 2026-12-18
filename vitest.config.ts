@@ -28,7 +28,7 @@ export default defineConfig({
       "packages/oxlint-plugins",
       "packages/convex-cli",
       "packages/convex-query",
-      "packages/form-guard",
+      "packages/ui-patterns",
       "projects/isbabyoutyet/email",
       "projects/strongbysofie/email",
       webUnitProject,

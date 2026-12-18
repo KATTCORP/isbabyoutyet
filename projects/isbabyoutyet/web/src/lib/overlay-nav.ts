@@ -26,8 +26,8 @@ import { useRouter } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
-import { useFormGuard } from "@workspace/form-guard";
-import type { FormGuardHandle } from "@workspace/form-guard";
+import { useFormGuard } from "@workspace/ui-patterns/form-guard";
+import type { FormGuardHandle } from "@workspace/ui-patterns/form-guard";
 
 function isOverlayHistoryState(state: { overlay: true | undefined }) {
   return state.overlay === true;
