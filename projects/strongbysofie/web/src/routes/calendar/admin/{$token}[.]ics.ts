@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ConvexHttpClient } from "convex/browser";
 
 import { adminCalendarRoute } from "@/lib/admin-calendar";
+import type { AdminFeedBackend } from "@/lib/admin-calendar";
 import { siteOrigin } from "@/lib/site-url";
 
 /**
@@ -13,7 +14,11 @@ export const Route = createFileRoute("/calendar/admin/{$token}.ics")({
     handlers: {
       GET: async (opts) => {
         const client = new ConvexHttpClient(import.meta.env.VITE_CONVEX_URL);
-        return await adminCalendarRoute(client.query.bind(client), {
+        const feed = {
+          markVisited: client.mutation.bind(client),
+          read: client.query.bind(client),
+        } satisfies AdminFeedBackend;
+        return await adminCalendarRoute(feed, {
           now: new Date(),
           request: opts.request,
           siteUrl: siteOrigin(),

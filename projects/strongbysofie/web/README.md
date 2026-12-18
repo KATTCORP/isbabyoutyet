@@ -314,7 +314,7 @@ Seven sections, in the header of every admin page:
 
 | Route                                                                                                         | What                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings                                                                                                                                  |
+| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, her calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                    |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                     |
 | `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                          |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                       |
@@ -570,6 +570,11 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
   Google's Android app too (its subscribe link, `calendar/r?cid=`, adds a
   calendar that never syncs there). "Apple, Outlook eller annan kalender"
   is `webcal://`. Then the address with "Kopiera länk", for anywhere else.
-  Nothing to download: a copy never updates.
+  Nothing to download: a copy never updates. Until a calendar app has
+  fetched the current address (`calendarFeed.getToken`'s `visitedAt`; the
+  route notes the first fetch with `calendarFeed.markVisited`), `/admin`
+  lists the to-do "Lägg in kalendern i din telefon 📅", linking to
+  `/admin/settings#kalender`; it goes by itself once the feed is fetched.
+  A new link ("Byt länk") starts unfetched again.
   "Byt länk" (asked first) makes a new address; the old one stops
   working at once. Previews have one from the seed.

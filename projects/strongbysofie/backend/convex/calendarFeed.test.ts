@@ -48,13 +48,16 @@ test("only admins read and rotate the token; the first rotate makes it", async (
 
   expect(await t.query(api.calendarFeed.getToken, {})).toBeNull();
   expect(await visitor.query(api.calendarFeed.getToken, {})).toBeNull();
-  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({ token: null });
+  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({
+    token: null,
+    visitedAt: null,
+  });
   await expect(t.mutation(api.calendarFeed.rotate, {})).rejects.toThrow("Not authenticated");
   await expect(visitor.mutation(api.calendarFeed.rotate, {})).rejects.toThrow("Not authorized");
 
   const token = await admin.mutation(api.calendarFeed.rotate, {});
   expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({ token });
+  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({ token, visitedAt: null });
 });
 
 test("the feed answers every course, drafts too, with counts, and nothing for a wrong or old token", async () => {
@@ -185,4 +188,45 @@ test("reserved and paid bookings count on the feed; a cancelled one gives its pl
       reserved.sessionIds.includes(session.id) ? session.booked - 1 : session.booked,
     ),
   );
+});
+
+test("the first fetch of the current address is noted once; a new address hasn't been fetched", async () => {
+  using backend = setup();
+  const t = backend.t;
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  // The seed makes an address and nobody has fetched it: `/admin` asks Sofie to add it.
+  await t.mutation(internal.seed.seedDemoAdmin, {});
+  const made = await admin.query(api.calendarFeed.getToken, {});
+  expect(made?.visitedAt).toBeNull();
+  const token = made?.token ?? "";
+
+  const before = Date.now();
+  await t.mutation(api.calendarFeed.markVisited, { token });
+  const first = (await admin.query(api.calendarFeed.getToken, {}))?.visitedAt;
+  expect(first).toBeGreaterThanOrEqual(before);
+
+  // Google polls the feed: later fetches write nothing.
+  vi.setSystemTime(new Date("2026-12-19T09:00:00.000Z"));
+  await t.mutation(api.calendarFeed.markVisited, { token });
+  expect((await admin.query(api.calendarFeed.getToken, {}))?.visitedAt).toBe(first);
+  expect(
+    await t.run(async (ctx) => await ctx.db.query("calendarFeedVisits").collect()),
+  ).toHaveLength(1);
+
+  // A wrong token is ignored.
+  await t.mutation(api.calendarFeed.markVisited, { token: "x".repeat(43) });
+  await t.mutation(api.calendarFeed.markVisited, { token: "not a token" });
+
+  // A new address starts unvisited, and the old one's visit is gone; fetching the old one notes nothing.
+  const next = await admin.mutation(api.calendarFeed.rotate, {});
+  expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({
+    token: next,
+    visitedAt: null,
+  });
+  await t.mutation(api.calendarFeed.markVisited, { token });
+  expect(await t.run(async (ctx) => await ctx.db.query("calendarFeedVisits").collect())).toEqual(
+    [],
+  );
+  await t.mutation(api.calendarFeed.markVisited, { token: next });
+  expect((await admin.query(api.calendarFeed.getToken, {}))?.visitedAt).toBeGreaterThan(first ?? 0);
 });

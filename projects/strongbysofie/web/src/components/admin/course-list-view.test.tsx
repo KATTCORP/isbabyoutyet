@@ -278,6 +278,7 @@ async function renderOverview(props: OverviewProps) {
   return await renderWithRouter(
     <OverviewView
       bookings={[]}
+      calendarFetched
       courseCount={props.drafts.length}
       drafts={props.drafts}
       emailProblems={[]}

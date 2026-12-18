@@ -18,6 +18,7 @@ export const Route = createFileRoute("/admin/")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       bookings: swr(convexQuery(api.bookings.listAll), {}),
+      calendar: swr(convexQuery(api.calendarFeed.getToken), {}),
       courses: swr(convexQuery(api.courses.listAll), {}),
       emailProblems: swr(convexQuery(api.bookings.emailProblems), {}),
       publicCourses: swr(publicCoursesQuery, {}),
@@ -33,6 +34,8 @@ function AdminOverviewPage() {
   const locale = useLocale();
   const handles = Route.useLoaderData();
   const [bookings] = useQuery(convexQuery(api.bookings.listAll), handles.bookings);
+  // Live: once her calendar app fetches the address, the to-do goes by itself.
+  const [calendar] = useQuery(convexQuery(api.calendarFeed.getToken), handles.calendar);
   const [courses] = useQuery(convexQuery(api.courses.listAll), handles.courses);
   const [emailProblems] = useQuery(convexQuery(api.bookings.emailProblems), handles.emailProblems);
   const [seller] = useQuery(convexQuery(api.settings.getSeller), handles.seller);
@@ -45,6 +48,7 @@ function AdminOverviewPage() {
   return (
     <OverviewView
       bookings={use(bookings) ?? []}
+      calendarFetched={(use(calendar)?.visitedAt ?? null) !== null}
       courseCount={allCourses.length}
       drafts={draftsOf(allCourses)}
       emailProblems={use(emailProblems) ?? []}

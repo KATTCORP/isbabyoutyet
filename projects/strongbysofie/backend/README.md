@@ -1635,11 +1635,20 @@ can't sign in, so the token is the key: 32 random bytes as base64url (43
 characters), in the one row of the `calendarFeed` table (`token`,
 `createdAt`), kept as it is because admins are shown the address.
 
-- `calendarFeed.getToken({})` → `{ token: string | null } | null`:
-  admins only (`null` for anyone else), `token: null` until one is made.
+- `calendarFeed.getToken({})` → `{ token: string | null, visitedAt: number | null } | null`:
+  admins only (`null` for anyone else), `token: null` until one is made;
+  `visitedAt` is when a calendar app first fetched that address, `null`
+  until one has. `/admin` lists a to-do while it is `null`.
+- `calendarFeed.markVisited({ token })` → `null` (no sign-in: the token is
+  the key): the web app calls it each time it serves the feed. Only the
+  first fetch of the current token writes (one `calendarFeedVisits` row:
+  `token`, `visitedAt`), so a calendar polling the feed writes nothing
+  after that; any other token is ignored. A separate table, not a field
+  on `calendarFeed`, so no existing row needs a new field.
 - `calendarFeed.rotate({})` → the new token (admins; `Not authenticated` /
   `Not authorized` otherwise): the first, or one replacing the old, whose
-  address stops working at once.
+  address stops working at once. The old token's visit is deleted, so the
+  new address counts as never fetched.
 - `calendarFeed.courses({ token })` → `Array<{ id, title, status, startDate,
   weeks, venue, spotsPerSession, sessions: Array<{ id, weekday, startTime,
   endTime, note, booked }> }> | null` (no sign-in: the token is the key):
@@ -1656,7 +1665,9 @@ characters), in the one row of the `calendarFeed` table (`token`,
 The demo admin seed (`seed:seedDemoAdmin`) makes a token when there is
 none, so local backends and previews have an address to try; a preview
 reset keeps it (like API keys), so a subscription to a preview survives a
-push.
+push. It makes no visit, so a fresh local backend or preview shows the
+"Lägg in kalendern i din telefon 📅" to-do until something fetches the
+feed; the reset keeps `calendarFeedVisits` along with the token.
 
 ## Personal data
 

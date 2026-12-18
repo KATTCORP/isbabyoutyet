@@ -64,6 +64,14 @@ export default defineSchema({
     token: v.string(),
   }).index("by_token", ["token"]),
 
+  // When a calendar app first fetched the feed at a token (`calendarFeed.markVisited`):
+  // at most one row per token, written once. A new token has none, so
+  // `/admin` asks Sofie to add the new address to her calendar.
+  calendarFeedVisits: defineTable({
+    token: v.string(),
+    visitedAt: v.number(),
+  }).index("by_token", ["token"]),
+
   // Tags to drop from the web app's CDN (`cdnPurge.ts`): one row per tag
   // until the web app has purged it twice at its latest version.
   cdnPurgeTags: defineTable({

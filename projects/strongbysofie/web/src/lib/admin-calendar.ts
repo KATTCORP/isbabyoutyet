@@ -158,11 +158,31 @@ export function adminCalendarIcs(opts: AdminCalendarOptions) {
  */
 const FEED_CACHE = "private, max-age=300";
 
-/** Runs `calendarFeed.courses`: `client.query.bind(client)` of a `ConvexHttpClient`. */
+/**
+ * Runs `calendarFeed.courses`: `client.query.bind(client)` of a `ConvexHttpClient`.
+ *
+ * @internal Exported for tests.
+ */
 export type ReadFeedCourses = (
   query: typeof api.calendarFeed.courses,
   args: { token: string },
 ) => Promise<ReadonlyArray<FeedCourse> | null>;
+
+/**
+ * Runs `calendarFeed.markVisited`: `client.mutation.bind(client)` of a `ConvexHttpClient`.
+ *
+ * @internal Exported for tests.
+ */
+export type MarkFeedVisited = (
+  mutation: typeof api.calendarFeed.markVisited,
+  args: { token: string },
+) => Promise<null>;
+
+/** The backend calls `/calendar/admin/<token>.ics` makes. */
+export type AdminFeedBackend = {
+  readonly markVisited: MarkFeedVisited;
+  readonly read: ReadFeedCourses;
+};
 
 /** What `/calendar/admin/<token>.ics` is asked. */
 export type AdminCalendarRequest = {
@@ -174,10 +194,14 @@ export type AdminCalendarRequest = {
 
 /**
  * `/calendar/admin/<token>.ics`: the feed in Swedish (or `?lang=en`), or
- * `404` for a token that isn't the current one.
+ * `404` for a token that isn't the current one. Serving it notes the
+ * address's first fetch (`calendarFeed.markVisited`, which writes only
+ * once), so `/admin` stops asking Sofie to add it to her calendar. The CDN
+ * never keeps this route (`cdn-cache.ts`), so a calendar's first fetch
+ * always reaches here.
  */
-export async function adminCalendarRoute(read: ReadFeedCourses, route: AdminCalendarRequest) {
-  const courses = await read(api.calendarFeed.courses, { token: route.token });
+export async function adminCalendarRoute(feed: AdminFeedBackend, route: AdminCalendarRequest) {
+  const courses = await feed.read(api.calendarFeed.courses, { token: route.token });
   if (courses === null) {
     return new Response("Not found", {
       headers: {
@@ -188,6 +212,8 @@ export async function adminCalendarRoute(read: ReadFeedCourses, route: AdminCale
       status: 404,
     });
   }
+  // A failed note mustn't cost Sofie her calendar: the next fetch tries again.
+  await feed.markVisited(api.calendarFeed.markVisited, { token: route.token }).catch(() => null);
   const lang = new URL(route.request.url).searchParams.get("lang");
   const ics = adminCalendarIcs({
     courses,

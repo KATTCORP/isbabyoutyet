@@ -5,7 +5,9 @@
  * the key: 256 random bits, kept in the single `calendarFeed` row, shown
  * to admins only, and replaced (the old address stops working at once)
  * when an admin asks for a new one. The feed says how many are booked on
- * each day, never who.
+ * each day, never who. The first fetch at a token is noted
+ * (`calendarFeedVisits`), so `/admin` can say when the current address
+ * isn't in any calendar yet.
  */
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
@@ -40,8 +42,25 @@ async function feedRow(ctx: Pick<QueryCtx, "db">) {
   return await ctx.db.query("calendarFeed").first();
 }
 
-/** A new token in the one row, replacing the old one; answers it. */
+/** When a calendar app first fetched the feed at `token`, or `null` if none has. */
+async function visitOf(ctx: Pick<QueryCtx, "db">, token: string) {
+  return await ctx.db
+    .query("calendarFeedVisits")
+    .withIndex("by_token", (q) => q.eq("token", token))
+    .first();
+}
+
+/**
+ * A new token in the one row, replacing the old one; answers it. The old
+ * token's visit goes with it: the new address hasn't been fetched yet.
+ */
 async function replaceToken(ctx: MutationCtx, existing: Doc<"calendarFeed"> | null) {
+  if (existing) {
+    const visit = await visitOf(ctx, existing.token);
+    if (visit) {
+      await ctx.db.delete("calendarFeedVisits", visit._id);
+    }
+  }
   const token = newFeedToken();
   const row: WithoutSystemFields<Doc<"calendarFeed">> = { createdAt: Date.now(), token };
   if (existing) {
@@ -58,16 +77,47 @@ export async function ensureCalendarFeedToken(ctx: MutationCtx) {
   return existing?.token ?? (await replaceToken(ctx, null));
 }
 
-/** Admins: the feed's token, `{ token: null }` until one is made, and `null` for anyone else. */
+/**
+ * Admins: the feed's token, `{ token: null }` until one is made, and when a
+ * calendar app first fetched it (`visitedAt`, ms; `null` if none has yet);
+ * `null` for anyone else.
+ */
 export const getToken = query({
   args: {},
   handler: async (ctx) => {
     if (!(await isAdminCaller(ctx))) {
       return null;
     }
-    return { token: (await feedRow(ctx))?.token ?? null };
+    const token = (await feedRow(ctx))?.token ?? null;
+    const visit = token === null ? null : await visitOf(ctx, token);
+    return { token, visitedAt: visit?.visitedAt ?? null };
   },
-  returns: v.union(v.object({ token: v.union(v.string(), v.null()) }), v.null()),
+  returns: v.union(
+    v.object({ token: v.union(v.string(), v.null()), visitedAt: v.union(v.number(), v.null()) }),
+    v.null(),
+  ),
+});
+
+/**
+ * Notes that a calendar app fetched the feed at `token` (the web app calls
+ * it when it serves `/calendar/admin/<token>.ics`): the first time only, so
+ * the polling of a subscribed calendar writes nothing after that. A token
+ * that isn't the current one is ignored. No sign-in: the token is the key.
+ */
+export const markVisited = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    if (!TOKEN_PATTERN.test(args.token)) {
+      return null;
+    }
+    const row = await feedRow(ctx);
+    if (row?.token !== args.token || (await visitOf(ctx, args.token))) {
+      return null;
+    }
+    await ctx.db.insert("calendarFeedVisits", { token: args.token, visitedAt: Date.now() });
+    return null;
+  },
+  returns: v.null(),
 });
 
 /**

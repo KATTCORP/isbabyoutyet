@@ -15,6 +15,8 @@ const EMPTIED_BY_RESET = {
   // The calendar address Sofie may have subscribed to on a preview: kept,
   // like API keys, so it keeps working after a push.
   calendarFeed: false,
+  // Whether that address was ever fetched, kept with it.
+  calendarFeedVisits: false,
   // Pending CDN purges finish by themselves; a deploy starts an empty cache anyway.
   cdnPurgeFlush: false,
   cdnPurgeTags: false,
