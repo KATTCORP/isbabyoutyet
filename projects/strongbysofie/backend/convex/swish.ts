@@ -77,9 +77,12 @@ function swishClient(ctx: ActionCtx): SwishClient {
 }
 
 /**
- * A booking's live payment request, as Swish is to be asked about it: `null`
- * once its state no longer holds `instructionId` (paid, cancelled, or a
- * newer request) or before Swish took it, when `requested` says so.
+ * A booking's payment request, as Swish is to be asked about it: `null` once
+ * its state no longer holds `instructionId` (paid, cancelled, or a newer
+ * request). `request` says where it is: still being sent (`sending`), taken
+ * by Swish (`taken`, since `requestedAt`), or given up on our side
+ * (`ended`, at `at`: declined, refused or run out, which a late answer may
+ * still find paid).
  */
 export const requestContext = internalQuery({
   args: { bookingId: v.id("bookings"), instructionId: v.string() },
@@ -90,7 +93,7 @@ export const requestContext = internalQuery({
     if (!booking || !course || !state || !("instructionId" in state)) {
       return null;
     }
-    if (state.instructionId !== args.instructionId || !("payeeAlias" in state)) {
+    if (state.instructionId !== args.instructionId) {
       return null;
     }
     return {
@@ -98,8 +101,12 @@ export const requestContext = internalQuery({
       courseTitle: course.title.sv,
       payeeAlias: state.payeeAlias,
       reference: booking.reference,
-      // When Swish took it; the fake pays from then.
-      requestedAt: state.kind === "awaitingPayment" ? state.requestedAt : null,
+      request:
+        state.kind === "requestingPayment"
+          ? { kind: "sending" as const }
+          : state.kind === "awaitingPayment"
+            ? { kind: "taken" as const, requestedAt: state.requestedAt }
+            : { at: state.at, kind: "ended" as const },
     };
   },
   returns: v.union(
@@ -108,7 +115,12 @@ export const requestContext = internalQuery({
       courseTitle: v.string(),
       payeeAlias: v.string(),
       reference: v.string(),
-      requestedAt: v.union(v.number(), v.null()),
+      request: v.union(
+        v.object({ kind: v.literal("sending") }),
+        // When Swish took it: the fake pays from then.
+        v.object({ kind: v.literal("taken"), requestedAt: v.number() }),
+        v.object({ at: v.number(), kind: v.literal("ended") }),
+      ),
     }),
     v.null(),
   ),
@@ -143,14 +155,14 @@ function sentRequest(
  * Sends a booking's Swish payment request (`PUT`), and hands Swish's answer
  * to the booking: `SWISH_REQUEST_CREATED` with its token, or
  * `SWISH_REQUEST_REFUSED` with Swish's error code (`UNREACHABLE` when
- * Swish couldn't be reached). Does nothing once the booking's state no
- * longer holds the request.
+ * Swish couldn't be reached). Does nothing unless the booking is still
+ * sending that request.
  */
 export const requestPayment = internalAction({
   args: { bookingId: v.id("bookings"), instructionId: v.string() },
   handler: async (ctx, args) => {
     const context = await ctx.runQuery(internal.swish.requestContext, args);
-    if (!context) {
+    if (context?.request.kind !== "sending") {
       return null;
     }
     const request = sentRequest(context, {
@@ -228,20 +240,22 @@ const decisionValidator = v.union(
 /**
  * Reads a booking's payment request back from Swish (`GET`) and applies
  * what it says (`reconcileDecision`, then `applyDecision`). Scheduled after
- * Swish took the request and after each callback. Does nothing once the
- * booking's state no longer holds the request, or before Swish took it;
- * a failed read is logged and left to the next check.
+ * Swish took the request and after each callback, also for a request
+ * already given up on (a late PAID still confirms the booking). Does
+ * nothing once the booking's state no longer holds the request, or before
+ * Swish took it; a failed read is logged and left to the next check.
  */
 export const checkPayment = internalAction({
   args: { bookingId: v.id("bookings"), instructionId: v.string() },
   handler: async (ctx, args) => {
     const context = await ctx.runQuery(internal.swish.requestContext, args);
-    if (!context || context.requestedAt === null) {
+    if (!context || context.request.kind === "sending") {
       return null;
     }
     const request = sentRequest(context, {
       instructionId: args.instructionId,
-      requestedAt: context.requestedAt,
+      requestedAt:
+        context.request.kind === "taken" ? context.request.requestedAt : context.request.at,
     });
     let result: SwishRetrieveResult;
     try {

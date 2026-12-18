@@ -776,9 +776,9 @@ function bookingStateOf(
         token: "token",
       };
     case "paymentFailed":
-      return { at, failure: { kind: "declined" }, instructionId: REQUEST, kind };
+      return { ...request, at, failure: { kind: "declined" }, kind };
     case "expired":
-      return { at, instructionId: REQUEST, kind };
+      return { ...request, at, kind };
     case "reserved":
       return { kind, since: at };
     case "paid":

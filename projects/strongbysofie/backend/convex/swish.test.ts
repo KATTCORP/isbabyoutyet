@@ -133,7 +133,7 @@ it("the request goes to the saved Swish number, for the course's price, marked w
     courseTitle: "Tjejpasset",
     payeeAlias: "1234679304",
     reference: booked.reference,
-    requestedAt: null,
+    request: { kind: "sending" },
   });
   // Another request id names nothing.
   expect(
@@ -173,6 +173,27 @@ it("a callback is only a hint: the request is read back, and the body's own word
   expect((await callback("not json")).status).toBe(400);
   expect((await callback(JSON.stringify({ status: "PAID" }))).status).toBe(400);
   expect((await callback(JSON.stringify({ id: "F".repeat(32) }))).status).toBe(200);
+});
+
+it("a request that ran out is still read back: a late PAID confirms the booking", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(env.courseId)));
+  const id = (await bookingOf(t, booked.reference))._id;
+  const instructionId = await instructionIdOf(t, id);
+  // Swish never answered the request before the window passed.
+  await cancelChecks(t);
+  vi.advanceTimersByTime(4 * 60_000 + 1000);
+  await runFor(t, 1000);
+  expect((await bookingOf(t, booked.reference)).state.kind).toBe("expired");
+  // Its callback comes late, and the read-back finds it paid (the fake pays three seconds on).
+  vi.advanceTimersByTime(FAKE_PAID_AFTER_MS);
+  await t.fetch(SWISH_CALLBACK_PATH, {
+    body: JSON.stringify({ id: instructionId }),
+    method: "POST",
+  });
+  await runFor(t, 1000);
+  expect((await bookingOf(t, booked.reference)).state).toMatchObject({ kind: "paid" });
 });
 
 it("a check or a request for a booking that no longer holds the request does nothing", async () => {

@@ -376,17 +376,20 @@ export const booking = defineMachine(
         failure: { kind: "declined" },
         instructionId: state.instructionId,
         kind: "paymentFailed",
+        payeeAlias: state.payeeAlias,
       }),
       expire: async (_ctx, { state }) => ({
         at: Date.now(),
         instructionId: state.instructionId,
         kind: "expired",
+        payeeAlias: state.payeeAlias,
       }),
       fail: async (_ctx, { event, state }) => ({
         at: Date.now(),
         failure: { code: event.code, kind: "error" },
         instructionId: state.instructionId,
         kind: "paymentFailed",
+        payeeAlias: state.payeeAlias,
       }),
       markPaidWithEmail: async (_ctx, { create, event, id, row }) => {
         if (row.participant.contact.kind === "email") {
@@ -415,6 +418,7 @@ export const booking = defineMachine(
         failure: { code: event.code, kind: "error" },
         instructionId: state.instructionId,
         kind: "paymentFailed",
+        payeeAlias: state.payeeAlias,
       }),
       requestAgain: async (_ctx, { event }) => {
         const now = Date.now();

@@ -387,11 +387,17 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
         failure: { kind: "declined" },
         instructionId,
         kind: "paymentFailed",
+        payeeAlias: SWISH_SIMULATOR_PAYEE,
       };
       break;
     }
     case "expired": {
-      state = { at: createdAt + PAYMENT_WINDOW_MS, instructionId, kind: "expired" };
+      state = {
+        at: createdAt + PAYMENT_WINDOW_MS,
+        instructionId,
+        kind: "expired",
+        payeeAlias: SWISH_SIMULATOR_PAYEE,
+      };
       break;
     }
     default: {

@@ -212,9 +212,10 @@ export const paymentFailureValidator = v.union(
  * - `awaitingPayment`: Swish has the request (`token` opens it in the Swish
  *   app); its places are held until `expiresAt`.
  * - `paymentFailed`: Swish ended the request unpaid (`failure`); its places
- *   are free, and the participant may try again.
+ *   are free, and the participant may try again. It keeps the request, so
+ *   a late answer about it is still read back and reconciled.
  * - `expired`: nobody paid in time; its places are free, and the participant
- *   may try again.
+ *   may try again. It keeps the request, as `paymentFailed` does.
  * - `paid`: Swish reported it paid (or, for an invoiced booking, an admin
  *   marked it), with the receipt's fixed copy. Final.
  * - `cancelled`: an admin cancelled it; its places are free again. Final.
@@ -242,12 +243,12 @@ export const bookingStateValidator = v.union(
     token: v.string(),
   }),
   v.object({
+    ...swishRequestFields,
     at: v.number(),
     failure: paymentFailureValidator,
-    instructionId: v.string(),
     kind: v.literal("paymentFailed"),
   }),
-  v.object({ at: v.number(), instructionId: v.string(), kind: v.literal("expired") }),
+  v.object({ ...swishRequestFields, at: v.number(), kind: v.literal("expired") }),
   v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
   v.object({ at: v.number(), kind: v.literal("cancelled") }),
   v.object({ kind: v.literal("reserved"), since: v.number() }),
