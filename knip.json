@@ -154,7 +154,7 @@
     "packages/browser-support": {
       "ignoreDependencies": ["core-js"]
     },
-    "packages/form-guard": {},
+    "packages/ui-patterns": {},
     "projects/isbabyoutyet/email": {
       "entry": ["emails/**/*.{ts,tsx}!", "src/index.ts!"]
     },

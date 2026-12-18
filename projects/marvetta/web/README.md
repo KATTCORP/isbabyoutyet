@@ -155,7 +155,7 @@ visitors without early access; previews and `vite dev` are not gated.
   is gone.
 - **Forms** use `useZodForm` + `Form` + `SubmitButton`
   ([`src/components/Form.tsx`](src/components/Form.tsx)): zod validation,
-  `@workspace/form-guard` registration, and a toast for a failed submit. The
+  `@workspace/ui-patterns/form-guard` registration, and a toast for a failed submit. The
   views in `src/components/auth/` take their flow as a prop, so tests render
   them under a memory router without an auth client.
 - Auth pages are `noindex`; `/_auth` pages are also `private, no-store`.

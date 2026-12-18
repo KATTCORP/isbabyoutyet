@@ -612,7 +612,7 @@
       // dismissal, form dirty state, and router blocking through one store.
       // The React layer needs a lazy useState store instance,
       // useSyncExternalStore for prompt state, and effects for store wiring.
-      "files": ["packages/form-guard/src/**"],
+      "files": ["packages/ui-patterns/src/**"],
       "rules": {
         "workspace/no-use-effect": "off",
         "workspace/no-use-state": "off"

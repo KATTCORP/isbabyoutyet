@@ -31,7 +31,7 @@ Close navigation runs from `onOpenChangeComplete(false)` with
 blocked navigation would leave the URL on an invisible overlay. Keep
 `replace: true` for slug canonicalization and auth redirects.
 
-## Forms (`@workspace/form-guard`)
+## Forms (`@workspace/ui-patterns/form-guard`)
 
 Dialog, popover, sheet, and route-overlay forms use `useFormGuard` +
 `FormGuardProvider` + `useZodForm` + `Form` from `@/components/Form`.
@@ -46,7 +46,7 @@ After a successful save, close with `guard.close()`. Never save from
 `DialogClose` / `PopoverClose`: they unmount the overlay before the mutation
 finishes and skip the guard. Controls that persist immediately (language
 select, notification switches) are not forms. Library internals are in
-[`packages/form-guard`](../../../packages/form-guard/README.md).
+[`packages/ui-patterns`](../../../packages/ui-patterns/README.md#form-guard).
 
 ## i18n
 

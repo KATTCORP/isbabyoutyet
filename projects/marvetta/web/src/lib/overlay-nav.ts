@@ -20,8 +20,8 @@
 import { useRouter } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useFormGuard } from "@workspace/form-guard";
-import type { FormGuardHandle } from "@workspace/form-guard";
+import { useFormGuard } from "@workspace/ui-patterns/form-guard";
+import type { FormGuardHandle } from "@workspace/ui-patterns/form-guard";
 
 /** History state marking an entry an overlay was pushed onto. */
 type OverlayHistoryState = { overlay: true | undefined };

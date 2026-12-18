@@ -21,7 +21,7 @@ import {
   useRegisterFormState,
   type DiscardPromptProps,
   type FormGuardHandle,
-} from "@workspace/form-guard";
+} from "@workspace/ui-patterns/form-guard";
 import { m } from "@/paraglide/messages";
 
 export interface UseZodForm<TInput extends FieldValues, TContext, TOutput> extends UseFormReturn<
@@ -32,7 +32,7 @@ export interface UseZodForm<TInput extends FieldValues, TContext, TOutput> exten
   id: ReturnType<typeof useId>;
 }
 
-export { useFormGuard } from "@workspace/form-guard";
+export { useFormGuard } from "@workspace/ui-patterns/form-guard";
 
 /** react-hook-form validated by a zod schema (copied from Is Baby Out Yet?'s `Form`). */
 export function useZodForm<TInput extends FieldValues, TContext, TOutput>(
@@ -107,7 +107,7 @@ function FormDiscardDialog(props: DiscardPromptProps) {
  * A form whose submit runs `handleSubmit` with the parsed values, one submit
  * at a time. A thrown error shows as a toast, so flows throw a message a
  * person can read. It registers its state with the nearest
- * `@workspace/form-guard` provider, if any (none of the full-page auth forms
+ * `@workspace/ui-patterns/form-guard` provider, if any (none of the full-page auth forms
  * needs one).
  */
 export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {

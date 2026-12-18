@@ -193,7 +193,7 @@ password reset.
   [the backend README](../backend/README.md#admins).
 - Admin forms use `useZodForm` / `Form` / `FormGuardProvider` from
   [`src/components/Form.tsx`](src/components/Form.tsx) (react-hook-form +
-  zod + `@workspace/form-guard`).
+  zod + `@workspace/ui-patterns/form-guard`).
 - **CDN cache:** never for a render made with a session cookie (its HTML
   carries the visitor's Convex token), `/admin`, `/auth` or a booking's
   page. See [Caching](#caching).
