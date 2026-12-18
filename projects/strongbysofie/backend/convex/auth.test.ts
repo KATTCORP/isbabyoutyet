@@ -4,7 +4,15 @@ import { createAuth, resolveAuthBaseUrl, sendAuthResetPassword } from "./auth";
 import { api, components, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signUpTestUser, signedInUser } from "./test.setup";
+import {
+  modules,
+  registerComponents,
+  sessionIdentity,
+  signUpTestUser,
+  signedInUser,
+  TEST_PASSWORD,
+} from "./test.setup";
+import { cookieHeaderFromSetCookie } from "./authConvexToken";
 
 async function setup() {
   const t = convexTest(schema, modules);
@@ -193,7 +201,7 @@ test("completing a password reset revokes the account's MCP API keys, and only i
     }
     await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
   });
-  const sofie = t.withIdentity({ subject: userId });
+  const sofie = t.withIdentity(await sessionIdentity(t, signedUp));
   const forever = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: null, name: "Okänd" });
   const monthly = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: 30, name: "Claude" });
   const retired = await sofie.mutation(api.mcpTokens.create, { lifetimeDays: 90, name: "Gammal" });
@@ -219,6 +227,69 @@ test("completing a password reset revokes the account's MCP API keys, and only i
   expect(await t.mutation(api.mcp.authenticate, { token: othersKey.token })).toEqual({
     status: "ok",
   });
+});
+
+test("changing the password signs every other session out and revokes the account's MCP API keys", async () => {
+  const t = await setup();
+  const owner = await t.run(async (ctx) => {
+    const signedUp = await createAuth(ctx).api.signUpEmail({
+      body: { email: "sofie@example.com", name: "Sofie", password: TEST_PASSWORD },
+      returnHeaders: true,
+    });
+    return {
+      cookie: cookieHeaderFromSetCookie(signedUp.headers) ?? "",
+      userId: signedUp.response.user.id,
+    };
+  });
+  const userId = owner.userId;
+  await t.run(async (ctx) => {
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    if (!profile) {
+      throw new Error("expected a sign-up profile");
+    }
+    await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
+  });
+  // Whoever else knows the password, signed in elsewhere.
+  const intruderSignIn = await t.run(
+    async (ctx) =>
+      await createAuth(ctx).api.signInEmail({
+        body: { email: "sofie@example.com", password: TEST_PASSWORD },
+      }),
+  );
+  const intruder = t.withIdentity(await sessionIdentity(t, intruderSignIn));
+  const planted = await intruder.mutation(api.mcpTokens.create, {
+    lifetimeDays: null,
+    name: "Okänd",
+  });
+
+  const changed = await t.run(
+    async (ctx) =>
+      await createAuth(ctx).api.changePassword({
+        body: {
+          currentPassword: TEST_PASSWORD,
+          newPassword: "a-new-password-456",
+          revokeOtherSessions: false,
+        },
+        headers: new Headers({ cookie: owner.cookie }),
+      }),
+  );
+
+  expect(changed.token).toEqual(expect.any(String));
+  expect(await t.mutation(api.mcp.authenticate, { token: planted.token })).toEqual({
+    status: "unauthorized",
+  });
+  await expect(
+    intruder.mutation(api.mcpTokens.create, { lifetimeDays: null, name: "Igen" }),
+  ).rejects.toThrow("Not authenticated");
+  const owned = t.withIdentity(
+    await sessionIdentity(t, { token: changed.token, user: { id: userId } }),
+  );
+  await expect(
+    owned.mutation(api.mcpTokens.create, { lifetimeDays: 30, name: "Claude" }),
+  ).resolves.toMatchObject({ expiresAt: expect.any(Number) });
 });
 
 test("a password reset of an account without a profile revokes nothing", async () => {
