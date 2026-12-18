@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { expect, test } from "vitest";
 import { MALMO_MUAY_THAI } from "../src/courses";
 import type { CourseVenue, PublicCourse } from "../src/courses";
-import { DEMO_COURSES } from "../src/demoData";
+import { DEMO_COURSES, DEMO_SELLER } from "../src/demoData";
 import type { FunctionArgs } from "convex/server";
 import { api, internal } from "./_generated/api";
 import type { CourseRejection } from "./courses";
@@ -40,6 +40,8 @@ function fields(overrides: Partial<CourseArgs>): CourseArgs {
 function unbooked(course: CourseArgs): Omit<PublicCourse, "id" | "status"> {
   return {
     ...course,
+    // No seller details saved: nothing said about VAT.
+    priceVat: null,
     sessions: course.sessions.map((session) => ({
       ...session,
       spotsLeft: course.spotsPerSession,
@@ -84,6 +86,31 @@ test("the public list shows open, full and closed courses by start date, never d
     id: later,
     status: "full",
   });
+});
+
+test("public courses say whether their prices include VAT, as the seller details do", async () => {
+  const t = setup();
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const id = await admin.mutation(api.courses.create, { course: fields({}) });
+  type Seen = {
+    byRef: PublicCourse["priceVat"] | undefined;
+    listed: Array<PublicCourse["priceVat"]>;
+  };
+  const priceVat = async (): Promise<Seen> => ({
+    byRef: (await t.query(api.courses.getPublicByRef, { ref: id }))?.priceVat,
+    listed: (await t.query(api.courses.listPublic, {})).map((course) => course.priceVat),
+  });
+  expect(await priceVat()).toEqual({ byRef: null, listed: [null] });
+
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  expect(await priceVat()).toEqual({
+    byRef: { registered: false },
+    listed: [{ registered: false }],
+  });
+
+  const registered: PublicCourse["priceVat"] = { ratePercent: 6, registered: true };
+  await admin.mutation(api.settings.saveSeller, { seller: { ...DEMO_SELLER, vat: registered } });
+  expect(await priceVat()).toEqual({ byRef: registered, listed: [registered] });
 });
 
 test("anyone reads one public course by slug or id, but never a draft or a deleted one", async () => {

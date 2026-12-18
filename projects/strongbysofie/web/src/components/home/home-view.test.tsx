@@ -297,6 +297,16 @@ describe("home page with courses", () => {
     expect(spring.getByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
   });
 
+  it("leaves VAT to the booking page: consumer prices include it, so the cards don't say", async () => {
+    const registered: PublicCourse = {
+      ...SPRING,
+      priceVat: { ratePercent: 6, registered: true },
+    };
+    using _view = await renderHome([registered, AUTUMN_FULL]);
+
+    expect(document.querySelectorAll("[data-price-vat]")).toHaveLength(0);
+  });
+
   it("offers a full course a way to ask about a place instead of booking", async () => {
     using _view = await renderHome([SPRING, AUTUMN_FULL]);
 

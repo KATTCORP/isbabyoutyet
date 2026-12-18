@@ -7,6 +7,7 @@ import {
   courseStartShort,
   lowestPrice,
   priceLabel,
+  priceVatNote,
   sessionsPerWeekLabel,
   weekdayPlural,
 } from "@/lib/course-format";
@@ -27,6 +28,20 @@ describe("course-format", () => {
     overwriteGetLocale(() => "en");
     expect(priceLabel(1650, "en")).toBe("SEK\u00A01,650");
     expect(lowestPrice(mamma)).toBe(960);
+  });
+
+  it("says whether prices include VAT, as the seller details do", () => {
+    overwriteGetLocale(() => "sv");
+    expect(priceVatNote({ ratePercent: 6, registered: true }, "sv")).toBe("Inkl. 6\u00A0% moms");
+    expect(priceVatNote({ ratePercent: 6.5, registered: true }, "sv")).toBe(
+      "Inkl. 6,5\u00A0% moms",
+    );
+    expect(priceVatNote({ registered: false }, "sv")).toBe("Ingen moms tillkommer");
+    expect(priceVatNote(null, "sv")).toBeNull();
+    overwriteGetLocale(() => "en");
+    expect(priceVatNote({ ratePercent: 6, registered: true }, "en")).toBe("Incl. 6% VAT");
+    expect(priceVatNote({ registered: false }, "en")).toBe("No VAT added");
+    expect(priceVatNote(null, "en")).toBeNull();
   });
 
   it("has short forms for tight spaces", () => {

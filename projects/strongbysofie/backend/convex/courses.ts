@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { MALMO_MUAY_THAI } from "../src/courses";
-import type { CourseVenue, PublicCourseStatus } from "../src/courses";
+import type { CourseVenue, PublicCourse, PublicCourseStatus } from "../src/courses";
 import { courseProblems, courseSlug, pastCourseProblems } from "../src/courseRules";
 import type { CourseFields, CourseProblem, CourseStatus } from "../src/courseRules";
 import { stockholmDate } from "../src/timeZone";
@@ -11,6 +11,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { COURSES_CACHE_TAG } from "../src/cacheTags";
 import { requestCdnPurge } from "./cdnPurge";
+import { getStoredSeller } from "./settings";
 import { findPublicCourseByRef, recordSlugChange, slugForSave, slugTaken } from "./courseSlugs";
 import { sessionsWithSpotsLeft, spotsPerSession, spotsTakenBySession } from "./courseSpots";
 import {
@@ -51,14 +52,25 @@ export async function listLiveCourses(ctx: Pick<QueryCtx, "db">) {
     .take(MAX_LISTED_COURSES);
 }
 
+/** Whether course prices include VAT, as the seller details say (`PublicCourse.priceVat`). */
+async function priceVat(ctx: Pick<QueryCtx, "db">) {
+  return (await getStoredSeller(ctx))?.vat ?? null;
+}
+
+type PublicCourseInput = {
+  readonly course: Doc<"courses">;
+  readonly priceVat: PublicCourse["priceVat"];
+};
+
 /**
  * A stored course as the public site sees it (`PublicCourse`), with the
  * places left on each session day; `null` for drafts.
  */
 async function toPublicCourse(
   ctx: Pick<QueryCtx, "db">,
-  course: Doc<"courses">,
+  input: PublicCourseInput,
 ): Promise<Infer<typeof publicCourseValidator> | null> {
+  const course = input.course;
   const status = course.status;
   if (!isPublicStatus(status)) {
     return null;
@@ -67,6 +79,7 @@ async function toPublicCourse(
   return {
     id: course._id,
     kind: course.kind,
+    priceVat: input.priceVat,
     // Cheapest first, as `PublicCourse` promises.
     prices: course.prices.toSorted((a, b) => a.amountSek - b.amountSek),
     sessions: sessionsWithSpotsLeft({ course, taken }),
@@ -89,8 +102,10 @@ async function toPublicCourse(
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
-    const courses = await listLiveCourses(ctx);
-    const listed = await Promise.all(courses.map((course) => toPublicCourse(ctx, course)));
+    const [courses, vat] = await Promise.all([listLiveCourses(ctx), priceVat(ctx)]);
+    const listed = await Promise.all(
+      courses.map((course) => toPublicCourse(ctx, { course, priceVat: vat })),
+    );
     return listed.flatMap((course) => course ?? []);
   },
   returns: v.array(publicCourseValidator),
@@ -107,8 +122,8 @@ export const listPublic = query({
 export const getPublicByRef = query({
   args: { ref: v.string() },
   handler: async (ctx, args) => {
-    const course = await findPublicCourseByRef(ctx, args.ref);
-    return course ? await toPublicCourse(ctx, course) : null;
+    const [course, vat] = await Promise.all([findPublicCourseByRef(ctx, args.ref), priceVat(ctx)]);
+    return course ? await toPublicCourse(ctx, { course, priceVat: vat }) : null;
   },
   returns: v.union(publicCourseValidator, v.null()),
 });

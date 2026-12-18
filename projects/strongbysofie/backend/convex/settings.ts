@@ -5,16 +5,18 @@
  * stored sealed. See the backend README's Receipts section.
  */
 import { ConvexError, v } from "convex/values";
+import { COURSES_CACHE_TAG } from "../src/cacheTags";
 import { NO_PAYMENT_DETAILS } from "../src/payment";
 import type { SellerPayment } from "../src/payment";
 import { checkSeller } from "../src/seller";
-import type { Seller, SellerRejection, StoredSeller } from "../src/seller";
+import type { Seller, SellerRejection, SellerVat, StoredSeller } from "../src/seller";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { WithoutSystemFields } from "convex/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { sellerValidator } from "./bookingValidators";
+import { requestCdnPurge } from "./cdnPurge";
 import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
 
 /** The seller details as stored, or `null` until someone saved them. */
@@ -68,6 +70,11 @@ export const getSeller = query({
   returns: v.union(v.object({ seller: v.union(sellerValidator, v.null()) }), v.null()),
 });
 
+/** A VAT setting as one comparable value: its rate, or `null` when not registered. */
+function vatRate(vat: SellerVat) {
+  return vat.registered ? vat.ratePercent : null;
+}
+
 /**
  * Saves `seller` after `checkSeller`, replacing what was there. Without the
  * admin check, for `saveSeller` and the seed. Throws a `SellerRejection`.
@@ -92,6 +99,11 @@ export async function saveCheckedSeller(ctx: MutationCtx, seller: Seller) {
     updatedAt: Date.now(),
   };
   const existing = await ctx.db.query("settings").first();
+  // The public course pages say whether their prices include VAT (`PublicCourse.priceVat`),
+  // and the CDN keeps them: a changed VAT purges them.
+  if (!existing || vatRate(existing.seller.vat) !== vatRate(accepted.vat)) {
+    await requestCdnPurge(ctx, [COURSES_CACHE_TAG]);
+  }
   if (existing) {
     await ctx.db.replace("settings", existing._id, row);
   } else {

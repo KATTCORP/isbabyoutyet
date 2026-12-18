@@ -29,10 +29,10 @@ export const COURSE_KINDS = [
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const satisfies ReadonlyArray<Weekday>;
 
 /**
- * What an admin edits: a public course without its id and without the
- * counted `spotsLeft` on its sessions, and any status.
+ * What an admin edits: a public course without its id, its `priceVat` (the
+ * seller details') and the counted `spotsLeft` on its sessions, and any status.
  */
-export type CourseFields = Omit<PublicCourse, "id" | "sessions" | "status"> & {
+export type CourseFields = Omit<PublicCourse, "id" | "priceVat" | "sessions" | "status"> & {
   readonly sessions: ReadonlyArray<CourseSession>;
   readonly status: CourseStatus;
 };

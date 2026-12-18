@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
 import { CDN_PURGE_APP } from "../src/cacheTags";
+import { DEMO_SELLER } from "../src/demoData";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeAsyncResource } from "./test.resource";
@@ -124,6 +125,27 @@ test("a burst of writes shares one purge", async () => {
   await passAll(backend.t);
 
   expect(sentTags(backend.purges)).toEqual([["courses"], ["courses"]]);
+});
+
+test("every course page says whether its prices include VAT: saving another VAT purges `courses`", async () => {
+  await using backend = setup("https://strongbysofie.se");
+  const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
+
+  // The first save puts the note on the pages.
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  expect(await marks(backend.t)).toMatchObject([{ tag: "courses", version: 1 }]);
+  // Other details aren't on them.
+  await admin.mutation(api.settings.saveSeller, { seller: { ...DEMO_SELLER, name: "Sofie AB" } });
+  expect(await marks(backend.t)).toMatchObject([{ tag: "courses", version: 1 }]);
+
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, vat: { ratePercent: 6, registered: true } },
+  });
+  expect(await marks(backend.t)).toMatchObject([{ tag: "courses", version: 2 }]);
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, vat: { ratePercent: 25, registered: true } },
+  });
+  expect(await marks(backend.t)).toMatchObject([{ tag: "courses", version: 3 }]);
 });
 
 test("a draft is on no page: its writes purge nothing until it is published", async () => {

@@ -36,6 +36,8 @@
   "course_where": "Plats",
   "course_when": "När",
   "course_price_label": "Pris",
+  "course_price_vat_included": "Inkl. {rate}\u00a0% moms",
+  "course_price_vat_none": "Ingen moms tillkommer",
   "weekday_1": "måndag",
   "weekday_2": "tisdag",
   "weekday_3": "onsdag",

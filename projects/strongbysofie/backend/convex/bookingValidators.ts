@@ -1,6 +1,11 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
-import { courseKindValidator, localizedValidator, weekdayValidator } from "./courseValidators";
+import {
+  courseKindValidator,
+  localizedValidator,
+  sellerVatValidator,
+  weekdayValidator,
+} from "./courseValidators";
 import { supportedLocaleValidator } from "./i18n";
 
 /** `BookingStatus` (`src/bookings.ts`). */
@@ -108,12 +113,6 @@ const storedBookingDetailsValidator = v.object({
    */
   note: v.optional(v.string()),
 });
-
-/** `SellerVat` (`src/seller.ts`). */
-const sellerVatValidator = v.union(
-  v.object({ registered: v.literal(false) }),
-  v.object({ ratePercent: v.number(), registered: v.literal(true) }),
-);
 
 const sellerDetailsValidator = v.object({
   addressLines: v.array(v.string()),
