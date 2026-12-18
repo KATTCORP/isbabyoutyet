@@ -11,7 +11,7 @@ description: >-
 
 Open a sequence of dependent PRs. Each PR targets the previous PR's branch (except the first, which targets `main`). Keep commits and PRs small and sequential.
 
-Fill `.github/pull_request_template.md` for PR bodies. Stacked PRs add `## Stack` at the top; non-stack PRs omit that section entirely (never `n/a`). Bodies use titled `##` sections (`Why`, `How`, `What`, `Alternate approaches considered`, `Schema changes`, `Screenshots / video`, `Test plan`) with concise bullets — not a single Summary with labeled bullets.
+Fill `.github/pull_request_template.md` for PR bodies. Stacked PRs add `## Stack` at the top; non-stack PRs omit that section entirely (never `n/a`). Bodies use titled `##` sections (`Why`, `What`, `Links`, `Alternatives considered`, `Schema changes`, `Screenshots / video`, `Testing`, `AI model`) with concise bullets — not a single Summary with labeled bullets.
 
 ## When to use
 
@@ -47,7 +47,7 @@ Fill `.github/pull_request_template.md`. Do not duplicate the template here.
 
 - **Stacked PRs:** `## Stack` first. On the first PR, that's the full two-column table (PR | Description) with the PR marked `**👉 …**` (bold plus emoji); do not use `← this PR` in Description. On later PRs, it's the short list from [Later PRs](#later-prs). Then follow the rest of `.github/pull_request_template.md`.
 - **Non-stack PRs:** omit the Stack section entirely. Do not write `n/a`.
-- **Why / How / What / Alternate approaches considered:** titled `##` sections with concise bullets under each. Do not use a single Summary with labeled `Why:` bullets. See `.github/pull_request_template.md` (do not duplicate it here).
+- **Why / What / Links / Alternatives considered:** titled `##` sections with concise bullets under each. Links point at this PR's Vercel previews; `pnpm preview-urls` prints them for the branch. Do not use a single Summary with labeled `Why:` bullets. See `.github/pull_request_template.md` (do not duplicate it here).
 - **Schema changes** is required and covers schema **and** related Convex migrations (for example `projects/isbabyoutyet/backend/convex/migrations.ts` or migration functions). If neither changed, write `None`. If either did, fill the schema, why, migrations, and follow-up bullets in `.github/pull_request_template.md` (do not duplicate them here).
 - **Screenshots / video** is required. Follow the root `AGENTS.md`: attach final-preview screenshots for UI changes and a short video for interactions; otherwise write `None — <brief reason>`.
 - **Body files:** pass the body inline with a heredoc, as below, or write it to a file only you use: a fresh `mktemp` file, or a path named after the branch inside your own temp dir. Never a shared fixed name like `pr.md` or `body.md` in a shared scratch directory. Agents working in parallel overwrite each other's file, and one PR ends up with another PR's description.
@@ -133,15 +133,15 @@ gh pr create --base <previous-branch> --head <this-branch> --title "{imperative 
 
 - …
 
-## How
-
-- …
-
 ## What
 
 - …
 
-## Alternate approaches considered
+## Links
+
+- [Strong by Sofie › Course page](<preview URL>/<path>): …
+
+## Alternatives considered
 
 - …
 
@@ -153,9 +153,13 @@ None
 
 None — no user-visible changes
 
-## Test plan
+## Testing
 
-- [ ] …
+- …
+
+## AI model
+
+Claude Opus 5.5 Medium
 EOF
 )"
 ```
@@ -178,15 +182,15 @@ gh pr edit <first-n> --body "$(cat <<'EOF'
 
 - …
 
-## How
-
-- …
-
 ## What
 
 - …
 
-## Alternate approaches considered
+## Links
+
+- [Strong by Sofie › Course page](<preview URL>/<path>): …
+
+## Alternatives considered
 
 - …
 
@@ -198,14 +202,18 @@ None
 
 None — no user-visible changes
 
-## Test plan
+## Testing
 
-- [ ] …
+- …
+
+## AI model
+
+Claude Opus 5.5 Medium
 EOF
 )"
 ```
 
-Keep the template sections (Why, How, What, Alternate approaches considered, Schema changes, Screenshots / video, Test plan) and anything the user asked for below the table. Fill Schema changes properly when `schema.ts` or related Convex migrations changed; otherwise `None`. Fill Screenshots / video according to root `AGENTS.md`; never omit it.
+Keep the template sections (Why, What, Links, Alternatives considered, Schema changes, Screenshots / video, Testing, AI model) and anything the user asked for below the table. Fill Schema changes properly when `schema.ts` or related Convex migrations changed; otherwise `None`. Fill Screenshots / video according to root `AGENTS.md`; never omit it.
 
 Read the first PR's body back with `gh pr view <first-n> --json title,body` and check it is still that PR's description, now with the full table.
 

@@ -12,7 +12,7 @@
   "tags": ["-@internal"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/clean.mjs!", "vitest.coverage.ts!"]
+      "entry": ["scripts/clean.mjs!", "scripts/preview-urls.mjs!", "vitest.coverage.ts!"]
     },
     "projects/isbabyoutyet/web": {
       "tanstack-router": {
