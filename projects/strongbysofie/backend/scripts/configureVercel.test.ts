@@ -9,6 +9,8 @@ import { configureVercel } from "./configureVercel";
 
 const SECRETS = {
   BETTER_AUTH_SECRET: "auth-secret-value",
+  SWISH_CERT_PEM: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+  SWISH_KEY_PEM: "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n",
   // Base64 of 32 bytes: what `openssl rand -base64 32` gives.
   PERSONAL_DATA_KEY: btoa("p".repeat(32)),
   RESEND_API_KEY: "resend-secret-value",
@@ -16,9 +18,13 @@ const SECRETS = {
 
 const { PERSONAL_DATA_KEY: _productionKey, ...secretsWithoutKey } = SECRETS;
 
+const SWISH_SERVER_CA_PEM = "-----BEGIN CERTIFICATE-----\nMIIC\n-----END CERTIFICATE-----\n";
+
 const sharedEnv = {
   ...secretsWithoutKey,
   EMAIL_FROM: "hello@example.com",
+  SWISH_API_URL: "https://cpc.getswish.net/swish-cpcapi",
+  SWISH_SERVER_CA_PEM,
   VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
@@ -32,6 +38,7 @@ const productionEnv = { ...sharedEnv, ...SECRETS } satisfies Record<string, stri
  */
 const previewEnv = {
   ...sharedEnv,
+  SWISH_API_URL: "https://mss.cpc.getswish.net/swish-cpcapi",
   VERCEL_BRANCH_URL: "strongbysofie-git-feat-demo.vercel.app",
   VERCEL_ENV: "preview",
   VERCEL_GIT_COMMIT_REF: "feat/demo",
@@ -55,6 +62,12 @@ function fakeConvex(
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set" || command === "env remove") {
       return Effect.succeed("");
+    }
+    if (command === "run migrations:runAll") {
+      return Effect.succeed("");
+    }
+    if (command === "run migrations:deploymentStatus") {
+      return Effect.succeed(JSON.stringify({ failed: [], isDone: true }));
     }
     if (command === "run demoReset:resetDemoData") {
       return Effect.succeed(JSON.stringify({ deleted: 4 }));
@@ -95,11 +108,17 @@ describe("configureVercel", () => {
 
       yield* configureWith({ convex, env: productionEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
+      expect(convex.calls.map((call) => call.args)).toStrictEqual([
+        ["env", "set", "--force"],
+        ["run", "migrations:runAll", "{}"],
+        ["run", "migrations:deploymentStatus", "{}"],
+      ]);
       expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
         ...SECRETS,
         EMAIL_FROM: "hello@example.com",
         SITE_URL: "https://strongbysofie.se",
+        SWISH_API_URL: "https://cpc.getswish.net/swish-cpcapi",
+        SWISH_SERVER_CA_PEM,
         VERCEL_ENV: "production",
       });
       const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
@@ -119,6 +138,8 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["run", "migrations:runAll", "{}", "--preview-name", "feat/demo"],
+          ["run", "migrations:deploymentStatus", "{}", "--preview-name", "feat/demo"],
           ["env", "remove", "RESEND_API_KEY", "--preview-name", "feat/demo"],
           ["env", "remove", "RESEND_WEBHOOK_SECRET", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],

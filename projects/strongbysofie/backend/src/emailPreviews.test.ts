@@ -18,19 +18,29 @@ test("every email renders in every case and both languages, with the site's link
   }
 });
 
-test("the confirmation's cases: a course or a single class, with payment details or the invoice", async () => {
+test("the confirmation's cases: a course or a single class, paid with its receipt or invoiced (legacy)", async () => {
   const text = async (variant: string) =>
     (await renderEmailPreview({ email: "booking-confirmation", locale: "sv", variant }, ENVELOPE))
       .text;
 
-  expect(await text("course-payment")).toContain(
-    "Betala 1 650 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027",
+  expect(await text("course-paid")).toContain("Kvittonummer: SBS-2027-0001");
+  expect(await text("course-paid")).toContain("Betalsätt: Swish");
+  expect(await text("course-paid")).toContain("6 veckor");
+  expect(await text("course-invoiced")).toContain("Fakturan kommer från mig");
+  expect(await text("single-paid")).toContain("Tisdag 29 december 2026 18:00–19:15");
+  expect(await text("single-paid")).toContain("varav moms (6 %)");
+  for (const variant of ["course-paid", "single-paid", "course-invoiced", "single-invoiced"]) {
+    expect(await text(variant)).not.toMatch(/bankgiro/i);
+  }
+});
+
+test("the notification of a booking made without an email says where it is confirmed", async () => {
+  const email = await renderEmailPreview(
+    { email: "booking-notification", locale: "sv", variant: "no-email" },
+    ENVELOPE,
   );
-  expect(await text("course-payment")).toContain("6 veckor");
-  expect(await text("course-invoice")).toContain("Fakturan kommer från mig");
-  expect(await text("single-payment")).toContain("Tisdag 29 december 2026 18:00–19:15");
-  expect(await text("single-payment")).toContain("senast 26 december 2026");
-  expect(await text("single-invoice")).not.toContain("bankgiro");
+  expect(email.text).toContain("E-post: –");
+  expect(email.text).toContain("bokningens egen sida");
 });
 
 test("the notification is Swedish whatever the language, which then says how the participant booked", async () => {

@@ -4,12 +4,14 @@
  * this file makes one attempt, and `emailDeliveries.recordAttempt` hands its
  * outcome to the machine, which decides what follows.
  *
- * - when it is made, a confirmation to the participant in their language
- *   (their lasting record, with how to pay when Sofie has saved a bankgiro
- *   or Swish number), which the booking's page follows live, so a mistyped
- *   address can be fixed there; then, once, a notification to every admin
- *   account (the booking's `adminNotice`);
- * - when Sofie marks it paid, the receipt to the participant.
+ * - when Swish reports it paid, a confirmation to the participant's email
+ *   (if they gave one) in their language, with the receipt: their lasting
+ *   record, which the booking's page follows live, so a mistyped address
+ *   can be fixed there; then, once, a notification to every admin account
+ *   (the booking's `adminNotice`);
+ * - for an invoiced booking from before Swish payments (legacy), a
+ *   confirmation sent again to an address given on its page, and the
+ *   receipt when Sofie marks it paid.
  *
  * The facts are formatted by `src/emailInputs.ts` and laid out by
  * `@strongbysofie/email`. No email carries a personnummer or the
@@ -36,10 +38,16 @@ import {
   notificationEmailInput,
   receiptEmailInput,
 } from "../src/emailInputs";
-import type { BookingNotificationContext, ReceiptEmailContext } from "../src/emailInputs";
+import type {
+  BookingEmailContext,
+  BookingNotificationContext,
+  ReceiptEmailContext,
+} from "../src/emailInputs";
 import type { BookingEmailKind } from "../src/emailDeliveries";
 import { openedReceipt } from "../src/receipts";
+import type { StoredReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
+import type { EmailPayment } from "./bookings";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
@@ -63,12 +71,13 @@ async function bookingUrlFrom(sealed: string) {
   return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
 }
 
-/** A booking's facts, and its sealed token for the confirmation's link. */
+/** A booking's facts, its sealed token for the confirmation's link, and how it stands. */
 type LoadedFacts = {
   readonly accessTokenEncrypted: string;
-  /** Where the booking's confirmation is, for the admins' notification. */
-  readonly confirmation: NotificationConfirmation;
+  /** Where the booking's confirmation is, for the admins' notification; `noEmail` without one. */
+  readonly confirmation: NotificationConfirmation | "noEmail";
   readonly facts: BookingNotificationContext;
+  readonly payment: EmailPayment;
 };
 
 /** A booking's facts, as `bookings.bookingEmailContext` answers them; throws when it is gone. */
@@ -78,17 +87,28 @@ async function bookingFacts(ctx: ActionCtx, bookingId: Id<"bookings">) {
   if (!found) {
     throw new Error("The booking to email is gone");
   }
-  const facts: BookingNotificationContext = {
-    booking: found.booking,
-    course: found.course,
-    payment: found.payment,
-  };
+  const facts: BookingNotificationContext = { booking: found.booking, course: found.course };
   const loaded: LoadedFacts = {
     accessTokenEncrypted: found.accessTokenEncrypted,
     confirmation: found.confirmationStatus,
     facts,
+    payment: found.payment,
   };
   return loaded;
+}
+
+/** A stored receipt with its seller's organisation number opened; throws when it can't be. */
+async function openReceipt(receipt: StoredReceipt) {
+  const [organisationNumber] = await openWithDeploymentKey([
+    {
+      sealed: receipt.seller.organisationNumberEncrypted,
+      what: `receipt ${receipt.number} seller.organisationNumber`,
+    },
+  ]);
+  if (organisationNumber === null || organisationNumber === undefined) {
+    throw new Error(`Receipt ${receipt.number} can't be printed: its seller is unreadable`);
+  }
+  return openedReceipt({ organisationNumber, receipt });
 }
 
 /** Renders a receipt from the copy stored on its booking, its seller's number opened. */
@@ -97,21 +117,12 @@ async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
   if (!found) {
     throw new Error("The booking has no receipt to email");
   }
-  const [organisationNumber] = await openWithDeploymentKey([
-    {
-      sealed: found.receipt.seller.organisationNumberEncrypted,
-      what: `receipt ${found.receipt.number} seller.organisationNumber`,
-    },
-  ]);
-  if (organisationNumber === null || organisationNumber === undefined) {
-    throw new Error(`Receipt ${found.receipt.number} can't be printed: its seller is unreadable`);
-  }
   const context: ReceiptEmailContext = {
     bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
     calendar: found.calendar,
     locale: found.locale,
-    participant: found.participant,
-    receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
+    participantName: found.participantName,
+    receipt: await openReceipt(found.receipt),
   };
   return async (envelope: EmailEnvelope) =>
     await renderReceiptEmail(receiptEmailInput(context, envelope));
@@ -141,9 +152,17 @@ async function renderer(
     case "confirmation": {
       const loaded = await bookingFacts(ctx, delivery.bookingId);
       const bookingUrl = await bookingUrlFrom(loaded.accessTokenEncrypted);
+      const stored = loaded.payment;
+      if (stored.kind === "unpaid") {
+        throw new Error("An unpaid booking has no confirmation to send");
+      }
+      const payment: BookingEmailContext["payment"] =
+        stored.kind === "paid"
+          ? { kind: "paid", receipt: await openReceipt(stored.receipt) }
+          : stored;
       return async (envelope) =>
         await renderBookingConfirmationEmail(
-          confirmationEmailInput({ ...loaded.facts, bookingUrl }, envelope),
+          confirmationEmailInput({ ...loaded.facts, bookingUrl, payment }, envelope),
         );
     }
     case "notification": {

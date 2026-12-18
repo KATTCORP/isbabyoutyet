@@ -48,19 +48,21 @@ const machineValidator = v.union(
 );
 
 /**
- * Events by the names they had before they were named as facts: history
- * written then (previews' only) reads with today's names, so the log and the
- * diagrams' paths match the rules.
+ * Events by the names they had before they were named as facts, or before
+ * an email could be given on the page of a booking made without one
+ * (`PARTICIPANT_CHANGED_EMAIL`): history written then reads with today's
+ * names, so the log and the diagrams' paths match the rules.
  */
 const RENAMED_EVENTS: ReadonlyMap<string, string> = new Map([
   ["BOOK", "PARTICIPANT_BOOKED"],
   ["CANCEL", "ADMIN_CANCELLED"],
-  ["CHANGE_EMAIL", "PARTICIPANT_CHANGED_EMAIL"],
+  ["CHANGE_EMAIL", "PARTICIPANT_GAVE_EMAIL"],
   ["CONFIRMATION_DELIVERED", "CONFIRMATION_SETTLED"],
   ["CONFIRMATION_FAILED", "CONFIRMATION_SETTLED"],
   ["MARK_HANDLED", "ADMIN_MARKED_HANDLED"],
   ["MARK_PAID", "ADMIN_MARKED_PAID"],
   ["NOTIFY_ADMINS", "SETTLE_DEADLINE_PASSED"],
+  ["PARTICIPANT_CHANGED_EMAIL", "PARTICIPANT_GAVE_EMAIL"],
   ["QUEUE", "EMAIL_REQUESTED"],
   ["RETRY", "RETRY_DUE"],
   ["SEND_CONFIRMATION", "CONFIRMATION_REQUESTED"],
@@ -85,6 +87,15 @@ function current(fact: HistoryEntry): HistoryEntry {
 const PROBLEM_EVENTS: ReadonlySet<string> = new Set([
   "SEND_ATTEMPT_FAILED",
   "SEND_ATTEMPT_REFUSED",
+]);
+
+/**
+ * The booking's events that mean its Swish payment went wrong for a reason
+ * that isn't the payer's (they declining, or not paying in time, isn't).
+ */
+const PAYMENT_PROBLEM_EVENTS: ReadonlySet<string> = new Set([
+  "SWISH_REPORTED_ERROR",
+  "SWISH_REQUEST_REFUSED",
 ]);
 
 /** One step in the log. */
@@ -188,7 +199,9 @@ async function bookingActivity(ctx: QueryCtx, booking: Doc<"bookings">) {
         bookingId: booking._id,
         email: null,
         machine,
-        problem: fact.kind !== "step" && fact.kind !== "ignored",
+        problem:
+          (fact.kind !== "step" && fact.kind !== "ignored") ||
+          PAYMENT_PROBLEM_EVENTS.has(fact.event),
         reference: booking.reference,
       })),
     ),

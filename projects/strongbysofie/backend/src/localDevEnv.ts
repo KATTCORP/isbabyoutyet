@@ -4,7 +4,8 @@ import { DEV_PERSONAL_DATA_KEY } from "./personalDataCrypto";
 
 /**
  * Placeholder values for a local anonymous Convex backend. It sends email
- * through the fake sender, so it has no Resend key at all. The personal
+ * through the fake sender, so it has no Resend key at all, and pays with a
+ * fake Swish, so it has no certificate. The personal
  * data key is the public development one; a valid key already set is kept,
  * so local data stays readable. VERCEL_ENV stays unset.
  */
@@ -14,6 +15,8 @@ export const LOCAL_DEV_CONVEX_ENV = {
   EMAIL_SENDER: "fake",
   PERSONAL_DATA_KEY: DEV_PERSONAL_DATA_KEY,
   SITE_URL: "http://localhost:3004",
+  // A fake Swish that pays after three seconds, with no certificate (`swish/client.ts`).
+  SWISH_API_URL: "fake",
 } as const satisfies Omit<ConvexEnvInput, "VERCEL_ENV">;
 
 type LocalDevEnvKey = keyof typeof LOCAL_DEV_CONVEX_ENV;

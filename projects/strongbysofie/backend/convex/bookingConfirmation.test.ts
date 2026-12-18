@@ -3,9 +3,10 @@ import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
-import { DEMO_SELLER } from "../src/demoData";
+import type { BookingConfirmation } from "../src/bookings";
 import { EMAIL_MAX_ATTEMPTS, backoffCeilingMs } from "../src/emailDeliveries";
 import { api, components, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { STALLED_AFTER_MS } from "./bookingEmailMachine";
 import { NOTIFY_ADMINS_WITHIN_MS } from "./bookingMachine";
 import schema from "./schema";
@@ -14,15 +15,19 @@ import {
   bookedOf,
   keepAppIdsApart,
   modules,
+  payBooking,
   registerComponents,
   resendComponentEmailId,
+  saveDemoSeller,
   signedInUser,
 } from "./test.setup";
 
 /**
- * A booking's emails, from the first attempt the booking form waits for
- * to the retries in the background: one test per way the first attempt can
- * end (backend README, Emails). Resend is a stubbed `fetch`: nothing is sent.
+ * A booking's emails, from the confirmation's first attempt once Swish
+ * reports it paid to the retries in the background: one test per way the
+ * first attempt can end (backend README, Emails). Resend is a stubbed
+ * `fetch`: nothing is sent. Swish is the fake (`SWISH_API_URL=fake`), and a
+ * booking is paid by `payBooking`.
  */
 
 type StartArgs = FunctionArgs<typeof api.bookings.start>;
@@ -105,8 +110,10 @@ function unavailable() {
 
 type OpenCourse = { admin: Awaited<ReturnType<typeof signedInUser>>; courseId: string };
 
+/** An open course, with the seller's Swish number saved so it can be booked and paid. */
 async function openCourse(t: TestConvex, spotsPerSession: number | null): Promise<OpenCourse> {
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  await saveDemoSeller(t);
   const courseId = await admin.mutation(api.courses.create, {
     course: {
       kind: "tjejtraning",
@@ -134,7 +141,7 @@ function startArgs(courseId: string, email = "anna@example.com"): StartArgs {
     locale: "sv",
     participant: {
       address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
-      email,
+      contact: { email, kind: "email" },
       firstName: "Anna",
       lastName: "Andersson",
       // From Skatteverket's published test numbers; nobody's.
@@ -166,11 +173,50 @@ async function confirmationRow(t: TestConvex) {
   return row;
 }
 
-/** Books (`bookings.start`), then runs the confirmation's first attempt, as the form waits for it. */
+/**
+ * Books (`bookings.start`), pays it as Swish reports it (`payBooking`), then
+ * runs the confirmation's first attempt, which the paid booking's page waits for.
+ */
 async function book(t: TestConvex, args: StartArgs) {
   const booked = await bookedOf(t.mutation(api.bookings.start, args));
+  await payBooking(t, booked.reference);
   await runDueNow(t);
   return booked;
+}
+
+/**
+ * A booking from before Swish payments (legacy `reserved`), which Sofie
+ * invoices by hand and marks paid (`bookings.markPaid`, which sends the
+ * receipt email). No new booking ends there, so it is made through `start`
+ * and its state written straight in, as the seed writes its legacy bookings
+ * (`seed.ts`); its confirmation and the admins' notice went long ago.
+ */
+async function bookInvoiced(
+  t: TestConvex,
+  args: StartArgs,
+): Promise<{ booked: BookingConfirmation; bookingId: Id<"bookings"> }> {
+  const booked = await bookedOf(t.mutation(api.bookings.start, args));
+  const bookingId = await t.run(async (ctx) => {
+    const row = await ctx.db
+      .query("bookings")
+      .withIndex("by_reference", (q) => q.eq("reference", booked.reference))
+      .unique();
+    if (!row) {
+      throw new Error("expected the booking");
+    }
+    await ctx.db.patch("bookings", row._id, {
+      adminNoticeState: { at: row.createdAt, kind: "sent" },
+      state: { kind: "reserved", since: row.createdAt },
+    });
+    return row._id;
+  });
+  return { booked, bookingId };
+}
+
+/** Where the booking's latest confirmation stands, as its page shows it; `null` without an email. */
+async function confirmationOnPage(t: TestConvex, token: string) {
+  const contact = (await t.query(api.bookings.byToken, { token }))?.participant.contact;
+  return contact?.kind === "email" ? contact.confirmation : null;
 }
 
 /** A log line's sentence, as Sentry Logs shows it. */
@@ -237,13 +283,17 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
   const { admin, courseId } = await openCourse(t, null);
 
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
-  // The booking's page follows the first attempt, which is scheduled at once.
-  const page = async () => await t.query(api.bookings.byToken, { token: booked.accessToken });
-  expect((await page())?.confirmation).toBe("sending");
+  // Nothing is emailed before it is paid: no confirmation yet.
+  const page = async () => await confirmationOnPage(t, booked.accessToken);
+  expect(await page()).toBe("unknown");
+  expect((await rows(t)).deliveries).toEqual([]);
+  // Paid: the booking's page follows the first attempt, which is scheduled at once.
+  await payBooking(t, booked.reference);
+  expect(await page()).toBe("sending");
   expect(env.log).toEqual([]);
   await runDueNow(t);
-  // Resend took it: still "reserved" until a webhook says it arrived.
-  expect((await page())?.confirmation).toBe("accepted");
+  // Resend took it: not "delivered" until a webhook says it arrived.
+  expect(await page()).toBe("accepted");
 
   const [booking] = (await rows(t)).bookings;
   const confirmation = await confirmationRow(t);
@@ -252,7 +302,9 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
     to: "anna@example.com",
   });
   expect(confirmation).toMatchObject({ attempts: 1, resendId: "re_anna", status: "accepted" });
-  expect(booking?.emails.confirmationSentAt).toBe(confirmation.at);
+  // The confirmation carries the receipt Swish's payment issued.
+  const [, sent] = env.sends.mock.calls[0] ?? [];
+  expect(String(sent?.body)).toContain("SBS-2027-0001");
 
   // The Resend component has it too, sent, under Resend's id.
   const ledger = await t.query(components.resend.lib.get, {
@@ -261,7 +313,7 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
   expect(ledger).toMatchObject({ resendId: "re_anna", status: "sent", to: ["anna@example.com"] });
 
   // No webhook says it arrived (as on a preview): after 2 minutes it counts as sent, and Sofie
-  // hears of it 15 minutes after booking all the same, once, under its own key.
+  // hears of it 15 minutes after it was paid all the same, once, under its own key.
   await runDueNow(t);
   expect((await rows(t)).deliveries.map((row) => row.kind)).toEqual(["confirmation"]);
   await runAll(t);
@@ -276,8 +328,11 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
     ["notification", "silent", 1],
   ]);
   expect((await rows(t)).bookings).toHaveLength(1);
-  // Sofie's notification going out is no receipt.
-  expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toBeNull();
+  // A Swish-paid booking's receipt is in its confirmation: no receipt email of its own.
+  expect((await rows(t)).deliveries.map((row) => row.kind)).toEqual([
+    "confirmation",
+    "notification",
+  ]);
   // Only the silent webhook (none here) is logged as an error.
   expect(env.errors.mock.calls.map(([line]) => line)).toEqual([
     "email.webhook_silent",
@@ -298,7 +353,10 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
 
   const booked = await book(t, startArgs(courseId, "anna..andersson@example.com"));
   const page = async () => await t.query(api.bookings.byToken, { token: booked.accessToken });
-  expect((await page())?.confirmation).toBe("undelivered");
+  const onPage = async () => await confirmationOnPage(t, booked.accessToken);
+  expect(await onPage()).toBe("undelivered");
+  // Paid all the same: the page says booked, and offers another address.
+  expect(await page()).toMatchObject({ canGiveEmail: true, state: { kind: "paid" } });
   expect(await confirmationRow(t)).toMatchObject({ handledAt: null, status: "rejected" });
   // Someone's typo, not an incident: a warning, nothing for Sentry, no address in either.
   expect(reported(env.errors)).toEqual([]);
@@ -307,15 +365,15 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
     expect.objectContaining({ email: "confirmation", reference: booked.reference }),
   );
 
-  const change = async (email: string) =>
-    await t.mutation(api.bookings.changeConfirmationEmail, { email, token: booked.accessToken });
-  expect(await change("not an address")).toEqual({ outcome: "rejected", problem: "EMAIL_INVALID" });
-  expect(await change(" Anna@Example.com ")).toEqual({ outcome: "changed" });
+  const give = async (email: string) =>
+    await t.mutation(api.bookings.giveEmail, { email, token: booked.accessToken });
+  expect(await give("not an address")).toEqual({ outcome: "rejected", problem: "EMAIL_INVALID" });
+  expect(await give(" Anna@Example.com ")).toEqual({ outcome: "given" });
   await runDueNow(t);
 
   // A fresh confirmation, under a key of its own, to the new address; the old problem is handled.
   const [bookingRow] = (await rows(t)).bookings;
-  expect(bookingRow?.participant.email).toBe("anna@example.com");
+  expect(bookingRow?.participant.contact).toEqual({ email: "anna@example.com", kind: "email" });
   expect(
     env.log
       .filter((send) => send.key?.includes(":confirmation"))
@@ -335,9 +393,10 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
     ["accepted", "anna@example.com"],
   ]);
   expect(await admin.query(api.bookings.emailProblems, {})).toEqual([]);
-  expect((await page())?.confirmation).toBe("accepted");
+  expect(await onPage()).toBe("accepted");
+  expect((await page())?.canGiveEmail).toBe(false);
   // On its way, so there is nothing to fix any more.
-  expect(await change("anna@example.org")).toEqual({ outcome: "rejected", problem: "NOT_NEEDED" });
+  expect(await give("anna@example.org")).toEqual({ outcome: "rejected", problem: "NOT_NEEDED" });
 
   // Delivered: booked on its page. The admins heard of the booking when the first confirmation
   // failed (saying so); never a second email.
@@ -347,7 +406,7 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
     status: "delivered",
     statusAt: Date.now(),
   });
-  expect((await page())?.confirmation).toBe("delivered");
+  expect(await onPage()).toBe("delivered");
   await runAll(t);
   const notifications = env.sends.mock.calls.flatMap(([, init]) => {
     const body: { text: string; to: Array<string> } = JSON.parse(String(init?.body));
@@ -355,7 +414,7 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
   });
   expect(notifications).toHaveLength(1);
   expect(notifications[0]).toContain("Bekräftelsen kom inte fram till anna..andersson@example.com");
-  expect(env.infos).toHaveBeenCalledWith("booking.confirmation_email_changed", {
+  expect(env.infos).toHaveBeenCalledWith("booking.email_given", {
     reference: booked.reference,
   });
   expect(env.infos).toHaveBeenCalledWith(
@@ -365,21 +424,21 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
   expect(everythingLogged(env)).not.toContain("anna..andersson@example.com");
 });
 
-test("changing the address: only by the booking's token, only until it is delivered, three times an hour", async () => {
+test("giving another address: only by the booking's token, only while it didn't arrive, three times an hour", async () => {
   await using env = setup(() => invalidTo());
   const t = env.t;
   await keepAppIdsApart(t);
   const { courseId } = await openCourse(t, null);
   const booked = await book(t, startArgs(courseId));
   const change = async (email: string, token = booked.accessToken) =>
-    await t.mutation(api.bookings.changeConfirmationEmail, { email, token });
+    await t.mutation(api.bookings.giveEmail, { email, token });
 
   expect(await change("anna@example.org", "x".repeat(22))).toEqual({
     outcome: "rejected",
     problem: "NOT_FOUND",
   });
   for (const email of ["a@example.org", "b@example.org", "c@example.org"]) {
-    expect(await change(email)).toEqual({ outcome: "changed" });
+    expect(await change(email)).toEqual({ outcome: "given" });
     // Each is refused too, so the page offers to fix it again.
     await runDueNow(t);
   }
@@ -388,10 +447,10 @@ test("changing the address: only by the booking's token, only until it is delive
     problem: "TOO_MANY_ATTEMPTS",
   });
   vi.advanceTimersByTime(60 * 60_000);
-  expect(await change("d@example.org")).toEqual({ outcome: "changed" });
+  expect(await change("d@example.org")).toEqual({ outcome: "given" });
 });
 
-test("the admins hear of a booking when its confirmation settles, or 15 minutes after at the latest, once, saying where it is", async () => {
+test("the admins hear of a paid booking when its confirmation settles, or 15 minutes after it was paid at the latest, once, saying where it is", async () => {
   await using env = setup((to) =>
     to === "sofie@example.com" ? accepted("re_sofie") : accepted("re_anna"),
   );
@@ -412,9 +471,7 @@ test("the admins hear of a booking when its confirmation settles, or 15 minutes 
     status: "bounced",
     statusAt: Date.now(),
   });
-  expect((await t.query(api.bookings.byToken, { token: bounced.accessToken }))?.confirmation).toBe(
-    "undelivered",
-  );
+  expect(await confirmationOnPage(t, bounced.accessToken)).toBe("undelivered");
   await runDueNow(t);
   expect(notifications()).toHaveLength(1);
   expect(notifications()[0]).toContain("Bekräftelsen kom inte fram till anna@example.com");
@@ -427,7 +484,37 @@ test("the admins hear of a booking when its confirmation settles, or 15 minutes 
   expect(notifications()).toHaveLength(1);
 });
 
-test("a confirmation still on its way 15 minutes after booking: the admins hear of it, saying so", async () => {
+test("a booking without an email: nothing to the participant, and the admins hear of it as soon as it is paid", async () => {
+  await using env = setup(() => accepted("re_sofie"));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { courseId } = await openCourse(t, null);
+  const args = startArgs(courseId);
+  const booked = await bookedOf(
+    t.mutation(api.bookings.start, {
+      ...args,
+      participant: { ...args.participant, contact: { kind: "none" } },
+    }),
+  );
+  // Not paid yet: the admins hear of nothing.
+  await runDueNow(t);
+  expect((await rows(t)).deliveries).toEqual([]);
+
+  await payBooking(t, booked.reference);
+  await runDueNow(t);
+  expect((await rows(t)).deliveries.map((row) => [row.kind, row.to])).toEqual([
+    ["notification", "sofie@example.com"],
+  ]);
+  expect(env.log.map((send) => send.to)).toEqual(["sofie@example.com"]);
+  // Its page shows it booked, with no confirmation to follow, and offers to give an email.
+  expect(await t.query(api.bookings.byToken, { token: booked.accessToken })).toMatchObject({
+    canGiveEmail: true,
+    participant: { contact: { kind: "none" } },
+    state: { kind: "paid", receiptNumber: "SBS-2027-0001" },
+  });
+});
+
+test("a confirmation still on its way 15 minutes after it was paid: the admins hear of it, saying so", async () => {
   await using env = setup((to) =>
     to === "sofie@example.com" ? accepted("re_sofie") : unavailable(),
   );
@@ -467,9 +554,7 @@ test("Resend down: the booking stands, its page says the confirmation comes shor
   });
   expect(waitOf(before)).toBeGreaterThanOrEqual(0);
   expect(waitOf(before)).toBeLessThanOrEqual(ceiling(1));
-  expect((await t.query(api.bookings.byToken, { token: booked.accessToken }))?.confirmation).toBe(
-    "retrying",
-  );
+  expect(await confirmationOnPage(t, booked.accessToken)).toBe("retrying");
   const [card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
   expect(card?.emails[0]).toMatchObject({ attempts: 1, kind: "confirmation", status: "retrying" });
   // Retrying isn't a problem yet: no to-do, and nothing for Sentry.
@@ -485,9 +570,7 @@ test("Resend down: the booking stands, its page says the confirmation comes shor
   expect(new Set(toAnna.map((send) => send.key)).size).toBe(1);
   expect(retryWaits(env.warnings)).toEqual([waitOf(before)]);
   // Accepted, and no webhook here: after 2 minutes it reads as sent.
-  expect((await t.query(api.bookings.byToken, { token: booked.accessToken }))?.confirmation).toBe(
-    "sent",
-  );
+  expect(await confirmationOnPage(t, booked.accessToken)).toBe("sent");
   // The booking held its place throughout; the notification went too.
   expect((await rows(t)).bookings).toHaveLength(1);
   expect(reported(env.errors)).toEqual([]);
@@ -672,11 +755,11 @@ test("retries run out after the twelfth try: given up, Sentry, and a to-do", asy
       status: "gave_up",
     }),
   ]);
-  // The booking stands, its places held, and the admins heard of it at 15 minutes: Sofie
+  // The booking stands, paid, and the admins heard of it 15 minutes after it was paid: Sofie
   // gets in touch another way (or tries it again once Resend is back).
   expect(
     (await rows(t)).bookings.map((booking) => [booking.state.kind, booking.adminNoticeState.kind]),
-  ).toEqual([["reserved", "sent"]]);
+  ).toEqual([["paid", "sent"]]);
 });
 
 test("an attempt for an email no longer being tried sends nothing and changes nothing", async () => {
@@ -705,6 +788,7 @@ test("a confirmation whose attempt never answers is tried again, and its booking
   await keepAppIdsApart(t);
   const { courseId } = await openCourse(t, 1);
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  await payBooking(t, booked.reference);
   // The scheduled attempt died without a word.
   await t.run(async (ctx) => {
     for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
@@ -718,9 +802,7 @@ test("a confirmation whose attempt never answers is tried again, and its booking
   await runDueNow(t);
 
   expect(await confirmationRow(t)).toMatchObject({ attempts: 1, status: "accepted" });
-  expect((await t.query(api.bookings.byToken, { token: booked.accessToken }))?.confirmation).toBe(
-    "accepted",
-  );
+  expect(await confirmationOnPage(t, booked.accessToken)).toBe("accepted");
 });
 
 test("a notification Resend won't address is listed for admins until one marks it handled", async () => {
@@ -771,40 +853,40 @@ test("a notification Resend won't address is listed for admins until one marks i
   expect(card?.emails.map((email) => email.status)).toEqual(["silent", "rejected"]);
 });
 
-test("a receipt goes through the same retries, once, however often it is marked paid", async () => {
+test("an invoiced booking's receipt goes through the same retries, once, however often it is marked paid", async () => {
   let down = false;
   await using env = setup(() => (down ? unavailable() : accepted("re_any")));
   const t = env.t;
   await keepAppIdsApart(t);
   const { admin, courseId } = await openCourse(t, null);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  await book(t, startArgs(courseId));
-  await runAll(t);
-  const [row] = (await rows(t)).bookings;
-  if (!row) {
-    throw new Error("expected the booking");
-  }
+  const { bookingId } = await bookInvoiced(t, startArgs(courseId));
 
   down = true;
   const paid: FunctionArgs<typeof api.bookings.markPaid> = {
-    bookingId: row._id,
+    bookingId,
     method: "swish",
     paidOn: "2027-01-12",
   };
-  await admin.mutation(api.bookings.markPaid, paid);
-  await admin.mutation(api.bookings.markPaid, paid);
+  expect(await admin.mutation(api.bookings.markPaid, paid)).toEqual({
+    alreadyPaid: false,
+    receiptNumber: "SBS-2027-0001",
+  });
+  expect(await admin.mutation(api.bookings.markPaid, paid)).toEqual({
+    alreadyPaid: true,
+    receiptNumber: "SBS-2027-0001",
+  });
   await runDueNow(t);
   const receipt = () => rows(t).then((all) => all.deliveries.filter((d) => d.kind === "receipt"));
   expect(await receipt()).toMatchObject([{ attempts: 1, status: "retrying" }]);
-  expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toBeNull();
 
   down = false;
   await runAll(t);
   expect(await receipt()).toMatchObject([{ attempts: 2, status: "silent" }]);
-  expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toEqual(expect.any(Number));
+  // Only the receipt: its confirmation and the admins' notice went before Swish payments.
+  expect((await rows(t)).deliveries.map((row) => row.kind)).toEqual(["receipt"]);
   const [receiptRow] = await receipt();
   const receiptKeys = env.log.filter(
-    (send) => send.key === `${row._id}:receipt:${receiptRow?._id}`,
+    (send) => send.key === `${bookingId}:receipt:${receiptRow?._id}`,
   );
   expect(receiptKeys).toHaveLength(2);
 });
@@ -814,21 +896,14 @@ test("a receipt whose booking link can't be made isn't sent: a bug of ours, repo
   const t = env.t;
   await keepAppIdsApart(t);
   const { admin, courseId } = await openCourse(t, null);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const booked = await book(t, startArgs(courseId));
-  await runAll(t);
-  const [row] = (await rows(t)).bookings;
-  if (!row) {
-    throw new Error("expected the booking");
-  }
+  const { booked, bookingId } = await bookInvoiced(t, startArgs(courseId));
   await t.run(async (ctx) => {
-    await ctx.db.patch("bookings", row._id, {
+    await ctx.db.patch("bookings", bookingId, {
       accessTokenEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
     });
   });
-  env.sends.mockClear();
   await admin.mutation(api.bookings.markPaid, {
-    bookingId: row._id,
+    bookingId,
     method: "swish",
     paidOn: "2027-01-12",
   });
@@ -851,7 +926,7 @@ test("a webhook event about a booking that is gone is still recorded, without a 
   if (!row) {
     throw new Error("expected the booking");
   }
-  // Never done by the app (bookings are only removed before they are confirmed).
+  // Never done by the app: no booking is ever removed.
   await t.run(async (ctx) => {
     await ctx.db.delete("bookings", row._id);
   });
@@ -871,70 +946,80 @@ test("a webhook event about a booking that is gone is still recorded, without a 
   expect(delivered?.at).toBeGreaterThanOrEqual(arrived);
 });
 
-test("an email whose booking is gone, or whose receipt can't be printed, isn't sent: reported, not retried", async () => {
+test("an email whose booking is gone, unpaid, or whose receipt can't be printed, isn't sent: reported, not retried", async () => {
   await using env = setup((to) => accepted(to === "anna@example.com" ? "re_anna" : "re_sofie"));
   const t = env.t;
   await keepAppIdsApart(t);
   const { admin, courseId } = await openCourse(t, null);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const anna = await book(t, startArgs(courseId));
-  await runAll(t);
-  const [row] = (await rows(t)).bookings;
-  if (!row) {
-    throw new Error("expected the booking");
-  }
+  /** Makes the seller's number on a paid booking's receipt unopenable (the key changed). */
+  const sealWithLostKey = async (bookingId: Id<"bookings">) =>
+    await t.run(async (ctx) => {
+      const booking = await ctx.db.get("bookings", bookingId);
+      if (booking?.state.kind === "paid") {
+        const receipt = booking.state.receipt;
+        await ctx.db.patch("bookings", bookingId, {
+          state: {
+            ...booking.state,
+            receipt: {
+              ...receipt,
+              seller: { ...receipt.seller, organisationNumberEncrypted: "v1.AAAA.AAAA" },
+            },
+          },
+        });
+      }
+    });
 
-  // The seller's number on the receipt can't be opened (the key changed).
+  // An invoiced booking's receipt email.
+  const anna = await bookInvoiced(t, startArgs(courseId));
   await admin.mutation(api.bookings.markPaid, {
-    bookingId: row._id,
+    bookingId: anna.bookingId,
     method: "swish",
     paidOn: "2027-01-12",
   });
-  await t.run(async (ctx) => {
-    const booking = await ctx.db.get("bookings", row._id);
-    if (booking?.state.kind === "paid") {
-      const receipt = booking.state.receipt;
-      await ctx.db.patch("bookings", row._id, {
-        state: {
-          ...booking.state,
-          receipt: {
-            ...receipt,
-            seller: { ...receipt.seller, organisationNumberEncrypted: "v1.AAAA.AAAA" },
-          },
-        },
-      });
-    }
-  });
+  await sealWithLostKey(anna.bookingId);
   await runAll(t);
 
-  // A receipt for a booking without one, and a notification for a booking that is gone.
-  const bea = await book(t, startArgs(courseId, "bea@example.com"));
+  // A Swish-paid booking's confirmation, which carries its receipt.
+  const cia = await bookedOf(
+    t.mutation(api.bookings.start, startArgs(courseId, "cia@example.com")),
+  );
+  await sealWithLostKey(await payBooking(t, cia.reference));
+  await runAll(t);
+
+  // A receipt and a confirmation for a booking not paid, and a notification for a booking that is gone.
+  const bea = await bookedOf(
+    t.mutation(api.bookings.start, startArgs(courseId, "bea@example.com")),
+  );
   const beaRow = (await rows(t)).bookings.find((booking) => booking.reference === bea.reference);
   if (!beaRow) {
     throw new Error("expected Bea's booking");
   }
-  const stray = async (kind: "notification" | "receipt") =>
+  const stray = async (kind: "confirmation" | "notification" | "receipt") =>
     await t.run(
       async (ctx) =>
         await ctx.db.insert("bookingEmails", {
           bookingId: beaRow._id,
           kind,
           state: { at: Date.now(), attempts: 0, kind: "sending", staleAt: Date.now() + 60_000 },
-          to: kind === "receipt" ? "bea@example.com" : "sofie@example.com",
+          to: kind === "notification" ? "sofie@example.com" : "bea@example.com",
         }),
     );
   await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("receipt") });
+  await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("confirmation") });
   await t.run(async (ctx) => {
     await ctx.db.delete("bookings", beaRow._id);
   });
   await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("notification") });
 
   expect(reported(env.errors)).toEqual([
-    `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt SBS-2027-0001 can't be printed: its seller is unreadable`,
+    `Booking ${anna.booked.reference}: receipt not sent, and not tried again: Receipt SBS-2027-0001 can't be printed: its seller is unreadable`,
+    `Booking ${cia.reference}: confirmation not sent, and not tried again: Receipt SBS-2027-0002 can't be printed: its seller is unreadable`,
     `Booking ${bea.reference}: receipt not sent, and not tried again: The booking has no receipt to email`,
+    `Booking ${bea.reference}: confirmation not sent, and not tried again: An unpaid booking has no confirmation to send`,
     "Booking (gone): notification not sent, and not tried again: The booking to email is gone",
   ]);
-  expect(env.log.filter((send) => send.key?.endsWith(":receipt"))).toEqual([]);
+  // Nothing went to either participant; only the admins' notice of Cia's booking.
+  expect(env.log.map((send) => send.to)).toEqual(["sofie@example.com"]);
 });
 
 test("the Resend component's copies of old emails are pruned daily; the booking's own record stays", async () => {

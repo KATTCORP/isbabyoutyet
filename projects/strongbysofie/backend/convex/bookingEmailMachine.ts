@@ -23,8 +23,8 @@
  * - **To-dos.** The states that mean it never arrived carry `handledAt`,
  *   which an admin's `ADMIN_MARKED_HANDLED` sets, once.
  *
- * What an outcome logs (and so what reaches Sentry Logs) is the `report` job's; a
- * sent confirmation or receipt is marked on its booking by `markSent`. The
+ * What an outcome logs (and so what reaches Sentry Logs) is the `report`
+ * job's; when a confirmation or receipt went is its own row's to say. The
  * diagram in the backend README is drawn from these rules
  * (`bookingEmailMachine.test.ts` checks it is up to date).
  */
@@ -174,13 +174,12 @@ const answers = {
   ACCEPTED: {
     description: "Resend took it and answered its id.",
     effect: "accept",
-    job: "markSent",
     to: "accepted",
   },
   LOGGED: {
     description: "A local backend printed it instead of sending it.",
     effect: "log",
-    job: ["markSent", "logSettled"],
+    job: "logSettled",
     sends: tellSettled,
     to: "logged",
   },
@@ -323,37 +322,6 @@ async function report(ctx: JobCtx<DataModel>, failed: FailedAttempt) {
     status: next.kind,
   };
   console.error("booking.email_not_sent", notSent);
-}
-
-/** The `markSent` job: the booking's own record that its confirmation or receipt went out. */
-async function markSent(ctx: JobCtx<DataModel>, row: Doc<"bookingEmails">) {
-  const booking = await ctx.db.get("bookings", row.bookingId);
-  if (!booking) {
-    return;
-  }
-  const emails = booking.emails;
-  const now = Date.now();
-  switch (row.kind) {
-    case "confirmation": {
-      await ctx.db.patch("bookings", booking._id, {
-        emails: { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now },
-      });
-      return;
-    }
-    case "receipt": {
-      await ctx.db.patch("bookings", booking._id, {
-        emails: { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
-      });
-      return;
-    }
-    case "notification": {
-      return;
-    }
-    default: {
-      const _exhaustive: never = row.kind;
-      return _exhaustive;
-    }
-  }
 }
 
 /**
@@ -710,7 +678,6 @@ export const bookingEmail = defineMachine(
           reference: booking.reference,
         });
       },
-      markSent: async (ctx, { row }) => await markSent(ctx, row),
       report: async (ctx, { event, next, row }) => await report(ctx, { event, next, row }),
       reportSilent: async (ctx, { row }) => {
         const booking = await ctx.db.get("bookings", row.bookingId);

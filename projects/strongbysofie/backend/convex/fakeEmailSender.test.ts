@@ -6,7 +6,15 @@ import type { TestAddressName } from "../src/testAddresses";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { bookedOf, keepAppIdsApart, modules, registerComponents, signedInUser } from "./test.setup";
+import {
+  bookedOf,
+  keepAppIdsApart,
+  modules,
+  payBooking,
+  registerComponents,
+  saveDemoSeller,
+  signedInUser,
+} from "./test.setup";
 
 /**
  * The fake sender on a preview backend (no Resend key), on a fake clock:
@@ -46,7 +54,9 @@ async function setup() {
 
 type TestConvex = Awaited<ReturnType<typeof setup>>["t"];
 
+/** Books with `email` and pays the booking with Swish: its confirmation is queued from then. */
 async function bookAs(t: TestConvex, email: string) {
+  await saveDemoSeller(t);
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const courseId = await admin.mutation(api.courses.create, {
     course: {
@@ -63,7 +73,7 @@ async function bookAs(t: TestConvex, email: string) {
       weeks: 6,
     },
   });
-  return await bookedOf(
+  const booked = await bookedOf(
     t.mutation(api.bookings.start, {
       acceptedResponsibility: true,
       acceptedTerms: true,
@@ -72,7 +82,7 @@ async function bookAs(t: TestConvex, email: string) {
       locale: "sv",
       participant: {
         address: { city: "Malmö", postalCode: "21134", street: "Exempelgatan 1" },
-        email,
+        contact: { email, kind: "email" },
         firstName: "Test",
         lastName: "Testsson",
         // From Skatteverket's published test numbers; nobody's.
@@ -81,6 +91,8 @@ async function bookAs(t: TestConvex, email: string) {
       sessionIds: ["tue"],
     }),
   );
+  await payBooking(t, booked.reference);
+  return booked;
 }
 
 async function confirmation(t: TestConvex) {
@@ -97,7 +109,7 @@ async function confirmation(t: TestConvex) {
   return row;
 }
 
-/** The confirmation's status at each of `seconds` after booking. */
+/** The confirmation's status at each of `seconds` after the booking was paid. */
 async function timeline(t: TestConvex, seconds: ReadonlyArray<number>) {
   const statuses: Array<[number, string]> = [];
   let now = 0;
@@ -182,7 +194,10 @@ test("a fake bounce carries a reason, and the page asks for another address as f
     resendId: expect.stringMatching(/^fake_/u),
   });
   const page = await t.query(api.bookings.byToken, { token: bounced.accessToken });
-  expect(page).toMatchObject({ canChangeEmail: true, confirmation: "undelivered" });
+  expect(page).toMatchObject({
+    canGiveEmail: true,
+    participant: { contact: { confirmation: "undelivered", kind: "email" } },
+  });
   // Logged as a real webhook's bounce is (`resendWebhook.ts`): an error, by reference, no address.
   const notDelivered = env.errors.mock.calls.filter(
     ([line]) => line === "booking.email_not_delivered",
@@ -210,7 +225,10 @@ test("a refused test address is a recipient failure, and the page asks for anoth
 
   expect((await confirmation(t)).state).toMatchObject({ failure: "recipient", kind: "rejected" });
   const page = await t.query(api.bookings.byToken, { token: booked.accessToken });
-  expect(page).toMatchObject({ canChangeEmail: true, confirmation: "undelivered" });
+  expect(page).toMatchObject({
+    canGiveEmail: true,
+    participant: { contact: { confirmation: "undelivered", kind: "email" } },
+  });
 });
 
 test("a label works on any address: a +delay one is delayed, then delivered", async () => {
@@ -228,7 +246,7 @@ test("a fake event that comes before its attempt is recorded is parked, then rep
   await using env = await setup();
   const t = env.t;
   await bookAs(t, "anna@example.com");
-  // The booking's first attempt is scheduled but hasn't run: the confirmation is still `sending`.
+  // The paid booking's first attempt is scheduled but hasn't run: the confirmation is still `sending`.
   const sending = await confirmation(t);
   expect(sending.state.kind).toBe("sending");
 

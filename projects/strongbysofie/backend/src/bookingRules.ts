@@ -8,6 +8,7 @@ import type {
   BookingConfirmation,
   BookingDetails,
   BookingParticipant,
+  ParticipantContact,
   PostalAddress,
 } from "./bookings";
 import { hasEnded } from "./courseRules";
@@ -16,8 +17,8 @@ import { normalizePersonalNumber } from "./personalNumber";
 
 /**
  * Why a booking can't be made. The booking form shows each as a message.
- * `bookings.start` adds the three that need the database: `SESSION_FULL`,
- * `TOO_MANY_ATTEMPTS` and `BUSY`.
+ * `bookings.start` adds the four that need the database: `PAYMENT_NOT_SET_UP`,
+ * `SESSION_FULL`, `TOO_MANY_ATTEMPTS` and `BUSY`.
  */
 export const BOOKING_PROBLEMS = [
   "ADDRESS_CITY_INVALID",
@@ -33,6 +34,7 @@ export const BOOKING_PROBLEMS = [
   "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",
   "LAST_NAME_INVALID",
+  "PAYMENT_NOT_SET_UP",
   "PERSONAL_NUMBER_INVALID",
   "PRICE_MISSING",
   "SESSION_DUPLICATE",
@@ -113,6 +115,15 @@ export function normalizeEmail(input: string) {
   return email.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(email) ? email : null;
 }
 
+/** A contact as stored (its email normalized), or `null` when the email given can't be an address. */
+function normalizeContact(contact: ParticipantContact): ParticipantContact | null {
+  if (contact.kind === "none") {
+    return contact;
+  }
+  const email = normalizeEmail(contact.email);
+  return email === null ? null : { email, kind: "email" };
+}
+
 const INSTAGRAM_PATTERN = /^[A-Za-z0-9._]{1,30}$/;
 
 /** The handle without `@`; `null` for an empty field; `undefined` when it can't be a handle. */
@@ -189,8 +200,10 @@ export type BookingCheckInput = {
 
 /**
  * Checks a request against its course. Problems come in a stable order.
- * Places left and rate limits need the database, so `bookings.start` adds
- * `SESSION_FULL`, `TOO_MANY_ATTEMPTS` and `BUSY` itself.
+ * The email is optional (`contact` `none`), but must be an address when
+ * given. Places left, the Swish number and rate limits need the database,
+ * so `bookings.start` adds `PAYMENT_NOT_SET_UP`, `SESSION_FULL`,
+ * `TOO_MANY_ATTEMPTS` and `BUSY` itself.
  */
 export function checkBooking(input: BookingCheckInput): BookingCheck {
   const { course, request } = input;
@@ -220,8 +233,8 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (!isNamePart(lastName)) {
     problems.push("LAST_NAME_INVALID");
   }
-  const email = normalizeEmail(request.participant.email);
-  if (email === null) {
+  const contact = normalizeContact(request.participant.contact);
+  if (contact === null) {
     problems.push("EMAIL_INVALID");
   }
   const personalNumber = normalizePersonalNumber({
@@ -250,7 +263,7 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (
     problems.length > 0 ||
     price === undefined ||
-    email === null ||
+    contact === null ||
     personalNumber === null ||
     addressCheck.address === null ||
     instagramHandle === undefined
@@ -267,7 +280,7 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
       },
       participant: {
         address: addressCheck.address,
-        email,
+        contact,
         firstName,
         lastName,
         name: fullName({ firstName, lastName }),

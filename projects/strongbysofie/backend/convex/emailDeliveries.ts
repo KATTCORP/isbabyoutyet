@@ -120,21 +120,6 @@ export async function queueDelivery(ctx: MachineCtx, delivery: NewDelivery) {
 }
 
 /**
- * A booking's confirmation (`bookings.start`) or receipt
- * (`bookings.markPaid`): written down, its first attempt scheduled. Those
- * call it as a nested mutation, in their own transaction: only the
- * machines' builders may create its row.
- */
-export const queueEmail = internalMutation({
-  args: { bookingId: v.id("bookings"), kind: bookingEmailKindValidator, to: v.string() },
-  handler: async (ctx, args) => {
-    await queueDelivery(ctx, args);
-    return null;
-  },
-  returns: v.null(),
-});
-
-/**
  * The booking machine's `notifyAdmins` job (`bookingMachine.ts`): a
  * notification to every admin about a booking, saying where its
  * confirmation is then (`bookings.bookingEmailContext`). The machine sends

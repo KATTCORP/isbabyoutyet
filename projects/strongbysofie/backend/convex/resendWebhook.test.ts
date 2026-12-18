@@ -9,8 +9,10 @@ import {
   bookedOf,
   keepAppIdsApart,
   modules,
+  payBooking,
   registerComponents,
   resendComponentEmailId,
+  saveDemoSeller,
   signedInUser,
 } from "./test.setup";
 
@@ -33,7 +35,7 @@ async function webhookSignature(opts: { content: string; secret: string }) {
   return `v1,${btoa(String.fromCharCode(...new Uint8Array(mac)))}`;
 }
 
-/** A production backend with `secret` as its `RESEND_WEBHOOK_SECRET`, and one booking whose confirmation Resend accepted as `re_anna` (`fetch` stubbed). */
+/** A production backend with `secret` as its `RESEND_WEBHOOK_SECRET`, and one paid booking whose confirmation Resend accepted as `re_anna` (`fetch` stubbed). */
 async function setup(secret: string | null) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-12T09:30:00.000Z"));
@@ -60,6 +62,7 @@ async function setup(secret: string | null) {
   const t = convexTest(schema, modules);
   registerComponents(t);
   await keepAppIdsApart(t);
+  await saveDemoSeller(t);
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const courseId = await admin.mutation(api.courses.create, {
     course: {
@@ -85,7 +88,7 @@ async function setup(secret: string | null) {
       locale: "sv",
       participant: {
         address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
-        email: "anna@example.com",
+        contact: { email: "anna@example.com", kind: "email" },
         firstName: "Anna",
         lastName: "Andersson",
         // From Skatteverket's published test numbers; nobody's.
@@ -94,7 +97,8 @@ async function setup(secret: string | null) {
       sessionIds: ["tue"],
     }),
   );
-  // The confirmation's first attempt, which Resend accepts.
+  // Paid with Swish: its confirmation is queued, and its first attempt Resend accepts.
+  await payBooking(t, booked.reference);
   await advanceTime(t, 1000);
   return makeResource({ admin, booked, courseId, logs, t }, () => {
     for (const spy of Object.values(logs)) {

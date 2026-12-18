@@ -234,7 +234,7 @@ test("the demo admin seed makes the demo admin's token once and keeps it", async
   });
 });
 
-test("reserved and paid bookings count on the feed; a cancelled one gives its places back", async () => {
+test("paying, paid and invoiced bookings count on the feed; an unpaid or cancelled one gives its places back", async () => {
   using backend = setup();
   const t = backend.t;
   await seeded(t);
@@ -246,14 +246,23 @@ test("reserved and paid bookings count on the feed; a cancelled one gives its pl
   const before = (await t.query(api.calendarFeed.courses, { token }))?.find(
     (course) => kinds(course.id).has("reserved") && kinds(course.id).has("paid"),
   );
+  const holdsPlaces: ReadonlySet<string> = new Set([
+    "awaitingPayment",
+    "paid",
+    "requestingPayment",
+    "reserved",
+  ]);
   const holding = bookings.filter(
-    (booking) => booking.courseId === before?.id && booking.state.kind !== "cancelled",
+    (booking) => booking.courseId === before?.id && holdsPlaces.has(booking.state.kind),
   );
   const reserved = holding.find((booking) => booking.state.kind === "reserved");
   if (!before || !reserved) {
     throw new Error("expected a demo course with reserved and paid bookings");
   }
-  // Both hold places: every booking of the course but a cancelled one counts on its days.
+  // Paying (its Swish request live), paid and invoiced hold places; unpaid and cancelled ones don't.
+  expect(kinds(before.id)).toEqual(
+    new Set(["awaitingPayment", "cancelled", "paid", "paymentFailed", "reserved"]),
+  );
   expect(before.sessions.map((session) => session.booked)).toEqual(
     before.sessions.map(
       (session) => holding.filter((booking) => booking.sessionIds.includes(session.id)).length,

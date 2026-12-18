@@ -7,6 +7,7 @@ import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { DEV_PERSONAL_DATA_KEY, personalDataKeyProblem } from "../src/personalDataCrypto";
 import { planConvexDeploy } from "../src/previewDeploy";
 import { PRODUCTION_SITE_URL } from "../src/site";
+import { swishTargetProblem } from "../src/swish/target";
 
 /** https://vercel.com/docs/environment-variables/system-environment-variables */
 const VercelConfig = Config.all({
@@ -30,6 +31,32 @@ const ConvexRuntimeConfig = Config.all({
   BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
   EMAIL_FROM: Config.NonEmptyString("EMAIL_FROM"),
 });
+
+/**
+ * Where Swish is and the merchant certificate to reach it with
+ * (`src/swish/client.ts`): Swish's simulator (MSS) and its public test
+ * certificate for Preview, the real API and Sofie's certificate for
+ * Production. The certificate and key are PEM text (or base64 of it), not a
+ * `.p12`: base64 of one is over Convex's 8 KB limit for a value.
+ */
+const SwishConfig = Config.all({
+  SWISH_API_URL: Config.NonEmptyString("SWISH_API_URL"),
+  SWISH_CERT_PEM: secret("SWISH_CERT_PEM"),
+  SWISH_KEY_PEM: secret("SWISH_KEY_PEM"),
+  // Public, but multi-line: PEM text, or base64 of it.
+  SWISH_SERVER_CA_PEM: Config.NonEmptyString("SWISH_SERVER_CA_PEM"),
+});
+
+/**
+ * The Vercel project's `SWISH_API_URL` would take, or fake, payments where
+ * it must not (`swishTargetProblem`): production on the simulator or the
+ * local fake, or a preview on the real API.
+ *
+ * @internal Exported for tests.
+ */
+export class SwishTargetError extends Schema.TaggedError<SwishTargetError>()("SwishTargetError", {
+  message: Schema.String,
+}) {}
 
 /** Production's only: the key Resend sends with. */
 const ResendConfig = Config.all({
@@ -101,17 +128,28 @@ const resendWebhookSecret = Effect.gen(function* () {
 /**
  * Set on the Convex deployment from the Vercel project's variables by
  * `configureVercel.ts`. `deployVercel.ts` reads them too, so a missing one
- * fails the build before anything is pushed. `SITE_URL` and `VERCEL_ENV`
- * come from the deployment itself. The Resend secrets
+ * fails the build before anything is pushed, and so does a Swish target
+ * that would take or fake payments where it must not ({@link
+ * SwishTargetError}). `SITE_URL` and `VERCEL_ENV` come from the deployment
+ * itself. The Resend secrets
  * ({@link PRODUCTION_ONLY_ENV}) are production's alone: a preview's build
  * never reads them, even when the Vercel project has them for Preview.
  */
 export const convexRuntimeEnv = Effect.fnUntraced(function* (isPreview: boolean) {
   const runtime = yield* ConvexRuntimeConfig;
   const resend = isPreview ? {} : { ...(yield* ResendConfig), ...(yield* resendWebhookSecret) };
+  const swish = yield* SwishConfig;
+  const problem = swishTargetProblem({
+    isProduction: !isPreview,
+    swishApiUrl: swish.SWISH_API_URL,
+  });
+  if (problem !== null) {
+    return yield* new SwishTargetError({ message: problem });
+  }
   return {
     ...runtime,
     ...resend,
+    ...swish,
     PERSONAL_DATA_KEY: yield* personalDataKey(isPreview),
   };
 });

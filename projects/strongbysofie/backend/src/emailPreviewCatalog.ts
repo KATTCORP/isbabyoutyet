@@ -20,8 +20,8 @@ export type EmailPreviewId = (typeof EMAIL_PREVIEW_IDS)[number];
 
 /** The made-up cases each email can be previewed in; the first is the default. */
 export const EMAIL_PREVIEWS = {
-  "booking-confirmation": ["course-payment", "course-invoice", "single-payment", "single-invoice"],
-  "booking-notification": ["course", "single"],
+  "booking-confirmation": ["course-paid", "single-paid", "course-invoiced", "single-invoiced"],
+  "booking-notification": ["course", "single", "no-email"],
   "password-reset": ["default"],
   receipt: ["course", "single-vat"],
 } as const satisfies Record<EmailPreviewId, ReadonlyArray<string>>;

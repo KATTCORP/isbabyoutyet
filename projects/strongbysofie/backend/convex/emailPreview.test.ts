@@ -31,7 +31,7 @@ test("an admin's test goes to her own address, the email she is looking at with 
     await admin.action(api.emailPreview.sendTest, {
       email: "booking-confirmation",
       locale: "en",
-      variant: "single-payment",
+      variant: "single-paid",
     }),
   ).toEqual({ to: "sofie@example.com" });
 
@@ -40,7 +40,9 @@ test("an admin's test goes to her own address, the email she is looking at with 
   expect(sent?.to).toBe("sofie@example.com");
   expect(sent?.subject).toBe("You're booked: Between-the-holidays class 🥊");
   expect(sent?.text).toMatch(/Tuesday,? 29 December 2026 18:00–19:15/);
-  expect(sent?.text).toContain("Pay SEK 150 to bankgiro 000-0000 or Swish 070-174 06 99");
+  // Paid with Swish: the confirmation carries its made-up receipt.
+  expect(sent?.text).toContain("Receipt number: SBS-2026-0013");
+  expect(sent?.text).toContain("Payment method: Swish");
   // Nobody it describes gets anything.
   expect(JSON.stringify(emailsSent(env.log))).not.toContain('anna.andersson@example.com"');
 });

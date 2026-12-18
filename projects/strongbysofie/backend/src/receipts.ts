@@ -10,7 +10,7 @@
  * Pure: `convex/bookings.ts` counts the series and stores the receipt, and
  * `convex/bookingEmail.ts` lays `receiptView` out as HTML and plain text.
  */
-import type { PaymentMethod } from "./bookings";
+import type { ManualPaymentMethod } from "./bookings";
 import { firstSessionDate, weekdayPlural } from "./courses";
 import type { CourseKind, Localized, PublicCourse, Weekday } from "./courses";
 import type { SupportedLocale } from "./i18n";
@@ -72,13 +72,30 @@ type ReceiptBody = {
   readonly kind: "sale";
   /** `SBS-<year>-<sequence>`, e.g. `SBS-2027-0001`. */
   readonly number: string;
-  readonly payment: {
-    readonly method: PaymentMethod;
-    /** `YYYY-MM-DD`: the day the money arrived, as Sofie entered it. */
-    readonly paidOn: string;
-  };
+  readonly payment: ReceiptPayment;
   readonly vat: ReceiptVat;
 };
+
+/**
+ * How a receipt's money came (`receiptPaymentValidator`). `swish`: Swish
+ * reported the booking's payment request paid, with Swish's own reference.
+ * `legacyManual`: an admin marked an invoiced (legacy) booking paid by
+ * hand, saying how the money came; every receipt from before Swish
+ * payments is one.
+ */
+export type ReceiptPayment =
+  | {
+      readonly method: "swish";
+      /** `YYYY-MM-DD`: the day Swish says it was paid, in Stockholm. */
+      readonly paidOn: string;
+      readonly paymentReference: string;
+    }
+  | {
+      readonly method: "legacyManual";
+      /** `YYYY-MM-DD`: the day the money arrived, as Sofie entered it. */
+      readonly paidOn: string;
+      readonly via: ManualPaymentMethod;
+    };
 
 /** A receipt ready to print, with the seller's organisation number readable. */
 export type Receipt = ReceiptBody & {
@@ -182,7 +199,7 @@ export type ReceiptInput = {
   };
   readonly issuedAt: number;
   readonly number: string;
-  readonly payment: { readonly method: PaymentMethod; readonly paidOn: string };
+  readonly payment: ReceiptPayment;
   /** As the `settings` row has it; the sealed organisation number is copied as it is. */
   readonly seller: StoredSeller;
   /** The booked session days, as ids of `course.sessions`. */
@@ -216,7 +233,7 @@ export function buildReceipt(input: ReceiptInput): StoredReceipt {
     },
     kind: "sale",
     number: input.number,
-    payment: { method: input.payment.method, paidOn: input.payment.paidOn },
+    payment: input.payment,
     seller: {
       addressLines: [...input.seller.addressLines],
       approvedForFSkatt: input.seller.approvedForFSkatt,
@@ -314,10 +331,11 @@ type ReceiptCopy = {
     | "organisationNumber"
     | "paidOn"
     | "seller"
+    | "swishReference"
     | "vat",
     string
   >;
-  readonly methods: Record<PaymentMethod, string>;
+  readonly methods: Record<ManualPaymentMethod, string>;
   readonly netOfVat: (net: string) => string;
   readonly note: string;
   readonly noVat: string;
@@ -343,6 +361,7 @@ const RECEIPT_COPY = {
       organisationNumber: "Organisation number",
       paidOn: "Payment date",
       seller: "Seller",
+      swishReference: "Swish reference",
       vat: "VAT",
     },
     methods: { bankgiro: "Bankgiro", other: "Other", swish: "Swish" },
@@ -370,6 +389,7 @@ const RECEIPT_COPY = {
       organisationNumber: "Organisationsnummer",
       paidOn: "Betalningsdatum",
       seller: "Säljare",
+      swishReference: "Swish-referens",
       vat: "Moms",
     },
     methods: { bankgiro: "Bankgiro", other: "Annat", swish: "Swish" },
@@ -413,6 +433,26 @@ function itemLines(receipt: Receipt, locale: SupportedLocale) {
   ];
 }
 
+/** How it was paid: Swish with Swish's reference, or what an admin said for an invoiced booking. */
+function paymentRows(payment: ReceiptPayment, locale: SupportedLocale) {
+  const copy = RECEIPT_COPY[locale];
+  switch (payment.method) {
+    case "swish": {
+      return [
+        [copy.labels.method, copy.methods.swish],
+        [copy.labels.swishReference, payment.paymentReference],
+      ] as const;
+    }
+    case "legacyManual": {
+      return [[copy.labels.method, copy.methods[payment.via]]] as const;
+    }
+    default: {
+      const _exhaustive: never = payment;
+      return _exhaustive;
+    }
+  }
+}
+
 /**
  * `receipt` in `locale`, in the order a receipt reads: its number and dates,
  * who sold, who bought, what, for how much, and how it was paid.
@@ -441,7 +481,7 @@ export function receiptView(receipt: Receipt, locale: SupportedLocale): ReceiptV
       [labels.amount, formatSek(locale, receipt.amountSek)],
       vatRow,
       [labels.paidOn, formatDay(locale, receipt.payment.paidOn)],
-      [labels.method, copy.methods[receipt.payment.method]],
+      ...paymentRows(receipt.payment, locale),
       [labels.bookingReference, receipt.bookingReference],
     ],
   };

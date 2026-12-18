@@ -7,8 +7,8 @@ import type { EmailEnvelope } from "@strongbysofie/email";
 import { expect, test } from "vitest";
 import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
 import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
-import type { SellerPayment } from "./payment";
 import { buildReceipt, openedReceipt, receiptView } from "./receipts";
+import type { Receipt } from "./receipts";
 
 /** The course's id: the emails' calendar links name it, not the slug, so they outlive a rename. */
 const COURSE_ID = "j57c0ur5e1d";
@@ -20,43 +20,75 @@ async function confirmation(booking: BookingEmailContext, envelope: EmailEnvelop
   return await renderBookingConfirmationEmail(confirmationEmailInput(booking, envelope));
 }
 
+const COURSE: BookingEmailContext["course"] = {
+  id: COURSE_ID,
+  kind: "mammatraning",
+  sessions: [
+    {
+      endTime: "11:00",
+      id: "tue",
+      note: { en: "Mums only", sv: "Bara mammor" },
+      startTime: "10:00",
+      weekday: 2,
+    },
+    { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
+  ],
+  startDate: "2027-01-19",
+  title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
+  venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
+  weeks: 6,
+};
+
+/** The receipt of the booking in `context()`, paid with Swish or marked paid by hand. */
+function receiptFor(payment: Receipt["payment"]) {
+  const stored = buildReceipt({
+    amountSek: 1650,
+    bookingReference: "Q2MXHP",
+    buyerName: "Anna Andersson",
+    course: COURSE,
+    issuedAt: Date.UTC(2027, 0, 14, 9),
+    number: "SBS-2027-0001",
+    payment,
+    seller: {
+      addressLines: ["Exempelgatan 1", "211 00 Malmö"],
+      approvedForFSkatt: true,
+      name: "Sofie Exempelsson",
+      organisationNumberEncrypted: "v1.sealed.text",
+      vat: { registered: false },
+    },
+    sessionIds: ["tue"],
+    sessionsPerWeek: 1,
+  });
+  return openedReceipt({ organisationNumber: "900101-9802", receipt: stored });
+}
+
+const SWISH_RECEIPT = receiptFor({
+  method: "swish",
+  paidOn: "2027-01-12",
+  paymentReference: "1E2FC19E5E5E4E18916609B7F8911C12",
+});
+
 function context(overrides: Partial<BookingEmailContext["booking"]> = {}): BookingEmailContext {
   return {
     booking: {
       amountSek: 1650,
-      // 12 January 2027, in the morning in Stockholm.
-      createdAt: Date.UTC(2027, 0, 12, 9, 30),
       details: {
         babyAge: "4 månader",
         health: "Hej <b>Sofie</b> & co",
         instagramHandle: "anna.tranar",
       },
       locale: "sv",
-      participant: { email: "anna@example.com", name: "Anna <Andersson>" },
+      participant: {
+        contact: { email: "anna@example.com", kind: "email" },
+        name: "Anna <Andersson>",
+      },
       reference: "Q2MXHP",
       sessionIds: ["thu", "tue"],
       ...overrides,
     },
     bookingUrl: BOOKING_URL,
-    course: {
-      id: COURSE_ID,
-      kind: "mammatraning",
-      sessions: [
-        {
-          endTime: "11:00",
-          id: "tue",
-          note: { en: "Mums only", sv: "Bara mammor" },
-          startTime: "10:00",
-          weekday: 2,
-        },
-        { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
-      ],
-      startDate: "2027-01-19",
-      title: { en: "Postnatal training, spring", sv: "Mammaträning vår" },
-      venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
-      weeks: 6,
-    },
-    payment: null,
+    course: COURSE,
+    payment: { kind: "paid", receipt: SWISH_RECEIPT },
   };
 }
 
@@ -96,36 +128,22 @@ test("the confirmation links exactly the days booked to a calendar, in the order
   );
 });
 
-test("with no bankgiro or Swish saved, the confirmation says the invoice comes by email", async () => {
-  const nowhere: SellerPayment = { bankgiro: null, swish: null, termsDays: 10 };
-  for (const payment of [null, nowhere]) {
-    const email = await confirmation({ ...context(), payment });
-    expect(email.text).toContain("Fakturan kommer från mig i ett separat mejl");
-    expect(email.text).not.toMatch(/betala|bankgiro|swish/i);
+test("a paid booking's confirmation carries its receipt, with Swish's reference, and no way to pay", async () => {
+  const email = await confirmation(context());
+  for (const body of [email.text, email.html]) {
+    for (const expected of ["Kvitto", "SBS-2027-0001", "1E2FC19E5E5E4E18916609B7F8911C12"]) {
+      expect(body).toContain(expected);
+    }
+    expect(body).not.toContain("v1.sealed.text");
   }
+  expect(email.text).toContain("Betalsätt: Swish");
+  expect(email.text).not.toMatch(/bankgiro|Fakturan kommer/i);
 });
 
-test("with a bankgiro and Swish saved, the confirmation says what to pay, where, with what and by when", async () => {
-  const email = await confirmation({
-    ...context(),
-    payment: { bankgiro: "5050-1055", swish: "123 123 45 67", termsDays: 10 },
-  });
-  // Ten days from the day of booking, marked with the booking reference.
-  const said =
-    "Betala 1 650 kr till bankgiro 5050-1055 eller Swish 123 123 45 67 senast 22 januari 2027, och märk betalningen med Q2MXHP";
-  expect(email.text).toContain(said);
-  expect(email.html).toContain("5050-1055");
-  expect(email.html).toContain("22 januari 2027");
-  expect(email.text).not.toContain("Fakturan kommer");
-
-  const english = await confirmation({
-    ...context({ locale: "en" }),
-    payment: { bankgiro: null, swish: "070-174 06 99", termsDays: 30 },
-  });
-  expect(english.text).toContain(
-    "Pay SEK 1,650 to Swish 070-174 06 99 by 11 February 2027, and mark the payment with Q2MXHP",
-  );
-  expect(english.text).not.toContain("bankgiro");
+test("an invoiced (legacy) booking's confirmation says the invoice comes by email", async () => {
+  const email = await confirmation({ ...context(), payment: { kind: "invoiced" } });
+  expect(email.text).toContain("Fakturan kommer från mig i ett separat mejl");
+  expect(email.text).not.toMatch(/Kvittonummer|bankgiro/i);
 });
 
 test("only the women's class is confirmed as being without babies", async () => {
@@ -141,6 +159,18 @@ test("only the women's class is confirmed as being without babies", async () => 
   expect((await confirmation(mamma)).text).not.toContain("utan bebis");
   expect((await confirmation(mamma)).text).toContain("Bebisar är alltid välkomna");
   expect((await confirmation(english(mamma))).text).not.toContain("without your baby");
+});
+
+test("the admins' notification of a booking without an email says so, and where it is confirmed", async () => {
+  const facts = context({ participant: { contact: { kind: "none" }, name: "Anna Andersson" } });
+  const notification = await renderBookingNotificationEmail(
+    notificationEmailInput(
+      { adminUrl: "https://strongbysofie.se/admin", confirmation: "noEmail", context: facts },
+      PRODUCTION,
+    ),
+  );
+  expect(notification.text).toContain("E-post: –");
+  expect(notification.text).toContain("bokningens egen sida");
 });
 
 test("what a participant typed is escaped in HTML", async () => {
@@ -165,29 +195,8 @@ test("what a participant typed is escaped in HTML", async () => {
 });
 
 test("the receipt email prints the receipt in the participant's language", async () => {
-  const stored = buildReceipt({
-    amountSek: 1650,
-    bookingReference: "Q2MXHP",
-    buyerName: "Anna Andersson",
-    course: context().course,
-    issuedAt: Date.UTC(2027, 0, 14, 9),
-    number: "SBS-2027-0001",
-    payment: { method: "bankgiro", paidOn: "2027-01-12" },
-    seller: {
-      addressLines: ["Exempelgatan 1", "211 00 Malmö"],
-      approvedForFSkatt: true,
-      name: "Sofie Exempelsson",
-      organisationNumberEncrypted: "v1.sealed.text",
-      vat: { registered: false },
-    },
-    sessionIds: ["tue"],
-    sessionsPerWeek: 1,
-  });
-  const receipt = openedReceipt({ organisationNumber: "900101-9802", receipt: stored });
-  const participant: ReceiptEmailContext["participant"] = {
-    email: "anna@example.com",
-    name: "Anna Andersson",
-  };
+  const receipt = receiptFor({ method: "legacyManual", paidOn: "2027-01-12", via: "bankgiro" });
+  const participantName = "Anna Andersson";
 
   const bookingUrl = BOOKING_URL;
   const calendar: ReceiptEmailContext["calendar"] = {
@@ -195,10 +204,13 @@ test("the receipt email prints the receipt in the participant's language", async
     sessions: [{ id: "tue", weekday: 2 }],
   };
   const sv = await renderReceiptEmail(
-    receiptEmailInput({ bookingUrl, calendar, locale: "sv", participant, receipt }, PRODUCTION),
+    receiptEmailInput({ bookingUrl, calendar, locale: "sv", participantName, receipt }, PRODUCTION),
   );
   const en = await renderReceiptEmail(
-    receiptEmailInput({ bookingUrl, calendar: null, locale: "en", participant, receipt }, PREVIEW),
+    receiptEmailInput(
+      { bookingUrl, calendar: null, locale: "en", participantName, receipt },
+      PREVIEW,
+    ),
   );
   // The day booked, in the participant's language; a course gone from the site gets no links.
   expect(sv.text).toContain(

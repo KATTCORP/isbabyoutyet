@@ -39,6 +39,7 @@ import type * as machines from "../machines.js";
 import type * as mcp from "../mcp.js";
 import type * as mcpTokens from "../mcpTokens.js";
 import type * as mcpValidators from "../mcpValidators.js";
+import type * as migrations from "../migrations.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
@@ -46,6 +47,8 @@ import type * as resendComponent from "../resendComponent.js";
 import type * as resendWebhook from "../resendWebhook.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
+import type * as swish from "../swish.js";
+import type * as swishNode from "../swishNode.js";
 
 import type {
   ApiFromModules,
@@ -85,6 +88,7 @@ declare const fullApi: ApiFromModules<{
   mcp: typeof mcp;
   mcpTokens: typeof mcpTokens;
   mcpValidators: typeof mcpValidators;
+  migrations: typeof migrations;
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
@@ -92,6 +96,8 @@ declare const fullApi: ApiFromModules<{
   resendWebhook: typeof resendWebhook;
   seed: typeof seed;
   settings: typeof settings;
+  swish: typeof swish;
+  swishNode: typeof swishNode;
 }>;
 
 /**
@@ -125,4 +131,5 @@ export declare const components: {
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
   stateMachines: import("@convex-dev/state-machines/_generated/component.js").ComponentApi<"stateMachines">;
+  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
 };

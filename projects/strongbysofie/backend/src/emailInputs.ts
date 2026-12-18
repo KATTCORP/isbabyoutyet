@@ -1,7 +1,7 @@
 /**
  * The facts of a booking or a receipt, formatted for its email: the days
- * and dates in the participant's language, the amounts, the receipt's rows,
- * and how to pay. `@strongbysofie/email` lays them out and adds the copy;
+ * and dates in the participant's language, the amounts, and the receipt's
+ * rows. `@strongbysofie/email` lays them out and adds the copy;
  * `convex/bookingEmail.ts` sends what comes out, and the admin's email
  * preview (`emailPreviews.ts`) shows the same.
  *
@@ -11,20 +11,18 @@
 import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
+  ConfirmationPayment,
   EmailEnvelope,
   NotificationConfirmation,
   ReceiptEmailInput,
 } from "@strongbysofie/email";
-import type { BookingDetails } from "./bookings";
+import type { BookingDetails, ParticipantContact } from "./bookings";
 import { bookedSessions, bookingCalendarLinks } from "./calendarLinks";
 import type { BookedCalendar } from "./calendarLinks";
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
 import type { SupportedLocale } from "./i18n";
-import { paymentInstructions } from "./payment";
-import type { SellerPayment } from "./payment";
 import { formatDay, formatPrice, receiptView, sessionLines } from "./receipts";
 import type { Receipt } from "./receipts";
-import { stockholmDate } from "./timeZone";
 
 /**
  * A new booking and its course, as `bookings.bookingEmailContext` hands
@@ -33,11 +31,9 @@ import { stockholmDate } from "./timeZone";
 export type BookingEmailContext = {
   readonly booking: {
     readonly amountSek: number;
-    /** When it was made (ms): the payment term counts from that day. */
-    readonly createdAt: number;
     readonly details: BookingDetails;
     readonly locale: SupportedLocale;
-    readonly participant: { readonly email: string; readonly name: string };
+    readonly participant: { readonly contact: ParticipantContact; readonly name: string };
     readonly reference: string;
     readonly sessionIds: ReadonlyArray<string>;
   };
@@ -53,12 +49,17 @@ export type BookingEmailContext = {
     readonly venue: CourseVenue;
     readonly weeks: number;
   };
-  /** The seller's payment details; `null` when no seller details are saved. */
-  readonly payment: SellerPayment | null;
+  /**
+   * Paid, with its receipt opened (the confirmation carries it), or
+   * invoiced by hand (legacy `reserved`).
+   */
+  readonly payment:
+    | { readonly kind: "invoiced" }
+    | { readonly kind: "paid"; readonly receipt: Receipt };
 };
 
-/** A booking's facts without the link to its page: what the admins' notification is written from. */
-export type BookingNotificationContext = Omit<BookingEmailContext, "bookingUrl">;
+/** A booking's facts without the link to its page or its receipt: what the admins' notification is written from. */
+export type BookingNotificationContext = Omit<BookingEmailContext, "bookingUrl" | "payment">;
 
 /** A paid booking's receipt, opened, and who it goes to. */
 export type ReceiptEmailContext = {
@@ -67,7 +68,7 @@ export type ReceiptEmailContext = {
   /** The course and the days booked, for the calendar links; `null` when the course is no longer on the site. */
   readonly calendar: BookedCalendar | null;
   readonly locale: SupportedLocale;
-  readonly participant: { readonly email: string; readonly name: string };
+  readonly participantName: string;
   readonly receipt: Receipt;
 };
 
@@ -93,19 +94,17 @@ function firstName(name: string) {
   return name.split(" ")[0] ?? name;
 }
 
-/** The participant's confirmation, in the language they booked in. */
+/** The participant's confirmation, in the language they booked in, with its receipt once paid. */
 export function confirmationEmailInput(
   context: BookingEmailContext,
   envelope: EmailEnvelope,
 ): BookingConfirmationEmailInput {
   const { booking, course } = context;
   const locale = booking.locale;
-  const payment = paymentInstructions({
-    amountSek: booking.amountSek,
-    bookedOn: stockholmDate(booking.createdAt),
-    payment: context.payment,
-    reference: booking.reference,
-  });
+  const payment: ConfirmationPayment =
+    context.payment.kind === "paid"
+      ? { kind: "paid", receipt: receiptView(context.payment.receipt, locale) }
+      : context.payment;
   return {
     amount: formatPrice(locale, booking.amountSek),
     bookingUrl: context.bookingUrl,
@@ -119,16 +118,7 @@ export function confirmationEmailInput(
     firstName: firstName(booking.participant.name),
     instagramHandle: booking.details.instagramHandle,
     locale,
-    payment:
-      payment === null
-        ? null
-        : {
-            amount: formatPrice(locale, payment.amountSek),
-            bankgiro: payment.bankgiro,
-            dueDate: formatDay(locale, payment.dueDate),
-            reference: payment.reference,
-            swish: payment.swish,
-          },
+    payment,
     place: `${course.venue.name}, ${course.venue.address}, ${course.venue.city}`,
     reference: booking.reference,
     schedule:
@@ -144,8 +134,8 @@ export function confirmationEmailInput(
 export function notificationEmailInput(
   input: {
     readonly adminUrl: string;
-    /** Where the participant's confirmation is when the notification goes. */
-    readonly confirmation: NotificationConfirmation;
+    /** Where the participant's confirmation is when the notification goes; `noEmail` without one. */
+    readonly confirmation: NotificationConfirmation | "noEmail";
     readonly context: BookingNotificationContext;
   },
   envelope: EmailEnvelope,
@@ -157,11 +147,17 @@ export function notificationEmailInput(
     amount: formatPrice("sv", booking.amountSek),
     babyAge: details.babyAge,
     bookingLocale: booking.locale,
-    confirmation: input.confirmation,
+    contact:
+      booking.participant.contact.kind === "email" && input.confirmation !== "noEmail"
+        ? {
+            confirmation: input.confirmation,
+            email: booking.participant.contact.email,
+            kind: "email",
+          }
+        : { kind: "none" },
     courseKind: course.kind,
     courseTitle: course.title.sv,
     days: chosenDays(input.context, "sv"),
-    email: booking.participant.email,
     health: details.health,
     instagramHandle: details.instagramHandle,
     name: booking.participant.name,
@@ -186,7 +182,7 @@ export function receiptEmailInput(
             locale: context.locale,
             siteUrl: envelope.siteUrl,
           }),
-    firstName: firstName(context.participant.name),
+    firstName: firstName(context.participantName),
     locale: context.locale,
     receipt: receiptView(context.receipt, context.locale),
     receiptNumber: context.receipt.number,

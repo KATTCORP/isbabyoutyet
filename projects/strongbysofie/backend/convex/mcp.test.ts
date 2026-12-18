@@ -9,7 +9,14 @@ import type { Id } from "./_generated/dataModel";
 import type { McpCall, McpToolResult } from "./mcp";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
+import {
+  bookedOf,
+  modules,
+  payBooking,
+  registerComponents,
+  saveDemoSeller,
+  signedInUser,
+} from "./test.setup";
 
 /** 16 December 2026, 11:00 in Stockholm. */
 const NOW = new Date("2026-12-16T10:00:00.000Z");
@@ -261,8 +268,9 @@ test("list_courses answers every live course, drafts included, with its places, 
   const bookings = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
   expect(bookings).toHaveLength(DEMO_BOOKINGS.length);
   for (const booking of bookings) {
+    const contact = booking.participant.contact;
     const personal = [
-      booking.participant.email,
+      ...(contact.kind === "email" ? [contact.email] : []),
       booking.participant.name,
       booking.participant.address.street,
       booking.reference,
@@ -442,7 +450,7 @@ test("a recorded past round is never shown to the public as bookable and takes n
     locale: "sv",
     participant: {
       address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
-      email: "anna@example.com",
+      contact: { email: "anna@example.com", kind: "email" },
       firstName: "Anna",
       lastName: "Andersson",
       personalNumber: "18900101-9802",
@@ -539,7 +547,7 @@ test("create_courses takes one to fifty courses", async () => {
   }
 });
 
-/** A course that is open now, with one booking on its Wednesdays. */
+/** A course that is open now, with one paid booking on its Wednesdays. */
 async function bookedCourse(t: TestConvex, token: string) {
   const made = await created(t, {
     course: course({
@@ -555,7 +563,8 @@ async function bookedCourse(t: TestConvex, token: string) {
     }),
     token,
   });
-  await bookedOf(
+  await saveDemoSeller(t);
+  const booking = await bookedOf(
     t.mutation(api.bookings.start, {
       acceptedResponsibility: true,
       acceptedTerms: true,
@@ -564,7 +573,7 @@ async function bookedCourse(t: TestConvex, token: string) {
       locale: "sv",
       participant: {
         address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
-        email: "anna@example.com",
+        contact: { email: "anna@example.com", kind: "email" },
         firstName: "Anna",
         lastName: "Andersson",
         personalNumber: "18900101-9802",
@@ -572,6 +581,7 @@ async function bookedCourse(t: TestConvex, token: string) {
       sessionIds: ["wed"],
     }),
   );
+  await payBooking(t, booking.reference);
   return made;
 }
 

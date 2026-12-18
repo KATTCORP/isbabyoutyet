@@ -5,24 +5,36 @@
  */
 import type { ConfirmationPhase } from "./emailDeliveries";
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
-import type { PaymentInstructions } from "./payment";
 
 /**
- * Where a booking is, as the admin pages show it (payment first). Nothing
- * is paid online: Sofie invoices each participant and marks the booking
- * paid when the money has arrived. The booking machine's states
- * (`convex/bookingMachine.ts`) read as these: `reserved`, `announced` and
- * `confirmed` are all `booked`.
+ * Where a booking is, as the admin pages list it (the booking machine's
+ * states, `convex/bookingMachine.ts`, read for Sofie):
  *
- * - `booked`: the place is held, the invoice is to come or unpaid.
- * - `paid`: Sofie marked it paid (`bookings.markPaid`); it has a receipt and
- *   keeps its place. Final.
- * - `cancelled`: Sofie cancelled it (`bookings.cancel`); its places are free again. Final.
+ * - `paying`: a Swish payment request is live (`requestingPayment`,
+ *   `awaitingPayment`); its places are held until it runs out.
+ * - `unpaid`: Swish ended the request unpaid, or nobody paid in time
+ *   (`paymentFailed`, `expired`); its places are free, and the participant
+ *   may try again from the booking's page.
+ * - `paid`: paid (through Swish, or marked by an admin for an invoiced
+ *   booking), with a receipt; keeps its places. Final.
+ * - `cancelled`: Sofie cancelled it; its places are free again. Final.
+ * - `invoiced` (legacy `reserved`): booked before payments went through
+ *   Swish; its places held while Sofie invoices it by hand and marks it
+ *   paid (`bookings.markPaid`).
  */
-export type BookingStatus = "booked" | "paid" | "cancelled";
+export type BookingStatus = "cancelled" | "invoiced" | "paid" | "paying" | "unpaid";
 
-/** How the money reached Sofie, as she picks it when marking a booking paid. */
-export type PaymentMethod = "bankgiro" | "swish" | "other";
+/** How the money of an invoiced (legacy) booking came, as an admin picks it when marking it paid. */
+export type ManualPaymentMethod = "bankgiro" | "swish" | "other";
+
+/**
+ * How the participant hears from Sofie: an email address (lowercased once
+ * stored), or none. Without one, the booking's own page is where they see
+ * it confirmed and its receipt, and where they may give one later.
+ */
+export type ParticipantContact =
+  | { readonly email: string; readonly kind: "email" }
+  | { readonly kind: "none" };
 
 /** Where the invoice goes. Admin-only once stored. */
 export type PostalAddress = {
@@ -35,7 +47,8 @@ export type PostalAddress = {
 /** Who is booking, as the form sends it. */
 export type BookingParticipant = {
   readonly address: PostalAddress;
-  readonly email: string;
+  /** An email address as typed, or none (the form's email field left empty). */
+  readonly contact: ParticipantContact;
   /** "Förnamn": 1–60 characters once trimmed; stored with single spaces. */
   readonly firstName: string;
   /** "Efternamn": 1–60 characters once trimmed; stored with single spaces. */
@@ -58,17 +71,20 @@ export type ParticipantNameParts = {
   readonly lastName: string | null;
 };
 
-/** A stored participant's name parts, which rows made before the form split the name lack. */
-export type StoredParticipantNameParts = {
-  readonly firstName?: string;
-  readonly lastName?: string;
-};
+/**
+ * A stored participant's name parts: as the form asked for them, or
+ * `fullOnly` for a (legacy) booking made when it asked for one "För- och
+ * efternamn", whose full name is never split by guessing.
+ */
+export type StoredNameParts =
+  | { readonly firstName: string; readonly kind: "firstAndLast"; readonly lastName: string }
+  | { readonly kind: "fullOnly" };
 
-/** A stored participant's first and last name, or `null` for each an old row lacks. */
-export function participantNamePartsFromStored(
-  stored: StoredParticipantNameParts,
-): ParticipantNameParts {
-  return { firstName: stored.firstName ?? null, lastName: stored.lastName ?? null };
+/** A stored participant's first and last name, or `null` for each a legacy row lacks. */
+export function participantNamePartsFromStored(stored: StoredNameParts): ParticipantNameParts {
+  return stored.kind === "firstAndLast"
+    ? { firstName: stored.firstName, lastName: stored.lastName }
+    : { firstName: null, lastName: null };
 }
 
 /** The full name stored and shown everywhere: "First Last". */
@@ -93,33 +109,9 @@ export type BookingDetails = {
 };
 
 /**
- * `BookingDetails` as a stored row may hold them: rows made before the form
- * followed Sofie's own have `note` (what is now `health`), `experience` and
- * `joinGroupChat`, and no `health`. See the backend README's Schema changes.
- */
-export type StoredBookingDetails = {
-  readonly babyAge: string | null;
-  readonly experience?: string;
-  readonly health?: string;
-  readonly instagramHandle: string | null;
-  readonly joinGroupChat?: boolean;
-  readonly note?: string;
-};
-
-/** A stored row's details as the API answers them: an old row's note is its health. */
-export function bookingDetailsFromStored(stored: StoredBookingDetails): BookingDetails {
-  return {
-    babyAge: stored.babyAge,
-    health: stored.health ?? stored.note ?? "",
-    instagramHandle: stored.instagramHandle,
-  };
-}
-
-/**
- * What `bookings.start` answers, once: everything the confirmation view
- * shows. Nothing public can read a booking afterwards, so the browser keeps
- * this until the page is left; the confirmation email says the same.
- * Never the personnummer or the address.
+ * What `bookings.start` answers, once: the booking it made, waiting to be
+ * paid with Swish. The form goes straight to its page with the token, which
+ * shows the payment live. Never the personnummer or the address.
  */
 export type BookingConfirmation = {
   /**
@@ -141,14 +133,14 @@ export type BookingConfirmation = {
     readonly weeks: number;
   };
   /** As stored: the full name ("First Last") with single spaces, the email lowercased. */
-  readonly participant: { readonly email: string; readonly name: string };
+  readonly participant: { readonly contact: ParticipantContact; readonly name: string };
   /** Six characters, e.g. `K7QXMP`: what to quote to Sofie. */
   readonly reference: string;
   /** The session days booked, in the order chosen. */
   readonly sessions: Array<CourseSession>;
   /** How many session days were booked; the amount is the course's price for it. */
   readonly sessionsPerWeek: number;
-  readonly status: "booked";
+  readonly status: "paying";
 };
 
 /** Unambiguous characters for booking references (no 0/O, 1/I). */
@@ -171,57 +163,89 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
 }
 
 /**
- * A booking as its own page shows it (`bookings.byToken`): what was booked
- * and where it stands. Name and email, but never the personnummer or the
- * address.
+ * Why the booking's page can't offer to pay again: the course has since
+ * closed, ended or filled up, or Sofie has no Swish number saved.
  */
-export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
-  /**
-   * Whether the page offers to fix the address: unpaid, and its latest
-   * confirmation refused or not arrived for its address (`undelivered`;
-   * `bookings.changeConfirmationEmail` allows the same).
-   */
-  readonly canChangeEmail: boolean;
-  /**
-   * Where the confirmation email stands (`ConfirmationPhase`), which the
-   * page follows live while the booking is `reserved`: `sending`, `accepted`
-   * and `retrying` show the progress; `undelivered` offers to fix the address
-   * (`bookings.changeConfirmationEmail`).
-   */
-  readonly confirmation: ConfirmationPhase;
-  /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
-  readonly paidOn: string | null;
-  /**
-   * How to pay, while `booked` and only when Sofie has saved a bankgiro or
-   * Swish number; `null` otherwise (then the invoice comes by email).
-   */
-  readonly payment: PaymentInstructions | null;
-  /** For example `SBS-2027-0001`; `null` unless `paid`. */
-  readonly receiptNumber: string | null;
-  /** Where the booking is, as its page says it (`BookingPageStatus`). */
-  readonly status: BookingPageStatus;
+export type RetryProblem =
+  | "COURSE_ENDED"
+  | "COURSE_NOT_OPEN"
+  | "PAYMENT_NOT_SET_UP"
+  | "SESSION_FULL";
+
+/** Whether the booking's page offers to pay again (`bookings.retryPayment`). */
+export type RetryOffer =
+  | { readonly kind: "available" }
+  | { readonly kind: "unavailable"; readonly problem: RetryProblem };
+
+/**
+ * Where a booking is, as its own page shows it (the booking machine's
+ * state, `convex/bookingMachine.ts`, with only what the page needs):
+ *
+ * - `startingPayment`: the Swish request is being sent.
+ * - `awaitingPayment`: Swish has it; `token` opens it in the Swish app (a
+ *   `swish://` link on a phone, a QR code elsewhere) until `expiresAt` (ms).
+ * - `paymentFailed`: the payer said no (`declined`), or Swish ended it
+ *   (`error`); `retry` says whether they may try again.
+ * - `expired`: nobody paid in time; `retry` as above.
+ * - `paid`: paid, with its receipt's number and day. "Du är bokad!"
+ * - `invoiced` (legacy `reserved`): booked before Swish payments; Sofie
+ *   invoices it by hand.
+ * - `cancelled`: Sofie cancelled it.
+ */
+export type BookingPageState =
+  | { readonly kind: "startingPayment" }
+  | { readonly expiresAt: number; readonly kind: "awaitingPayment"; readonly token: string }
+  | {
+      readonly kind: "paymentFailed";
+      readonly reason: "declined" | "error";
+      readonly retry: RetryOffer;
+    }
+  | { readonly kind: "expired"; readonly retry: RetryOffer }
+  | { readonly kind: "paid"; readonly paidOn: string; readonly receiptNumber: string }
+  | { readonly kind: "invoiced" }
+  | { readonly kind: "cancelled" };
+
+/**
+ * Who booked, as the page shows it: the name, and the email with where its
+ * latest confirmation stands (`ConfirmationPhase`; `unknown` while none has
+ * been sent: before payment, or a booking from before they were rows), or
+ * none given.
+ */
+export type BookingPageParticipant = {
+  readonly contact:
+    | { readonly confirmation: ConfirmationPhase; readonly email: string; readonly kind: "email" }
+    | { readonly kind: "none" };
+  readonly name: string;
 };
 
 /**
- * Where a booking is, as its own page says it: the booking machine's state
- * (`convex/bookingMachine.ts`), with `announced` (the admins have heard of
- * it) read as `reserved`.
- *
- * - `reserved`: "Din plats är reserverad": its places are held, and its
- *   confirmation hasn't arrived yet.
- * - `confirmed`: "Du är bokad!": the confirmation arrived.
- * - `paid` and `cancelled`, as `BookingStatus`.
+ * A booking as its own page shows it (`bookings.byToken`): what was booked
+ * and where it stands. The name and email, but never the personnummer or
+ * the address.
  */
-export type BookingPageStatus = "cancelled" | "confirmed" | "paid" | "reserved";
+export type BookingView = Omit<BookingConfirmation, "accessToken" | "participant" | "status"> & {
+  /**
+   * Whether the page offers to give an email (`bookings.giveEmail`): when
+   * none was given, or when its latest confirmation didn't arrive because of
+   * the address (`undelivered`). Never for a cancelled booking.
+   */
+  readonly canGiveEmail: boolean;
+  readonly participant: BookingPageParticipant;
+  readonly state: BookingPageState;
+};
 
-/** Why `bookings.changeConfirmationEmail` didn't change the address. */
-export type ConfirmationEmailProblem =
-  | "EMAIL_INVALID"
-  | "NOT_FOUND"
-  | "NOT_NEEDED"
-  | "TOO_MANY_ATTEMPTS";
+/** Why `bookings.giveEmail` didn't take the address. */
+export type GiveEmailProblem = "EMAIL_INVALID" | "NOT_FOUND" | "NOT_NEEDED" | "TOO_MANY_ATTEMPTS";
 
-/** What `bookings.changeConfirmationEmail` answers. */
-export type ConfirmationEmailChange =
-  | { readonly outcome: "changed" }
-  | { readonly outcome: "rejected"; readonly problem: ConfirmationEmailProblem };
+/** What `bookings.giveEmail` answers. */
+export type GiveEmailResult =
+  | { readonly outcome: "given" }
+  | { readonly outcome: "rejected"; readonly problem: GiveEmailProblem };
+
+/** Why `bookings.retryPayment` didn't start a new payment. */
+export type RetryPaymentProblem = RetryProblem | "NOT_FOUND" | "NOT_NEEDED" | "TOO_MANY_ATTEMPTS";
+
+/** What `bookings.retryPayment` answers. */
+export type RetryPaymentResult =
+  | { readonly outcome: "retrying" }
+  | { readonly outcome: "rejected"; readonly problem: RetryPaymentProblem };

@@ -16,22 +16,79 @@
  * open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
- * Is Baby Out Yet?'s version also runs migrations; add that step here with
- * the first migration.
+ * Right after the env, on production and previews alike, it starts the data
+ * migrations (`migrations:runAll`) and waits up to five minutes for them to
+ * finish (`migrations:deploymentStatus`), failing the build when one fails.
+ * Each leaves a row already in today's shape alone, so it is quick once
+ * they have run.
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import {
   ConvexCli,
   ConvexPreviewName,
+  previewNameArgs,
   removeEnv,
   runFunction,
   setEnv,
 } from "@workspace/convex-cli";
-import { Console, Effect, Layer, Option, Schema } from "effect";
+import { Console, Effect, Layer, Option, Schedule, Schema } from "effect";
 import { PRODUCTION_ONLY_ENV, convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
+
+/** A data migration failed (`migrations:deploymentStatus`). */
+class MigrationsFailedError extends Schema.TaggedError<MigrationsFailedError>()(
+  "MigrationsFailedError",
+  { failed: Schema.Array(Schema.String) },
+) {
+  override get message() {
+    return `Migrations failed: ${this.failed.join("; ")}`;
+  }
+}
+
+/** The data migrations hadn't finished within five minutes. */
+class MigrationsTimeoutError extends Schema.TaggedError<MigrationsTimeoutError>()(
+  "MigrationsTimeoutError",
+  {},
+) {
+  override get message() {
+    return "Migrations did not finish within five minutes";
+  }
+}
+
+const migrationStatus = runFunction({
+  args: {},
+  functionName: "migrations:deploymentStatus",
+  returns: Schema.Struct({ failed: Schema.Array(Schema.String), isDone: Schema.Boolean }),
+}).pipe(
+  Effect.flatMap((status) =>
+    status.failed.length > 0
+      ? Effect.fail(new MigrationsFailedError({ failed: status.failed }))
+      : Effect.succeed(status),
+  ),
+);
+
+/** Starts every data migration not yet done (`migrations:runAll`), then polls once a second for up to five minutes. */
+const runMigrations = Effect.gen(function* () {
+  const convex = yield* ConvexCli;
+  yield* Console.log("convex run migrations:runAll");
+  const report = yield* convex.run(["run", "migrations:runAll", "{}", ...(yield* previewNameArgs)]);
+  if (report.trim().length > 0) {
+    yield* Console.log(report.trim());
+  }
+  const status = yield* migrationStatus.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced("1 second"),
+      times: 299,
+      until: (current) => current.isDone,
+    }),
+  );
+  if (!status.isDone) {
+    return yield* new MigrationsTimeoutError();
+  }
+  yield* Console.log("Data migrations done");
+});
 
 /** `demoReset:resetDemoData`: every demo row goes, accounts stay. */
 const resetDemoData = Effect.gen(function* () {
@@ -105,6 +162,7 @@ export const configureVercel = Effect.gen(function* () {
       SITE_URL: deployment.siteUrl,
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
+    yield* runMigrations;
     if (deployment.isPreview) {
       yield* removeEnv(PRODUCTION_ONLY_ENV);
       yield* resetDemoData;

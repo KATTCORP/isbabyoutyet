@@ -1,14 +1,17 @@
 /// <reference types="vite/client" />
 import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
+import { register as registerMigrations } from "@convex-dev/migrations/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { register as registerResend } from "@convex-dev/resend/test";
 import { register as registerStateMachines } from "@convex-dev/state-machines/test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { isJsonObjectValue, parseOptionalString } from "@workspace/runtime/json";
 import type { UserIdentity } from "convex/server";
-import { components } from "./_generated/api";
+import { DEMO_SELLER } from "../src/demoData";
+import { components, internal } from "./_generated/api";
+import { saveCheckedSeller } from "./settings";
 import { createAuth } from "./auth";
-import type { FunctionReference } from "convex/server";
+import type { FunctionArgs, FunctionReference } from "convex/server";
 import type schema from "./schema";
 import type { BookingStartResult } from "../src/bookingRules";
 
@@ -69,6 +72,8 @@ export function registerComponents(t: TestConvex) {
   registerRateLimiter(t, "rateLimiter");
   // The state machines' history and timers (`machines.ts`), with their Batch Worker.
   registerStateMachines(t);
+  // The data migrations (`migrations.ts`).
+  registerMigrations(t, "migrations");
 }
 
 /** How far ahead of the components' document ids {@link keepAppIdsApart} puts the app's. */
@@ -201,4 +206,50 @@ export async function resendComponentEmailId(t: TestConvex, resendId: string) {
     getEmailByResendId: EmailByResendId;
   };
   return (await t.query(lib.getEmailByResendId, { resendId }))?._id ?? "";
+}
+
+/**
+ * Saves the demo seller details, with the Swish simulator's number, as
+ * Sofie would at `/admin`: a booking can't be made before a Swish number is
+ * saved (`PAYMENT_NOT_SET_UP`).
+ */
+export async function saveDemoSeller(t: TestConvexOf<typeof schema>) {
+  await t.run(async (ctx) => {
+    await saveCheckedSeller(ctx, DEMO_SELLER);
+  });
+}
+
+/** Swish's reference for a payment {@link payBooking} reports. */
+export const TEST_PAYMENT_REFERENCE = "1E2FC19E5E5E4E18916609B7F8911C12";
+
+/**
+ * Pays the booking `reference` names as Swish would report it, without the
+ * network or its timers: Swish takes its request (`swish.recordRequestCreated`,
+ * if it hasn't yet), then reads it back PAID (`swish.applyDecision`). Its
+ * receipt is issued and its confirmation queued, as in production.
+ */
+export async function payBooking(t: TestConvexOf<typeof schema>, reference: string) {
+  const booking = await t.run(
+    async (ctx) =>
+      await ctx.db
+        .query("bookings")
+        .withIndex("by_reference", (q) => q.eq("reference", reference))
+        .unique(),
+  );
+  const state = booking?.state;
+  if (!booking || !state || !("instructionId" in state)) {
+    throw new Error(`Booking ${reference} has no Swish request to pay`);
+  }
+  const request = {
+    bookingId: booking._id,
+    instructionId: state.instructionId,
+  } satisfies Omit<FunctionArgs<typeof internal.swish.recordRequestCreated>, "token">;
+  if (state.kind === "requestingPayment") {
+    await t.mutation(internal.swish.recordRequestCreated, { ...request, token: "test-token" });
+  }
+  await t.mutation(internal.swish.applyDecision, {
+    ...request,
+    decision: { datePaid: null, kind: "paid", paymentReference: TEST_PAYMENT_REFERENCE },
+  });
+  return booking._id;
 }
