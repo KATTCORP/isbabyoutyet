@@ -5,12 +5,13 @@ import { expect, test, vi } from "vitest";
 import { CDN_PURGE_APP } from "../src/cacheTags";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
-import { makeResource } from "./test.resource";
+import { makeAsyncResource } from "./test.resource";
 import { modules, registerComponents, signedInUser } from "./test.setup";
 
 /**
  * Course writes purge the web app's CDN through `/api/cache/purge`, a
- * stubbed `fetch` here: coalesced, twice, retried, and never locally.
+ * stubbed `fetch` here: coalesced, twice, retried, given up, and never
+ * locally.
  */
 
 type NewCourse = FunctionArgs<typeof api.courses.create>["course"];
@@ -45,7 +46,7 @@ function setup(siteUrl: string, reply: () => Response = () => Response.json({}))
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const t = convexTest(schema, modules);
   registerComponents(t);
-  return makeResource({ errors, purges, t }, () => {
+  return makeAsyncResource({ errors, purges, t }, async () => {
     errors.mockRestore();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -85,7 +86,7 @@ function sentTags(purges: ReturnType<typeof setup>["purges"]) {
 }
 
 test("a public course's write purges `courses` twice, a minute apart, with the derived token", async () => {
-  using backend = setup("https://strongbysofie.se");
+  await using backend = setup("https://strongbysofie.se");
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
 
   await admin.mutation(api.courses.create, { course: course({}) });
@@ -111,7 +112,7 @@ test("a public course's write purges `courses` twice, a minute apart, with the d
 });
 
 test("a burst of writes shares one purge", async () => {
-  using backend = setup("https://strongbysofie.se");
+  await using backend = setup("https://strongbysofie.se");
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
 
   const id = await admin.mutation(api.courses.create, { course: course({}) });
@@ -126,7 +127,7 @@ test("a burst of writes shares one purge", async () => {
 });
 
 test("a draft is on no page: its writes purge nothing until it is published", async () => {
-  using backend = setup("https://strongbysofie.se");
+  await using backend = setup("https://strongbysofie.se");
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
 
   const id = await admin.mutation(api.courses.create, { course: course({ status: "draft" }) });
@@ -139,7 +140,7 @@ test("a draft is on no page: its writes purge nothing until it is published", as
 });
 
 test("a purge sent before another write doesn't count for it", async () => {
-  using backend = setup("https://strongbysofie.se");
+  await using backend = setup("https://strongbysofie.se");
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
 
   const id = await admin.mutation(api.courses.create, { course: course({}) });
@@ -153,7 +154,7 @@ test("a purge sent before another write doesn't count for it", async () => {
 
 test("a failed purge is reported and tried again until it works", async () => {
   let answers = 0;
-  using backend = setup("https://strongbysofie.se", () => {
+  await using backend = setup("https://strongbysofie.se", () => {
     answers += 1;
     return answers === 1 ? new Response("down", { status: 503 }) : Response.json({});
   });
@@ -166,20 +167,79 @@ test("a failed purge is reported and tried again until it works", async () => {
   expect(await marks(backend.t)).toEqual([]);
 });
 
-test("a tag nobody could purge for an hour is given up, with an error", async () => {
-  using backend = setup("https://strongbysofie.se", () => new Response("down", { status: 503 }));
+test("a tag nobody could purge is retried less often, and given up after a day, with an error", async () => {
+  const sentAt: Array<number> = [];
+  await using backend = setup("https://strongbysofie.se", () => {
+    sentAt.push(Date.now());
+    return new Response("down", { status: 503 });
+  });
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
 
+  const written = Date.now();
   await admin.mutation(api.courses.create, { course: course({}) });
-  await backend.t.finishAllScheduledFunctions(vi.runAllTimers);
+  // Each scheduled function as it comes due, so the clock reads its time.
+  for (let step = 0; step < 1000 && (await marks(backend.t)).length > 0; step += 1) {
+    vi.advanceTimersToNextTimer();
+    await backend.t.finishInProgressScheduledFunctions();
+  }
 
-  expect(backend.purges.mock.calls.length).toBeGreaterThan(50);
+  const gaps = sentAt.slice(1).map((at, index) => at - (sentAt[index] ?? at));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(60_000);
+  expect(Math.max(...gaps)).toBeLessThanOrEqual(30 * 60_000);
+  expect(sentAt.length).toBeLessThan(120);
+  // Longer than a course page can be served from the CDN: five minutes fresh, a day stale.
+  expect((sentAt.at(-1) ?? 0) - written).toBeGreaterThan(24 * 60 * 60_000 + 5 * 60_000);
   expect(await marks(backend.t)).toEqual([]);
   expect(backend.errors).toHaveBeenCalledWith("cdn_purge.given_up", { tag: "courses" });
 });
 
+test("a flush that was cancelled (or failed) doesn't hold later purges up", async () => {
+  await using backend = setup("https://strongbysofie.se");
+  const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
+  await backend.t.run(async (ctx) => {
+    const scheduledId = await ctx.scheduler.runAfter(0, internal.cdnPurge.flush, {});
+    await ctx.scheduler.cancel(scheduledId);
+    await ctx.db.insert("cdnPurgeFlush", { at: Date.now(), scheduledId });
+  });
+
+  await admin.mutation(api.courses.create, { course: course({}) });
+  await pass(backend.t, 2000);
+
+  expect(sentTags(backend.purges)).toEqual([["courses"]]);
+});
+
+test("marks a failed flush left behind are picked up by the cron, which leaves a waiting flush alone", async () => {
+  await using backend = setup("https://strongbysofie.se");
+  const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
+
+  await admin.mutation(api.courses.create, { course: course({}) });
+  // The flush fails (here: is cancelled), so its marks have none to come.
+  await backend.t.run(async (ctx) => {
+    for (const scheduled of await ctx.db.query("cdnPurgeFlush").collect()) {
+      await ctx.scheduler.cancel(scheduled.scheduledId);
+    }
+  });
+  await pass(backend.t, 2000);
+  expect(backend.purges).not.toHaveBeenCalled();
+
+  await backend.t.mutation(internal.cdnPurge.resume, {});
+  await pass(backend.t, 2000);
+  expect(sentTags(backend.purges)).toEqual([["courses"]]);
+
+  // The second purge is a minute away; the cron doesn't bring it forward.
+  await backend.t.mutation(internal.cdnPurge.resume, {});
+  await pass(backend.t, 2000);
+  expect(sentTags(backend.purges)).toEqual([["courses"]]);
+  await pass(backend.t, 60_000);
+  expect(sentTags(backend.purges)).toEqual([["courses"], ["courses"]]);
+
+  await backend.t.mutation(internal.cdnPurge.resume, {});
+  await pass(backend.t, 60_000);
+  expect(sentTags(backend.purges)).toEqual([["courses"], ["courses"]]);
+});
+
 test("a developer's machine has no CDN: nothing is marked or sent", async () => {
-  using backend = setup("http://localhost:3004");
+  await using backend = setup("http://localhost:3004");
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
 
   await admin.mutation(api.courses.create, { course: course({}) });

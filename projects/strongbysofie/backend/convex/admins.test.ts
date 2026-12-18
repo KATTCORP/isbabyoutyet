@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
-import { modules, registerComponents, signUpTestUser } from "./test.setup";
+import { modules, registerComponents, sessionIdentity, signUpTestUser } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -17,7 +17,7 @@ test("setAdmin flips isAdmin on the account with that email", async () => {
     headers: null,
     name: "Sofie",
   });
-  const sofie = t.withIdentity({ subject: signedUp.user.id });
+  const sofie = t.withIdentity(await sessionIdentity(t, signedUp));
   expect(await sofie.query(api.profile.get, {})).toMatchObject({ isAdmin: false });
 
   await t.mutation(internal.admins.setAdmin, { email: " Sofie@Example.com ", isAdmin: true });

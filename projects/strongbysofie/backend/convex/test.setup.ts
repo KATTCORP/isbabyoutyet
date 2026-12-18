@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 import type { TestConvex as TestConvexOf, convexTest } from "convex-test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
+import { isJsonObjectValue, parseOptionalString } from "@workspace/runtime/json";
+import type { UserIdentity } from "convex/server";
+import { components } from "./_generated/api";
 import { createAuth } from "./auth";
 import type schema from "./schema";
 import type { BookingStartResult } from "../src/bookingRules";
@@ -86,6 +89,14 @@ export async function signedInUser(
   t: TestConvexOf<typeof schema>,
   opts: { email: string; isAdmin: boolean },
 ) {
+  return t.withIdentity(await signedInIdentity(t, opts));
+}
+
+/** {@link signedInUser}, answering the user's session identity ({@link sessionIdentity}). */
+export async function signedInIdentity(
+  t: TestConvexOf<typeof schema>,
+  opts: { email: string; isAdmin: boolean },
+) {
   const signedUp = await signUpTestUser(t, { email: opts.email, headers: null, name: "User" });
   if (opts.isAdmin) {
     await t.run(async (ctx) => {
@@ -99,7 +110,27 @@ export async function signedInUser(
       await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
     });
   }
-  return t.withIdentity({ subject: signedUp.user.id });
+  return await sessionIdentity(t, signedUp);
+}
+
+/**
+ * The Convex identity of a signed-up user's session, as its JWT carries
+ * it: the user as `subject`, and the Better Auth session as `sessionId`
+ * (admin functions check that it still exists, `adminAccess.ts`).
+ */
+export async function sessionIdentity(
+  t: TestConvex,
+  signedUp: { token: string | null; user: { id: string } },
+) {
+  const session: unknown = await t.query(components.betterAuth.adapter.findOne, {
+    model: "session",
+    where: [{ field: "token", value: signedUp.token ?? "" }],
+  });
+  const sessionId = isJsonObjectValue(session) ? parseOptionalString(session["_id"]) : null;
+  if (sessionId === null) {
+    throw new Error("expected the sign-up's session");
+  }
+  return { sessionId, subject: signedUp.user.id } satisfies Partial<UserIdentity>;
 }
 
 /** What `bookings.start` answered, when it must have booked: the booking. */

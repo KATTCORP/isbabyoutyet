@@ -24,7 +24,7 @@ export default defineSchema({
   cdnPurgeTags: defineTable({
     // Purges the web app has confirmed at `version`.
     acks: v.number(),
-    // When it was last asked for; given up on an hour later.
+    // When it was last asked for; given up on 25 hours later.
     requestedAt: v.number(),
     tag: v.string(),
     // Bumped by every request, so a purge sent before a write doesn't count.

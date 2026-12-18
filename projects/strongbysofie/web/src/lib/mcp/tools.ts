@@ -105,7 +105,7 @@ const fieldDescriptions = {
   summary: "A few warm sentences in Sofie's voice (\"du\"), shown on the course's card.",
   title: 'e.g. { "sv": "Mammaträning vår", "en": "Postnatal training, spring" }.',
   venue:
-    "Where it is. Leave out to use the venue of the course added last (Malmö Muay Thai, Barkgatan 9, Malmö, before there is any): her classes are usually all in one place.",
+    "Where it is. Leave out to use the venue of the course that starts last, closed ones skipped (Malmö Muay Thai, Barkgatan 9, Malmö, before there is any): her classes are usually all in one place.",
   weeks: "How many weeks the round runs (usually 6). A single class is 1.",
 } as const satisfies Record<string, string>;
 

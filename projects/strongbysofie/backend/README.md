@@ -16,7 +16,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                       | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
 | [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                           | Email port (log locally, Resend on Vercel), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                                           |
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                     | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                 | `requireAdmin` / `isAdminCaller`, `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                                                    |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                 | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                     |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                             | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts)                                                                                                                 | `bookings.start` and `bookings.byToken` (public) and the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`                                                               |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                           | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
@@ -95,8 +95,10 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   the web app's `/admin` loaders never throw for a visitor the layout turns
   away.
 - **Venue.** Sofie's classes are usually all in one place, so a new
-  course starts at the venue of the course added last (deleted ones
-  skipped), or Malmö Muay Thai before there is any
+  course starts at the venue of the course that starts last, closed and
+  deleted ones skipped (so recorded past rounds at an old venue don't
+  count), or of the closed one that starts last when every course is
+  closed, or Malmö Muay Thai before there is any
   ([`latestVenue`](convex/courses.ts)). The admin form fills it in from
   `courses.newCourseVenue({})` (admins; `null` for anyone else), and the
   MCP tools use it when `venue` is left out. Each course keeps its own
@@ -180,18 +182,28 @@ calls `requestCdnPurge` in its own transaction, and
 [`cdnPurge.ts`](convex/cdnPurge.ts) has the web app drop the tag
 (`POST <SITE_URL>/api/cache/purge`, [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)):
 
-- **Coalesced:** a write only marks the tag (`cdnPurgeTags`); one flush, at
-  most two seconds later, sends every mark in one call, so an agent's batch
-  of courses purges once.
+- **Coalesced:** a write only marks the tag (`cdnPurgeTags`). The first
+  mark schedules a flush two seconds later, and every mark made before it
+  runs joins its one call. It is a window, not a debounce: an agent's
+  batch of courses written within two seconds shares a call, a slower one
+  makes a call per window.
 - **Durable and twice:** the flush is a scheduled mutation that sends, then
   runs again a minute later while a mark is left. A mark goes once the
   web app has purged its tag twice at its latest version, so a page
   rendered from the old data that reached the CDN after the first purge
   is dropped by the second. A write in between starts the count over.
 - **Failures** throw in `cdnPurge.send`, so Convex reports them
-  (Sentry), and are tried again every minute; a mark nobody could purge
-  for an hour is given up (`cdn_purge.given_up`), by when the CDN has
-  refreshed the pages itself.
+  (Sentry), and are tried again after a tenth of the mark's age (a minute
+  at first, half an hour at most). A mark nobody could purge for 25 hours
+  is given up (`cdn_purge.given_up`): a course page is fresh for five
+  minutes and served stale for a day at most (its calendar entries ten
+  minutes), so by then the CDN has dropped every copy from before the
+  write.
+- **Never stuck:** the scheduled flush is recorded in `cdnPurgeFlush`. A
+  row whose flush failed, was cancelled or doesn't exist (an imported
+  table) is replaced rather than waited for, and a cron (`cdnPurge.resume`,
+  every ten minutes) schedules a flush for marks a failed flush left
+  behind.
 - **Nothing to configure:** the request is signed with a token derived
   from `BETTER_AUTH_SECRET`, which the web function and Convex both have.
   Where `SITE_URL` is `localhost` nothing is marked.
@@ -241,7 +253,12 @@ ten that work. Every request needs `Authorization: Bearer <token>`:
   reset: completing one revokes every key of that account
   (`mcpTokens.revokeAllForAuthUser`), as Better Auth revokes its
   sessions, so a key made by someone who got into the account doesn't
-  outlive taking it back. The admin makes new keys afterwards. The check, the rate limit and
+  outlive taking it back. A signed-in password change
+  (`/api/auth/change-password`) does the same, and always signs every
+  other session out. Nor can a Convex JWT signed before that make a new
+  key in the minutes it stays valid: admin functions require the
+  JWT's session to still exist ([`adminAccess.ts`](convex/adminAccess.ts)).
+  The admin makes new keys afterwards. The check, the rate limit and
   a tool's write happen in one mutation, so one transaction.
 - **Rate limit:** 120 requests a minute per token (every request counts,
   `MCP_RATE_LIMIT`), a fixed window kept on the token's row. Over it:
@@ -1027,7 +1044,10 @@ it on previews only. Production never gets it. The web login form fills it
 in where `VITE_HAS_DEMO_LOGIN` is `true` (see [Deploy](#deploy-vercel)).
 
 `requireAdmin` ([`adminAccess.ts`](convex/adminAccess.ts)) gates every admin
-mutation. Sign-up is open but nothing public links to it; participants may
+mutation, and `isAdminCaller` every admin query. Both require the Better
+Auth session the caller's Convex JWT was signed for to still exist, be
+unexpired and be the caller's, so a password reset or change cuts off a
+JWT signed before it at once rather than when it expires. Sign-up is open but nothing public links to it; participants may
 get accounts later.
 
 ## Local development

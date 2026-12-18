@@ -47,13 +47,25 @@ const anonymousSv = { keyedLocale: null, locale: "sv" } as const satisfies Omit<
 
 describe("sharedCacheFor", () => {
   it("shares the course pages per language, robots and sitemap with everyone, nothing else", () => {
+    for (const path of ["/", "/book/mammatraning-var-2027"]) {
+      expect(sharedCacheFor(path)).toMatchObject({
+        sameFor: "language",
+        staleSeconds: 86_400,
+        tags: ["courses"],
+      });
+    }
+    // Nothing corrects a calendar file or link after it loads, so a copy a
+    // purge missed is served stale for minutes, not a day.
     for (const path of [
-      "/",
-      "/book/mammatraning-var-2027",
       "/calendar/mammatraning-var-2027.ics",
       "/calendar/mammatraning-var-2027/google/tue",
     ]) {
-      expect(sharedCacheFor(path)).toMatchObject({ sameFor: "language", tags: ["courses"] });
+      expect(sharedCacheFor(path)).toMatchObject({
+        maxAgeSeconds: 300,
+        sameFor: "language",
+        staleSeconds: 600,
+        tags: ["courses"],
+      });
     }
     for (const path of ["/robots.txt", "/sitemap.xml"]) {
       expect(sharedCacheFor(path)).toMatchObject({ sameFor: "everyone", tags: [] });
@@ -174,6 +186,24 @@ describe("finishCaching", () => {
       vary: "Accept-Language",
     });
     expect(response.headers.get("location")).toBe("/book/mammatraning-var-2027");
+  });
+
+  it("serves a stale Google Calendar link for ten minutes at most", () => {
+    const google = new Response(null, {
+      headers: { location: "https://calendar.google.com/calendar/render?action=TEMPLATE" },
+      status: 302,
+    });
+    const response = finishCaching(google, {
+      ...anonymousSv,
+      request: request("/calendar/mammatraning-var-2027/google/tue", { headers: sv }),
+    });
+
+    expect(cacheHeaders(response)).toEqual({
+      cacheControl: "no-store",
+      cdnCacheControl: "public, s-maxage=300, stale-while-revalidate=600",
+      tags: "courses",
+      vary: "Accept-Language",
+    });
   });
 
   it("only shares successful reads", () => {

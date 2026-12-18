@@ -342,7 +342,7 @@ test("create_course adds the course with a slug made from its title and year", a
 
 const LUND: CourseVenue = { address: "Gatan 1", city: "Lund", name: "Annan klubb" };
 
-test("create_course without a venue starts at the last added course's; one given is kept", async () => {
+test("create_course without a venue starts at the latest course's; one given is kept", async () => {
   await using backend = setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);
@@ -356,7 +356,7 @@ test("create_course without a venue starts at the last added course's; one given
   expect(next.venue).toEqual(LUND);
 });
 
-test("create_courses gives every course without a venue the one added last before the batch", async () => {
+test("create_courses gives every course without a venue the latest one's from before the batch", async () => {
   await using backend = setup();
   const t = backend.t;
   const { token } = await adminWithToken(t);

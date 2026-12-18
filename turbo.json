@@ -75,7 +75,8 @@
         "!**/*.md",
         "!**/.agents/**"
       ],
-      "env": ["CI"]
+      "env": ["CI"],
+      "passThroughEnv": ["VITEST_MAX_WORKERS"]
     },
     "//#knip": {
       "cache": false

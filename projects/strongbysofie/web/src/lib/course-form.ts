@@ -89,9 +89,10 @@ function emptyPrices() {
 }
 
 /**
- * A new course to fill in: a draft at `venue` (where the course added last
- * is, `courses.newCourseVenue`), six weeks of Tuesdays at ten, or a single
- * class. Nothing is on the site until its status says so.
+ * A new course to fill in: a draft at `venue` (where the course that starts
+ * last is, closed ones skipped: `courses.newCourseVenue`), six weeks of
+ * Tuesdays at ten, or a single class. Nothing is on the site until its
+ * status says so.
  */
 export function blankCourseFormValues(opts: {
   format: CourseFormat;
