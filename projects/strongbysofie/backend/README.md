@@ -359,8 +359,8 @@ sequenceDiagram
   Form->>Start: the request
   Start-->>Form: rejected (a problem, a rate limit, a full day): shown on the form
   Start-->>Form: booked + token
-  Start->>Start: BOOK: the booking machine's reserved (places held)
-  Start->>Email: QUEUE the confirmation (first try at once)
+  Start->>Start: PARTICIPANT_BOOKED: the booking machine's reserved (places held)
+  Start->>Email: EMAIL_REQUESTED the confirmation (first try at once)
   Form->>Page: navigate (replace)
   Email->>Resend: send (idempotency key <bookingId>:confirmation)
   Page-->>Page: "Din plats är reserverad": sending, waiting to arrive, retrying; light lines after 8 s
@@ -377,7 +377,7 @@ sequenceDiagram
 ```
 
 ```text
-start ──BOOK──► reserved ──delivered──► confirmed ──markPaid──► paid       (final: receipt issued and emailed)
+start ──PARTICIPANT_BOOKED──► reserved ──delivered──► confirmed ──markPaid──► paid       (final: receipt issued and emailed)
                    │  └──settled or 15 min──► announced ──delivered──┘
                    └────────────── cancel (any but paid) ───────────► cancelled  (final: its places are free again)
 ```
@@ -444,7 +444,7 @@ reports the confirmation delivered; the place is held throughout.
 
 1. **Book** (`bookings.start`): it checks the request, the
    [rate limits](#rate-limits) and the places left in one transaction, so
-   two people can't take the last place, and makes the booking (`BOOK`:
+   two people can't take the last place, and makes the booking (`PARTICIPANT_BOOKED`:
    the booking machine's `reserved`) with its confirmation queued in `bookingEmails`
    (`emailDeliveries.queueEmail`: `sending`, its first try scheduled at
    once). The amount comes from the course's price for `sessionIds.length`
@@ -464,7 +464,7 @@ reports the confirmation delivered; the place is held throughout.
 4. **The admins' notification** goes exactly once per booking (the
    booking machine's `notifyAdmins` job): when the confirmation settles
    (delivered, or didn't arrive), or `NOTIFY_ADMINS_WITHIN_MS` (15 minutes)
-   after booking (its `NOTIFY_ADMINS` timer), whichever comes first. A
+   after booking (its `SETTLE_DEADLINE_PASSED` timer), whichever comes first. A
    booking an admin marks paid or cancels before either has no
    notification: she has seen it. It says where the confirmation is
    then: "Bekräftelsen är levererad till …", "… är skickad till … (ingen
@@ -475,7 +475,7 @@ reports the confirmation delivered; the place is held throughout.
 The reason never carries an address (`emailSender.ts` cuts out anything
 shaped like one, also in Resend's own text), a token or a personnummer.
 
-A first try whose action dies is tried again by the machine's `STALLED`
+A first try whose action dies is tried again by the machine's `ATTEMPT_STALLED`
 timer ([Sending and retrying](#sending-and-retrying)). Nothing removes a
 booking: leaving or reloading the page breaks nothing, and the booking's
 link is also in the confirmation.
@@ -496,8 +496,8 @@ the key) → `{ outcome: "changed" } | { outcome: "rejected", problem }`:
 | `TOO_MANY_ATTEMPTS` | Three changes per booking per hour (`confirmationEmailChanges`, [Rate limits](#rate-limits))                    |
 
 Otherwise it updates the booking's email and sends the booking
-`CHANGE_EMAIL`, whose step creates a new confirmation to the new address
-(`SEND_CONFIRMATION`) and sends each earlier one that didn't arrive
+`PARTICIPANT_CHANGED_EMAIL`, whose step creates a new confirmation to the new address
+(`CONFIRMATION_REQUESTED`) and sends each earlier one that didn't arrive
 `REPLACED` (its problem marked handled, or its retries stopped:
 `replaced`). The new one has
 its own idempotency key, `<bookingId>:confirmation:2` (`:3`, …), so Resend
@@ -597,13 +597,13 @@ A booking's lifecycle is the `booking` state machine
 whose state is the row's `state`: a union with one member per state, each
 holding only its own data, that only the machine writes.
 
-| State       | Means                                                                                      | Its own data                                    |
-| ----------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `reserved`  | Its places are held and its confirmation is on its way; the admins haven't heard of it yet | `since`, `notifyBy` (the `NOTIFY_ADMINS` timer) |
-| `announced` | Still reserved, the confirmation not arrived yet; the admins have heard of it              | `since`, `adminNotifiedAt`                      |
-| `confirmed` | Its confirmation arrived: "Du är bokad!"                                                   | `at`, `adminNotifiedAt`                         |
-| `paid`      | Marked paid (`markPaid`), with the receipt's fixed copy. Final                             | `at`, `receipt`                                 |
-| `cancelled` | Cancelled by an admin; its places are free again. Final                                    | `at`                                            |
+| State       | Means                                                                                      | Its own data                                             |
+| ----------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `reserved`  | Its places are held and its confirmation is on its way; the admins haven't heard of it yet | `since`, `notifyBy` (the `SETTLE_DEADLINE_PASSED` timer) |
+| `announced` | Still reserved, the confirmation not arrived yet; the admins have heard of it              | `since`, `adminNotifiedAt`                               |
+| `confirmed` | Its confirmation arrived: "Du är bokad!"                                                   | `at`, `adminNotifiedAt`                                  |
+| `paid`      | Marked paid (`markPaid`), with the receipt's fixed copy. Final                             | `at`, `receipt`                                          |
+| `cancelled` | Cancelled by an admin; its places are free again. Final                                    | `at`                                                     |
 
 Every state but `cancelled` holds the booking's places
 ([`courseSpots.ts`](convex/courseSpots.ts), through the
@@ -612,22 +612,29 @@ admin API answers its own three statuses from it: `reserved`,
 `announced` and `confirmed` are `booked` (unpaid), and the booking's page
 reads `announced` as `reserved`.
 
-**Its events.** `BOOK` and `CHANGE_EMAIL` come from the `participant`
+**Events are facts.** Each event says what happened, in the past
+tense (`CONFIRMATION_DELIVERED`, `SEND_ATTEMPT_FAILED`,
+`SETTLE_DEADLINE_PASSED`), or what a person did (`ADMIN_MARKED_PAID`,
+`PARTICIPANT_CHANGED_EMAIL`); what follows from it (emailing the admins,
+scheduling an attempt) is the transition's effect or job, named as the
+action it is.
+
+**Its events.** `PARTICIPANT_BOOKED` and `PARTICIPANT_CHANGED_EMAIL` come from the `participant`
 role (`bookings.start` and `changeConfirmationEmail`, which check the
-request and the token first), `MARK_PAID` and `CANCEL` from an `admin`,
-`NOTIFY_ADMINS` from its timer, and `CONFIRMATION_DELIVERED` and
+request and the token first), `ADMIN_MARKED_PAID` and `ADMIN_CANCELLED` from an `admin`,
+`SETTLE_DEADLINE_PASSED` from its timer, and `CONFIRMATION_DELIVERED` and
 `CONFIRMATION_FAILED` from its confirmation's machine.
 
 **How the two machines talk.** The booking's steps create its emails
-(`CHANGE_EMAIL` a new confirmation by `SEND_CONFIRMATION`, `MARK_PAID` the
-receipt by `SEND_RECEIPT`) and replace an old confirmation (`REPLACED`).
+(`PARTICIPANT_CHANGED_EMAIL` a new confirmation by `CONFIRMATION_REQUESTED`, `ADMIN_MARKED_PAID` the
+receipt by `RECEIPT_REQUESTED`) and replace an old confirmation (`REPLACED`).
 The booking's latest confirmation tells the booking when it settles: a
 link on its steps into `delivered`, `logged` and `complained`
 (`CONFIRMATION_DELIVERED`), and into `rejected`, `gave_up`, `bounced`,
 `failed` and `suppressed` (`CONFIRMATION_FAILED`). Each link is `ignore`:
 a booking already confirmed, paid or cancelled refuses it, which its
 email's history records, and the email's step stands. The first
-confirmation is queued by `bookings.start` itself (`QUEUE`), as a start
+confirmation is queued by `bookings.start` itself (`EMAIL_REQUESTED`), as a start
 transition can't create, and the admins' notifications by the
 `notifyAdmins` job, as only a function can ask Better Auth who the admins
 are; neither shows as an arrow below.
@@ -636,9 +643,9 @@ are; neither shows as an arrow below.
 flowchart LR
   booking["booking<br/>bookings.state"]
   bookingEmail["bookingEmail<br/>bookingEmails.state"]
-  booking -->|"creates 1+ by SEND_CONFIRMATION"| bookingEmail
+  booking -->|"creates 1+ by RECEIPT_REQUESTED"| bookingEmail
+  booking -->|"creates 1+ by CONFIRMATION_REQUESTED"| bookingEmail
   booking -.->|"REPLACED (ignore)"| bookingEmail
-  booking -->|"creates 1+ by SEND_RECEIPT"| bookingEmail
   bookingEmail -.->|"CONFIRMATION_DELIVERED (ignore)"| booking
   bookingEmail -.->|"CONFIRMATION_FAILED (ignore)"| booking
 ```
@@ -694,20 +701,20 @@ copy. Final.
 An admin cancelled it; its places are
 free again. Final.
   end note
-  [*] --> reserved : BOOK (participant) / book
-  reserved --> cancelled : CANCEL (admin) / cancel
-  reserved --> reserved : CHANGE_EMAIL(to) (participant) / changeEmail, creates 1+ bookingEmail by SEND_CONFIRMATION, sends REPLACED to bookingEmail (ignore)
+  [*] --> reserved : PARTICIPANT_BOOKED (participant) / book
+  reserved --> cancelled : ADMIN_CANCELLED (admin) / cancel
+  reserved --> paid : ADMIN_MARKED_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by RECEIPT_REQUESTED
   reserved --> confirmed : CONFIRMATION_DELIVERED from bookingEmail / confirm, starts job notifyAdmins, starts job logSettled
   reserved --> announced : CONFIRMATION_FAILED from bookingEmail / announce, starts job notifyAdmins, starts job logSettled
-  reserved --> paid : MARK_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by SEND_RECEIPT
-  reserved --> announced : NOTIFY_ADMINS after 15 minutes / announce, starts job notifyAdmins
-  announced --> cancelled : CANCEL (admin) / cancel
-  announced --> announced : CHANGE_EMAIL(to) (participant) / changeEmail, creates 1+ bookingEmail by SEND_CONFIRMATION, sends REPLACED to bookingEmail (ignore)
+  reserved --> reserved : PARTICIPANT_CHANGED_EMAIL(to) (participant) / changeEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends REPLACED to bookingEmail (ignore)
+  reserved --> announced : SETTLE_DEADLINE_PASSED after 15 minutes / announce, starts job notifyAdmins
+  announced --> cancelled : ADMIN_CANCELLED (admin) / cancel
+  announced --> paid : ADMIN_MARKED_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by RECEIPT_REQUESTED
   announced --> confirmed : CONFIRMATION_DELIVERED from bookingEmail / confirmAnnounced, starts job logSettled
   announced --> announced : CONFIRMATION_FAILED from bookingEmail, starts job logSettled
-  announced --> paid : MARK_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by SEND_RECEIPT
-  confirmed --> cancelled : CANCEL (admin) / cancel
-  confirmed --> paid : MARK_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by SEND_RECEIPT
+  announced --> announced : PARTICIPANT_CHANGED_EMAIL(to) (participant) / changeEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends REPLACED to bookingEmail (ignore)
+  confirmed --> cancelled : ADMIN_CANCELLED (admin) / cancel
+  confirmed --> paid : ADMIN_MARKED_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by RECEIPT_REQUESTED
   paid --> [*]
   cancelled --> [*]
 ```
@@ -897,12 +904,12 @@ authenticated` / `Not authorized`, like `courses.create`.
   "bankgiro" | "swish" | "other" })` → `{ alreadyPaid: boolean;
   receiptNumber: string }`. `paidOn` is the day the money arrived,
   `YYYY-MM-DD`, today (in Stockholm) at the latest. It issues the
-  [receipt](#receipts) and sends the booking `MARK_PAID`, whose step keeps
+  [receipt](#receipts) and sends the booking `ADMIN_MARKED_PAID`, whose step keeps
   its fixed copy in the `paid` state and queues the receipt email, in one
   transaction. Marking a paid
   booking again changes nothing and answers its receipt number with
   `alreadyPaid: true`.
-- `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`: `CANCEL`, from
+- `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`: `ADMIN_CANCELLED`, from
   any state but `paid`, which frees its places. Cancelling a cancelled booking changes
   nothing. Nothing is emailed.
 
@@ -986,9 +993,9 @@ way, and one **state machine** runs it from start to end: `bookingEmail`
 ([`bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), on
 [`@convex-dev/state-machines`](https://www.convex.dev/components/state-machines)),
 whose state is the row's `state` in `bookingEmails`. It is born `sending`
-by `QUEUE` (`emailDeliveries.queueEmail` for the first confirmation,
+by `EMAIL_REQUESTED` (`emailDeliveries.queueEmail` for the first confirmation,
 `emailDeliveries.notifyAdmins` for the admins' notifications) or by its
-booking's step (`SEND_CONFIRMATION` for another address, `SEND_RECEIPT`
+booking's step (`CONFIRMATION_REQUESTED` for another address, `RECEIPT_REQUESTED`
 when it is paid), whose `attempt` job
 schedules `bookingEmail.attempt` at once. Each try renders the email from
 the booking as it is now and sends it with **Resend's idempotency key
@@ -997,7 +1004,7 @@ admin), so a retry after a timeout never sends twice (Resend remembers a
 key for 24 hours). `emailDeliveries.recordAttempt` hands the outcome to the
 machine as an event, by `sendFailure`
 ([`emailSender.ts`](convex/emailSender.ts)): `ACCEPTED` (with Resend's id),
-`LOGGED`, `TRY_FAILED` (`transient`) or `TRY_REFUSED` (`recipient`,
+`LOGGED`, `SEND_ATTEMPT_FAILED` (`transient`) or `SEND_ATTEMPT_REFUSED` (`recipient`,
 `config` or `payload`). The machine decides what follows:
 
 | First try                                                                   | Tried again?                                                                                                            | Participant sees                                                                | Booking                                                                                |
@@ -1009,15 +1016,15 @@ machine as an event, by `sendFailure`
 | any other 4xx, or an email that can't be written (`payload`, a bug of ours) | no (`rejected`)                                                                                                         | the same                                                                        | stays; an error-level log line and a to-do on `/admin`                                 |
 | every try failed                                                            | – (`gave_up`)                                                                                                           | –                                                                               | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
 
-**Retries are the machine's timers.** A `TRY_FAILED` with tries left
+**Retries are the machine's timers.** A `SEND_ATTEMPT_FAILED` with tries left
 (`triesLeft`: fewer than `EMAIL_MAX_ATTEMPTS`, 12, made) enters `retrying`, which holds
 `nextAt`, when the next try is due ([Backoff](#backoff)). The library's timers' loop
 (one loop on the `stateMachines` component's Batch Worker, which finds due
-rows through the `by_state_kind_and_nextAt` index) sends `RETRY` then,
+rows through the `by_state_kind_and_nextAt` index) sends `RETRY_DUE` then,
 back to `sending`, whose `attempt` job schedules the try. The last
 failure (the 12th) enters `gave_up`. And `sending` has a timer of its own: a try that
 hasn't answered in 15 minutes (`STALLED_AFTER_MS`: its action died, and
-Convex doesn't retry an action) gets `STALLED`, whose `attempt` job tries
+Convex doesn't retry an action) gets `ATTEMPT_STALLED`, whose `attempt` job tries
 again. Nothing else schedules or sweeps: there is no retry cron. An
 attempt's answer for an email no longer `sending` (a late or repeated one)
 is refused by the machine and changes nothing, and Resend's idempotency
@@ -1099,14 +1106,14 @@ In short (every state and event is in the [full diagram](#delivery-status)):
 ```mermaid
 stateDiagram-v2
   direction LR
-  [*] --> sending : QUEUE (first attempt scheduled)
+  [*] --> sending : EMAIL_REQUESTED (first attempt scheduled)
   sending --> accepted : ACCEPTED (Resend's id)
   sending --> logged : LOGGED (local backend)
-  sending --> retrying : TRY_FAILED [triesLeft]
-  sending --> gave_up : TRY_FAILED (the 12th)
-  sending --> rejected : TRY_REFUSED (an address, or our bug)
-  sending --> sending : STALLED after 15 minutes
-  retrying --> sending : RETRY at nextAt (jittered exponential backoff)
+  sending --> retrying : SEND_ATTEMPT_FAILED [triesLeft]
+  sending --> gave_up : SEND_ATTEMPT_FAILED (the 12th)
+  sending --> rejected : SEND_ATTEMPT_REFUSED (an address, or our bug)
+  sending --> sending : ATTEMPT_STALLED after 15 minutes
+  retrying --> sending : RETRY_DUE at nextAt (jittered exponential backoff)
   accepted --> delivered : webhook events
   accepted --> trouble : bounced, complained, failed, suppressed
   state trouble {
@@ -1115,9 +1122,9 @@ stateDiagram-v2
     failed
     suppressed
   }
-  trouble --> trouble : MARK_HANDLED (admin, once)
-  gave_up --> gave_up : MARK_HANDLED
-  rejected --> rejected : MARK_HANDLED
+  trouble --> trouble : ADMIN_MARKED_HANDLED (admin, once)
+  gave_up --> gave_up : ADMIN_MARKED_HANDLED
+  rejected --> rejected : ADMIN_MARKED_HANDLED
 ```
 
 **The Resend component.** Every try runs inside the official
@@ -1152,18 +1159,18 @@ builders in [`machines.ts`](convex/machines.ts) refuse any other write).
 Never the message itself. Every state has `attempts` and `at` (since
 when); the rest is its own:
 
-| Status                                          | Means                                                                                                                                                                                                                        | Its own data                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `sending`                                       | A try is being made; nothing heard from it yet                                                                                                                                                                               | `staleAt` (the `STALLED` timer)                    |
-| `retrying`                                      | A try failed for a reason that may pass; the next is due at `nextAt` ("försöker igen (3/12)", with the reason)                                                                                                               | `nextAt` (the `RETRY` timer), `lastProblem`        |
-| `logged`                                        | A local backend printed it; nothing was sent                                                                                                                                                                                 | –                                                  |
-| `rejected`                                      | Resend refused it for good (an address, or a bug of ours); its booking stands                                                                                                                                                | `problem`, `handledAt`                             |
-| `gave_up`                                       | All twelve tries failed: it was never sent                                                                                                                                                                                   | `lastProblem`, `handledAt`                         |
-| `accepted`                                      | Resend took it and answered its id; nothing heard since. After 2 minutes with no webhook it is `silent`                                                                                                                      | `resendId`                                         |
-| `sent`, `delivery_delayed`, `delivered`         | Resend's webhook events: on its way, retrying, in the recipient's mail server                                                                                                                                                | `resendId`                                         |
-| `bounced`, `complained`, `failed`, `suppressed` | It didn't arrive, or was marked as spam: Sofie should reach the person another way                                                                                                                                           | `resendId`, `problem` (Resend's text), `handledAt` |
-| `silent`                                        | Resend took it, and no webhook said more within 2 minutes (`SILENT` timer on `accepted` and `sent`, `quietAt`): sent, as far as anyone knows. A later event still moves it along. Logs `email.webhook_silent` at error level | `resendId`                                         |
-| `replaced`                                      | The participant gave another address while it was being retried (its booking's `CHANGE_EMAIL`); a new confirmation went there                                                                                                | –                                                  |
+| Status                                          | Means                                                                                                                                                                                                                                | Its own data                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `sending`                                       | A try is being made; nothing heard from it yet                                                                                                                                                                                       | `staleAt` (the `ATTEMPT_STALLED` timer)            |
+| `retrying`                                      | A try failed for a reason that may pass; the next is due at `nextAt` ("försöker igen (3/12)", with the reason)                                                                                                                       | `nextAt` (the `RETRY_DUE` timer), `lastProblem`    |
+| `logged`                                        | A local backend printed it; nothing was sent                                                                                                                                                                                         | –                                                  |
+| `rejected`                                      | Resend refused it for good (an address, or a bug of ours); its booking stands                                                                                                                                                        | `problem`, `handledAt`                             |
+| `gave_up`                                       | All twelve tries failed: it was never sent                                                                                                                                                                                           | `lastProblem`, `handledAt`                         |
+| `accepted`                                      | Resend took it and answered its id; nothing heard since. After 2 minutes with no webhook it is `silent`                                                                                                                              | `resendId`                                         |
+| `sent`, `delivery_delayed`, `delivered`         | Resend's webhook events: on its way, retrying, in the recipient's mail server                                                                                                                                                        | `resendId`                                         |
+| `bounced`, `complained`, `failed`, `suppressed` | It didn't arrive, or was marked as spam: Sofie should reach the person another way                                                                                                                                                   | `resendId`, `problem` (Resend's text), `handledAt` |
+| `silent`                                        | Resend took it, and no webhook said more within 2 minutes (`WEBHOOK_SILENT` timer on `accepted` and `sent`, `quietAt`): sent, as far as anyone knows. A later event still moves it along. Logs `email.webhook_silent` at error level | `resendId`                                         |
+| `replaced`                                      | The participant gave another address while it was being retried (its booking's `PARTICIPANT_CHANGED_EMAIL`); a new confirmation went there                                                                                           | –                                                  |
 
 **Resend's id lives in the states that have one.** It exists from
 `accepted` on, so those states carry `resendId: string`, and the ones
@@ -1219,7 +1226,7 @@ deployment's HTTP actions URL (`https://<name>.convex.site`, routed in
   another, the same event again) needs the event to be newer than the
   state (the `newer` guard, else `GUARD_BLOCKED`), so a repeated event
   changes nothing and a bounce stays a bounce unless a later complaint
-  comes. `MARK_HANDLED` is only taken by an email that didn't arrive, and
+  comes. `ADMIN_MARKED_HANDLED` is only taken by an email that didn't arrive, and
   once (`notHandled`); a newer problem keeps it handled, and keeps the
   earlier explanation when it brings none.
   [`bookingEmailMachine.test.ts`](convex/bookingEmailMachine.test.ts)
@@ -1335,20 +1342,20 @@ The participant gave another address
 before it arrived; a new confirmation
 went there instead.
   end note
-  [*] --> sending : QUEUE (server) / begin, starts job attempt
-  [*] --> sending : SEND_CONFIRMATION from booking / begin, starts job attempt
-  [*] --> sending : SEND_RECEIPT from booking / begin, starts job attempt
+  [*] --> sending : CONFIRMATION_REQUESTED from booking / begin, starts job attempt
+  [*] --> sending : EMAIL_REQUESTED (server) / begin, starts job attempt
+  [*] --> sending : RECEIPT_REQUESTED from booking / begin, starts job attempt
   sending --> accepted : ACCEPTED(resendId) (server) / accept, starts job markSent
   sending --> logged : LOGGED (server) / log, sends CONFIRMATION_DELIVERED to booking (ignore), starts job markSent
-  sending --> retrying : TRY_FAILED(reason, retryAfterMs) (server) [1. triesLeft] / retryLater, starts job report
-  sending --> gave_up : TRY_FAILED(reason, retryAfterMs) (server) [else] / giveUp, sends CONFIRMATION_FAILED to booking (ignore), starts job report
-  sending --> rejected : TRY_REFUSED(failure, reason) (server) / reject, sends CONFIRMATION_FAILED to booking (ignore), starts job report
-  sending --> sending : STALLED after 15 minutes, starts job attempt
+  sending --> retrying : SEND_ATTEMPT_FAILED(reason, retryAfterMs) (server) [1. triesLeft] / retryLater, starts job report
+  sending --> gave_up : SEND_ATTEMPT_FAILED(reason, retryAfterMs) (server) [else] / giveUp, sends CONFIRMATION_FAILED to booking (ignore), starts job report
+  sending --> rejected : SEND_ATTEMPT_REFUSED(failure, reason) (server) / reject, sends CONFIRMATION_FAILED to booking (ignore), starts job report
+  sending --> sending : ATTEMPT_STALLED after 15 minutes, starts job attempt
   retrying --> replaced : REPLACED from booking / replace
-  retrying --> sending : RETRY at nextAt / tryAgain, starts job attempt
-  rejected --> rejected : MARK_HANDLED (admin) [notHandled] / markHandled
+  retrying --> sending : RETRY_DUE at nextAt / tryAgain, starts job attempt
+  rejected --> rejected : ADMIN_MARKED_HANDLED (admin) [notHandled] / markHandled
   rejected --> rejected : REPLACED from booking / replacedHandled
-  gave_up --> gave_up : MARK_HANDLED (admin) [notHandled] / markHandled
+  gave_up --> gave_up : ADMIN_MARKED_HANDLED (admin) [notHandled] / markHandled
   gave_up --> gave_up : REPLACED from booking / replacedHandled
   accepted --> bounced : BOUNCED(at, problem) (server) / bounced, sends CONFIRMATION_FAILED to booking (ignore)
   accepted --> complained : COMPLAINED(at, problem) (server) / complained, sends CONFIRMATION_DELIVERED to booking (ignore)
@@ -1357,8 +1364,8 @@ went there instead.
   accepted --> delivered : DELIVERED(at, problem) (server) / delivered, sends CONFIRMATION_DELIVERED to booking (ignore)
   accepted --> delivery_delayed : DELIVERY_DELAYED(at, problem) (server) / delayed
   accepted --> sent : SENT(at, problem) (server) [newer] / sent
-  accepted --> silent : SILENT after 2 minutes / silent, starts job reportSilent
-  sent --> silent : SILENT after 2 minutes / silent, starts job reportSilent
+  accepted --> silent : WEBHOOK_SILENT after 2 minutes / silent, starts job reportSilent
+  sent --> silent : WEBHOOK_SILENT after 2 minutes / silent, starts job reportSilent
   sent --> bounced : BOUNCED(at, problem) (server) / bounced, sends CONFIRMATION_FAILED to booking (ignore)
   sent --> complained : COMPLAINED(at, problem) (server) / complained, sends CONFIRMATION_DELIVERED to booking (ignore)
   sent --> failed : FAILED(at, problem) (server) / failed, sends CONFIRMATION_FAILED to booking (ignore)
@@ -1387,25 +1394,25 @@ went there instead.
   bounced --> complained : COMPLAINED(at, problem) (server) [newer] / complained
   bounced --> failed : FAILED(at, problem) (server) [newer] / failed
   bounced --> suppressed : SUPPRESSED(at, problem) (server) [newer] / suppressed
-  bounced --> bounced : MARK_HANDLED (admin) [notHandled] / markHandled
+  bounced --> bounced : ADMIN_MARKED_HANDLED (admin) [notHandled] / markHandled
   bounced --> bounced : REPLACED from booking / replacedHandled
   complained --> bounced : BOUNCED(at, problem) (server) [newer] / bounced
   complained --> complained : COMPLAINED(at, problem) (server) [newer] / complained
   complained --> failed : FAILED(at, problem) (server) [newer] / failed
   complained --> suppressed : SUPPRESSED(at, problem) (server) [newer] / suppressed
-  complained --> complained : MARK_HANDLED (admin) [notHandled] / markHandled
+  complained --> complained : ADMIN_MARKED_HANDLED (admin) [notHandled] / markHandled
   complained --> complained : REPLACED from booking / replacedHandled
   failed --> bounced : BOUNCED(at, problem) (server) [newer] / bounced
   failed --> complained : COMPLAINED(at, problem) (server) [newer] / complained
   failed --> failed : FAILED(at, problem) (server) [newer] / failed
   failed --> suppressed : SUPPRESSED(at, problem) (server) [newer] / suppressed
-  failed --> failed : MARK_HANDLED (admin) [notHandled] / markHandled
+  failed --> failed : ADMIN_MARKED_HANDLED (admin) [notHandled] / markHandled
   failed --> failed : REPLACED from booking / replacedHandled
   suppressed --> bounced : BOUNCED(at, problem) (server) [newer] / bounced
   suppressed --> complained : COMPLAINED(at, problem) (server) [newer] / complained
   suppressed --> failed : FAILED(at, problem) (server) [newer] / failed
   suppressed --> suppressed : SUPPRESSED(at, problem) (server) [newer] / suppressed
-  suppressed --> suppressed : MARK_HANDLED (admin) [notHandled] / markHandled
+  suppressed --> suppressed : ADMIN_MARKED_HANDLED (admin) [notHandled] / markHandled
   suppressed --> suppressed : REPLACED from booking / replacedHandled
   logged --> [*]
   replaced --> [*]
@@ -1617,7 +1624,7 @@ Skatteverket's published test numbers, the emails at example.com.
 Seeded bookings send no email, but each has its emails recorded as
 delivered (a paid one's receipt too), except Petra's confirmation, which
 bounced, Vera's, which is delayed, and Saga's, which Resend is still
-being asked to take ("försöker igen (3/12)"; its `RETRY` timer is set at
+being asked to take ("försöker igen (3/12)"; its `RETRY_DUE` timer is set at
 the end of time, so it is never actually tried again; her booking's page
 shows the progress and "Din plats är reserverad"). The seed writes each state straight
 into its row, round the machine: nothing was sent, so they have no history

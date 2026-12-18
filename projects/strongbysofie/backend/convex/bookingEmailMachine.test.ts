@@ -153,18 +153,18 @@ async function stateNow(t: TestConvex, id: Id<"bookingEmails">) {
  * `bookingMachine.test.ts`.
  */
 const EVENTS = [
-  { type: "QUEUE" },
-  { type: "QUEUE" },
+  { type: "EMAIL_REQUESTED" },
+  { type: "EMAIL_REQUESTED" },
   { resendId: "re_new", type: "ACCEPTED" },
   { type: "LOGGED" },
-  { reason: "Resend busy", retryAfterMs: null, type: "TRY_FAILED" },
-  { failure: "payload", reason: "Bad subject", type: "TRY_REFUSED" },
+  { reason: "Resend busy", retryAfterMs: null, type: "SEND_ATTEMPT_FAILED" },
+  { failure: "payload", reason: "Bad subject", type: "SEND_ATTEMPT_REFUSED" },
   ...WEBHOOK_STATUSES.map((status) => ({
     at: AT + 1,
     problem: "newer reason",
     type: EVENT_BY_STATUS[status],
   })),
-  { type: "MARK_HANDLED" },
+  { type: "ADMIN_MARKED_HANDLED" },
 ] as const;
 
 type EventType = (typeof EVENTS)[number]["type"];
@@ -181,17 +181,17 @@ const EXPECTED = {
     SUPPRESSED: "suppressed",
   },
   bounced: {
+    ADMIN_MARKED_HANDLED: "bounced",
     BOUNCED: "bounced",
     COMPLAINED: "complained",
     FAILED: "failed",
-    MARK_HANDLED: "bounced",
     SUPPRESSED: "suppressed",
   },
   complained: {
+    ADMIN_MARKED_HANDLED: "complained",
     BOUNCED: "bounced",
     COMPLAINED: "complained",
     FAILED: "failed",
-    MARK_HANDLED: "complained",
     SUPPRESSED: "suppressed",
   },
   delivered: {
@@ -210,23 +210,23 @@ const EXPECTED = {
     SUPPRESSED: "suppressed",
   },
   failed: {
+    ADMIN_MARKED_HANDLED: "failed",
     BOUNCED: "bounced",
     COMPLAINED: "complained",
     FAILED: "failed",
-    MARK_HANDLED: "failed",
     SUPPRESSED: "suppressed",
   },
-  gave_up: { MARK_HANDLED: "gave_up" },
+  gave_up: { ADMIN_MARKED_HANDLED: "gave_up" },
   logged: {},
-  rejected: { MARK_HANDLED: "rejected" },
+  rejected: { ADMIN_MARKED_HANDLED: "rejected" },
   replaced: {},
   // REPLACED comes only from the booking machine (`bookingMachine.test.ts`).
   retrying: {},
   sending: {
     ACCEPTED: "accepted",
     LOGGED: "logged",
-    TRY_FAILED: "retrying",
-    TRY_REFUSED: "rejected",
+    SEND_ATTEMPT_FAILED: "retrying",
+    SEND_ATTEMPT_REFUSED: "rejected",
   },
   sent: {
     BOUNCED: "bounced",
@@ -246,10 +246,10 @@ const EXPECTED = {
     SUPPRESSED: "suppressed",
   },
   suppressed: {
+    ADMIN_MARKED_HANDLED: "suppressed",
     BOUNCED: "bounced",
     COMPLAINED: "complained",
     FAILED: "failed",
-    MARK_HANDLED: "suppressed",
     SUPPRESSED: "suppressed",
   },
 } satisfies Record<EmailDeliveryStatus, Partial<Record<EventType, EmailDeliveryStatus>>>;
@@ -262,11 +262,11 @@ test("every event in every state: the state it leads to, or refused as one the s
   for (const kind of EMAIL_DELIVERY_STATUSES) {
     for (const event of EVENTS) {
       const id = await emailIn(t, { bookingId, state: stateOf(kind) });
-      // As an admin, so MARK_HANDLED passes its role check; with the internal ctx, so the rest may be sent.
+      // As an admin, so ADMIN_MARKED_HANDLED passes its role check; with the internal ctx, so the rest may be sent.
       const result = await admin.run(
         async (ctx) =>
           await runAsInternal(machines, ctx, async (inner) =>
-            event.type === "MARK_HANDLED"
+            event.type === "ADMIN_MARKED_HANDLED"
               ? await bookingEmail.trySend(inner, id, event)
               : // SAFETY: start events are sent to a born row on purpose, to see them refused.
                 await bookingEmail.trySend(inner, id, event as never),
@@ -346,7 +346,7 @@ test("a failed attempt waits a jittered exponential time, and the 12th gives up"
           bookingEmail.send(inner, id, {
             reason: "Resend busy",
             retryAfterMs: null,
-            type: "TRY_FAILED",
+            type: "SEND_ATTEMPT_FAILED",
           }),
         ),
     );
@@ -377,7 +377,7 @@ test("a failed attempt waits a jittered exponential time, and the 12th gives up"
   }
 });
 
-test("the RETRY timer fires at its time, not before, and the attempt it schedules goes", async () => {
+test("the RETRY_DUE timer fires at its time, not before, and the attempt it schedules goes", async () => {
   await using env = await setup();
   const { bookingId, t } = env;
   const WAIT = 15_000;
@@ -406,22 +406,22 @@ test("the RETRY timer fires at its time, not before, and the attempt it schedule
   // Its steps; telling its booking (paid already) comes after, ignored.
   const steps = history.filter((fact) => fact.kind === "step");
   expect(steps.map((fact) => [fact.event, fact.from, fact.to])).toEqual([
-    ["RETRY", "retrying", "sending"],
+    ["RETRY_DUE", "retrying", "sending"],
     ["LOGGED", "sending", "logged"],
   ]);
 });
 
-test("an attempt that never answers gets STALLED after 15 minutes, which tries it again", async () => {
+test("an attempt that never answers gets ATTEMPT_STALLED after 15 minutes, which tries it again", async () => {
   await using env = await setup();
   const { bookingId, t } = env;
-  // Born as `QUEUE` makes it, whose scheduled attempt then died before it answered.
+  // Born as `EMAIL_REQUESTED` makes it, whose scheduled attempt then died before it answered.
   const id = await t.run(
     async (ctx) =>
       await runAsInternal(machines, ctx, async (inner) => {
         const created = await bookingEmail.create(
           inner,
           { bookingId, kind: "confirmation", to: "anna@example.com" },
-          { type: "QUEUE" },
+          { type: "EMAIL_REQUESTED" },
         );
         return created.id;
       }),
@@ -440,8 +440,8 @@ test("an attempt that never answers gets STALLED after 15 minutes, which tries i
   // Its steps; telling its booking (paid already) comes after, ignored.
   const steps = history.filter((fact) => fact.kind === "step");
   expect(steps.map((fact) => [fact.event, fact.from, fact.to])).toEqual([
-    ["QUEUE", "start", "sending"],
-    ["STALLED", "sending", "sending"],
+    ["EMAIL_REQUESTED", "start", "sending"],
+    ["ATTEMPT_STALLED", "sending", "sending"],
     ["LOGGED", "sending", "logged"],
   ]);
 });
@@ -589,7 +589,7 @@ test("each step an email takes is kept in its history", async () => {
         const created = await bookingEmail.create(
           inner,
           { bookingId, kind: "confirmation", to: "anna@example.com" },
-          { type: "QUEUE" },
+          { type: "EMAIL_REQUESTED" },
         );
         return created.id;
       }),
@@ -614,7 +614,7 @@ test("each step an email takes is kept in its history", async () => {
 
   const history = await listHistoryOf(t, components.stateMachines, "bookingEmail", id);
   expect(history.map((fact) => [fact.kind, fact.event, fact.from, fact.to, fact.by])).toEqual([
-    ["step", "QUEUE", "start", "sending", "server"],
+    ["step", "EMAIL_REQUESTED", "start", "sending", "server"],
     ["step", "ACCEPTED", "sending", "accepted", "server"],
     ["step", "SENT", "accepted", "sent", "server"],
     ["step", "DELIVERED", "sent", "delivered", "server"],

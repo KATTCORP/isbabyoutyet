@@ -4,24 +4,24 @@
  * machines of their own (`bookingEmailMachine.ts`), which this one creates
  * and hears from:
  *
- * - **Reserved, then confirmed.** A booking is born `reserved` (`BOOK`):
+ * - **Reserved, then confirmed.** A booking is born `reserved` (`PARTICIPANT_BOOKED`):
  *   its places are held, and its confirmation is on its way. It is
  *   `confirmed` once the confirmation is delivered
  *   (`CONFIRMATION_DELIVERED`, which the confirmation's machine sends when
  *   it gets there), and only then does its page say "Du är bokad!".
  * - **The admins hear of it once.** When the confirmation settles
  *   (delivered, or didn't arrive), or 15 minutes after booking (the
- *   `NOTIFY_ADMINS` timer), whichever comes first, the `notifyAdmins` job
+ *   `SETTLE_DEADLINE_PASSED` timer), whichever comes first, the `notifyAdmins` job
  *   emails every admin, the confirmation's status in it. Only a step out of
  *   `reserved` does that, and nothing goes back there, so it happens
  *   exactly once: still unconfirmed, a booking the admins have heard of is
  *   `announced`. A confirmation that fails after that is a to-do on
  *   `/admin`, never a second email.
  * - **Another address.** While the confirmation hasn't arrived, the
- *   participant may give another address on the page (`CHANGE_EMAIL`): a
+ *   participant may give another address on the page (`PARTICIPANT_CHANGED_EMAIL`): a
  *   new confirmation goes there, and the old one is `REPLACED`.
- * - **Paid or cancelled**, by an admin (`MARK_PAID` sends the receipt,
- *   `CANCEL` frees the places). Both are final.
+ * - **Paid or cancelled**, by an admin (`ADMIN_MARKED_PAID` sends the receipt,
+ *   `ADMIN_CANCELLED` frees the places). Both are final.
  *
  * Every state but `cancelled` holds the booking's places. The diagrams in
  * the backend README are drawn from these rules (`bookingMachine.test.ts`
@@ -67,7 +67,7 @@ type Transition = {
 
 /** Another address for a confirmation that hasn't arrived: from `reserved` and `announced`, which it keeps. */
 const changeEmail = {
-  creates: { event: "SEND_CONFIRMATION", machine: "bookingEmail" },
+  creates: { event: "CONFIRMATION_REQUESTED", machine: "bookingEmail" },
   description:
     "The participant gave another address on the booking's page: a new confirmation goes there, and the one before is replaced.",
   effect: "changeEmail",
@@ -76,7 +76,7 @@ const changeEmail = {
 
 /** An admin marked it paid: the receipt goes out. */
 const markPaid = {
-  creates: { event: "SEND_RECEIPT", machine: "bookingEmail" },
+  creates: { event: "RECEIPT_REQUESTED", machine: "bookingEmail" },
   description: "An admin marked it paid (bookings.markPaid): the receipt is issued and emailed.",
   effect: "markPaid",
   to: "paid",
@@ -132,9 +132,9 @@ export const booking = defineMachine(
     description:
       "A booking: its places held from the form on, confirmed once its confirmation arrives, then paid or cancelled. The admins hear of it once.",
     events: {
-      admin: { CANCEL: {}, MARK_PAID: { receipt: receiptValidator } },
+      admin: { ADMIN_CANCELLED: {}, ADMIN_MARKED_PAID: { receipt: receiptValidator } },
       bookingEmail: { CONFIRMATION_DELIVERED: {}, CONFIRMATION_FAILED: {} },
-      participant: { BOOK: {}, CHANGE_EMAIL: { to: v.string() } },
+      participant: { PARTICIPANT_BOOKED: {}, PARTICIPANT_CHANGED_EMAIL: { to: v.string() } },
     },
     name: "booking",
     states: {
@@ -142,8 +142,8 @@ export const booking = defineMachine(
         description:
           "Still reserved, its confirmation not arrived yet, and the admins have heard of it.",
         on: {
-          CANCEL: cancel,
-          CHANGE_EMAIL: changeEmail,
+          ADMIN_CANCELLED: cancel,
+          ADMIN_MARKED_PAID: markPaid,
           CONFIRMATION_DELIVERED: {
             description: "The confirmation arrived, after the admins heard of the booking.",
             effect: "confirmAnnounced",
@@ -155,21 +155,21 @@ export const booking = defineMachine(
               "The confirmation didn't arrive: a to-do on /admin. The admins have heard already, so no second email.",
             job: "logSettled",
           },
-          MARK_PAID: markPaid,
+          PARTICIPANT_CHANGED_EMAIL: changeEmail,
         },
       },
       cancelled: { description: "An admin cancelled it; its places are free again. Final." },
       confirmed: {
         description: 'Its confirmation arrived: "Du är bokad!". The admins have heard of it.',
-        on: { CANCEL: cancel, MARK_PAID: markPaid },
+        on: { ADMIN_CANCELLED: cancel, ADMIN_MARKED_PAID: markPaid },
       },
       paid: { description: "Marked paid, with its receipt's fixed copy. Final." },
       reserved: {
         description:
           "Its places are held and its confirmation is on its way; the admins haven't heard of it yet.",
         on: {
-          CANCEL: cancel,
-          CHANGE_EMAIL: changeEmail,
+          ADMIN_CANCELLED: cancel,
+          ADMIN_MARKED_PAID: markPaid,
           CONFIRMATION_DELIVERED: {
             description:
               "The confirmation arrived: confirmed, and the admins hear of it, delivered.",
@@ -184,8 +184,8 @@ export const booking = defineMachine(
             job: ["notifyAdmins", "logSettled"],
             to: "announced",
           },
-          MARK_PAID: markPaid,
-          NOTIFY_ADMINS: {
+          PARTICIPANT_CHANGED_EMAIL: changeEmail,
+          SETTLE_DEADLINE_PASSED: {
             description:
               "Its confirmation hasn't settled in 15 minutes: the admins hear of it anyway, with where it is.",
             effect: "announce",
@@ -194,7 +194,7 @@ export const booking = defineMachine(
           },
         },
         timers: {
-          NOTIFY_ADMINS: {
+          SETTLE_DEADLINE_PASSED: {
             after: NOTIFY_ADMINS_WITHIN_MS,
             at: "notifyBy",
             description: "15 minutes after booking.",
@@ -203,7 +203,7 @@ export const booking = defineMachine(
       },
       start: {
         on: {
-          BOOK: {
+          PARTICIPANT_BOOKED: {
             description:
               "bookings.start checked the request, the rate limits and the places left: they are held, and its confirmation is queued.",
             effect: "book",
@@ -232,7 +232,7 @@ export const booking = defineMachine(
         await create(
           bookingEmail,
           { bookingId: id, kind: "confirmation", to: event.to },
-          { type: "SEND_CONFIRMATION" },
+          { type: "CONFIRMATION_REQUESTED" },
         );
         return state;
       },
@@ -249,7 +249,7 @@ export const booking = defineMachine(
         await create(
           bookingEmail,
           { bookingId: id, kind: "receipt", to: row.participant.email },
-          { type: "SEND_RECEIPT" },
+          { type: "RECEIPT_REQUESTED" },
         );
         return { at: Date.now(), kind: "paid", receipt: event.receipt };
       },

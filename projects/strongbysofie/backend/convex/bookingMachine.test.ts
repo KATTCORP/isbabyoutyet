@@ -198,7 +198,7 @@ test("delivered first: confirmed, and the admins hear of it at once, saying so; 
   expect(notifications(env.sent)).toHaveLength(1);
   expect(await stateOf(t, anna.id)).toEqual(confirmed);
   expect(await bookingHistory(t, anna.id)).toEqual([
-    ["step", "BOOK", "start", "reserved", "participant"],
+    ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
     ["step", "CONFIRMATION_DELIVERED", "reserved", "confirmed", "bookingEmail"],
   ]);
 });
@@ -236,8 +236,8 @@ test("the timer first: announced at 15 minutes, saying the confirmation is on it
   });
   expect(notifications(env.sent)).toHaveLength(1);
   expect(await bookingHistory(t, anna.id)).toEqual([
-    ["step", "BOOK", "start", "reserved", "participant"],
-    ["step", "NOTIFY_ADMINS", "reserved", "announced", "timer"],
+    ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
+    ["step", "SETTLE_DEADLINE_PASSED", "reserved", "announced", "timer"],
     ["step", "CONFIRMATION_DELIVERED", "announced", "confirmed", "bookingEmail"],
   ]);
 });
@@ -280,7 +280,7 @@ test("settled while the timer is already overdue: the step out of reserved takes
     expect.stringContaining("Bekräftelsen är levererad till anna@example.com"),
   ]);
   expect((await bookingHistory(t, anna.id)).map((fact) => fact[1])).toEqual([
-    "BOOK",
+    "PARTICIPANT_BOOKED",
     "CONFIRMATION_DELIVERED",
   ]);
 });
@@ -324,11 +324,19 @@ function bookingStateOf(
 
 /** What the participant's and the admins' events do in each state: the state after, or refused. */
 const EXPECTED = {
-  announced: { CANCEL: "cancelled", CHANGE_EMAIL: "announced", MARK_PAID: "paid" },
+  announced: {
+    ADMIN_CANCELLED: "cancelled",
+    ADMIN_MARKED_PAID: "paid",
+    PARTICIPANT_CHANGED_EMAIL: "announced",
+  },
   cancelled: {},
-  confirmed: { CANCEL: "cancelled", MARK_PAID: "paid" },
+  confirmed: { ADMIN_CANCELLED: "cancelled", ADMIN_MARKED_PAID: "paid" },
   paid: {},
-  reserved: { CANCEL: "cancelled", CHANGE_EMAIL: "reserved", MARK_PAID: "paid" },
+  reserved: {
+    ADMIN_CANCELLED: "cancelled",
+    ADMIN_MARKED_PAID: "paid",
+    PARTICIPANT_CHANGED_EMAIL: "reserved",
+  },
 } as const satisfies Record<BookingState["kind"], Partial<Record<string, BookingState["kind"]>>>;
 
 test("every participant and admin event in every state: the state it leads to, or refused", async () => {
@@ -339,10 +347,10 @@ test("every participant and admin event in every state: the state it leads to, o
   const { receipt, row } = await demoReceipt(t);
   const { _creationTime: _time, _id, ...fields } = row;
   const events = [
-    { type: "BOOK" },
-    { to: "anna.new@example.com", type: "CHANGE_EMAIL" },
-    { receipt, type: "MARK_PAID" },
-    { type: "CANCEL" },
+    { type: "PARTICIPANT_BOOKED" },
+    { to: "anna.new@example.com", type: "PARTICIPANT_CHANGED_EMAIL" },
+    { receipt, type: "ADMIN_MARKED_PAID" },
+    { type: "ADMIN_CANCELLED" },
   ] as const;
   const seen: Array<[string, string, string]> = [];
   const expected: Array<[string, string, string]> = [];
@@ -379,7 +387,7 @@ test("only an admin marks paid or cancels; the participant's events need no sign
   const result = await visitor.run(
     async (ctx) =>
       await runAsInternal(machines, ctx, async (inner) =>
-        booking.trySend(inner, anna.id, { type: "CANCEL" }),
+        booking.trySend(inner, anna.id, { type: "ADMIN_CANCELLED" }),
       ),
   );
   expect(result).toMatchObject({ code: "NOT_ALLOWED", status: "rejected" });
@@ -421,10 +429,10 @@ test("another address: a new confirmation goes there, and the one before is repl
   expect(after["anna.fixed@example.com"]?.state.kind).toBe("accepted");
   expect(await stateOf(t, anna.id)).toMatchObject({ kind: "announced" });
   expect(await bookingHistory(t, anna.id)).toEqual([
-    ["step", "BOOK", "start", "reserved", "participant"],
-    ["step", "CHANGE_EMAIL", "reserved", "reserved", "participant"],
+    ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
+    ["step", "PARTICIPANT_CHANGED_EMAIL", "reserved", "reserved", "participant"],
     ["step", "CONFIRMATION_FAILED", "reserved", "announced", "bookingEmail"],
-    ["step", "CHANGE_EMAIL", "announced", "announced", "participant"],
+    ["step", "PARTICIPANT_CHANGED_EMAIL", "announced", "announced", "participant"],
   ]);
   const first = after["anna@example.com"];
   const fixed = after["anna.fixed@example.com"];
@@ -432,7 +440,10 @@ test("another address: a new confirmation goes there, and the one before is repl
     throw new Error("expected both confirmations");
   }
   const fixedHistory = await listHistoryOf(t, components.stateMachines, "bookingEmail", fixed._id);
-  expect(fixedHistory[0]).toMatchObject({ by: `booking:${anna.id}`, event: "SEND_CONFIRMATION" });
+  expect(fixedHistory[0]).toMatchObject({
+    by: `booking:${anna.id}`,
+    event: "CONFIRMATION_REQUESTED",
+  });
   const firstHistory = await listHistoryOf(t, components.stateMachines, "bookingEmail", first._id);
   expect(firstHistory.at(-1)).toMatchObject({ event: "REPLACED", to: "replaced" });
 
@@ -478,15 +489,15 @@ test("marking paid sends the receipt through its own email machine; cancelling f
     throw new Error("expected the receipt");
   }
   const history = await listHistoryOf(t, components.stateMachines, "bookingEmail", receipt._id);
-  expect(history[0]).toMatchObject({ by: `booking:${anna.id}`, event: "SEND_RECEIPT" });
+  expect(history[0]).toMatchObject({ by: `booking:${anna.id}`, event: "RECEIPT_REQUESTED" });
   expect((await admin.query(api.bookings.counts, {}))?.[0]).toMatchObject({
     booked: 0,
     paid: 1,
     sessions: [{ id: "tue", spotsLeft: 1 }],
   });
   expect(await bookingHistory(t, bea.id)).toEqual([
-    ["step", "BOOK", "start", "reserved", "participant"],
-    ["step", "CANCEL", "reserved", "cancelled", "admin"],
+    ["step", "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
+    ["step", "ADMIN_CANCELLED", "reserved", "cancelled", "admin"],
   ]);
 });
 

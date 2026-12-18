@@ -60,9 +60,9 @@ const trouble = {
  * those states only, never `null`.
  */
 export const bookingEmailStateValidator = v.union(
-  /** An attempt is being made. `staleAt`: the `STALLED` timer, should it never answer. */
+  /** An attempt is being made. `staleAt`: the `ATTEMPT_STALLED` timer, should it never answer. */
   v.object({ at, attempts, kind: v.literal("sending"), staleAt: v.number() }),
-  /** An attempt failed for a reason that may pass. `nextAt`: the `RETRY` timer. */
+  /** An attempt failed for a reason that may pass. `nextAt`: the `RETRY_DUE` timer. */
   v.object({
     at,
     attempts,
@@ -87,7 +87,7 @@ export const bookingEmailStateValidator = v.union(
     /** Why the last attempt failed. */
     lastProblem: v.string(),
   }),
-  /** `quietAt`: the `SILENT` timer, should no webhook ever say what became of it. */
+  /** `quietAt`: the `WEBHOOK_SILENT` timer, should no webhook ever say what became of it. */
   v.object({ ...named, kind: v.literal("accepted"), quietAt: v.number() }),
   v.object({ ...named, kind: v.literal("sent"), quietAt: v.number() }),
   /** Resend took it, but no webhook said more within `SILENT_AFTER_MS`: sent, as far as we know. */

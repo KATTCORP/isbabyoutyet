@@ -199,8 +199,8 @@ async function attemptOutcome(send: () => Promise<SentEmail>): Promise<AttemptOu
 
 /**
  * One attempt at a booking email, scheduled by the machine's `attempt` job
- * when it is queued, when its `RETRY` timer fires, and when an attempt never
- * answered (`STALLED`). Renders it as of now and sends it, then hands the
+ * when it is queued, when its `RETRY_DUE` timer fires, and when an attempt never
+ * answered (`ATTEMPT_STALLED`). Renders it as of now and sends it, then hands the
  * outcome to `emailDeliveries.recordAttempt`, never throwing for a failed
  * send. Does nothing for an email no longer `sending` (sent, given up on, or
  * its booking removed), and Resend's idempotency key keeps a repeated run

@@ -4,22 +4,22 @@
  * Resend's webhooks last reported. The rules below are the whole lifecycle,
  * retries included:
  *
- * - **Attempts.** A row is born `sending` (`QUEUE`), its first attempt scheduled. Each attempt
+ * - **Attempts.** A row is born `sending` (`EMAIL_REQUESTED`), its first attempt scheduled. Each attempt
  *   (`bookingEmail.attemptDelivery`) reports how it went as an event:
- *   `ACCEPTED`, `LOGGED`, `TRY_FAILED` (a failure that may pass) or
- *   `TRY_REFUSED` (one that won't).
+ *   `ACCEPTED`, `LOGGED`, `SEND_ATTEMPT_FAILED` (a failure that may pass) or
+ *   `SEND_ATTEMPT_REFUSED` (one that won't).
  * - **Retries are timers.** `retrying` holds when the next attempt is due
  *   (`nextAt`: exponential backoff with full jitter, `retryDelayMs`), and the library's timers' loop sends
- *   `RETRY` then, back to `sending`, whose job schedules the attempt. A
+ *   `RETRY_DUE` then, back to `sending`, whose job schedules the attempt. A
  *   `sending` row whose attempt never answers (the action died) gets
- *   `STALLED` after 15 minutes, which schedules it again. Nothing else
+ *   `ATTEMPT_STALLED` after 15 minutes, which schedules it again. Nothing else
  *   schedules or sweeps.
  * - **Webhooks.** Resend's events move an accepted email along. An event a
  *   state doesn't list is refused (`NOT_ACCEPTED`), and one that is older
  *   news is blocked by the `newer` guard (`GUARD_BLOCKED`), so a repeated,
  *   late or out-of-order event changes nothing.
  * - **To-dos.** The states that mean it never arrived carry `handledAt`,
- *   which an admin's `MARK_HANDLED` sets, once.
+ *   which an admin's `ADMIN_MARKED_HANDLED` sets, once.
  *
  * What an outcome logs (and so what reaches Sentry Logs) is the `report` job's; a
  * sent confirmation or receipt is marked on its booking by `markSent`. The
@@ -40,7 +40,7 @@ import { confirmationPhase, isSettled } from "./bookingEmailValidators";
 import type { BookingEmailState } from "./bookingEmailValidators";
 import schema from "./schema";
 
-/** How long an attempt may go unanswered before `STALLED` schedules it again. */
+/** How long an attempt may go unanswered before `ATTEMPT_STALLED` schedules it again. */
 export const STALLED_AFTER_MS = 15 * 60_000;
 
 /** What every webhook event carries: when Resend saw it, and its explanation of a problem. */
@@ -129,7 +129,7 @@ const markHandled = {
 } as const satisfies Transition;
 
 /**
- * The participant gave another address (the booking's `CHANGE_EMAIL`) for
+ * The participant gave another address (the booking's `PARTICIPANT_CHANGED_EMAIL`) for
  * a confirmation that didn't arrive: the problem is handled, as a new
  * confirmation goes to the new address.
  */
@@ -141,7 +141,7 @@ const replacedHandled = {
 /** How long Resend's webhook may stay quiet about an accepted email before it counts as just sent. */
 export const SILENT_AFTER_MS = 2 * 60_000;
 
-/** The `SILENT` timer of `accepted` and `sent`. */
+/** The `WEBHOOK_SILENT` timer of `accepted` and `sent`. */
 const silentTimer = {
   after: SILENT_AFTER_MS,
   at: "quietAt",
@@ -175,7 +175,7 @@ const answers = {
     sends: tellDelivered,
     to: "logged",
   },
-  TRY_FAILED: [
+  SEND_ATTEMPT_FAILED: [
     {
       description:
         "Resend busy or down, a rate limit, a timeout: wait a random time up to an exponential ceiling (1 min doubling to 6 h), at least Resend's Retry-After, then try again.",
@@ -192,7 +192,7 @@ const answers = {
       to: "gave_up",
     },
   ],
-  TRY_REFUSED: {
+  SEND_ATTEMPT_REFUSED: {
     description:
       "Resend won't take the address, or refused it for a reason trying again can't fix: our API key or domain (401/403, final as in the Convex Resend component), or a bug of ours.",
     effect: "reject",
@@ -258,7 +258,7 @@ type FailureLog = {
 
 /** The failed attempt `report` tells of: the email, the event, and the state it led to. */
 type FailedAttempt = {
-  /** `TRY_FAILED` (always transient) or `TRY_REFUSED` (which says why). */
+  /** `SEND_ATTEMPT_FAILED` (always transient) or `SEND_ATTEMPT_REFUSED` (which says why). */
   readonly event:
     | { readonly failure: string; readonly reason: string }
     | { readonly reason: string };
@@ -369,27 +369,27 @@ export const bookingEmail = defineMachine(
     description:
       "One email a booking sends (its confirmation, an admin's notification, its receipt): its attempts and retries until Resend takes it, then what Resend's webhooks report.",
     events: {
-      admin: { MARK_HANDLED: {} },
-      booking: { REPLACED: {}, SEND_CONFIRMATION: {}, SEND_RECEIPT: {} },
+      admin: { ADMIN_MARKED_HANDLED: {} },
+      booking: { CONFIRMATION_REQUESTED: {}, RECEIPT_REQUESTED: {}, REPLACED: {} },
       server: {
         ACCEPTED: { resendId: v.string() },
         BOUNCED: webhookEvent,
         COMPLAINED: webhookEvent,
         DELIVERED: webhookEvent,
         DELIVERY_DELAYED: webhookEvent,
+        EMAIL_REQUESTED: {},
         FAILED: webhookEvent,
         LOGGED: {},
-        QUEUE: {},
-        SENT: webhookEvent,
-        SUPPRESSED: webhookEvent,
-        TRY_FAILED: {
+        SEND_ATTEMPT_FAILED: {
           reason: v.string(),
           retryAfterMs: v.union(v.number(), v.null()),
         },
-        TRY_REFUSED: {
+        SEND_ATTEMPT_REFUSED: {
           failure: v.union(v.literal("config"), v.literal("payload"), v.literal("recipient")),
           reason: v.string(),
         },
+        SENT: webhookEvent,
+        SUPPRESSED: webhookEvent,
       },
     },
     guards: {
@@ -406,16 +406,16 @@ export const bookingEmail = defineMachine(
           DELIVERED: deliveredNow,
           DELIVERY_DELAYED: { effect: "delayed", to: "delivery_delayed" },
           SENT: { effect: "sent", guard: "newer", to: "sent" },
-          SILENT: silent,
+          WEBHOOK_SILENT: silent,
         },
-        timers: { SILENT: silentTimer },
+        timers: { WEBHOOK_SILENT: silentTimer },
       },
       bounced: {
         description: "The recipient's server refused it. Sofie should reach them another way.",
         on: {
           ...newerTrouble,
+          ADMIN_MARKED_HANDLED: markHandled,
           BOUNCED: { effect: "bounced", guard: "newer" },
-          MARK_HANDLED: markHandled,
           REPLACED: replacedHandled,
         },
       },
@@ -423,8 +423,8 @@ export const bookingEmail = defineMachine(
         description: "The recipient marked it as spam.",
         on: {
           ...newerTrouble,
+          ADMIN_MARKED_HANDLED: markHandled,
           COMPLAINED: { effect: "complained", guard: "newer" },
-          MARK_HANDLED: markHandled,
           REPLACED: replacedHandled,
         },
       },
@@ -447,14 +447,14 @@ export const bookingEmail = defineMachine(
         description: "Resend couldn't send it.",
         on: {
           ...newerTrouble,
+          ADMIN_MARKED_HANDLED: markHandled,
           FAILED: { effect: "failed", guard: "newer" },
-          MARK_HANDLED: markHandled,
           REPLACED: replacedHandled,
         },
       },
       gave_up: {
         description: `Every one of its ${EMAIL_MAX_ATTEMPTS} attempts failed: it was never sent. A to-do on /admin, and an error-level log line.`,
-        on: { MARK_HANDLED: markHandled, REPLACED: replacedHandled },
+        on: { ADMIN_MARKED_HANDLED: markHandled, REPLACED: replacedHandled },
       },
       logged: {
         description: "A local backend printed it; nothing was sent, and no webhook will name it.",
@@ -462,7 +462,7 @@ export const bookingEmail = defineMachine(
       rejected: {
         description:
           "Resend refused it for good: an address (a to-do), or a bug of ours (a to-do and an error-level log line). No webhook names it.",
-        on: { MARK_HANDLED: markHandled, REPLACED: replacedHandled },
+        on: { ADMIN_MARKED_HANDLED: markHandled, REPLACED: replacedHandled },
       },
       replaced: {
         description:
@@ -478,27 +478,27 @@ export const bookingEmail = defineMachine(
             effect: "replace",
             to: "replaced",
           },
-          RETRY: {
+          RETRY_DUE: {
             description: "Its wait is over: try again.",
             effect: "tryAgain",
             job: "attempt",
             to: "sending",
           },
         },
-        timers: { RETRY: { at: "nextAt", description: "When the next attempt is due." } },
+        timers: { RETRY_DUE: { at: "nextAt", description: "When the next attempt is due." } },
       },
       sending: {
         description: "An attempt is being made; nothing heard from it yet.",
         on: {
           ...answers,
-          STALLED: {
+          ATTEMPT_STALLED: {
             description:
               "The attempt never answered (its action died): schedule it again. Resend's idempotency key keeps it from going twice.",
             job: "attempt",
           },
         },
         timers: {
-          STALLED: {
+          ATTEMPT_STALLED: {
             after: STALLED_AFTER_MS,
             at: "staleAt",
             description: "An attempt that hasn't answered in 15 minutes never will.",
@@ -508,13 +508,13 @@ export const bookingEmail = defineMachine(
       sent: {
         description: "Resend sent it on.",
         on: {
-          SILENT: silent,
+          WEBHOOK_SILENT: silent,
           ...troubleFromAnywhere,
           DELIVERED: deliveredNow,
           DELIVERY_DELAYED: { effect: "delayed", to: "delivery_delayed" },
           SENT: { effect: "sent", guard: "newer" },
         },
-        timers: { SILENT: silentTimer },
+        timers: { WEBHOOK_SILENT: silentTimer },
       },
       silent: {
         description:
@@ -527,21 +527,22 @@ export const bookingEmail = defineMachine(
       },
       start: {
         on: {
-          QUEUE: {
+          CONFIRMATION_REQUESTED: {
+            description:
+              "Its booking's PARTICIPANT_CHANGED_EMAIL: a confirmation to the new address.",
+            effect: "begin",
+            job: "attempt",
+            to: "sending",
+          },
+          EMAIL_REQUESTED: {
             description:
               "A booking's first confirmation (bookings.start) or an admin's notification (the booking's notifyAdmins job) is due: written down, and its first attempt scheduled.",
             effect: "begin",
             job: "attempt",
             to: "sending",
           },
-          SEND_CONFIRMATION: {
-            description: "Its booking's CHANGE_EMAIL: a confirmation to the new address.",
-            effect: "begin",
-            job: "attempt",
-            to: "sending",
-          },
-          SEND_RECEIPT: {
-            description: "Its booking's MARK_PAID: the receipt.",
+          RECEIPT_REQUESTED: {
+            description: "Its booking's ADMIN_MARKED_PAID: the receipt.",
             effect: "begin",
             job: "attempt",
             to: "sending",
@@ -552,7 +553,7 @@ export const bookingEmail = defineMachine(
         description: "Resend didn't send it: the address is on its suppression list.",
         on: {
           ...newerTrouble,
-          MARK_HANDLED: markHandled,
+          ADMIN_MARKED_HANDLED: markHandled,
           REPLACED: replacedHandled,
           SUPPRESSED: { effect: "suppressed", guard: "newer" },
         },

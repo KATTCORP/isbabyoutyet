@@ -47,7 +47,7 @@ type TestConvex = Awaited<ReturnType<typeof setup>>["t"];
 /**
  * Runs what is scheduled for the next minute, one due time after the next
  * (`advanceTime`): each email's attempt answers long before its 15-minute
- * `STALLED` timer, as it does live (`vi.runAllTimers` would fire both at once).
+ * `ATTEMPT_STALLED` timer, as it does live (`vi.runAllTimers` would fire both at once).
  */
 async function runAll(t: TestConvex) {
   await advanceTime(t, 60_000);

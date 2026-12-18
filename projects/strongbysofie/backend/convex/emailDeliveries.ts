@@ -107,7 +107,7 @@ type NewDelivery = {
 
 /** Writes an email down as `sending`, its first attempt scheduled right away (the machine's `attempt` job). */
 export async function queueDelivery(ctx: MachineCtx, delivery: NewDelivery) {
-  const created = await bookingEmail.create(ctx, delivery, { type: "QUEUE" });
+  const created = await bookingEmail.create(ctx, delivery, { type: "EMAIL_REQUESTED" });
   return created.id;
 }
 
@@ -196,9 +196,9 @@ function attemptEvent(outcome: AttemptOutcome): ServerEvent {
   }
   const reason = outcome.reason.slice(0, PROBLEM_MAX_LENGTH);
   if (outcome.failure === "transient") {
-    return { reason, retryAfterMs: outcome.retryAfterMs, type: "TRY_FAILED" };
+    return { reason, retryAfterMs: outcome.retryAfterMs, type: "SEND_ATTEMPT_FAILED" };
   }
-  return { failure: outcome.failure, reason, type: "TRY_REFUSED" };
+  return { failure: outcome.failure, reason, type: "SEND_ATTEMPT_REFUSED" };
 }
 
 /**

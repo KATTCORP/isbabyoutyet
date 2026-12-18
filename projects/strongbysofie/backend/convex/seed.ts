@@ -106,7 +106,7 @@ function demoEmailState(delivery: DemoDelivery): BookingEmailState {
       attempts: trouble.attempts,
       kind: "retrying",
       lastProblem: trouble.problem ?? "",
-      // Never: a seeded email is never sent, so its `RETRY` timer never fires.
+      // Never: a seeded email is never sent, so its `RETRY_DUE` timer never fires.
       nextAt: Number.MAX_SAFE_INTEGER,
     };
   }

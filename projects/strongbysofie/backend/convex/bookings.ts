@@ -232,7 +232,7 @@ const startArgsValidator = {
  * Books a place, and queues its confirmation. A mutation, so the browser
  * never waits on Resend: it checks the request against the course
  * (`checkBooking`), the rate limits (`bookingRateLimiter`) and the places
- * left on each chosen session day, and makes the booking (`BOOK`: the
+ * left on each chosen session day, and makes the booking (`PARTICIPANT_BOOKED`: the
  * booking machine's `reserved`, the personnummer sealed) with its
  * confirmation queued (`emailDeliveries.queueEmail`), all in one
  * transaction, so two people can't take the last place. Its places are
@@ -297,12 +297,12 @@ export const start = machineMutation({
         sessionsPerWeek: accepted.sessionsPerWeek,
         updatedAt: now,
       },
-      { type: "BOOK" },
+      { type: "PARTICIPANT_BOOKED" },
     );
     await bookingRateLimiter.limit(ctx, "bookingsPerEmail", { key: accepted.participant.email });
     await bookingRateLimiter.limit(ctx, "bookingsSiteWide");
     // Its first attempt is scheduled at once. A nested mutation: a start can't create
-    // (the library's rule), and only the machines' internal builder may send QUEUE.
+    // (the library's rule), and only the machines' internal builder may send EMAIL_REQUESTED.
     await ctx.runMutation(internal.emailDeliveries.queueEmail, {
       bookingId,
       kind: "confirmation",
@@ -345,7 +345,7 @@ export const start = machineMutation({
  * and `TOO_MANY_ATTEMPTS` after three in an hour per booking
  * (`bookingRateLimiter`), and also `NOT_NEEDED` once the booking is
  * confirmed, paid or cancelled. Otherwise it changes the booking's email
- * and sends the booking `CHANGE_EMAIL`, which marks the old confirmation's
+ * and sends the booking `PARTICIPANT_CHANGED_EMAIL`, which marks the old confirmation's
  * problem handled (or stops its retries) and sends a new confirmation there (`<bookingId>:confirmation:<n>` as its
  * idempotency key), which the page follows live. Logged by reference,
  * never an address.
@@ -380,7 +380,7 @@ export const changeConfirmationEmail = machineMutation({
       updatedAt: Date.now(),
     });
     // A new confirmation to `email`, and the one before replaced (the machine's `changeEmail`).
-    await bookingMachine.send(ctx, booking._id, { to: email, type: "CHANGE_EMAIL" });
+    await bookingMachine.send(ctx, booking._id, { to: email, type: "PARTICIPANT_CHANGED_EMAIL" });
     console.log("booking.confirmation_email_changed", { reference: booking.reference });
     return { outcome: "changed" };
   },
@@ -887,7 +887,7 @@ export const dismissEmailProblem = machineMutation({
     await requireAdmin(ctx);
     if (await ctx.db.get("bookingEmails", args.id)) {
       // Already handled, or not a problem: the machine refuses, and nothing changes.
-      await bookingEmail.trySend(ctx, args.id, { type: "MARK_HANDLED" });
+      await bookingEmail.trySend(ctx, args.id, { type: "ADMIN_MARKED_HANDLED" });
     }
     return null;
   },
@@ -979,7 +979,7 @@ export const issueBookingReceipt = internalMutation({
  * Admins: the money for a booking has arrived. `paidOn` is the day it did
  * (`YYYY-MM-DD`, not after today in Stockholm) and `method` how. Issues the
  * receipt (the next number of the series of `paidOn`'s year), stores its
- * fixed copy in the booking's `paid` state (`MARK_PAID`, whose step
+ * fixed copy in the booking's `paid` state (`ADMIN_MARKED_PAID`, whose step
  * queues the receipt email), all in one transaction.
  *
  * Marking a paid booking again changes nothing and answers its receipt
@@ -1017,7 +1017,7 @@ export const markPaid = machineMutation({
       payment: { method: args.method, paidOn: args.paidOn },
     });
     // The receipt's email is queued by the machine (`markPaid` creates it).
-    await bookingMachine.send(ctx, booking._id, { receipt, type: "MARK_PAID" });
+    await bookingMachine.send(ctx, booking._id, { receipt, type: "ADMIN_MARKED_PAID" });
     await ctx.db.patch("bookings", booking._id, { updatedAt: now });
     return { alreadyPaid: false, receiptNumber: receipt.number };
   },
@@ -1043,7 +1043,7 @@ export const cancel = machineMutation({
       return throwAdminError("BOOKING_PAID");
     }
     if (booking.state.kind !== "cancelled") {
-      await bookingMachine.send(ctx, booking._id, { type: "CANCEL" });
+      await bookingMachine.send(ctx, booking._id, { type: "ADMIN_CANCELLED" });
       await ctx.db.patch("bookings", booking._id, { updatedAt: Date.now() });
     }
     return null;
