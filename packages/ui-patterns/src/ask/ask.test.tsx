@@ -15,11 +15,11 @@ import type { Question } from "./ask.js";
  * `rewrap` re-renders it inside new ones, keeping its state.
  */
 function renderAsk(wrap: (ask: ReactNode) => ReactNode = (ask) => ask) {
-  const asked: Array<Promise<boolean | undefined>> = [];
-  const questions: Array<Question<boolean>> = [];
-  let latestAsk: (() => Promise<boolean | undefined>) | null = null;
+  const asked: Array<Promise<boolean>> = [];
+  const questions: Array<Question> = [];
+  let latestAsk: (() => Promise<boolean>) | null = null;
   const element = (
-    <Ask<boolean>
+    <Ask
       renderModal={(question) => {
         questions.push(question);
         return (
@@ -105,7 +105,7 @@ test("the modal's own close path answers through it", async () => {
   });
 });
 
-test("a newer question resolves the earlier one undefined, and only the newer gets the answer", async () => {
+test("a newer question resolves the earlier one false, and only the newer gets the answer", async () => {
   await using view = renderAsk();
 
   askNow();
@@ -114,22 +114,22 @@ test("a newer question resolves the earlier one undefined, and only the newer ge
     askNow();
   });
 
-  await expect(view.asked[0]).resolves.toBeUndefined();
+  await expect(view.asked[0]).resolves.toBe(false);
   fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
   await expect(view.asked[1]).resolves.toBe(true);
 });
 
-test("unmounting with a question open resolves it undefined", async () => {
+test("unmounting with a question open resolves it false", async () => {
   await using view = renderAsk();
 
   askNow();
   await screen.findByRole("dialog");
   view.unmount();
 
-  await expect(view.asked[0]).resolves.toBeUndefined();
+  await expect(view.asked[0]).resolves.toBe(false);
 });
 
-test("two asks in one batch resolve the first undefined, and the second gets the answer", async () => {
+test("two asks in one batch resolve the first false, and the second gets the answer", async () => {
   await using view = renderAsk();
 
   act(() => {
@@ -137,12 +137,12 @@ test("two asks in one batch resolve the first undefined, and the second gets the
     askNow();
   });
 
-  await expect(view.asked[0]).resolves.toBeUndefined();
+  await expect(view.asked[0]).resolves.toBe(false);
   fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
   await expect(view.asked[1]).resolves.toBe(true);
 });
 
-test("unmounting before the question ever rendered resolves it undefined", async () => {
+test("unmounting before the question ever rendered resolves it false", async () => {
   await using view = renderAsk();
 
   act(() => {
@@ -150,7 +150,7 @@ test("unmounting before the question ever rendered resolves it undefined", async
     view.unmount();
   });
 
-  await expect(view.asked[0]).resolves.toBeUndefined();
+  await expect(view.asked[0]).resolves.toBe(false);
 });
 
 test("answering a question that already ended does nothing", async () => {
@@ -199,7 +199,7 @@ test("hiding and showing again (effects reconnecting) ends the open question and
     ));
   });
 
-  await expect(view.asked[0]).resolves.toBeUndefined();
+  await expect(view.asked[0]).resolves.toBe(false);
   await vi.waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -209,10 +209,10 @@ test("hiding and showing again (effects reconnecting) ends the open question and
   await expect(view.asked[1]).resolves.toBe(true);
 });
 
-test("ask() after unmounting resolves undefined at once", async () => {
+test("ask() after unmounting resolves false at once", async () => {
   await using view = renderAsk();
   const ask = view.latestAsk();
   view.unmount();
 
-  await expect(ask?.()).resolves.toBeUndefined();
+  await expect(ask?.()).resolves.toBe(false);
 });
