@@ -104,7 +104,7 @@ details, so receipts can be issued straight away.
 An admin can let an AI agent such as Claude add and edit courses, many at
 once (a term's rounds, or Sofie's past rounds as `closed` courses), through
 the MCP server at `https://strongbysofie.se/api/mcp`. Make a personal API
-key at `/admin/api-keys` ("API-nycklar"; it is shown once), then for
+key at `/admin/advanced/api-keys` ("Avancerat → API-nycklar"; it is shown once), then for
 Claude Code:
 
 ```sh

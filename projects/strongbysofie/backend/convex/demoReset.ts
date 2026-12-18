@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { TableNames } from "./_generated/dataModel";
+import { components } from "./_generated/api";
 import { env, internalMutation } from "./_generated/server";
 
 /**
@@ -69,6 +70,14 @@ export const resetDemoData = internalMutation({
         await ctx.db.delete(table, row._id);
       }
       deleted += rows.length;
+    }
+    // The machines' history of those rows (`stateMachines` component), which the seed writes again.
+    let more = true;
+    while (more) {
+      const pruned = await ctx.runMutation(components.stateMachines.lib.prune, {
+        before: Date.now() + 1,
+      });
+      more = pruned.more;
     }
     return { deleted };
   },

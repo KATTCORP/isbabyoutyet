@@ -359,3 +359,48 @@ body {
     animation-timing-function: step-end;
   }
 }
+
+/*
+  The admin's machine diagrams (Pele, `components/admin/machine-diagram.tsx`),
+  in the admin's colours. Where the row is now is filled with the accent;
+  the states it went through and the transitions it took are drawn in it.
+*/
+.machine-diagram .pele {
+  --pele-bg: var(--background);
+  --pele-fg: var(--foreground);
+  --pele-muted: var(--muted-foreground);
+  --pele-line: var(--muted-foreground);
+  --pele-surface: var(--card);
+  --pele-surface-alt: var(--muted);
+  --pele-border: var(--border);
+  --pele-accent: var(--primary);
+  --pele-font: inherit;
+  --pele-radius: 6px;
+}
+
+.machine-diagram svg {
+  max-width: none;
+}
+
+.machine-diagram .pele-node.current > rect {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+
+.machine-diagram .pele-node.current .pele-label {
+  fill: var(--primary-foreground);
+}
+
+.machine-diagram .pele-node.visited > rect {
+  stroke: var(--primary);
+  stroke-width: 2px;
+}
+
+.machine-diagram [data-taken] > path {
+  stroke: var(--primary);
+  stroke-width: 2.5px;
+}
+
+.machine-diagram [data-taken] > .pele-marker {
+  fill: var(--primary);
+}

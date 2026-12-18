@@ -230,8 +230,8 @@ the MCP SDK: five methods (`initialize`, `ping`, `tools/list`,
 transport or session store in a Vercel function. Protocol versions
 `2025-11-25`, `2025-06-18` and `2025-03-26`.
 
-**Auth: personal access tokens.** An admin makes one at `/admin/api-keys`
-("API-nycklar") with a name and a lifetime (30, 90 (default) or 365 days,
+**Auth: personal access tokens.** An admin makes one at `/admin/advanced/api-keys`
+("Avancerat → API-nycklar"; the old `/admin/api-keys` redirects there) with a name and a lifetime (30, 90 (default) or 365 days,
 or never), and sees it **once**. A token is `sbs_mcp_` and 256 random
 bits (base64url); the `mcpTokens` table stores only its SHA-256 hash and
 its first characters (`sbs_mcp_ab12`) to recognise it. An admin may have
@@ -294,12 +294,12 @@ admin, the tool, the course ids it touched or was refused for, the
 outcome (`ok`, `rejected`, `not_found`, `invalid_arguments`) and the
 problem codes; never the token or a course's contents. Requests that call
 no tool, and requests refused with `401`/`429`, aren't logged. Admins see
-their own tokens' last 30 calls at `/admin/api-keys` ("Senaste
+their own tokens' last 30 calls at `/admin/advanced/api-keys` ("Senaste
 API-anrop"); a daily cron ([`crons.ts`](convex/crons.ts),
 `mcp.pruneAuditLog`) deletes calls older than 90 days. Preview resets
 empty the log but keep the tokens (people made them, no seed does).
 
-**Connect.** Make a key at `/admin/api-keys`, then:
+**Connect.** Make a key at `/admin/advanced/api-keys`, then:
 
 - **Claude Code:** `claude mcp add --transport http strongbysofie
   https://strongbysofie.se/api/mcp --header "Authorization: Bearer
@@ -743,6 +743,46 @@ was due. Final.
 ```
 
 </details>
+
+### Activity
+
+Admins see what the machines did at `/admin/advanced/activity`
+("Avancerat → Aktivitet"), from the history the `stateMachines` component
+keeps ([`activity.ts`](convex/activity.ts), admins only: `null` to anyone
+else):
+
+- `activity.list({ reference, machine, problemsOnly, before })` → `{ rows,
+  nextBefore } | null`: every step of the bookings (both machines on the
+  row: the booking and its admin notice) and their emails, newest first,
+  each with its time, the booking's reference, which machine (`booking`,
+  `adminNotice`, or which email's), the event (by today's name: history
+  written before the events were named as facts is read with the new
+  names), from → to, who sent it
+  (`participant`, `admin`, `server`, `timer`, or the other machine) and
+  whether it was a problem (a link the other machine ignored, a failed
+  try, an email that didn't arrive). Nothing personal: no address, name or
+  text. `reference` narrows it to one booking's whole history, `machine`
+  to `booking`, `adminNotice` or `bookingEmail`, `problemsOnly` to what
+  went wrong.
+- **It pages by booking**, ten at a time, newest made first, through the
+  table's own creation-time index (`before` is the last page's
+  `nextBefore`, a booking's `_creationTime`, which no other booking
+  shares, so none is skipped or shown twice): the component
+  lists one row's history at a time and has no query across rows, so a
+  booking's later steps (a receipt weeks on) show on its booking's page of
+  the log, not at the top.
+- `activity.diagrams({ reference })` → each of the booking's machines (the
+  booking, its admin notice, and each email's) drawn from the rules (`drawStateDiagram`), with
+  the state it is in and its steps, oldest first. The web app draws them
+  with [Pele](https://pele.run) (its core and state diagrams only, loaded
+  only there; at their own size, scrolled sideways on a phone; only the
+  part the row has been in), the current state
+  filled and the transitions it took marked, with the steps listed in
+  words beside them. Each booking's card links to its history.
+
+The demo seed writes the history its bookings' and emails' steps would
+have left, so a preview's log has something to show; it is written when
+the seed runs, so it carries that time, and a preview reset clears it.
 
 ### The booking's page
 
@@ -1688,9 +1728,9 @@ bounced, Vera's, which is delayed, and Saga's, which Resend is still
 being asked to take ("försöker igen (3/12)"; its `RETRY_DUE` timer is set at
 the end of time, so it is never actually tried again; her booking's page
 shows the progress and "Din plats är reserverad"). The seed writes each state straight
-into its row, round the machine: nothing was sent, so they have no history
-(`DEMO_CONFIRMATION_TROUBLE`), so the admin has a bounce, a delay and a
-retry to show. **On previews** `configure:vercel`
+into its row, round the machine (nothing was sent), and the history those
+steps would have left ([Activity](#activity)), so the admin has a bounce, a
+delay and a retry to show (`DEMO_CONFIRMATION_TROUBLE`). **On previews** `configure:vercel`
 ([`configureVercel.ts`](scripts/configureVercel.ts)) runs all three, in that
 order, on every deploy, right after it has set the env (the bookings seed
 needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and

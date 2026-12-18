@@ -456,6 +456,9 @@ catalogs:
     oxlint-tsgolint:
       specifier: ^7.0.2009
       version: 7.0.2009
+    pele:
+      specifier: 1.13.0
+      version: 1.13.0
     playwright:
       specifier: ^1.66.0
       version: 1.66.0
@@ -1826,6 +1829,9 @@ importers:
       convex:
         specifier: 'catalog:'
         version: 1.51.2(react@19.3.1)
+      pele:
+        specifier: 'catalog:'
+        version: 1.13.0
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -7269,6 +7275,10 @@ packages:
 
   peberminta@0.10.0:
     resolution: {integrity: sha512-80B2AsU+I4Qdb0ZAPSfe9UwvGzwkM37IKIFEvdS3D/3Ndgv2bsuJ0bfG1+iEYO+l7Gfd4EUJmuRyq7efLgRMzQ==}
+
+  pele@1.13.0:
+    resolution: {integrity: sha512-Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw==}
+    engines: {node: '>=20'}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -12940,6 +12950,8 @@ snapshots:
   pathe@2.0.3: {}
 
   peberminta@0.10.0: {}
+
+  pele@1.13.0: {}
 
   picocolors@1.1.1: {}
 

@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { DEMO_BOOKINGS, DEMO_COURSES } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
-import { api, internal } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
@@ -18,9 +18,19 @@ test("a reset empties courses, bookings, receipts and seller, so the seeds fill 
   const t = setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoBookings, {});
+  const [before] = await t.run(async (ctx) => await ctx.db.query("bookings").take(1));
+  const historyOf = async (subject: string) =>
+    await t.query(components.stateMachines.lib.list, {
+      machine: "booking",
+      paginationOpts: { cursor: null, numItems: 10 },
+      subject,
+    });
+  expect((await historyOf(before?._id ?? "")).page.length).toBeGreaterThan(0);
 
   await t.mutation(internal.demoReset.resetDemoData, {});
 
+  // The machines' history goes with the rows.
+  expect((await historyOf(before?._id ?? "")).page).toEqual([]);
   expect(await t.query(api.courses.listPublic, {})).toEqual([]);
   for (const table of ["bookings", "receiptCounters", "settings"] as const) {
     expect(await t.run(async (ctx) => await ctx.db.query(table).collect())).toEqual([]);

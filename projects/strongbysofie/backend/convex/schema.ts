@@ -110,7 +110,7 @@ export default defineSchema({
     .index("by_courseId", ["courseId"]),
 
   // Every call an AI agent made to a tool of the admin MCP server
-  // (`mcp.ts`), shown at `/admin/api-keys` as "Senaste API-anrop". Never
+  // (`mcp.ts`), shown at `/admin/advanced/api-keys` as "Senaste API-anrop". Never
   // the token, never a course's contents: which token, which tool, which
   // courses and how it ended. Kept 90 days (`crons.ts`).
   mcpAuditLog: defineTable({

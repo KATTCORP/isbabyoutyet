@@ -119,17 +119,131 @@ function demoEmailState(delivery: DemoDelivery): BookingEmailState {
   return { at, attempts, kind: trouble?.status ?? "delivered", resendId };
 }
 
+/** One step in a demo row's history: event, from, to, and who sent it. */
+type DemoStep = readonly [event: string, from: string, to: string, by: string];
+
+/**
+ * Writes the steps a demo row would have taken into its history in the
+ * `stateMachines` component, so the admin's activity log ("Avancerat →
+ * Aktivitet") and its diagrams have a path to show. They are written now,
+ * so they carry the seed's time, not the booking's.
+ */
+async function recordDemoHistory(
+  ctx: MutationCtx,
+  row: {
+    readonly machine: string;
+    readonly steps: ReadonlyArray<DemoStep>;
+    readonly subject: string;
+  },
+) {
+  await ctx.runMutation(components.stateMachines.lib.record, {
+    facts: row.steps.map(([event, from, to, by]) => ({
+      by,
+      event,
+      from,
+      kind: "step" as const,
+      machine: row.machine,
+      reasons: [],
+      subject: row.subject,
+      to,
+    })),
+  });
+}
+
+/** The steps a demo email took to the state `demoEmailState` gives it. */
+function demoEmailSteps(delivery: DemoDelivery, state: BookingEmailState): Array<DemoStep> {
+  const born: DemoStep =
+    delivery.kind === "receipt"
+      ? ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`]
+      : ["EMAIL_REQUESTED", "start", "sending", "server"];
+  if (state.kind === "retrying") {
+    const tries = Array.from({ length: state.attempts - 1 }, (): Array<DemoStep> => [
+      ["SEND_ATTEMPT_FAILED", "sending", "retrying", "server"],
+      ["RETRY_DUE", "retrying", "sending", "timer"],
+    ]).flat();
+    return [born, ...tries, ["SEND_ATTEMPT_FAILED", "sending", "retrying", "server"]];
+  }
+  const accepted: Array<DemoStep> = [born, ["ACCEPTED", "sending", "accepted", "server"]];
+  if (state.kind === "bounced") {
+    return [...accepted, ["BOUNCED", "accepted", "bounced", "server"]];
+  }
+  if (state.kind === "delivery_delayed") {
+    return [...accepted, ["DELIVERY_DELAYED", "accepted", "delivery_delayed", "server"]];
+  }
+  return [...accepted, ["DELIVERED", "accepted", "delivered", "server"]];
+}
+
 /**
  * A demo email as Resend's webhooks would have left it, a few seconds after
  * it was sent. Written straight into its state, round the `bookingEmail`
- * machine, as a seed may: nothing was sent, so it has no history.
+ * machine, as a seed may (nothing was sent), with the history those steps
+ * would have left (`recordDemoHistory`). Answers its id.
  */
 async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
-  await ctx.db.insert("bookingEmails", {
+  const state = demoEmailState(delivery);
+  const id = await ctx.db.insert("bookingEmails", {
     bookingId: delivery.bookingId,
     kind: delivery.kind,
-    state: demoEmailState(delivery),
+    state,
     to: delivery.to,
+  });
+  await recordDemoHistory(ctx, {
+    machine: "bookingEmail",
+    steps: demoEmailSteps(delivery, state),
+    subject: id,
+  });
+  return id;
+}
+
+/** The steps a demo booking's own machine took to its state. */
+function demoBookingSteps(kind: BookingState["kind"]): Array<DemoStep> {
+  const booked: DemoStep = ["PARTICIPANT_BOOKED", "start", "reserved", "participant"];
+  if (kind === "paid") {
+    return [booked, ["ADMIN_MARKED_PAID", "reserved", "paid", "admin"]];
+  }
+  if (kind === "cancelled") {
+    return [booked, ["ADMIN_CANCELLED", "reserved", "cancelled", "admin"]];
+  }
+  return [booked];
+}
+
+/**
+ * The steps a demo booking's admin notice took to `sent`: told by its
+ * confirmation `confirmationId` once it settled (delivered or bounced), or
+ * by its 15-minute timer while it was delayed or retried.
+ */
+function demoNoticeSteps(
+  confirmationId: string,
+  trouble: DemoConfirmationTrouble | undefined,
+): Array<DemoStep> {
+  const settled = trouble === undefined || trouble.status === "bounced";
+  return [
+    ["PARTICIPANT_BOOKED", "start", "pending", "participant"],
+    settled
+      ? ["CONFIRMATION_SETTLED", "pending", "sent", `bookingEmail:${confirmationId}`]
+      : ["SETTLE_DEADLINE_PASSED", "pending", "sent", "timer"],
+  ];
+}
+
+/** A demo booking's history on both its machines (`demoBookingSteps`, `demoNoticeSteps`). */
+async function recordDemoBookingHistory(
+  ctx: MutationCtx,
+  row: {
+    readonly bookingId: string;
+    readonly confirmationId: string;
+    readonly kind: BookingState["kind"];
+    readonly trouble: DemoConfirmationTrouble | undefined;
+  },
+) {
+  await recordDemoHistory(ctx, {
+    machine: "booking",
+    steps: demoBookingSteps(row.kind),
+    subject: row.bookingId,
+  });
+  await recordDemoHistory(ctx, {
+    machine: "adminNotice",
+    steps: demoNoticeSteps(row.confirmationId, row.trouble),
+    subject: row.bookingId,
   });
 }
 
@@ -197,7 +311,13 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   } as const satisfies Omit<DemoDelivery, "bookingId">;
   if (demo.state.kind !== "paid") {
     const bookingId = await ctx.db.insert("bookings", booking);
-    await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+    const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+    await recordDemoBookingHistory(ctx, {
+      bookingId,
+      confirmationId,
+      kind: state.kind,
+      trouble: confirmation.trouble,
+    });
     return;
   }
   const issuedAt = middayOn(demo.state.paidOn);
@@ -214,13 +334,19 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     state: { at: issuedAt, kind: "paid", receipt },
     updatedAt: issuedAt,
   });
-  await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+  const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
   await insertDemoDelivery(ctx, {
     ...confirmation,
     bookingId,
     kind: "receipt",
     sentAt: issuedAt,
     trouble: undefined,
+  });
+  await recordDemoBookingHistory(ctx, {
+    bookingId,
+    confirmationId,
+    kind: "paid",
+    trouble: confirmation.trouble,
   });
 }
 

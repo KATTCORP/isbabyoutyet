@@ -6,7 +6,7 @@
  * function free of the SDK's Node transport and session handling.
  *
  * Every request must carry `Authorization: Bearer <personal access token>`
- * (made at `/admin/api-keys`). The token is checked by the backend (`mcp.ts`)
+ * (made at `/admin/advanced/api-keys`). The token is checked by the backend (`mcp.ts`)
  * on every request, in the same transaction as a tool's write; a request
  * without a valid one gets `401` and no detail. Cookies are never read, and
  * no CORS header is sent: it is not for browsers, and one sending an

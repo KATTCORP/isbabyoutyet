@@ -100,9 +100,9 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
-            to="/admin/api-keys"
+            to="/admin/advanced"
           >
-            {m.admin_nav_api_keys()}
+            {m.admin_nav_advanced()}
           </Link>
         </li>
       </ul>
@@ -113,7 +113,7 @@ function AdminNav() {
 /**
  * The frame of every admin page: wordmark, a link back to the site, the
  * signed-in email, language and sign-out, and under them the sections
- * (overview, courses, bookings, customers, emails, settings, API keys).
+ * (overview, courses, bookings, customers, emails, settings, and Avancerat: activity and API keys).
  */
 export function AdminShell(props: { children: ReactNode; email: string; signOut: SignOutControl }) {
   return (
