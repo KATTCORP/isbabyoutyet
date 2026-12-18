@@ -92,3 +92,27 @@ test("changing the address asks first, and says so when it fails", async () => {
   });
   expect(onRotate).toHaveBeenCalledOnce();
 });
+
+test("a confirmed change makes one new address, then the dialog closes", async () => {
+  const onRotate = vi.fn<() => Promise<void>>(async () => {});
+  using rotated = vi.spyOn(toast, "success").mockImplementation(() => "");
+  using _view = await renderWithRouter(<CalendarFeedCard links={LINKS} onRotate={onRotate} />);
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_calendar_rotate() }));
+  await vi.waitFor(() => {
+    expect(screen.getByText(m.admin_calendar_rotate_body())).toBeTruthy();
+  });
+  const confirm = screen.getAllByRole("button", { name: m.admin_calendar_rotate() }).at(-1);
+  if (!confirm) {
+    throw new Error("no confirm button");
+  }
+  fireEvent.click(confirm);
+
+  await vi.waitFor(() => {
+    expect(rotated).toHaveBeenCalledWith(m.admin_calendar_rotated());
+  });
+  await vi.waitFor(() => {
+    expect(screen.queryByText(m.admin_calendar_rotate_body())).toBeNull();
+  });
+  expect(onRotate).toHaveBeenCalledOnce();
+});

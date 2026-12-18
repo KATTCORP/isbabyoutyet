@@ -490,7 +490,7 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
   token answers `404`. It is cut out of what Sentry gets, like a
   booking's token, and the answers say `noindex`.
 - **Cache:** `Cache-Control: private, max-age=300` (the calendar app may
-  keep it five minutes), never on the CDN (`finishCaching` keeps a
+  keep it five minutes), never on the CDN (`finishCaching` keeps this
   route's own `private, max-age`, see [Caching](#caching)). A CDN copy
   keyed by the secret would keep the old address working after "Byt
   länk", and a tag purge for it would be machinery for a feed fetched a

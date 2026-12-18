@@ -1,4 +1,5 @@
 import { api } from "@strongbysofie/backend/convex/_generated/api";
+import { calendarFeedEarliestDate } from "@strongbysofie/backend/src/calendarFeed";
 import { parseCalendarLocale } from "@strongbysofie/backend/src/calendarLinks";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import type { FunctionReturnType } from "convex/server";
@@ -24,9 +25,6 @@ import type { Locale } from "@/paraglide/runtime";
  * @internal Exported for tests.
  */
 export type FeedCourse = NonNullable<FunctionReturnType<typeof api.calendarFeed.courses>>[number];
-
-/** How far back the feed reaches: classes older than this are dropped. */
-const MONTHS_BACK = 6;
 
 /** What calendar apps that honour it are asked: fetch again every 15 minutes. */
 const REFRESH = "PT15M";
@@ -61,13 +59,6 @@ function addDays(date: string, days: number) {
   const next = new Date(`${date}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + days);
   return next.toISOString().slice(0, 10);
-}
-
-/** The first day the feed still shows: `MONTHS_BACK` months before today in Malmö. */
-function earliestDate(now: Date) {
-  const date = new Date(`${stockholmDate(now.getTime())}T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() - MONTHS_BACK);
-  return date.toISOString().slice(0, 10);
 }
 
 const STATUS_LINES = {
@@ -138,7 +129,7 @@ function courseEvents(course: FeedCourse, opts: AdminCalendarOptions & { earlies
  * @internal Exported for tests.
  */
 export function adminCalendarIcs(opts: AdminCalendarOptions) {
-  const earliest = earliestDate(opts.now);
+  const earliest = calendarFeedEarliestDate(stockholmDate(opts.now.getTime()));
   return icsCalendar({
     events: opts.courses.flatMap((course) => courseEvents(course, { ...opts, earliest })),
     headers: [
@@ -153,7 +144,7 @@ export function adminCalendarIcs(opts: AdminCalendarOptions) {
 /**
  * Kept by the calendar app (and the browser) for five minutes, never by
  * the CDN: the token is a secret, and a changed one must stop working at
- * once (`finishCaching` keeps a route's own `private`).
+ * once (`finishCaching` keeps this route's own `private, max-age`).
  */
 const FEED_CACHE = "private, max-age=300";
 

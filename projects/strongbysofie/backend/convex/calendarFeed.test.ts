@@ -1,19 +1,27 @@
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { DEMO_COURSES } from "../src/demoData";
 import { api, internal } from "./_generated/api";
 import { insertCourse } from "./courses";
 import schema from "./schema";
+import { makeResource } from "./test.resource";
 import { modules, registerComponents, signedInUser } from "./test.setup";
 
+/** A backend on 18 December 2026 (the clock decides how far back the feed reaches). */
 function setup() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-18T09:00:00.000Z"));
   const t = convexTest(schema, modules);
   registerComponents(t);
-  return t;
+  return makeResource({ t }, () => {
+    vi.useRealTimers();
+  });
 }
 
+type Backend = ReturnType<typeof setup>["t"];
+
 /** The demo courses and bookings, and one draft that must never show. */
-async function seeded(t: ReturnType<typeof setup>) {
+async function seeded(t: Backend) {
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoBookings, {});
   const first = DEMO_COURSES[0];
@@ -33,7 +41,8 @@ async function seeded(t: ReturnType<typeof setup>) {
 }
 
 test("only admins read and rotate the token; the first rotate makes it", async () => {
-  const t = setup();
+  using backend = setup();
+  const t = backend.t;
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const visitor = await signedInUser(t, { email: "someone@example.com", isAdmin: false });
 
@@ -49,7 +58,8 @@ test("only admins read and rotate the token; the first rotate makes it", async (
 });
 
 test("the feed answers every non-draft course with counts, and nothing for a wrong or old token", async () => {
-  const t = setup();
+  using backend = setup();
+  const t = backend.t;
   await seeded(t);
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const token = await admin.mutation(api.calendarFeed.rotate, {});
@@ -98,8 +108,38 @@ test("the feed answers every non-draft course with counts, and nothing for a wro
   expect(rows).toHaveLength(1);
 });
 
+test("a course over before the feed's reach is left out", async () => {
+  using backend = setup();
+  const t = backend.t;
+  await t.mutation(internal.seed.seedPlaceholderCourses, {});
+  const first = DEMO_COURSES[0];
+  if (!first) {
+    throw new Error("no demo course");
+  }
+  await t.run(async (ctx) => {
+    await insertCourse(ctx, {
+      ...first,
+      prices: [...first.prices],
+      sessions: [...first.sessions],
+      slug: "lange-sedan",
+      startDate: "2020-01-07",
+      status: "closed",
+      title: { en: "Long ago", sv: "Länge sedan" },
+    });
+  });
+  const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
+  const token = await admin.mutation(api.calendarFeed.rotate, {});
+
+  const titles = (await t.query(api.calendarFeed.courses, { token }))?.map(
+    (course) => course.title.sv,
+  );
+  expect(titles).not.toContain("Länge sedan");
+  expect(titles).toHaveLength(DEMO_COURSES.length);
+});
+
 test("the demo admin seed makes a token once and keeps it", async () => {
-  const t = setup();
+  using backend = setup();
+  const t = backend.t;
   await t.mutation(internal.seed.seedDemoAdmin, {});
   const first = await t.run(async (ctx) => await ctx.db.query("calendarFeed").collect());
   await t.mutation(internal.seed.seedDemoAdmin, {});

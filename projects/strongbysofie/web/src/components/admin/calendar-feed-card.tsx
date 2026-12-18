@@ -12,7 +12,8 @@ import {
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { useTransition } from "react";
+import { useRef, useTransition } from "react";
+import type { ComponentProps } from "react";
 import { toast } from "sonner";
 
 import type { AdminCalendarLinks } from "@/lib/admin-calendar";
@@ -29,14 +30,23 @@ const HOW_TO = [
 /** A press that makes a new address, and whether it is on its way. */
 type Rotate = { rotate: () => void; rotating: boolean };
 
+/** What a new address is made with, and what to do once it is. */
+type RotateOptions = {
+  onRotate: () => Promise<void>;
+  /** Called after a new address is made, e.g. to close the confirmation. */
+  onRotated: () => void;
+  success: () => string;
+};
+
 /** A new address (the first, or one replacing the old), with a toast either way. */
-function useRotate(opts: { onRotate: () => Promise<void>; success: () => string }): Rotate {
+function useRotate(opts: RotateOptions): Rotate {
   const [rotating, startRotate] = useTransition();
   const rotate = () => {
     startRotate(async () => {
       await opts.onRotate().then(
         () => {
           toast.success(opts.success());
+          opts.onRotated();
         },
         () => {
           toast.error(m.admin_calendar_failed());
@@ -47,14 +57,27 @@ function useRotate(opts: { onRotate: () => Promise<void>; success: () => string 
   return { rotate, rotating };
 }
 
-/** "Byt länk": asks first, since every calendar on the old address stops getting classes. */
+/** What the dialog can be told imperatively, e.g. `close()`. */
+type DialogActions = NonNullable<
+  NonNullable<ComponentProps<typeof AlertDialog>["actionsRef"]>["current"]
+>;
+
+/**
+ * "Byt länk": asks first, since every calendar on the old address stops
+ * getting classes. The confirmation stays open (busy) until the new address
+ * is made, then closes, so a second press can't replace it again.
+ */
 function RotateButton(props: { onRotate: () => Promise<void> }) {
+  const dialog = useRef<DialogActions>(null);
   const { rotate, rotating } = useRotate({
     onRotate: props.onRotate,
+    onRotated: () => {
+      dialog.current?.close();
+    },
     success: m.admin_calendar_rotated,
   });
   return (
-    <AlertDialog>
+    <AlertDialog actionsRef={dialog}>
       <AlertDialogTrigger render={<Button size="sm" type="button" variant="outline" />}>
         {m.admin_calendar_rotate()}
       </AlertDialogTrigger>
@@ -83,6 +106,7 @@ function RotateButton(props: { onRotate: () => Promise<void> }) {
 function CreateButton(props: { onRotate: () => Promise<void> }) {
   const { rotate, rotating } = useRotate({
     onRotate: props.onRotate,
+    onRotated: () => {},
     success: m.admin_calendar_created,
   });
   return (

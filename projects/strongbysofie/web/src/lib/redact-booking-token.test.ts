@@ -55,6 +55,11 @@ test("the admin calendar's token is cut out of its address", () => {
   );
 
   expect(sent).toBe("GET https://strongbysofie.se/calendar/admin/[token].ics?lang=en");
+  expect(
+    redactSecrets(
+      "/auth/login?redirect=%2Fcalendar%2Fadmin%2Fq7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv.ics",
+    ),
+  ).toBe("/auth/login?redirect=%2Fcalendar%2Fadmin%2F[token].ics");
   expect(redactSecrets("/calendar/mammatraning-var-2027.ics")).toBe(
     "/calendar/mammatraning-var-2027.ics",
   );

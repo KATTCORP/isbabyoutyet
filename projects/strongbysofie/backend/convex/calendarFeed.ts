@@ -12,6 +12,9 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { calendarFeedEarliestDate } from "../src/calendarFeed";
+import { lastSessionDate } from "../src/courseRules";
+import { stockholmDate } from "../src/timeZone";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
 import { listLiveCourses } from "./courses";
 import { spotHoldingBookings, spotsPerSession, takenBySession } from "./courseSpots";
@@ -93,9 +96,11 @@ const feedCourseValidator = v.object({
 });
 
 /**
- * Every live course that isn't a draft (open, full or closed), earliest
- * start first, each session day with how many `booked` and `paid` bookings
- * hold a place on it: what `/calendar/admin/<token>.ics` shows. `null`
+ * Every live course that isn't a draft (open, full or closed) and whose
+ * last class is within the feed's reach (`calendarFeedEarliestDate`),
+ * earliest start first, each session day with how many bookings hold a
+ * place on it (`spotHoldingBookings`): what `/calendar/admin/<token>.ics`
+ * shows. `null`
  * for a token that isn't the feed's current one. No sign-in: the token is
  * the key.
  */
@@ -112,11 +117,14 @@ export const courses = query({
     if (!row) {
       return null;
     }
+    const earliest = calendarFeedEarliestDate(stockholmDate(Date.now()));
     const live = await listLiveCourses(ctx);
     const listed = await Promise.all(
       live.map(async (course) => {
         const status = course.status;
-        if (status === "draft") {
+        const last = lastSessionDate(course);
+        // Over before the feed's reach: its bookings aren't read.
+        if (status === "draft" || last === null || last < earliest) {
           return [];
         }
         const taken = takenBySession(await spotHoldingBookings(ctx, course._id));

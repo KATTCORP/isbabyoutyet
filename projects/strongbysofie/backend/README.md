@@ -946,8 +946,11 @@ characters), in the one row of the `calendarFeed` table (`token`,
 - `calendarFeed.courses({ token })` → `Array<{ id, title, status, startDate,
   weeks, venue, spotsPerSession, sessions: Array<{ id, weekday, startTime,
   endTime, note, booked }> }> | null` (no sign-in: the token is the key):
-  every live course that isn't a draft, earliest start first, each session
-  day with how many `booked` and `paid` bookings hold a place on it
+  every live course that isn't a draft and whose last class is within
+  the feed's six months back (`calendarFeedEarliestDate` in
+  [`src/calendarFeed.ts`](src/calendarFeed.ts); older courses' bookings
+  aren't read), earliest start first, each session day with how many
+  bookings hold a place on it, counted as the places left are
   (`spotHoldingBookings`). **Counts only**: nothing about who. `null` for
   any other token; one without a token's shape is never looked up.
 

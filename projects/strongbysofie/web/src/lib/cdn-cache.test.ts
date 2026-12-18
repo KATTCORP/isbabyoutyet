@@ -280,9 +280,15 @@ describe("finishCaching", () => {
     );
     expect(cacheHeaders(feed)).toEqual({ ...privateHeaders, cacheControl: "private, max-age=300" });
 
+    const elsewhere = finishCaching(
+      html({ headers: { "cache-control": "private, max-age=300", vary: "Cookie" } }),
+      { ...anonymousSv, request: request("/booking/abc123", { headers: sv }) },
+    );
+    expect(cacheHeaders(elsewhere)).toEqual(privateHeaders);
+
     const noStore = finishCaching(
       html({ headers: { "cache-control": "private, max-age=60, no-store", vary: "Cookie" } }),
-      { ...anonymousSv, request: request("/admin", { headers: sv }) },
+      { ...anonymousSv, request: request("/calendar/admin/abc123.ics", { headers: sv }) },
     );
     expect(cacheHeaders(noStore)).toEqual(privateHeaders);
   });
