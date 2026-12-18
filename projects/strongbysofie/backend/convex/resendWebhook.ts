@@ -16,7 +16,9 @@
  * | `503`  | `RESEND_WEBHOOK_SECRET` isn't set on this deployment |
  *
  * Resend retries anything but a `2xx`, so a refused event comes back. A
- * repeated event changes nothing. Logs carry the event type, Resend's id,
+ * repeated event changes nothing. Refusals are logged at most once a
+ * minute per problem, with how many there were (`refusals`), so a flood of
+ * forged requests doesn't flood the logs. Logs carry the event type, Resend's id,
  * the booking reference and which email: never an address or the message.
  */
 import { isEmailProblem, webhookBody } from "../src/emailDeliveries";
@@ -41,6 +43,48 @@ type WebhookLogDetails = {
   readonly type: string;
 };
 
+/** What {@link refusalLogger} is made with. */
+type RefusalLoggerOptions = {
+  /** How long after logging a problem the next refusals for it are only counted. */
+  readonly intervalMs: number;
+  /** Writes the line: the problem, and the refusals since it was last written (this one included). */
+  readonly log: (problem: string, refusals: number) => void;
+  readonly now: () => number;
+};
+
+/**
+ * Logs each kind of refusal at most once per `intervalMs`, with how many
+ * there were since the last line, so a flood of forged requests doesn't
+ * flood the logs.
+ */
+export function refusalLogger(opts: RefusalLoggerOptions) {
+  const logged = new Map<string, { at: number; since: number }>();
+  return (problem: string) => {
+    const now = opts.now();
+    const last = logged.get(problem);
+    if (last !== undefined && now >= last.at && now - last.at < opts.intervalMs) {
+      last.since++;
+      return;
+    }
+    opts.log(problem, (last?.since ?? 0) + 1);
+    logged.set(problem, { at: now, since: 0 });
+  };
+}
+
+/**
+ * This deployment's refusals, once a minute per problem. The count lives in
+ * the isolate's memory (Convex reuses one for many requests, but not
+ * always), so it thins the log out rather than guaranteeing one line a
+ * minute.
+ */
+const logRefusal = refusalLogger({
+  intervalMs: 60_000,
+  log: (problem, refusals) => {
+    console.warn("email.webhook_refused", { problem, refusals });
+  },
+  now: () => Date.now(),
+});
+
 /**
  * Hands the request to the Resend component, which checks its signature
  * and records the event. Answers why it refused one: `invalid` for a bad
@@ -57,7 +101,7 @@ async function componentRefusal(ctx: ActionCtx, received: { body: string; reques
     return null;
   } catch (error) {
     if (error instanceof Error && error.name === "WebhookVerificationError") {
-      console.warn("email.webhook_refused", { problem: error.message });
+      logRefusal(error.message);
       return "invalid";
     }
     if (error instanceof SyntaxError) {

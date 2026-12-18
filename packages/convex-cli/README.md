@@ -96,12 +96,18 @@ deployment API, and stores the stream's signing secret on Vercel. It talks
 HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
 `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`.
 
-0. Convex's Sentry exception integration: left alone when the deployment
-   has one (its DSN isn't listed), else created with `SENTRY_DSN` and the
-   tag `runtime: convex` (`SentryDsnMissingError`, before anything changes,
-   without it).
+0. Convex's Sentry exception integration: created with `SENTRY_DSN` and
+   the tag `runtime: convex` when there is none; updated (`PATCH`, which
+   restarts it) when Convex marked it `failed`, or it is `active` and lists
+   a DSN other than `SENTRY_DSN`; otherwise left alone (a `paused` or
+   `pending` one is never touched) (Convex may not list its DSN, so
+   without one listed it can't be compared). `SentryDsnMissingError`,
+   before anything changes, when it must be created or restarted without
+   `SENTRY_DSN`.
 1. `GET <deploymentUrl>/api/v1/integrations` (`Authorization: Convex <deploy key>`).
-   A deployment has at most one webhook stream.
+   The stream is the webhook whose URL is `endpoint`, else one at the same
+   path on another host (the web app moved). Any other webhook (another
+   tool's) is never touched.
 2. None: `POST` one (`format: "json"`, `topics: ["console"]`; Convex refuses `verification` as a topic and sends that event anyway,
    `url: endpoint`). One with another URL, format or topics, or that Convex
    marked failed: `PATCH` it (which restarts it). Otherwise leave it.

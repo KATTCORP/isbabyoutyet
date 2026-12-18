@@ -24,6 +24,7 @@
   "dependencies": {
     "@sentry/tanstackstart-react": "catalog:",
     "@tanstack/react-start": "catalog:",
+    "@workspace/runtime": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

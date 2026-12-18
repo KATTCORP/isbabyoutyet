@@ -2,7 +2,7 @@ import { advanceTime } from "@convex-dev/state-machines/test";
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { api, components, internal } from "./_generated/api";
-import { RESEND_WEBHOOK_PATH } from "./resendWebhook";
+import { refusalLogger, RESEND_WEBHOOK_PATH } from "./resendWebhook";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import {
@@ -256,11 +256,39 @@ test("unsigned, wrongly signed and stale requests are refused and change nothing
 
   expect([unsigned.status, otherSecret.status, stale.status]).toEqual([401, 401, 401]);
   expect(env.logs.warn.mock.calls).toEqual([
-    ["email.webhook_refused", { problem: "Missing required headers" }],
-    ["email.webhook_refused", { problem: "No matching signature found" }],
-    ["email.webhook_refused", { problem: "Message timestamp too old" }],
+    ["email.webhook_refused", { problem: "Missing required headers", refusals: 1 }],
+    ["email.webhook_refused", { problem: "No matching signature found", refusals: 1 }],
+    ["email.webhook_refused", { problem: "Message timestamp too old", refusals: 1 }],
   ]);
   expect(await confirmationStatus(env)).toMatchObject({ status: "accepted" });
+});
+
+test("refusals are logged once a minute per problem, with how many there were", () => {
+  const lines: Array<[string, number]> = [];
+  let now = 1_000_000;
+  const logRefusal = refusalLogger({
+    intervalMs: 60_000,
+    log: (problem, refusals) => lines.push([problem, refusals]),
+    now: () => now,
+  });
+
+  for (let i = 0; i < 5; i++) {
+    logRefusal("SIGNATURE_MISMATCH");
+  }
+  logRefusal("HEADERS_MISSING");
+  now += 59_999;
+  logRefusal("SIGNATURE_MISMATCH");
+  now += 1;
+  logRefusal("SIGNATURE_MISMATCH");
+  logRefusal("SIGNATURE_MISMATCH");
+
+  expect(lines).toEqual([
+    ["SIGNATURE_MISMATCH", 1],
+    // Another problem is logged at once.
+    ["HEADERS_MISSING", 1],
+    // A minute on: the five held back, and this one.
+    ["SIGNATURE_MISMATCH", 6],
+  ]);
 });
 
 test("events this deployment doesn't track are answered 200 and ignored", async () => {

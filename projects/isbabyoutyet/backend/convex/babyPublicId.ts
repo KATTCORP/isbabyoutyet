@@ -173,7 +173,8 @@ export async function transferBabyPublicId(
 
   const claimant = await findBabyByCurrentPublicId(ctx.db, fromPublicId);
   if (!claimant) {
-    throw new Error(`No baby currently uses public ID "${fromPublicId}"`);
+    // Not the ID itself: it is made from the baby's name, and Convex reports errors to Sentry as they are.
+    throw new Error("No baby currently uses that public ID");
   }
 
   const occupant = await findBabyByCurrentPublicId(ctx.db, toPublicId);

@@ -4,9 +4,10 @@ import { redactPersonalData } from "@workspace/sentry/personal-data";
  * A booking's page is `/booking/<token>`, and whoever has the token sees
  * the booking. Error reports and traces carry URLs (the page's own, the
  * navigation breadcrumbs, the request), so the token is cut out of
- * everything sent to Sentry: `/booking/[token]`.
+ * everything sent to Sentry: `/booking/[token]`, in a URL-encoded link
+ * (`?redirect=%2Fbooking%2F…`, or `%252Fbooking%252F…` encoded twice) too.
  */
-const BOOKING_TOKEN_IN_PATH = /(\/booking\/)[A-Za-z0-9_-]+/g;
+const BOOKING_TOKEN_IN_PATH = /((?:\/|%(?:25)?2F)booking(?:\/|%(?:25)?2F))[\w-]+/gi;
 
 /** @internal Exported for tests. */
 export function redactBookingTokens(text: string) {
@@ -19,8 +20,9 @@ export function redactBookingTokens(text: string) {
  */
 const CALENDAR_TOKEN_IN_PATH = /(\/calendar\/admin\/)[A-Za-z0-9_-]+/g;
 
-/** The same address URL-encoded, as in a `?redirect=` or a logged query. */
-const CALENDAR_TOKEN_IN_ENCODED_PATH = /(%2Fcalendar%2Fadmin%2F)[A-Za-z0-9_-]+/gi;
+/** The same address URL-encoded, once or twice, as in a `?redirect=` or a logged query. */
+const CALENDAR_TOKEN_IN_ENCODED_PATH =
+  /(%(?:25)?2Fcalendar%(?:25)?2Fadmin%(?:25)?2F)[A-Za-z0-9_-]+/gi;
 
 function redactCalendarTokens(text: string) {
   return text
