@@ -39,6 +39,21 @@ async function sessionIsLive(ctx: AuthDbCtx, identity: UserIdentity) {
 }
 
 /**
+ * Whether the signed-in caller's profile is an admin's, from the database
+ * alone: what the state machines' `admin` role checks (a role's check can't
+ * call a component). Every mutation that sends an admin's event checks
+ * `requireAdmin` first, live session included.
+ */
+export async function hasAdminProfile(ctx: Pick<QueryCtx, "auth" | "db">) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) {
+    return false;
+  }
+  const profile = await getProfileByTokenIdentifier(ctx, appIdentity(identity).tokenIdentifier);
+  return profile?.isAdmin === true;
+}
+
+/**
  * The signed-in caller's profile when it is an admin's and their session
  * is still live ({@link sessionIsLive}), else `null`.
  */

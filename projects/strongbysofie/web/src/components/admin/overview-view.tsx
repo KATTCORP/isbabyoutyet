@@ -125,7 +125,7 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
                 {m.admin_overview_email_problem_line({
                   email: sentEmailLabel(problem),
                   name: problem.participantName,
-                  status: emailStatusLabel(problem.status),
+                  status: emailStatusLabel(problem),
                 })}
               </span>
               <span className="block text-muted-foreground">

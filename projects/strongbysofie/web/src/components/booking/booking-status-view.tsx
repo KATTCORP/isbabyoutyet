@@ -1,9 +1,10 @@
-import type { BookingView } from "@strongbysofie/backend/src/bookings";
+import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@workspace/ui/lib/utils";
 
 import { AddToCalendar } from "@/components/add-to-calendar";
+import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
 import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/components/site-ui";
@@ -40,11 +41,24 @@ function BookingNotFound() {
   );
 }
 
-const titles = {
-  booked: m.book_done_title,
-  cancelled: m.booking_cancelled_title,
-  paid: m.booking_paid_title,
-} as const satisfies Record<BookingView["status"], () => string>;
+/** The heading: booked only once the confirmation has arrived (`confirmed`); reserved until then. */
+function title(booking: BookingView) {
+  switch (booking.status) {
+    case "paid":
+      return m.booking_paid_title();
+    case "cancelled":
+      return m.booking_cancelled_title();
+    case "confirmed":
+      return m.book_done_title();
+    case "reserved":
+      return m.booking_pending_title();
+  }
+}
+
+/** Whether it holds its places and isn't paid yet. */
+function isUnpaid(booking: BookingView) {
+  return booking.status === "reserved" || booking.status === "confirmed";
+}
 
 /** The line under the heading: thanks, thanks for paying, or what a cancelled booking means. */
 function intro(booking: BookingView) {
@@ -66,6 +80,11 @@ function statusLine(booking: BookingView, locale: Locale) {
   }
   if (booking.status === "cancelled") {
     return m.booking_status_cancelled();
+  }
+  if (booking.status === "reserved") {
+    return booking.payment === null
+      ? m.booking_status_reserved()
+      : m.booking_status_reserved_pay({ date: dayLabel(booking.payment.dueDate, locale) });
   }
   return booking.payment === null
     ? m.booking_status_booked()
@@ -129,7 +148,6 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
     <>
       <h2 className={`${HEADING} mt-10 text-[1.75rem]`}>{m.book_done_next()}</h2>
       <ul className="mt-3 grid gap-3">
-        <li>{m.book_done_email({ email: booking.participant.email })}</li>
         <li>
           {booking.payment === null
             ? m.book_done_invoice()
@@ -143,7 +161,10 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
   );
 }
 
-function Booking(props: { booking: BookingView; locale: Locale }) {
+/** Another address for a confirmation that didn't arrive (`bookings.changeConfirmationEmail`). */
+type OnChangeEmail = (email: string) => Promise<ConfirmationEmailChange>;
+
+function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: OnChangeEmail }) {
   const booking = props.booking;
   const course = booking.course;
   return (
@@ -153,9 +174,17 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
       data-booking-status={booking.status}
     >
       <h1 className={`${HEADING} text-[clamp(2.2rem,9vw,3.25rem)]`} id="booking-title">
-        {titles[booking.status]()}
+        {title(booking)}
       </h1>
       <p className="mt-4">{intro(booking)}</p>
+      {isUnpaid(booking) ? (
+        <BookingConfirmation
+          email={booking.participant.email}
+          onChangeEmail={props.onChangeEmail}
+          phase={booking.confirmation}
+          reference={booking.reference}
+        />
+      ) : null}
 
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-8")}>
         <dt>{m.booking_status_label()}</dt>
@@ -201,12 +230,10 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
         <AddToCalendar booked className="mt-2" sessions={booking.sessions} slug={course.slug} />
       )}
 
-      {booking.status === "booked" && booking.payment !== null ? (
+      {isUnpaid(booking) && booking.payment !== null ? (
         <HowToPay locale={props.locale} payment={booking.payment} />
       ) : null}
-      {booking.status === "booked" ? (
-        <WhatHappensNext booking={booking} locale={props.locale} />
-      ) : null}
+      {isUnpaid(booking) ? <WhatHappensNext booking={booking} locale={props.locale} /> : null}
       {booking.status === "cancelled" ? null : (
         <p className={cn(ASIDE, "mt-8")}>{m.booking_keep_link()}</p>
       )}
@@ -224,19 +251,29 @@ function Booking(props: { booking: BookingView; locale: Locale }) {
  * come back to: what was booked (a single class by its date), what it
  * costs, the reference, the booked days for a calendar (unless cancelled),
  * and where it stands, live: booked with the invoice
- * to come, paid with the receipt number and the day, or cancelled. `null`
+ * to come (and its confirmation email on its way, delivered, or not
+ * arrived with a way to fix the address: `BookingConfirmation`), paid with
+ * the receipt number and the day, or cancelled. `null`
  * is a link to no booking. It shows the name and the email, and never the
  * personnummer or the address, which it doesn't have.
  *
  * @internal Exported for tests.
  */
-export function BookingStatusView(props: { booking: BookingView | null; locale: Locale }) {
+export function BookingStatusView(props: {
+  booking: BookingView | null;
+  locale: Locale;
+  onChangeEmail: OnChangeEmail;
+}) {
   return (
     <BookingShell>
       {props.booking === null ? (
         <BookingNotFound />
       ) : (
-        <Booking booking={props.booking} locale={props.locale} />
+        <Booking
+          booking={props.booking}
+          locale={props.locale}
+          onChangeEmail={props.onChangeEmail}
+        />
       )}
     </BookingShell>
   );

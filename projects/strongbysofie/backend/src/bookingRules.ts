@@ -16,8 +16,7 @@ import { normalizePersonalNumber } from "./personalNumber";
 /**
  * Why a booking can't be made. The booking form shows each as a message.
  * `bookings.start` adds the three that need the database: `SESSION_FULL`,
- * `TOO_MANY_ATTEMPTS` and `BUSY`, and the two about the confirmation email:
- * `EMAIL_UNDELIVERABLE` and `CONFIRMATION_NOT_SENT`.
+ * `TOO_MANY_ATTEMPTS` and `BUSY`.
  */
 export const BOOKING_PROBLEMS = [
   "ADDRESS_CITY_INVALID",
@@ -25,11 +24,9 @@ export const BOOKING_PROBLEMS = [
   "ADDRESS_STREET_INVALID",
   "BABY_AGE_TOO_LONG",
   "BUSY",
-  "CONFIRMATION_NOT_SENT",
   "COURSE_NOT_FOUND",
   "COURSE_NOT_OPEN",
   "EMAIL_INVALID",
-  "EMAIL_UNDELIVERABLE",
   "FIRST_NAME_INVALID",
   "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",

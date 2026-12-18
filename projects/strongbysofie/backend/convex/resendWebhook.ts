@@ -1,10 +1,12 @@
 /**
  * Resend's webhook (`POST /resend/webhook` on the deployment's
  * `.convex.site`, routed in `http.ts`): delivery news about the emails this
- * deployment sent. Each request is checked against the endpoint's signing
- * secret, `RESEND_WEBHOOK_SECRET` (`src/webhookSignature.ts`), before
- * anything is read; then the event moves its email's delivery along
- * (`emailDeliveries.recordEvent`).
+ * deployment sent. The Resend component checks each request against the
+ * endpoint's signing secret, `RESEND_WEBHOOK_SECRET` (Svix's scheme), and
+ * records the event in its own tables (`handleResendEventWebhook`); then
+ * the event moves the booking email's delivery along
+ * (`emailDeliveries.recordEvent`), `email.suppressed` too, which the
+ * component doesn't know.
  *
  * | Answer | When |
  * | ------ | ---- |
@@ -18,10 +20,10 @@
  * the booking reference and which email: never an address or the message.
  */
 import { isEmailProblem, webhookBody } from "../src/emailDeliveries";
-import { webhookSignatureProblem } from "../src/webhookSignature";
 import { internal } from "./_generated/api";
 import { env } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
+import { resendComponent } from "./resendComponent";
 
 /** Where Resend posts, on the deployment's HTTP actions URL (`.convex.site`). */
 export const RESEND_WEBHOOK_PATH = "/resend/webhook";
@@ -39,33 +41,46 @@ type WebhookLogDetails = {
   readonly type: string;
 };
 
+/**
+ * Hands the request to the Resend component, which checks its signature
+ * and records the event. Answers why it refused one: `invalid` for a bad
+ * signature, `not_json` for a signed body that isn't JSON; `null` when it
+ * took it.
+ */
+async function componentRefusal(ctx: ActionCtx, received: { body: string; request: Request }) {
+  const { body, request } = received;
+  try {
+    await resendComponent().handleResendEventWebhook(
+      ctx,
+      new Request(request.url, { body, headers: request.headers, method: "POST" }),
+    );
+    return null;
+  } catch (error) {
+    if (error instanceof Error && error.name === "WebhookVerificationError") {
+      console.warn("email.webhook_refused", { problem: error.message });
+      return "invalid";
+    }
+    if (error instanceof SyntaxError) {
+      return "not_json";
+    }
+    // The component's own failure (a bug, or Convex's), never the event's text.
+    throw error;
+  }
+}
+
 /** The webhook endpoint's handler; `http.ts` wraps it in `httpAction`. */
-export async function handleResendWebhook(
-  ctx: Pick<ActionCtx, "runMutation">,
-  request: Request,
-): Promise<Response> {
-  const secret = env.RESEND_WEBHOOK_SECRET;
-  if (!secret) {
+export async function handleResendWebhook(ctx: ActionCtx, request: Request): Promise<Response> {
+  if (!env.RESEND_WEBHOOK_SECRET) {
     console.error("email.webhook_not_configured");
     return answer(503, "RESEND_WEBHOOK_SECRET is not set");
   }
   const body = await request.text();
-  const problem = await webhookSignatureProblem({
-    body,
-    headers: {
-      id: request.headers.get("svix-id"),
-      signature: request.headers.get("svix-signature"),
-      timestamp: request.headers.get("svix-timestamp"),
-    },
-    now: Date.now(),
-    secret,
-  });
-  if (problem !== null) {
-    console.warn("email.webhook_refused", { problem });
+  const refused = await componentRefusal(ctx, { body, request });
+  if (refused === "invalid") {
     return answer(401, "Invalid signature");
   }
   const parsed = webhookBody(body);
-  if (parsed.kind === "not_json") {
+  if (refused === "not_json" || parsed.kind === "not_json") {
     return answer(400, "Not JSON");
   }
   if (parsed.kind === "ignored") {

@@ -1,5 +1,7 @@
 import { load, swr } from "@raf-query/react";
+import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
+import { useMutation } from "convex/react";
 
 import { BookingStatusView } from "@/components/booking/booking-status-view";
 import { bookingByTokenQuery, useBookingByToken } from "@/lib/bookings";
@@ -35,8 +37,16 @@ export const Route = createFileRoute("/booking/$token")({
 
 function BookingStatusPage() {
   const locale = useLocale();
-  // Live in the browser: marked paid or cancelled by Sofie, it shows here by itself.
+  const { token } = Route.useParams();
+  // Live in the browser: its confirmation's progress, and Sofie marking it paid or cancelled.
   const booking = useBookingByToken(Route.useLoaderData().booking);
+  const changeEmail = useMutation(api.bookings.changeConfirmationEmail);
 
-  return <BookingStatusView booking={booking} locale={locale} />;
+  return (
+    <BookingStatusView
+      booking={booking}
+      locale={locale}
+      onChangeEmail={async (email) => await changeEmail({ email, token })}
+    />
+  );
 }

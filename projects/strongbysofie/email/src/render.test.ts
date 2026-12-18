@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { CalendarLinks } from "./emails";
+import type { CalendarLinks, NotificationConfirmation } from "./emails";
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
@@ -70,7 +70,8 @@ test("with a bankgiro and Swish, the confirmation says what to pay, where, marke
 
   for (const body of [email.text, visibleText(email.html)]) {
     expect(body).toContain(sentence);
-    expect(body).toMatch(/så betalar du/i);
+    // Prominent: pay as soon as you can; the date is the latest.
+    expect(body).toMatch(/betala så snart du kan för att säkra din plats/i);
     expect(body).not.toContain("Fakturan kommer");
   }
   expect(email.text).toContain("Bankgiro: 000-0000");
@@ -105,7 +106,7 @@ test("without payment details, the confirmation says the invoice comes by email"
 
   for (const body of [email.text, visibleText(email.html)]) {
     expect(body).toContain("Fakturan kommer från mig i ett separat mejl");
-    expect(body).not.toMatch(/så betalar du/i);
+    expect(body).not.toMatch(/betala så snart du kan/i);
     expect(body).not.toContain("bankgiro");
   }
 });
@@ -168,6 +169,24 @@ test("the admins' notification says who booked what, escaped, and links to admin
   }
   expect(email.text).toContain(`hittar du i admin: ${SAMPLE_NOTIFICATION.adminUrl}`);
   expect(links(email.html)).toContain(SAMPLE_NOTIFICATION.adminUrl);
+});
+
+test("the admins' notification says where the participant's confirmation is", async () => {
+  const lines = {
+    delivered: "Bekräftelsen är levererad till anna.andersson@example.com.",
+    pending: "Bekräftelsen till anna.andersson@example.com skickas fortfarande.",
+    sent: "Bekräftelsen är skickad till anna.andersson@example.com (ingen leveransrapport än).",
+    undelivered: "Bekräftelsen kom inte fram till anna.andersson@example.com.",
+  } as const satisfies Record<NotificationConfirmation, string>;
+  for (const [confirmation, line] of Object.entries(lines)) {
+    const email = await renderBookingNotificationEmail({
+      ...SAMPLE_NOTIFICATION,
+      // SAFETY: Object.entries of `lines`, whose keys are exactly the statuses.
+      confirmation: confirmation as NotificationConfirmation,
+    });
+    expect(email.text).toContain(line);
+    expect(visibleText(email.html)).toContain(line);
+  }
 });
 
 test("the notification of a women's class or a single class leaves out what doesn't apply", async () => {

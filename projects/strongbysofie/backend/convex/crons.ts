@@ -9,4 +9,13 @@ crons.daily("prune MCP audit log", { hourUTC: 3, minuteUTC: 15 }, internal.mcp.p
 // A flush that failed leaves its marks waiting for the next write; this picks them up.
 crons.interval("resume CDN purges", { minutes: 10 }, internal.cdnPurge.resume, {});
 
+// The Resend component keeps every email it saw until told otherwise;
+// `bookingEmails` is what admin reads, so its copies can go.
+crons.daily(
+  "prune the Resend component's emails",
+  { hourUTC: 3, minuteUTC: 45 },
+  internal.resendComponent.pruneOldEmails,
+  {},
+);
+
 export default crons;

@@ -151,7 +151,7 @@ export async function renderEmailPreview(
       });
       const adminUrl = `${envelope.siteUrl.replace(/\/$/, "")}/admin`;
       return await renderBookingNotificationEmail(
-        notificationEmailInput({ adminUrl, context }, envelope),
+        notificationEmailInput({ adminUrl, confirmation: "delivered", context }, envelope),
       );
     }
     case "receipt": {

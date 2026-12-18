@@ -268,6 +268,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
 test("emails that didn't arrive are the first to-do, each leading to its booking and marked done from there", async () => {
   const onDismiss = vi.fn<(id: EmailProblem["id"]) => Promise<void>>().mockResolvedValue(undefined);
   const problem: EmailProblem = {
+    attempts: 1,
     bookingId: bookingId("booking-anna"),
     course: { deleted: false, id: courseId("course-mamma"), title: TJEJ_COURSE.title },
     // SAFETY: a Convex id is a string with a type-level brand; it never leaves the test.
@@ -297,6 +298,18 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
           reference: "GONE22",
           status: "complained",
         },
+        {
+          ...problem,
+          attempts: 12,
+          course: { ...problem.course, deleted: true },
+          // SAFETY: a Convex id is a string with a type-level brand; it never leaves the test.
+          id: "delivery-3" as EmailProblem["id"],
+          participantName: "Cecilia Carlsson",
+          problem:
+            "Gave up after 12 attempts: Resend rejected the message (503): internal_server_error",
+          reference: "GAVEUP",
+          status: "gave_up",
+        },
       ]}
       hasSeller
       locale="sv"
@@ -307,7 +320,7 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
   );
 
   const todo = document.querySelector<HTMLElement>('[data-attention="emails"]');
-  expect(todo?.textContent).toContain(m.admin_overview_email_problems({ count: 2 }));
+  expect(todo?.textContent).toContain(m.admin_overview_email_problems({ count: 3 }));
   expect(todo?.textContent).toContain(
     m.admin_overview_email_problem_line({
       email: m.admin_sent_email_confirmation(),
@@ -330,6 +343,10 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
     }),
   );
   expect(gone?.querySelector("a")).toBeNull();
+  // Retried for a day and never sent: a to-do like a bounce, saying so.
+  expect(document.querySelector('[data-email-problem="GAVEUP"]')?.textContent).toContain(
+    "Bekräftelse till Cecilia Carlsson: kom aldrig fram, gav upp efter 12 försök",
+  );
   const [first] = screen.getAllByRole("button", { name: m.admin_overview_email_problem_dismiss() });
   if (!first) {
     throw new Error("expected a button");

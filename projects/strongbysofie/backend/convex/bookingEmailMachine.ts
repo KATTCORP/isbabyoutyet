@@ -1,0 +1,663 @@
+/**
+ * One email a booking sends, as a state machine (`@convex-dev/state-machines`):
+ * the `state` of a `bookingEmails` row, from its first attempt to what
+ * Resend's webhooks last reported. The rules below are the whole lifecycle,
+ * retries included:
+ *
+ * - **Attempts.** A row is born `sending` (`QUEUE`), its first attempt scheduled. Each attempt
+ *   (`bookingEmail.attemptDelivery`) reports how it went as an event:
+ *   `ACCEPTED`, `LOGGED`, `TRY_FAILED` (a failure that may pass) or
+ *   `TRY_REFUSED` (one that won't).
+ * - **Retries are timers.** `retrying` holds when the next attempt is due
+ *   (`nextAt`: exponential backoff with full jitter, `retryDelayMs`), and the library's timers' loop sends
+ *   `RETRY` then, back to `sending`, whose job schedules the attempt. A
+ *   `sending` row whose attempt never answers (the action died) gets
+ *   `STALLED` after 15 minutes, which schedules it again. Nothing else
+ *   schedules or sweeps.
+ * - **Webhooks.** Resend's events move an accepted email along. An event a
+ *   state doesn't list is refused (`NOT_ACCEPTED`), and one that is older
+ *   news is blocked by the `newer` guard (`GUARD_BLOCKED`), so a repeated,
+ *   late or out-of-order event changes nothing.
+ * - **To-dos.** The states that mean it never arrived carry `handledAt`,
+ *   which an admin's `MARK_HANDLED` sets, once.
+ *
+ * What an outcome logs (and so what reaches Sentry Logs) is the `report` job's; a
+ * sent confirmation or receipt is marked on its booking by `markSent`. The
+ * diagram in the backend README is drawn from these rules
+ * (`bookingEmailMachine.test.ts` checks it is up to date).
+ */
+import { defineMachine } from "@convex-dev/state-machines";
+import type { JobCtx } from "@convex-dev/state-machines";
+import { v } from "convex/values";
+import type { GenericDatabaseReader } from "convex/server";
+import type { PropertyValidators } from "convex/values";
+import { EMAIL_MAX_ATTEMPTS, hasTriesLeft, retryDelayMs } from "../src/emailDeliveries";
+import type { BookingEmailKind, EmailDeliveryStatus } from "../src/emailDeliveries";
+import { internal } from "./_generated/api";
+import type { DataModel, Doc, Id } from "./_generated/dataModel";
+import { hasAdminProfile } from "./adminAccess";
+import { confirmationPhase, isSettled } from "./bookingEmailValidators";
+import type { BookingEmailState } from "./bookingEmailValidators";
+import schema from "./schema";
+
+/** How long an attempt may go unanswered before `STALLED` schedules it again. */
+export const STALLED_AFTER_MS = 15 * 60_000;
+
+/** What every webhook event carries: when Resend saw it, and its explanation of a problem. */
+const webhookEvent = {
+  at: v.number(),
+  problem: v.union(v.string(), v.null()),
+} satisfies PropertyValidators;
+
+/** The machine's event for each status a Resend webhook event reports. */
+export const EVENT_BY_STATUS = {
+  bounced: "BOUNCED",
+  complained: "COMPLAINED",
+  delivered: "DELIVERED",
+  delivery_delayed: "DELIVERY_DELAYED",
+  failed: "FAILED",
+  sent: "SENT",
+  suppressed: "SUPPRESSED",
+} as const satisfies Partial<Record<EmailDeliveryStatus, string>>;
+
+export type WebhookStatus = keyof typeof EVENT_BY_STATUS;
+
+/** The statuses a Resend webhook event reports (`EVENT_BY_STATUS`'s keys). */
+export const webhookStatusValidator = v.union(
+  v.literal("bounced"),
+  v.literal("complained"),
+  v.literal("delivered"),
+  v.literal("delivery_delayed"),
+  v.literal("failed"),
+  v.literal("sent"),
+  v.literal("suppressed"),
+);
+
+/** One transition in the rules, as `defineMachine` reads it. */
+type Transition = {
+  readonly description?: string;
+  readonly effect?: string;
+  readonly guard?: string;
+  readonly job?: string;
+  readonly sends?: ReadonlyArray<{
+    readonly event: string;
+    readonly machine: string;
+    readonly onRefused: "ignore";
+  }>;
+  readonly to?: BookingEmailState["kind"];
+};
+
+/** A confirmation that just arrived tells its booking (`booking.CONFIRMATION_DELIVERED`). */
+const tellDelivered = [
+  { event: "CONFIRMATION_DELIVERED", machine: "booking", onRefused: "ignore" },
+] as const;
+
+/** A confirmation that just failed to arrive tells its booking (`booking.CONFIRMATION_FAILED`). */
+const tellFailed = [
+  { event: "CONFIRMATION_FAILED", machine: "booking", onRefused: "ignore" },
+] as const;
+
+/** Bad news: the email didn't arrive. From any state that is still on its way. */
+const troubleFromAnywhere = {
+  BOUNCED: { effect: "bounced", sends: tellFailed, to: "bounced" },
+  // A complaint means it arrived (and was marked as spam): the participant has it.
+  COMPLAINED: { effect: "complained", sends: tellDelivered, to: "complained" },
+  FAILED: { effect: "failed", sends: tellFailed, to: "failed" },
+  SUPPRESSED: { effect: "suppressed", sends: tellFailed, to: "suppressed" },
+} as const satisfies Record<string, Transition>;
+
+/** Arrived, from a state still on its way. */
+const deliveredNow = {
+  effect: "delivered",
+  sends: tellDelivered,
+  to: "delivered",
+} as const satisfies Transition;
+
+/** Bad news after bad news: only a newer event replaces it (a bounce then a complaint, say). */
+const newerTrouble = {
+  BOUNCED: { effect: "bounced", guard: "newer", to: "bounced" },
+  COMPLAINED: { effect: "complained", guard: "newer", to: "complained" },
+  FAILED: { effect: "failed", guard: "newer", to: "failed" },
+  SUPPRESSED: { effect: "suppressed", guard: "newer", to: "suppressed" },
+} as const satisfies Record<string, Transition>;
+
+/** Sofie dealt with it; only once. */
+const markHandled = {
+  description: "An admin reached the person another way, so the to-do goes away.",
+  effect: "markHandled",
+  guard: "notHandled",
+} as const satisfies Transition;
+
+/**
+ * The participant gave another address (the booking's `CHANGE_EMAIL`) for
+ * a confirmation that didn't arrive: the problem is handled, as a new
+ * confirmation goes to the new address.
+ */
+const replacedHandled = {
+  description: "The participant gave another address; a new confirmation goes there.",
+  effect: "replacedHandled",
+} as const satisfies Transition;
+
+/** How long Resend's webhook may stay quiet about an accepted email before it counts as just sent. */
+export const SILENT_AFTER_MS = 2 * 60_000;
+
+/** The `SILENT` timer of `accepted` and `sent`. */
+const silentTimer = {
+  after: SILENT_AFTER_MS,
+  at: "quietAt",
+  description: "No webhook has said more about it in 2 minutes.",
+} as const satisfies {
+  readonly after: number;
+  readonly at: "quietAt";
+  readonly description: string;
+};
+
+/** No webhook said more: sent, as far as anyone knows; logged at error level, as a webhook may be broken. */
+const silent = {
+  description: "Treated as sent, and logged at error level (email.webhook_silent).",
+  effect: "silent",
+  job: "reportSilent",
+  to: "silent",
+} as const satisfies Transition;
+
+/** What an attempt's answer does, from `sending`. */
+const answers = {
+  ACCEPTED: {
+    description: "Resend took it and answered its id.",
+    effect: "accept",
+    job: "markSent",
+    to: "accepted",
+  },
+  LOGGED: {
+    description: "A local backend printed it instead of sending it.",
+    effect: "log",
+    job: "markSent",
+    sends: tellDelivered,
+    to: "logged",
+  },
+  TRY_FAILED: [
+    {
+      description:
+        "Resend busy or down, a rate limit, a timeout: wait a random time up to an exponential ceiling (1 min doubling to 6 h), at least Resend's Retry-After, then try again.",
+      effect: "retryLater",
+      guard: "triesLeft",
+      job: "report",
+      to: "retrying",
+    },
+    {
+      description: `That was attempt ${EMAIL_MAX_ATTEMPTS} of ${EMAIL_MAX_ATTEMPTS}.`,
+      effect: "giveUp",
+      job: "report",
+      sends: tellFailed,
+      to: "gave_up",
+    },
+  ],
+  TRY_REFUSED: {
+    description:
+      "Resend won't take the address, or refused it for a reason trying again can't fix: our API key or domain (401/403, final as in the Convex Resend component), or a bug of ours.",
+    effect: "reject",
+    job: "report",
+    sends: tellFailed,
+    to: "rejected",
+  },
+} as const satisfies Record<string, Transition | ReadonlyArray<Transition>>;
+
+/** What a state that means the email didn't arrive after Resend took it carries, besides its kind. */
+type Trouble = {
+  readonly at: number;
+  readonly attempts: number;
+  readonly handledAt: number | null;
+  readonly problem: string | null;
+  readonly resendId: string;
+};
+
+/** A state Resend has named, so a webhook event can reach it. */
+type Named = Extract<BookingEmailState, { resendId: string }>;
+
+type WebhookArgs = {
+  readonly event: { readonly at: number; readonly problem: string | null };
+  readonly state: Named;
+};
+
+/**
+ * The trouble an event brings: its time, and its explanation, or the
+ * earlier one when it gives none. Whether an admin handled it carries on.
+ */
+function trouble({ event, state }: WebhookArgs): Trouble {
+  const earlier = "handledAt" in state ? state : null;
+  return {
+    at: event.at,
+    attempts: state.attempts,
+    handledAt: earlier?.handledAt ?? null,
+    problem: event.problem ?? earlier?.problem ?? null,
+    resendId: state.resendId,
+  };
+}
+
+/** What a webhook event that isn't trouble leaves of a named state: its time, attempts and id. */
+function news({ event, state }: WebhookArgs): Pick<Named, "at" | "attempts" | "resendId"> {
+  return { at: event.at, attempts: state.attempts, resendId: state.resendId };
+}
+
+/** "in 10 minutes", "in 2 hours": a retry's wait, for a log line's message. */
+function inWords(ms: number) {
+  const minutes = Math.round(ms / 60_000);
+  return minutes < 60 ? `in ${minutes} minutes` : `in ${Math.round(minutes / 60)} hours`;
+}
+
+/** What a failed attempt logs: never an address. */
+type FailureLog = {
+  readonly attempt: number;
+  readonly email: BookingEmailKind;
+  readonly failure: string;
+  /** The whole story in a sentence, as Sentry Logs shows it. */
+  readonly message: string;
+  readonly reason: string;
+  readonly reference: string;
+};
+
+/** The failed attempt `report` tells of: the email, the event, and the state it led to. */
+type FailedAttempt = {
+  /** `TRY_FAILED` (always transient) or `TRY_REFUSED` (which says why). */
+  readonly event:
+    | { readonly failure: string; readonly reason: string }
+    | { readonly reason: string };
+  readonly next: BookingEmailState;
+  readonly row: Doc<"bookingEmails">;
+};
+
+/**
+ * The `report` job: one structured log line per failed attempt, by
+ * reference, never an address. What is ours to fix (our API key or domain,
+ * a bug, giving up) is logged at error level, which the Convex log stream sends
+ * to Sentry Logs, where an alert on it is set up (backend README,
+ * Alerts); a passing failure is a warning, and a refused address too
+ * (someone's typo: Sofie sees it on `/admin`).
+ */
+async function report(ctx: JobCtx<DataModel>, failed: FailedAttempt) {
+  const { event, next, row } = failed;
+  const failure = "failure" in event ? event.failure : "transient";
+  const booking = await ctx.db.get("bookings", row.bookingId);
+  const reference = booking?.reference ?? "(gone)";
+  const what = `Booking ${reference}: ${row.kind}`;
+  const details: Omit<FailureLog, "message"> = {
+    attempt: next.attempts,
+    email: row.kind,
+    failure,
+    reason: event.reason,
+    reference,
+  };
+  if (next.kind === "retrying") {
+    const retryInMs = next.nextAt - next.at;
+    const retrying: FailureLog & { readonly retryInMs: number } = {
+      ...details,
+      message: `${what} not sent (attempt ${next.attempts} of ${EMAIL_MAX_ATTEMPTS}, trying again ${inWords(retryInMs)}): ${event.reason}`,
+      retryInMs,
+    };
+    console.warn("booking.email_retrying", retrying);
+    return;
+  }
+  if (failure === "recipient") {
+    const undeliverable: FailureLog = {
+      ...details,
+      message: `${what} not sent: Resend won't take the address: ${event.reason}`,
+    };
+    console.warn("booking.email_undeliverable", undeliverable);
+    return;
+  }
+  const notSent: FailureLog & { readonly status: string } = {
+    ...details,
+    message:
+      next.kind === "gave_up"
+        ? `${what} never sent, gave up after ${next.attempts} attempts: ${event.reason}`
+        : `${what} not sent, and not tried again: ${event.reason}`,
+    status: next.kind,
+  };
+  console.error("booking.email_not_sent", notSent);
+}
+
+/** The `markSent` job: the booking's own record that its confirmation or receipt went out. */
+async function markSent(ctx: JobCtx<DataModel>, row: Doc<"bookingEmails">) {
+  const booking = await ctx.db.get("bookings", row.bookingId);
+  if (!booking || row.kind === "notification") {
+    return;
+  }
+  const emails = booking.emails;
+  const now = Date.now();
+  await ctx.db.patch("bookings", booking._id, {
+    emails:
+      row.kind === "confirmation"
+        ? { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now }
+        : { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
+  });
+}
+
+/**
+ * The booking a confirmation tells it has settled (delivered, or didn't
+ * arrive): none (`[]`) for a notification or a receipt, for a confirmation
+ * a newer one replaced, or for one that had settled already (a bounce
+ * after a bounce).
+ */
+async function settledBooking(args: {
+  readonly db: GenericDatabaseReader<DataModel>;
+  readonly row: Doc<"bookingEmails">;
+  readonly state: BookingEmailState;
+}): Promise<Array<Id<"bookings">>> {
+  const { db, row, state } = args;
+  if (row.kind !== "confirmation" || isSettled(confirmationPhase(state))) {
+    return [];
+  }
+  const latest = await db
+    .query("bookingEmails")
+    .withIndex("by_bookingId_and_kind", (q) =>
+      q.eq("bookingId", row.bookingId).eq("kind", "confirmation"),
+    )
+    .order("desc")
+    .first();
+  return latest?._id === row._id ? [row.bookingId] : [];
+}
+
+/** The `attempt` job: one attempt at the email, right away (`bookingEmail.attempt`). */
+async function scheduleAttempt(ctx: JobCtx<DataModel>, id: Id<"bookingEmails">) {
+  await ctx.scheduler.runAfter(0, internal.bookingEmail.attempt, { deliveryId: id });
+}
+
+export const bookingEmail = defineMachine(
+  schema,
+  {
+    callers: { admin: "Only an admin can do that." },
+    description:
+      "One email a booking sends (its confirmation, an admin's notification, its receipt): its attempts and retries until Resend takes it, then what Resend's webhooks report.",
+    events: {
+      admin: { MARK_HANDLED: {} },
+      booking: { REPLACED: {}, SEND_CONFIRMATION: {}, SEND_RECEIPT: {} },
+      server: {
+        ACCEPTED: { resendId: v.string() },
+        BOUNCED: webhookEvent,
+        COMPLAINED: webhookEvent,
+        DELIVERED: webhookEvent,
+        DELIVERY_DELAYED: webhookEvent,
+        FAILED: webhookEvent,
+        LOGGED: {},
+        QUEUE: {},
+        SENT: webhookEvent,
+        SUPPRESSED: webhookEvent,
+        TRY_FAILED: {
+          reason: v.string(),
+          retryAfterMs: v.union(v.number(), v.null()),
+        },
+        TRY_REFUSED: {
+          failure: v.union(v.literal("config"), v.literal("payload"), v.literal("recipient")),
+          reason: v.string(),
+        },
+      },
+    },
+    guards: {
+      newer: "Resend already reported something as new or newer.",
+      notHandled: "It is already marked handled.",
+      triesLeft: "That was its last attempt.",
+    },
+    name: "bookingEmail",
+    states: {
+      accepted: {
+        description: "Resend took it and answered its id; waiting for a webhook to say more.",
+        on: {
+          ...troubleFromAnywhere,
+          DELIVERED: deliveredNow,
+          DELIVERY_DELAYED: { effect: "delayed", to: "delivery_delayed" },
+          SENT: { effect: "sent", guard: "newer", to: "sent" },
+          SILENT: silent,
+        },
+        timers: { SILENT: silentTimer },
+      },
+      bounced: {
+        description: "The recipient's server refused it. Sofie should reach them another way.",
+        on: {
+          ...newerTrouble,
+          BOUNCED: { effect: "bounced", guard: "newer" },
+          MARK_HANDLED: markHandled,
+          REPLACED: replacedHandled,
+        },
+      },
+      complained: {
+        description: "The recipient marked it as spam.",
+        on: {
+          ...newerTrouble,
+          COMPLAINED: { effect: "complained", guard: "newer" },
+          MARK_HANDLED: markHandled,
+          REPLACED: replacedHandled,
+        },
+      },
+      delivered: {
+        description: "In the recipient's mail server. Ignores a late sent or delivery_delayed.",
+        on: {
+          ...troubleFromAnywhere,
+          DELIVERED: { effect: "delivered", guard: "newer" },
+        },
+      },
+      delivery_delayed: {
+        description: "Resend is retrying. Ignores a late sent.",
+        on: {
+          ...troubleFromAnywhere,
+          DELIVERED: deliveredNow,
+          DELIVERY_DELAYED: { effect: "delayed", guard: "newer" },
+        },
+      },
+      failed: {
+        description: "Resend couldn't send it.",
+        on: {
+          ...newerTrouble,
+          FAILED: { effect: "failed", guard: "newer" },
+          MARK_HANDLED: markHandled,
+          REPLACED: replacedHandled,
+        },
+      },
+      gave_up: {
+        description: `Every one of its ${EMAIL_MAX_ATTEMPTS} attempts failed: it was never sent. A to-do on /admin, and an error-level log line.`,
+        on: { MARK_HANDLED: markHandled, REPLACED: replacedHandled },
+      },
+      logged: {
+        description: "A local backend printed it; nothing was sent, and no webhook will name it.",
+      },
+      rejected: {
+        description:
+          "Resend refused it for good: an address (a to-do), or a bug of ours (a to-do and an error-level log line). No webhook names it.",
+        on: { MARK_HANDLED: markHandled, REPLACED: replacedHandled },
+      },
+      replaced: {
+        description:
+          "The participant gave another address before it arrived; a new confirmation went there instead.",
+      },
+      retrying: {
+        description:
+          'An attempt failed for a reason that may pass; "försöker igen (3/12)" until the next.',
+        on: {
+          REPLACED: {
+            description:
+              "The participant gave another address while it was being retried: it stops, and a new confirmation goes there.",
+            effect: "replace",
+            to: "replaced",
+          },
+          RETRY: {
+            description: "Its wait is over: try again.",
+            effect: "tryAgain",
+            job: "attempt",
+            to: "sending",
+          },
+        },
+        timers: { RETRY: { at: "nextAt", description: "When the next attempt is due." } },
+      },
+      sending: {
+        description: "An attempt is being made; nothing heard from it yet.",
+        on: {
+          ...answers,
+          STALLED: {
+            description:
+              "The attempt never answered (its action died): schedule it again. Resend's idempotency key keeps it from going twice.",
+            job: "attempt",
+          },
+        },
+        timers: {
+          STALLED: {
+            after: STALLED_AFTER_MS,
+            at: "staleAt",
+            description: "An attempt that hasn't answered in 15 minutes never will.",
+          },
+        },
+      },
+      sent: {
+        description: "Resend sent it on.",
+        on: {
+          SILENT: silent,
+          ...troubleFromAnywhere,
+          DELIVERED: deliveredNow,
+          DELIVERY_DELAYED: { effect: "delayed", to: "delivery_delayed" },
+          SENT: { effect: "sent", guard: "newer" },
+        },
+        timers: { SILENT: silentTimer },
+      },
+      silent: {
+        description:
+          "Resend took it, and no webhook said more in 2 minutes (none on previews, a broken one in production): sent, as far as anyone knows. A later event still moves it along.",
+        on: {
+          ...troubleFromAnywhere,
+          DELIVERED: deliveredNow,
+          DELIVERY_DELAYED: { effect: "delayed", to: "delivery_delayed" },
+        },
+      },
+      start: {
+        on: {
+          QUEUE: {
+            description:
+              "A booking's first confirmation (bookings.start) or an admin's notification (the booking's notifyAdmins job) is due: written down, and its first attempt scheduled.",
+            effect: "begin",
+            job: "attempt",
+            to: "sending",
+          },
+          SEND_CONFIRMATION: {
+            description: "Its booking's CHANGE_EMAIL: a confirmation to the new address.",
+            effect: "begin",
+            job: "attempt",
+            to: "sending",
+          },
+          SEND_RECEIPT: {
+            description: "Its booking's MARK_PAID: the receipt.",
+            effect: "begin",
+            job: "attempt",
+            to: "sending",
+          },
+        },
+      },
+      suppressed: {
+        description: "Resend didn't send it: the address is on its suppression list.",
+        on: {
+          ...newerTrouble,
+          MARK_HANDLED: markHandled,
+          REPLACED: replacedHandled,
+          SUPPRESSED: { effect: "suppressed", guard: "newer" },
+        },
+      },
+    },
+    table: "bookingEmails",
+  },
+  {
+    callers: { admin: async (ctx) => await hasAdminProfile(ctx) },
+    effects: {
+      accept: async (_ctx, { event, state }) => ({
+        at: Date.now(),
+        attempts: state.attempts + 1,
+        kind: "accepted",
+        resendId: event.resendId,
+      }),
+      begin: async () => ({ at: Date.now(), attempts: 0, kind: "sending" }),
+      bounced: async (_ctx, args) => ({ ...trouble(args), kind: "bounced" }),
+      complained: async (_ctx, args) => ({ ...trouble(args), kind: "complained" }),
+      delayed: async (_ctx, args) => ({ ...news(args), kind: "delivery_delayed" }),
+      delivered: async (_ctx, args) => ({ ...news(args), kind: "delivered" }),
+      failed: async (_ctx, args) => ({ ...trouble(args), kind: "failed" }),
+      giveUp: async (_ctx, { event, state }) => ({
+        at: Date.now(),
+        attempts: state.attempts + 1,
+        handledAt: null,
+        kind: "gave_up",
+        lastProblem: event.reason,
+      }),
+      log: async (_ctx, { state }) => ({
+        at: Date.now(),
+        attempts: state.attempts + 1,
+        kind: "logged",
+      }),
+      markHandled: async (_ctx, { state }) => ({ ...state, handledAt: Date.now() }),
+      reject: async (_ctx, { event, state }) => ({
+        at: Date.now(),
+        attempts: state.attempts + 1,
+        handledAt: null,
+        kind: "rejected",
+        problem: event.reason,
+      }),
+      replace: async (_ctx, { state }) => ({
+        at: Date.now(),
+        attempts: state.attempts,
+        kind: "replaced",
+      }),
+      replacedHandled: async (_ctx, { state }) => ({
+        ...state,
+        handledAt: state.handledAt ?? Date.now(),
+      }),
+      retryLater: async (_ctx, { event, state }) => {
+        const now = Date.now();
+        const attempts = state.attempts + 1;
+        return {
+          at: now,
+          attempts,
+          kind: "retrying",
+          lastProblem: event.reason,
+          nextAt:
+            now +
+            retryDelayMs({
+              attempts,
+              random: Math.random(),
+              retryAfterMs: event.retryAfterMs,
+            }),
+        };
+      },
+      sent: async (_ctx, args) => ({ ...news(args), kind: "sent" }),
+      silent: async (_ctx, { state }) => ({
+        at: Date.now(),
+        attempts: state.attempts,
+        kind: "silent",
+        resendId: state.resendId,
+      }),
+      suppressed: async (_ctx, args) => ({ ...trouble(args), kind: "suppressed" }),
+      tryAgain: async (_ctx, { state }) => ({
+        at: Date.now(),
+        attempts: state.attempts,
+        kind: "sending",
+      }),
+    },
+    guards: {
+      newer: (_ctx, { event, state }) => "at" in event && event.at > state.at,
+      notHandled: (_ctx, { state }) => "handledAt" in state && state.handledAt === null,
+      triesLeft: (_ctx, { state }) => hasTriesLeft(state.attempts + 1),
+    },
+    jobs: {
+      attempt: async (ctx, { id }) => await scheduleAttempt(ctx, id),
+      markSent: async (ctx, { row }) => await markSent(ctx, row),
+      report: async (ctx, { event, next, row }) => await report(ctx, { event, next, row }),
+      reportSilent: async (ctx, { row }) => {
+        const booking = await ctx.db.get("bookings", row.bookingId);
+        // An error, so Sentry Logs shows it: in production it means the webhook may be broken.
+        console.error("email.webhook_silent", {
+          email: row.kind,
+          reference: booking?.reference ?? "(gone)",
+          silentForMs: SILENT_AFTER_MS,
+        });
+      },
+    },
+    links: {
+      // Only the booking's latest confirmation, and only as it settles, speaks for it.
+      "booking.CONFIRMATION_DELIVERED": async (args) => await settledBooking(args),
+      "booking.CONFIRMATION_FAILED": async (args) => await settledBooking(args),
+    },
+  },
+);

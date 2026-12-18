@@ -8,6 +8,8 @@ import { env, internalMutation } from "./_generated/server";
  * new one can't be added without deciding.
  */
 const EMPTIED_BY_RESET = {
+  // The demo bookings' emails, which the bookings seed makes again.
+  bookingEmails: true,
   bookings: true,
   // The calendar address Sofie may have subscribed to on a preview: kept,
   // like API keys, so it keeps working after a push.
@@ -18,7 +20,7 @@ const EMPTIED_BY_RESET = {
   courses: true,
   // The old addresses of the courses the reset deletes.
   courseSlugHistory: true,
-  // The demo bookings' emails, which the bookings seed makes again.
+  // The table before `bookingEmails`: nothing writes it any more.
   emailDeliveries: true,
   // The API calls name courses the reset deletes.
   mcpAuditLog: true,

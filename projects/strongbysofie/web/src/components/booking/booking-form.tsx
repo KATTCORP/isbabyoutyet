@@ -17,12 +17,14 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  useFormField,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
+import type { ControllerRenderProps } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import { z } from "zod";
 
@@ -342,81 +344,115 @@ function BookingTotal(props: { control: BookingFormControl; target: BookingTarge
 function SessionChoices(props: { control: BookingFormControl; target: BookingTarget }) {
   const course = props.target.course;
   const [only] = course.sessions;
-  // One day is nothing to choose between: it is what the booking is for.
-  if (course.sessions.length === 1 && only) {
-    return (
-      <div
-        className={cn(
-          DAY_CHOICE,
-          "cursor-default border-ink bg-cream shadow-[0.25rem_0.25rem_0_var(--color-ink)]",
-        )}
-        data-fixed-day=""
-      >
-        <span>
-          <span className="block font-semibold">
-            {sessionDayLabel(course, { locale: props.target.locale, session: only })}
-          </span>
-          <SessionAside
-            course={course}
-            locale={props.target.locale}
-            noteClassName="text-base"
-            session={only}
-          />
-        </span>
-      </div>
-    );
-  }
   return (
     <FormField
       control={props.control}
       name="sessionIds"
       render={(field) => (
         <FormItem>
-          <p className="text-base text-muted-foreground">{m.book_days_hint()}</p>
-          <div className="grid gap-2.5">
-            {course.sessions.map((session) => {
-              const full = isSessionFull(session);
-              return (
-                <label className={DAY_CHOICE} data-choice="" key={session.id}>
-                  <input
-                    checked={field.field.value.includes(session.id) && !full}
-                    disabled={full}
-                    name={field.field.name}
-                    onBlur={field.field.onBlur}
-                    onChange={(event) => {
-                      const picked = new Set(field.field.value);
-                      if (event.target.checked) {
-                        picked.add(session.id);
-                      } else {
-                        picked.delete(session.id);
-                      }
-                      field.field.onChange(
-                        course.sessions.filter((s) => picked.has(s.id)).map((s) => s.id),
-                      );
-                    }}
-                    ref={session === course.sessions[0] ? field.field.ref : undefined}
-                    type="checkbox"
-                    value={session.id}
-                  />
-                  <span>
-                    <span className="block font-semibold">
-                      {sessionDayLabel(course, { locale: props.target.locale, session })}
-                    </span>
-                    <SessionAside
-                      course={course}
-                      locale={props.target.locale}
-                      noteClassName="text-base"
-                      session={session}
-                    />
+          {/* One day is nothing to choose between: it is what the booking is for. */}
+          {course.sessions.length === 1 && only ? (
+            <>
+              {/* Still a message: the day can fill up while the form is open (SESSION_FULL). */}
+              <FormMessage className={MESSAGE} />
+              <div
+                className={cn(
+                  DAY_CHOICE,
+                  "cursor-default border-ink bg-cream shadow-[0.25rem_0.25rem_0_var(--color-ink)]",
+                )}
+                data-fixed-day=""
+              >
+                <span>
+                  <span className="block font-semibold">
+                    {sessionDayLabel(course, { locale: props.target.locale, session: only })}
                   </span>
-                </label>
-              );
-            })}
-          </div>
-          <FormMessage className={MESSAGE} />
+                  <SessionAside
+                    course={course}
+                    locale={props.target.locale}
+                    noteClassName="text-base"
+                    session={only}
+                  />
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-base text-muted-foreground">{m.book_days_hint()}</p>
+              {/* Above the cards, where it is read before them and seen with the first. */}
+              <FormMessage className={MESSAGE} />
+              <DayCards field={field.field} target={props.target} />
+            </>
+          )}
         </FormItem>
       )}
     />
+  );
+}
+
+/**
+ * The day cards, each a tick box. The field's ref is on the first day
+ * that isn't full, so focusing the first problem lands on one that can be
+ * ticked; the group and each box say when the choice is wrong, and point
+ * at the message.
+ */
+function DayCards(props: {
+  field: ControllerRenderProps<BookingFormValues, "sessionIds">;
+  target: BookingTarget;
+}) {
+  const { error, formItemId, formMessageId } = useFormField();
+  const { field, target } = props;
+  const course = target.course;
+  const firstOpen = course.sessions.find((session) => !isSessionFull(session));
+  const invalid = error !== undefined;
+  const describedBy = invalid ? formMessageId : undefined;
+  return (
+    <div
+      aria-describedby={describedBy}
+      aria-invalid={invalid}
+      aria-label={m.book_days_hint()}
+      className="grid gap-2.5"
+      id={formItemId}
+      role="group"
+    >
+      {course.sessions.map((session) => {
+        const full = isSessionFull(session);
+        return (
+          <label className={DAY_CHOICE} data-choice="" key={session.id}>
+            <input
+              aria-describedby={describedBy}
+              aria-invalid={invalid}
+              checked={field.value.includes(session.id) && !full}
+              disabled={full}
+              name={field.name}
+              onBlur={field.onBlur}
+              onChange={(event) => {
+                const picked = new Set(field.value);
+                if (event.target.checked) {
+                  picked.add(session.id);
+                } else {
+                  picked.delete(session.id);
+                }
+                field.onChange(course.sessions.filter((s) => picked.has(s.id)).map((s) => s.id));
+              }}
+              ref={session === firstOpen ? field.ref : undefined}
+              type="checkbox"
+              value={session.id}
+            />
+            <span>
+              <span className="block font-semibold">
+                {sessionDayLabel(course, { locale: target.locale, session })}
+              </span>
+              <SessionAside
+                course={course}
+                locale={target.locale}
+                noteClassName="text-base"
+                session={session}
+              />
+            </span>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 
@@ -536,32 +572,17 @@ function CheckboxField(props: {
 function FormProblem(props: { control: BookingFormControl }) {
   const formState = useFormState({ control: props.control });
   const message = formState.errors.root?.message;
-  if (!message) {
-    return null;
-  }
+  // Always there, so a screen reader hears it when its words come; out of sight while empty.
   return (
     <p
-      className="border-[1.5px] border-destructive px-4 py-[0.8rem] leading-[1.45] font-medium text-destructive"
+      className={cn(
+        "border-[1.5px] border-destructive px-4 py-[0.8rem] leading-[1.45] font-medium text-destructive",
+        !message && "sr-only",
+      )}
+      data-form-problem=""
       role="alert"
     >
-      {message}
-    </p>
-  );
-}
-
-/**
- * While the booking is being sent: that it waits for the confirmation email
- * to go out, which takes a few seconds (`bookings.start` answers once Resend
- * has accepted it). Read out by screen readers.
- */
-function SendingNote() {
-  const formState = useFormState();
-  if (!formState.isSubmitting) {
-    return null;
-  }
-  return (
-    <p aria-live="polite" className="text-sm leading-[1.45] font-medium" role="status">
-      {m.book_sending_note()}
+      {message ?? ""}
     </p>
   );
 }
@@ -617,7 +638,6 @@ function BookingBar(props: { control: BookingFormControl; target: BookingTarget 
       data-booking-bar=""
     >
       <FormProblem control={props.control} />
-      <SendingNote />
       <div className="flex min-w-0 items-center justify-between gap-4">
         <p className="min-w-0">
           <span

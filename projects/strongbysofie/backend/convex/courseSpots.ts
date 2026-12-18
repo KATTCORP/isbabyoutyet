@@ -1,8 +1,9 @@
 /**
  * Places on a course's session days. A course with `spotsPerSession` takes
  * that many participants on each of its session days, counted per day; a
- * booking holds a place on every day it chose while it is `booked` or
- * `paid`, and gives them back when it is cancelled.
+ * booking holds a place on every day it chose from the moment it is made
+ * (`reserved`, `announced`, `confirmed`, `paid`), and gives them back when
+ * it is cancelled.
  */
 import type { CourseSession, PublicCourseSession } from "../src/courses";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -11,21 +12,23 @@ import type { QueryCtx } from "./_generated/server";
 /** More bookings than one course will ever have; reads of a course's bookings stop here. */
 export const MAX_COURSE_BOOKINGS = 1000;
 
-/** The statuses whose bookings hold a place; a cancelled booking holds none. */
-const SPOT_HOLDING_STATUSES = ["booked", "paid"] as const;
+/** The states whose bookings hold a place (`bookingMachine.ts`); a cancelled booking holds none. */
+const SPOT_HOLDING_STATES = ["reserved", "announced", "confirmed", "paid"] as const;
 
 /** A course's limit per session day; `null` (also for rows from before the field) is no limit. */
 export function spotsPerSession(course: Pick<Doc<"courses">, "spotsPerSession">) {
   return course.spotsPerSession ?? null;
 }
 
-/** A course's bookings that hold places: `booked` and `paid`. */
+/** A course's bookings that hold places: every one but the cancelled. */
 export async function spotHoldingBookings(ctx: Pick<QueryCtx, "db">, courseId: Id<"courses">) {
   const held: Array<Doc<"bookings">> = [];
-  for (const status of SPOT_HOLDING_STATUSES) {
+  for (const kind of SPOT_HOLDING_STATES) {
     const bookings = await ctx.db
       .query("bookings")
-      .withIndex("by_courseId_and_status", (q) => q.eq("courseId", courseId).eq("status", status))
+      .withIndex("by_courseId_and_state_kind", (q) =>
+        q.eq("courseId", courseId).eq("state.kind", kind),
+      )
       .take(MAX_COURSE_BOOKINGS);
     held.push(...bookings);
   }

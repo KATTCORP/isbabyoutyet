@@ -4,7 +4,6 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { bookableCountsLabel } from "@/lib/bookings";
 import { sessionDayName } from "@/lib/course-format";
-import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -63,14 +62,9 @@ const problemErrors = {
     message: m.book_validation_too_long({ max: BABY_AGE_MAX_LENGTH }),
   }),
   BUSY: () => ({ field: "root", message: m.book_problem_busy() }),
-  CONFIRMATION_NOT_SENT: () => ({
-    field: "root",
-    message: m.book_problem_confirmation_not_sent({ email: CONTACT_EMAIL }),
-  }),
   COURSE_NOT_FOUND: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   COURSE_NOT_OPEN: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   EMAIL_INVALID: () => ({ field: "email", message: m.book_validation_email() }),
-  EMAIL_UNDELIVERABLE: () => ({ field: "email", message: m.book_problem_email_undeliverable() }),
   FIRST_NAME_INVALID: () => ({ field: "firstName", message: m.book_validation_first_name() }),
   HEALTH_TOO_LONG: () => ({
     field: "health",

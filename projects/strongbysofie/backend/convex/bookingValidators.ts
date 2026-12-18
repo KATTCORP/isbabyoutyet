@@ -190,53 +190,25 @@ export const receiptValidator = v.object({
 });
 
 /**
- * How long after booking the admins hear of it at the latest (the booking
- * machine's `NOTIFY_ADMINS` timer, `notifyBy`).
- */
-export const NOTIFY_ADMINS_WITHIN_MS = 15 * 60_000;
-
-/**
- * Where a booking is in its lifecycle: the union the booking machine will
- * own, one member per state, each holding only its own data.
+ * Where a booking is in its lifecycle: the `booking` machine's state
+ * (`bookingMachine.ts`), one member per state, each holding only its own
+ * data. Only the machine writes it.
  *
- * - `reserved`: its places are held (since `since`), not paid yet. Whether
- *   its confirmation arrived is the confirmation's, not the booking's.
+ * - `reserved`: the place is held, and the admins haven't heard of it yet:
+ *   they do by `notifyBy` at the latest.
+ * - `announced`: still reserved, and the admins have heard of it
+ *   (`adminNotifiedAt`): its confirmation hasn't arrived yet.
+ * - `confirmed`: the confirmation arrived; the admins have heard of it.
  * - `paid`: marked paid, with the receipt's fixed copy.
  * - `cancelled`: its places are free again.
  */
 export const bookingStateValidator = v.union(
-  v.object({ kind: v.literal("reserved"), since: v.number() }),
-  v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
-  v.object({ at: v.number(), kind: v.literal("cancelled") }),
-);
-
-/**
- * The lifecycle's first shape: `reserved` with the admins' deadline in it,
- * `announced` and `confirmed`, which the admin notice
- * (`adminNoticeStateValidator`) and the confirmation now say instead.
- *
- * @todo Remove once production has no rows with it: `bookings.backfillState`
- * (`configure:vercel`) rewrites them into `bookingStateValidator`'s.
- */
-const legacyBookingStateValidator = v.union(
   v.object({ kind: v.literal("reserved"), notifyBy: v.number(), since: v.number() }),
   v.object({ adminNotifiedAt: v.number(), kind: v.literal("announced"), since: v.number() }),
   v.object({ adminNotifiedAt: v.number(), at: v.number(), kind: v.literal("confirmed") }),
+  v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
+  v.object({ at: v.number(), kind: v.literal("cancelled") }),
 );
-
-/**
- * Whether the admins have heard of a booking: the union an admin-notice
- * machine will own beside the booking's.
- *
- * - `pending`: not yet; they do by `notifyBy` at the latest.
- * - `sent`: their notification went (`at`).
- */
-export const adminNoticeStateValidator = v.union(
-  v.object({ kind: v.literal("pending"), notifyBy: v.number() }),
-  v.object({ at: v.number(), kind: v.literal("sent") }),
-);
-
-export type AdminNoticeState = Infer<typeof adminNoticeStateValidator>;
 
 export type BookingState = Infer<typeof bookingStateValidator>;
 
@@ -261,27 +233,24 @@ export const bookingFieldsValidator = v.object({
   }),
   locale: supportedLocaleValidator,
   participant: storedParticipantValidator,
-  /** Issued when the booking is marked paid; `null` until then. */
-  receipt: v.union(receiptValidator, v.null()),
+  /**
+   * The receipt before it was the `paid` state's: nothing reads or writes it.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  receipt: v.optional(v.union(receiptValidator, v.null())),
   /** Short and unique, e.g. `Q2MXHP`. */
   reference: v.string(),
   /** Session ids of the course, in the order chosen. */
   sessionIds: v.array(v.string()),
   sessionsPerWeek: v.number(),
+  /** Where it is in its lifecycle (`bookingStateValidator`). */
+  state: bookingStateValidator,
   /**
-   * Whether the admins have heard of it (`adminNoticeStateValidator`).
+   * The status before `state`: nothing reads or writes it.
    *
-   * @todo Require once every row has it (`bookings.backfillState`, README,
-   * Schema changes).
+   * @todo Remove after production has no rows with it (README, Schema changes).
    */
-  adminNoticeState: v.optional(adminNoticeStateValidator),
-  /**
-   * The lifecycle (`bookingStateValidator`), or its first shape.
-   *
-   * @todo Require, and only the current shape, once every row has it
-   * (`bookings.backfillState`, README, Schema changes).
-   */
-  state: v.optional(v.union(bookingStateValidator, legacyBookingStateValidator)),
-  status: bookingStatusValidator,
+  status: v.optional(bookingStatusValidator),
   updatedAt: v.number(),
 });

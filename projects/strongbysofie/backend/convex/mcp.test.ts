@@ -434,7 +434,7 @@ test("a recorded past round is never shown to the public as bookable and takes n
   expect(publicCourses.map((publicCourse) => [publicCourse.slug, publicCourse.status])).toEqual([
     ["mammatraning-host-2025", "closed"],
   ]);
-  const booking = await t.action(api.bookings.start, {
+  const booking = await t.mutation(api.bookings.start, {
     acceptedResponsibility: true,
     acceptedTerms: true,
     courseId: record.id,
@@ -556,7 +556,7 @@ async function bookedCourse(t: TestConvex, token: string) {
     token,
   });
   await bookedOf(
-    t.action(api.bookings.start, {
+    t.mutation(api.bookings.start, {
       acceptedResponsibility: true,
       acceptedTerms: true,
       courseId: made.id,

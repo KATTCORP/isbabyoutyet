@@ -219,10 +219,9 @@ over says so, with how to reach Sofie, instead of the form. The page is
   rides on the keyboard. A focused field, also the first problem after a
   press, stops under its label and clear of the bar (`scroll-margin`, in
   `styles/app.css`). While sending, the button says so and can't be
-  pressed again, and a line on the bar says the confirmation email is
-  being sent: `bookings.start` is an action (`useAction`) that answers
-  only once Resend has accepted the confirmation, which takes a few
-  seconds.
+  pressed again: `book` ([`lib/bookings.ts`](src/lib/bookings.ts)) calls
+  the `bookings.start` mutation and goes straight to the booking's page,
+  where the confirmation's progress shows.
 - **Whole-card choices.** The day cards and the two consent boxes are
   whole `<label>`s: every part of the card ticks the box, and on a pointer
   device a hovered card gets a small ink edge (`[data-choice]` in
@@ -239,11 +238,9 @@ over says so, with how to reach Sofie, instead of the form. The page is
   whoever found it, is placed by
   [`src/lib/booking-errors.ts`](src/lib/booking-errors.ts): on its field,
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
-  `BUSY`, and `CONFIRMATION_NOT_SENT`: the confirmation couldn't be sent,
-  so the booking was undone; try again, or email Sofie at the address in
-  `site.ts`). `EMAIL_UNDELIVERABLE` (Resend wouldn't send to that
-  address, so the booking was undone) shows on the email field: check the
-  spelling. `SESSION_FULL` unticks the day and names it; the live course
+  `BUSY`). Trouble with the confirmation never stops the booking: the
+  backend retries it in the background, and the booking's page shows it
+  ([backend Emails](../backend/README.md#emails)). `SESSION_FULL` unticks the day and names it; the live course
   then shows it as full. `bookings.start` answers a rejection rather than
   throwing it, so the route's `onBook` hands it back to the form
   (`OnBook` in [`src/lib/bookings.ts`](src/lib/bookings.ts)); only a call
@@ -258,8 +255,20 @@ over says so, with how to reach Sofie, instead of the form. The page is
   what was booked and where it stands, live from `bookings.byToken`:
   booked (with how to pay, by when, when Sofie has a bankgiro or Swish
   number saved; otherwise that the invoice comes by email), paid (receipt
-  number and day) or cancelled. The emails link to
-  it. The address is the key to the booking, so the page is `noindex`,
+  number and day) or cancelled. While booked it follows the confirmation
+  ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
+  on its way, "Din plats är reserverad 💕" with a progress block (the
+  step, held at least 600 ms by
+  [`use-held-value.ts`](src/lib/use-held-value.ts) and read out by screen
+  readers; a bar that fills; after about 8 seconds light lines in turn,
+  pure CSS `.wait-line` in `styles/app.css`, no fading with reduced
+  motion); sent with no webhook since (2 minutes), "Bekräftelsen är skickad
+  till …"; until delivered, a box to save the page's link with a copy
+  button; delivered, "Du är bokad! Bekräftelse skickad till …"; didn't
+  arrive, "Vi kunde inte skicka till …" with a form to fix the address
+  (`bookings.changeConfirmationEmail`) or Sofie's email. Only "Du är
+  bokad" once Resend reports it delivered.
+  The emails link to it. The address is the key to the booking, so the page is `noindex`,
   `Cache-Control: private, no-store`, sends no referrer, and its token is
   cut out of everything sent to Sentry
   ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in

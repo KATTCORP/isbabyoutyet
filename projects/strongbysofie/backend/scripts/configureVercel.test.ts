@@ -53,8 +53,11 @@ function fakeConvex(
     if (command === "env set") {
       return Effect.succeed("");
     }
-    if (command === "run bookings:backfillState") {
-      return Effect.succeed(JSON.stringify({ written: 3 }));
+    if (command === "run emailDeliveries:deleteLegacyDeliveries") {
+      return Effect.succeed(JSON.stringify({ deleted: 3 }));
+    }
+    if (command === "run bookings:dropLegacyFields") {
+      return Effect.succeed(JSON.stringify({ changed: 2 }));
     }
     if (command === "run demoReset:resetDemoData") {
       return Effect.succeed(JSON.stringify({ deleted: 4 }));
@@ -89,28 +92,34 @@ function configureWith(services: {
 }
 
 describe("configureVercel", () => {
-  it.effect("production: sets the runtime env through stdin only, backfills, and never seeds", () =>
-    Effect.gen(function* () {
-      const convex = fakeConvex();
+  it.effect(
+    "production: sets the runtime env through stdin only, drops old email rows and booking fields, and never seeds",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex();
 
-      yield* configureWith({ convex, env: productionEnv });
+        yield* configureWith({ convex, env: productionEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([
-        ["env", "set", "--force"],
-        ["run", "bookings:backfillState", "{}"],
-      ]);
-      expect(yield* TestConsole.logLines).toContain("Wrote the lifecycle state on 3 bookings");
-      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
-        ...SECRETS,
-        EMAIL_FROM: "hello@example.com",
-        SITE_URL: "https://strongbysofie.se",
-        VERCEL_ENV: "production",
-      });
-      const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
-      for (const value of Object.values(SECRETS)) {
-        expect(argv).not.toContain(value);
-      }
-    }),
+        expect(convex.calls.map((call) => call.args)).toStrictEqual([
+          ["env", "set", "--force"],
+          ["run", "emailDeliveries:deleteLegacyDeliveries", "{}"],
+          ["run", "bookings:dropLegacyFields", "{}"],
+        ]);
+        expect(yield* TestConsole.logLines).toContain("Deleted 3 old emailDeliveries rows");
+        expect(yield* TestConsole.logLines).toContain(
+          "Took the old status and receipt off 2 bookings",
+        );
+        expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
+          ...SECRETS,
+          EMAIL_FROM: "hello@example.com",
+          SITE_URL: "https://strongbysofie.se",
+          VERCEL_ENV: "production",
+        });
+        const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
+        for (const value of Object.values(SECRETS)) {
+          expect(argv).not.toContain(value);
+        }
+      }),
   );
 
   it.effect(
@@ -123,7 +132,8 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
-          ["run", "bookings:backfillState", "{}", "--preview-name", "feat/demo"],
+          ["run", "emailDeliveries:deleteLegacyDeliveries", "{}", "--preview-name", "feat/demo"],
+          ["run", "bookings:dropLegacyFields", "{}", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],

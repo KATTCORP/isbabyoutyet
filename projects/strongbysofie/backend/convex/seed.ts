@@ -22,6 +22,8 @@ import type { MutationCtx } from "./_generated/server";
 import { env, internalMutation } from "./_generated/server";
 import { setAdminForUser } from "./admins";
 import { createAuth } from "./auth";
+import type { BookingEmailState } from "./bookingEmailValidators";
+import type { BookingState } from "./bookingValidators";
 import { ensureCalendarFeedToken } from "./calendarFeed";
 import { issueReceipt } from "./bookings";
 import { insertCourse } from "./courses";
@@ -88,24 +90,45 @@ type DemoInsert = {
 /** One of a demo booking's emails. */
 type DemoDelivery = {
   readonly bookingId: Id<"bookings">;
-  readonly kind: Doc<"emailDeliveries">["kind"];
+  readonly kind: Doc<"bookingEmails">["kind"];
   readonly sentAt: number;
   readonly to: string;
   readonly trouble: DemoConfirmationTrouble | undefined;
 };
 
-/** A demo email as Resend's webhooks would have left it, a few seconds after it was sent. */
-async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
+/** Where a demo email stands, as its attempts and Resend's webhooks would have left it. */
+function demoEmailState(delivery: DemoDelivery): BookingEmailState {
+  const at = delivery.sentAt + 4000;
   const trouble = delivery.trouble;
-  await ctx.db.insert("emailDeliveries", {
+  if (trouble?.status === "retrying") {
+    return {
+      at,
+      attempts: trouble.attempts,
+      kind: "retrying",
+      lastProblem: trouble.problem ?? "",
+      // Never: a seeded email is never sent, so its `RETRY` timer never fires.
+      nextAt: Number.MAX_SAFE_INTEGER,
+    };
+  }
+  // Made up: no webhook will ever name them.
+  const resendId = `seed-${delivery.bookingId}-${delivery.kind}`;
+  const attempts = trouble?.attempts ?? 1;
+  if (trouble?.status === "bounced") {
+    return { at, attempts, handledAt: null, kind: "bounced", problem: trouble.problem, resendId };
+  }
+  return { at, attempts, kind: trouble?.status ?? "delivered", resendId };
+}
+
+/**
+ * A demo email as Resend's webhooks would have left it, a few seconds after
+ * it was sent. Written straight into its state, round the `bookingEmail`
+ * machine, as a seed may: nothing was sent, so it has no history.
+ */
+async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
+  await ctx.db.insert("bookingEmails", {
     bookingId: delivery.bookingId,
-    dismissedAt: null,
     kind: delivery.kind,
-    problem: trouble?.problem ?? null,
-    // Made up: no webhook will ever name them.
-    resendId: null,
-    status: trouble?.status ?? "delivered",
-    statusAt: delivery.sentAt + 4000,
+    state: demoEmailState(delivery),
     to: delivery.to,
   });
 }
@@ -125,6 +148,14 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     throw new Error(`Demo booking ${index} has no price or no seller to be made with`);
   }
   const createdAt = middayOn(demo.bookedOn);
+  // Before it is paid (`bookingMachine.ts`): confirmed once its confirmation arrived, else
+  // announced (the admins heard long ago; a bounced, delayed or retried confirmation).
+  let state: BookingState = { adminNotifiedAt: createdAt, at: createdAt, kind: "confirmed" };
+  if (demo.state.kind === "cancelled") {
+    state = { at: createdAt, kind: "cancelled" };
+  } else if (DEMO_CONFIRMATION_TROUBLE.has(index)) {
+    state = { adminNotifiedAt: createdAt, kind: "announced", since: createdAt };
+  }
   // Its own page works like a real booking's; the token is only in the (unsent) emails.
   const accessToken = newAccessToken();
   const booking = {
@@ -134,7 +165,12 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     courseId: course._id,
     createdAt,
     details: demo.details,
-    emails: { confirmationSentAt: createdAt, receiptSentAt: null },
+    emails: {
+      // One still being retried hasn't gone out: its page says the place is reserved, with the progress.
+      confirmationSentAt:
+        DEMO_CONFIRMATION_TROUBLE.get(index)?.status === "retrying" ? null : createdAt,
+      receiptSentAt: null,
+    },
     locale: demo.locale,
     participant: {
       address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
@@ -144,7 +180,6 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       name: fullName(demo),
       personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
     },
-    receipt: null,
     reference:
       `SBSDEM${DEMO_REFERENCE_LETTERS.charAt(index % DEMO_REFERENCE_LETTERS.length)}${String(index).padStart(2, "2")}`.padEnd(
         11,
@@ -152,13 +187,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       ),
     sessionIds: [...demo.sessionIds],
     sessionsPerWeek,
-    // The admins heard of every demo booking when it was made.
-    adminNoticeState: { at: createdAt, kind: "sent" },
-    state:
-      demo.state.kind === "cancelled"
-        ? { at: createdAt, kind: "cancelled" }
-        : { kind: "reserved", since: createdAt },
-    status: demo.state.kind,
+    state,
     updatedAt: createdAt,
   } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
   const confirmation = {
@@ -183,7 +212,6 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   const bookingId = await ctx.db.insert("bookings", {
     ...booking,
     emails: { confirmationSentAt: createdAt, receiptSentAt: issuedAt },
-    receipt,
     state: { at: issuedAt, kind: "paid", receipt },
     updatedAt: issuedAt,
   });

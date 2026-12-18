@@ -1,140 +1,263 @@
 /**
- * Where each of a booking's emails stands (`emailDeliveries`): one row per
- * email the booking sent (its confirmation, each admin notification, its
- * receipt), written when the sender answers and moved along by Resend's
- * webhooks (`http.ts`, `resendWebhook.ts`). Admins read them on the booking's
- * card (`bookings.listForCourse`) and, for the ones that didn't arrive, on
- * the overview (`bookings.emailProblems`).
+ * Where each of a booking's emails stands (`bookingEmails`): one row per
+ * email (its confirmation, each admin notification, its receipt), born when
+ * the email is due and moved along by the `bookingEmail` machine
+ * (`bookingEmailMachine.ts`): by each attempt to send it (`recordAttempt`),
+ * by the machine's own timers while it is retried, and then by Resend's
+ * webhooks (`recordEvent`). Admins read them on the booking's card
+ * (`bookings.listForCourse`) and, for the ones that didn't arrive, on the
+ * overview (`bookings.emailProblems`). The backend README's Emails section
+ * has the whole flow.
  */
+import type { InternalCtx, JobCtx } from "@convex-dev/state-machines";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
-import {
-  BOOKING_EMAIL_KINDS,
-  EMAIL_DELIVERY_STATUSES,
-  EMAIL_PROBLEM_STATUSES,
-  PROBLEM_MAX_LENGTH,
-  supersedes,
-} from "../src/emailDeliveries";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
+import { PROBLEM_MAX_LENGTH } from "../src/emailDeliveries";
+import type { BookingEmailKind } from "../src/emailDeliveries";
+import type { NotificationConfirmation } from "@strongbysofie/email";
+import type { DataModel, Id } from "./_generated/dataModel";
+import { internalMutation as rawInternalMutation, internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
+import { adminNotificationEmails } from "./admins";
+import { EVENT_BY_STATUS, bookingEmail, webhookStatusValidator } from "./bookingEmailMachine";
+import {
+  attemptOutcomeValidator,
+  bookingEmailKindValidator,
+  confirmationPhase,
+} from "./bookingEmailValidators";
+import type {
+  AttemptOutcome,
+  BookingEmailState,
+  BookingEmailStatus,
+} from "./bookingEmailValidators";
+import { internalMutation } from "./machines";
 
-export const bookingEmailKindValidator = v.union(
-  ...BOOKING_EMAIL_KINDS.map((kind) => v.literal(kind)),
-);
+/** How a row's state reads as a status, as admins and the API see it. */
+export function statusOf(state: BookingEmailState): Omit<BookingEmailStatus, "kind" | "to"> {
+  const status: Pick<BookingEmailStatus, "attempts" | "status" | "statusAt"> = {
+    attempts: state.attempts,
+    status: state.kind,
+    statusAt: state.at,
+  };
+  switch (state.kind) {
+    case "retrying":
+      return { ...status, problem: state.lastProblem };
+    case "gave_up":
+      return {
+        ...status,
+        problem: `Gave up after ${state.attempts} attempts: ${state.lastProblem}`.slice(
+          0,
+          PROBLEM_MAX_LENGTH,
+        ),
+      };
+    default:
+      return { ...status, problem: "problem" in state ? state.problem : null };
+  }
+}
 
-export const emailDeliveryStatusValidator = v.union(
-  ...EMAIL_DELIVERY_STATUSES.map((status) => v.literal(status)),
-);
-
-/** The statuses that mean an email didn't arrive (`EMAIL_PROBLEM_STATUSES`). */
-export const emailDeliveryProblemStatusValidator = v.union(
-  ...EMAIL_PROBLEM_STATUSES.map((status) => v.literal(status)),
-);
-
-/** A row of `emailDeliveries`. */
-export const emailDeliveryFieldsValidator = v.object({
-  bookingId: v.id("bookings"),
-  /** When an admin marked a problem with it as handled (`bookings.dismissEmailProblem`); `null` until then. */
-  dismissedAt: v.union(v.number(), v.null()),
-  kind: bookingEmailKindValidator,
-  /** Resend's explanation of a bounce or failure, or the send's error; `null` when all is well. */
-  problem: v.union(v.string(), v.null()),
-  /** Resend's id of the email, which its webhooks name; `null` when logged locally or refused. */
-  resendId: v.union(v.string(), v.null()),
-  status: emailDeliveryStatusValidator,
-  /** When it got its status (ms). */
-  statusAt: v.number(),
-  /** Who it was for (on a preview Resend got the test inbox instead). */
-  to: v.string(),
-});
-
-/** How a booking's email stands, as admins see it. */
-export const bookingEmailStatusValidator = v.object({
-  kind: bookingEmailKindValidator,
-  problem: v.union(v.string(), v.null()),
-  status: emailDeliveryStatusValidator,
-  statusAt: v.number(),
-  to: v.string(),
-});
-
-export type BookingEmailStatus = Infer<typeof bookingEmailStatusValidator>;
-
-/** Every email of a booking, in the order they were sent. */
+/** Every email of a booking, in the order they were written. */
 export async function bookingEmailStatuses(
   ctx: Pick<QueryCtx, "db">,
   bookingId: Id<"bookings">,
 ): Promise<Array<BookingEmailStatus>> {
   const rows = await ctx.db
-    .query("emailDeliveries")
+    .query("bookingEmails")
     .withIndex("by_bookingId_and_kind", (q) => q.eq("bookingId", bookingId))
     .take(20);
   return rows
     .toSorted((a, b) => a._creationTime - b._creationTime)
-    .map((row) => ({
-      kind: row.kind,
-      problem: row.problem,
-      status: row.status,
-      statusAt: row.statusAt,
-      to: row.to,
-    }));
+    .map((row) => ({ ...statusOf(row.state), kind: row.kind, to: row.to }));
 }
 
-/** What the email actions record once the sender answered. */
-export const recordSent = internalMutation({
-  args: {
-    bookingId: v.id("bookings"),
-    kind: bookingEmailKindValidator,
-    problem: v.union(v.string(), v.null()),
-    resendId: v.union(v.string(), v.null()),
-    status: v.union(v.literal("accepted"), v.literal("logged"), v.literal("rejected")),
-    to: v.string(),
-  },
+/**
+ * Where the confirmation is, as the admins' notification says it
+ * (`NotificationConfirmation`). `null` (a booking from before confirmations
+ * were rows) reads as delivered.
+ */
+export function notificationConfirmationStatus(
+  state: BookingEmailState | null,
+): NotificationConfirmation {
+  const phase = state === null ? "delivered" : confirmationPhase(state);
+  if (phase === "delivered" || phase === "sent" || phase === "undelivered") {
+    return phase;
+  }
+  return "pending";
+}
+
+/** A booking's latest confirmation: the one sent to its current address. */
+export async function latestConfirmation(ctx: Pick<QueryCtx, "db">, bookingId: Id<"bookings">) {
+  return await ctx.db
+    .query("bookingEmails")
+    .withIndex("by_bookingId_and_kind", (q) =>
+      q.eq("bookingId", bookingId).eq("kind", "confirmation"),
+    )
+    .order("desc")
+    .first();
+}
+
+/** The ctx of the machines' `internalMutation` (`machines.ts`), which may send `server` events. */
+export type MachineCtx = JobCtx<DataModel> & InternalCtx;
+
+/** One email a booking is to send. */
+type NewDelivery = {
+  readonly bookingId: Id<"bookings">;
+  readonly kind: BookingEmailKind;
+  readonly to: string;
+};
+
+/** Writes an email down as `sending`, its first attempt scheduled right away (the machine's `attempt` job). */
+export async function queueDelivery(ctx: MachineCtx, delivery: NewDelivery) {
+  const created = await bookingEmail.create(ctx, delivery, { type: "QUEUE" });
+  return created.id;
+}
+
+/**
+ * A booking's confirmation (`bookings.start`) or receipt
+ * (`bookings.markPaid`): written down, its first attempt scheduled. Those
+ * call it as a nested mutation, in their own transaction: only the
+ * machines' builders may create its row.
+ */
+export const queueEmail = internalMutation({
+  args: { bookingId: v.id("bookings"), kind: bookingEmailKindValidator, to: v.string() },
   handler: async (ctx, args) => {
-    await ctx.db.insert("emailDeliveries", {
-      ...args,
-      dismissedAt: null,
-      problem: args.problem?.slice(0, PROBLEM_MAX_LENGTH) ?? null,
-      statusAt: Date.now(),
-    });
+    await queueDelivery(ctx, args);
     return null;
   },
   returns: v.null(),
 });
 
 /**
- * One Resend webhook event (`resendWebhook.ts`, after its signature is
- * checked). Moves the email's delivery along when the event is newer news
- * (`supersedes`), so a repeated or late event changes nothing. Answers what
- * it was about, for the log: `null` for an email that isn't a booking's
- * (another deployment's, a password reset, …).
+ * The booking machine's `notifyAdmins` job (`bookingMachine.ts`): a
+ * notification to every admin about a booking, saying where its
+ * confirmation is then (`bookings.bookingEmailContext`). The machine sends
+ * it once; a nested mutation, as who the admins are is Better Auth's
+ * (`adminNotificationEmails`), which an effect can't ask. The demo admin
+ * gets none.
+ */
+export const notifyAdmins = internalMutation({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    for (const to of await adminNotificationEmails(ctx)) {
+      await queueDelivery(ctx, { bookingId: args.bookingId, kind: "notification", to });
+    }
+    return null;
+  },
+  returns: v.null(),
+});
+
+/** An email being sent, as an attempt needs it; `null` once it isn't (`sending`). */
+export const pending = internalQuery({
+  args: { deliveryId: v.id("bookingEmails") },
+  handler: async (ctx, args) => {
+    const delivery = await ctx.db.get("bookingEmails", args.deliveryId);
+    if (!delivery || delivery.state.kind !== "sending") {
+      return null;
+    }
+    // Which of the booking's emails of this kind it is (1 for the first), for its idempotency key.
+    const earlier = await ctx.db
+      .query("bookingEmails")
+      .withIndex("by_bookingId_and_kind", (q) =>
+        q
+          .eq("bookingId", delivery.bookingId)
+          .eq("kind", delivery.kind)
+          .lt("_creationTime", delivery._creationTime),
+      )
+      .take(20);
+    return {
+      bookingId: delivery.bookingId,
+      id: delivery._id,
+      kind: delivery.kind,
+      number: earlier.length + 1,
+      to: delivery.to,
+    };
+  },
+  returns: v.union(
+    v.object({
+      bookingId: v.id("bookings"),
+      id: v.id("bookingEmails"),
+      kind: bookingEmailKindValidator,
+      number: v.number(),
+      to: v.string(),
+    }),
+    v.null(),
+  ),
+});
+
+/** An event the machine's `server` sends. */
+type ServerEvent = Infer<typeof bookingEmail.events.server>;
+
+/** The machine's event for how an attempt went. */
+function attemptEvent(outcome: AttemptOutcome): ServerEvent {
+  if (outcome.result === "logged") {
+    return { type: "LOGGED" };
+  }
+  if (outcome.result === "accepted") {
+    return { resendId: outcome.resendId, type: "ACCEPTED" };
+  }
+  const reason = outcome.reason.slice(0, PROBLEM_MAX_LENGTH);
+  if (outcome.failure === "transient") {
+    return { reason, retryAfterMs: outcome.retryAfterMs, type: "TRY_FAILED" };
+  }
+  return { failure: outcome.failure, reason, type: "TRY_REFUSED" };
+}
+
+/**
+ * Records an attempt to send an email (`bookingEmail.attempt`) as the
+ * machine's event: it decides what follows (accepted, retried later,
+ * rejected or given up on) and logs it. An attempt for an email no longer
+ * `sending` (a late or repeated one) is refused by the machine and changes
+ * nothing. A confirmation that settles here (logged, refused, or given
+ * up on) tells its booking (`booking.CONFIRMATION_*`).
+ */
+export const recordAttempt = internalMutation({
+  args: { deliveryId: v.id("bookingEmails"), outcome: attemptOutcomeValidator },
+  handler: async (ctx, args) => {
+    const delivery = await ctx.db.get("bookingEmails", args.deliveryId);
+    if (!delivery) {
+      return null;
+    }
+    // A confirmation that settles here tells its booking (the machine's links).
+    await bookingEmail.trySend(ctx, delivery._id, attemptEvent(args.outcome));
+    return null;
+  },
+  returns: v.null(),
+});
+
+/**
+ * One Resend webhook event (`resendWebhook.ts`, once the Resend component
+ * has checked its signature and recorded it), sent to its email's machine;
+ * a confirmation that settles with it tells its booking.
+ * The machine takes it only when it is newer news; a repeated, late or
+ * out-of-order event is refused and changes nothing (`changed: false`).
+ * Answers what it was about, for the log: `null` for an email that isn't a
+ * booking's (another deployment's, a password reset, …).
  */
 export const recordEvent = internalMutation({
   args: {
     problem: v.union(v.string(), v.null()),
     resendId: v.string(),
-    status: emailDeliveryStatusValidator,
+    status: webhookStatusValidator,
     statusAt: v.number(),
   },
   handler: async (ctx, args) => {
-    const delivery = await ctx.db
-      .query("emailDeliveries")
-      .withIndex("by_resendId", (q) => q.eq("resendId", args.resendId))
+    const email = await ctx.db
+      .query("bookingEmails")
+      .withIndex("by_state_resendId", (q) => q.eq("state.resendId", args.resendId))
       .unique();
-    if (!delivery) {
+    if (!email) {
       return null;
     }
-    const booking = await ctx.db.get("bookings", delivery.bookingId);
-    const statusAt = args.statusAt > 0 ? args.statusAt : Date.now();
-    const changed = supersedes({ status: args.status, statusAt }, delivery);
-    if (changed) {
-      await ctx.db.patch("emailDeliveries", delivery._id, {
-        problem: args.problem ?? delivery.problem,
-        status: args.status,
-        statusAt,
-      });
-    }
-    return { changed, kind: delivery.kind, reference: booking?.reference ?? null };
+    const booking = await ctx.db.get("bookings", email.bookingId);
+    const result = await bookingEmail.trySend(ctx, email._id, {
+      at: args.statusAt > 0 ? args.statusAt : Date.now(),
+      problem: args.problem,
+      type: EVENT_BY_STATUS[args.status],
+    });
+    return {
+      changed: result.status === "done",
+      kind: email.kind,
+      reference: booking?.reference ?? null,
+    };
   },
   returns: v.union(
     v.object({
@@ -144,4 +267,26 @@ export const recordEvent = internalMutation({
     }),
     v.null(),
   ),
+});
+
+/** How many old rows one run deletes: production has a handful. */
+const LEGACY_DELETE_BATCH = 500;
+
+/**
+ * Deploy step (`configure:vercel`, every target): deletes the rows of
+ * `emailDeliveries`, the table before `bookingEmails`. Production's are
+ * test bookings' only, so they are dropped rather than copied. Safe to run
+ * again; answers how many it deleted and whether any are left. A follow-up
+ * removes the table and this step once production has run it.
+ */
+export const deleteLegacyDeliveries = rawInternalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("emailDeliveries").take(LEGACY_DELETE_BATCH);
+    for (const row of rows) {
+      await ctx.db.delete("emailDeliveries", row._id);
+    }
+    return { deleted: rows.length };
+  },
+  returns: v.object({ deleted: v.number() }),
 });

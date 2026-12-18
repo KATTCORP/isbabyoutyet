@@ -25,7 +25,12 @@ export default defineConfig({
       deps: {
         // Bundle component packages so their source can be imported directly
         // in tests via t.registerComponent
-        inline: ["@convex-dev/better-auth"],
+        inline: [
+          "@convex-dev/better-auth",
+          "@convex-dev/rate-limiter",
+          "@convex-dev/state-machines",
+          "@convex-dev/batch-worker",
+        ],
       },
     },
   },

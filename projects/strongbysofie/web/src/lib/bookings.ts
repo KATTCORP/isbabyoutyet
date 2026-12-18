@@ -34,12 +34,16 @@ export type StartBookingArgs = FunctionArgs<typeof api.bookings.start>;
 
 /**
  * Makes the booking and moves on to its page, answering `null`; or answers
- * why `bookings.start` didn't book (`BookingRejection`), for the form to
- * show. Rejects only when the call itself failed.
+ * why it wasn't booked (`BookingRejection`), for the form to show
+ * ({@link book}). Rejects only when a call itself failed.
  */
 export type OnBook = (args: StartBookingArgs) => Promise<BookingRejection | null>;
 
-/** Where a booking that was made goes: its own page. */
+/**
+ * Where a booking that was made goes: its own page.
+ *
+ * @internal
+ */
 export type BookingPageNavigation = {
   readonly params: { readonly token: string };
   readonly replace: true;
@@ -47,20 +51,45 @@ export type BookingPageNavigation = {
 };
 
 /**
- * What `onBook` answers for what `bookings.start` answered: `null` once
- * the router has moved on to the booking's page, or why it wasn't booked.
- * The page replaces the form, so "back" doesn't offer to send it again and
- * a reload keeps the confirmation.
+ * What `book` calls of the Convex client (the app's `useConvex()`).
+ *
+ * @internal
  */
-export async function bookingAnswer(
-  result: BookingStartResult,
-  router: { readonly navigate: (to: BookingPageNavigation) => Promise<void> },
+export type BookingClient = {
+  mutation(
+    mutation: typeof api.bookings.start,
+    args: StartBookingArgs,
+  ): Promise<BookingStartResult>;
+};
+
+/** What booking needs: the Convex client and the router. */
+export type BookingDeps = {
+  readonly convex: BookingClient;
+  readonly router: { readonly navigate: (to: BookingPageNavigation) => Promise<void> };
+};
+
+/**
+ * The booking form's submit (`onBook`): `bookings.start` (a mutation)
+ * books, holding the place, and the booking's page replaces the form at
+ * once, where the confirmation's progress shows live; or it answers why it
+ * didn't book (`BookingRejection`), for the form to show. The page replaces
+ * the form, so "back" doesn't offer to send it again. Rejects only when the
+ * call itself failed.
+ *
+ * Only the `/book/$slug` route calls it. It lives here, not inline in the
+ * route, as a test seam: the client and router come in as `deps`, so
+ * `bookings.test.ts` drives its paths with fakes (`vi.mock` is banned).
+ */
+export async function book(
+  args: StartBookingArgs,
+  deps: BookingDeps,
 ): Promise<BookingRejection | null> {
-  if (result.outcome === "rejected") {
-    return result.rejection;
+  const started = await deps.convex.mutation(api.bookings.start, args);
+  if (started.outcome === "rejected") {
+    return started.rejection;
   }
-  await router.navigate({
-    params: { token: result.booking.accessToken },
+  await deps.router.navigate({
+    params: { token: started.booking.accessToken },
     replace: true,
     to: "/booking/$token",
   });
