@@ -126,11 +126,11 @@ stack; "Keep editing" cancels both closes.
 
 ## ask
 
-`Ask` lets code `await` a question shown in a modal: "are you sure?" in the
-middle of a submit handler, without lifting open state and a pending callback
-into the caller. `children` gets `ask()`, which opens `renderModal` and
-resolves with what the modal passes to `answer`. It owns no UI: the app renders
-any controlled dialog from `question.open` and `question.answer`.
+`Ask` lets code `await` a question shown in a modal ("are you sure?") without
+lifting open state and a pending callback into the caller. `children` gets
+`ask()`, which opens `renderModal` and resolves with what the modal passes to
+`answer`. It owns no UI: the app renders any controlled dialog from
+`question.open` and `question.answer`.
 
 ```tsx
 <Ask<boolean>
@@ -150,22 +150,31 @@ any controlled dialog from `question.open` and `question.answer`.
 >
   {(ask) => (
     <form
-      onSubmit={form.handleSubmit(async (values) => {
-        if (isLive && !(await ask())) return; // false or undefined: keep editing
-        await save(values);
-      })}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        // Ask after validation, before submitting: invalid input submits as
+        // usual so the errors show; "no" submits nothing.
+        if ((await form.trigger()) && isLive && !(await ask())) return;
+        await form.handleSubmit(save)();
+      }}
     />
   )}
 </Ask>
 ```
 
+Strong by Sofie's `Form` has this built in as its `confirm` prop:
+`<Form confirm={isLive ? () => ask() : undefined} handleSubmit={save}>`.
+
 - `ask()` resolves `undefined` when the question ends without an answer: a
-  newer `ask()` replaces it, or `Ask` unmounts. An awaited `ask()` never hangs,
-  so treat anything but the answer you want as "no".
+  newer `ask()` replaces it, or `Ask` unmounts (even before it rendered). An
+  awaited `ask()` never hangs, so treat anything but the answer you want as
+  "no".
 - One question at a time; answering after it ended does nothing.
-- Inside a form's submit handler the form stays "submitting" while the
-  question is open (React Hook Form's `isSubmitting`, and so the
-  [form-guard](#form-guard) submit lock), since the handler hasn't returned.
+- **Don't `await ask()` inside a form's submit handler** (React Hook Form's
+  `handleSubmit(...)`). While the question is open the form counts as
+  submitting, and after "no" as submitted successfully, so the
+  [form-guard](#form-guard) stops protecting the unsaved edits: leaving the
+  page drops them without a prompt. Ask before submitting, as above.
 
 ### Source files
 

@@ -13,20 +13,34 @@ export function Ask<T>(props: {
   children: (ask: () => Promise<T | undefined>) => ReactNode;
   renderModal: (question: Question<T>) => ReactNode;
 }) {
-  const [pending, setPending] = useState<PromiseWithResolvers<T | undefined> | null>(null);
-  // Runs when a question is replaced or this unmounts; once answered, resolving again does nothing.
-  useEffect(() => {
-    if (pending) {
-      return () => pending.resolve(undefined);
-    }
-  }, [pending]);
+  // The open question, kept outside rendering so a newer `ask()` or unmounting
+  // ends it at once, even before any render commits. Resolving twice does nothing.
+  const [slot] = useState(() => {
+    let current: PromiseWithResolvers<T | undefined> | null = null;
+    return {
+      /** Whether `question` is the open one. */
+      holds: (question: PromiseWithResolvers<T | undefined>) => current === question,
+      /** Ends the open question `undefined`, and opens `next` (if any) in its place. */
+      replace: (next: PromiseWithResolvers<T | undefined> | null) => {
+        current?.resolve(undefined);
+        current = next;
+      },
+    };
+  });
+  useEffect(() => () => slot.replace(null), [slot]);
+  // The same question, to render the modal from.
+  const [shown, setShown] = useState<PromiseWithResolvers<T | undefined> | null>(null);
 
   async function ask() {
-    const answer = Promise.withResolvers<T | undefined>();
-    setPending(answer);
+    const question = Promise.withResolvers<T | undefined>();
+    slot.replace(question);
+    setShown(question);
     // Never rejects, so this always runs.
-    const value = await answer.promise;
-    setPending((shown) => (shown === answer ? null : shown));
+    const value = await question.promise;
+    if (slot.holds(question)) {
+      slot.replace(null);
+      setShown(null);
+    }
     return value;
   }
 
@@ -34,8 +48,8 @@ export function Ask<T>(props: {
     <>
       {props.children(ask)}
       {props.renderModal({
-        answer: (value) => pending?.resolve(value),
-        open: pending !== null,
+        answer: (value) => shown?.resolve(value),
+        open: shown !== null,
       } satisfies Question<T>)}
     </>
   );
