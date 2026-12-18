@@ -905,5 +905,10 @@
   "admin_activity_email_notification": "notisen till admin",
   "admin_activity_email_receipt": "kvittot",
   "admin_calendar_event_draft": "Kursen är ett utkast: ingen annan ser den än.",
-  "admin_calendar_event_draft_summary": "📝 Utkast: {summary}"
+  "admin_calendar_event_draft_summary": "📝 Utkast: {summary}",
+  "admin_live_save_title": "Kursen är publicerad",
+  "admin_live_save_description": "Ändringarna syns direkt på sidan för alla. Vill du spara?",
+  "admin_live_save_booked": "{count} har redan bokat.",
+  "admin_live_save_confirm": "Spara ändringarna",
+  "admin_live_save_cancel": "Avbryt"
 }

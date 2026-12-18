@@ -905,5 +905,10 @@
   "admin_activity_email_notification": "the admins' notification",
   "admin_activity_email_receipt": "the receipt",
   "admin_calendar_event_draft": "The course is a draft: nobody else sees it yet.",
-  "admin_calendar_event_draft_summary": "📝 Draft: {summary}"
+  "admin_calendar_event_draft_summary": "📝 Draft: {summary}",
+  "admin_live_save_title": "The course is published",
+  "admin_live_save_description": "Your changes show on the site for everyone straight away. Save them?",
+  "admin_live_save_booked": "Already booked: {count}.",
+  "admin_live_save_confirm": "Save changes",
+  "admin_live_save_cancel": "Cancel"
 }

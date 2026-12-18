@@ -379,7 +379,13 @@ Seven sections, in the header of every admin page:
   end time follows the start time; one price per number of days a week the
   class days allow; each status says what it does; a warning once the
   course has bookings; and the course's card as visitors will see it,
-  beside the form. The slug is never typed: `courses.create` gets `slug:
+  beside the form. Saving a course that is live as saved (`open` or
+  `full`) asks first ("Kursen är publicerad"), since the changes show on
+  the site at once; drafts, closed courses and new ones save straight away.
+  The question comes once the form checks out: the submit `await`s it
+  through [`Ask`](../../../packages/ui-patterns/README.md#ask)
+  (`@workspace/ui-patterns/ask`), and "Avbryt" or Esc leaves every
+  edit in the form, unsaved. The slug is never typed: `courses.create` gets `slug:
   null` and an edit never sends one. The backend makes it from the title
   and start year, holds it once the course is published, and redirects
   the old one when a published course is renamed.
