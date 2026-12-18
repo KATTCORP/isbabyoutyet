@@ -152,10 +152,13 @@ async function recordDemoHistory(
 
 /** The steps a demo email took to the state `demoEmailState` gives it. */
 function demoEmailSteps(delivery: DemoDelivery, state: BookingEmailState): Array<DemoStep> {
-  const born: DemoStep =
-    delivery.kind === "receipt"
-      ? ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`]
-      : ["EMAIL_REQUESTED", "start", "sending", "server"];
+  const born = (
+    {
+      confirmation: ["EMAIL_REQUESTED", "start", "sending", "server"],
+      notification: ["EMAIL_REQUESTED", "start", "sending", "server"],
+      receipt: ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`],
+    } as const satisfies Record<DemoDelivery["kind"], DemoStep>
+  )[delivery.kind];
   if (state.kind === "retrying") {
     const tries = Array.from({ length: state.attempts - 1 }, (): Array<DemoStep> => [
       ["SEND_ATTEMPT_FAILED", "sending", "retrying", "server"],

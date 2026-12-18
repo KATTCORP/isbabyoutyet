@@ -132,7 +132,7 @@ export function emailStatusLabel(email: EmailStanding) {
 }
 
 /** "Bekräftelse", "Kvitto", "Notis till sofie@…": which email it was. */
-export function sentEmailLabel(email: { kind: BookingEmailKind; to: string }) {
+export function sentEmailLabel(email: { kind: BookingEmailKind; to: string }): string {
   switch (email.kind) {
     case "confirmation": {
       return m.admin_sent_email_confirmation();

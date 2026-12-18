@@ -326,17 +326,32 @@ async function report(ctx: JobCtx<DataModel>, failed: FailedAttempt) {
 /** The `markSent` job: the booking's own record that its confirmation or receipt went out. */
 async function markSent(ctx: JobCtx<DataModel>, row: Doc<"bookingEmails">) {
   const booking = await ctx.db.get("bookings", row.bookingId);
-  if (!booking || row.kind === "notification") {
+  if (!booking) {
     return;
   }
   const emails = booking.emails;
   const now = Date.now();
-  await ctx.db.patch("bookings", booking._id, {
-    emails:
-      row.kind === "confirmation"
-        ? { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now }
-        : { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
-  });
+  switch (row.kind) {
+    case "confirmation": {
+      await ctx.db.patch("bookings", booking._id, {
+        emails: { ...emails, confirmationSentAt: emails.confirmationSentAt ?? now },
+      });
+      return;
+    }
+    case "receipt": {
+      await ctx.db.patch("bookings", booking._id, {
+        emails: { ...emails, receiptSentAt: emails.receiptSentAt ?? now },
+      });
+      return;
+    }
+    case "notification": {
+      return;
+    }
+    default: {
+      const _exhaustive: never = row.kind;
+      return _exhaustive;
+    }
+  }
 }
 
 /**

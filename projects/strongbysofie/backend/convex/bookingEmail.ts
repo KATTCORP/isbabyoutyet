@@ -134,29 +134,38 @@ async function renderer(
   ctx: ActionCtx,
   delivery: PendingDelivery,
 ): Promise<(envelope: EmailEnvelope) => Promise<RenderedEmail>> {
-  if (delivery.kind === "receipt") {
-    return await receiptRender(ctx, delivery.bookingId);
+  switch (delivery.kind) {
+    case "confirmation": {
+      const loaded = await bookingFacts(ctx, delivery.bookingId);
+      const bookingUrl = await bookingUrlFrom(loaded.accessTokenEncrypted);
+      return async (envelope) =>
+        await renderBookingConfirmationEmail(
+          confirmationEmailInput({ ...loaded.facts, bookingUrl }, envelope),
+        );
+    }
+    case "notification": {
+      const loaded = await bookingFacts(ctx, delivery.bookingId);
+      const adminUrl = `${emailSiteUrl()}/admin`;
+      return async (envelope) =>
+        await renderBookingNotificationEmail(
+          notificationEmailInput(
+            {
+              adminUrl,
+              confirmation: loaded.confirmation,
+              context: loaded.facts,
+            },
+            envelope,
+          ),
+        );
+    }
+    case "receipt": {
+      return await receiptRender(ctx, delivery.bookingId);
+    }
+    default: {
+      const _exhaustive: never = delivery.kind;
+      return _exhaustive;
+    }
   }
-  const loaded = await bookingFacts(ctx, delivery.bookingId);
-  if (delivery.kind === "notification") {
-    const adminUrl = `${emailSiteUrl()}/admin`;
-    return async (envelope) =>
-      await renderBookingNotificationEmail(
-        notificationEmailInput(
-          {
-            adminUrl,
-            confirmation: loaded.confirmation,
-            context: loaded.facts,
-          },
-          envelope,
-        ),
-      );
-  }
-  const bookingUrl = await bookingUrlFrom(loaded.accessTokenEncrypted);
-  return async (envelope) =>
-    await renderBookingConfirmationEmail(
-      confirmationEmailInput({ ...loaded.facts, bookingUrl }, envelope),
-    );
 }
 
 /**
