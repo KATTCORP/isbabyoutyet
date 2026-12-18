@@ -1,3 +1,4 @@
+import { format } from "node:util";
 import { convexTest } from "convex-test";
 import {
   type JsonObject,
@@ -111,15 +112,27 @@ test("a wrong password gets no Convex JWT", async () => {
   expect(parseConvexTokenFromAuthResponse(response.body)).toBeNull();
 });
 
-test("a token that fails to mint is logged without the cookie, and sign-in still succeeds", async () => {
+test("a token that fails to mint is logged without the cookie, and sign-up still succeeds", async () => {
   using consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const sentCookies: Array<string> = [];
   const auth = betterAuth({
     baseURL: "http://localhost:3000",
     database: memoryAdapter({ account: [], session: [], user: [], verification: [] }),
     emailAndPassword: { enabled: true },
     plugins: [
       convexTokenInAuthResponse({
-        mintToken: () => Promise.reject(new Error("token endpoint down")),
+        mintToken: (headers) => {
+          const cookie = headers.get("cookie") ?? "";
+          sentCookies.push(cookie);
+          // Like a Convex validation error, the message quotes the cookie;
+          // the error also carries the headers.
+          return Promise.reject(
+            Object.assign(new Error(`token endpoint down. Value: "${cookie}"`), {
+              cookie,
+              headers,
+            }),
+          );
+        },
       }),
     ],
   });
@@ -131,7 +144,17 @@ test("a token that fails to mint is logged without the cookie, and sign-in still
   expect(result.user.email).toBe("ada@example.com");
   expect(parseConvexTokenFromAuthResponse(result)).toBeNull();
   expect(consoleError).toHaveBeenCalledOnce();
-  const logged = consoleError.mock.calls.flat().join(" ");
+  const logged = consoleError.mock.calls.map((call) => format(...call)).join("\n");
   expect(logged).toContain("Error: token endpoint down");
-  expect(logged).not.toContain(result.token ?? "missing token");
+  expect(logged).toContain("[redacted]");
+  expect(result.token).toBeTruthy();
+  expect(logged).not.toContain(result.token);
+  const cookieValues = sentCookies
+    .flatMap((cookie) => cookie.split("; "))
+    .map((pair) => pair.split("=")[1] ?? "");
+  expect(cookieValues.length).toBeGreaterThan(0);
+  for (const value of cookieValues) {
+    expect(value).not.toBe("");
+    expect(logged).not.toContain(value);
+  }
 });

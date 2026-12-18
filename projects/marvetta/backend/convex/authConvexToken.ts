@@ -28,7 +28,12 @@ export function cookieHeaderFromSetCookie(headers: Headers | undefined) {
  * order, and by then the session is final.
  */
 export function convexTokenInAuthResponse(opts: {
-  /** `auth.api.getConvexToken` with these headers: the token, or `null` without a session. */
+  /**
+   * `auth.api.getConvexToken` with these headers: the token. It throws (401)
+   * when the cookies carry no session, which is logged as an error: a future
+   * plugin that sets a cookie on a sign-in response without a session would
+   * log one on every such sign-in.
+   */
   mintToken: (headers: Headers) => Promise<string | null>;
 }) {
   return {
@@ -45,11 +50,23 @@ export function convexTokenInAuthResponse(opts: {
             try {
               token = await opts.mintToken(new Headers({ cookie }));
             } catch (error) {
-              // Only the error's name and message: its other fields could echo
-              // the session cookie these headers carry.
+              // Only the error's name and message, as its other fields could
+              // echo these headers, and with every cookie value and the session
+              // token taken out: a Convex validation error quotes its arguments.
+              const secrets = [
+                ...cookie.split("; ").map((pair) => pair.slice(pair.indexOf("=") + 1)),
+                ctx.context.newSession?.session.token ?? "",
+              ]
+                .filter((secret) => secret.length > 0)
+                .toSorted((a, b) => b.length - a.length);
+              const message =
+                error instanceof Error ? `${error.name}: ${error.message}` : String(error);
               console.error(
                 "convex-token-in-auth-response: minting the Convex token failed; the client fetches it from /convex/token instead.",
-                error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+                secrets.reduce(
+                  (redacted, secret) => redacted.replaceAll(secret, "[redacted]"),
+                  message,
+                ),
               );
             }
             if (token === null) {
