@@ -45,7 +45,12 @@ const BEA_PAID = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
   paidOn: "2027-01-14",
-  participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
+  participant: {
+    contact: { email: "bea@example.com", kind: "email" },
+    firstName: "Bea",
+    lastName: "Berg",
+    name: "Bea Berg",
+  },
   paymentMethod: "swish",
   receiptNumber: "SBS-2027-0001",
   reference: "AB2222",
@@ -54,7 +59,12 @@ const BEA_PAID = bookingSummary({
 const CIA_GONE = bookingSummary({
   course: { ...TJEJ_COURSE, deleted: true },
   id: bookingId("booking-cia"),
-  participant: { email: "cia@example.com", firstName: "Cia", lastName: "Ceder", name: "Cia Ceder" },
+  participant: {
+    contact: { email: "cia@example.com", kind: "email" },
+    firstName: "Cia",
+    lastName: "Ceder",
+    name: "Cia Ceder",
+  },
   reference: "SBSCIAC2222",
   status: "cancelled",
 });
@@ -92,7 +102,7 @@ test("the admin header leads to every section", async () => {
 test("the course list shows every course with its status and bookings, linking to its editor and a copy", async () => {
   using _view = await renderWithRouter(
     <AdminCourseListView
-      counts={new Map([["course-1", { booked: 3, paid: 2, sessions: [] }]])}
+      counts={new Map([["course-1", { paid: 2, sessions: [], unpaid: 3 }]])}
       courses={[
         course({}),
         course({
@@ -116,11 +126,11 @@ test("the course list shows every course with its status and bookings, linking t
   expect(document.querySelector('[data-course="utkast-kurs-2027"]')?.textContent).toContain(
     m.admin_status_draft(),
   );
-  // Booked counts everyone holding a place: the unpaid and the paid.
-  expect(hrefOf(m.admin_course_booking_counts({ booked: 5, paid: 2 }))).toBe(
+  // Everyone holding a place: the paid, and those waiting to be paid.
+  expect(hrefOf(m.admin_course_booking_counts({ paid: 2, unpaid: 3 }))).toBe(
     "/admin/courses/course-1/bookings",
   );
-  expect(hrefOf(m.admin_course_booking_counts({ booked: 0, paid: 0 }))).toBe(
+  expect(hrefOf(m.admin_course_booking_counts({ paid: 0, unpaid: 0 }))).toBe(
     "/admin/courses/course-2/bookings",
   );
   expect(
@@ -185,7 +195,7 @@ test("a brand new site's overview says what each part is for and what to do firs
   expect(document.querySelectorAll("[data-empty-state]")).toHaveLength(2);
   expect(hrefOf(m.admin_courses_create_first())).toBe("/admin/courses/new");
   expect(hrefOf(m.admin_overview_seller_link())).toBe("/admin/settings");
-  expect(document.querySelector('[data-attention="unpaid"]')).toBeNull();
+  expect(document.querySelector('[data-attention="invoiced"]')).toBeNull();
   expect(hrefOf(m.admin_bookings_empty_site())).toBe("/");
 });
 
@@ -214,12 +224,12 @@ test("the overview shows what needs Sofie, what is open with the places left, an
     />,
   );
 
-  // Seven unpaid; the seller details are saved, so nothing is said about them.
-  expect(document.querySelector('[data-attention="unpaid"]')?.textContent).toContain(
-    m.admin_overview_unpaid({ count: 7 }),
+  // Seven invoiced from before Swish to mark paid; the seller details are saved, so nothing is said about them.
+  expect(document.querySelector('[data-attention="invoiced"]')?.textContent).toContain(
+    m.admin_overview_invoiced({ count: 7 }),
   );
   expect(document.querySelector('[data-attention="seller"]')).toBeNull();
-  expect(hrefOf(m.admin_overview_unpaid_link())).toBe("/admin/bookings?status=booked");
+  expect(hrefOf(m.admin_overview_invoiced_link())).toBe("/admin/bookings?status=invoiced");
   const card = document.querySelector<HTMLElement>(`[data-open-course="${spring.slug}"]`);
   expect(card?.textContent).toContain(m.course_spots_left({ left: 1, total: 8 }));
   expect(rows()).toHaveLength(5);
@@ -445,7 +455,7 @@ test("every booking is listed with its course, days, amount and reference, linki
     "Mammaträning vår",
     "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
     "NA2222",
-    m.admin_booking_status_booked(),
+    m.admin_booking_status_invoiced(),
   ]) {
     expect(anna?.textContent).toContain(expected);
   }
@@ -573,6 +583,40 @@ test("customers are one row per person, with their bookings inside, and no perso
     ),
   ).toEqual(["NA3333", "NA2222"]);
   expect(document.body.textContent).not.toContain("9802");
+});
+
+test("a booking made without an email is a customer of its own, said to have no email and nothing to mail", async () => {
+  const noEmail = (id: string) =>
+    bookingSummary({
+      id: bookingId(id),
+      participant: {
+        contact: { kind: "none" },
+        firstName: "Dee",
+        lastName: "Dahl",
+        name: "Dee Dahl",
+      },
+      reference: id.toUpperCase(),
+      status: "paid",
+    });
+  using _view = await renderWithRouter(
+    <CustomersView
+      customers={customersFromBookings([noEmail("dee1"), noEmail("dee2"), ANNA])}
+      locale="sv"
+    />,
+  );
+
+  const customers = document.querySelectorAll<HTMLElement>("[data-customer]");
+  // Two bookings without an email are never guessed to be one person.
+  expect(Array.from(customers, (customer) => customer.dataset["customer"])).toEqual([
+    "booking:dee1",
+    "booking:dee2",
+    "anna@example.com",
+  ]);
+  expect(customers[0]?.querySelector("summary")?.textContent).toContain(
+    m.admin_bookings_no_email(),
+  );
+  expect(customers[0]?.querySelector('a[href^="mailto:"]')).toBeNull();
+  expect(customers[2]?.querySelector('a[href="mailto:anna@example.com"]')).not.toBeNull();
 });
 
 test("with no customers, the page says who will be listed", async () => {

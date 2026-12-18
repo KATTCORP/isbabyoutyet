@@ -219,7 +219,9 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   places left on each and the price for the days picked. Then first and
   last name ("Förnamn" and "Efternamn", side by side from `sm` up, stacked
   on a phone; Fortnox needs both), personnummer, street, postal code and
-  city, email; Instagram username (with her text about
+  city, email (optional, with why to give one: the confirmation and
+  receipt come to the inbox; without one they are on the booking's page);
+  Instagram username (with her text about
   the round's group chat: a username given means she adds them), health and
   injuries (a help text per course kind), and for mammaträning the baby's
   age at the start; then "Jag är redo ✨" under her statement about
@@ -242,7 +244,8 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   `styles/app.css`). While sending, the button says so and can't be
   pressed again: `book` ([`lib/bookings.ts`](src/lib/bookings.ts)) calls
   the `bookings.start` mutation and goes straight to the booking's page,
-  where the confirmation's progress shows.
+  where the Swish payment shows. Under the bar: you pay with Swish in the
+  next step, and the place is yours once it has gone through.
 - **Whole-card choices.** The day cards and the two consent boxes are
   whole `<label>`s: every part of the card ticks the box, and on a pointer
   device a hovered card gets a small ink edge (`[data-choice]` in
@@ -259,9 +262,11 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   whoever found it, is placed by
   [`src/lib/booking-errors.ts`](src/lib/booking-errors.ts): on its field,
   or above the button for the booking as a whole (`TOO_MANY_ATTEMPTS`,
-  `BUSY`). Trouble with the confirmation never stops the booking: the
-  backend retries it in the background, and the booking's page shows it
-  ([backend Emails](../backend/README.md#emails)). `SESSION_FULL` unticks the day and names it; the live course
+  `BUSY`, `PAYMENT_NOT_SET_UP` while Sofie has no Swish number saved). An
+  empty email field sends `contact: { kind: "none" }`; one typed must be an
+  address (`EMAIL_INVALID`). Trouble with the confirmation never stops the
+  booking: the backend retries it in the background, and the booking's
+  page shows it ([backend Emails](../backend/README.md#emails)). `SESSION_FULL` unticks the day and names it; the live course
   then shows it as full. `bookings.start` answers a rejection rather than
   throwing it, so the route's `onBook` hands it back to the form
   (`OnBook` in [`src/lib/bookings.ts`](src/lib/bookings.ts)); only a call
@@ -273,28 +278,56 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   the booking's own page, `/booking/$token`
   ([`src/routes/booking/$token.tsx`](src/routes/booking/$token.tsx),
   [`BookingStatusView`](src/components/booking/booking-status-view.tsx)):
-  what was booked and where it stands, live from `bookings.byToken`:
-  booked (with how to pay, by when, when Sofie has a bankgiro or Swish
-  number saved; otherwise that the invoice comes by email), paid (receipt
-  number and day) or cancelled. While booked it follows the confirmation
-  ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
-  on its way, "Din plats är reserverad 💕" with a progress block (the
-  step, held at least 600 ms by
-  [`use-held-value.ts`](src/lib/use-held-value.ts) and read out by screen
-  readers; a bar that fills; after about 8 seconds light lines in turn,
-  pure CSS `.wait-line` in `styles/app.css`, no fading with reduced
-  motion); sent with no webhook since (2 minutes), "Bekräftelsen är skickad
-  till …"; until delivered, a box to save the page's link with a copy
-  button; delivered, "Du är bokad! Bekräftelse skickad till …"; didn't
-  arrive, "Vi kunde inte skicka till …" with a form to fix the address
-  (`bookings.changeConfirmationEmail`) or Sofie's email. Only "Du är
-  bokad" once Resend reports it delivered.
+  what was booked and where it stands, live from `bookings.byToken`
+  (`BookingPageState`). Nothing is booked until Swish says it is paid:
+  - **Paying:** "Vi skapar din Swish-betalning…" with a spinner while the
+    request is sent; then "Öppna Swish", a link to
+    `swish://paymentrequest?token=…&callbackurl=<this page>` that opens the
+    Swish app on a phone and brings the payer back here, and a QR code
+    (`D` and the token, drawn as inline SVG with
+    [`uqr`](https://github.com/unjs/uqr) in
+    [`qr-code.tsx`](src/components/booking/qr-code.tsx)) to scan with the
+    Swish app on another phone. The button leads on a phone, the code from
+    `md` up (CSS order only). When the request runs out is said once as a
+    time ("går ut kl. 14:32"), with no timer: the page moves on by itself.
+    The places are held only while the request is live.
+  - **Declined, failed or run out:** why, that no money was taken and the
+    place isn't booked, and "Försök igen" (`bookings.retryPayment`), which
+    starts a new request; the page follows it live. When the backend won't
+    offer it (`RetryOffer` `unavailable`: the course ended, closed or filled
+    up, or no Swish number is saved), the reason instead of the button; a
+    refusal or failed call is said under the button.
+  - **Paid:** "YES! Din plats är bokad!", the receipt number and the day it
+    was paid, what happens next, and one link to put the days in a
+    calendar. With an email, its confirmation's progress
+    ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
+    a progress block while on its way (the step, held at least 600 ms by
+    [`use-held-value.ts`](src/lib/use-held-value.ts) and read out by screen
+    readers; a bar that fills; after about 8 seconds light lines in turn,
+    pure CSS `.wait-line` in `styles/app.css`, no fading with reduced
+    motion); sent with no webhook since (2 minutes), "Bekräftelsen är
+    skickad till …"; delivered, "Bekräftelsen och kvittot har kommit fram
+    till …"; didn't arrive, "Vi kunde inte skicka till …".
+  - **Invoiced** (legacy, booked before Swish): booked, and the invoice
+    comes from Sofie. No payment details are shown.
+  - **Cancelled:** said so, with Sofie's email.
+
+  **Email:** where `canGiveEmail` (none was given, or the confirmation
+  didn't arrive), a form calls `bookings.giveEmail`: "Lägg till e-post"
+  for a booking without one (its confirmation with the receipt goes there
+  once paid, or at once if it is), "Rätta e-postadressen" for one that
+  didn't arrive, with Sofie's email beside it; a refusal shows on the
+  field. A booking without an email has a box to save the page's link
+  with a copy button: the page is its confirmation and receipt. A booking
+  with one gets the box until its confirmation is delivered, then a quiet
+  line saying the same.
   The emails link to it. The address is the key to the booking, so the page is `noindex`,
   `Cache-Control: private, no-store`, sends no referrer, and its token is
   cut out of everything sent to Sentry
   ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in
   `instrument.*.ts`). A token that is nobody's says so plainly. Nothing
   typed in the form is logged, and error messages never repeat it.
+
 - **One submit at a time:** [`Form`](src/components/Form.tsx) ignores a
   second submit while one is being sent.
 - **A single class** (a course of one week) is named by its date and priced
@@ -310,7 +343,7 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
 - **Test addresses:** on `vite dev` and previews (`showTestAddresses` in
   [`test-addresses.ts`](src/lib/test-addresses.ts), the preview badge's
   gate), a dashed row of chips under the email field (and the booking
-  page's "fix the address" field):
+  page's email form):
   [`TestAddressPicker`](src/components/test-address-picker.tsx). ✅
   Levereras · ⏳ Försenad · ↩️ Studsar · ⚠️ Spam · 🚫 Spärrad · 🔁 Lyckas andra gången
   · ⛔ Avvisas · 🤐 Tyst: each fills in that case's test address with a
@@ -325,13 +358,13 @@ Seven sections, in the header of every admin page:
 
 | Route                                                                                                         | What                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                        |
+| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, invoiced bookings to mark paid, seller details or Swish number missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                               |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                     |
-| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                          |
+| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included, "Ingen e-post" for one without), "cancel" for any not paid or cancelled, "mark as paid" only for an invoiced (legacy) one, CSV. Each booking's anchor is its reference                                                                          |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                       |
-| `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                       |
+| `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)), and one per booking made without an email; opening one shows their bookings                                                                                                                                            |
 | `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)                          | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                           |
-| `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class))                                                                                               |
+| `/admin/settings`                                                                                             | The seller details receipts print, and the Swish Handel number (`123 …`, required) every booking pays to; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class))                                                                                                                       |
 | `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second |
 
 - **Machine diagrams** ([`machine-diagram.ts`](src/lib/machine-diagram.ts)):
@@ -358,7 +391,8 @@ Seven sections, in the header of every admin page:
   headings, with `?show=upcoming|draft|past` to narrow it; full and past
   rows are greyed out with the reason as their badge, drafts are
   highlighted. Each row shows when (a single class by its date, a round by
-  its start and weeks), each day's time and places left, and booked/paid.
+  its start and weeks), each day's time and places left, and how many
+  bookings are paid and how many hold places waiting to be paid.
 - **Publishing** ([`publish-course.tsx`](src/components/admin/publish-course.tsx)):
   every draft is in one to-do on `/admin` (folded when there are more than
   three) and highlighted in the course list, each with "Publicera", which
@@ -400,6 +434,15 @@ Seven sections, in the header of every admin page:
   red with Resend's reason. Every such problem is also the first to-do on
   `/admin` ("Mejl som inte kom fram"), with a link to the booking's card
   and "Markera som klart" once Sofie has reached the person another way.
+- **Booking statuses** (`BookingStatus`,
+  [`admin-bookings.ts`](src/lib/admin-bookings.ts)): "Betalar nu" (a Swish
+  request is live), "Obetald" (Swish ended it unpaid, or it ran out; the
+  places are free and the participant may try again), "Betald", "Avbokad",
+  and "Faktureras" for a booking from before Swish, which Sofie invoices by
+  hand. Only that one is marked paid by hand ("Markera som betald", with
+  bankgiro, Swish or other and the day); `markPaid` refuses any other
+  (`BOOKING_NOT_INVOICED`). Swish-paid bookings show "Swish" as their
+  method. A course's page counts each status that has bookings.
 - **Personnummer and addresses** are shown on a booking's own card and
   written to CSV files, nowhere else. The lists across courses come from
   `bookings.listAll`, which has neither; exporting such a list fetches them
@@ -408,7 +451,8 @@ Seven sections, in the header of every admin page:
   [`email-previews.ts`](src/lib/email-previews.ts)): a list of every email;
   opening one renders it in its loader with the backend's own made-up cases
   ([`emailPreviews.ts`](../backend/src/emailPreviews.ts): a course and a
-  single class, with and without payment details, a receipt with VAT)
+  single class, paid with Swish or invoiced from before Swish, a
+  notification for a booking without an email, a receipt with VAT)
   through the very `render*` functions the backend sends with, loaded on
   demand so React Email stays out of other pages. Case, language, width
   (600 / 375 px) and "as email" / "as text" are links in the address. The
@@ -419,7 +463,8 @@ Seven sections, in the header of every admin page:
   backend's fake sender only logs it.
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
   name, last name (empty for a booking made before the form asked for
-  them apart), personnummer, street, postal code, city and email first (Fortnox's
+  them apart), personnummer, street, postal code, city and email (empty
+  for a booking without one) first (Fortnox's
   customer import), then days, amount, reference, status, dates, receipt
   number and course. Health and injuries stay on the booking's card. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a

@@ -81,9 +81,10 @@ export type BookingDeps = {
 
 /**
  * The booking form's submit (`onBook`): `bookings.start` (a mutation)
- * books, holding the place, and the booking's page replaces the form at
- * once, where the confirmation's progress shows live; or it answers why it
- * didn't book (`BookingRejection`), for the form to show. The page replaces
+ * books and starts its Swish payment (holding the place while it is
+ * live), and the booking's page replaces the form at once, where the
+ * payment shows live; or it answers why it didn't book
+ * (`BookingRejection`), for the form to show. The page replaces
  * the form, so "back" doesn't offer to send it again. Rejects only when the
  * call itself failed.
  *

@@ -47,12 +47,14 @@ export function EmptyState(props: { body: string; children: ReactNode; title: st
 export const TEXT_LINK = "font-semibold text-primary underline underline-offset-4";
 
 const statusVariants = {
-  booked: "secondary",
   cancelled: "outline",
+  invoiced: "secondary",
   paid: "default",
+  paying: "secondary",
+  unpaid: "outline",
 } as const satisfies Record<BookingStatus, ComponentProps<typeof Badge>["variant"]>;
 
-/** Where a booking stands: unpaid, paid or cancelled. */
+/** Where a booking stands: paying, unpaid, paid, cancelled, or invoiced (legacy). */
 export function BookingStatusBadge(props: { status: BookingStatus }) {
   return <Badge variant={statusVariants[props.status]}>{bookingStatusLabel(props.status)}</Badge>;
 }

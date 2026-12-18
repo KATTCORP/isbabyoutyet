@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
-import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
+import type {
+  BookingView,
+  GiveEmailResult,
+  RetryPaymentResult,
+  RetryProblem,
+} from "@strongbysofie/backend/src/bookings";
+import type { ConfirmationPhase } from "@strongbysofie/backend/src/emailDeliveries";
 import { fireEvent, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { expect, test, vi } from "vitest";
 
 import { confirmationStep, playfulOrder } from "@/components/booking/booking-confirmation";
@@ -10,11 +17,27 @@ import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
+const PAID: BookingView["state"] = {
+  kind: "paid",
+  paidOn: "2027-01-14",
+  receiptNumber: "SBS-2027-0001",
+};
+
+/** Anna, with her email and where its confirmation stands. */
+function withEmail(confirmation: ConfirmationPhase): BookingView["participant"] {
+  return {
+    contact: { confirmation, email: "anna@example.com", kind: "email" },
+    name: "Anna Andersson",
+  };
+}
+
+const NO_EMAIL: BookingView["participant"] = { contact: { kind: "none" }, name: "Anna Andersson" };
+
+/** A paid booking of Tuesdays and Thursdays, its confirmation delivered. */
 function booking(overrides: Partial<BookingView>): BookingView {
   return {
     amountSek: 1650,
-    canChangeEmail: false,
-    confirmation: "delivered",
+    canGiveEmail: false,
     course: {
       id: "course-mamma",
       kind: "mammatraning",
@@ -24,25 +47,35 @@ function booking(overrides: Partial<BookingView>): BookingView {
       venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
       weeks: 6,
     },
-    paidOn: null,
-    participant: { email: "anna@example.com", name: "Anna Andersson" },
-    payment: null,
-    receiptNumber: null,
+    participant: withEmail("delivered"),
     reference: "Q2MXHP",
     sessions: [
       { endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 },
       { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
     ],
     sessionsPerWeek: 2,
-    status: "confirmed",
+    state: PAID,
     ...overrides,
   };
 }
 
-/** The booking's page's `onChangeEmail`, for tests that don't change it. */
-const noChange = vi.fn<(email: string) => Promise<ConfirmationEmailChange>>(async () => ({
-  outcome: "changed",
-}));
+const CALLBACK_URL = "https://strongbysofie.se/booking/AAAAAAAAAAAAAAAAAAAAAA";
+
+type PageProps = ComponentProps<typeof BookingStatusView>;
+
+/** The booking's page for `overrides.booking` (a paid one unless given), with handlers that do nothing. */
+async function renderPage(overrides: Partial<PageProps>) {
+  const props: PageProps = {
+    booking: booking({}),
+    callbackUrl: CALLBACK_URL,
+    locale: "sv",
+    onGiveEmail: vi.fn<PageProps["onGiveEmail"]>(async () => ({ outcome: "given" })),
+    onRetry: vi.fn<PageProps["onRetry"]>(async () => ({ outcome: "retrying" })),
+    testAddresses: false,
+    ...overrides,
+  };
+  return await renderWithRouter(<BookingStatusView {...props} />);
+}
 
 function page() {
   const found = document.querySelector<HTMLElement>("[data-booking-page]");
@@ -52,61 +85,315 @@ function page() {
   return found;
 }
 
-test("a booking's page says what was booked, what it costs and that the invoice comes by email", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({})}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
+function heading() {
+  return screen.getByRole("heading", { level: 1 }).textContent;
+}
 
-  expect(page().dataset["bookingStatus"]).toBe("confirmed");
+/** The booking's calendar links on the page, by their `href`. */
+function calendarLinks() {
+  return Array.from(document.querySelectorAll("a[data-booking-calendar]"), (link) =>
+    link.getAttribute("href"),
+  );
+}
+
+test("paid: booked, with the receipt number, the day it was paid, what was booked, and a calendar link", async () => {
+  using _view = await renderPage({});
+
+  expect(page().dataset["bookingStatus"]).toBe("paid");
+  expect(heading()).toBe(m.book_done_title());
   const text = page().textContent ?? "";
   for (const expected of [
+    m.book_done_body({ name: "Anna Andersson" }),
+    m.booking_status_paid({ date: "14 januari 2027" }),
+    "SBS-2027-0001",
     "Q2MXHP",
     "Mammaträning vår",
     "Tisdagar 10:00–11:00",
     "Torsdagar 10:00–11:00",
     "Malmö Muay Thai",
+    m.booking_amount_paid(),
     priceLabel(1650, "sv"),
-    m.booking_status_booked(),
-    m.book_done_invoice(),
     m.booking_confirmation_delivered({ email: "anna@example.com" }),
+    m.book_done_receipt_email(),
+    m.book_done_group_chat(),
     m.booking_keep_link(),
   ]) {
     expect(text).toContain(expected);
   }
+  // Delivered: no box to save the link, no Swish, no invoice.
+  expect(document.querySelector("[data-save-link]")).toBeNull();
+  expect(document.querySelector("[data-swish-payment]")).toBeNull();
+  expect(text).not.toContain(m.book_done_invoice());
+  expect(calendarLinks()).toEqual(["/calendar/mammatraning-var-2027.ics?sessions=tue,thu"]);
   expect(screen.getByRole("link", { name: m.book_done_home() }).getAttribute("href")).toBe("/");
 });
 
-test("until the confirmation has arrived, the place is reserved, not booked, and the page shows its way live", async () => {
+test("while the Swish payment is set up, it says so, and nothing is booked yet", async () => {
+  using _view = await renderPage({ booking: booking({ state: { kind: "startingPayment" } }) });
+
+  expect(page().dataset["bookingStatus"]).toBe("startingPayment");
+  expect(heading()).toBe(m.booking_paying_title());
+  expect(screen.getByRole("status").textContent).toBe(m.booking_paying_starting());
+  const text = page().textContent ?? "";
+  expect(text).toContain(
+    m.booking_paying_body({ amount: priceLabel(1650, "sv"), name: "Anna Andersson" }),
+  );
+  expect(text).toContain(m.booking_status_paying());
+  expect(text).toContain(m.book_done_amount());
+  expect(text).not.toContain(m.book_done_title());
+  expect(text).not.toContain(m.book_done_next());
+  expect(calendarLinks()).toEqual([]);
+});
+
+test("waiting for Swish: a button that opens Swish with this page to come back to, a QR code of D + token, and when it runs out", async () => {
+  const token = "c28a4061470f4af48973bd2a4a27b5b3";
+  // 13:32 UTC is 14:32 in Stockholm in January.
+  const expiresAt = Date.parse("2027-01-12T13:32:00.000Z");
+  using _view = await renderPage({
+    booking: booking({ state: { expiresAt, kind: "awaitingPayment", token } }),
+  });
+
+  expect(heading()).toBe(m.booking_paying_title());
+  const href = screen.getByRole("link", { name: m.booking_swish_open() }).getAttribute("href");
+  expect(href).toBe(
+    `swish://paymentrequest?token=${token}&callbackurl=${encodeURIComponent(CALLBACK_URL)}`,
+  );
+  expect(new URL(href ?? "").searchParams.get("callbackurl")).toBe(CALLBACK_URL);
+  const qr = screen.getByRole("img", { name: m.booking_swish_qr_label() });
+  expect(qr.tagName.toLowerCase()).toBe("svg");
+  expect(qr.querySelector("path")?.getAttribute("d")).toMatch(/^M\d+ \d+h\d+v1h-\d+z/u);
+  const text = page().textContent ?? "";
+  expect(text).toContain(m.booking_swish_expires({ time: "14:32" }));
+  expect(text).toContain(m.booking_swish_waiting());
+  expect(text).toContain(m.booking_status_paying());
+  expect(calendarLinks()).toEqual([]);
+});
+
+test("the QR code changes with the token it holds", async () => {
+  const pathFor = async (token: string) => {
+    using _view = await renderPage({
+      booking: booking({ state: { expiresAt: 0, kind: "awaitingPayment", token } }),
+    });
+    return screen
+      .getByRole("img", { name: m.booking_swish_qr_label() })
+      .querySelector("path")
+      ?.getAttribute("d");
+  };
+
+  expect(await pathFor("aaaa")).not.toBe(await pathFor("bbbb"));
+});
+
+/** A payment that ended unpaid, and what the page says of it. */
+type Ended = {
+  readonly body: () => string;
+  readonly state: BookingView["state"];
+  readonly title: () => string;
+};
+
+test.each([
+  {
+    body: m.booking_declined_body,
+    state: { kind: "paymentFailed", reason: "declined", retry: { kind: "available" } },
+    title: m.booking_declined_title,
+  },
+  {
+    body: m.booking_error_body,
+    state: { kind: "paymentFailed", reason: "error", retry: { kind: "available" } },
+    title: m.booking_error_title,
+  },
+  {
+    body: m.booking_expired_body,
+    state: { kind: "expired", retry: { kind: "available" } },
+    title: m.booking_expired_title,
+  },
+] satisfies ReadonlyArray<Ended>)(
+  "ended unpaid ($state.kind $state.reason): says why, not booked, and offers to try again",
+  async (ended) => {
+    const onRetry = vi.fn<PageProps["onRetry"]>(async () => ({ outcome: "retrying" }));
+    using _view = await renderPage({ booking: booking({ state: ended.state }), onRetry });
+
+    expect(heading()).toBe(ended.title());
+    const text = page().textContent ?? "";
+    expect(text).toContain(ended.body());
+    expect(text).toContain(m.booking_status_unpaid());
+    expect(text).not.toContain(m.book_done_title());
+    expect(calendarLinks()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: m.booking_retry() }));
+    await vi.waitFor(() => {
+      expect(onRetry).toHaveBeenCalledOnce();
+    });
+    // The page follows the new payment live; nothing more is said here.
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);
+
+test("trying again can be refused, or fail, and says why under the button", async () => {
+  const state: BookingView["state"] = { kind: "expired", retry: { kind: "available" } };
+  {
+    using _view = await renderPage({
+      booking: booking({ state }),
+      onRetry: vi.fn<PageProps["onRetry"]>(async (): Promise<RetryPaymentResult> => ({
+        outcome: "rejected",
+        problem: "TOO_MANY_ATTEMPTS",
+      })),
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.booking_retry() }));
+    expect((await screen.findByRole("alert")).textContent).toBe(m.booking_retry_too_many());
+  }
+  using _view = await renderPage({
+    booking: booking({ state }),
+    onRetry: vi.fn<PageProps["onRetry"]>(async () => {
+      throw new Error("socket closed");
+    }),
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.booking_retry() }));
+  expect((await screen.findByRole("alert")).textContent).toBe(m.booking_retry_failed());
+});
+
+test.each([
+  ["COURSE_ENDED", m.book_problem_course_ended],
+  ["COURSE_NOT_OPEN", m.book_problem_course_not_open],
+  ["PAYMENT_NOT_SET_UP", m.book_problem_payment_not_set_up],
+  ["SESSION_FULL", m.booking_retry_session_full],
+] as const satisfies ReadonlyArray<readonly [RetryProblem, () => string]>)(
+  "when it can't be tried again (%s), it says why instead of offering to",
+  async (problem, message) => {
+    using _view = await renderPage({
+      booking: booking({ state: { kind: "expired", retry: { kind: "unavailable", problem } } }),
+    });
+
+    expect(screen.queryByRole("button", { name: m.booking_retry() })).toBeNull();
+    expect(document.querySelector("[data-retry-unavailable]")?.textContent).toBe(message());
+  },
+);
+
+test("invoiced, from before Swish: booked, and the invoice comes from Sofie", async () => {
+  using _view = await renderPage({ booking: booking({ state: { kind: "invoiced" } }) });
+
+  expect(heading()).toBe(m.book_done_title());
+  const text = page().textContent ?? "";
+  expect(text).toContain(m.booking_status_booked());
+  expect(text).toContain(m.book_done_invoice());
+  expect(text).toContain(m.book_done_amount());
+  expect(document.querySelector("[data-swish-payment]")).toBeNull();
+  expect(calendarLinks()).toEqual(["/calendar/mammatraning-var-2027.ics?sessions=tue,thu"]);
+});
+
+test("a cancelled booking says so, with how to reach Sofie, and nothing else to do", async () => {
+  using _view = await renderPage({ booking: booking({ state: { kind: "cancelled" } }) });
+
+  expect(page().dataset["bookingStatus"]).toBe("cancelled");
+  expect(heading()).toBe(m.booking_cancelled_title());
+  const text = page().textContent ?? "";
+  expect(text).toContain(m.booking_status_cancelled());
+  expect(text).toContain(CONTACT_EMAIL);
+  expect(text).not.toContain(m.booking_keep_link());
+  expect(text).not.toContain(m.booking_confirmation_delivered({ email: "anna@example.com" }));
+  expect(calendarLinks()).toEqual([]);
+});
+
+test("without an email, the page is the booking's only record: it says so, gives the receipt number, and offers to add one", async () => {
+  const onGiveEmail = vi.fn<PageProps["onGiveEmail"]>(async () => ({ outcome: "given" }));
+  using _view = await renderPage({
+    booking: booking({ canGiveEmail: true, participant: NO_EMAIL }),
+    onGiveEmail,
+  });
+
+  expect(heading()).toBe(m.book_done_title());
+  const save = document.querySelector("[data-save-link]")?.textContent ?? "";
+  expect(save).toContain(m.booking_save_link_note_no_email());
+  const text = page().textContent ?? "";
+  expect(text).toContain("SBS-2027-0001");
+  expect(text).toContain(m.book_done_receipt_page());
+  expect(text).not.toContain(m.booking_keep_link());
+  expect(screen.getByRole("heading", { name: m.booking_add_email_title() })).toBeTruthy();
+  expect(text).toContain(m.booking_add_email_body());
+
+  fireEvent.change(screen.getByLabelText(m.booking_email_label()), {
+    target: { value: "anna@example.org" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.booking_add_email_submit() }));
+  await vi.waitFor(() => {
+    expect(onGiveEmail).toHaveBeenCalledWith("anna@example.org");
+  });
+});
+
+test("an email can be added while paying too, and the Swish payment still leads", async () => {
+  using _view = await renderPage({
+    booking: booking({
+      canGiveEmail: true,
+      participant: NO_EMAIL,
+      state: { expiresAt: 0, kind: "awaitingPayment", token: "abc" },
+    }),
+  });
+
+  expect(document.querySelector("[data-swish-payment]")).not.toBeNull();
+  expect(document.querySelector('[data-give-email="add"]')).not.toBeNull();
+  const swish = document.querySelector("[data-swish-payment]");
+  const giveEmail = document.querySelector("[data-give-email]");
+  if (!swish || !giveEmail) {
+    throw new Error("expected the Swish payment and the email form");
+  }
+  expect(swish.compareDocumentPosition(giveEmail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("an address the backend refuses is said on the field", async () => {
+  for (const [problem, message] of [
+    ["EMAIL_INVALID", m.booking_email_invalid],
+    ["TOO_MANY_ATTEMPTS", m.booking_email_too_many],
+    ["NOT_NEEDED", m.booking_not_needed],
+  ] as const) {
+    using _view = await renderPage({
+      booking: booking({ canGiveEmail: true, participant: NO_EMAIL }),
+      onGiveEmail: vi.fn<PageProps["onGiveEmail"]>(async (): Promise<GiveEmailResult> => ({
+        outcome: "rejected",
+        problem,
+      })),
+    });
+    fireEvent.change(screen.getByLabelText(m.booking_email_label()), {
+      target: { value: "anna@example" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.booking_add_email_submit() }));
+    expect(await screen.findByText(message())).toBeTruthy();
+  }
+});
+
+test("the email form offers the test-address picker where the page asks for it", async () => {
+  const onGiveEmail = vi.fn<PageProps["onGiveEmail"]>(async () => ({ outcome: "given" }));
+  using _view = await renderPage({
+    booking: booking({ canGiveEmail: true, participant: NO_EMAIL }),
+    onGiveEmail,
+    testAddresses: true,
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.test_address_delayed() }));
+  expect(screen.getByLabelText<HTMLInputElement>(m.booking_email_label()).value).toMatch(
+    /^delivered\+delay\+[a-z0-9]{4}@resend\.dev$/u,
+  );
+  fireEvent.click(screen.getByRole("button", { name: m.booking_add_email_submit() }));
+  await vi.waitFor(() => {
+    expect(onGiveEmail).toHaveBeenCalledWith(expect.stringMatching(/\+delay\+/u));
+  });
+});
+
+test("once paid, the confirmation's way shows live, with the box to save the link until it arrives", async () => {
   for (const [phase, step] of [
     ["sending", m.book_wait_sending({ email: "anna@example.com" })],
     ["accepted", m.book_wait_delivering()],
     ["retrying", m.book_wait_retrying()],
   ] as const) {
-    using _view = await renderWithRouter(
-      <BookingStatusView
-        booking={booking({ confirmation: phase, status: "reserved" })}
-        locale="sv"
-        onChangeEmail={noChange}
-        testAddresses={false}
-      />,
-    );
+    using _view = await renderPage({ booking: booking({ participant: withEmail(phase) }) });
 
     const text = page().textContent ?? "";
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
-    expect(text).not.toContain(m.book_done_title());
+    expect(heading()).toBe(m.book_done_title());
     expect(text).toContain(m.booking_pending_body({ email: "anna@example.com" }));
-    // The step is read out as it changes; the steady line says the place is reserved.
+    // The step is read out as it changes; the steady line says the place is booked.
     expect(screen.getByRole("status").textContent).toBe(step);
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
-    expect(text).toContain(m.book_wait_reserved());
-    // The facts say so too, never "Bokad".
-    expect(text).toContain(m.booking_status_reserved());
-    expect(text).not.toContain(m.booking_status_booked());
+    expect(text).toContain(m.book_wait_booked());
+    expect(document.querySelector("[data-save-link]")?.textContent).toContain(
+      m.booking_save_link_note(),
+    );
     // The light lines are there for later (CSS brings them in after about 8 s), each once.
     const lines = [...document.querySelectorAll(".wait-line")].map((line) => line.textContent);
     expect(lines[0]).toBe(m.book_wait_playful_1());
@@ -114,113 +401,78 @@ test("until the confirmation has arrived, the place is reserved, not booked, and
   }
 });
 
-test("sent with no word since (no webhook): says it was sent, not booked, and to check spam", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ confirmation: "sent", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
-  expect(page().textContent).toContain(m.booking_confirmation_sent({ email: "anna@example.com" }));
-  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
-  expect(document.querySelector("[data-save-link]")).not.toBeNull();
+test("sent with no word since, or held for a reason of ours: said so, and no other address asked for", async () => {
+  for (const [phase, message] of [
+    ["sent", m.booking_confirmation_sent],
+    ["held", m.booking_confirmation_held],
+  ] as const) {
+    using _view = await renderPage({ booking: booking({ participant: withEmail(phase) }) });
+    expect(page().textContent).toContain(message({ email: "anna@example.com" }));
+    expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
+    expect(document.querySelector("[data-save-link]")).not.toBeNull();
+    expect(screen.queryByLabelText(m.booking_email_label())).toBeNull();
+  }
 });
 
-test("until delivered, the page asks to save its link, and copies it", async () => {
-  const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
-  using _clipboard: Disposable = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
-  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ confirmation: "accepted", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(screen.getByRole("heading", { name: m.booking_save_link_title() })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: m.booking_copy_link() }));
-  await vi.waitFor(() => {
-    expect(writeText).toHaveBeenCalledWith(window.location.href);
+test("didn't arrive: says so, and offers to fix the address, or Sofie's email", async () => {
+  const onGiveEmail = vi.fn<PageProps["onGiveEmail"]>(async () => ({ outcome: "given" }));
+  using _view = await renderPage({
+    booking: booking({ canGiveEmail: true, participant: withEmail("undelivered") }),
+    onGiveEmail,
   });
-});
-
-test("delivered: booked, with where the confirmation went", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({})}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
-  expect(page().textContent).toContain(
-    m.booking_confirmation_delivered({ email: "anna@example.com" }),
-  );
-  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
-  // Delivered: the quiet line at the bottom says to keep the link; no box.
-  expect(document.querySelector("[data-save-link]")).toBeNull();
-});
-
-test("didn't arrive: says so, offers to fix the address, or Sofie's email, and shows why a fix was refused", async () => {
-  const onChangeEmail = vi.fn<(email: string) => Promise<ConfirmationEmailChange>>(async () => ({
-    outcome: "rejected",
-    problem: "TOO_MANY_ATTEMPTS",
-  }));
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ canChangeEmail: true, confirmation: "undelivered", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={onChangeEmail}
-      testAddresses={false}
-    />,
-  );
 
   expect(screen.getByRole("alert").textContent).toBe(
     m.booking_confirmation_failed({ email: "anna@example.com" }),
   );
+  expect(screen.getByRole("heading", { name: m.booking_fix_email_title() })).toBeTruthy();
   expect(screen.getByRole("link", { name: CONTACT_EMAIL }).getAttribute("href")).toBe(
     `mailto:${CONTACT_EMAIL}`,
   );
-  fireEvent.change(screen.getByLabelText(m.booking_fix_email_label()), {
+  fireEvent.change(screen.getByLabelText(m.booking_email_label()), {
     target: { value: "anna@example.org" },
   });
   fireEvent.click(screen.getByRole("button", { name: m.booking_fix_email_submit() }));
-
   await vi.waitFor(() => {
-    expect(onChangeEmail).toHaveBeenCalledWith("anna@example.org");
+    expect(onGiveEmail).toHaveBeenCalledWith("anna@example.org");
   });
-  expect(await screen.findByText(m.booking_fix_email_too_many())).toBeTruthy();
 });
 
-test("fixing the address offers the test-address picker where the page asks for it", async () => {
-  const onChangeEmail = vi.fn<(email: string) => Promise<ConfirmationEmailChange>>(async () => ({
-    outcome: "changed",
-  }));
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ canChangeEmail: true, confirmation: "undelivered", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={onChangeEmail}
-      testAddresses
-    />,
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: m.test_address_delayed() }));
-  expect(screen.getByLabelText<HTMLInputElement>(m.booking_fix_email_label()).value).toMatch(
-    /^delivered\+delay\+[a-z0-9]{4}@resend\.dev$/u,
-  );
-  fireEvent.click(screen.getByRole("button", { name: m.booking_fix_email_submit() }));
-  await vi.waitFor(() => {
-    expect(onChangeEmail).toHaveBeenCalledWith(expect.stringMatching(/\+delay\+/u));
+test("didn't arrive but another address isn't offered: no form", async () => {
+  using _view = await renderPage({
+    booking: booking({ canGiveEmail: false, participant: withEmail("undelivered") }),
   });
+  expect(screen.queryByLabelText(m.booking_email_label())).toBeNull();
+});
+
+test("before any confirmation is sent (unknown), nothing is said of the email", async () => {
+  using _view = await renderPage({
+    booking: booking({
+      participant: withEmail("unknown"),
+      state: { expiresAt: 0, kind: "awaitingPayment", token: "abc" },
+    }),
+  });
+  expect(document.querySelector("[data-confirmation]")).toBeNull();
+  expect(document.querySelector("[data-save-link]")).toBeNull();
+  expect(page().textContent).toContain(m.booking_keep_link());
+});
+
+test("the box copies the page's link, and says so when it can't", async () => {
+  for (const works of [true, false]) {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => {
+      if (!works) {
+        throw new Error("denied");
+      }
+    });
+    using _clipboard: Disposable = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    using _view = await renderPage({ booking: booking({ participant: NO_EMAIL }) });
+
+    expect(screen.getByRole("heading", { name: m.booking_save_link_title() })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: m.booking_copy_link() }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(window.location.href);
+    });
+  }
 });
 
 test("the light lines come in a fixed order per booking, the first first, none twice", () => {
@@ -248,14 +500,7 @@ test("each step says where the confirmation is, and fills the bar further", () =
 });
 
 test("a booking's page has the site's header, leading back to the home page and its courses", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({})}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
+  using _view = await renderPage({});
 
   const header = within(screen.getByRole("banner"));
   expect(header.getByRole("link", { name: m.book_home_label() }).getAttribute("href")).toBe("/");
@@ -264,248 +509,30 @@ test("a booking's page has the site's header, leading back to the home page and 
   );
 });
 
-test("with a bankgiro and Swish to pay to, it says what to pay, where, marked with what and by when", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({
-        payment: {
-          amountSek: 1650,
-          bankgiro: "5050-1055",
-          dueDate: "2027-01-22",
-          reference: "Q2MXHP",
-          swish: "123 123 45 67",
-        },
-      })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  const payment = document.querySelector<HTMLElement>("[data-booking-payment]");
-  const said = m.booking_pay_body({
-    amount: priceLabel(1650, "sv"),
-    date: "22 januari 2027",
-    reference: "Q2MXHP",
-    to: "bankgiro 5050-1055 eller Swish 123 123 45 67",
-  });
-  expect(payment?.textContent).toContain(said);
-  expect(page().textContent).toContain(m.booking_status_booked_pay({ date: "22 januari 2027" }));
-  expect(page().textContent).not.toContain(m.book_done_invoice());
-  expect(page().textContent).toContain(m.booking_pay_next({ date: "22 januari 2027" }));
-});
-
-test("with only Swish, it names only Swish", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({
-        payment: {
-          amountSek: 1650,
-          bankgiro: null,
-          dueDate: "2027-01-22",
-          reference: "Q2MXHP",
-          swish: "070-174 06 99",
-        },
-      })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  const text = document.querySelector("[data-booking-payment]")?.textContent ?? "";
-  expect(text).toContain("till Swish 070-174 06 99 så snart du kan, senast 22 januari 2027");
-  // Paying secures the spot: said first, in the heading.
-  expect(document.querySelector("#booking-pay")?.textContent).toBe(m.booking_pay_title());
-  expect(text).not.toContain(m.booking_pay_bankgiro());
-});
-
-test("once paid, it says when, with the receipt number, and no longer talks about the invoice", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ paidOn: "2027-01-14", receiptNumber: "SBS-2027-0001", status: "paid" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(page().dataset["bookingStatus"]).toBe("paid");
-  // Paid is what secures the spot.
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_paid_title());
-  const text = page().textContent ?? "";
-  expect(text).toContain(m.booking_status_paid({ date: "14 januari 2027" }));
-  expect(text).toContain("SBS-2027-0001");
-  expect(text).not.toContain(m.book_done_invoice());
-  expect(text).not.toContain(m.booking_status_booked());
-});
-
-test("a cancelled booking says so, with how to reach Sofie", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ status: "cancelled" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(page().dataset["bookingStatus"]).toBe("cancelled");
-  const text = page().textContent ?? "";
-  expect(text).toContain(m.booking_status_cancelled());
-  expect(text).toContain(CONTACT_EMAIL);
-  expect(text).not.toContain(m.book_done_invoice());
-  expect(text).not.toContain(m.booking_keep_link());
-});
-
 test("a single class is shown by its date, and a women's class says it is without babies", async () => {
-  const single = booking({
-    amountSek: 150,
-    course: { ...booking({}).course, kind: "tjejtraning", startDate: "2026-12-29", weeks: 1 },
-    sessions: [{ endTime: "19:15", id: "tue", note: null, startTime: "18:00", weekday: 2 }],
-    sessionsPerWeek: 1,
+  using _view = await renderPage({
+    booking: booking({
+      amountSek: 150,
+      course: { ...booking({}).course, kind: "tjejtraning", startDate: "2026-12-29", weeks: 1 },
+      sessions: [{ endTime: "19:15", id: "tue", note: null, startTime: "18:00", weekday: 2 }],
+      sessionsPerWeek: 1,
+    }),
   });
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={single}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
 
   const text = page().textContent ?? "";
   expect(text).toContain("Tisdag 29 december 18:00–19:15");
   expect(text).not.toContain("Tisdagar");
   expect(text).not.toContain(m.book_done_starts({ date: "29 december 2026", weeks: 1 }));
   expect(text).toContain(m.book_no_babies());
-});
-
-/** The booking's calendar links on the page, by their `href`. */
-function calendarLinks(root: ParentNode) {
-  return Array.from(root.querySelectorAll("a[data-booking-calendar]"), (link) =>
-    link.getAttribute("href"),
-  );
-}
-
-test("one calendar link has exactly the days booked, until the booking is cancelled", async () => {
-  // Thursday booked alone, out of a course on Tuesdays and Thursdays.
-  const thursday = booking({
-    sessions: [{ endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 }],
-    sessionsPerWeek: 1,
-  });
-  for (const status of ["confirmed", "paid"] as const) {
-    using view = await renderWithRouter(
-      <BookingStatusView
-        booking={{ ...thursday, status }}
-        locale="sv"
-        onChangeEmail={noChange}
-        testAddresses={false}
-      />,
-    );
-    expect(calendarLinks(view.container)).toEqual([
-      "/calendar/mammatraning-var-2027.ics?sessions=thu",
-    ]);
-  }
-
-  {
-    using both = await renderWithRouter(
-      <BookingStatusView
-        booking={booking({})}
-        locale="sv"
-        onChangeEmail={noChange}
-        testAddresses={false}
-      />,
-    );
-    // Two days booked: still one link, both days in one file, and no Google link per day.
-    expect(calendarLinks(both.container)).toEqual([
-      "/calendar/mammatraning-var-2027.ics?sessions=tue,thu",
-    ]);
-    expect(screen.getByRole("link", { name: m.calendar_booking() })).toBeTruthy();
-    expect(both.container.querySelector('a[href*="/google/"]')).toBeNull();
-  }
-
-  using cancelled = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ status: "cancelled" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-  expect(calendarLinks(cancelled.container)).toEqual([]);
+  expect(calendarLinks()).toEqual(["/calendar/mammatraning-var-2027.ics?sessions=tue"]);
 });
 
 test("a link to no booking says so plainly, with how to reach Sofie", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView booking={null} locale="sv" onChangeEmail={noChange} testAddresses={false} />,
-  );
+  using _view = await renderPage({ booking: null });
 
   expect(document.querySelector("[data-booking-page]")).toBeNull();
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_not_found_title());
+  expect(heading()).toBe(m.booking_not_found_title());
   expect(screen.getByRole("link", { name: m.book_contact_cta() }).getAttribute("href")).toBe(
     `mailto:${CONTACT_EMAIL}`,
   );
-});
-
-test("a booking from before confirmations were followed says nothing of its email", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ confirmation: "unknown", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-  expect(document.querySelector("[data-confirmation]")).toBeNull();
-  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
-});
-
-test("not sent for a reason of ours: reserved, sent as soon as we can, and no other address asked for", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ confirmation: "held", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-  expect(page().textContent).toContain(m.booking_confirmation_held({ email: "anna@example.com" }));
-  expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
-  expect(page().textContent).not.toContain(
-    m.booking_confirmation_failed({ email: "anna@example.com" }),
-  );
-});
-
-test("didn't arrive but another address isn't offered: no form", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ canChangeEmail: false, confirmation: "undelivered", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-  expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
-});
-
-test("copying the link can fail, and says so", async () => {
-  const writeText = vi.fn<(text: string) => Promise<void>>(async () => {
-    throw new Error("denied");
-  });
-  using _clipboard: Disposable = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
-  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ confirmation: "accepted", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-  fireEvent.click(screen.getByRole("button", { name: m.booking_copy_link() }));
-  await vi.waitFor(() => {
-    expect(writeText).toHaveBeenCalled();
-  });
 });

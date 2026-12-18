@@ -32,6 +32,7 @@ function fillSeller() {
   fill(m.admin_settings_name(), " Sofie Exempelsson ");
   fill(m.admin_settings_organisation_number(), "1212121212");
   fill(m.admin_settings_address(), "Exempelgatan 1\n\n211 00 Malmö\n");
+  fill(m.admin_settings_swish(), "123 123 45 67");
 }
 
 test("before the details are saved, the page says why they are needed, with the form right there", async () => {
@@ -56,7 +57,7 @@ test("before the details are saved, the page says why they are needed, with the 
     approvedForFSkatt: true,
     name: "Sofie Exempelsson",
     organisationNumber: "121212-1212",
-    payment: { bankgiro: null, swish: null, termsDays: 10 },
+    payment: { swishNumber: "1231234567" },
     vat: { registered: false },
   } satisfies Seller);
   await vi.waitFor(() => {
@@ -71,7 +72,7 @@ test("saved details come back to edit, and the VAT rate is asked only of someone
     approvedForFSkatt: true,
     name: "Sofie Exempelsson",
     organisationNumber: "121212-1212",
-    payment: { bankgiro: "5050-1055", swish: null, termsDays: 14 },
+    payment: { swishNumber: "123 123 45 67" },
     vat: { registered: false },
   };
   using _view = await renderWithRouter(
@@ -96,42 +97,60 @@ test("saved details come back to edit, and the VAT rate is asked only of someone
   });
   expect(onSave.mock.calls[0]?.[0]).toMatchObject({
     approvedForFSkatt: false,
-    // The saved payment details come back and go out again unchanged.
-    payment: { bankgiro: "5050-1055", swish: null, termsDays: 14 },
+    // The saved Swish number comes back and goes out again.
+    payment: { swishNumber: "1231234567" },
     vat: { ratePercent: 6, registered: true },
   });
 });
 
-test("bankgiro and Swish are tidied as the backend stores them, and a bad one is said on its input", async () => {
+test("the Swish number is required, must be a business (Swish Handel) number, and is tidied as the backend stores it", async () => {
+  // Left empty, or a private mobile number, which isn't a Swish Handel number.
+  for (const typed of ["", "070-123 45 67"]) {
+    const refused = saving();
+    using _view = await renderWithRouter(
+      <SettingsView onSave={refused} seller={null} testData={false} />,
+    );
+    fillSeller();
+    fill(m.admin_settings_swish(), typed);
+    save();
+    expect(await screen.findByText(m.admin_settings_problem_swish())).toBeTruthy();
+    expect(invalid(m.admin_settings_swish())).toBe(true);
+    expect(refused).not.toHaveBeenCalled();
+  }
+
   const onSave = saving();
   using _view = await renderWithRouter(
     <SettingsView onSave={onSave} seller={null} testData={false} />,
   );
-  // Ten days unless she changes it.
-  expect(screen.getByLabelText<HTMLInputElement>(m.admin_settings_terms()).value).toBe("10");
-
+  // Only the Swish number: no bankgiro, no days to pay in.
+  expect(document.querySelectorAll("[data-payment-settings] input")).toHaveLength(1);
   fillSeller();
-  fill(m.admin_settings_bankgiro(), "5050-1056");
-  fill(m.admin_settings_swish(), "12345");
-  fill(m.admin_settings_terms(), "");
-  save();
-  expect(await screen.findByText(m.admin_settings_problem_bankgiro())).toBeTruthy();
-  expect(screen.getByText(m.admin_settings_problem_swish())).toBeTruthy();
-  expect(screen.getByText(m.admin_settings_problem_terms())).toBeTruthy();
-  expect(onSave).not.toHaveBeenCalled();
 
-  fill(m.admin_settings_bankgiro(), "50501055");
-  fill(m.admin_settings_swish(), "1231234567");
-  fill(m.admin_settings_terms(), "30");
+  fill(m.admin_settings_swish(), "123-123 45 67");
   save();
   await vi.waitFor(() => {
     expect(onSave).toHaveBeenCalledOnce();
   });
-  expect(onSave.mock.calls[0]?.[0].payment).toStrictEqual({
-    bankgiro: "5050-1055",
-    swish: "123 123 45 67",
-    termsDays: 30,
-  });
+  expect(onSave.mock.calls[0]?.[0].payment).toStrictEqual({ swishNumber: "1231234567" });
+});
+
+test("details saved before Swish payments come back without a Swish number, and the page says it is needed", async () => {
+  const seller: Seller = {
+    addressLines: ["Exempelgatan 1"],
+    approvedForFSkatt: true,
+    name: "Sofie Exempelsson",
+    organisationNumber: "121212-1212",
+    payment: { swishNumber: "" },
+    vat: { registered: false },
+  };
+  using _view = await renderWithRouter(
+    <SettingsView onSave={saving()} seller={seller} testData={false} />,
+  );
+
+  expect(document.querySelector("[data-seller-missing]")?.textContent).toBe(
+    m.admin_settings_missing(),
+  );
+  expect(screen.getByLabelText<HTMLInputElement>(m.admin_settings_swish()).value).toBe("");
 });
 
 test("a seller with VAT comes back with its rate filled in", async () => {
@@ -140,7 +159,7 @@ test("a seller with VAT comes back with its rate filled in", async () => {
     approvedForFSkatt: true,
     name: "Sofie Exempelsson",
     organisationNumber: "121212-1212",
-    payment: { bankgiro: null, swish: null, termsDays: 10 },
+    payment: { swishNumber: "123 123 45 67" },
     vat: { ratePercent: 6, registered: true },
   };
   using _view = await renderWithRouter(

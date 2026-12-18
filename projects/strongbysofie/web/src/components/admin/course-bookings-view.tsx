@@ -1,3 +1,4 @@
+import type { BookingStatus } from "@strongbysofie/backend/src/bookings";
 import type { CourseFields } from "@strongbysofie/backend/src/courseRules";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -12,6 +13,7 @@ import {
 import { CancelBookingButton, MarkPaidForm } from "@/components/admin/booking-actions";
 import type { BookingActions } from "@/components/admin/booking-actions";
 import {
+  BOOKING_STATUSES,
   dayLabel,
   emailStatusLabel,
   momentLabel,
@@ -55,7 +57,7 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
     course,
     createdAt: booking.createdAt,
     days: bookedDays(booking, opts),
-    email: booking.participant.email,
+    email: booking.participant.contact.kind === "email" ? booking.participant.contact.email : null,
     firstName: booking.participant.firstName,
     lastName: booking.participant.lastName,
     name: booking.participant.name,
@@ -111,6 +113,14 @@ function BookingEmails(props: { emails: ReadonlyArray<BookingEmail>; locale: Loc
   );
 }
 
+const statusCountLabels = {
+  cancelled: m.admin_bookings_count_cancelled,
+  invoiced: m.admin_bookings_count_invoiced,
+  paid: m.admin_bookings_count_paid,
+  paying: m.admin_bookings_count_paying,
+  unpaid: m.admin_bookings_count_unpaid,
+} as const satisfies Record<BookingStatus, (inputs: { count: number }) => string>;
+
 function BookingCard(props: {
   actions: BookingActions;
   booking: AdminBooking;
@@ -132,9 +142,16 @@ function BookingCard(props: {
       </div>
       <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <Fact label={m.admin_bookings_email()}>
-          <a className="underline underline-offset-4" href={`mailto:${participant.email}`}>
-            {participant.email}
-          </a>
+          {participant.contact.kind === "email" ? (
+            <a
+              className="underline underline-offset-4"
+              href={`mailto:${participant.contact.email}`}
+            >
+              {participant.contact.email}
+            </a>
+          ) : (
+            m.admin_bookings_no_email()
+          )}
         </Fact>
         <Fact label={m.admin_bookings_personal_number()}>
           {participant.personalNumber === null ? (
@@ -213,14 +230,17 @@ function BookingCard(props: {
           <p className="mt-1 whitespace-pre-line">{booking.details.health}</p>
         </div>
       )}
-      {booking.status === "booked" ? (
+      {booking.status === "paid" || booking.status === "cancelled" ? null : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="flex-1">
-            <MarkPaidForm actions={props.actions} booking={booking} />
-          </div>
+          {/* Only a legacy invoiced booking is marked paid by hand; the rest pay with Swish. */}
+          {booking.status === "invoiced" ? (
+            <div className="flex-1">
+              <MarkPaidForm actions={props.actions} booking={booking} />
+            </div>
+          ) : null}
           <CancelBookingButton actions={props.actions} booking={booking} />
         </div>
-      ) : null}
+      )}
       {booking.status === "paid" ? (
         <p className="text-sm text-muted-foreground">{m.admin_booking_paid_no_cancel()}</p>
       ) : null}
@@ -231,7 +251,8 @@ function BookingCard(props: {
 /**
  * Every booking of one course, newest first, with everything the
  * participant entered, where their payment stands, and what Sofie can do
- * with it: mark it paid (which issues the receipt) or cancel it. The list
+ * with it: cancel one that isn't paid, or mark a legacy invoiced one paid
+ * (which issues the receipt); the rest are paid with Swish. The list
  * downloads as a CSV file made here in the browser. Each booking has its
  * reference as its anchor, so the other admin pages link straight to it.
  *
@@ -245,13 +266,11 @@ export function CourseBookingsView(props: {
   onDownload: (file: TextFile) => void;
 }) {
   const title = localized(props.course.title, props.locale);
-  const count = (status: AdminBooking["status"]) =>
-    props.bookings.filter((booking) => booking.status === status).length;
-  const counts = m.admin_bookings_counts({
-    booked: count("booked"),
-    cancelled: count("cancelled"),
-    paid: count("paid"),
-  });
+  // "3 betalda · 1 betalar nu": each status that has bookings, in the filter's order.
+  const counts = BOOKING_STATUSES.flatMap((status) => {
+    const count = props.bookings.filter((booking) => booking.status === status).length;
+    return count === 0 ? [] : [statusCountLabels[status]({ count })];
+  }).join(" · ");
   return (
     <section className="space-y-6">
       <Link

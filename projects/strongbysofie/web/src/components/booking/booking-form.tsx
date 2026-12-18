@@ -117,7 +117,11 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
         postalCode: values.postalCode.trim(),
         street: values.street.trim(),
       },
-      email: values.email.trim(),
+      // Optional: left empty, the booking's own page is where they follow it.
+      contact:
+        values.email.trim() === ""
+          ? { kind: "none" }
+          : { email: values.email.trim(), kind: "email" },
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       personalNumber: values.personalNumber.trim(),
@@ -677,9 +681,11 @@ const TEXT = {
  * The booking form, asking what Sofie's own form asks: first the session
  * days, with the places left on each (full days can't be picked) and the
  * price for the days picked, so the choice that matters comes before the
- * paperwork; then first and last name, personnummer, address and email;
+ * paperwork; then first and last name, personnummer, address and email
+ * (optional: without one, the booking's page is where they follow it);
  * Instagram (for the group chat), health and injuries, and mammaträning's
  * baby age; then that she listens to her body, and the course kind's terms.
+ * Booking starts a Swish payment; the booking's page takes it from there.
  *
  * It checks itself with the backend's `checkBooking`, then hands
  * `bookings.start` args to `onBook`. A
@@ -837,7 +843,7 @@ export function BookingFormView(props: {
           </div>
           <TextField
             control={control}
-            hint={null}
+            hint={m.book_email_hint()}
             input={{ ...TEXT, autoComplete: "email", inputMode: "email", type: "email" }}
             label={m.book_email_label()}
             name="email"
@@ -916,7 +922,7 @@ export function BookingFormView(props: {
         </Section>
 
         <BookingBar control={control} target={target} />
-        <p className="-mt-7 text-center text-base text-muted-foreground">{m.book_invoice_note()}</p>
+        <p className="-mt-7 text-center text-base text-muted-foreground">{m.book_pay_note()}</p>
       </div>
     </Form>
   );

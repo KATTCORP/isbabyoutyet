@@ -181,20 +181,21 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
 
 /**
  * What needs Sofie: emails that didn't arrive, drafts to publish, seller
- * details to fill in, bookings waiting to be marked paid, and her calendar
- * address while no calendar app has fetched it.
+ * details and Swish number to fill in, invoiced (legacy) bookings waiting
+ * to be marked paid, and her calendar address while no calendar app has
+ * fetched it.
  */
 function NeedsAttention(props: {
   calendarFetched: boolean;
   drafts: DraftsTodo;
   emails: EmailProblemsTodo;
   hasSeller: boolean;
-  unpaid: number;
+  invoiced: number;
 }) {
   if (
     props.calendarFetched &&
     props.hasSeller &&
-    props.unpaid === 0 &&
+    props.invoiced === 0 &&
     props.drafts.drafts.length === 0 &&
     props.emails.problems.length === 0
   ) {
@@ -231,16 +232,16 @@ function NeedsAttention(props: {
           </Link>
         </li>
       )}
-      {props.unpaid === 0 ? null : (
-        <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="unpaid">
-          <p className="font-semibold">{m.admin_overview_unpaid({ count: props.unpaid })}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_unpaid_body()}</p>
+      {props.invoiced === 0 ? null : (
+        <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="invoiced">
+          <p className="font-semibold">{m.admin_overview_invoiced({ count: props.invoiced })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_invoiced_body()}</p>
           <Link
             className={`${TEXT_LINK} mt-2 inline-flex min-h-11 items-center`}
-            search={{ status: "booked" }}
+            search={{ status: "invoiced" }}
             to="/admin/bookings"
           >
-            {m.admin_overview_unpaid_link()}
+            {m.admin_overview_invoiced_link()}
           </Link>
         </li>
       )}
@@ -289,7 +290,7 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
 
 /**
  * The admin's start page: what needs Sofie (emails that didn't arrive, drafts to review and publish,
- * bookings to mark paid, seller details to fill in), what is open for booking with the places left on
+ * invoiced bookings to mark paid, seller details and Swish number to fill in), what is open for booking with the places left on
  * each day, and the latest bookings. Before there is anything, each part
  * says what it is for and what to do next.
  *
@@ -310,7 +311,7 @@ export function OverviewView(props: {
   drafts: ReadonlyArray<AdminCourseSummary>;
   /** The bookings' emails that didn't arrive and aren't handled yet, newest first. */
   emailProblems: ReadonlyArray<EmailProblem>;
-  /** Whether the seller details receipts need are saved. */
+  /** Whether the seller details receipts need are saved, with the Swish number bookings are paid to. */
   hasSeller: boolean;
   locale: Locale;
   /** Marks an email problem handled (`bookings.dismissEmailProblem`). */
@@ -321,7 +322,7 @@ export function OverviewView(props: {
   /** The courses the site shows as open. */
   openCourses: ReadonlyArray<PublicCourse>;
 }) {
-  const unpaid = props.bookings.filter((booking) => booking.status === "booked").length;
+  const invoiced = props.bookings.filter((booking) => booking.status === "invoiced").length;
   return (
     <section className="space-y-10">
       <PageHeader
@@ -342,7 +343,7 @@ export function OverviewView(props: {
             problems: props.emailProblems,
           }}
           hasSeller={props.hasSeller}
-          unpaid={unpaid}
+          invoiced={invoiced}
         />
       </div>
 

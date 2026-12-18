@@ -19,7 +19,7 @@ function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
     postalCode: "211 34",
     receiptNumber: null,
     reference: "NA2222",
-    status: "booked",
+    status: "invoiced",
     street: "Exempelgatan 1",
     ...overrides,
   };
@@ -86,10 +86,11 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
   );
 });
 
-test("a personnummer that couldn't be opened, and an unpaid booking, leave their cells empty", () => {
-  const [, line] = lines(bookingsCsv([row({ personalNumber: null })]));
+test("a personnummer that couldn't be opened, no email, and an unpaid booking leave their cells empty", () => {
+  const [, line] = lines(bookingsCsv([row({ email: null, personalNumber: null })]));
 
   expect(line?.split(";")[3]).toBe("");
+  expect(line?.split(";")[7]).toBe("");
   expect(line?.split(";").slice(13, 15)).toEqual(["", ""]);
 });
 

@@ -675,7 +675,7 @@ function hasEnglish(values: CourseFormValues) {
  * @internal Exported for tests.
  */
 export function CourseFormView(props: {
-  /** How many bookings (unpaid and paid) the course has; `0` for a new one. */
+  /** How many bookings hold places (paid, or waiting to be paid); `0` for a new one. */
   bookingCount: number;
   defaultValues: CourseFormValues;
   locale: Locale;

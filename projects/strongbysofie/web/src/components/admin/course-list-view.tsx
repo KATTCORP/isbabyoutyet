@@ -21,14 +21,18 @@ import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
-/** A course's bookings (`bookings.counts`): unpaid, paid, and the places left on each day. */
+/**
+ * A course's bookings (`bookings.counts`): paid, holding places unpaid
+ * (paying now, or invoiced from before Swish), and the places left on each
+ * day.
+ */
 export type CourseBookingCount = {
-  readonly booked: number;
   readonly paid: number;
   readonly sessions: ReadonlyArray<DaySpots>;
+  readonly unpaid: number;
 };
 
-const NO_BOOKINGS: CourseBookingCount = { booked: 0, paid: 0, sessions: [] };
+const NO_BOOKINGS: CourseBookingCount = { paid: 0, sessions: [], unpaid: 0 };
 
 function NewCourseLinks() {
   return (
@@ -90,7 +94,7 @@ function daySpots(course: AdminCourseSummary, opts: { count: CourseBookingCount;
 /**
  * One course: its name, kind and when (a single class by its date, a round
  * by its start and weeks), each class day with its time and places left,
- * its bookings (booked and paid), and what can be done with it. A draft
+ * its bookings (paid, and waiting to be paid), and what can be done with it. A draft
  * can be published from here; a full or past course is greyed out.
  */
 function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummary }) {
@@ -146,8 +150,8 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
           to="/admin/courses/$courseId/bookings"
         >
           {m.admin_course_booking_counts({
-            booked: context.count.booked + context.count.paid,
             paid: context.count.paid,
+            unpaid: context.count.unpaid,
           })}
         </Link>
         <Link

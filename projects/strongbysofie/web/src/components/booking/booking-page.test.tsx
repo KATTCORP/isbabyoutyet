@@ -132,7 +132,7 @@ describe("what the form sends", () => {
       locale: "en",
       participant: {
         address: { city: "Malmö", postalCode: "21134", street: "Exempelgatan 1" },
-        email: "Anna@Example.com",
+        contact: { email: "Anna@Example.com", kind: "email" },
         firstName: "Anna   Maria",
         lastName: "Andersson",
         personalNumber: PERSONAL_NUMBER,
@@ -171,6 +171,52 @@ describe("what the form sends", () => {
       locale: "sv",
       sessionIds: ["sun"],
     });
+  });
+
+  test("the email is optional: left empty, the booking has no contact, and the form says why to give one", async () => {
+    const onBook = bookingSpy(TJEJ);
+    using _view = await renderWithRouter(
+      <BookingPageView
+        course={TJEJ}
+        locale="sv"
+        onBook={onBook}
+        testAddresses={false}
+        testData={false}
+      />,
+    );
+
+    expect(screen.getByText(m.book_email_hint())).toBeTruthy();
+    // Paying comes next, with Swish; no invoice.
+    expect(screen.getByText(m.book_pay_note())).toBeTruthy();
+    fillRequired();
+    fill(m.book_email_label(), "   ");
+    submit();
+
+    await vi.waitFor(() => {
+      expect(onBook).toHaveBeenCalledOnce();
+    });
+    expect(onBook.mock.calls[0]?.[0].participant.contact).toStrictEqual({ kind: "none" });
+  });
+
+  test("an email given must be an address", async () => {
+    const onBook = bookingSpy(TJEJ);
+    using _view = await renderWithRouter(
+      <BookingPageView
+        course={TJEJ}
+        locale="sv"
+        onBook={onBook}
+        testAddresses={false}
+        testData={false}
+      />,
+    );
+
+    fillRequired();
+    fill(m.book_email_label(), "anna@");
+    submit();
+
+    expect(await screen.findByText(m.book_validation_email())).toBeTruthy();
+    expect(invalid(m.book_email_label())).toBe(true);
+    expect(onBook).not.toHaveBeenCalled();
   });
 
   test("mammaträning has its own terms and nothing about leaving the baby at home", async () => {
@@ -553,6 +599,8 @@ describe("checking before sending", () => {
     fill(m.book_personal_number_label(), "18900101-9803");
     fill(m.book_postal_code_label(), "2113");
     fill(m.book_instagram_label(), "not a handle!");
+    // Optional, but an address when given.
+    fill(m.book_email_label(), "anna@");
     submit();
 
     expect(await screen.findByText(m.book_validation_terms())).toBeTruthy();
@@ -839,6 +887,7 @@ describe("what bookings.start says no to", () => {
   const wholeBookingProblems: ReadonlyArray<[BookingProblem, () => string]> = [
     ["TOO_MANY_ATTEMPTS", m.book_problem_too_many_attempts],
     ["BUSY", m.book_problem_busy],
+    ["PAYMENT_NOT_SET_UP", m.book_problem_payment_not_set_up],
     ["COURSE_NOT_OPEN", m.book_problem_course_not_open],
     ["COURSE_ENDED", m.book_problem_course_ended],
     ["COURSE_NOT_FOUND", m.book_problem_course_not_open],
@@ -1214,9 +1263,10 @@ describe("the test-address picker", () => {
     await vi.waitFor(() => {
       expect(onBook).toHaveBeenCalledOnce();
     });
-    expect(onBook.mock.calls[0]?.[0].participant.email).toMatch(
-      /^bounced\+[a-z0-9]{4}@resend\.dev$/u,
-    );
+    expect(onBook.mock.calls[0]?.[0].participant.contact).toStrictEqual({
+      email: expect.stringMatching(/^bounced\+[a-z0-9]{4}@resend\.dev$/u),
+      kind: "email",
+    });
   });
 });
 

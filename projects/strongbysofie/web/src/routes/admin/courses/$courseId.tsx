@@ -54,7 +54,7 @@ function EditCoursePage() {
   }
   const id: Id<"courses"> = course._id;
   const count = counts.find((candidate) => candidate.courseId === id);
-  const bookingCount = (count?.booked ?? 0) + (count?.paid ?? 0);
+  const bookingCount = (count?.unpaid ?? 0) + (count?.paid ?? 0);
 
   return (
     <section className="space-y-6">
@@ -69,7 +69,10 @@ function EditCoursePage() {
               params={{ courseId: id }}
               to="/admin/courses/$courseId/bookings"
             >
-              {m.admin_course_booking_counts({ booked: bookingCount, paid: count?.paid ?? 0 })}
+              {m.admin_course_booking_counts({
+                paid: count?.paid ?? 0,
+                unpaid: count?.unpaid ?? 0,
+              })}
             </Link>
             <Link className={TEXT_LINK} params={{ slug: course.slug }} to="/book/$slug">
               {m.admin_course_public_link()}

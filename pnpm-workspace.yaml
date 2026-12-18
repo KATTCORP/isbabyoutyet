@@ -118,6 +118,7 @@ catalog:
   turbo: ^2.11.16
   tw-animate-css: ^1.5.0
   typescript: ^7.0.2
+  uqr: ^0.1.3
   vendor-src: ^0.16.0
   vite: ^8.4.4
   vitest: ^5.1.2

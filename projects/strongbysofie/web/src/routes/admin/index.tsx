@@ -52,7 +52,8 @@ function AdminOverviewPage() {
       courseCount={allCourses.length}
       drafts={draftsOf(allCourses)}
       emailProblems={use(emailProblems) ?? []}
-      hasSeller={Boolean(use(seller)?.seller)}
+      // Saved before Swish payments, its Swish number is empty: nobody can book until it is given.
+      hasSeller={(use(seller)?.seller?.payment.swishNumber ?? "") !== ""}
       locale={locale}
       onDismissEmailProblem={async (id) => {
         await dismissEmailProblem({ id });

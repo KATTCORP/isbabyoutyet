@@ -33,7 +33,8 @@ export function bookingsExportFile(input: BookingsExport): TextFile {
       course: localized(booking.course.title, input.locale),
       createdAt: booking.createdAt,
       days: summaryDays(booking, input.locale),
-      email: booking.participant.email,
+      email:
+        booking.participant.contact.kind === "email" ? booking.participant.contact.email : null,
       firstName: booking.participant.firstName,
       lastName: booking.participant.lastName,
       name: booking.participant.name,

@@ -1,5 +1,5 @@
 import type { Id } from "@strongbysofie/backend/convex/_generated/dataModel";
-import type { PaymentMethod } from "@strongbysofie/backend/src/bookings";
+import type { ManualPaymentMethod } from "@strongbysofie/backend/src/bookings";
 import { isIsoDate } from "@strongbysofie/backend/src/courseRules";
 import { Link } from "@tanstack/react-router";
 import {
@@ -37,7 +37,7 @@ import { m } from "@/paraglide/messages";
 /** What `bookings.markPaid` takes. */
 type MarkPaidArgs = {
   bookingId: Id<"bookings">;
-  method: PaymentMethod;
+  method: ManualPaymentMethod;
   /** `YYYY-MM-DD`: the day the money arrived. */
   paidOn: string;
 };
@@ -55,6 +55,7 @@ type ActedOnBooking = { id: Id<"bookings">; participant: { name: string } };
 const errorMessages = {
   BOOKING_CANCELLED: m.admin_booking_error_cancelled,
   BOOKING_NOT_FOUND: m.admin_booking_error_not_found,
+  BOOKING_NOT_INVOICED: m.admin_booking_error_not_invoiced,
   BOOKING_PAID: m.admin_booking_error_paid,
   PAID_ON_INVALID: m.admin_booking_error_paid_on,
   SELLER_MISSING: m.admin_booking_error_seller_missing,

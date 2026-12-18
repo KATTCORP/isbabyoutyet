@@ -22,15 +22,15 @@ test("an email's preview is rendered in the loader, in the page's language unles
     params: { email: "booking-confirmation" },
   });
   expect(sv.rendered.subject).toBe("Du är bokad: Mammaträning vår 🥊");
-  // The first case: a course, with bankgiro and Swish.
-  expect(sv.rendered.text).toContain("bankgiro 000-0000");
+  // The first case: a course, paid with Swish, with its receipt.
+  expect(sv.rendered.text).toContain("SBS-2027-0001");
 
   const en = await loader({
-    deps: { lang: "en", variant: "single-invoice" },
+    deps: { lang: "en", variant: "single-invoiced" },
     params: { email: "booking-confirmation" },
   });
   expect(en.rendered.subject).toBe("You're booked: Between-the-holidays class 🥊");
-  expect(en.rendered.text).not.toContain("bankgiro");
+  expect(en.rendered.text).not.toContain("SBS-2026-0013");
 });
 
 test("an email the site doesn't send is not found", async () => {
