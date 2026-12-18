@@ -126,25 +126,49 @@ export function receiptYear(paidOn: string) {
   return Number(paidOn.slice(0, 4));
 }
 
-function roundToOre(amountSek: number) {
-  return Math.round(amountSek * 100) / 100;
+/** Whole öre in `amountSek`, which never has finer than öre. */
+function toOre(amountSek: number) {
+  return Math.round(amountSek * 100);
+}
+
+/**
+ * `ratePercent` as an exact fraction `numerator / denominator`, read from its
+ * decimal digits (`2.4` is 24/10), so no binary float error reaches the VAT.
+ */
+function exactRate(ratePercent: number) {
+  const match = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(ratePercent));
+  if (!match) {
+    throw new Error(`Unexpected VAT rate: ${ratePercent}`);
+  }
+  const [, whole = "", fraction = "", exponent = "0"] = match;
+  const decimals = fraction.length - Number(exponent);
+  const digits = BigInt(`${whole}${fraction}`);
+  return decimals >= 0
+    ? { denominator: 10n ** BigInt(decimals), numerator: digits }
+    : { denominator: 1n, numerator: digits * 10n ** BigInt(-decimals) };
 }
 
 /**
  * The VAT in `amountSek`. Prices include VAT, so it is
- * `amount × rate / (100 + rate)`, rounded to the öre: 93,40 kr of 1 650 kr at 6 %.
+ * `amount × rate / (100 + rate)`, rounded half up to the öre: 93,40 kr of
+ * 1 650 kr at 6 %. Worked in whole öre with exact integers, so a half öre
+ * always rounds up and the VAT and the net always add up to the amount.
  */
 export function receiptVat(opts: { amountSek: number; vat: SellerVat }): ReceiptVat {
   if (!opts.vat.registered) {
     return { registered: false };
   }
   const ratePercent = opts.vat.ratePercent;
-  const vatSek = roundToOre((opts.amountSek * ratePercent) / (100 + ratePercent));
+  const rate = exactRate(ratePercent);
+  const amountOre = BigInt(toOre(opts.amountSek));
+  const numerator = amountOre * rate.numerator;
+  const denominator = 100n * rate.denominator + rate.numerator;
+  const vatOre = (2n * numerator + denominator) / (2n * denominator);
   return {
-    netSek: roundToOre(opts.amountSek - vatSek),
+    netSek: Number(amountOre - vatOre) / 100,
     ratePercent,
     registered: true,
-    vatSek,
+    vatSek: Number(vatOre) / 100,
   };
 }
 
@@ -205,7 +229,9 @@ export function buildReceipt(input: ReceiptInput): StoredReceipt {
 
 /** `1 650,00 kr` in Swedish, `SEK 1,650.00` in English. */
 export function formatSek(locale: SupportedLocale, amountSek: number) {
-  const [whole = "0", fraction = "00"] = amountSek.toFixed(2).split(".");
+  const ore = toOre(amountSek);
+  const whole = String(Math.trunc(ore / 100));
+  const fraction = String(ore % 100).padStart(2, "0");
   const grouped = whole.replaceAll(/\B(?=(?:\d{3})+$)/g, locale === "sv" ? " " : ",");
   return locale === "sv" ? `${grouped},${fraction} kr` : `SEK ${grouped}.${fraction}`;
 }
