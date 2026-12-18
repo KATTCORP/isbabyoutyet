@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import { webhookSignature } from "../src/webhookSignature";
 import { api } from "./_generated/api";
-import { RESEND_WEBHOOK_PATH, forgetLoggedRefusals } from "./resendWebhook";
+import { RESEND_WEBHOOK_PATH, refusalLogger } from "./resendWebhook";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
@@ -12,7 +12,6 @@ const SECRET = `whsec_${btoa("a test secret, not Resend's")}`;
 
 /** A backend with `secret` as its `RESEND_WEBHOOK_SECRET`, and one booking whose confirmation Resend accepted as `re_anna`. */
 async function setup(secret: string | null) {
-  forgetLoggedRefusals();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-12T09:30:00.000Z"));
   if (secret !== null) {
@@ -198,24 +197,31 @@ test("unsigned, wrongly signed and stale requests are refused and change nothing
   expect(await confirmationStatus(env)).toMatchObject({ status: "accepted" });
 });
 
-test("refusals are logged once a minute per problem, with how many there were", async () => {
-  await using env = await setup(SECRET);
-  const body = event({ at: "2027-01-12T09:30:05.000Z", emailId: "re_anna", type: "email.bounced" });
-  const forged = async () => await post(env, { body, secret: `whsec_${btoa("someone else's")}` });
+test("refusals are logged once a minute per problem, with how many there were", () => {
+  const lines: Array<[string, number]> = [];
+  let now = 1_000_000;
+  const logRefusal = refusalLogger({
+    intervalMs: 60_000,
+    log: (problem, refusals) => lines.push([problem, refusals]),
+    now: () => now,
+  });
 
   for (let i = 0; i < 5; i++) {
-    expect((await forged()).status).toBe(401);
+    logRefusal("SIGNATURE_MISMATCH");
   }
-  await env.t.fetch(RESEND_WEBHOOK_PATH, { body, method: "POST" });
-  vi.advanceTimersByTime(60_000);
-  await forged();
+  logRefusal("HEADERS_MISSING");
+  now += 59_999;
+  logRefusal("SIGNATURE_MISMATCH");
+  now += 1;
+  logRefusal("SIGNATURE_MISMATCH");
+  logRefusal("SIGNATURE_MISMATCH");
 
-  expect(env.logs.warn.mock.calls).toEqual([
-    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH", refusals: 1 }],
+  expect(lines).toEqual([
+    ["SIGNATURE_MISMATCH", 1],
     // Another problem is logged at once.
-    ["email.webhook_refused", { problem: "HEADERS_MISSING", refusals: 1 }],
-    // A minute on: the four held back, and this one.
-    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH", refusals: 5 }],
+    ["HEADERS_MISSING", 1],
+    // A minute on: the five held back, and this one.
+    ["SIGNATURE_MISMATCH", 6],
   ]);
 });
 

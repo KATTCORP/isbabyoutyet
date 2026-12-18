@@ -41,31 +41,47 @@ type WebhookLogDetails = {
   readonly type: string;
 };
 
-/** How long after logging a kind of refusal the next ones are only counted. */
-const REFUSAL_LOG_INTERVAL_MS = 60_000;
+/** What {@link refusalLogger} is made with. */
+type RefusalLoggerOptions = {
+  /** How long after logging a problem the next refusals for it are only counted. */
+  readonly intervalMs: number;
+  /** Writes the line: the problem, and the refusals since it was last written (this one included). */
+  readonly log: (problem: string, refusals: number) => void;
+  readonly now: () => number;
+};
 
 /**
- * Per problem: when it was last logged, and the refusals since. Kept in the
- * isolate's memory (Convex reuses one for many requests, but not always),
- * so it thins the log out rather than guaranteeing one line a minute.
+ * Logs each kind of refusal at most once per `intervalMs`, with how many
+ * there were since the last line, so a flood of forged requests doesn't
+ * flood the logs.
  */
-const refusalLog = new Map<string, { loggedAt: number; since: number }>();
-
-/** @internal For tests: forgets which refusals were logged when. */
-export function forgetLoggedRefusals() {
-  refusalLog.clear();
+export function refusalLogger(opts: RefusalLoggerOptions) {
+  const logged = new Map<string, { at: number; since: number }>();
+  return (problem: string) => {
+    const now = opts.now();
+    const last = logged.get(problem);
+    if (last !== undefined && now >= last.at && now - last.at < opts.intervalMs) {
+      last.since++;
+      return;
+    }
+    opts.log(problem, (last?.since ?? 0) + 1);
+    logged.set(problem, { at: now, since: 0 });
+  };
 }
 
-/** Logs `problem` with the refusals since it was last logged, unless that was less than a minute ago. */
-function logRefusal(problem: string, now: number) {
-  const last = refusalLog.get(problem);
-  if (last !== undefined && now >= last.loggedAt && now - last.loggedAt < REFUSAL_LOG_INTERVAL_MS) {
-    last.since++;
-    return;
-  }
-  console.warn("email.webhook_refused", { problem, refusals: (last?.since ?? 0) + 1 });
-  refusalLog.set(problem, { loggedAt: now, since: 0 });
-}
+/**
+ * This deployment's refusals, once a minute per problem. The count lives in
+ * the isolate's memory (Convex reuses one for many requests, but not
+ * always), so it thins the log out rather than guaranteeing one line a
+ * minute.
+ */
+const logRefusal = refusalLogger({
+  intervalMs: 60_000,
+  log: (problem, refusals) => {
+    console.warn("email.webhook_refused", { problem, refusals });
+  },
+  now: () => Date.now(),
+});
 
 /** The webhook endpoint's handler; `http.ts` wraps it in `httpAction`. */
 export async function handleResendWebhook(
@@ -90,7 +106,7 @@ export async function handleResendWebhook(
     secret,
   });
   if (problem !== null) {
-    logRefusal(problem, now);
+    logRefusal(problem);
     return answer(401, "Invalid signature");
   }
   const parsed = webhookBody(body);

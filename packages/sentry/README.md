@@ -54,7 +54,12 @@ fails with a 401, which does not fail the build.
 is sent and runs each string in it, object keys included, through
 `redact`. Numbers, booleans and the event's shape are left as they are, and
 no regex ever runs over the event as JSON, so no replacement can make
-Sentry drop the event (a newline before an email address once turned into
+Sentry drop the event. An `Error` is copied as its name, message, stack and
+fields, a `Map` as its entries, a `Set` as its values, a `BigInt` as
+`"12n"`; two keys that redact alike stay two (`[email]`, `[email] (2)`);
+and a part that can't be copied (a getter that throws, a `toJSON` that
+never ends) becomes `"[unserializable]"` instead of the whole event being
+lost (a newline before an email address once turned into
 `\[email]`: invalid JSON, and a lost event). `consoleLogs.redact` does the
 same to each server log line. An app whose URLs carry a secret (Strong by
 Sofie's `/booking/<token>`) or a name (Is Baby Out Yet?'s
@@ -64,20 +69,27 @@ init with a function that replaces it with plain text.
 `redactPersonalData` (from `./personal-data`) cuts out what no app sends:
 
 - Email addresses, international ones (`åsa@bröd.se`) and URL-encoded ones
-  (`anna%40x.se`) too; not a DSN's key.
+  (`anna%40x.se`, `anna%2540x.se`) too; not a DSN's key, nor `logo@2x.png`.
 - Web Push endpoints (only the push service is kept).
 - Swedish personnummer and samordningsnummer, ten or twelve digits with
-  `-`, `+`, a space or nothing before the last four: `YYMMDD-NNNN`,
+  a dash (any kind), `+`, a space (a no-break one too) or nothing before
+  the last four, fullwidth digits included: `YYMMDD-NNNN`,
   `YYYYMMDD NNNN`, `YYYYMMDDNNNN`, `pnr:YYMMDDNNNN`. The date must be one
-  (day plus 60 in a samordningsnummer), and without `-` or `+` the check
-  digit must be right too, which is what tells one from a Unix time, an
-  order number or a phone number.
-- The one-time keys of password-reset and verification links (`?token=`,
-  `?code=`, `/reset-password/<token>`), URL-encoded ones too.
-- Secrets of a known shape: Resend API keys (`re_…`), webhook secrets
-  (`whsec_…`), JWTs, the token after `Bearer`, and the value after a
-  variable named like a secret (`VAPID_PRIVATE_KEY=…`,
-  `BETTER_AUTH_SECRET: '…'`).
+  (day plus 60 in a samordningsnummer) and the check digit right, which is
+  what tells one from a Unix time, an order number, a phone number or a
+  date and a time (`261218-1430`); and it must stand on its own, not inside
+  a word, a UUID or `backup-20261218-1430.json`.
+- The one-time keys of password-reset and verification links and OAuth
+  redirects (`?token=`, `?code=`, `access_token`, `id_token`, `#token=`,
+  `/reset-password/<token>`), URL-encoded once or twice too.
+- Secrets of a known shape: Resend API keys (`re_<id>_<secret>`), webhook
+  secrets (`whsec_…`), JWTs, the credentials after `Bearer` or `Basic`, and
+  the value given to a name whose last word is a secret's
+  (`VAPID_PRIVATE_KEY=…`, `BETTER_AUTH_SECRET: 'a b'`, `"apiKey":"…"`,
+  `TOKEN=…`; not `MAX_TOKENS: 1000`).
+
+Every pattern runs in time linear in the text, and a test holds each to
+that on 100 KB of its worst input.
 
 A match may start right after a literal `\n`, `\r` or `\t`, as Convex
 writes a newline inside a logged string. An app's `redact` adds its own
@@ -120,13 +132,11 @@ export const Route = createFileRoute("/api/logs/convex")({
 
 `handleConvexLogStream` answers `405` to anything but `POST`, `503` without
 a secret, `413` for a body over `maxBodyBytes` (1 MiB by default; checked
-against `content-length` and again while it reads, before the signature),
-and `401` unless `x-webhook-signature` is `sha256=` and the HMAC-SHA256 of
+against `content-length` and again while it reads, before the signature;
+each refusal is one `convex.log_stream_batch_too_large` warning in Sentry
+Logs), and `401` unless `x-webhook-signature` is `sha256=` and the HMAC-SHA256 of
 the body under the secret (compared in constant time). It reads a JSON
-array or JSON lines (`400` for neither). A batch whose first event is more
-than five minutes old is a replay (or so late it is no news): it is
-answered `200` with `stale: true`, so Convex doesn't retry it, and nothing
-in it is forwarded. Otherwise it sends each `console` event to `sink`, its
+array or JSON lines (`400` for neither). It sends each `console` event to `sink`, its
 text through `redact`. `LOG` and `INFO` become `info`, `DEBUG` `debug`,
 `WARN` `warn`, `ERROR` `error`.
 
@@ -134,7 +144,7 @@ To keep Sentry Logs (and the bill) to what matters, lines quieter than
 `minLevel` (`info` by default, so `DEBUG` lines) are dropped, and a line
 that repeats an earlier one in the same batch (same level, function and
 redacted text) is sent once, with `convex.repeats` set to how many there
-were. Strong by Sofie's Resend webhook logs its refusals
+were and `convex.request_ids` listing the first ten requests. Strong by Sofie's Resend webhook logs its refusals
 (`email.webhook_refused`) at most once a minute per problem, with their
 count (`refusals`).
 
@@ -145,11 +155,14 @@ The first string argument loses its quotes (`'booking.failed' { … }` →
 `convex.request_id`, `convex.deployment`, `convex.deployment_type`,
 `convex.log_level`, `convex.timestamp` (when Convex logged it; Sentry's own
 timestamp is when it arrived), and `convex.is_truncated` /
-`convex.system_code` / `convex.repeats` when set. The `verification` event
+`convex.system_code` / `convex.repeats` / `convex.request_ids` when set. A
+line that arrives more than five minutes after Convex logged it (a backlog
+Convex retried, or a signed batch sent again) is forwarded all the same,
+with `convex.delay_ms`. The `verification` event
 Convex sends to a new stream is logged as `convex.log_stream_verified`;
 anything else (`function_execution`, `audit_log`, usage) is dropped. The
-answer counts what happened: `{ belowLevel, forwarded, ignored, repeats,
-stale }`. `sentryLogSink` is `Sentry.logger`, which batches;
+answer counts what happened: `{ belowLevel, forwarded, ignored, late,
+repeats }`. `sentryLogSink` is `Sentry.logger`, which batches;
 `wrapFetchWithSentry` flushes before the function ends, and the app's
 `beforeSendLog` redaction runs on these lines too.
 

@@ -102,3 +102,60 @@ test("a cycle, a parameterized message and a `__proto__` key are copied safely",
   });
   expect(Object.prototype).not.toHaveProperty("polluted");
 });
+
+test("errors, maps, sets and big integers are copied with what they hold, redacted", () => {
+  const error = Object.assign(new Error("no account anna@x.se"), { code: "E_ANNA" });
+
+  const redacted = redactStrings(
+    {
+      big: 12n,
+      error,
+      map: new Map([["anna@x.se", "8507099805"]]),
+      set: new Set(["b@y.se"]),
+    },
+    redactPersonalData,
+  );
+
+  expect(redacted).toEqual({
+    big: "12n",
+    error: {
+      code: "E_ANNA",
+      message: "no account [email]",
+      name: "Error",
+      stack: expect.stringContaining("Error: no account [email]"),
+    },
+    map: [["[email]", "[personnummer]"]],
+    set: ["[email]"],
+  });
+});
+
+test("two keys that redact alike stay two", () => {
+  expect(redactStrings({ "a@x.se": 1, "b@y.se": 2, "c@z.se": 3 }, redactPersonalData)).toEqual({
+    "[email]": 1,
+    "[email] (2)": 2,
+    "[email] (3)": 3,
+  });
+});
+
+type Looping = { id: number; toJSON?: () => { back: Looping } };
+type Hostile = { readonly broken: unknown; readonly fine: string };
+
+test("what can't be copied (a getter that throws, a toJSON that never ends) never throws: only that part is lost", () => {
+  const looping: Looping = { id: 1 };
+  looping.toJSON = () => ({ back: looping });
+  const hostile: Hostile = {
+    broken: {
+      get boom() {
+        throw new Error("anna@x.se");
+      },
+      looping,
+      ok: "anna@x.se",
+    },
+    fine: "anna@x.se",
+  };
+
+  expect(redactStrings(hostile, redactPersonalData)).toEqual({
+    broken: { boom: "[unserializable]", looping: { id: 1, toJSON: null }, ok: "[email]" },
+    fine: "[email]",
+  });
+});

@@ -18,8 +18,8 @@ import { z } from "zod";
  * To keep Sentry Logs (and its bill) to what matters, `DEBUG` lines are
  * dropped (`minLevel`), and a line repeated within a batch is sent once
  * with its count. A body over `maxBodyBytes` is refused before its
- * signature is checked, and a signed batch older than five minutes (a
- * replay) is dropped.
+ * signature is checked, and a line that arrives more than five minutes
+ * after it was logged (a backlog, or a replay) carries its delay.
  *
  * Event schema: https://docs.convex.dev/production/integrations/log-streams
  */
@@ -62,15 +62,15 @@ export type ConvexLogStreamOptions = {
  * What the endpoint answers a batch it took: lines `forwarded`, events that
  * aren't log lines `ignored`, lines quieter than `minLevel` (`belowLevel`),
  * and lines that repeated one forwarded before them in the batch
- * (`repeats`). `stale`: the batch was older than {@link MAX_BATCH_AGE_MS}
- * and nothing in it was forwarded.
+ * (`repeats`), and how many were `late` (logged more than
+ * {@link LATE_AFTER_MS} before they arrived).
  */
 export type ConvexLogStreamResult = {
   readonly belowLevel: number;
   readonly forwarded: number;
   readonly ignored: number;
+  readonly late: number;
   readonly repeats: number;
-  readonly stale: boolean;
 };
 
 /**
@@ -81,12 +81,15 @@ export type ConvexLogStreamResult = {
 export const MAX_BODY_BYTES = 1024 * 1024;
 
 /**
- * A batch whose first event is older than this is a replay (the body and
- * its signature captured and sent again), or one Convex held back so long
- * its lines are no news: it is answered `200` so that Convex doesn't retry
- * it, and nothing in it is forwarded.
+ * A line logged longer ago than this is late: Convex held it back (its
+ * retries after an outage), or the signed batch was captured and sent
+ * again. It is forwarded all the same, with `convex.delay_ms`, so a
+ * backlog isn't lost and a replay shows for what it is.
  */
-export const MAX_BATCH_AGE_MS = 5 * 60 * 1000;
+export const LATE_AFTER_MS = 5 * 60 * 1000;
+
+/** At most this many request ids are listed on a line that repeated (`convex.request_ids`). */
+const MAX_LISTED_REQUESTS = 10;
 
 const LEVEL_ORDER = {
   debug: 0,
@@ -177,22 +180,12 @@ export async function isSignedBy(opts: {
   return await crypto.subtle.verify("HMAC", key, signature, opts.body);
 }
 
-/** A batch's events, and when its first one happened. */
-export type ParsedBatch = {
-  /** Each event this endpoint forwards, or `null` for any other. */
-  readonly events: Array<ConvexStreamEvent | null>;
-  /** The first event's `timestamp` (milliseconds), whatever its topic. */
-  readonly firstTimestamp: number | undefined;
-};
-
-const timestamped = z.object({ timestamp: z.number() });
-
 /**
  * The events of a batch (a JSON array, or one JSON value per line), each
  * one this endpoint forwards, or `null` for any other (a `function_execution`
  * or `audit_log` event, say). `null` for a body that is neither.
  */
-export function parseBatch(text: string): ParsedBatch | null {
+export function parseBatch(text: string): Array<ConvexStreamEvent | null> | null {
   const trimmed = text.trim();
   let items: z.infer<typeof batchItems>;
   try {
@@ -207,11 +200,7 @@ export function parseBatch(text: string): ParsedBatch | null {
   } catch {
     return null;
   }
-  const parsed: ParsedBatch = {
-    events: items.map((item) => streamEvent.safeParse(item).data ?? null),
-    firstTimestamp: timestamped.safeParse(items[0]).data?.timestamp,
-  };
-  return parsed;
+  return items.map((item) => streamEvent.safeParse(item).data ?? null);
 }
 
 /**
@@ -330,36 +319,69 @@ async function readCapped(request: Request, maxBytes: number) {
   return body;
 }
 
-/** A forwarded line, and how many times it came in the batch. */
-type Collapsed = { count: number; readonly log: ForwardedLog };
+/** A forwarded line, and the request ids of every time it came in the batch. */
+type Collapsed = { readonly log: ForwardedLog; readonly requests: Array<string> };
 
 /**
- * The batch's log lines at `minLevel` or louder, each distinct one once:
- * a line that repeats an earlier one (same level, function and redacted
- * text) only adds to its count, sent as `convex.repeats`.
+ * The batch's log lines, each distinct one once: a line that repeats an
+ * earlier one (same level, function and redacted text) only adds to its
+ * count, sent as `convex.repeats`, with the first
+ * {@link MAX_LISTED_REQUESTS} request ids as `convex.request_ids`.
  */
 function collapse(logs: ReadonlyArray<ForwardedLog>) {
   const distinct = new Map<string, Collapsed>();
   for (const log of logs) {
     const key = JSON.stringify([log.level, log.attributes["convex.function"], log.message]);
+    const requestId = String(log.attributes["convex.request_id"] ?? "");
     const seen = distinct.get(key);
     if (seen === undefined) {
-      distinct.set(key, { count: 1, log });
+      distinct.set(key, { log, requests: [requestId] });
     } else {
-      seen.count++;
+      seen.requests.push(requestId);
     }
   }
-  return [...distinct.values()];
+  return [...distinct.values()].map(({ log, requests }): ForwardedLog => {
+    if (requests.length === 1) {
+      return log;
+    }
+    const listed = [...new Set(requests.filter((id) => id.length > 0))].slice(
+      0,
+      MAX_LISTED_REQUESTS,
+    );
+    return {
+      ...log,
+      attributes: {
+        ...log.attributes,
+        ...definedAttributes({
+          "convex.repeats": requests.length,
+          "convex.request_ids": listed.length > 0 ? listed.join(",") : undefined,
+        }),
+      },
+    };
+  });
+}
+
+/** Says (once, to Sentry Logs) that a batch was refused for its size, then refuses it. */
+function refuseTooLarge(opts: ConvexLogStreamOptions, size: number | null) {
+  opts.sink("warn", {
+    attributes: definedAttributes({
+      "convex.body_bytes": size,
+      "convex.max_body_bytes": opts.maxBodyBytes ?? MAX_BODY_BYTES,
+      runtime: "convex",
+    }),
+    message: "convex.log_stream_batch_too_large",
+  });
+  return refuse(413, "Batch too large");
 }
 
 /**
  * The endpoint a Convex webhook log stream posts to: `413` for a body over
- * `maxBodyBytes`, `401` unless the stream signed the body, `503` while no
- * secret is set, `400` for a body that isn't a batch of events. A batch
- * whose first event is older than {@link MAX_BATCH_AGE_MS} is answered
- * `stale` and dropped. Otherwise each log line at `minLevel` or louder goes
- * to `sink` (repeats in the batch once, with their count), and the answer
- * counts what happened to the rest.
+ * `maxBodyBytes` (and a warning in Sentry Logs), `401` unless the stream
+ * signed the body, `503` while no secret is set, `400` for a body that
+ * isn't a batch of events. Otherwise each log line at `minLevel` or louder
+ * goes to `sink` (repeats in the batch once, with their count; a line
+ * logged more than {@link LATE_AFTER_MS} ago with `convex.delay_ms`), and
+ * the answer counts what happened to the rest.
  */
 export async function handleConvexLogStream(request: Request, opts: ConvexLogStreamOptions) {
   if (request.method !== "POST") {
@@ -369,12 +391,13 @@ export async function handleConvexLogStream(request: Request, opts: ConvexLogStr
     return refuse(503, "Log stream not configured");
   }
   const maxBodyBytes = opts.maxBodyBytes ?? MAX_BODY_BYTES;
-  if (Number(request.headers.get("content-length") ?? 0) > maxBodyBytes) {
-    return refuse(413, "Batch too large");
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > maxBodyBytes) {
+    return refuseTooLarge(opts, declared);
   }
   const body = await readCapped(request, maxBodyBytes);
   if (body === null) {
-    return refuse(413, "Batch too large");
+    return refuseTooLarge(opts, null);
   }
   const signed = await isSignedBy({
     body,
@@ -384,39 +407,36 @@ export async function handleConvexLogStream(request: Request, opts: ConvexLogStr
   if (!signed) {
     return refuse(401, "Unauthorized");
   }
-  const batch = parseBatch(new TextDecoder().decode(body));
-  if (batch === null) {
+  const events = parseBatch(new TextDecoder().decode(body));
+  if (events === null) {
     return refuse(400, "Not a batch of log events");
   }
   const now = (opts.now ?? Date.now)();
-  if (batch.firstTimestamp !== undefined && now - batch.firstTimestamp > MAX_BATCH_AGE_MS) {
-    const stale: ConvexLogStreamResult = {
-      belowLevel: 0,
-      forwarded: 0,
-      ignored: batch.events.length,
-      repeats: 0,
-      stale: true,
-    };
-    return Response.json(stale, { headers: NO_STORE });
-  }
-  const logs = batch.events.flatMap((event) =>
-    event === null ? [] : [toSentryLog(event, opts.redact)],
-  );
+  let late = 0;
+  const logs = events.flatMap((event) => {
+    if (event === null) {
+      return [];
+    }
+    const log = toSentryLog(event, opts.redact);
+    const delay = event.timestamp === undefined ? 0 : now - event.timestamp;
+    if (delay <= LATE_AFTER_MS) {
+      return [log];
+    }
+    late++;
+    return [{ ...log, attributes: { ...log.attributes, "convex.delay_ms": delay } }];
+  });
   const minLevel = LEVEL_ORDER[opts.minLevel ?? "info"];
   const loud = logs.filter((log) => LEVEL_ORDER[log.level] >= minLevel);
   const distinct = collapse(loud);
-  for (const { count, log } of distinct) {
-    opts.sink(log.level, {
-      attributes: count > 1 ? { ...log.attributes, "convex.repeats": count } : log.attributes,
-      message: log.message,
-    });
+  for (const log of distinct) {
+    opts.sink(log.level, { attributes: log.attributes, message: log.message });
   }
   const result: ConvexLogStreamResult = {
     belowLevel: logs.length - loud.length,
     forwarded: distinct.length,
-    ignored: batch.events.length - logs.length,
+    ignored: events.length - logs.length,
+    late,
     repeats: loud.length - distinct.length,
-    stale: false,
   };
   return Response.json(result, { headers: NO_STORE });
 }

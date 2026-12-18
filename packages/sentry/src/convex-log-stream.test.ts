@@ -85,7 +85,7 @@ function options(sink: SentryLogSink): ConvexLogStreamOptions {
 
 /** What a batch of only forwarded lines is answered. */
 function result(fields: Partial<ConvexLogStreamResult>): ConvexLogStreamResult {
-  return { belowLevel: 0, forwarded: 0, ignored: 0, repeats: 0, stale: false, ...fields };
+  return { belowLevel: 0, forwarded: 0, ignored: 0, late: 0, repeats: 0, ...fields };
 }
 
 test("a signed batch goes to Sentry Logs, redacted, with where in Convex each line came from", async () => {
@@ -158,7 +158,12 @@ test("JSON lines work too, and events that aren't log lines are counted, not for
   const { sent, sink } = recordingSink();
   const body = [
     JSON.stringify({ ...CONSOLE_EVENT, log_level: "LOG", message: "'plain text'" }),
-    JSON.stringify({ convex: CONVEX, message: "hello", timestamp: 1, topic: "verification" }),
+    JSON.stringify({
+      convex: CONVEX,
+      message: "hello",
+      timestamp: CONSOLE_EVENT.timestamp,
+      topic: "verification",
+    }),
     JSON.stringify({ execution_time_ms: 3, status: "success", topic: "function_execution" }),
     JSON.stringify({ audit_log_action: "push_config", topic: "audit_log" }),
     "",
@@ -181,28 +186,21 @@ test("a signed body that isn't a batch of events answers 400", async () => {
   }
 });
 
-test("parseBatch reads an array or JSON lines, keeps only the events it forwards, and when the first happened", () => {
+test("parseBatch reads an array or JSON lines, and keeps only the events it forwards", () => {
   const verification = {
     message: "hi",
     topic: "verification",
   } as const satisfies ConvexStreamEvent;
 
-  expect(parseBatch(JSON.stringify([{ timestamp: 5, topic: "audit_log" }, verification]))).toEqual({
-    events: [null, verification],
-    firstTimestamp: 5,
-  });
-  expect(parseBatch(JSON.stringify([1, verification, { topic: "console" }]))?.events).toEqual([
+  expect(parseBatch(JSON.stringify([1, verification, { topic: "console" }]))).toEqual([
     null,
     verification,
     // A console event without its level and message isn't one.
     null,
   ]);
-  expect(parseBatch(`${JSON.stringify(verification)}\n"x"\n`)).toEqual({
-    events: [verification, null],
-    firstTimestamp: undefined,
-  });
+  expect(parseBatch(`${JSON.stringify(verification)}\n"x"\n`)).toEqual([verification, null]);
   expect(parseBatch("[")).toBeNull();
-  expect(parseBatch('{"a":1}')?.events).toEqual([null]);
+  expect(parseBatch('{"a":1}')).toEqual([null]);
 });
 
 test("Convex's levels map onto Sentry's, and odd lines keep what they have", () => {
@@ -211,9 +209,7 @@ test("Convex's levels map onto Sentry's, and odd lines keep what they have", () 
     toSentryLog({ ...CONSOLE_EVENT, log_level: logLevel }, (text) => text).level;
 
   expect(levels.map(level)).toEqual(["debug", "info", "info", "warn", "error"]);
-  expect(parseBatch(JSON.stringify([{ ...CONSOLE_EVENT, log_level: "TRACE" }]))?.events).toEqual([
-    null,
-  ]);
+  expect(parseBatch(JSON.stringify([{ ...CONSOLE_EVENT, log_level: "TRACE" }]))).toEqual([null]);
 
   const bare = toSentryLog(
     {
@@ -268,7 +264,7 @@ test("DEBUG lines are dropped unless asked for, and repeated lines in a batch go
       attributes["convex.function"],
       message,
       attributes["convex.repeats"],
-      attributes["convex.request_id"],
+      attributes["convex.request_ids"],
     ]),
   ).toEqual([
     [
@@ -276,21 +272,22 @@ test("DEBUG lines are dropped unless asked for, and repeated lines in a batch go
       "bookings:start",
       "email.webhook_refused { problem: 'SIGNATURE_MISMATCH' }",
       3,
-      "d064ef901f7ec0b7",
+      // Each request once, in the order they came.
+      "d064ef901f7ec0b7,b",
     ],
     [
       "error",
       "bookings:start",
       "email.webhook_refused { problem: 'SIGNATURE_MISMATCH' }",
       undefined,
-      "d064ef901f7ec0b7",
+      undefined,
     ],
     [
       "warn",
       "http:POST /x",
       "email.webhook_refused { problem: 'SIGNATURE_MISMATCH' }",
       undefined,
-      "d064ef901f7ec0b7",
+      undefined,
     ],
     ["warn", "bookings:start", "mail.bounced '[email]'", 2, "d064ef901f7ec0b7"],
   ]);
@@ -311,23 +308,26 @@ test("DEBUG lines are dropped unless asked for, and repeated lines in a batch go
   expect(errorsOnly.sent.map(({ level }) => level)).toEqual(["error"]);
 });
 
-test("a signed batch more than five minutes old (a replay) is answered but not forwarded", async () => {
+test("a line that arrives more than five minutes after it was logged is forwarded with its delay", async () => {
   const { sent, sink } = recordingSink();
-  const body = JSON.stringify([CONSOLE_EVENT]);
+  const late: ConvexStreamEvent = {
+    ...CONSOLE_EVENT,
+    message: "'held.back'",
+    timestamp: CONSOLE_EVENT.timestamp - 5 * 60_000,
+  };
+  const body = JSON.stringify([late, CONSOLE_EVENT]);
 
-  const fresh = await handleConvexLogStream(post(body, await sign(body)), {
+  const response = await handleConvexLogStream(post(body, await sign(body)), {
     ...options(sink),
-    now: () => CONSOLE_EVENT.timestamp + 5 * 60_000,
-  });
-  const replayed = await handleConvexLogStream(post(body, await sign(body)), {
-    ...options(sink),
-    now: () => CONSOLE_EVENT.timestamp + 5 * 60_000 + 1,
+    now: () => CONSOLE_EVENT.timestamp + 1,
   });
 
-  expect(await fresh.json()).toEqual(result({ forwarded: 1 }));
-  expect(replayed.status).toBe(200);
-  expect(await replayed.json()).toEqual(result({ ignored: 1, stale: true }));
-  expect(sent).toHaveLength(1);
+  // Judged line by line, not by the batch's first event.
+  expect(await response.json()).toEqual(result({ forwarded: 2, late: 1 }));
+  expect(sent.map(({ attributes }) => attributes["convex.delay_ms"])).toEqual([
+    5 * 60_000 + 1,
+    undefined,
+  ]);
 });
 
 test("a body over the limit answers 413 before its signature is checked, whatever content-length says", async () => {
@@ -351,7 +351,19 @@ test("a body over the limit answers 413 before its signature is checked, whateve
   });
 
   expect([declared.status, undeclared.status, atTheLimit.status]).toEqual([413, 413, 200]);
-  expect(sent).toHaveLength(1);
+  // Each refusal says so in Sentry Logs, once; then the batch at the limit is forwarded.
+  expect(sent.map(({ level, message }) => [level, message])).toEqual([
+    ["warn", "convex.log_stream_batch_too_large"],
+    ["warn", "convex.log_stream_batch_too_large"],
+    [
+      "warn",
+      "booking.confirmation_undeliverable { reason: '[email] bounced', reference: 'SBS-1042' }",
+    ],
+  ]);
+  expect(sent[1]?.attributes).toEqual({
+    "convex.max_body_bytes": body.length - 1,
+    runtime: "convex",
+  });
 });
 
 test("sentryLogSink sends through the SDK, where beforeSendLog sees it", async () => {
