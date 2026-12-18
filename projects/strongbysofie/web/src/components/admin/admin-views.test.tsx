@@ -297,7 +297,7 @@ test("until a calendar app has fetched Sofie's calendar address, the overview as
       expect(screen.getByText(m.admin_overview_all_good())).toBeTruthy();
     } else {
       expect(todo?.textContent).toContain(m.admin_overview_calendar());
-      expect(hrefOf(m.admin_overview_calendar_link())).toBe("/admin/settings#kalender");
+      expect(hrefOf(m.admin_overview_calendar_link())).toBe("/admin/settings#calendar");
       expect(screen.queryByText(m.admin_overview_all_good())).toBeNull();
     }
   }

@@ -224,7 +224,7 @@ function NeedsAttention(props: {
           <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_calendar_body()}</p>
           <Link
             className={`${TEXT_LINK} mt-2 inline-flex min-h-11 items-center`}
-            hash="kalender"
+            hash="calendar"
             to="/admin/settings"
           >
             {m.admin_overview_calendar_link()}

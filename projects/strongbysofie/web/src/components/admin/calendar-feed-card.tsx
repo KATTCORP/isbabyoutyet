@@ -196,7 +196,7 @@ export function CalendarFeedCard(props: {
     <section
       className="max-w-2xl space-y-4 rounded-lg border border-border p-4 sm:p-6"
       data-calendar-feed=""
-      id="kalender"
+      id="calendar"
     >
       <h2 className="font-display text-2xl uppercase">{m.admin_calendar_title()}</h2>
       <p className="text-muted-foreground">{m.admin_calendar_intro()}</p>

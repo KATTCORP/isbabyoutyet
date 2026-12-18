@@ -574,7 +574,7 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
   fetched the current address (`calendarFeed.getToken`'s `visitedAt`; the
   route notes the first fetch with `calendarFeed.markVisited`), `/admin`
   lists the to-do "Lägg in kalendern i din telefon 📅", linking to
-  `/admin/settings#kalender`; it goes by itself once the feed is fetched.
+  `/admin/settings#calendar`; it goes by itself once the feed is fetched.
   A new link ("Byt länk") starts unfetched again.
   "Byt länk" (asked first) makes a new address; the old one stops
   working at once. Previews have one from the seed.
