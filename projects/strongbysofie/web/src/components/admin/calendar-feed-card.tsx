@@ -113,11 +113,13 @@ function CreateButton(props: { onRotate: () => Promise<void> }) {
 }
 
 /**
- * Two ways to subscribe, the same on every device: Google Kalender (its
- * `?cid=` page) and `webcal://` for Apple, Outlook and the rest. Under
- * them, the manual route that works anywhere: copy the address and paste
- * it into Google's "add by URL" page. Then that the link is private, and
- * "Byt länk". Nothing to download: a copy would never update.
+ * Two ways to subscribe, the same on every device. "Google Kalender" copies
+ * the address and opens Google's "add by URL" page in a new tab, to paste
+ * it there: the route that works from a phone too (Google's `?cid=` link
+ * doesn't sync in its Android app). "Apple, Outlook eller annan kalender"
+ * is `webcal://`. Then the address with "Kopiera länk" for anywhere else,
+ * that the link is private, and "Byt länk". Nothing to download: a copy
+ * would never update.
  */
 function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<void> }) {
   const links = props.links;
@@ -126,7 +128,18 @@ function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<v
       <div className="flex flex-wrap items-center gap-2">
         <a
           className={buttonVariants({ className: "h-11" })}
-          href={links.google}
+          href={GOOGLE_ADD_BY_URL}
+          onClick={() => {
+            // Copy first; the link itself opens the page, so no popup blocker stops it.
+            void navigator.clipboard.writeText(links.https).then(
+              () => {
+                toast.success(m.admin_calendar_google_copied());
+              },
+              () => {
+                toast.error(m.admin_calendar_copy_failed());
+              },
+            );
+          }}
           rel="noreferrer"
           target="_blank"
         >
@@ -136,44 +149,34 @@ function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<v
           {m.calendar_other()}
         </a>
       </div>
-      <div className="space-y-2" data-calendar-manual="">
-        <p className="text-sm text-muted-foreground">{m.admin_calendar_manual()}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            aria-label={m.admin_calendar_link_label()}
-            className="h-11 min-w-0 flex-1 font-mono text-sm"
-            onFocus={(event) => {
-              event.currentTarget.select();
-            }}
-            readOnly
-            value={links.https}
-          />
-          <Button
-            className="h-11"
-            onClick={() => {
-              void navigator.clipboard.writeText(links.https).then(
-                () => {
-                  toast.success(m.admin_calendar_copied());
-                },
-                () => {
-                  toast.error(m.admin_calendar_copy_failed());
-                },
-              );
-            }}
-            type="button"
-            variant="secondary"
-          >
-            {m.admin_calendar_copy()}
-          </Button>
-        </div>
-        <a
-          className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
-          href={GOOGLE_ADD_BY_URL}
-          rel="noreferrer"
-          target="_blank"
+      <p className="text-sm text-muted-foreground">{m.admin_calendar_google_hint()}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          aria-label={m.admin_calendar_link_label()}
+          className="h-11 min-w-0 flex-1 font-mono text-sm"
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
+          readOnly
+          value={links.https}
+        />
+        <Button
+          className="h-11"
+          onClick={() => {
+            void navigator.clipboard.writeText(links.https).then(
+              () => {
+                toast.success(m.admin_calendar_copied());
+              },
+              () => {
+                toast.error(m.admin_calendar_copy_failed());
+              },
+            );
+          }}
+          type="button"
+          variant="secondary"
         >
-          {m.admin_calendar_google_web()}
-        </a>
+          {m.admin_calendar_copy()}
+        </Button>
       </div>
       <p className="text-sm text-muted-foreground">{m.admin_calendar_secret()}</p>
       <RotateButton onRotate={props.onRotate} />

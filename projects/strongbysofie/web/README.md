@@ -562,11 +562,12 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
 - **Admin:** the "Kalender" card at `/admin/settings`
   ([`calendar-feed-card.tsx`](src/components/admin/calendar-feed-card.tsx))
   makes the address on first use ("Skapa kalenderlänk"), then offers it
-  only to subscribe to, the same on every device: "Google Kalender"
-  (Google's `?cid=` page) and "Apple, Outlook eller annan kalender"
-  (`webcal://`). Under them, the manual route, which also works where
-  those buttons don't (Google's app on Android): the address with "Kopiera
-  länk", and "Lägg till i Google via webbläsaren", Google's "add by URL"
-  page to paste it into. Nothing to download: a copy never updates.
+  only to subscribe to, the same on every device. "Google Kalender" copies
+  the address and opens Google's "add by URL" page in a new tab, with the
+  line "Klistra in länken och tryck Lägg till kalender": the route that
+  works from an Android phone too (Google's `?cid=` link doesn't sync in
+  its app, so the card has none). "Apple, Outlook eller annan kalender"
+  is `webcal://`. Then the address with "Kopiera länk", for anywhere else.
+  Nothing to download: a copy never updates.
   "Byt länk" (asked first) makes a new address; the old one stops
   working at once. Previews have one from the seed.
