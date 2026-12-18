@@ -325,10 +325,9 @@ test("out of order, repeated or late: a webhook event moves an email exactly whe
         // But `sent` after `accepted` whenever it comes: Resend's clock and ours differ.
         const expected =
           rank > 0 || (rank === 0 && at > AT) || (kind === "accepted" && status === "sent");
-        expect(
-          recorded !== null && recorded !== "retry_later" && recorded.changed,
-          `${kind} + ${status} at ${at - AT}`,
-        ).toBe(expected);
+        expect(recorded !== "parked" && recorded.changed, `${kind} + ${status} at ${at - AT}`).toBe(
+          expected,
+        );
         expect(await stateNow(t, id)).toMatchObject(
           expected
             ? { at, attempts: 1, kind: status, resendId: `re_${kind}_${status}_${at}` }

@@ -62,17 +62,6 @@ export const EVENT_BY_STATUS = {
 
 export type WebhookStatus = keyof typeof EVENT_BY_STATUS;
 
-/** The statuses a Resend webhook event reports (`EVENT_BY_STATUS`'s keys). */
-export const webhookStatusValidator = v.union(
-  v.literal("bounced"),
-  v.literal("complained"),
-  v.literal("delivered"),
-  v.literal("delivery_delayed"),
-  v.literal("failed"),
-  v.literal("sent"),
-  v.literal("suppressed"),
-);
-
 /** One transition in the rules, as `defineMachine` reads it. */
 type Transition = {
   readonly description?: string;

@@ -406,7 +406,7 @@ test("only an admin marks paid or cancels; the participant's events need no sign
   expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
 });
 
-test("another address: a new confirmation goes there, and the one before is replaced; only until one arrives", async () => {
+test("another address: only for one that didn't arrive; a new confirmation goes there, and the one before is handled", async () => {
   await using env = setup((to) => (to === "anna@example.com" ? unavailable() : acceptsAll(to)));
   const t = env.t;
   await keepAppIdsApart(t);
@@ -427,13 +427,40 @@ test("another address: a new confirmation goes there, and the one before is repl
         .map((email) => [email.to, email]),
     );
 
-  // Being retried: it stops, replaced.
+  // Being retried (Resend's trouble, not the address's): nothing to fix.
+  expect(await pageOf(t, anna.accessToken)).toMatchObject({
+    canChangeEmail: false,
+    confirmation: "retrying",
+  });
+  expect(await change("Anna.Typo@example.com")).toEqual({
+    outcome: "rejected",
+    problem: "NOT_NEEDED",
+  });
+  // Refused for the address: another one may be given, and the refused one is handled.
+  await t.run(async (ctx) => {
+    const [first] = await ctx.db.query("bookingEmails").collect();
+    if (first) {
+      await ctx.db.patch("bookingEmails", first._id, {
+        state: {
+          at: Date.now(),
+          attempts: 2,
+          failure: "recipient",
+          handledAt: null,
+          kind: "rejected",
+          problem: "Invalid `to` field.",
+        },
+      });
+    }
+  });
   expect(await change("Anna.Typo@example.com")).toEqual({ outcome: "changed" });
   // That one bounces: its to-do is handled as the next goes out.
   await webhook(t, { status: "bounced", to: "anna.typo@example.com" });
   expect(await change("anna.fixed@example.com")).toEqual({ outcome: "changed" });
   const after = await confirmations();
-  expect(after["anna@example.com"]?.state.kind).toBe("replaced");
+  expect(after["anna@example.com"]?.state).toMatchObject({
+    handledAt: expect.any(Number),
+    kind: "rejected",
+  });
   expect(after["anna.typo@example.com"]?.state).toMatchObject({
     handledAt: expect.any(Number),
     kind: "bounced",
@@ -456,7 +483,7 @@ test("another address: a new confirmation goes there, and the one before is repl
     event: "CONFIRMATION_REQUESTED",
   });
   const firstHistory = await listHistoryOf(t, components.stateMachines, "bookingEmail", first._id);
-  expect(firstHistory.at(-1)).toMatchObject({ event: "REPLACED", to: "replaced" });
+  expect(firstHistory.at(-1)).toMatchObject({ event: "REPLACED", to: "rejected" });
 
   // Delivered: confirmed, and no other address may be given.
   await webhook(t, { status: "delivered", to: "anna.fixed@example.com" });
@@ -476,6 +503,46 @@ test("another address: a new confirmation goes there, and the one before is repl
     status: "reserved",
   });
   expect(await change("anna.third@example.com")).toEqual({ outcome: "changed" });
+});
+
+test("another address replaces every earlier confirmation still being tried, not only the latest", async () => {
+  await using env = setup((to) => (to === "anna@example.com" ? unavailable() : acceptsAll(to)));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { courseId } = await openCourse(t);
+  const anna = await book(t, startArgs(courseId));
+  // An older confirmation still retried, and a newer one that bounced (written straight in).
+  await t.run(async (ctx) => {
+    await ctx.db.insert("bookingEmails", {
+      bookingId: anna.id,
+      kind: "confirmation",
+      state: {
+        at: Date.now(),
+        attempts: 1,
+        handledAt: null,
+        kind: "bounced",
+        problem: "Mailbox full",
+        resendId: "re_bounced",
+      },
+      to: "anna.second@example.com",
+    });
+  });
+  expect(
+    await t.mutation(api.bookings.changeConfirmationEmail, {
+      email: "anna.third@example.com",
+      token: anna.accessToken,
+    }),
+  ).toEqual({ outcome: "changed" });
+  const states = await t.run(async (ctx) =>
+    Object.fromEntries(
+      (await ctx.db.query("bookingEmails").collect()).map((email) => [email.to, email.state.kind]),
+    ),
+  );
+  expect(states).toEqual({
+    "anna.second@example.com": "bounced",
+    "anna.third@example.com": "sending",
+    "anna@example.com": "replaced",
+  });
 });
 
 test("marking paid sends the receipt through its own email machine; cancelling frees the place", async () => {
@@ -743,6 +810,26 @@ test("jobs the code before the machines scheduled still do their work, once, and
   expect(warnings).toHaveBeenCalledWith("booking.legacy_email_skipped", {
     email: "receipt",
     reference: anna.reference,
+  });
+  // For a booking that's gone (never done by the app): nothing, and said so.
+  const gone = await t.run(async (ctx) => {
+    const row = await ctx.db.get("bookings", anna.id);
+    if (!row) {
+      throw new Error("expected Anna's booking");
+    }
+    const { _creationTime: _created, _id: _ownId, ...fields } = row;
+    const id = await ctx.db.insert("bookings", fields);
+    await ctx.db.delete("bookings", id);
+    return id;
+  });
+  await t.mutation(internal.bookings.dropUnconfirmed, { bookingId: gone });
+  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: gone });
+  expect(warnings).toHaveBeenCalledWith("booking.drop_unconfirmed_skipped", {
+    reference: "(gone)",
+  });
+  expect(warnings).toHaveBeenCalledWith("booking.legacy_email_skipped", {
+    email: "notification",
+    reference: "(gone)",
   });
 });
 

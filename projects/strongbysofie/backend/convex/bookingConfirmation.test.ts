@@ -246,8 +246,11 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
   expect((await page())?.confirmation).toBe("accepted");
 
   const [booking] = (await rows(t)).bookings;
-  expect(env.log[0]).toEqual({ key: `${booking?._id}:confirmation`, to: "anna@example.com" });
   const confirmation = await confirmationRow(t);
+  expect(env.log[0]).toEqual({
+    key: `${booking?._id}:confirmation:${confirmation._id}`,
+    to: "anna@example.com",
+  });
   expect(confirmation).toMatchObject({ attempts: 1, resendId: "re_anna", status: "accepted" });
   expect(booking?.emails.confirmationSentAt).toBe(confirmation.at);
 
@@ -264,7 +267,7 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
   await runAll(t);
   const notification = (await rows(t)).deliveries.find((row) => row.kind === "notification");
   expect(env.log.map((send) => send.key)).toEqual([
-    `${booking?._id}:confirmation`,
+    `${booking?._id}:confirmation:${confirmation._id}`,
     `${booking?._id}:notification:${notification?._id}`,
   ]);
   const [card] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
@@ -315,10 +318,12 @@ test("refused address: the booking stands, its page offers to fix it, and a new 
     env.log
       .filter((send) => send.key?.includes(":confirmation"))
       .map((send) => [send.key, send.to]),
-  ).toEqual([
-    [`${bookingRow?._id}:confirmation`, "anna..andersson@example.com"],
-    [`${bookingRow?._id}:confirmation:2`, "anna@example.com"],
-  ]);
+  ).toEqual(
+    (await rows(t)).deliveries
+      .filter((row) => row.kind === "confirmation")
+      .map((row) => [`${bookingRow?._id}:confirmation:${row._id}`, row.to]),
+  );
+
   expect(
     (await rows(t)).deliveries
       .filter((row) => row.kind === "confirmation")
@@ -795,7 +800,10 @@ test("a receipt goes through the same retries, once, however often it is marked 
   await runAll(t);
   expect(await receipt()).toMatchObject([{ attempts: 2, status: "silent" }]);
   expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toEqual(expect.any(Number));
-  const receiptKeys = env.log.filter((send) => send.key === `${row._id}:receipt`);
+  const [receiptRow] = await receipt();
+  const receiptKeys = env.log.filter(
+    (send) => send.key === `${row._id}:receipt:${receiptRow?._id}`,
+  );
   expect(receiptKeys).toHaveLength(2);
 });
 
@@ -988,4 +996,168 @@ test("every deploy deletes the rows of the table before bookingEmails", async ()
   expect(await t.run(async (ctx) => await ctx.db.query("emailDeliveries").collect())).toEqual([]);
   // The new table's rows stay.
   expect((await rows(t)).deliveries).toMatchObject([{ kind: "confirmation" }]);
+});
+
+test("a retry sends exactly what the first attempt wrote, under the same key, though the course changed since", async () => {
+  // The first attempt times out on our side although Resend may have taken it; the retry
+  // must match it byte for byte, or Resend refuses the key (409 invalid_idempotent_request).
+  let down = true;
+  await using env = setup(() => (down ? unavailable() : accepted("re_anna")));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { courseId } = await openCourse(t, null);
+  await book(t, startArgs(courseId));
+  expect(await confirmationRow(t)).toMatchObject({ attempts: 1, status: "retrying" });
+
+  // Sofie renames the course in between.
+  await t.run(async (ctx) => {
+    const course = await ctx.db.query("courses").first();
+    if (course) {
+      await ctx.db.patch("courses", course._id, { title: { en: "Renamed", sv: "Nytt namn" } });
+    }
+  });
+  down = false;
+  await runAll(t);
+  expect(await confirmationRow(t)).toMatchObject({ attempts: 2, status: "silent" });
+
+  const bodies = env.sends.mock.calls
+    .map(([, init]) => ({
+      body: String(init?.body),
+      key: new Headers(init?.headers).get("Idempotency-Key"),
+    }))
+    .filter((send) => send.key?.includes(":confirmation:"));
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toEqual(bodies[0]);
+  expect(bodies[0]?.body).toContain("Tjejpasset");
+  // What was written is kept sealed, never as plain text.
+  const [kept] = await t.run(async (ctx) => await ctx.db.query("bookingEmailContents").collect());
+  expect(kept?.sealed).toMatch(/^v1\./);
+  expect(kept?.sealed).not.toContain("Tjejpasset");
+});
+
+test("kept content that no longer opens (the key changed) is written again; a second keep changes nothing", async () => {
+  let down = true;
+  await using env = setup(() => (down ? unavailable() : accepted("re_anna")));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { courseId } = await openCourse(t, null);
+  await book(t, startArgs(courseId));
+  const confirmation = await confirmationRow(t);
+  const kept = async () =>
+    await t.run(async (ctx) => await ctx.db.query("bookingEmailContents").collect());
+  // Two attempts racing: the first one kept stays.
+  await t.mutation(internal.emailDeliveries.keepContent, {
+    emailId: confirmation._id,
+    sealed: "v1.other.racing",
+  });
+  expect(await kept()).toHaveLength(1);
+  expect((await kept())[0]?.sealed).not.toBe("v1.other.racing");
+  // Sealed with a key the deployment no longer has: unreadable, so the retry writes it afresh.
+  await t.run(async (ctx) => {
+    const [content] = await ctx.db.query("bookingEmailContents").collect();
+    if (content) {
+      await ctx.db.patch("bookingEmailContents", content._id, { sealed: "v1.AAAA.AAAA" });
+    }
+  });
+  down = false;
+  await runAll(t);
+  expect(await confirmationRow(t)).toMatchObject({ attempts: 2, status: "silent" });
+  expect(env.errors).toHaveBeenCalledWith("personal_data.unreadable", {
+    what: `bookingEmailContents ${confirmation._id}`,
+  });
+});
+
+test("an attempt for a cancelled booking's email sends nothing, and an admin's retry of an email that's gone changes nothing", async () => {
+  await using env = setup(() => accepted("re_anna"));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { admin, courseId } = await openCourse(t, null);
+  await book(t, startArgs(courseId));
+  const confirmation = await confirmationRow(t);
+  // Written straight in (the machine stops a cancelled booking's emails itself): still `sending`.
+  await t.run(async (ctx) => {
+    const booking = await ctx.db.query("bookings").first();
+    if (booking) {
+      await ctx.db.patch("bookings", booking._id, { state: { at: Date.now(), kind: "cancelled" } });
+    }
+    await ctx.db.patch("bookingEmails", confirmation._id, {
+      state: { at: Date.now(), attempts: 1, kind: "sending", staleAt: Date.now() + 60_000 },
+    });
+  });
+  expect(
+    await t.query(internal.emailDeliveries.pending, { deliveryId: confirmation._id }),
+  ).toBeNull();
+
+  const gone = await t.run(async (ctx) => {
+    const bookingRow = await ctx.db.query("bookings").first();
+    if (!bookingRow) {
+      throw new Error("expected the booking");
+    }
+    const id = await ctx.db.insert("bookingEmails", {
+      bookingId: bookingRow._id,
+      kind: "receipt",
+      state: { at: Date.now(), attempts: 1, handledAt: null, kind: "gave_up", lastProblem: "" },
+      to: "anna@example.com",
+    });
+    await ctx.db.delete("bookingEmails", id);
+    return id;
+  });
+  expect(await admin.mutation(api.bookings.retryEmail, { id: gone })).toBeNull();
+});
+
+test("a parked event without a time is replayed at the time it is recorded", async () => {
+  await using env = setup(() => accepted("re_anna"));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  const { courseId } = await openCourse(t, null);
+  await book(t, startArgs(courseId));
+  const confirmation = await confirmationRow(t);
+  expect(
+    await t.mutation(internal.emailDeliveries.recordEvent, {
+      problem: null,
+      resendId: "re_late",
+      status: "delivered",
+      statusAt: 0,
+    }),
+  ).toBe("parked");
+  await t.run(async (ctx) => {
+    await ctx.db.patch("bookingEmails", confirmation._id, {
+      state: { at: Date.now(), attempts: 1, kind: "sending", staleAt: Date.now() + 60_000 },
+    });
+  });
+  const recordedAt = Date.now();
+  await t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: confirmation._id,
+    outcome: { resendId: "re_late", result: "accepted" },
+  });
+  const delivered = await confirmationRow(t);
+  expect(delivered.status).toBe("delivered");
+  expect(delivered.at).toBeGreaterThanOrEqual(recordedAt);
+});
+
+test("the machines' history is kept 13 months, then pruned a batch at a time", async () => {
+  await using env = setup(() => accepted("re_anna"));
+  const t = env.t;
+  await keepAppIdsApart(t);
+  // More steps than one batch prunes, all written now.
+  await t.mutation(components.stateMachines.lib.record, {
+    facts: Array.from({ length: 501 }, (_, index) => ({
+      by: "server",
+      event: "EMAIL_REQUESTED",
+      from: "start",
+      kind: "step" as const,
+      machine: "bookingEmail",
+      reasons: [],
+      subject: `old-${index}`,
+      to: "sending",
+    })),
+  });
+  // A year on: nothing goes yet.
+  vi.advanceTimersByTime(365 * 24 * 60 * 60_000);
+  expect(await t.mutation(internal.machines.pruneOldHistory, {})).toBe(0);
+  // Past 13 months: a batch, and the rest by the run it schedules.
+  vi.advanceTimersByTime(40 * 24 * 60 * 60_000);
+  expect(await t.mutation(internal.machines.pruneOldHistory, {})).toBe(500);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await t.mutation(internal.machines.pruneOldHistory, {})).toBe(0);
 });

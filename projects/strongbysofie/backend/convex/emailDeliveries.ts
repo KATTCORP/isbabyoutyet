@@ -19,11 +19,12 @@ import type { DataModel, Id } from "./_generated/dataModel";
 import { internalMutation as rawInternalMutation, internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { adminNotificationEmails } from "./admins";
-import { EVENT_BY_STATUS, bookingEmail, webhookStatusValidator } from "./bookingEmailMachine";
+import { EVENT_BY_STATUS, bookingEmail } from "./bookingEmailMachine";
 import {
   attemptOutcomeValidator,
   bookingEmailKindValidator,
   confirmationPhase,
+  webhookStatusValidator,
 } from "./bookingEmailValidators";
 import type {
   AttemptOutcome,
@@ -165,34 +166,50 @@ export const pending = internalQuery({
     if (booking?.state.kind === "cancelled") {
       return null;
     }
-    // Which of the booking's emails of this kind it is (1 for the first), for its idempotency key.
-    const earlier = await ctx.db
-      .query("bookingEmails")
-      .withIndex("by_bookingId_and_kind", (q) =>
-        q
-          .eq("bookingId", delivery.bookingId)
-          .eq("kind", delivery.kind)
-          .lt("_creationTime", delivery._creationTime),
-      )
-      .take(20);
+    // What an earlier attempt wrote, which a retry sends again as it was.
+    const content = await ctx.db
+      .query("bookingEmailContents")
+      .withIndex("by_emailId", (q) => q.eq("emailId", delivery._id))
+      .first();
     return {
       bookingId: delivery.bookingId,
+      content: content?.sealed ?? null,
       id: delivery._id,
       kind: delivery.kind,
-      number: earlier.length + 1,
       to: delivery.to,
     };
   },
   returns: v.union(
     v.object({
       bookingId: v.id("bookings"),
+      /** The sealed `RenderedEmail` an earlier attempt wrote; `null` before the first. */
+      content: v.union(v.string(), v.null()),
       id: v.id("bookingEmails"),
       kind: bookingEmailKindValidator,
-      number: v.number(),
       to: v.string(),
     }),
     v.null(),
   ),
+});
+
+/**
+ * Keeps what an attempt wrote (sealed) before it sends, so every later
+ * attempt sends the same under the same idempotency key. The first one
+ * kept stays: a second call (two attempts racing) changes nothing.
+ */
+export const keepContent = rawInternalMutation({
+  args: { emailId: v.id("bookingEmails"), sealed: v.string() },
+  handler: async (ctx, args) => {
+    const kept = await ctx.db
+      .query("bookingEmailContents")
+      .withIndex("by_emailId", (q) => q.eq("emailId", args.emailId))
+      .first();
+    if (!kept) {
+      await ctx.db.insert("bookingEmailContents", args);
+    }
+    return null;
+  },
+  returns: v.null(),
 });
 
 /** An event the machine's `server` sends. */
@@ -229,11 +246,35 @@ export const recordAttempt = internalMutation({
       return null;
     }
     // A confirmation that settles here tells its booking (the machine's links).
-    await bookingEmail.trySend(ctx, delivery._id, attemptEvent(args.outcome));
+    const result = await bookingEmail.trySend(ctx, delivery._id, attemptEvent(args.outcome));
+    if (result.status !== "done" || args.outcome.result !== "accepted") {
+      return null;
+    }
+    // Events Resend sent about this id before it was recorded here: replayed, oldest first.
+    const resendId = args.outcome.resendId;
+    const parked = await ctx.db
+      .query("parkedWebhookEvents")
+      .withIndex("by_resendId", (q) => q.eq("resendId", resendId))
+      .take(PARKED_PER_EMAIL);
+    for (const event of parked.toSorted((a, b) => a.statusAt - b.statusAt)) {
+      await bookingEmail.trySend(ctx, delivery._id, {
+        at: event.statusAt > 0 ? event.statusAt : Date.now(),
+        problem: event.problem,
+        type: EVENT_BY_STATUS[event.status],
+      });
+      // A parked event is a message waiting for its email, not a record: once delivered, it goes.
+      await ctx.db.delete("parkedWebhookEvents", event._id);
+    }
+    if (parked.length > 0) {
+      console.log("email.webhook_replayed", { events: parked.length, resendId });
+    }
     return null;
   },
   returns: v.null(),
 });
+
+/** More webhook events than one email gets (Resend sends at most one per status). */
+const PARKED_PER_EMAIL = 20;
 
 /**
  * One Resend webhook event (`resendWebhook.ts`, once the Resend component
@@ -241,10 +282,12 @@ export const recordAttempt = internalMutation({
  * a confirmation that settles with it tells its booking.
  * The machine takes it only when it is newer news; a repeated, late or
  * out-of-order event is refused and changes nothing (`changed: false`).
- * Answers what it was about, for the log: `null` for an email that isn't a
- * booking's (another deployment's, a password reset, …), and `retry_later`
- * when it may be one whose attempt isn't recorded yet (any of ours still
- * `sending`): the webhook answers `503` and Resend sends it again.
+ * Answers what it was about, for the log, or `parked` for an id no email
+ * has yet: Resend may answer its webhook before the attempt that sent it is
+ * recorded, or for an attempt recorded as timed out that Resend did take.
+ * Parked, it is replayed when an attempt records that id (`recordAttempt`);
+ * another sender's (a password reset, another deployment) is pruned after
+ * 48 hours (`pruneTransient`).
  */
 export const recordEvent = internalMutation({
   args: {
@@ -259,13 +302,8 @@ export const recordEvent = internalMutation({
       .withIndex("by_state_resendId", (q) => q.eq("state.resendId", args.resendId))
       .unique();
     if (!email) {
-      // Resend may answer its webhook before the attempt that sent it is recorded (`ACCEPTED`):
-      // while any of ours is still `sending`, the event may be its, so Resend is asked to retry.
-      const sending = await ctx.db
-        .query("bookingEmails")
-        .withIndex("by_state_kind_and_staleAt", (q) => q.eq("state.kind", "sending"))
-        .first();
-      return sending ? "retry_later" : null;
+      await ctx.db.insert("parkedWebhookEvents", args);
+      return "parked";
     }
     const booking = await ctx.db.get("bookings", email.bookingId);
     const result = await bookingEmail.trySend(ctx, email._id, {
@@ -285,9 +323,46 @@ export const recordEvent = internalMutation({
       kind: bookingEmailKindValidator,
       reference: v.union(v.string(), v.null()),
     }),
-    v.literal("retry_later"),
-    v.null(),
+    v.literal("parked"),
   ),
+});
+
+/** How long a booking email's written content is kept: past Resend's 24-hour idempotency window. */
+const CONTENT_KEPT_MS = 25 * 60 * 60_000;
+
+/** How long a webhook event waits for its email: an attempt records its id within minutes. */
+const PARKED_KEPT_MS = 48 * 60 * 60_000;
+
+/** Rows one run of `pruneTransient` deletes per table, at most. */
+const PRUNE_BATCH = 500;
+
+/**
+ * Daily (`crons.ts`): drops booking emails' written content once Resend
+ * no longer holds their idempotency key (a later attempt, an admin's
+ * retry days on, writes it again), and webhook events no email claimed.
+ * Neither is a record: the email's row and its history stay.
+ */
+export const pruneTransient = rawInternalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const contents = await ctx.db
+      .query("bookingEmailContents")
+      .withIndex("by_creation_time", (q) => q.lt("_creationTime", now - CONTENT_KEPT_MS))
+      .take(PRUNE_BATCH);
+    for (const content of contents) {
+      await ctx.db.delete("bookingEmailContents", content._id);
+    }
+    const parked = await ctx.db
+      .query("parkedWebhookEvents")
+      .withIndex("by_creation_time", (q) => q.lt("_creationTime", now - PARKED_KEPT_MS))
+      .take(PRUNE_BATCH);
+    for (const event of parked) {
+      await ctx.db.delete("parkedWebhookEvents", event._id);
+    }
+    return { contents: contents.length, parked: parked.length };
+  },
+  returns: v.object({ contents: v.number(), parked: v.number() }),
 });
 
 /** How many old rows one run deletes: production has a handful. */

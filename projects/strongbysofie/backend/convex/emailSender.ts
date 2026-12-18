@@ -26,7 +26,7 @@ export type EmailMessage = {
   readonly from: EmailAddress;
   readonly html: string;
   /**
-   * Resend's `Idempotency-Key` (`<bookingId>:<kind>`, …): Resend answers a
+   * Resend's `Idempotency-Key` (`<bookingId>:<kind>:<emailId>`): Resend answers a
    * repeated send with the same key (within 24 hours) as it did the first
    * time instead of sending again, so a retry after a timeout never sends
    * twice. `null` sends without one.

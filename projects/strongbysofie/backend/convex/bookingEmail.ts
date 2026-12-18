@@ -16,8 +16,9 @@
  * participant's address. Delivered through `deliverEmail` like the
  * password-reset email (logged on local backends, Resend on Vercel), each
  * attempt recorded in the Resend component (`resendComponent.ts`) and sent
- * with the idempotency key `<bookingId>:<kind>`, so a retry never sends
- * twice.
+ * with the idempotency key `<bookingId>:<kind>:<emailId>`, so a retry never
+ * sends twice; what the first attempt wrote is kept (sealed), so every retry
+ * sends the same.
  */
 import {
   renderBookingConfirmationEmail,
@@ -27,6 +28,7 @@ import {
 import type { EmailEnvelope, NotificationConfirmation, RenderedEmail } from "@strongbysofie/email";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
+import { z } from "zod";
 import { bookingPageUrl } from "../src/accessToken";
 import {
   confirmationEmailInput,
@@ -44,7 +46,7 @@ import { defaultEmailDeliveryDeps, deliverEmail, emailSiteUrl } from "./authEmai
 import type { AttemptOutcome } from "./bookingEmailValidators";
 import { sendFailure } from "./emailSender";
 import type { SentEmail } from "./emailSender";
-import { openWithDeploymentKey } from "./personalData";
+import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
 import { componentTracker } from "./resendComponent";
 
 /**
@@ -117,12 +119,15 @@ async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
 /** An email to try, as `emailDeliveries.pending` answers it. */
 type PendingDelivery = {
   readonly bookingId: Id<"bookings">;
+  /** The sealed `RenderedEmail` an earlier attempt wrote; `null` before the first. */
+  readonly content: string | null;
   readonly id: Id<"bookingEmails">;
   readonly kind: BookingEmailKind;
-  /** Which of the booking's emails of this kind (1 for the first). */
-  readonly number: number;
   readonly to: string;
 };
+
+/** What `emailDeliveries.keepContent` keeps, read back. */
+const renderedEmailSchema = z.object({ html: z.string(), subject: z.string(), text: z.string() });
 
 /** How to write one of a booking's emails, as of now (the course or settings may have changed). */
 async function renderer(
@@ -155,18 +160,46 @@ async function renderer(
 }
 
 /**
- * Resend's idempotency key for an email: `<bookingId>:<kind>`, with the
- * delivery's id for a notification (one per admin), and the confirmation's
- * number after the first (`<bookingId>:confirmation:2`, to an address given
- * on the booking's page), so a new address is never answered as the old.
+ * Resend's idempotency key for an email: `<bookingId>:<kind>:<emailId>`.
+ * Each row is one email (one per admin for a notification, a new one for
+ * an address given on the booking's page), so a new address is never
+ * answered as the old, and every attempt at one row shares its key.
  */
-export function idempotencyKey(delivery: PendingDelivery) {
-  if (delivery.kind === "notification") {
-    return `${delivery.bookingId}:notification:${delivery.id}`;
+export function idempotencyKey(delivery: Pick<PendingDelivery, "bookingId" | "id" | "kind">) {
+  return `${delivery.bookingId}:${delivery.kind}:${delivery.id}`;
+}
+
+/**
+ * How an attempt writes its email: as an earlier attempt wrote it (kept
+ * sealed), or now, kept before it is sent. A retry under the same
+ * idempotency key with another body (a notification saying where the
+ * confirmation is now, a course edited since) would be refused by Resend
+ * (`409 invalid_idempotent_request`), even when the first attempt went.
+ */
+async function keptRenderer(
+  ctx: ActionCtx,
+  delivery: PendingDelivery,
+): Promise<(envelope: EmailEnvelope) => Promise<RenderedEmail>> {
+  if (delivery.content !== null) {
+    const [opened] = await openWithDeploymentKey([
+      { sealed: delivery.content, what: `bookingEmailContents ${delivery.id}` },
+    ]);
+    const kept = renderedEmailSchema.safeParse(
+      opened === null || opened === undefined ? null : JSON.parse(opened),
+    );
+    if (kept.success) {
+      return async () => kept.data;
+    }
   }
-  return delivery.number === 1
-    ? `${delivery.bookingId}:${delivery.kind}`
-    : `${delivery.bookingId}:${delivery.kind}:${delivery.number}`;
+  const render = await renderer(ctx, delivery);
+  return async (envelope) => {
+    const rendered = await render(envelope);
+    await ctx.runMutation(internal.emailDeliveries.keepContent, {
+      emailId: delivery.id,
+      sealed: await sealWithDeploymentKey(JSON.stringify(rendered)),
+    });
+    return rendered;
+  };
 }
 
 /** How an attempt went, from what the sender answered or threw. */
@@ -200,7 +233,7 @@ async function attemptOutcome(send: () => Promise<SentEmail>): Promise<AttemptOu
 /**
  * One attempt at a booking email, scheduled by the machine's `attempt` job
  * when it is queued, when its `RETRY_DUE` timer fires, and when an attempt never
- * answered (`ATTEMPT_STALLED`). Renders it as of now and sends it, then hands the
+ * answered (`ATTEMPT_STALLED`). Sends it as its first attempt wrote it (or writes it now), then hands the
  * outcome to `emailDeliveries.recordAttempt`, never throwing for a failed
  * send. Does nothing for an email no longer `sending` (sent, given up on, or
  * its booking removed), and Resend's idempotency key keeps a repeated run
@@ -219,7 +252,7 @@ export const attempt = internalAction({
       deliverEmail({
         deps: defaultEmailDeliveryDeps(),
         idempotencyKey: idempotencyKey(delivery),
-        render: await renderer(ctx, delivery),
+        render: await keptRenderer(ctx, delivery),
         to: delivery.to,
         track: componentTracker(ctx),
       }),

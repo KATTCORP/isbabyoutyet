@@ -93,12 +93,10 @@ export async function handleResendWebhook(ctx: ActionCtx, request: Request): Pro
     status: event.status,
     statusAt: event.statusAt,
   });
-  if (recorded === null) {
-    return answer(200, "Not a booking's email");
-  }
-  if (recorded === "retry_later") {
-    console.warn("email.webhook_retry_later", { resendId: event.resendId, type: event.type });
-    return answer(503, "Not recorded yet; send it again");
+  if (recorded === "parked") {
+    // No email of ours has this id yet: kept for the attempt that records it, or another sender's.
+    console.log("email.webhook_parked", { resendId: event.resendId, type: event.type });
+    return answer(200, "Parked");
   }
   const details: WebhookLogDetails = {
     changed: recorded.changed,

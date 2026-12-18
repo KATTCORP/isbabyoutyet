@@ -411,16 +411,17 @@ function receiptOf(state: BookingState) {
 /**
  * Whether the participant may give another address, as the page offers it
  * (`byToken`'s `canChangeEmail`) and `changeConfirmationEmail` allows it:
- * not paid or cancelled, and its latest confirmation being retried or not
- * arrived (a bounce after it was delivered too). A booking from before
+ * not paid or cancelled, and its latest confirmation refused or not arrived
+ * for its address (a bounce after it was delivered too). A booking from before
  * confirmations were rows has none to fix.
  */
 function canChangeEmail(state: BookingState, latest: Doc<"bookingEmails"> | null) {
   if (state.kind !== "reserved" || latest === null) {
     return false;
   }
-  const phase = confirmationPhase(latest.state);
-  return phase === "retrying" || phase === "undelivered";
+  // Only when the address was the trouble: every such state takes `REPLACED`
+  // (`bookingMachine.ts`), and one still being tried or merely delayed isn't the address's.
+  return confirmationPhase(latest.state) === "undelivered";
 }
 
 /** The booking a page's token names; `null` for anything that isn't one (never hashed then). */

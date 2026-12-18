@@ -1,7 +1,7 @@
 import { advanceTime } from "@convex-dev/state-machines/test";
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
-import { api, components } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import { RESEND_WEBHOOK_PATH } from "./resendWebhook";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
@@ -287,27 +287,102 @@ test("without RESEND_WEBHOOK_SECRET the endpoint says it isn't set up", async ()
   expect(env.logs.error).toHaveBeenCalledWith("email.webhook_not_configured");
 });
 
-test("an event that may be about an email whose attempt isn't recorded yet is answered 503, for Resend to send again", async () => {
+test("an event before its email records Resend's id is parked, and replayed when it does: before ACCEPTED, and after a timeout", async () => {
   await using env = await setup(SECRET);
-  // A receipt being sent: its attempt has asked Resend, but not recorded the answer yet.
-  await env.t.run(async (ctx) => {
+  // Two receipts: one whose attempt has asked Resend but not recorded the answer yet, and one
+  // whose attempt timed out (recorded as a failure) although Resend took it.
+  const [early, timedOut] = await env.t.run(async (ctx) => {
     const booking = await ctx.db.query("bookings").first();
     if (!booking) {
       throw new Error("expected the booking");
     }
-    await ctx.db.insert("bookingEmails", {
-      bookingId: booking._id,
-      kind: "receipt",
-      state: { at: Date.now(), attempts: 0, kind: "sending", staleAt: Date.now() + 60_000 },
-      to: "anna@example.com",
+    const now = Date.now();
+    return await Promise.all([
+      ctx.db.insert("bookingEmails", {
+        bookingId: booking._id,
+        kind: "receipt",
+        state: { at: now, attempts: 0, kind: "sending", staleAt: now + 60_000 },
+        to: "anna@example.com",
+      }),
+      ctx.db.insert("bookingEmails", {
+        bookingId: booking._id,
+        kind: "receipt",
+        state: {
+          at: now,
+          attempts: 1,
+          kind: "retrying",
+          lastProblem: "Resend didn't answer in time",
+          nextAt: now + 60_000,
+        },
+        to: "anna@example.com",
+      }),
+    ]);
+  });
+  for (const [emailId, type] of [
+    ["re_early", "email.sent"],
+    ["re_early", "email.delivered"],
+    ["re_timed_out", "email.delivered"],
+  ] as const) {
+    const answered = await post(env, {
+      body: event({ at: "2027-01-12T09:31:00.000Z", emailId, type }),
     });
-  });
-  const early = await post(env, {
-    body: event({ at: "2027-01-12T09:31:00.000Z", emailId: "re_not_yet", type: "email.sent" }),
-  });
-  expect(early.status).toBe(503);
-  expect(env.logs.warn).toHaveBeenCalledWith("email.webhook_retry_later", {
-    resendId: "re_not_yet",
+    expect(answered.status).toBe(200);
+  }
+  expect(env.logs.log).toHaveBeenCalledWith("email.webhook_parked", {
+    resendId: "re_early",
     type: "email.sent",
   });
+  const parked = async () =>
+    await env.t.run(async (ctx) => await ctx.db.query("parkedWebhookEvents").collect());
+  expect(await parked()).toHaveLength(3);
+
+  // The attempt records Resend's id: its events follow, oldest first.
+  await env.t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: early,
+    outcome: { resendId: "re_early", result: "accepted" },
+  });
+  // The retry sends the same key; Resend answers the id it gave the first time.
+  await env.t.run(async (ctx) => {
+    const now = Date.now();
+    await ctx.db.patch("bookingEmails", timedOut, {
+      state: { at: now, attempts: 1, kind: "sending", staleAt: now + 60_000 },
+    });
+  });
+  await env.t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: timedOut,
+    outcome: { resendId: "re_timed_out", result: "accepted" },
+  });
+  const states = await env.t.run(async (ctx) =>
+    (
+      await Promise.all([early, timedOut].map(async (id) => await ctx.db.get("bookingEmails", id)))
+    ).map((row) => row?.state.kind),
+  );
+  expect(states).toEqual(["delivered", "delivered"]);
+  expect(await parked()).toEqual([]);
+});
+
+test("parked events no email claims (another sender's) go after 48 hours, and written contents after 25", async () => {
+  await using env = await setup(SECRET);
+  await post(env, {
+    body: event({
+      at: "2027-01-12T09:31:00.000Z",
+      emailId: "re_password_reset",
+      type: "email.sent",
+    }),
+  });
+  const counts = async () =>
+    await env.t.run(async (ctx) => ({
+      contents: (await ctx.db.query("bookingEmailContents").collect()).length,
+      parked: (await ctx.db.query("parkedWebhookEvents").collect()).length,
+    }));
+  // The booking's confirmation was written (and kept) when it was sent.
+  expect(await counts()).toEqual({ contents: 1, parked: 1 });
+  vi.advanceTimersByTime(26 * 60 * 60_000);
+  expect(await env.t.mutation(internal.emailDeliveries.pruneTransient, {})).toEqual({
+    contents: 1,
+    parked: 0,
+  });
+  vi.advanceTimersByTime(23 * 60 * 60_000);
+  await env.t.mutation(internal.emailDeliveries.pruneTransient, {});
+  expect(await counts()).toEqual({ contents: 0, parked: 0 });
 });

@@ -202,3 +202,41 @@ export function confirmationPhase(state: BookingEmailState): ConfirmationPhase {
 export function isSettled(phase: ConfirmationPhase) {
   return phase === "delivered" || phase === "undelivered" || phase === "held";
 }
+
+/** The statuses a Resend webhook event reports (`bookingEmailMachine.ts`'s `EVENT_BY_STATUS` keys). */
+export const webhookStatusValidator = v.union(
+  v.literal("bounced"),
+  v.literal("complained"),
+  v.literal("delivered"),
+  v.literal("delivery_delayed"),
+  v.literal("failed"),
+  v.literal("sent"),
+  v.literal("suppressed"),
+);
+
+/**
+ * A booking email as its first attempt wrote it (`bookingEmail.attempt`),
+ * sealed: every retry sends exactly this, so Resend never sees the same
+ * idempotency key with another body (a `409 invalid_idempotent_request`).
+ * Kept a little over Resend's 24-hour window (`emailDeliveries.pruneTransient`).
+ */
+export const bookingEmailContentFieldsValidator = v.object({
+  emailId: v.id("bookingEmails"),
+  /** The `RenderedEmail` (subject, HTML, text) as JSON, sealed like a personnummer: it links the booking's page. */
+  sealed: v.string(),
+});
+
+/**
+ * A webhook event about a Resend id no booking email has yet
+ * (`emailDeliveries.recordEvent`): Resend answered it before the attempt
+ * that sent it was recorded, or for an attempt recorded as timed out. When
+ * an attempt records that id (`ACCEPTED`), its events are replayed to its
+ * machine, oldest first. Kept 48 hours, which also drops other senders'
+ * (password resets, other deployments) that will never be ours.
+ */
+export const parkedWebhookEventFieldsValidator = v.object({
+  problem: v.union(v.string(), v.null()),
+  resendId: v.string(),
+  status: webhookStatusValidator,
+  statusAt: v.number(),
+});

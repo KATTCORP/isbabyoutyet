@@ -18,4 +18,21 @@ crons.daily(
   {},
 );
 
+// The machines' history behind "Avancerat → Aktivitet" is kept 13 months.
+crons.daily(
+  "prune the state machines' history",
+  { hourUTC: 4, minuteUTC: 0 },
+  internal.machines.pruneOldHistory,
+  {},
+);
+
+// A booking email's written content outlives Resend's idempotency window by an hour;
+// webhook events no email claimed wait 48 hours.
+crons.daily(
+  "prune booking emails' contents and parked webhook events",
+  { hourUTC: 4, minuteUTC: 15 },
+  internal.emailDeliveries.pruneTransient,
+  {},
+);
+
 export default crons;

@@ -150,9 +150,9 @@ export function backoffCeilingMs(attempts: number) {
  * backoff with full jitter, a random wait between 0 and
  * {@link backoffCeilingMs}, so emails that failed together (Resend down for
  * everyone) don't all come back at once. When Resend said how long to wait
- * (`Retry-After`, on a 429), it waits at least that, even past the ceiling:
- * trying sooner would only be refused again. Without one, every email is
- * given up on within Resend's 24-hour idempotency window. The
+ * (`Retry-After`, on a 429), it waits at least that, up to the ceiling:
+ * so with or without one, every email is given up on within Resend's
+ * 24-hour idempotency window, where its key still guards a retry. The
  * `bookingEmail` machine's `retryLater` effect
  * (`convex/bookingEmailMachine.ts`) calls it with `Math.random()`.
  */
@@ -166,7 +166,9 @@ export function retryDelayMs(opts: {
 }) {
   const ceiling = backoffCeilingMs(opts.attempts);
   const jittered = Math.floor(opts.random * ceiling);
-  return Math.max(opts.retryAfterMs ?? 0, jittered);
+  // Resend's `Retry-After`, up to the try's ceiling: the waits then never add up past the
+  // worst case below, inside Resend's 24-hour idempotency window.
+  return Math.max(Math.min(opts.retryAfterMs ?? 0, ceiling), jittered);
 }
 
 /** The most characters of Resend's explanation kept with a delivery. */

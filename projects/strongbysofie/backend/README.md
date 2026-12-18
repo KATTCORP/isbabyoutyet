@@ -362,7 +362,7 @@ sequenceDiagram
   Start->>Start: PARTICIPANT_BOOKED: the booking reserved (places held), its admin notice pending
   Start->>Email: EMAIL_REQUESTED the confirmation (first try at once)
   Form->>Page: navigate (replace)
-  Email->>Resend: send (idempotency key <bookingId>:confirmation)
+  Email->>Resend: send (idempotency key <bookingId>:confirmation:<emailId>)
   Page-->>Page: "Din plats är reserverad": sending, waiting to arrive, retrying; light lines after 8 s
   alt delivered (webhook)
     Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
@@ -497,19 +497,21 @@ take the last one.
 `bookings.changeConfirmationEmail({ token, email })` (public, the token is
 the key) → `{ outcome: "changed" } | { outcome: "rejected", problem }`:
 
-| `problem`           | When                                                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT_FOUND`         | The token is nobody's                                                                                                                                |
-| `NOT_NEEDED`        | Not what the page offers (`canChangeEmail`): the booking paid or cancelled, or its latest confirmation on its way or delivered and not bounced since |
-| `EMAIL_INVALID`     | Not an email address (`normalizeEmail`)                                                                                                              |
-| `TOO_MANY_ATTEMPTS` | Three changes per booking per hour (`confirmationEmailChanges`, [Rate limits](#rate-limits))                                                         |
+| `problem`           | When                                                                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOT_FOUND`         | The token is nobody's                                                                                                                         |
+| `NOT_NEEDED`        | Not what the page offers (`canChangeEmail`): the booking paid or cancelled, or its latest confirmation not refused or bounced for its address |
+| `EMAIL_INVALID`     | Not an email address (`normalizeEmail`)                                                                                                       |
+| `TOO_MANY_ATTEMPTS` | Three changes per booking per hour (`confirmationEmailChanges`, [Rate limits](#rate-limits))                                                  |
 
 Otherwise it updates the booking's email and sends the booking
 `PARTICIPANT_CHANGED_EMAIL`, whose step creates a new confirmation to the new address
 (`CONFIRMATION_REQUESTED`) and sends each earlier one that didn't arrive
 `REPLACED` (its problem marked handled, or its retries stopped:
-`replaced`). The new one has
-its own idempotency key, `<bookingId>:confirmation:2` (`:3`, …), so Resend
+`replaced`). The page offers it only when the address was the trouble
+(`undelivered`: refused, bounced or suppressed); one still being retried
+or delayed is Resend's trouble, not the address's. The new one has
+its own idempotency key, `<bookingId>:confirmation:<emailId>`, so Resend
 never answers it as the old one. The page follows the new one live. Logged
 as `booking.confirmation_email_changed`, by reference, never an address.
 Admin sees both confirmations on the booking's card, each with its
@@ -753,7 +755,7 @@ key) → `BookingView | null`, live:
   reference: string;
   confirmation: "sending" | "accepted" | "retrying" | "sent" | "delivered" | "undelivered" | "held" | "unknown"; // the latest confirmation (ConfirmationPhase): undelivered is the address's trouble, held ours or Resend's, unknown a booking from before
   status: "reserved" | "confirmed" | "paid" | "cancelled"; // the booking's state; confirmed: reserved, its confirmation delivered
-  canChangeEmail: boolean; // the page offers another address: unpaid, its latest confirmation retried or not arrived (a late bounce too)
+  canChangeEmail: boolean; // the page offers another address: unpaid, its latest confirmation undelivered for its address (a late bounce too)
   paidOn: string | null; // "YYYY-MM-DD"; null unless paid
   receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
   amountSek: number;
@@ -1027,11 +1029,16 @@ by `EMAIL_REQUESTED` (`emailDeliveries.queueEmail` for the first confirmation,
 `emailDeliveries.notifyAdmins` for the admins' notifications) or by its
 booking's step (`CONFIRMATION_REQUESTED` for another address, `RECEIPT_REQUESTED`
 when it is paid), whose `attempt` job
-schedules `bookingEmail.attempt` at once. Each try renders the email from
-the booking as it is now and sends it with **Resend's idempotency key
-`<bookingId>:<kind>`** (`<bookingId>:notification:<deliveryId>` for each
-admin), so a retry after a timeout never sends twice (Resend remembers a
-key for 24 hours). `emailDeliveries.recordAttempt` hands the outcome to the
+schedules `bookingEmail.attempt` at once. The first try renders the email
+from the booking as it is then and keeps it, sealed, in
+`bookingEmailContents`; every later try sends exactly that, with **Resend's
+idempotency key `<bookingId>:<kind>:<emailId>`**, so a retry after a
+timeout never sends twice (Resend remembers a key for 24 hours) and is
+never refused for a body that changed under the same key (a notification
+saying where the confirmation is now, a course edited since: `409
+invalid_idempotent_request`). The kept content goes after 25 hours
+(`emailDeliveries.pruneTransient`, daily); an admin's retry days later
+writes it again. `emailDeliveries.recordAttempt` hands the outcome to the
 machine as an event, by `sendFailure`
 ([`emailSender.ts`](convex/emailSender.ts)): `ACCEPTED` (with Resend's id),
 `LOGGED`, `SEND_ATTEMPT_FAILED` (`transient`) or `SEND_ATTEMPT_REFUSED` (`recipient`,
@@ -1039,7 +1046,7 @@ machine as an event, by `sendFailure`
 
 | First try                                                                                                            | Tried again?                                                                                                            | Participant sees                                                                | Booking                                                                                |
 | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Resend accepts                                                                                                       | –                                                                                                                       | "Du är bokad!" and the booking's page                                           | stays                                                                                  |
+| Resend accepts                                                                                                       | –                                                                                                                       | "Din plats är reserverad"; "Du är bokad!" once delivered                        | stays                                                                                  |
 | 400/422 about the `to` field (`recipient`)                                                                           | no (`rejected`)                                                                                                         | the booking's page: "Vi kunde inte skicka till …" and a form to fix the address | stays; a warning, and a to-do on `/admin`                                              |
 | 429, 5xx, 408, a 409 still in progress, a timeout, the network (`transient`)                                         | yes, 12 tries in all, [backing off](#backoff) from 1 min (at most 20½ hours in all; a 429's `Retry-After` is respected) | the booking's page: "Din plats är reserverad", with the progress                | stays                                                                                  |
 | 401/403: the key, the domain not verified; no `RESEND_API_KEY` (`config`)                                            | no (`rejected`): final, as the Convex Resend component treats them                                                      | the same                                                                        | stays; an error-level log line ([Alerts](#alerts)) and a to-do on `/admin`             |
@@ -1126,11 +1133,11 @@ in the Convex Resend component.
 
 A 429 with `Retry-After` (seconds or a date, `retryAfterMs` in
 [`emailSender.ts`](convex/emailSender.ts)) waits
-`max(Retry-After, the jittered wait)`, even past that try's ceiling:
-sooner would only be refused again. Without one, every try of an email
-stays well inside Resend's 24-hour idempotency window (the tests assert
-the worst case is under 23 hours), so the key still guards a retry after
-a timeout. The machine's `retryLater` effect
+`max(Retry-After, the jittered wait)`, up to that try's ceiling. So with
+or without one, every try of an email stays well inside Resend's 24-hour
+idempotency window (the tests assert the worst case is under 23 hours,
+even with a day's `Retry-After` every time), and the key still guards a
+retry after a timeout. The machine's `retryLater` effect
 calls it with `Math.random()`.
 
 In short (every state and event is in the [full diagram](#delivery-status)):
@@ -1218,7 +1225,8 @@ Every step a row takes is kept in its history, in the `stateMachines`
 component (`bookingEmail.listHistory`, `booking.listHistory`): the event,
 from, to, and who sent it (`server`, `admin`, `participant`, a timer, or
 the other machine's row), and a link the other machine ignored, with its
-reason.
+reason. It is kept 13 months (`machines.pruneOldHistory`, daily), so
+the admin's activity log covers a year.
 
 Admin shows each booking's emails on its card ("Bekräftelse: levererad",
 "Kvitto: försöker igen (3/12)" with the last reason, "Bekräftelse:
@@ -1249,9 +1257,13 @@ deployment's HTTP actions URL (`https://<name>.convex.site`, routed in
   this deployment didn't send (Resend's webhooks are per account, so
   password resets and other deployments' emails arrive too), is answered
   `200` and ignored; a body that isn't JSON `400`. An event about an id no
-  email of ours has yet, while one of ours is still `sending` (Resend can
-  answer its webhook before the attempt records `ACCEPTED`), is answered
-  `503`, so Resend sends it again (`email.webhook_retry_later`).
+  email of ours has yet is parked (`parkedWebhookEvents`, `200`,
+  `email.webhook_parked`): Resend can answer its webhook before the
+  attempt records `ACCEPTED`, or for an attempt we recorded as timed out
+  that it did take (the retry, under the same key, gets the same id).
+  When an attempt records that id, its parked events are replayed to its
+  machine, oldest first (`email.webhook_replayed`). Ones no email claims
+  (password resets, other deployments) go after 48 hours.
 - **Idempotent, and out-of-order safe:** each event goes to the email's
   machine (`emailDeliveries.recordEvent`), which refuses what isn't news,
   and a refused event changes nothing (the webhook still answers `200`;

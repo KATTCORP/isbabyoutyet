@@ -20,12 +20,15 @@ const EMPTIED_BY_RESET = {
   courses: true,
   // The old addresses of the courses the reset deletes.
   courseSlugHistory: true,
+  // The demo bookings' emails' written content, and webhook events none claimed.
+  bookingEmailContents: true,
   // The table before `bookingEmails`: nothing writes it any more.
   emailDeliveries: true,
   // The API calls name courses the reset deletes.
   mcpAuditLog: true,
   // People's own API keys, like their accounts: they made them, no seed does.
   mcpTokens: false,
+  parkedWebhookEvents: true,
   // The receipt number series starts over with the demo bookings' receipts.
   receiptCounters: true,
   // The demo seller details; the bookings seed saves them again.

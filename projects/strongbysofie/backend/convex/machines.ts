@@ -11,6 +11,7 @@
  */
 import { defineMachines } from "@convex-dev/state-machines";
 import type { Machines } from "@convex-dev/state-machines";
+import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { bookingEmail } from "./bookingEmailMachine";
 import { adminNotice, booking } from "./bookingMachine";
@@ -39,3 +40,23 @@ export const {
   retryFailingTimers,
   wakeTimerLoop,
 } = machines.defineFunctions();
+
+/** How long the machines' history is kept: 13 months, so the admin's activity log covers a year. */
+const HISTORY_KEPT_MS = 396 * 24 * 60 * 60_000;
+
+/**
+ * Daily (`crons.ts`): the history older than {@link HISTORY_KEPT_MS}, a
+ * batch at a time (`pruneHistory`), scheduling itself again while more is
+ * left. Answers how many steps went.
+ */
+export const pruneOldHistory = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const pruned = await machines.pruneHistory(ctx, { before: Date.now() - HISTORY_KEPT_MS });
+    if (pruned.more) {
+      await ctx.scheduler.runAfter(0, internal.machines.pruneOldHistory, {});
+    }
+    return pruned.deleted;
+  },
+  returns: v.number(),
+});

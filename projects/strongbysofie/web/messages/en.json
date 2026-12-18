@@ -835,7 +835,7 @@
   "booking_fix_email_or": "or email",
   "booking_fix_email_invalid": "That doesn't look like an email address. Check the spelling!",
   "booking_fix_email_too_many": "You've changed the address a few times now. Wait a little, or email me and we'll sort it!",
-  "booking_fix_email_not_needed": "The confirmation is already on its way, there's nothing more to do.",
+  "booking_fix_email_not_needed": "That's no longer needed – this page shows where your booking stands.",
   "admin_sent_email_status_replaced": "replaced by a new address",
   "book_wait_retrying": "The email is taking a little detour, we're trying again…",
   "booking_confirmation_sent": "Your confirmation has been sent to {email}. Can't find it? Check your spam folder!",
@@ -845,7 +845,7 @@
   "booking_link_copied": "Link copied 💕",
   "booking_link_copy_failed": "Couldn't copy it. Bookmark the page instead!",
   "admin_sent_email_status_silent": "sent, no delivery report",
-  "booking_confirmation_held": "Your spot is reserved 💕 We'll send your confirmation to {email} as soon as we can – there's nothing you need to do.",
+  "booking_confirmation_held": "We'll send your confirmation to {email} as soon as we can – there's nothing you need to do.",
   "admin_sent_email_status_stopped": "stopped (booking cancelled)",
   "admin_email_problem_retry": "Try again",
   "admin_email_problem_retried": "Sending again"

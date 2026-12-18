@@ -835,7 +835,7 @@
   "booking_fix_email_or": "eller mejla",
   "booking_fix_email_invalid": "Det där ser inte ut som en e-postadress. Kolla stavningen!",
   "booking_fix_email_too_many": "Du har bytt adress några gånger nu. Vänta en stund, eller mejla mig så fixar vi det!",
-  "booking_fix_email_not_needed": "Bekräftelsen är redan på väg, du behöver inte göra något mer.",
+  "booking_fix_email_not_needed": "Det behövs inte längre – sidan visar hur din bokning ligger till.",
   "admin_sent_email_status_replaced": "ersatt av en ny adress",
   "book_wait_retrying": "Mejlet tar en liten omväg, vi försöker igen…",
   "booking_confirmation_sent": "Bekräftelsen är skickad till {email}. Hittar du den inte, kolla skräpposten!",
@@ -845,7 +845,7 @@
   "booking_link_copied": "Länken är kopierad 💕",
   "booking_link_copy_failed": "Det gick inte att kopiera. Spara sidan som bokmärke i stället!",
   "admin_sent_email_status_silent": "skickad, ingen leveransrapport",
-  "booking_confirmation_held": "Din plats är reserverad 💕 Vi skickar bekräftelsen till {email} så snart vi kan – du behöver inte göra något.",
+  "booking_confirmation_held": "Vi skickar bekräftelsen till {email} så snart vi kan – du behöver inte göra något.",
   "admin_sent_email_status_stopped": "stoppat (bokningen avbokad)",
   "admin_email_problem_retry": "Försök igen",
   "admin_email_problem_retried": "Skickas igen"

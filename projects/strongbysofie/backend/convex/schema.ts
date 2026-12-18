@@ -7,8 +7,10 @@ import {
 } from "./bookingValidators";
 import { storedCourseFieldsValidator } from "./courseValidators";
 import {
+  bookingEmailContentFieldsValidator,
   bookingEmailFieldsValidator,
   legacyEmailDeliveryFieldsValidator,
+  parkedWebhookEventFieldsValidator,
 } from "./bookingEmailValidators";
 import { supportedLocaleValidator } from "./i18n";
 import { mcpCallOutcomeValidator, mcpToolNameValidator } from "./mcpValidators";
@@ -30,6 +32,18 @@ export default defineSchema({
     .index("by_state_kind_and_staleAt", ["state.kind", "state.staleAt"])
     .index("by_state_kind_and_nextAt", ["state.kind", "state.nextAt"])
     .index("by_state_kind_and_quietAt", ["state.kind", "state.quietAt"]),
+
+  // What a booking email's first attempt wrote, sealed, so its retries send the same
+  // (`bookingEmailContentFieldsValidator`). Pruned after Resend's idempotency window.
+  bookingEmailContents: defineTable(bookingEmailContentFieldsValidator).index("by_emailId", [
+    "emailId",
+  ]),
+
+  // Webhook events about a Resend id no booking email has yet, replayed when one records it
+  // (`parkedWebhookEventFieldsValidator`). Pruned after 48 hours.
+  parkedWebhookEvents: defineTable(parkedWebhookEventFieldsValidator).index("by_resendId", [
+    "resendId",
+  ]),
 
   // One participant's place on a course (`bookings.ts`). Never deleted: a
   // cancelled booking keeps its row. The personnummer is stored sealed.
