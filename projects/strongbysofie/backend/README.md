@@ -2,8 +2,8 @@
 
 Convex backend for [Strong by Sofie](../README.md): Better Auth (email +
 password, password reset by email), user profiles with an admin flag, the
-courses the site shows, bookings of them (no online payment: Sofie invoices
-by hand), and the receipts she issues from `/admin` when an invoice is paid.
+courses the site shows, bookings of them, paid with Swish to be confirmed,
+and the receipt each paid booking gets.
 
 The auth layout is ported from [Marvetta](../../marvetta/README.md), which
 copied it from [Is Baby Out Yet?](../../isbabyoutyet/backend/README.md).
@@ -11,29 +11,31 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 (docs that match the installed version; this backend doesn't install AI files,
 `aiFiles` is off in `convex.json`).
 
-| Path                                                                                                                                                                                                                                                                                                                                                                                                               | What                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                                                                                                                                                                                                                 | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                |
-| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                                                                                                                                                                                                                     | Email port (the fake sender on previews and `EMAIL_SENDER=fake` backends, Resend elsewhere), `deliverEmail`, and the password-reset email in `sv` / `en`                                                          |
-| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                                                                                                                                                                                                               | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
-| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                                                                                                                                                                                                           | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                     |
-| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                                                                                                                                                                                                                       | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
-| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start` and `bookings.byToken` (public), the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`, and the `booking` state machine                                 |
-| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                                                                                                                                                                                                                     | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
-| [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                |
-| [`convex/fakeEmailSender.ts`](convex/fakeEmailSender.ts), [`src/testAddresses.ts`](src/testAddresses.ts)                                                                                                                                                                                                                                                                                                           | The [fake sender](#the-fake-sender) previews and local backends send through, and the test addresses it (and the web app's picker) reads                                                                          |
-| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails |
-| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
-| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
-| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
-| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
-| [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
-| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                                                                                                                                                                                                                       | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
-| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                                                                                                                                                                                                                     | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
-| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                                                                                                                                                                                                               | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
-| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                                                                                                                                                                                                                                                                                             | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                        |
-| [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)                                                                                                                                                                                                                                                                                             | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens                                                                       |
-| [`scripts/`](scripts/)                                                                                                                                                                                                                                                                                                                                                                                             | Vercel build tasks (`deploy:vercel`, `configure:vercel`), local env setup, `setup:resend-webhook` ([Delivery status](#delivery-status)) and `setup:log-stream` ([Deploy](#deploy-vercel))                         |
+| Path                                                                                                                                                                                                                                                                                                                                                                                                               | What                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`convex/auth.ts`](convex/auth.ts)                                                                                                                                                                                                                                                                                                                                                                                 | Better Auth: email + password, reset email, rate limits, profile bootstrap after sign-up / sign-in                                                                                                                                                           |
+| [`convex/emailSender.ts`](convex/emailSender.ts), [`convex/authEmail.ts`](convex/authEmail.ts)                                                                                                                                                                                                                                                                                                                     | Email port (the fake sender on previews and `EMAIL_SENDER=fake` backends, Resend elsewhere), `deliverEmail`, and the password-reset email in `sv` / `en`                                                                                                     |
+| [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                                                                                                                                                                                                               | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                                                                |
+| [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                                                                                                                                                                                                           | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                                                                |
+| [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                                                                                                                                                                                                                       | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                                                                     |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start`, `bookings.byToken`, `giveEmail` and `retryPayment` (public), the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid` (legacy invoiced bookings), `cancel`, and the `booking` and `adminNotice` state machines |
+| [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                                                                                                                                                                                                                     | The confirmation (with the receipt) and the admins' notification when a booking is paid, the receipt email when a legacy invoiced booking is marked paid (`sv` / `en`), and their facts                                                                      |
+| [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                                                           |
+| [`convex/fakeEmailSender.ts`](convex/fakeEmailSender.ts), [`src/testAddresses.ts`](src/testAddresses.ts)                                                                                                                                                                                                                                                                                                           | The [fake sender](#the-fake-sender) previews and local backends send through, and the test addresses it (and the web app's picker) reads                                                                                                                     |
+| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails                                            |
+| [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                                                                       |
+| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                                                                |
+| [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the Swish number participants pay                                                                                                                                       |
+| [`convex/swish.ts`](convex/swish.ts), [`convex/swishNode.ts`](convex/swishNode.ts), [`src/swish/`](src/swish/)                                                                                                                                                                                                                                                                                                     | Paying a booking with [Swish](#swish): the payment request, Swish's callback and the checks that read it back over mutual TLS, reconciling the answer, the fake Swish, and which Swish a deployment may talk to                                              |
+| [`convex/migrations.ts`](convex/migrations.ts)                                                                                                                                                                                                                                                                                                                                                                     | The data migrations `configure:vercel` runs on every deploy, and the widened validators of the first of a schema change's deploys ([Schema changes](#schema-changes))                                                                                        |
+| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM), and the keyed hash the per-person rate limit counts by                                                                                                             |
+| [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                                                             |
+| [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                                                                                                                                                                                                                       | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                                                                  |
+| [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                                                                                                                                                                                                                     | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                                                                        |
+| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                                                                                                                                                                                                               | The booking contract (statuses, participant and contact, `BookingConfirmation`, `BookingView`), the rules a booking request must follow, and reading a personnummer                                                                                          |
+| [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                                                                                                                                                                                                                                                                                             | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                                                                   |
+| [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)                                                                                                                                                                                                                                                                                             | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens                                                                                                                  |
+| [`scripts/`](scripts/)                                                                                                                                                                                                                                                                                                                                                                                             | Vercel build tasks (`deploy:vercel`, `configure:vercel`), local env setup, `setup:resend-webhook` ([Delivery status](#delivery-status)) and `setup:log-stream` ([Deploy](#deploy-vercel))                                                                    |
 
 ## Courses
 
@@ -74,7 +76,10 @@ type PublicCourse = {
 
 **Places.** `spotsPerSession` applies to each session day on its own: "8 on
 Tuesdays, 8 on Thursdays". A booking takes a place on every day it chose
-from the moment it is made until it is cancelled ([The booking's machines](#the-bookings-machines)).
+while its Swish payment is under way, and keeps it once it is paid (as does
+a legacy invoiced booking); an attempt that isn't paid gives it back after
+4 minutes at most, and so does cancelling
+([The booking's machines](#the-bookings-machines)).
 `spotsLeft` is `spotsPerSession` minus those, never below zero (an admin may
 lower the limit under what is already booked). `status` stays what the admin
 set: a course whose days all have `spotsLeft: 0` is still `open` until she
@@ -296,7 +301,7 @@ same `CourseProblem` codes, each explained to the agent.
 | `create_courses`    | `courses` (1–50)                                        | **All or nothing:** every course is checked first; if any is rejected, none is created and the answer is `BATCH_REJECTED` with a result per course (`rejected` with its problems, or `not_created`). So an agent that fixes one and sends the batch again never makes the others twice. Same titles in one year get `-2`, `-3`, … once published |
 | `update_course`     | `id`, `patch` (any of the course's fields but the slug) | Changes only the keys given; arrays are replaced whole. A new title or start year moves a published course's slug (the old one redirects). Also refuses dropping a session day that a booking holds (`SESSION_HAS_BOOKINGS`)                                                                                                                     |
 | `set_course_status` | `id`, `status`                                          | `draft`, `open`, `full` or `closed`; a course that is over can only be `closed`                                                                                                                                                                                                                                                                  |
-| `delete_course`     | `id`                                                    | The soft delete `courses.remove` does, but a course with bookings that hold a place (booked or paid) is only deleted once it is `closed` (`COURSE_HAS_BOOKINGS`)                                                                                                                                                                                 |
+| `delete_course`     | `id`                                                    | The soft delete `courses.remove` does, but a course with bookings that hold a place (being paid, paid, or legacy invoiced) is only deleted once it is `closed` (`COURSE_HAS_BOOKINGS`)                                                                                                                                                           |
 
 **Audit.** Every tool call is logged in `mcpAuditLog`: the token, its
 admin, the tool, the course ids it touched or was refused for, the
@@ -340,68 +345,90 @@ that deployment's address.
 
 ## Bookings
 
-A booking is one participant's place on a course. Nothing is paid online:
-the booking form asks what Sofie's own (Google) booking form asks, in its
-order: first and last name, personnummer, address and email (what the invoice needs), the
-days, an Instagram username for the round's group chat, health and
-injuries, and for mammaträning the baby's age; then two boxes to tick. She
-invoices from Fortnox, and marks the booking paid at `/admin` when the
-money has arrived. Rows live in the `bookings` table and are never
-deleted: a confirmation that doesn't arrive leaves the booking standing,
-its places held, and the participant is asked to fix the address (below).
-Each booking is two small **state machines** on its row ([The booking's machines](#the-bookings-machines)).
+A booking is one participant's place on a course, **paid with Swish to be
+confirmed**: fill in the form, pay with Swish, booked. The booking form asks
+what Sofie's own (Google) booking form asks, in its order: first and last
+name, personnummer, address and email (optional), the days, an Instagram
+username for the round's group chat, health and injuries, and for
+mammaträning the baby's age; then two boxes to tick. The form's page then
+opens the payment in the Swish app ([Swish](#swish)). Nothing is confirmed,
+and nothing is emailed to anyone, until Swish reports it paid. An attempt
+that isn't paid holds its places only while its payment request is live
+(at most 4 minutes), then gives them back, and the participant can try
+again from the booking's page. Rows live in the `bookings` table and are
+never deleted. Each booking is two small **state machines** on its row
+([The booking's machines](#the-bookings-machines)).
+
+Bookings made before Swish payments were invoiced by Sofie from Fortnox:
+they stay `reserved`, holding their places, until an admin marks one paid
+(`bookings.markPaid`) or cancels it. No new booking is invoiced.
 
 People who book get no account. Their way back to a booking is **its own
 page, `/booking/<token>`**: `bookings.start` answers a random token, the
-confirmation and receipt emails link to the page, and `bookings.byToken`
-answers what the page shows. Whoever holds the token sees the booking, so
-it is long (128 random bits, 22 base64url characters; older links have 43), never the short reference, and
-stored only as a SHA-256 hash (to find the booking by) and sealed (to
-write the links in the emails). See [The booking's page](#the-bookings-page).
+confirmation links to the page, and `bookings.byToken` answers what the page
+shows. Whoever holds the token sees the booking, so it is long (128 random
+bits, 22 base64url characters; older links have 43), never the short
+reference, and stored only as a SHA-256 hash (to find the booking by) and
+sealed (to write the links in the emails). The email is optional: without
+one, the booking's page is where the participant sees it confirmed, with its
+receipt number, and they may give an email there later
+([Giving an email](#giving-an-email)). See
+[The booking's page](#the-bookings-page).
 
 ```mermaid
 sequenceDiagram
   participant Form as Booking form (book in lib/bookings.ts)
-  participant Start as bookings.start (mutation)
+  participant Start as bookings.start (mutation) and the booking machine
+  participant Pay as swish.ts (requestPayment, checkPayment)
+  participant Swish as Swish (Commerce API)
   participant Page as /booking/<token> (bookings.byToken, live)
   participant Email as bookingEmail machine + bookingEmail.attempt
   Form->>Start: the request
-  Start-->>Form: rejected (a problem, a rate limit, a full day): shown on the form
-  Start-->>Form: booked + token
-  Start->>Start: PARTICIPANT_BOOKED: the booking reserved (places held), its admin notice pending
-  Start->>Email: EMAIL_REQUESTED the confirmation (first try at once)
+  Start-->>Form: rejected (a problem, no Swish number, a rate limit, a full day): shown on the form
+  Start-->>Form: paying + token
+  Start->>Start: PARTICIPANT_BOOKED: requestingPayment (places held), its admin notice awaitingPayment
+  Start->>Pay: the requestPayment job
   Form->>Page: navigate (replace)
-  Email->>Resend: send (idempotency key <bookingId>:confirmation:<emailId>)
-  Page-->>Page: "Din plats är reserverad": sending, waiting to arrive, retrying; light lines after 8 s
-  alt delivered (webhook)
-    Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
-    Page-->>Page: "Du är bokad! Bekräftelse skickad till …"
-  else no webhook within 2 minutes (silent)
-    Page-->>Page: "Bekräftelsen är skickad till …" (email.webhook_silent, an error)
-  else the address refused, a bounce, a suppression
-    Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
-    Page-->>Page: "Vi kunde inte skicka till …" + fix the address (bookings.changeConfirmationEmail)
-  else our setup or a bug (401/403, payload), Resend failing, every try spent
-    Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
-    Page-->>Page: "Vi skickar bekräftelsen så snart vi kan" (an admin tries it again)
+  Pay->>Swish: PUT the payment request (mutual TLS)
+  alt Swish takes it
+    Pay->>Start: SWISH_REQUEST_CREATED (token): awaitingPayment, checks scheduled
+    Page-->>Page: "Öppna Swish" (a swish:// link) on a phone, a QR code elsewhere
+    Swish->>Pay: POST /swish/callback (only names the request), or a scheduled check
+    Pay->>Swish: GET the request back, reconciled with what was sent
+    alt PAID
+      Pay->>Start: SWISH_REPORTED_PAID: the receipt issued, paid (places kept)
+      Page-->>Page: paid: booked, with the receipt number
+      Start->>Email: CONFIRMATION_REQUESTED, with an email: the confirmation, with the receipt
+      Start->>Start: PAYMENT_CONFIRMED: the admins hear of it once (at once without an email)
+    else DECLINED, ended by Swish, a mismatch, TM01
+      Pay->>Start: paymentFailed or expired: places free
+      Page-->>Page: "Försök igen" (bookings.retryPayment)
+    end
+  else Swish refuses it, or can't be reached
+    Pay->>Start: SWISH_REQUEST_REFUSED: paymentFailed, places free
   end
-  Start->>Email: no word in 15 minutes: SETTLE_DEADLINE_PASSED, the admins hear of it anyway
+  Start->>Start: not paid in 4 minutes: PAYMENT_WINDOW_PASSED, expired, places free
 ```
 
 ```text
-booking:      start ──PARTICIPANT_BOOKED──► reserved ──ADMIN_MARKED_PAID──► paid        (final: receipt issued and emailed)
-                                                │
-                                                └──ADMIN_CANCELLED────► cancelled   (final: places free, emails still tried stop)
-adminNotice:  start ──PARTICIPANT_BOOKED──► pending ──CONFIRMATION_SETTLED or SETTLE_DEADLINE_PASSED──► sent (once)
-                                                └──HANDLED_BY_ADMIN (paid or cancelled first)────────► skipped
+booking:      start ─PARTICIPANT_BOOKED─► requestingPayment ─SWISH_REQUEST_CREATED─► awaitingPayment ─SWISH_REPORTED_PAID─► paid (receipt issued)
+                                                │                                        │
+                                                ├─SWISH_REQUEST_REFUSED─► paymentFailed ◄─┤ SWISH_REPORTED_DECLINED or _ERROR
+                                                └─PAYMENT_WINDOW_PASSED─► expired ◄──────┘ PAYMENT_WINDOW_PASSED or SWISH_REPORTED_EXPIRED
+              paymentFailed, expired ─PARTICIPANT_RETRIED─► requestingPayment (a new request)
+              any state but paid ─ADMIN_CANCELLED─► cancelled (final: places free)
+              reserved (legacy) ─ADMIN_MARKED_PAID─► paid
+adminNotice:  start ─PARTICIPANT_BOOKED─► awaitingPayment ─PAYMENT_CONFIRMED─► pending ─CONFIRMATION_SETTLED or SETTLE_DEADLINE_PASSED─► sent (once)
+                                                ├─PAYMENT_CONFIRMED (no email)──────────────────────────────────────────────────► sent
+                                                └─HANDLED_BY_ADMIN (cancelled first)─► skipped
 ```
 
 ### `bookings.start` (public mutation, no sign-in)
 
-A **mutation**: it books and queues the confirmation, and answers at once.
-The form then goes straight to the booking's page, which follows the
-confirmation live (above). Nobody is told they are booked until Resend
-reports the confirmation delivered; the place is held throughout.
+A **mutation**: it books, holding the places, and answers at once; the
+Swish request is sent after it (the machine's `requestPayment` job). The
+form then goes straight to the booking's page, which follows the payment
+live (above).
 
 ```ts
 // args
@@ -411,7 +438,7 @@ reports the confirmation delivered; the place is held throughout.
   participant: {
     firstName: string; // "Förnamn", 1–60 characters once trimmed
     lastName: string; // "Efternamn", 1–60 characters once trimmed
-    email: string;
+    contact: { kind: "email"; email: string } | { kind: "none" }; // the email field, or left empty
     personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"; a space or "+" may replace the dash
     address: {
       street: string;
@@ -436,7 +463,7 @@ reports the confirmation delivered; the place is held throughout.
 {
   accessToken: string; // the key to /booking/<accessToken>: 22 base64url characters
   reference: string; // six characters, e.g. "K7QXMP"
-  status: "booked";
+  status: "paying";
   amountSek: number; // the course's price for sessionsPerWeek days
   sessionsPerWeek: number; // sessionIds.length
   sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
@@ -450,105 +477,150 @@ reports the confirmation delivered; the place is held throughout.
     weeks;
   }
   participant: {
-    name: string; // the full name, "First Last"
-    email: string;
-  } // as stored: single spaces, lowercased
+    contact: { kind: "email"; email: string } | { kind: "none" }; // the email lowercased
+    name: string; // the full name, "First Last", single spaces
+  }
 }
 ```
 
-1. **Book** (`bookings.start`): it checks the request, the
-   [rate limits](#rate-limits) and the places left in one transaction, so
-   two people can't take the last place, and makes the booking (`PARTICIPANT_BOOKED`:
-   `reserved`, its admin notice `pending`) with its confirmation queued in `bookingEmails`
-   (`emailDeliveries.queueEmail`: `sending`, its first try scheduled at
-   once). The amount comes from the course's price for `sessionIds.length`
-   days, never from the client. From here the booking holds its places. It
-   answers the booking with its token: the only handle the browser gets.
-2. **First try** (`bookingEmail.attempt`, scheduled): it sends the
-   participant's [confirmation](#emails) (at most 15 seconds for Resend,
-   `RESEND_TIMEOUT_MS`). On previews and local backends the
-   [fake sender](#the-fake-sender) takes it instead.
-3. **The booking's page** (`bookings.byToken`, live) shows where the
-   confirmation is ([The booking's page](#the-bookings-page)):
-   "Din plats är reserverad" while it is on its way, "Du är bokad!" once
-   Resend reports it delivered, a form to fix the address if the address
-   was the trouble (Resend refused it, a bounce, a suppression:
-   `bookings.changeConfirmationEmail`, below), and "vi skickar
-   bekräftelsen så snart vi kan" if the trouble was ours or Resend's (our
-   key or domain, a bug, Resend's failure, every try spent), which an
-   admin tries again (`bookings.retryEmail`).
-   A refused address is someone's typo, not an incident:
-   `booking.email_undeliverable`, a warning, and the booking stands.
-4. **The admins' notification** goes exactly once per booking (the
-   `adminNotice` machine's `notifyAdmins` job): when the confirmation settles
-   (delivered, didn't arrive, or isn't to be tried again by itself), or
-   `NOTIFY_ADMINS_WITHIN_MS` (15 minutes) after booking (its
-   `SETTLE_DEADLINE_PASSED` timer), whichever comes first. A booking an
-   admin marks paid or cancels before either has no notification
-   (`skipped`): she has seen it. It says where the confirmation is
-   then: "Bekräftelsen är levererad till …", "… är skickad till … (ingen
-   leveransrapport än)", "… till … skickas fortfarande", or "… kom inte
-   fram till …". A confirmation that fails after it went is a to-do on
-   `/admin`, never a second email.
+1. **Book** (`bookings.start`): it checks the request, that Sofie has a
+   Swish number saved, the [rate limits](#rate-limits) and the places left
+   in one transaction, so two people can't take the last place, and makes
+   the booking (`PARTICIPANT_BOOKED`: `requestingPayment`, its admin notice
+   `awaitingPayment`), the personnummer sealed. The amount comes from the
+   course's price for `sessionIds.length` days, never from the client. From
+   here the booking holds its places, for 4 minutes at most
+   (`PAYMENT_WINDOW_MS`) unless it is paid. It answers the booking with its
+   token: the only handle the browser gets. Nothing is emailed.
+2. **The payment request** (`swish.requestPayment`, the machine's
+   `requestPayment` job) goes to Swish for the booking's amount, to the
+   Swish number saved when it was made, marked with the reference. Swish
+   answers a token (`SWISH_REQUEST_CREATED`: `awaitingPayment`), or refuses
+   (`SWISH_REQUEST_REFUSED`: `paymentFailed`). See [Swish](#swish).
+3. **Paying.** The booking's page opens the request in the Swish app (a
+   link on a phone, a QR code elsewhere). Swish's callback and the
+   scheduled checks have the request read back from Swish; when Swish says
+   PAID, `swish.applyDecision` issues the [receipt](#receipts) and marks the
+   booking `paid` (`SWISH_REPORTED_PAID`) in one transaction. The booking is
+   confirmed, and keeps its places.
+4. **The confirmation**, only with an email: the paid step creates it
+   (`CONFIRMATION_REQUESTED`), with the receipt, and its first try
+   (`bookingEmail.attempt`) is scheduled at once (at most 15 seconds for
+   Resend, `RESEND_TIMEOUT_MS`; on previews and local backends the
+   [fake sender](#the-fake-sender) takes it). The page shows where it is,
+   offers to give another address if the address was the trouble (Resend
+   refused it, a bounce, a suppression: [Giving an email](#giving-an-email)),
+   and says "vi skickar bekräftelsen så snart vi kan" if the trouble was
+   ours or Resend's (our key or domain, a bug, Resend's failure, every try
+   spent), which an admin tries again (`bookings.retryEmail`). A refused
+   address is someone's typo, not an incident: `booking.email_undeliverable`,
+   a warning, and the booking stands, paid.
+5. **The admins' notification** goes exactly once per booking (the
+   `adminNotice` machine's `notifyAdmins` job), once it is paid
+   (`PAYMENT_CONFIRMED`): when the confirmation settles (delivered, didn't
+   arrive, or isn't to be tried again by itself), or
+   `NOTIFY_ADMINS_WITHIN_MS` (15 minutes) after the payment (its
+   `SETTLE_DEADLINE_PASSED` timer), whichever comes first; at once for a
+   booking without an email. It says where the confirmation is then:
+   "Bekräftelsen är levererad till …", "… är skickad till … (ingen
+   leveransrapport än)", "… till … skickas fortfarande", "… kom inte fram
+   till …", or "Hen bokade utan e-post, så ingen bekräftelse har skickats".
+   A confirmation that fails after it went is a to-do on `/admin`, never a
+   second email.
+6. **Not paid.** The payer says no in the app, Swish ends the request, its
+   answer doesn't match what was sent, or nobody pays in time: the booking
+   is `paymentFailed` or `expired`, its places free, and nobody is told. Its
+   page offers to pay again ([Paying again](#paying-again)).
 
-The reason never carries an address (`emailSender.ts` cuts out anything
-shaped like one, also in Resend's own text), a token or a personnummer.
+The reason a confirmation failed never carries an address (`emailSender.ts`
+cuts out anything shaped like one, also in Resend's own text), a token or a
+personnummer.
 
-A first try whose action dies is tried again by the machine's `ATTEMPT_STALLED`
-timer ([Sending and retrying](#sending-and-retrying)). Nothing removes a
-booking: leaving or reloading the page breaks nothing, and the booking's
-link is also in the confirmation.
+A first try whose action dies is tried again by the email machine's
+`ATTEMPT_STALLED` timer ([Sending and retrying](#sending-and-retrying)).
+Leaving or reloading the page breaks nothing: the payment goes on in the
+Swish app, and the page follows it when opened again.
 
-Places are held from step 1, so the wait for Resend doesn't let two people
-take the last one.
+### Giving an email
 
-### Fixing the address
+`bookings.giveEmail({ token, email })` (public, the token is the key) →
+`{ outcome: "given" } | { outcome: "rejected", problem }`:
 
-`bookings.changeConfirmationEmail({ token, email })` (public, the token is
-the key) → `{ outcome: "changed" } | { outcome: "rejected", problem }`:
+| `problem`           | When                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOT_FOUND`         | The token is nobody's                                                                                                                                                                   |
+| `NOT_NEEDED`        | Not what the page offers (`canGiveEmail`): the booking is cancelled, or it has an email whose latest confirmation wasn't refused or bounced for its address (or none has been sent yet) |
+| `EMAIL_INVALID`     | Not an email address (`normalizeEmail`)                                                                                                                                                 |
+| `TOO_MANY_ATTEMPTS` | Three per booking per hour (`confirmationEmailChanges`, [Rate limits](#rate-limits))                                                                                                    |
 
-| `problem`           | When                                                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT_FOUND`         | The token is nobody's                                                                                                                         |
-| `NOT_NEEDED`        | Not what the page offers (`canChangeEmail`): the booking paid or cancelled, or its latest confirmation not refused or bounced for its address |
-| `EMAIL_INVALID`     | Not an email address (`normalizeEmail`)                                                                                                       |
-| `TOO_MANY_ATTEMPTS` | Three changes per booking per hour (`confirmationEmailChanges`, [Rate limits](#rate-limits))                                                  |
+The page offers it (`canGiveEmail`) for a booking that isn't cancelled and
+either has no email, or whose latest confirmation didn't arrive for its
+address (`undelivered`: refused, bounced or suppressed, a late bounce too);
+one still being retried or delayed is Resend's trouble, not the address's.
+Otherwise it stores the email as the booking's `contact` and sends the
+booking `PARTICIPANT_GAVE_EMAIL`:
 
-Otherwise it updates the booking's email and sends the booking
-`PARTICIPANT_CHANGED_EMAIL`, whose step creates a new confirmation to the new address
-(`CONFIRMATION_REQUESTED`) and sends each earlier one that didn't arrive
-`REPLACED` (its problem marked handled, or its retries stopped:
-`replaced`). The page offers it only when the address was the trouble
-(`undelivered`: refused, bounced or suppressed); one still being retried
-or delayed is Resend's trouble, not the address's. The new one has
-its own idempotency key, `<bookingId>:confirmation:<emailId>`, so Resend
-never answers it as the old one. The page follows the new one live. Logged
-as `booking.confirmation_email_changed`, by reference, never an address.
-Admin sees both confirmations on the booking's card, each with its
-address.
+- **Paid** (or `reserved`, legacy): its step creates a confirmation to that
+  address (`CONFIRMATION_REQUESTED`; a paid booking's carries the receipt)
+  and sends each earlier one that didn't arrive `REPLACED` (its problem
+  marked handled, or its retries stopped: `replaced`). The admins hear
+  nothing more.
+- **Not paid yet** (paying, `paymentFailed`, `expired`): it is only noted;
+  the confirmation goes there once the booking is paid.
 
-#### Rate limits
+Each confirmation has its own idempotency key,
+`<bookingId>:confirmation:<emailId>`, so Resend never answers a new one as
+an old one. The page follows the new one live. Logged as
+`booking.email_given`, by reference, never an address. Admin sees every
+confirmation on the booking's card, each with its address.
+
+### Paying again
+
+`bookings.retryPayment({ token })` (public, the token is the key) →
+`{ outcome: "retrying" } | { outcome: "rejected", problem }`, for a booking
+that is `paymentFailed` or `expired`. In one transaction with its checks it
+sends `PARTICIPANT_RETRIED`: the booking is `requestingPayment` again, holds
+its places for another 4 minutes, and a new Swish request (a new
+instruction id, to the Swish number saved now) is sent for the booking's
+own amount. The page offers it from `byToken`'s `retry` (the same checks,
+but for the rate limit).
+
+| `problem`            | When                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `NOT_FOUND`          | The token is nobody's                                                                  |
+| `NOT_NEEDED`         | The booking isn't `paymentFailed` or `expired`                                         |
+| `COURSE_NOT_OPEN`    | Its course is no longer live or `open`                                                 |
+| `COURSE_ENDED`       | Its course's last class was before today in Stockholm                                  |
+| `PAYMENT_NOT_SET_UP` | Sofie has no Swish number saved                                                        |
+| `SESSION_FULL`       | One of its days has no place left (it held none meanwhile)                             |
+| `TOO_MANY_ATTEMPTS`  | Five tries per booking per ten minutes (`paymentRetries`, [Rate limits](#rate-limits)) |
+
+### Rate limits
 
 The official [`@convex-dev/rate-limiter`](https://www.convex.dev/components/rate-limiter)
 component (`bookingRateLimiter` in [`bookings.ts`](convex/bookings.ts)),
-two token buckets that refill evenly:
+token buckets that refill evenly:
 
-| Limit                      | Key           | Capacity, refill    | Problem                                         |
-| -------------------------- | ------------- | ------------------- | ----------------------------------------------- |
-| `bookingsPerEmail`         | email address | 3, 3 per 10 minutes | `TOO_MANY_ATTEMPTS`                             |
-| `bookingsSiteWide`         | –             | 30, 30 per minute   | `BUSY`                                          |
-| `confirmationEmailChanges` | booking       | 3, 3 per hour       | `TOO_MANY_ATTEMPTS` (`changeConfirmationEmail`) |
+| Limit                      | Key                                                                            | Capacity, refill    | Problem                              |
+| -------------------------- | ------------------------------------------------------------------------------ | ------------------- | ------------------------------------ |
+| `bookingsPerPerson`        | the person: a keyed hash of the personnummer ([Personal data](#personal-data)) | 3, 3 per 10 minutes | `TOO_MANY_ATTEMPTS`                  |
+| `bookingsPerEmail`         | email address, only when one is given                                          | 3, 3 per 10 minutes | `TOO_MANY_ATTEMPTS`                  |
+| `bookingsSiteWide`         | –                                                                              | 30, 30 per minute   | `BUSY`                               |
+| `confirmationEmailChanges` | booking                                                                        | 3, 3 per hour       | `TOO_MANY_ATTEMPTS` (`giveEmail`)    |
+| `paymentRetries`           | booking                                                                        | 5, 5 per 10 minutes | `TOO_MANY_ATTEMPTS` (`retryPayment`) |
 
-`start` checks both without taking a token, then the places, and takes a
-token from each only for a booking it makes (in the same transaction), so
-a refused request never counts.
+`start` checks its three without taking a token, then the places, and takes
+a token from each only for a booking it makes (in the same transaction), so
+a refused request never counts. Without an email, the per-person limit is
+the one that holds; a token is never given back, as no booking is removed.
 
-Stored normalized: the first and last name with single spaces, and the
-full name (`participant.name`, "First Last") next to them, which is what
-the emails, the receipt's buyer, the booking's page and admin show; the
-email lowercased, the postal code as `NNN NN`, the
-Instagram handle without `@`, the health text trimmed, and the personnummer
-as twelve digits, [sealed](#personal-data).
+Stored normalized: the first and last name with single spaces
+(`participant.nameParts`), and the full name (`participant.name`, "First
+Last") next to them, which is what the emails, the receipt's buyer, the
+booking's page and admin show; the email lowercased
+(`participant.contact`, or `{ kind: "none" }`), the postal code as
+`NNN NN`, the Instagram handle without `@`, the health text trimmed, and
+the personnummer as twelve digits, [sealed](#personal-data).
 
 The two boxes are only required, never stored: `bookings.start` refuses a
 request without both set to `true` (Convex's argument validation, before
@@ -573,36 +645,38 @@ the argument validator refuses (say, a box not ticked) still throws.
 }
 ```
 
-| `BookingProblem`              | When                                                                                         |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                              |
-| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                     |
-| `COURSE_ENDED`                | The course is `open`, but its last class was before today in Stockholm                       |
-| `SESSIONS_EMPTY`              | No session day chosen                                                                        |
-| `SESSION_DUPLICATE`           | The same session id twice                                                                    |
-| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                         |
-| `PRICE_MISSING`               | The course has no price for that number of days                                              |
-| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                 |
-| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                  |
-| `EMAIL_INVALID`               | Not an email address                                                                         |
-| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit       |
-| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                          |
-| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                         |
-| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                      |
-| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                     |
-| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                   |
-| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                           |
-| `TOO_MANY_ATTEMPTS`           | This email address has used its three bookings per ten minutes ([Rate limits](#rate-limits)) |
-| `BUSY`                        | 30 bookings site-wide in the last minute                                                     |
-| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused    |
+| `BookingProblem`              | When                                                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                                                       |
+| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                                              |
+| `COURSE_ENDED`                | The course is `open`, but its last class was before today in Stockholm                                                |
+| `SESSIONS_EMPTY`              | No session day chosen                                                                                                 |
+| `SESSION_DUPLICATE`           | The same session id twice                                                                                             |
+| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                                                  |
+| `PRICE_MISSING`               | The course has no price for that number of days                                                                       |
+| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                                          |
+| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                                           |
+| `EMAIL_INVALID`               | An email was given, and it isn't an email address                                                                     |
+| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit                                |
+| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                                                   |
+| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                                                  |
+| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                                               |
+| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                                              |
+| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                                            |
+| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                                                    |
+| `PAYMENT_NOT_SET_UP`          | Sofie has no Swish number saved ([Seller details](#seller-details)); logged as `booking.payment_not_set_up`, an error |
+| `TOO_MANY_ATTEMPTS`           | This person, or this email address, has used its three bookings per ten minutes ([Rate limits](#rate-limits))         |
+| `BUSY`                        | 30 bookings site-wide in the last minute                                                                              |
+| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused                             |
 
-The first sixteen come together from `checkBooking`, which the form can run
-itself before sending (`checkBooking({ course, request, today })`, with
-`today` from `stockholmDate(Date.now())` in
-[`timeZone.ts`](src/timeZone.ts)). The rate limits are only checked for a
-request that passes those, and the places only for one that passes the rate
-limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
-together), and `SESSION_FULL` always alone.
+The first seventeen come from `checkBooking` (`COURSE_NOT_FOUND` alone, the
+rest together), which the form can run itself before sending
+(`checkBooking({ course, request, today })`, with `today` from
+`stockholmDate(Date.now())` in [`timeZone.ts`](src/timeZone.ts)). The
+others need the database and come one step at a time, each only for a
+request that passed the steps before: `PAYMENT_NOT_SET_UP` alone, then the
+rate limits (`TOO_MANY_ATTEMPTS` and `BUSY`, alone or together), then
+`SESSION_FULL` alone.
 
 A personnummer must be a real date that isn't in the future with the right
 (Luhn) check digit. A space may stand where the dash does. A ten-digit one
@@ -621,95 +695,146 @@ member per state, each holding only its own data, that only its machine
 writes. Whether the confirmation arrived is the confirmation's own machine's
 to say (`bookingEmail`), not the booking's.
 
-| `booking` (`state`) | Means                                                          | Its own data    |
-| ------------------- | -------------------------------------------------------------- | --------------- |
-| `reserved`          | Its places are held; not paid yet                              | `since`         |
-| `paid`              | Marked paid (`markPaid`), with the receipt's fixed copy. Final | `at`, `receipt` |
-| `cancelled`         | Cancelled by an admin; its places are free again. Final        | `at`            |
+| `booking` (`state`) | Means                                                                                                                                                                                         | Its own data                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `requestingPayment` | Its places are held while the Swish payment request is sent                                                                                                                                   | `instructionId`, `payeeAlias`, `expiresAt` (the `PAYMENT_WINDOW_PASSED` timer), `since` |
+| `awaitingPayment`   | Swish has the request (`token` opens it in the Swish app); its places are held until it is paid or runs out                                                                                   | `instructionId`, `payeeAlias`, `expiresAt`, `requestedAt`, `since`, `token`             |
+| `paymentFailed`     | Swish ended the request unpaid: the payer declined (`declined`), or Swish refused or ended it, or its answer didn't match (`error`, with the code). Its places are free; it may be paid again | `at`, `failure`, `instructionId`, `payeeAlias` (the request, for a late answer)         |
+| `expired`           | Nobody paid in time (the 4-minute timer, or Swish's `TM01`). Its places are free; it may be paid again                                                                                        | `at`, `instructionId`, `payeeAlias`                                                     |
+| `paid`              | Paid with Swish (or, legacy, marked paid by an admin), with the receipt's fixed copy: the booking is confirmed. Final, but an email may still be given                                        | `at`, `receipt`                                                                         |
+| `cancelled`         | Cancelled by an admin; its places are free again. Final                                                                                                                                       | `at`                                                                                    |
+| `reserved`          | Legacy: booked before Swish payments, its places held while Sofie invoices it by hand. No new booking ends here                                                                               | `since`                                                                                 |
 
-| `adminNotice` (`adminNoticeState`) | Means                                                                    | Its own data                                    |
-| ---------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------- |
-| `pending`                          | The admins haven't heard of it yet                                       | `notifyBy` (the `SETTLE_DEADLINE_PASSED` timer) |
-| `sent`                             | Their notification went. Final: never a second                           | `at`                                            |
-| `skipped`                          | An admin marked it paid or cancelled it before the notice was due. Final | `at`                                            |
+`instructionId` is our id for the Swish request (a UUID without dashes,
+uppercase), `payeeAlias` the Swish number it pays. A new attempt
+(`PARTICIPANT_RETRIED`) gets a new id, so an answer about an older request
+is refused by the `forThisRequest` guard.
 
-`reserved` and `paid` hold the booking's places
-([`courseSpots.ts`](convex/courseSpots.ts), through the
-`by_courseId_and_state_kind` index on `["courseId", "state.kind"]`). The
-admin API answers `booked` for `reserved`; the booking's page says
-`confirmed` ("Du är bokad!") for a reserved booking whose latest
-confirmation was delivered.
+| `adminNotice` (`adminNoticeState`) | Means                                                                                               | Its own data                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `awaitingPayment`                  | Not paid yet: the admins hear of it once it is                                                      | –                                               |
+| `pending`                          | Paid, with an email: the admins haven't heard of it yet                                             | `notifyBy` (the `SETTLE_DEADLINE_PASSED` timer) |
+| `sent`                             | Their notification went. Final: never a second                                                      | `at`                                            |
+| `skipped`                          | An admin cancelled it (or, legacy, marked it paid or cancelled it) before the notice was due. Final | `at`                                            |
+
+`requestingPayment`, `awaitingPayment`, `paid` and `reserved` hold the
+booking's places ([`courseSpots.ts`](convex/courseSpots.ts), through the
+`by_courseId_and_state_kind` index on `["courseId", "state.kind"]`);
+`paymentFailed`, `expired` and `cancelled` hold none. The admin API reads
+the states for Sofie (`BookingStatus` in [`src/bookings.ts`](src/bookings.ts)):
+`paying` (`requestingPayment`, `awaitingPayment`), `unpaid`
+(`paymentFailed`, `expired`), `paid`, `cancelled`, and `invoiced`
+(`reserved`). The booking's page has its own (`BookingPageState`,
+[The booking's page](#the-bookings-page)).
 
 **Events are facts.** Each event says what happened, in the past tense
-(`CONFIRMATION_SETTLED`, `SEND_ATTEMPT_FAILED`, `SETTLE_DEADLINE_PASSED`),
-or what a person did (`ADMIN_MARKED_PAID`, `PARTICIPANT_CHANGED_EMAIL`);
-what follows from it (emailing the admins, scheduling an attempt) is the
-transition's effect or job, named as the action it is.
+(`SWISH_REQUEST_CREATED`, `SWISH_REQUEST_REFUSED`, `SWISH_REPORTED_PAID`,
+`SWISH_REPORTED_DECLINED`, `SWISH_REPORTED_EXPIRED`, `SWISH_REPORTED_ERROR`,
+`PAYMENT_WINDOW_PASSED`, `PAYMENT_CONFIRMED`, `CONFIRMATION_SETTLED`,
+`SETTLE_DEADLINE_PASSED`), or what a person did (`PARTICIPANT_BOOKED`,
+`PARTICIPANT_GAVE_EMAIL`, `PARTICIPANT_RETRIED`, `ADMIN_MARKED_PAID`,
+`ADMIN_CANCELLED`); what follows from it (sending the Swish request,
+emailing the admins, scheduling an attempt) is the transition's effect or
+job, named as the action it is.
 
-**Who sends what.** `PARTICIPANT_BOOKED` (both machines are born by it)
-and `PARTICIPANT_CHANGED_EMAIL` come from the `participant` role
-(`bookings.start` and `changeConfirmationEmail`, which check the request
-and the token first); `ADMIN_MARKED_PAID` and `ADMIN_CANCELLED` from an
-`admin` (the role checks the profile; the mutations check the live session
-first); `SETTLE_DEADLINE_PASSED` from the notice's timer;
-`CONFIRMATION_SETTLED` from the booking's latest confirmation as it
-settles; `HANDLED_BY_ADMIN` from the booking when an admin marks it paid or
-cancels it.
+**Who sends what.** `PARTICIPANT_BOOKED` (both machines are born by it),
+`PARTICIPANT_GAVE_EMAIL` and `PARTICIPANT_RETRIED` come from the
+`participant` role (`bookings.start`, `giveEmail` and `retryPayment`, which
+check the request and the token first); `ADMIN_MARKED_PAID` and
+`ADMIN_CANCELLED` from an `admin` (the role checks the profile; the
+mutations check the live session first); the `SWISH_*` events from the
+server ([`swish.ts`](convex/swish.ts): `recordRequestCreated`,
+`recordRequestRefused`, `applyDecision`); `PAYMENT_WINDOW_PASSED` from the
+booking's timer (at `expiresAt`) and `SETTLE_DEADLINE_PASSED` from the
+notice's; `CONFIRMATION_SETTLED` from the booking's latest confirmation as
+it settles; `PAYMENT_CONFIRMED` and `HANDLED_BY_ADMIN` from the booking,
+when it is paid with Swish and when an admin cancels it (or marks a legacy
+one paid).
 
-**How they talk.** The booking's steps create its emails
-(`PARTICIPANT_CHANGED_EMAIL` a new confirmation by `CONFIRMATION_REQUESTED`,
-`ADMIN_MARKED_PAID` the receipt by `RECEIPT_REQUESTED`), replace the
-confirmations before (`REPLACED`), stop its emails still being tried when
-it is cancelled (`BOOKING_CANCELLED`), and tell its notice an admin acted
+**How they talk.** The booking's steps create its emails (paid with Swish,
+with an email: the confirmation by `CONFIRMATION_REQUESTED`; an email given
+on a paid or legacy booking's page: another confirmation by
+`CONFIRMATION_REQUESTED`, the ones before `REPLACED`; a legacy booking
+marked paid: the receipt by `RECEIPT_REQUESTED`), stop a legacy booking's
+emails still being tried when it is cancelled (`BOOKING_CANCELLED`), and
+tell its notice it is paid (`PAYMENT_CONFIRMED`) or an admin acted
 (`HANDLED_BY_ADMIN`). The latest confirmation tells the notice when it
 settles. Every link is `ignore`: a notice already `sent` refuses, which the
-email's history records, and the step stands. The first confirmation is
-queued by `bookings.start` itself (`EMAIL_REQUESTED`), as a start can't
-create, and the admins' notifications by the `notifyAdmins` job, as only a
-function can ask Better Auth who the admins are; neither shows as an arrow
-below.
+email's history records, and the step stands. The Swish request and its
+checks are the booking's jobs (`requestPayment`, `scheduleChecks`), which
+schedule the actions in [`swish.ts`](convex/swish.ts), and the admins'
+notifications are queued by the notice's `notifyAdmins` job
+(`EMAIL_REQUESTED`), as only a function can ask Better Auth who the admins
+are; none of them shows as an arrow below.
 
 ```mermaid
 flowchart LR
   adminNotice["adminNotice<br/>bookings.adminNoticeState"]
   booking["booking<br/>bookings.state"]
   bookingEmail["bookingEmail<br/>bookingEmails.state"]
-  booking -.->|"BOOKING_CANCELLED (ignore)"| bookingEmail
   booking -.->|"HANDLED_BY_ADMIN (ignore)"| adminNotice
-  booking -->|"creates 1+ by RECEIPT_REQUESTED"| bookingEmail
   booking -->|"creates 1+ by CONFIRMATION_REQUESTED"| bookingEmail
+  booking -.->|"PAYMENT_CONFIRMED (ignore)"| adminNotice
   booking -.->|"REPLACED (ignore)"| bookingEmail
+  booking -.->|"BOOKING_CANCELLED (ignore)"| bookingEmail
+  booking -->|"creates 1+ by RECEIPT_REQUESTED"| bookingEmail
   bookingEmail -.->|"CONFIRMATION_SETTLED (ignore)"| adminNotice
 ```
 
-**The admins hear of a booking once.** Only `pending` has the 15-minute
-timer, and both its ways out into `sent` run the `notifyAdmins` job;
-nothing goes back to `pending`. So whichever comes first wins, and the
-other finds the notice `sent`: a confirmation that settles later is
+**The admins hear of a booking once, once it is paid.** Nothing leaves
+`awaitingPayment` but `PAYMENT_CONFIRMED` and `HANDLED_BY_ADMIN`, so an
+attempt that is never paid tells nobody. Paid without an email, the notice
+goes to `sent` at once. Paid with one, it waits in `pending`, the only state
+with the 15-minute timer, and both its ways out into `sent` run the
+`notifyAdmins` job; nothing goes back. So whichever comes first wins, and
+the other finds the notice `sent`: a confirmation that settles later is
 refused by it (and is a to-do on `/admin` if it didn't arrive), and a timer
 whose state was left is never delivered (leaving a state takes its
 deadline). The tests run both orders, and a delivery that arrives while
-the timer is already overdue.
+the timer is already overdue. A legacy booking's notice was `pending` from
+when it was booked, and is `skipped` when an admin marks it paid or cancels
+it first.
 
 <details>
 <summary>The full <code>booking</code> and <code>adminNotice</code> diagrams, drawn from the machines' rules</summary>
 
-[`bookingMachine.test.ts`](convex/bookingMachine.test.ts) fails when these
-copies, or the one of all three machines above, are out of date.
+[`bookingMachine.test.ts`](convex/bookingMachine.test.ts) fails when the
+`booking` copy, or the one of all three machines above, is out of date.
 
 ```mermaid
 stateDiagram-v2
   direction LR
-  state "reserved" as reserved
-  reserved : since
-  note right of reserved
-Its places are held; not paid yet.
+  state "requestingPayment" as requestingPayment
+  requestingPayment : instructionId, payeeAlias, expiresAt, since
+  note right of requestingPayment
+Its places are held while the Swish
+payment request is sent.
+  end note
+  state "awaitingPayment" as awaitingPayment
+  awaitingPayment : instructionId, payeeAlias, expiresAt, requestedAt, since, token
+  note right of awaitingPayment
+Swish has the payment request; its
+places are held until it is paid or runs
+out.
+  end note
+  state "paymentFailed" as paymentFailed
+  paymentFailed : instructionId, payeeAlias, at, failure
+  note right of paymentFailed
+Swish ended the request unpaid; its
+places are free. The participant may try
+again.
+  end note
+  state "expired" as expired
+  expired : instructionId, payeeAlias, at
+  note right of expired
+Nobody paid in time; its places are
+free. The participant may try again.
   end note
   state "paid" as paid
   paid : at, receipt
   note right of paid
-Marked paid, with its receipt's fixed
-copy. Final.
+Paid, with its receipt's fixed copy: the
+booking is confirmed. Final.
   end note
   state "cancelled" as cancelled
   cancelled : at
@@ -717,17 +842,53 @@ copy. Final.
 An admin cancelled it; its places are
 free again. Final.
   end note
-  [*] --> reserved : PARTICIPANT_BOOKED (participant) / book
+  state "reserved" as reserved
+  reserved : since
+  note right of reserved
+Legacy: booked before Swish payments;
+its places held while Sofie invoices it
+by hand.
+  end note
+  [*] --> requestingPayment : PARTICIPANT_BOOKED(instructionId, payeeAlias) (participant) / book, starts job requestPayment
+  requestingPayment --> cancelled : ADMIN_CANCELLED (admin) / cancel, sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  requestingPayment --> requestingPayment : PARTICIPANT_GAVE_EMAIL(to) (participant) / noteEmail
+  requestingPayment --> expired : PAYMENT_WINDOW_PASSED at expiresAt / expire
+  requestingPayment --> awaitingPayment : SWISH_REQUEST_CREATED(instructionId, token) (server) [forThisRequest] / awaitPayment, starts job scheduleChecks
+  requestingPayment --> paymentFailed : SWISH_REQUEST_REFUSED(code, instructionId) (server) [forThisRequest] / refuse
+  awaitingPayment --> cancelled : ADMIN_CANCELLED (admin) / cancel, sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  awaitingPayment --> awaitingPayment : PARTICIPANT_GAVE_EMAIL(to) (participant) / noteEmail
+  awaitingPayment --> paid : SWISH_REPORTED_PAID(instructionId, receipt) (server) [1. forThisRequestWithEmail] / paidWithEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends PAYMENT_CONFIRMED to adminNotice (ignore)
+  awaitingPayment --> paid : SWISH_REPORTED_PAID(instructionId, receipt) (server) [2. forThisRequest] / paid, sends PAYMENT_CONFIRMED to adminNotice (ignore)
+  awaitingPayment --> expired : PAYMENT_WINDOW_PASSED at expiresAt / expire
+  awaitingPayment --> paymentFailed : SWISH_REPORTED_DECLINED(instructionId) (server) [forThisRequest] / decline
+  awaitingPayment --> paymentFailed : SWISH_REPORTED_ERROR(code, instructionId) (server) [forThisRequest] / fail
+  awaitingPayment --> expired : SWISH_REPORTED_EXPIRED(instructionId) (server) [forThisRequest] / expire
+  paymentFailed --> cancelled : ADMIN_CANCELLED (admin) / cancel, sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  paymentFailed --> paymentFailed : PARTICIPANT_GAVE_EMAIL(to) (participant) / noteEmail
+  paymentFailed --> requestingPayment : PARTICIPANT_RETRIED(instructionId, payeeAlias) (participant) / requestAgain, starts job requestPayment
+  paymentFailed --> paid : SWISH_REPORTED_PAID(instructionId, receipt) (server) [1. forThisRequestWithEmail] / paidWithEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends PAYMENT_CONFIRMED to adminNotice (ignore)
+  paymentFailed --> paid : SWISH_REPORTED_PAID(instructionId, receipt) (server) [2. forThisRequest] / paid, sends PAYMENT_CONFIRMED to adminNotice (ignore)
+  expired --> cancelled : ADMIN_CANCELLED (admin) / cancel, sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  expired --> expired : PARTICIPANT_GAVE_EMAIL(to) (participant) / noteEmail
+  expired --> requestingPayment : PARTICIPANT_RETRIED(instructionId, payeeAlias) (participant) / requestAgain, starts job requestPayment
+  expired --> paid : SWISH_REPORTED_PAID(instructionId, receipt) (server) [1. forThisRequestWithEmail] / paidWithEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends PAYMENT_CONFIRMED to adminNotice (ignore)
+  expired --> paid : SWISH_REPORTED_PAID(instructionId, receipt) (server) [2. forThisRequest] / paid, sends PAYMENT_CONFIRMED to adminNotice (ignore)
+  paid --> paid : PARTICIPANT_GAVE_EMAIL(to) (participant) / sendConfirmation, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends REPLACED to bookingEmail (ignore)
   reserved --> cancelled : ADMIN_CANCELLED (admin) / cancel, sends BOOKING_CANCELLED to bookingEmail (ignore), sends HANDLED_BY_ADMIN to adminNotice (ignore)
-  reserved --> paid : ADMIN_MARKED_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by RECEIPT_REQUESTED, sends HANDLED_BY_ADMIN to adminNotice (ignore)
-  reserved --> reserved : PARTICIPANT_CHANGED_EMAIL(to) (participant) / changeEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends REPLACED to bookingEmail (ignore)
-  paid --> [*]
+  reserved --> paid : ADMIN_MARKED_PAID(receipt) (admin) [1. withEmail] / markPaidWithEmail, creates 1+ bookingEmail by RECEIPT_REQUESTED, sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  reserved --> paid : ADMIN_MARKED_PAID(receipt) (admin) [else] / paid, sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  reserved --> reserved : PARTICIPANT_GAVE_EMAIL(to) (participant) / sendConfirmation, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends REPLACED to bookingEmail (ignore)
   cancelled --> [*]
 ```
 
 ```mermaid
 stateDiagram-v2
   direction LR
+  state "awaitingPayment" as awaitingPayment
+  note right of awaitingPayment
+Not paid yet: the admins hear of it once
+it is.
+  end note
   state "pending" as pending
   pending : notifyBy
   note right of pending
@@ -745,7 +906,10 @@ never a second.
 An admin acted on it before the notice
 was due. Final.
   end note
-  [*] --> pending : PARTICIPANT_BOOKED (participant) / await
+  [*] --> awaitingPayment : PARTICIPANT_BOOKED(instructionId, payeeAlias) (participant) / awaitPayment
+  awaitingPayment --> skipped : HANDLED_BY_ADMIN from booking / skip
+  awaitingPayment --> pending : PAYMENT_CONFIRMED from booking [1. hasEmail] / await
+  awaitingPayment --> sent : PAYMENT_CONFIRMED from booking [else] / send, starts job notifyAdmins
   pending --> sent : CONFIRMATION_SETTLED from bookingEmail / send, starts job notifyAdmins
   pending --> skipped : HANDLED_BY_ADMIN from booking / skip
   pending --> sent : SETTLE_DEADLINE_PASSED after 15 minutes / send, starts job notifyAdmins
@@ -809,11 +973,6 @@ key) → `BookingView | null`, live:
 // BookingView (src/bookings.ts): BookingConfirmation without the token, plus where it stands
 {
   reference: string;
-  confirmation: "sending" | "accepted" | "retrying" | "sent" | "delivered" | "undelivered" | "held" | "unknown"; // the latest confirmation (ConfirmationPhase): undelivered is the address's trouble, held ours or Resend's, unknown a booking from before
-  status: "reserved" | "confirmed" | "paid" | "cancelled"; // the booking's state; confirmed: reserved, its confirmation delivered
-  canChangeEmail: boolean; // the page offers another address: unpaid, its latest confirmation undelivered for its address (a late bounce too)
-  paidOn: string | null; // "YYYY-MM-DD"; null unless paid
-  receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
   amountSek: number;
   sessionsPerWeek: number;
   sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
@@ -828,52 +987,60 @@ key) → `BookingView | null`, live:
   } // as the course is now
   participant: {
     name: string;
-    email: string;
+    contact:
+      | {
+          kind: "email";
+          email: string;
+          // The latest confirmation (ConfirmationPhase): undelivered is the address's trouble,
+          // held ours or Resend's; unknown while none has been sent (not paid yet, or a booking
+          // from before they were rows)
+          confirmation: "sending" | "accepted" | "retrying" | "sent" | "delivered" | "undelivered" | "held" | "unknown";
+        }
+      | { kind: "none" };
   }
-  // How to pay (src/payment.ts): only while unpaid (reserved or confirmed), and only when the
-  // seller has a bankgiro or Swish number saved; `null` otherwise. Live:
-  // it follows the settings.
-  payment: {
-    amountSek: number;
-    bankgiro: string | null; // "5050-1055"
-    swish: string | null; // "123 456 78 90" or "070-123 45 67"
-    reference: string; // the booking reference: what to mark the payment with
-    dueDate: string; // "YYYY-MM-DD": the day of booking (Stockholm) + the payment term
-  } | null;
+  canGiveEmail: boolean; // the page offers to give an email (Giving an email)
+  state: // BookingPageState: the booking machine's state, with only what the page needs
+    | { kind: "startingPayment" } // requestingPayment
+    | { kind: "awaitingPayment"; token: string; expiresAt: number } // the token opens the Swish app until expiresAt (ms)
+    | { kind: "paymentFailed"; reason: "declined" | "error"; retry: RetryOffer }
+    | { kind: "expired"; retry: RetryOffer }
+    | { kind: "paid"; paidOn: string; receiptNumber: string } // "YYYY-MM-DD", "SBS-2027-0001"
+    | { kind: "invoiced" } // legacy reserved: Sofie invoices it by hand
+    | { kind: "cancelled" };
 }
+// RetryOffer: whether the page offers to pay again (bookings.retryPayment)
+//   { kind: "available" }
+// | { kind: "unavailable"; problem: "COURSE_ENDED" | "COURSE_NOT_OPEN" | "PAYMENT_NOT_SET_UP" | "SESSION_FULL" }
 ```
 
-The page ([web](../web/README.md)) follows `status` and `confirmation`
-live. While `reserved`, the confirmation on its
-way (`sending`, `accepted`, `retrying`): "Din plats är reserverad 💕",
-whose progress block says where it is ("Skickar bekräftelsen till …",
-"Nästan klart – väntar på att mejlet ska komma fram…", "Mejlet tar en
-liten omväg…", each held at least 600 ms, read out by screen readers), a
-bar that fills with the steps, light lines in turn after about 8 seconds
-(CSS, in a fixed order per booking, none twice) under the steady "Din
-plats är reserverad … länken till din bokning kommer i mejlet". `sent`
-(Resend took it, and no webhook said more in 2 minutes: a broken one in
-production, or a `+silent` test address): "Bekräftelsen är skickad till …",
-still not "bokad". Until delivered, a box asks to save the page's link
-(a bounce may come after the person has left), with a button that copies
-it.
-`confirmed` (the confirmation delivered): "Du är bokad! Bekräftelse skickad till …". `undelivered`:
-"Vi kunde inte skicka till …" and a form to fix the address
-([Fixing the address](#fixing-the-address)), or Sofie's email.
+The page ([web](../web/README.md)) follows `state` and the confirmation
+live. While the request is being sent it says so ("Vi skapar din
+Swish-betalning…"); once Swish has it, "Öppna Swish" opens the Swish app on
+a phone and a QR code is there to scan from another (built from `token`,
+[Swish](#swish)), with the time the request runs out. Declined, ended or
+run out, it says no money was taken and the place isn't booked, with
+"Försök igen" while `retry` is `available` (or why not). Paid, the booking
+is confirmed, with its receipt number; with an email the page follows the
+confirmation (sending, retrying, sent, delivered, didn't arrive: then a
+form for another address), and without one it is the participant's
+confirmation and receipt, with a form to give an email. A legacy booking
+says the invoice comes by email.
 
 It answers `null` for anything that isn't a booking's token: a wrong one,
 the reference, or text that doesn't have a token's shape (which is never
 hashed or looked up). The token is hashed with SHA-256 and the booking
 found through the `by_accessTokenHash` index. **Never the personnummer or
-the address.**
+the address.** `retry` is read live too: a course that fills up or closes
+while the page is open stops offering it.
 
 The token ([`accessToken.ts`](src/accessToken.ts)) lives in three places
-only: the URL of the page, the two emails to the participant, and the
-booking row, as `accessTokenHash` and as `accessTokenEncrypted` (sealed
-like a personnummer, see [Personal data](#personal-data), and opened only
-by the email actions). It is never logged, never an argument of a
-scheduled function, and the web app cuts it out of what it sends to
-Sentry. The admin API never answers it.
+only: the URL of the page, the participant's emails, and the booking row,
+as `accessTokenHash` and as `accessTokenEncrypted` (sealed like a
+personnummer, see [Personal data](#personal-data), and opened only by the
+email actions). It is never logged, never an argument of a scheduled
+function, and the web app cuts it out of what it sends to Sentry. The admin
+API never answers it. Swish's own `token` (in `awaitingPayment`) is another
+thing: it only opens that one payment request in the Swish app.
 
 ### Admin API
 
@@ -888,7 +1055,7 @@ authenticated` / `Not authorized`, like `courses.create`.
   ```ts
   Array<{
     id: Id<"bookings">;
-    status: "booked" | "paid" | "cancelled"; // booked: reserved (The booking's machines)
+    status: "paying" | "unpaid" | "paid" | "cancelled" | "invoiced"; // BookingStatus (The booking's machines)
     reference: string;
     createdAt: number; // ms
     updatedAt: number;
@@ -898,20 +1065,18 @@ authenticated` / `Not authorized`, like `courses.create`.
     locale: "sv" | "en";
     participant: {
       name: string; // the full name, "First Last"
-      firstName: string | null; // null for a booking made before the form asked for it apart (Schema changes)
+      firstName: string | null; // null for a booking made when the form asked for one "För- och efternamn"
       lastName: string | null;
-      email: string;
+      contact: { kind: "email"; email: string } | { kind: "none" };
       personalNumber: string | null; // twelve digits; null if it can't be opened (see Personal data)
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
     };
-    details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
+    details: { babyAge; health; instagramHandle };
     receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
     paidOn: string | null; // "YYYY-MM-DD"; null unless paid
-    paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
-    confirmationEmailedAt: number | null; // null: the confirmation hasn't gone out
-    receiptEmailedAt: number | null; // null: the receipt hasn't gone out
+    paymentMethod: "bankgiro" | "swish" | "other" | null; // swish for a Swish payment, else what an admin said; null unless paid
     // Each email of the booking and where it stands, in the order written
-    // (Delivery status). [] for bookings from before they were recorded.
+    // (Delivery status). [] for seeded bookings without one.
     emails: Array<{
       kind: "confirmation" | "notification" | "receipt";
       to: string; // who it was for
@@ -930,7 +1095,7 @@ authenticated` / `Not authorized`, like `courses.create`.
   ```ts
   Array<{
     id: Id<"bookings">;
-    status: "booked" | "paid" | "cancelled";
+    status: "paying" | "unpaid" | "paid" | "cancelled" | "invoiced";
     reference: string;
     createdAt: number; // ms
     amountSek: number;
@@ -945,9 +1110,9 @@ authenticated` / `Not authorized`, like `courses.create`.
     sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
     participant: {
       name: string; // the full name, "First Last"
-      firstName: string | null; // null for an old booking (Schema changes)
+      firstName: string | null; // null for an old booking (as above)
       lastName: string | null;
-      email: string;
+      contact: { kind: "email"; email: string } | { kind: "none" };
     };
     receiptNumber: string | null; // null unless paid
     paidOn: string | null;
@@ -955,8 +1120,8 @@ authenticated` / `Not authorized`, like `courses.create`.
   }>;
   ```
 
-  The web app groups these by email address into its customers; there is
-  no customers table.
+  The web app groups these into its customers; there is no customers
+  table.
 
 - `bookings.personalData({ bookingIds: Array<Id<"bookings">> })` →
   `Array<{ id: Id<"bookings">; personalNumber: string | null; address: {
@@ -964,12 +1129,12 @@ authenticated` / `Not authorized`, like `courses.create`.
   the bookings named, each once, ids of no booking left out. The admin asks
   for it when it exports a list from `listAll` as CSV, so a personnummer is
   only opened for a detail (`listForCourse`) or an export.
-- `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
-  paid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
-  for every live course, drafts included: how many bookings are unpaid and
-  paid, and the places left on each session day as `PublicCourse` counts
-  them (`null` for no limit). The admin's course list shows a course as full
-  from it.
+- `bookings.counts({})` → `Array<{ courseId: Id<"courses">; paid: number;
+  unpaid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
+  for every live course, drafts included: how many bookings hold places
+  paid, and how many unpaid (paying now, or invoiced from before Swish), and
+  the places left on each session day as `PublicCourse` counts them (`null`
+  for no limit). The admin's course list shows a course as full from it.
 - `bookings.emailProblems({})` → the bookings' emails that didn't arrive
   (`bounced`, `complained`, `failed`, `suppressed`, `rejected` when sent,
   or `gave_up` after every retry) and that nobody has marked handled,
@@ -990,34 +1155,38 @@ authenticated` / `Not authorized`, like `courses.create`.
   authorized` for anyone else.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
   "bankgiro" | "swish" | "other" })` → `{ alreadyPaid: boolean;
-  receiptNumber: string }`. `paidOn` is the day the money arrived,
-  `YYYY-MM-DD`, today (in Stockholm) at the latest. It issues the
-  [receipt](#receipts) and sends the booking `ADMIN_MARKED_PAID`, whose step keeps
-  its fixed copy in the `paid` state and queues the receipt email, in one
-  transaction. Marking a paid
-  booking again changes nothing and answers its receipt number with
+  receiptNumber: string }`: **legacy only**, for an invoiced booking
+  (`reserved`) whose money has arrived; every other booking is paid with
+  Swish and marked paid by it. `paidOn` is the day the money arrived,
+  `YYYY-MM-DD`, today (in Stockholm) at the latest, and `method` how. It
+  issues the [receipt](#receipts) (`legacyManual`) and sends the booking
+  `ADMIN_MARKED_PAID`, whose step keeps its fixed copy in the `paid` state
+  and queues the receipt email, in one transaction. Marking a paid booking
+  again changes nothing and answers its receipt number with
   `alreadyPaid: true`.
-- `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`: `ADMIN_CANCELLED`, from
-  any state but `paid`, which frees its places. Cancelling a cancelled booking changes
-  nothing. Nothing is emailed.
+- `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`:
+  `ADMIN_CANCELLED`, from any state but `paid` (paying, unpaid, or a legacy
+  invoiced one), which frees its places. Cancelling a cancelled booking
+  changes nothing. Nothing is emailed.
 
 What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
 [`bookings.ts`](convex/bookings.ts)):
 
-| `code`              | From       | When                                                                                                     |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
-| `BOOKING_NOT_FOUND` | both       | No booking has that id                                                                                   |
-| `SELLER_MISSING`    | `markPaid` | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
-| `PAID_ON_INVALID`   | `markPaid` | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
-| `BOOKING_CANCELLED` | `markPaid` | A cancelled booking can't be paid                                                                        |
-| `BOOKING_PAID`      | `cancel`   | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
+| `code`                 | From       | When                                                                                                     |
+| ---------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| `BOOKING_NOT_FOUND`    | both       | No booking has that id                                                                                   |
+| `BOOKING_CANCELLED`    | `markPaid` | A cancelled booking can't be paid                                                                        |
+| `BOOKING_NOT_INVOICED` | `markPaid` | Not an invoiced (legacy `reserved`) booking: it is paid with Swish                                       |
+| `PAID_ON_INVALID`      | `markPaid` | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
+| `SELLER_MISSING`       | `markPaid` | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
+| `BOOKING_PAID`         | `cancel`   | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
 
 ### Emails
 
 Every email is laid out by [`@strongbysofie/email`](../email/README.md) in
 the site's Noir look, as HTML and plain text from the same content. This
 backend formats the facts ([`emailInputs.ts`](src/emailInputs.ts): days,
-dates, amounts, the receipt's rows, how to pay) and calls the package's
+dates, amounts, the receipt's rows) and calls the package's
 `render*` functions in [`bookingEmail.ts`](convex/bookingEmail.ts) and
 [`authEmail.ts`](convex/authEmail.ts); `deliverEmail` hands the result to
 the sender. Links, the logo and the fonts are on the deployment's
@@ -1034,35 +1203,39 @@ bookings, receipts, admin notifications and password resets):
 
 Sent through the same `EmailSender` as the password reset, each a row of
 `bookingEmails` that its state machine tries until it goes ([Sending and
-retrying](#sending-and-retrying)); `bookings.emails` on the row records
-when the confirmation and the receipt went, and `bookingEmails` how each
-fared ([Delivery status](#delivery-status)).
+retrying](#sending-and-retrying)), which also says how each fared
+([Delivery status](#delivery-status)).
 
-- **When a booking is made:** the participant's confirmation, in the
-  language they booked in, its first try scheduled at once
-  ([above](#bookingsstart-public-mutation-no-sign-in)). It is their only lasting record, so it says
-  everything: course, the chosen days and times, start date, length, place,
-  price, booking reference, a link to the booking's own page, how to pay
-  (below), a receipt once it is paid, what to bring, and that she adds them to
-  the Instagram group chat when they gave their username. For tjejträning it also says,
-  kindly, that the class is without babies. **How to pay:** with a
-  bankgiro or Swish number saved in the [seller details](#seller-details),
-  under the heading "Betala så snart du kan för att säkra din plats 💕":
-  "Betala 1 650 kr till bankgiro … eller Swish … senast 22 januari 2027,
-  och märk betalningen med SBS…" (the due date, the day of booking plus
-  the payment term, is the latest; paying sooner is what secures the
-  place, and the booking's page says the same), with the same as rows; with neither, that the invoice
-  comes separately from Sofie, as before.
-- **Then:** once, when the confirmation settles or 15 minutes after
-  booking ([The booking's machines](#the-bookings-machines)), a notification in Swedish, to every admin account's email
-  address ([`adminNotificationEmails`](convex/admins.ts)): course, days,
-  name, email, Instagram, health and injuries, baby age (mammaträning),
-  language, amount and reference, and a link to `/admin` for the
-  personnummer and address. The demo admin is skipped
-  (`test@example.com` receives nothing), so a preview whose only admin is
-  the demo one sends no notification.
-- **When a booking is marked paid:** the [receipt](#receipts) to the
-  participant, with the same link to the booking's page.
+- **When a booking is paid with Swish, and it has an email:** the
+  participant's confirmation, in the language they booked in, its first try
+  scheduled at once ([above](#bookingsstart-public-mutation-no-sign-in)).
+  It is their only lasting record, so it says everything: "Du är bokad!",
+  course, the chosen days and times, start date, length, place, price,
+  booking reference, **the receipt** (the same rows as a
+  [receipt](#receipts), and that it works for friskvårdsbidrag), a link to
+  the booking's own page, what to bring, and that she adds them to the
+  Instagram group chat when they gave their username. For tjejträning it
+  also says, kindly, that the class is without babies. Nothing is sent
+  before the payment, and nothing to a booking without an email: its page
+  is the record. An email given on the page later gets the same
+  confirmation then ([Giving an email](#giving-an-email)). A legacy
+  booking's confirmation, sent again to an address given on its page, says
+  the invoice comes from Sofie instead of carrying a receipt.
+- **Then:** once, when the confirmation settles or 15 minutes after the
+  payment, or at once without an email
+  ([The booking's machines](#the-bookings-machines)), a notification in
+  Swedish, to every admin account's email address
+  ([`adminNotificationEmails`](convex/admins.ts)): course, days, name,
+  email (or "–"), Instagram, health and injuries, baby age (mammaträning),
+  language, amount and reference, where the confirmation is (or that they
+  booked without an email, "noEmail"), and a link to `/admin` for the
+  personnummer and address. Nothing for an attempt that is never paid. The
+  demo admin is skipped (`test@example.com` receives nothing), so a preview
+  whose only admin is the demo one sends no notification.
+- **When an admin marks a legacy invoiced booking paid:** the
+  [receipt](#receipts) to the participant, in an email of its own, with the
+  same link to the booking's page. A Swish payment's receipt is in its
+  confirmation instead.
 - **Calendar links**, in the confirmation and the receipt: for exactly the
   days booked, in the participant's language, as outlined buttons under
   the booking's link (and `Label: URL` lines in the text): one link, the
@@ -1081,10 +1254,10 @@ way, and one **state machine** runs it from start to end: `bookingEmail`
 ([`bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), on
 [`@convex-dev/state-machines`](https://www.convex.dev/components/state-machines)),
 whose state is the row's `state` in `bookingEmails`. It is born `sending`
-by `EMAIL_REQUESTED` (`emailDeliveries.queueEmail` for the first confirmation,
-`emailDeliveries.notifyAdmins` for the admins' notifications) or by its
-booking's step (`CONFIRMATION_REQUESTED` for another address, `RECEIPT_REQUESTED`
-when it is paid), whose `attempt` job
+by `EMAIL_REQUESTED` (`emailDeliveries.notifyAdmins`, for the admins'
+notifications) or by its booking's step (`CONFIRMATION_REQUESTED` when it is
+paid with Swish with an email, or an email is given on its page;
+`RECEIPT_REQUESTED` when a legacy booking is marked paid), whose `attempt` job
 schedules `bookingEmail.attempt` at once. The first try renders the email
 from the booking as it is then and keeps it, sealed, in
 `bookingEmailContents`; every later try sends exactly that, with **Resend's
@@ -1102,14 +1275,14 @@ machine as an event, by `sendFailure`
 local backend only printed an email; nothing sends it now.) The machine
 decides what follows:
 
-| First try                                                                                                            | Tried again?                                                                                                            | Participant sees                                                                | Booking                                                                                |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Resend accepts                                                                                                       | –                                                                                                                       | "Din plats är reserverad"; "Du är bokad!" once delivered                        | stays                                                                                  |
-| 400/422 about the `to` field (`recipient`)                                                                           | no (`rejected`)                                                                                                         | the booking's page: "Vi kunde inte skicka till …" and a form to fix the address | stays; a warning, and a to-do on `/admin`                                              |
-| 429, 5xx, 408, a 409 still in progress, a timeout, the network (`transient`)                                         | yes, 12 tries in all, [backing off](#backoff) from 1 min (at most 20½ hours in all; a 429's `Retry-After` is respected) | the booking's page: "Din plats är reserverad", with the progress                | stays                                                                                  |
-| 401/403: the key, the domain not verified; no `RESEND_API_KEY` (`config`)                                            | no (`rejected`): final, as the Convex Resend component treats them                                                      | the same                                                                        | stays; an error-level log line ([Alerts](#alerts)) and a to-do on `/admin`             |
-| any other 4xx (a 409 `invalid_idempotent_request` too), or an email that can't be written (`payload`, a bug of ours) | no (`rejected`)                                                                                                         | the same                                                                        | stays; an error-level log line and a to-do on `/admin`                                 |
-| every try failed                                                                                                     | – (`gave_up`)                                                                                                           | –                                                                               | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
+| First try                                                                                                            | Tried again?                                                                                                            | Participant sees                                                                 | Booking                                                                                |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Resend accepts                                                                                                       | –                                                                                                                       | the booking's page: sending, then delivered                                      | stays                                                                                  |
+| 400/422 about the `to` field (`recipient`)                                                                           | no (`rejected`)                                                                                                         | the booking's page: "Vi kunde inte skicka till …" and a form for another address | stays; a warning, and a to-do on `/admin`                                              |
+| 429, 5xx, 408, a 409 still in progress, a timeout, the network (`transient`)                                         | yes, 12 tries in all, [backing off](#backoff) from 1 min (at most 20½ hours in all; a 429's `Retry-After` is respected) | the booking's page: the confirmation on its way, with the progress               | stays                                                                                  |
+| 401/403: the key, the domain not verified; no `RESEND_API_KEY` (`config`)                                            | no (`rejected`): final, as the Convex Resend component treats them                                                      | the same                                                                         | stays; an error-level log line ([Alerts](#alerts)) and a to-do on `/admin`             |
+| any other 4xx (a 409 `invalid_idempotent_request` too), or an email that can't be written (`payload`, a bug of ours) | no (`rejected`)                                                                                                         | the same                                                                         | stays; an error-level log line and a to-do on `/admin`                                 |
+| every try failed                                                                                                     | – (`gave_up`)                                                                                                           | –                                                                                | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
 
 **Retries are the machine's timers.** A `SEND_ATTEMPT_FAILED` with tries left
 (`triesLeft`: fewer than `EMAIL_MAX_ATTEMPTS`, 12, made) enters `retrying`, which holds
@@ -1135,9 +1308,8 @@ each with a `message`, e.g. "Booking K7QXMP: confirmation not sent
 (503): internal_server_error: Service unavailable." A refusal of our setup
 (401/403, `config`) is final and logged at error level, like a bug of
 ours. What is ours to fix is error level, and that is how it reaches Sentry: see
-[Alerts](#alerts). Its
-`markSent` job marks a sent confirmation or receipt on the booking
-(`bookings.emails`). A confirmation that settles (delivered, or didn't
+[Alerts](#alerts). When a confirmation or a receipt went is its own row's
+to say. A confirmation that settles (delivered, or didn't
 arrive, or isn't to be tried again by itself) logs
 `booking.confirmation_settled` (its `logSettled` job) and tells its
 booking's admin notice ([The booking's machines](#the-bookings-machines)),
@@ -1203,7 +1375,7 @@ In short (every state and event is in the [full diagram](#delivery-status)):
 ```mermaid
 stateDiagram-v2
   direction LR
-  [*] --> sending : EMAIL_REQUESTED (first attempt scheduled)
+  [*] --> sending : EMAIL_REQUESTED, CONFIRMATION_REQUESTED or RECEIPT_REQUESTED (first attempt scheduled)
   sending --> accepted : ACCEPTED (Resend's id)
   sending --> retrying : SEND_ATTEMPT_FAILED [triesLeft]
   sending --> gave_up : SEND_ATTEMPT_FAILED (the 12th)
@@ -1267,7 +1439,7 @@ when); the rest is its own:
 | `sent`, `delivery_delayed`, `delivered`         | Resend's webhook events: on its way, retrying, in the recipient's mail server                                                                                                                                                        | `resendId`                                         |
 | `bounced`, `complained`, `failed`, `suppressed` | It didn't arrive, or was marked as spam: Sofie should reach the person another way                                                                                                                                                   | `resendId`, `problem` (Resend's text), `handledAt` |
 | `silent`                                        | Resend took it, and no webhook said more within 2 minutes (`WEBHOOK_SILENT` timer on `accepted` and `sent`, `quietAt`): sent, as far as anyone knows. A later event still moves it along. Logs `email.webhook_silent` at error level | `resendId`                                         |
-| `replaced`                                      | The participant gave another address while it was being retried (its booking's `PARTICIPANT_CHANGED_EMAIL`); a new confirmation went there                                                                                           | –                                                  |
+| `replaced`                                      | The participant gave another address while it was being retried (its booking's `PARTICIPANT_GAVE_EMAIL`); a new confirmation went there                                                                                              | –                                                  |
 | `stopped`                                       | Its booking was cancelled while it was being tried (`BOOKING_CANCELLED`); nothing more is sent                                                                                                                                       | –                                                  |
 
 **Resend's id lives in the states that have one.** It exists from
@@ -1459,8 +1631,8 @@ being tried: nothing more is sent.
   [*] --> sending : CONFIRMATION_REQUESTED from booking / begin, starts job attempt
   [*] --> sending : EMAIL_REQUESTED (server) / begin, starts job attempt
   [*] --> sending : RECEIPT_REQUESTED from booking / begin, starts job attempt
-  sending --> accepted : ACCEPTED(resendId) (server) / accept, starts job markSent
-  sending --> logged : LOGGED (server) / log, sends CONFIRMATION_SETTLED to adminNotice (ignore), starts job markSent, starts job logSettled
+  sending --> accepted : ACCEPTED(resendId) (server) / accept
+  sending --> logged : LOGGED (server) / log, sends CONFIRMATION_SETTLED to adminNotice (ignore), starts job logSettled
   sending --> retrying : SEND_ATTEMPT_FAILED(reason, retryAfterMs) (server) [1. triesLeft] / retryLater, starts job report
   sending --> gave_up : SEND_ATTEMPT_FAILED(reason, retryAfterMs) (server) [else] / giveUp, sends CONFIRMATION_SETTLED to adminNotice (ignore), starts job report, starts job logSettled
   sending --> rejected : SEND_ATTEMPT_REFUSED(failure, reason) (server) / reject, sends CONFIRMATION_SETTLED to adminNotice (ignore), starts job report, starts job logSettled
@@ -1607,7 +1779,7 @@ labels the list's order decides, not where they stand in the address:
 `anna+reject+delay@example.com` is delayed (`delay` comes before
 `reject` in the list). The web app's
 picker (under the booking form's email field, and the booking page's
-"fix the address" field, on `vite dev` and previews) fills in a case's
+field for giving an email, on `vite dev` and previews) fills in a case's
 address with a unique four-character label, e.g.
 `delivered+delay+k3f9@resend.dev`, so one test booking after another
 stays under the per-address [rate limit](#rate-limits); no case's own
@@ -1617,37 +1789,185 @@ first try from the attempt number the machine hands each try
 [`fakeEmailSender.test.ts`](convex/fakeEmailSender.test.ts) plays every
 case on a fake clock.
 
+## Swish
+
+Bookings are paid with **Swish Handel**, through Swish's Commerce API in its
+m-commerce flow: we create a payment request without the payer's number,
+and the payer opens it in the Swish app with the token Swish answers. The
+money goes to Sofie's Swish Handel number (`123…`), the **payee alias**
+every request names. That number is her setting, saved with the
+[seller details](#seller-details); the merchant certificate that lets this
+backend talk to Swish is the deployment's env (below).
+
+| Path                                                                                                                                                                                                         | What                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`convex/swish.ts`](convex/swish.ts)                                                                                                                                                                         | `requestPayment`, `checkPayment`, `applyDecision` and `onCallback`: the request, reading it back, and handing Swish's answer to the booking machine       |
+| [`convex/swishNode.ts`](convex/swishNode.ts)                                                                                                                                                                 | One HTTP call to Swish over mutual TLS (`node:https`, so a Node action), the certificate and key from the env                                             |
+| [`src/swish/paymentRequest.ts`](src/swish/paymentRequest.ts), [`src/swish/reconcile.ts`](src/swish/reconcile.ts), [`src/swish/client.ts`](src/swish/client.ts), [`src/swish/target.ts`](src/swish/target.ts) | What is sent and what Swish answers (pure), what an answer means for the booking, the client port with the fake, and which Swish a deployment may talk to |
+
+**The flow.**
+
+1. **Request.** The booking machine's `requestPayment` job schedules
+   `swish.requestPayment`, which `PUT`s
+   `<SWISH_API_URL>/api/v2/paymentrequests/<instructionId>`: the booking's
+   amount (from the course's price, as `"1650.00"`), `SEK`, the payee alias
+   held in the booking's state, `payeePaymentReference` the booking
+   reference, a message of the course's Swedish title cut to fit and the
+   reference (at most 50 characters Swish accepts, e.g. "Mammaträning vår
+   Q2MXHP"), and `callbackUrl` this deployment's `<CONVEX_SITE_URL>/swish/callback`.
+   Swish answers `201` with a `PaymentRequestToken` header
+   (`SWISH_REQUEST_CREATED`: `awaitingPayment`, with the token), or refuses
+   with its error codes (`SWISH_REQUEST_REFUSED`: `paymentFailed`, with the
+   first code, logged as `swish.request_refused`). Swish that can't be
+   reached or doesn't answer in 15 seconds is refused as `UNREACHABLE`.
+2. **The token.** The booking's page turns it into a way to pay: on a
+   phone, the "Öppna Swish" link,
+   `swish://paymentrequest?token=<token>&callbackurl=<the page>`, which
+   opens the Swish app and sends the payer back; elsewhere a QR code of `D`
+   and the token, scanned with the Swish app on a phone. The web app does
+   both ([web](../web/README.md)).
+3. **Never trusting the callback.** Swish posts each change to
+   `POST /swish/callback` on the deployment's HTTP actions URL (routed in
+   [`http.ts`](convex/http.ts)). Only the body's `id` is read: a body
+   without one that looks like ours is `400`, anything else `200` at once.
+   `swish.onCallback` finds the booking whose state holds that request
+   (the `by_state_instructionId` index) and schedules `swish.checkPayment`,
+   which reads the request back from Swish itself over mutual TLS
+   (`GET <SWISH_API_URL>/api/v1/paymentrequests/<instructionId>`). Anyone
+   can post to the callback; only Swish's own answer counts.
+4. **Reconciling** (`reconcileDecision`, pure): the answer must match what
+   was sent, or it is an error, never a payment: the id (`MISMATCH_ID`),
+   the payee alias (`MISMATCH_PAYEE`), the currency (`MISMATCH_CURRENCY`),
+   the amount (`MISMATCH_AMOUNT`) and the reference
+   (`MISMATCH_REFERENCE`). Then by Swish's status: `CREATED` is still
+   waiting (nothing changes); `PAID` is paid, with Swish's own
+   `paymentReference` (a `PAID` without one is the error
+   `PAID_WITHOUT_REFERENCE`); `DECLINED` is declined; `ERROR` with `TM01`
+   (the payer didn't answer in time) is expired; any other `ERROR`, and
+   `CANCELLED`, is an error with Swish's code. `swish.applyDecision` hands
+   it to the booking: `SWISH_REPORTED_PAID`, `_DECLINED`, `_EXPIRED` or
+   `_ERROR`, which the `forThisRequest` guard refuses for a request the
+   booking no longer holds. A mismatch is logged as
+   `swish.payment_error` at error level (it may be an attack, or our bug);
+   Swish's own errors as a warning.
+5. **Paid, once.** For `PAID`, `applyDecision` takes the receipt's number
+   (`bookings.issueBookingReceipt`), builds the receipt
+   (`method: "swish"`, Swish's reference, `paidOn` the day Swish says it
+   was paid, in Stockholm) and marks the booking `paid`, in one transaction,
+   and only while the booking's state holds that request and isn't paid:
+   a repeated `PAID` (a callback and a check, or two checks) issues one
+   receipt. Logged as `booking.paid`, by reference and receipt number.
+
+**Checks and the window.** Callbacks get lost, so `checkPayment` also runs
+5 s, 20 s, 1 min and 3 min 10 s after Swish took the request
+(`PAYMENT_CHECKS_AFTER_MS`, the machine's `scheduleChecks` job); the last
+comes after Swish's own 3 minutes, when its answer is final. A failed read
+(Swish unreachable, `404`, an answer it can't read) is logged as
+`swish.check_failed` and left to the next check. Swish lets a request be
+paid for 3 minutes; the booking holds its places for 4
+(`PAYMENT_WINDOW_MS`, from when the attempt began), a minute more for a
+callback or a check to report it. Then its `PAYMENT_WINDOW_PASSED` timer
+expires it and frees its places. A check for a booking that no longer holds
+the request (paid, cancelled, or tried again with a new one) does nothing.
+
+**Late and odd answers.** `paymentFailed` and `expired` keep the request
+(its id and payee), so a callback for it is still read back and
+reconciled: a `PAID` for it then pays and confirms the booking, as the
+money moved all the same, holding its places again even if that makes one
+too many (`swish.paid_late`, a warning). A `cancelled` booking keeps no
+request, so a payment Swish takes for one Sofie cancelled while it was
+being paid (the request stays payable at Swish for its 3 minutes) only
+logs its callback as `swish.callback_unknown`, a warning; Sofie would see
+the money arrive without a booking, and pays it back by hand.
+`applyDecision` also refuses such a `PAID` itself
+(`swish.paid_after_cancel`, an error), should one reach it.
+
+**Environments.** Which Swish a deployment talks to is `SWISH_API_URL`
+([`client.ts`](src/swish/client.ts)):
+
+| Where           | `SWISH_API_URL`                                                      | Certificate                                                                                   | Payee                                                      |
+| --------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Local and tests | `fake` (set by [`localDevEnv.ts`](src/localDevEnv.ts))               | none: `createFakeSwishClient` answers, and reports every request `PAID` 3 s after it was sent | any saved number; the demo seller has the simulator's      |
+| Previews        | Swish's simulator (MSS), `https://mss.cpc.getswish.net/swish-cpcapi` | Swish's public test certificate and the simulator's root CA                                   | the simulator's test merchant, `1234679304`; no real money |
+| Production      | `https://cpc.getswish.net/swish-cpcapi`                              | Sofie's merchant certificate and Swish's production root CA                                   | Sofie's Swish Handel number, saved at `/admin`             |
+
+The env vars, declared in `convex/convex.config.ts` and checked by
+[`src/env.ts`](src/env.ts):
+
+- `SWISH_API_URL`: `fake`, or the API's URL.
+- `SWISH_CERT_PEM`: the merchant certificate (its chain).
+- `SWISH_KEY_PEM`: its private key, unencrypted.
+- `SWISH_SERVER_CA_PEM`: Swish's root CA (the simulator's and production's
+  differ).
+
+Each PEM variable is PEM text, or base64 of it for places that mangle
+multi-line values. Not a `.p12`: base64 of one is over Convex's 8 KB limit
+for a value. `fake` needs none of the three. On Vercel all four are
+required for Production and Preview ([Deploy](#deploy-vercel)), and
+`deploy:vercel` refuses, before pushing anything, a production pointed at
+anything but the real API (the simulator or `fake` would confirm bookings
+nobody paid for) and a preview pointed at the real API (test bookings would
+take real money): `SwishTargetError`
+([`target.ts`](src/swish/target.ts)).
+
+**Before production takes payments**, Sofie needs:
+
+1. A **Swish Handel** agreement through her bank, which gives her Swish
+   number (`123…`).
+2. A **certificate** for that number from Swish's certificate portal: make
+   a key and a signing request, download the certificate, and set the
+   certificate and its unencrypted key as PEM on the Vercel project for
+   Production (`SWISH_CERT_PEM`, `SWISH_KEY_PEM`, Sensitive).
+3. **Swish's production root CA** as `SWISH_SERVER_CA_PEM`, and
+   `SWISH_API_URL` set to the production API.
+4. Her Swish number saved at `/admin` (the settings' seller details). Until
+   it is, every booking is refused with `PAYMENT_NOT_SET_UP`, and `/admin`
+   asks for it.
+
 ## Receipts
 
-A paid booking gets a receipt from us, in an email of its own. There is no
-PDF and no receipt page: the email is the receipt, as HTML (one plain table,
-inline styles, dark on white, so it prints) and as plain text. It works for
-friskvårdsbidrag, and the email says so.
+A paid booking gets a receipt from us. There is no PDF and no receipt page:
+a booking paid with Swish carries it in its confirmation email, and a
+legacy invoiced booking marked paid by hand gets it in an email of its own.
+Either way it is HTML (one plain table, inline styles, dark on white, so it
+prints) and plain text. It works for friskvårdsbidrag, and the email says
+so. A booking without an email shows its receipt number on its own page,
+and gets the whole receipt with its confirmation once an email is given
+there.
 
 **What it says:** the receipt number, the receipt date, the seller (name,
 address, organisation number, "Godkänd för F-skatt"), the buyer's name, what
 was bought (course type and title, start date, weeks, the chosen days and
 times, the number of sessions; for a single class its date instead), the
 amount, the VAT in it (rate, VAT and the amount without it) or "Ingen moms
-debiteras", the payment date and method, and the booking reference.
+debiteras", the payment date and method, for Swish Swish's own reference
+("Swish-referens"), and the booking reference.
 
 **The number** is `SBS-<year>-<sequence>`, e.g. `SBS-2027-0001`: one series
 per year, counting up from 1 with no gaps, at least four digits. The year is
 `paidOn`'s. The `receiptCounters` table holds one row per year with the next
-sequence; `markPaid` reads and bumps it in the mutation that marks the
-booking paid, and Convex mutations are serializable transactions, so two
-receipts never share a number and a number is only taken by a booking that
-becomes paid. Numbers follow the order bookings are marked paid in, which
-need not be the order of their payment dates.
+sequence, read and bumped (`bookings.issueBookingReceipt`) in the mutation
+that marks the booking paid: `swish.applyDecision` when Swish reports it
+paid, or `bookings.markPaid` for a legacy invoiced booking. Convex
+mutations are serializable transactions, so two receipts never share a
+number and a number is only taken by a booking that becomes paid. Numbers
+follow the order bookings are marked paid in, which need not be the order
+of their payment dates.
 
 **The fixed copy.** The `paid` state's `receipt` (`StoredReceipt` in
 [`receipts.ts`](src/receipts.ts)) stores everything the
 receipt prints: number, `kind`, `issuedAt`, the seller as she was, the
-buyer's name, the payment (`method`, `paidOn`), the item (course kind and
-title in both languages, start date, weeks, sessions, sessions per week,
-session count), the amount, the VAT and the booking reference. The email is
-built from that copy, so editing the course or the seller details later
-never changes a receipt that was issued. Nothing edits it.
+buyer's name, the payment, the item (course kind and title in both
+languages, start date, weeks, sessions, sessions per week, session count),
+the amount, the VAT and the booking reference. The email is built from that
+copy, so editing the course or the seller details later never changes a
+receipt that was issued. Nothing edits it. The payment is one of:
+
+```ts
+// ReceiptPayment (src/receipts.ts)
+| { method: "swish"; paidOn: string; paymentReference: string } // Swish reported it paid: the day it says, in Stockholm, and Swish's reference
+| { method: "legacyManual"; paidOn: string; via: "bankgiro" | "swish" | "other" } // an admin marked an invoiced booking paid; every receipt from before Swish payments
+```
 
 **VAT** is included in the price: `amount × rate / (100 + rate)`, rounded to
 the öre (93,40 kr of 1 650 kr at 6 %). Whether any is charged is the seller's
@@ -1661,10 +1981,11 @@ sale).
 
 ### Seller details
 
-Who sells, as every receipt prints it. They live in the one row of the
-`settings` table, not in this public repo: a sole trader's organisation
-number is her personnummer. **Sofie must save them at `/admin` before the
-first booking can be marked paid** (`SELLER_MISSING` until then).
+Who sells, as every receipt prints it, and the Swish number participants
+pay. They live in the one row of the `settings` table, not in this public
+repo: a sole trader's organisation number is her personnummer. **Sofie must
+save them, with her Swish number, at `/admin` before anyone can book**
+(`PAYMENT_NOT_SET_UP` until then; `SELLER_MISSING` for `markPaid`).
 
 ```ts
 // src/seller.ts
@@ -1674,35 +1995,39 @@ type Seller = {
   addressLines: Array<string>; // one to four lines: street, then postcode and town
   approvedForFSkatt: boolean; // false leaves the "Godkänd för F-skatt" line out
   vat: { registered: false } | { registered: true; ratePercent: number }; // e.g. 6
-  // Where participants pay and how soon (src/payment.ts); never on a receipt.
+  // Where participants pay (src/payment.ts); never on a receipt.
   payment: {
-    bankgiro: string | null; // "NNN-NNNN" / "NNNN-NNNN", check digit checked; "" or null = none
-    swish: string | null; // a Swish number "123 456 78 90" or a Swedish mobile "070-123 45 67"; "" or null = none
-    termsDays: number; // whole days from the day of booking, 1–60; 10 by default
+    swishNumber: string; // her Swish Handel number, "123 456 78 90"; spaces, dashes and brackets ignored
   };
 };
 ```
 
-The payment details are stored beside the seller in the `settings` row
-(`settings.payment`); a row saved before they existed reads as no
-bankgiro, no Swish and 10 days.
+The Swish number is stored beside the seller in the `settings` row
+(`settings.payment`) as `{ kind: "swish", swishNumber }`, ten digits
+(`1234567890`): the payee alias every payment request goes to, read when a
+booking is made or paid again, and kept in its state. A row saved before
+Swish payments holds `{ kind: "legacyInvoice", bankgiro, swish, termsDays }`,
+the bankgiro, Swish number and days to pay Sofie invoiced with, kept as it
+was and read by nothing; no booking can be made until she saves a Swish
+number, which replaces it.
 
 - `settings.getSeller({})` → `{ seller: Seller | null } | null`: `{ seller:
   null }` until they are saved, and `null` for anyone who isn't an admin.
+  The Swish number comes back formatted (`123 456 78 90`), or `""` for a
+  `legacyInvoice` row, to be entered.
 - `settings.saveSeller({ seller: Seller })` → `null`, replacing what was
-  there; receipts already issued keep theirs. Throws `Not authenticated` /
-  `Not authorized` for anyone else, and a `ConvexError` `{ code:
+  there; receipts already issued keep theirs, and a booking already paying
+  keeps the number it was made with. Throws `Not authenticated` / `Not
+  authorized` for anyone else, and a `ConvexError` `{ code:
   "SELLER_REJECTED", problems }` (`SellerRejection`) with every reason:
 
-| `SellerProblem`               | When                                                                 |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `NAME_MISSING`                | Name empty or over 100 characters                                    |
-| `ADDRESS_MISSING`             | No address line, more than four, or one over 100 characters          |
-| `ORGANISATION_NUMBER_INVALID` | Not 10 (or 12) digits with the right check digit                     |
-| `VAT_RATE_INVALID`            | Registered for VAT with a rate that isn't above 0 and below 100      |
-| `BANKGIRO_INVALID`            | Not `NNN-NNNN` / `NNNN-NNNN` (dash optional), or a wrong check digit |
-| `SWISH_INVALID`               | Neither a Swish number (`123` + 7 digits) nor a Swedish mobile       |
-| `PAYMENT_TERMS_INVALID`       | Not a whole number of days from 1 to 60                              |
+| `SellerProblem`               | When                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `NAME_MISSING`                | Name empty or over 100 characters                                                           |
+| `ADDRESS_MISSING`             | No address line, more than four, or one over 100 characters                                 |
+| `ORGANISATION_NUMBER_INVALID` | Not 10 (or 12) digits with the right check digit                                            |
+| `VAT_RATE_INVALID`            | Registered for VAT with a rate that isn't above 0 and below 100                             |
+| `SWISH_INVALID`               | Not a Swish Handel number (`123` and seven more digits); required, as every booking pays it |
 
 ## Admin calendar
 
@@ -1743,7 +2068,7 @@ made an admin again.
   the feed's six months back (`calendarFeedEarliestDate` in
   [`src/calendarFeed.ts`](src/calendarFeed.ts); older courses' bookings
   aren't read), earliest start first, each session day with how many
-  bookings hold a place on it (`reserved` or `paid`,
+  bookings hold a place on it (paying, `paid` or legacy `reserved`,
   [The booking's machines](#the-bookings-machines)), counted as the places
   left are (`spotHoldingBookings`). **Counts only**: nothing about who.
   `null` for any other token, or one whose admin is an admin no longer;
@@ -1778,6 +2103,14 @@ and the key, so a later key or scheme can be added as `v2` while `v1` values
 still open. The same personnummer sealed twice gives different text, so two
 bookings by one person can't be matched in the dashboard either (and
 nothing looks a booking up by personnummer).
+
+**The per-person rate limit** (`bookingsPerPerson`, [Rate limits](#rate-limits))
+needs a key that is the same for one person every time, so it can't be the
+sealed text. It is never the personnummer either: `personPseudonym`
+([`personalData.ts`](convex/personalData.ts)) answers an HMAC-SHA-256 of it
+under the deployment's `PERSONAL_DATA_KEY`, base64url, which is all the rate
+limiter's own table holds. A plain hash wouldn't do: there are few enough
+personnummer to try them all.
 
 Resend's webhook bodies are read for the email's id, the event, its time
 and Resend's bounce or failure text, and nothing else is kept (not the
@@ -1826,24 +2159,28 @@ show; production never is, and each seed refuses to run there. All of it is
 made up ([`demoData.ts`](src/demoData.ts)): the personnummer are from
 Skatteverket's published test numbers, the emails at example.com.
 
-| Function                      | What it does                                                                                                                                                                                                                                                                                                                           | Safe to run again because                                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                      | It does nothing once any course exists, deleted ones included                                         |
-| `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                        | It keeps an existing account                                                                          |
+| Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Safe to run again because                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | It does nothing once any course exists, deleted ones included                                         |
+| `seed:seedDemoBookings`       | Saves the demo seller details, with the Swish number of Swish's simulator's test merchant (`123 467 93 04`, `SWISH_SIMULATOR_PAYEE`), so a booking can be paid at once, and inserts 21 bookings, a booking in every state: 16 paid with receipts `SBS-2026-0001`–`0016` (9 from before Swish payments, marked paid by hand, and 7 paid with Swish), 1 awaiting payment (its request made up, running out 4 minutes after the seed), 1 declined, 1 expired, 1 legacy invoiced and 1 cancelled; 3 without an email. The autumn mammaträning is full on both days; the spring one has 2 places left on Tuesdays (3 once the paying one runs out) and 5 on Thursdays; the women's course 12 | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | It keeps an existing account                                                                          |
 
-Seeded bookings send no email, but each has its emails recorded as
-delivered (a paid one's receipt too), except Petra's confirmation, which
-bounced, Vera's, which is delayed, and Saga's, which Resend is still
-being asked to take ("försöker igen (3/12)"; its `RETRY_DUE` timer is set at
-the end of time, so it is never actually tried again; her booking's page
-shows the progress and "Din plats är reserverad"). The seed writes each state straight
-into its row, round the machine (nothing was sent), and the history those
-steps would have left ([Activity](#activity)), so the admin has a bounce, a
-delay and a retry to show (`DEMO_CONFIRMATION_TROUBLE`). **On previews** `configure:vercel`
+Seeded bookings send no email and ask Swish nothing. Each confirmed one
+with an email has its confirmation recorded as delivered (a legacy one
+marked paid its receipt too); the unpaid ones and those without an email
+(Karin, Olivia, Ulla) have none. Three confirmations of bookings paid with
+Swish had trouble: Petra's bounced, Saga's is still being retried
+("försöker igen (3/12)"; its `RETRY_DUE` timer is set at the end of time, so
+it is never actually tried again) and Vera's is delayed. The seed writes
+each state straight into its row, round the machine (nothing was sent),
+and the history those steps would have left ([Activity](#activity)), so the
+admin has a bounce, a delay and a retry to show
+(`DEMO_CONFIRMATION_TROUBLE`). The booking still paying holds its places
+until its `PAYMENT_WINDOW_PASSED` timer runs out, as a live request would;
+its Swish token is made up, so the app can't open it. **On previews** `configure:vercel`
 ([`configureVercel.ts`](scripts/configureVercel.ts)) runs all three, in that
-order, on every deploy, right after it has set the env (the bookings seed
-needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and
+order, on every deploy, right after it has set the env and run the
+migrations (the bookings seed needs `PERSONAL_DATA_KEY`). **Locally** `pnpm setup-dev` runs them, and
 `pnpm seed` runs them again (`pnpm seed:courses`, `pnpm seed:bookings`,
 `pnpm seed:demo-admin` one at a time).
 
@@ -1901,6 +2238,10 @@ app) runs an anonymous local Convex backend on ports **3230** (API) and
   goes through the [fake sender](#the-fake-sender), logged in the `pnpm
   dev` output (`email.fake_delivery`), with links on their own lines, and
   its delivery played out by the recipient's address.
+- Local backends never talk to Swish and need no certificate
+  (`SWISH_API_URL=fake`, set by [`localDevEnv.ts`](src/localDevEnv.ts)):
+  every payment request is taken with a made-up token and reported paid
+  three seconds after it was sent ([Swish](#swish)).
 - `pnpm reset-dev` deletes the local backend's data.
 
 ## Deploy (Vercel)
@@ -1916,10 +2257,15 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   production and in the merge queue).
 - [`configureVercel.ts`](scripts/configureVercel.ts) sets the deployment's env
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
-  `PERSONAL_DATA_KEY` and, on production only, `RESEND_API_KEY` and (when
+  `PERSONAL_DATA_KEY`, `SWISH_API_URL`, `SWISH_CERT_PEM`, `SWISH_KEY_PEM`,
+  `SWISH_SERVER_CA_PEM` and, on production only, `RESEND_API_KEY` and (when
   the Vercel project has it) `RESEND_WEBHOOK_SECRET` from the Vercel
-  project, plus `SITE_URL` and `VERCEL_ENV` from the deployment. On
-  previews it then removes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`
+  project, plus `SITE_URL` and `VERCEL_ENV` from the deployment. Then, on
+  production and previews alike, it starts the data migrations
+  (`migrations:runAll`) and waits up to five minutes for
+  `migrations:deploymentStatus` to say they are done, failing the build
+  when one fails or they don't finish ([Schema changes](#schema-changes));
+  each is quick once it has run. On previews it then removes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`
   from the deployment (`convex env remove`, a no-op when absent), for a
   preview deployed before the fake sender, and empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
@@ -1936,6 +2282,12 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   neither. And `RESEND_WEBHOOK_SECRET` is optional: without it
   production's webhook endpoint answers `503` and statuses stay
   `accepted`.
+- **Swish:** `SWISH_API_URL`, `SWISH_CERT_PEM`, `SWISH_KEY_PEM` and
+  `SWISH_SERVER_CA_PEM` are required for Production and Preview: the real
+  API and Sofie's certificate on production, the simulator and Swish's
+  public test certificate on previews ([Swish](#swish)). A production
+  pointed at anything but the real API, or a preview pointed at it, fails
+  `deploy:vercel` before anything is pushed (`SwishTargetError`).
 - **Where the Resend key lives:** only in the Vercel project's Production
   variables, and from there on the production Convex deployment. Code
   can't reach two places that may still hold it for previews: a
@@ -2028,56 +2380,72 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Four transients exist.
+**Swish payments finished the transients that were here.** Bookings and
+settings from before had optional fields: a participant with only the full
+name (no `firstName` / `lastName`), the old form's questions (`phone`,
+`experience`, `joinGroupChat`, `note`, and no `health`), `bookings.emails`
+(when the confirmation and the receipt went), and `settings.payment`
+missing on a row saved before payment details existed. Today's
+[`schema.ts`](convex/schema.ts) is narrow: the participant has `contact`
+and `nameParts` (`fullOnly` for a booking made when the form asked for one
+"För- och efternamn": the full name is never split by guessing, and the
+admin API answers `null` for its parts), the details have `health`, the
+`emails` field is gone (each email's own row says when it went), a receipt's
+payment is `swish` or `legacyManual`, and `settings.payment` is required
+(`swish` or `legacyInvoice`). The `by_participant_email_and_createdAt`
+index is gone with the email it was on.
 
-**First and last name.** Until the booking form asked for "Förnamn" and
-"Efternamn" apart, bookings stored only the full `participant.name` ("För-
-och efternamn"). Every booking still stores the full name ("First Last"),
-which everything that shows a name reads, and now `firstName` and
-`lastName` too. Production may hold rows with only `name`, so in the table
-(`storedParticipantValidator` in
-[`bookingValidators.ts`](convex/bookingValidators.ts)) the two are
-optional. Every read goes through `participantNamePartsFromStored`
-([`src/bookings.ts`](src/bookings.ts)), which answers `null` for a part an
-old row lacks: the admin API says so, and the CSV leaves its "Förnamn" and
-"Efternamn" cells empty (the full name is never split by guessing).
-`bookings.start` takes and stores only the new shape. **Make them
-required once every row has them**: production's old rows need their
-parts typed in by hand or backfilled by a migration (see
-[`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)),
-shipped on its own, then a PR that tightens the schema.
+[`convex/migrations.ts`](convex/migrations.ts)
+([`@convex-dev/migrations`](https://www.convex.dev/components/migrations))
+rewrites older rows into today's shapes:
 
-**The booking form's old questions.** Until the booking form asked exactly
-what Sofie's own form asks, bookings stored `participant.phone`,
-`details.experience`, `details.joinGroupChat` and `details.note`, and no
-`details.health`. Preview backends are emptied on every deploy, but
-production may hold rows of that shape, and Convex refuses a deploy whose
-schema stored rows don't fit. So in the table (`storedParticipantValidator`
-and `storedBookingDetailsValidator` in
-[`bookingValidators.ts`](convex/bookingValidators.ts)) the four old fields
-are optional and `health` is optional too. Nothing writes or reads the old
-ones: every read goes through `bookingDetailsFromStored`
-([`src/bookings.ts`](src/bookings.ts)), which answers `health`, or an old
-row's `note` as its health, or `""`, so admin shows what such a booking
-wrote. The API (`bookings.start`, `listForCourse`, the emails) has only the
-new shape. **Remove the four old fields after production has no rows with
-them**, and require `health` then: a migration that moves `note` into
-`health` and drops the rest (see
-[`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)),
-shipped on its own, then a PR that tightens the schema.
+- `upgradeBookings`: the email becomes `contact: { kind: "email" }`, the
+  name parts `nameParts`, an old row's `note` its `health` (the other old
+  questions dropped), `emails` dropped, and a receipt marked paid by hand
+  `{ method: "legacyManual", via }`. Round the booking machines on purpose:
+  no state changes kind, so there are no steps to record and no timers to
+  wake. `reserved` bookings stay `reserved`.
+- `upgradeSettingsRow`: payment details from before Swish payments, or
+  none, become `legacyInvoice` (no bankgiro, no Swish and 10 days for a
+  row without any).
+- `runAll` starts every one not yet finished, in order, and
+  `deploymentStatus` answers whether all are done and which failed.
+  `configure:vercel` runs `runAll` on every deploy and waits for
+  `deploymentStatus` ([Deploy](#deploy-vercel)). Each leaves a row already
+  in today's shape alone, so a later run is a no-op. One can also be run
+  by hand: `convex run migrations:run '{"fn": "migrations:upgradeBookings"}'`.
 
-`settings.payment` is optional because the seller
-row saved before payment details existed lacks it; every read treats a
-missing value as no bankgiro, no Swish and 10 days (`NO_PAYMENT_DETAILS`).
-Finish it like the next one: backfill, ship, make it required.
+The `widened*` validators in `migrations.ts` (`widenedBookingFieldsValidator`,
+`widenedSettingsFieldsValidator`) take both shapes: they are what the
+tables' schema is in the first of the deploys below, and the only place the
+old optional fields are still written down.
 
 `courses.spotsPerSession` is optional in the table
 (`storedCourseFieldsValidator`), because course rows saved before courses
 had a limit lack it and Convex refuses a deploy whose schema stored rows
 don't fit. Every read treats a missing value as `null` (no limit), and the
 API never shows the difference. To finish it: backfill `null` into rows
-without the field (a migration step in `configureVercel.ts`, as its header
-says), ship that, then make the field required in a later PR.
+without the field (a migration in `migrations.ts`), ship that, then make
+the field required in a later PR.
+
+### Deploy order
+
+Convex checks every stored row against the schema before any function of
+the new deploy runs, so a migration can't fix a row the new schema refuses.
+On a backend with rows from before (production), this change must ship as
+**three deploys**, even though this PR holds all of it:
+
+1. **Widen:** the tables take both shapes (`widenedBookingFieldsValidator`
+   and `widenedSettingsFieldsValidator` as the `bookings` and `settings`
+   tables' fields), the code reads both, and the migrations ship with it;
+   `configure:vercel` runs them.
+2. **Wait** until `migrations:deploymentStatus` says `isDone` on
+   production.
+3. **Narrow:** today's `schema.ts`.
+
+Previews are emptied and reseeded on every deploy, and a preview whose
+stored rows don't fit the new schema is recreated by `deploy:vercel`, so
+previews take this PR in one go.
 
 Once production has data, read
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)

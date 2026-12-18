@@ -4,18 +4,20 @@ Sofie's muay thai-based mammaträning and tjejträning in Malmö. The home page
 presents her training and, once she has opened a course for booking, lists
 the courses with the places left; each course is booked through a form at
 `/book/<slug>` (the slug follows the course's title and year; old ones
-and the course's id redirect to it). Nothing is paid online: she invoices by hand and marks
-bookings paid at `/admin`, which sends the receipt. Live at
+and the course's id redirect to it). A booking is paid with Swish to be
+confirmed: the form goes straight on to Swish, and the place is the
+participant's once Swish says it is paid; the confirmation, with the
+receipt, goes to their email if they gave one. Live at
 [strongbysofie.se](https://strongbysofie.se)
 ([`backend/src/site.ts`](backend/src/site.ts) names that address; the old
 `strongbysofie.katt.dev` redirects to it). A light, single-coach cousin of
 [Marvetta](../marvetta/README.md).
 
-| Path | Package | Role |
-| --- | --- | --- |
-| [`web/`](web/README.md) | `@strongbysofie/web` | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy |
-| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses, bookings without online payment, receipts; deploy scripts |
-| [`email/`](email/README.md) | `@strongbysofie/email` | The emails in the site's Noir look (React Email): booking confirmation, admin notification, receipt, password reset |
+| Path                            | Package                  | Role                                                                                                                |
+| ------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| [`web/`](web/README.md)         | `@strongbysofie/web`     | TanStack Start app: the page, i18n (`sv` base, `en`), Vercel deploy                                                 |
+| [`backend/`](backend/README.md) | `@strongbysofie/backend` | Convex: auth, admins, courses, bookings paid with Swish, receipts; deploy scripts                                   |
+| [`email/`](email/README.md)     | `@strongbysofie/email`   | The emails in the site's Noir look (React Email): booking confirmation, admin notification, receipt, password reset |
 
 From the repo root, `pnpm dev-sofie` runs both: the site on
 [localhost:3004](http://localhost:3004) and an anonymous local Convex backend
@@ -53,7 +55,8 @@ sending anything.
 
 The same backends get [demo data](backend/README.md#demo-data): courses with
 a limited number of spots, made-up bookings in every state and seller
-details, so receipts can be issued straight away.
+details with the Swish simulator's number, so a booking can be paid
+straight away (locally a fake Swish pays it after three seconds).
 
 ## Domain language
 
@@ -69,39 +72,51 @@ details, so receipts can be issued straight away.
 - **Spots:** how many participants each session day of a course takes
   (`spotsPerSession`), counted per day: "8 on Tuesdays, 8 on Thursdays". A
   course without the number has no limit. **Spots left** on a day is that
-  minus its booked and paid bookings.
+  minus the bookings holding a place on it: being paid, paid, or legacy
+  invoiced.
 - **Booking:** one participant's place on a course, on the session days
-  they chose. Nothing is paid online. It is **booked** (the place is held;
-  Sofie invoices the participant herself), then **paid** (she marked it so
-  at `/admin` when the money arrived) or **cancelled** (she cancelled it,
-  which frees its spots). The person who booked has no account: the booking has its
-  own page, `/booking/<token>`, which the confirmation and receipt emails
-  link to and which shows where it stands. _Avoid:_
-  order, registration.
-- **Receipt:** what a booking gets when it is marked paid: a number in the
-  year's series (`SBS-2027-0001`) and a fixed copy of who sold what to whom,
-  emailed to the participant, also for friskvårdsbidrag. Not the invoice,
-  which Sofie sends from Fortnox.
+  they chose, **paid with Swish to be confirmed**. It is **paying** while
+  its Swish payment request is live (the place is held, for 4 minutes at
+  most), then **paid** (Swish said so: the booking is confirmed, with a
+  receipt) or **unpaid** (declined, ended by Swish, or not paid in time:
+  the place is free again, and the participant can try again from the
+  booking's page). Sofie may **cancel** one that isn't paid, which frees
+  its spots. Nothing is confirmed, and nothing is emailed, before it is
+  paid. **Invoiced** bookings are legacy: made before Swish payments, Sofie
+  invoices them by hand and marks them paid at `/admin`. The person who
+  booked has no account, and the email is optional: the booking has its
+  own page, `/booking/<token>`, which shows where it stands (the payment,
+  then the confirmation), where an email can be given later, and which
+  the confirmation links to. _Avoid:_ order, registration.
+- **Swish payment:** a payment request through Swish Handel's Commerce API
+  for the booking's amount, to Sofie's Swish number, marked with the
+  booking reference. The booking's page opens it in the Swish app (a link
+  on a phone, a QR code elsewhere). Swish's callback is only a hint: the
+  backend reads the request back from Swish itself before it believes it
+  paid. See [backend: Swish](backend/README.md#swish).
+- **Receipt:** what a booking gets when it is paid: a number in the year's
+  series (`SBS-2027-0001`) and a fixed copy of who sold what to whom, also
+  for friskvårdsbidrag. A booking paid with Swish carries it in its
+  confirmation email (or, without an email, shows its number on its page);
+  a legacy invoiced booking marked paid gets it in an email of its own.
 - **Seller details:** Sofie's business as receipts print it (name,
-  organisation number, address, F-skatt, VAT), and the **payment details**
-  saved with them: her bankgiro and Swish numbers and how many days a
-  booking has to pay in. She saves them at `/admin`; they are not in this
-  repo. With a bankgiro or Swish number saved, the confirmation email and
-  the booking's page say what to pay, where, marked with the booking
-  reference, by when; without, they say the invoice comes by email. Her
-  VAT setting also puts a line under the prices on each course's booking
-  page and under its total: "Inkl. 6 % moms" (her rate) when registered,
-  "Ingen moms tillkommer" when not, nothing until the details are saved.
-  The home page's cards leave it out.
-- **Personnummer:** collected at booking for the invoice. Stored encrypted
+  organisation number, address, F-skatt, VAT), and the Swish number
+  participants pay, her Swish Handel number (`123…`). She saves them at
+  `/admin`; they are not in this repo. Until the Swish number is saved,
+  nobody can book. Her VAT setting also puts a line under the prices on
+  each course's booking page and under its total: "Inkl. 6 % moms" (her
+  rate) when registered, "Ingen moms tillkommer" when not, nothing until
+  the details are saved. The home page's cards leave it out.
+- **Personnummer:** collected at booking, for Sofie's bookkeeping. Stored encrypted
   and shown only to admins; never in an email. See
   [Personal data](backend/README.md#personal-data).
 - **Admin:** an account whose `userProfiles.isAdmin` is set by hand (see
   [the backend README](backend/README.md#admins)). Admins sign in at
   `/auth/login` and run everything at `/admin`: courses, bookings, customers
   and the seller details.
-- **Customer:** everyone who booked with one email address. Not stored:
-  the admin reads customers off the bookings.
+- **Customer:** everyone who booked with one email address, or a booking
+  made without one on its own. Not stored: the admin reads customers off
+  the bookings.
 
 ## Connect an AI agent
 
@@ -140,10 +155,10 @@ exact numbers are in admin. Details:
 Sofie's own photos and clips, from her classes at Malmö Muay Thai. Both
 folders are in Git LFS.
 
-| Path | What |
-| --- | --- |
-| [`photos/originals/`](photos/originals/) | The files as Sofie sent them (HEIC, PNG, MOV), untouched. Not fetched by default: [`.lfsconfig`](../../.lfsconfig) excludes the folder so deploys and fresh clones skip its 80 MB. Get them with `git -c lfs.fetchexclude=none lfs pull --include="projects/strongbysofie/photos/originals"`. |
-| [`web/public/photos/`](web/public/photos/) | What the site serves: WebP at most 1400 px wide (quality 78), and the two clips as silent 540×960 H.264. |
+| Path                                       | What                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`photos/originals/`](photos/originals/)   | The files as Sofie sent them (HEIC, PNG, MOV), untouched. Not fetched by default: [`.lfsconfig`](../../.lfsconfig) excludes the folder so deploys and fresh clones skip its 80 MB. Get them with `git -c lfs.fetchexclude=none lfs pull --include="projects/strongbysofie/photos/originals"`. |
+| [`web/public/photos/`](web/public/photos/) | What the site serves: WebP at most 1400 px wide (quality 78), and the two clips as silent 540×960 H.264.                                                                                                                                                                                      |
 
 [`web/src/lib/photos.ts`](web/src/lib/photos.ts) is the catalogue: one entry
 per photo with its size, alt text in both languages, and a note on where in
@@ -176,13 +191,13 @@ production in `eu-west-1`. Sentry project
 ([Logs](https://trpclabs.sentry.io/explore/logs/?project=4512602046464000),
 [Issues](https://trpclabs.sentry.io/issues/?project=4512602046464000)):
 
-| From | What | How |
-| --- | --- | --- |
-| The browser | Errors, the router's caught errors, traces. Not its `console`: nothing there is worth shipping from every visitor | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`) |
-| The Vercel functions (pages, server functions, `/api/mcp`) | Errors, traces, and every `console` line as Sentry Logs | `web/src/instrument.server.ts`, `wrapFetchWithSentry` in `web/src/server.ts`, the global middleware in `web/src/start.ts` |
-| Convex: failures | Every function that fails. Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing. A booking email that failed for a reason of ours is an error-level log line (next row), which a Sentry Logs alert watches ([backend Alerts](backend/README.md#alerts)) | Convex's Sentry exception integration, per deployment ([backend Deploy](backend/README.md#deploy-vercel)) |
-| Convex: log lines (production) | Every `console` line (`booking.confirmation_undeliverable`, `email.webhook_event`, …) as Sentry Logs, with `runtime: convex`, `convex.function`, `convex.request_id`, `convex.event` and the deployment as attributes | Convex's webhook log stream → `/api/logs/convex` on the site ([web](web/README.md#convex-logs)), set up by `pnpm setup:log-stream` ([backend Deploy](backend/README.md#deploy-vercel)) |
-| The build | Source maps for each release | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md)) |
+| From                                                       | What                                                                                                                                                                                                                                                                                                                                           | How                                                                                                                                                                                    |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser                                                | Errors, the router's caught errors, traces. Not its `console`: nothing there is worth shipping from every visitor                                                                                                                                                                                                                              | `web/src/instrument.client.ts` (`VITE_SENTRY_DSN`)                                                                                                                                     |
+| The Vercel functions (pages, server functions, `/api/mcp`) | Errors, traces, and every `console` line as Sentry Logs                                                                                                                                                                                                                                                                                        | `web/src/instrument.server.ts`, `wrapFetchWithSentry` in `web/src/server.ts`, the global middleware in `web/src/start.ts`                                                              |
+| Convex: failures                                           | Every function that fails. Not a booking refused for something the person can fix (a full day, a mistyped address): `bookings.start` answers those instead of throwing. A booking email that failed for a reason of ours is an error-level log line (next row), which a Sentry Logs alert watches ([backend Alerts](backend/README.md#alerts)) | Convex's Sentry exception integration, per deployment ([backend Deploy](backend/README.md#deploy-vercel))                                                                              |
+| Convex: log lines (production)                             | Every `console` line (`booking.confirmation_undeliverable`, `email.webhook_event`, …) as Sentry Logs, with `runtime: convex`, `convex.function`, `convex.request_id`, `convex.event` and the deployment as attributes                                                                                                                          | Convex's webhook log stream → `/api/logs/convex` on the site ([web](web/README.md#convex-logs)), set up by `pnpm setup:log-stream` ([backend Deploy](backend/README.md#deploy-vercel)) |
+| The build                                                  | Source maps for each release                                                                                                                                                                                                                                                                                                                   | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md))                                                                                                             |
 
 Booking tokens, API keys, email addresses, personnummer and password-reset
 links are cut out of all of it (`redactSecrets` in
@@ -198,20 +213,27 @@ Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then
 preview deployment per branch.
 
 **Every variable is required** (except `PERSONAL_DATA_KEY` and
-`RESEND_API_KEY` on previews, and `RESEND_WEBHOOK_SECRET` anywhere). **Only production talks to Resend:** previews and
+`RESEND_API_KEY` on previews, and `RESEND_WEBHOOK_SECRET` anywhere); the
+four Swish variables are required for Production and Preview alike.
+**Only production talks to Resend:** previews and
 local dev send through a fake sender that plays out each email's delivery
 by its address ([backend](backend/README.md#the-fake-sender)), and their
-booking forms offer test addresses for it. A
+booking forms offer test addresses for it. **Only production takes real
+payments:** previews pay to Swish's simulator, and a build whose
+`SWISH_API_URL` would take or fake payments where it must not fails
+([backend: Swish](backend/README.md#swish)). A
 build with one missing fails before it pushes or bundles anything, and names
 it:
 
-| Variable | Set on | Checked by |
-| --- | --- | --- |
-| `CONVEX_DEPLOY_KEY` (prod key / preview key) | Vercel, Production / Preview | `backend/scripts/vercelEnv.ts` |
-| `BETTER_AUTH_SECRET`, `EMAIL_FROM` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
-| `RESEND_API_KEY` | Vercel, **Production only** (copied to Convex by `configure:vercel`; a preview build never reads it and removes it from its Convex deployment) | `backend/scripts/vercelEnv.ts` |
-| `PERSONAL_DATA_KEY` (`openssl rand -base64 32`; [never change it](backend/README.md#personal-data) once bookings exist) | Vercel, Production. Optional for Preview, which otherwise uses a public development key (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
-| `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at production's backend; optional, without it delivery statuses stay "sent") | Vercel, Production only, written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
-| `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
-| `CONVEX_LOG_STREAM_SECRET` (the Convex log stream's signing secret; optional: without it `/api/logs/convex` answers `503`) | Vercel, Production, written by `pnpm setup:log-stream` (Preview has a test value, to try the endpoint) | read at request time by `web/src/routes/api/logs/convex.ts` |
-| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |
+| Variable                                                                                                                                                                                                           | Set on                                                                                                                                                         | Checked by                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `CONVEX_DEPLOY_KEY` (prod key / preview key)                                                                                                                                                                       | Vercel, Production / Preview                                                                                                                                   | `backend/scripts/vercelEnv.ts`                                                                            |
+| `BETTER_AUTH_SECRET`, `EMAIL_FROM`                                                                                                                                                                                 | Vercel, Production + Preview (copied to Convex by `configure:vercel`)                                                                                          | `backend/scripts/vercelEnv.ts`                                                                            |
+| `RESEND_API_KEY`                                                                                                                                                                                                   | Vercel, **Production only** (copied to Convex by `configure:vercel`; a preview build never reads it and removes it from its Convex deployment)                 | `backend/scripts/vercelEnv.ts`                                                                            |
+| `PERSONAL_DATA_KEY` (`openssl rand -base64 32`; [never change it](backend/README.md#personal-data) once bookings exist)                                                                                            | Vercel, Production. Optional for Preview, which otherwise uses a public development key (copied to Convex by `configure:vercel`)                               | `backend/scripts/vercelEnv.ts`                                                                            |
+| `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at production's backend; optional, without it delivery statuses stay "sent")                                                         | Vercel, Production only, written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts`                                                                            |
+| `SWISH_API_URL` (production: `https://cpc.getswish.net/swish-cpcapi`; previews: the simulator, `https://mss.cpc.getswish.net/swish-cpcapi`)                                                                        | Vercel, Production + Preview (copied to Convex by `configure:vercel`)                                                                                          | `backend/scripts/vercelEnv.ts`, which refuses production on anything but the real API and a preview on it |
+| `SWISH_CERT_PEM`, `SWISH_KEY_PEM`, `SWISH_SERVER_CA_PEM` (the merchant certificate, its unencrypted key and Swish's root CA, as PEM or base64 of it: Sofie's for Production, Swish's public test ones for Preview) | Vercel, Production + Preview, the certificate and key Sensitive (copied to Convex by `configure:vercel`)                                                       | `backend/scripts/vercelEnv.ts`                                                                            |
+| `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`                                                                                                                                                                             | Vercel, Production + Preview                                                                                                                                   | `web/src/lib/build-env.ts`                                                                                |
+| `CONVEX_LOG_STREAM_SECRET` (the Convex log stream's signing secret; optional: without it `/api/logs/convex` answers `503`)                                                                                         | Vercel, Production, written by `pnpm setup:log-stream` (Preview has a test value, to try the endpoint)                                                         | read at request time by `web/src/routes/api/logs/convex.ts`                                               |
+| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production)                                                                                      | written by `deploy:vercel`                                                                                                                                     | `web/src/lib/build-env.ts`                                                                                |
