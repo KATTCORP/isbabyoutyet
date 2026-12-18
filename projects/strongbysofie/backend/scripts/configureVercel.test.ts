@@ -26,7 +26,10 @@ const sharedEnv = {
 
 const productionEnv = { ...sharedEnv, ...SECRETS } satisfies Record<string, string>;
 
-/** No `PERSONAL_DATA_KEY`: a preview falls back to the development key. */
+/**
+ * No `PERSONAL_DATA_KEY`: a preview falls back to the development key. It
+ * has the Resend key, as a Vercel project with it for Preview would give it.
+ */
 const previewEnv = {
   ...sharedEnv,
   VERCEL_BRANCH_URL: "strongbysofie-git-feat-demo.vercel.app",
@@ -50,7 +53,7 @@ function fakeConvex(
 ) {
   return fakeConvexCli((call) => {
     const command = call.args.slice(0, 2).join(" ");
-    if (command === "env set") {
+    if (command === "env set" || command === "env remove") {
       return Effect.succeed("");
     }
     if (command === "run demoReset:resetDemoData") {
@@ -116,6 +119,8 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["env", "remove", "RESEND_API_KEY", "--preview-name", "feat/demo"],
+          ["env", "remove", "RESEND_WEBHOOK_SECRET", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],
@@ -159,7 +164,7 @@ describe("configureVercel", () => {
         convex: withSecret,
         env: { ...productionEnv, RESEND_WEBHOOK_SECRET: webhookSecret },
       });
-      yield* configureWith({ convex: without, env: previewEnv });
+      yield* configureWith({ convex: without, env: productionEnv });
 
       expect(dotenv.parse(withSecret.calls[0]?.stdin ?? "")).toMatchObject({
         RESEND_WEBHOOK_SECRET: webhookSecret,
@@ -168,6 +173,38 @@ describe("configureVercel", () => {
       expect(dotenv.parse(without.calls[0]?.stdin ?? "")).not.toHaveProperty(
         "RESEND_WEBHOOK_SECRET",
       );
+    }),
+  );
+
+  it.effect(
+    "preview: never gets the Resend key or webhook secret, even when Vercel has them for Preview",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex();
+        const webhookSecret = "whsec_dGVzdA==";
+
+        yield* configureWith({
+          convex,
+          env: { ...previewEnv, RESEND_WEBHOOK_SECRET: webhookSecret },
+        });
+
+        const set = dotenv.parse(convex.calls[0]?.stdin ?? "");
+        expect(set).not.toHaveProperty("RESEND_API_KEY");
+        expect(set).not.toHaveProperty("RESEND_WEBHOOK_SECRET");
+        const everything = JSON.stringify(convex.calls);
+        expect(everything).not.toContain(SECRETS.RESEND_API_KEY);
+        expect(everything).not.toContain(webhookSecret);
+      }),
+  );
+
+  it.effect("preview: builds without a Resend key in the Vercel project", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+      const { RESEND_API_KEY: _key, ...withoutKey } = previewEnv;
+
+      const result = yield* Effect.result(configureWith({ convex, env: withoutKey }));
+
+      expect(Result.isSuccess(result)).toBe(true);
     }),
   );
 

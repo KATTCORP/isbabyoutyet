@@ -76,7 +76,7 @@ function fakeApis(
 }
 
 function run(opts: { apis: FakeApis; env?: Record<string, string> }) {
-  return setupResendWebhook({ siteUrl: SITE_URL, target: "preview" }).pipe(
+  return setupResendWebhook({ siteUrl: SITE_URL }).pipe(
     Effect.provide(
       Layer.mergeAll(
         opts.apis.layer,
@@ -86,26 +86,24 @@ function run(opts: { apis: FakeApis; env?: Record<string, string> }) {
   );
 }
 
-const PREVIEW_ENDPOINT = `${SITE_URL}/resend/webhook?target=preview`;
+const ENDPOINT = `${SITE_URL}/resend/webhook?target=production`;
 
 describe("setupResendWebhook", () => {
-  it("names the target in the endpoint's query", () => {
-    expect(webhookEndpoint({ siteUrl: SITE_URL, target: "production" })).toBe(
-      `${SITE_URL}/resend/webhook?target=production`,
-    );
-    expect(webhookEndpoint({ siteUrl: `${SITE_URL}/`, target: "preview" })).toBe(PREVIEW_ENDPOINT);
+  it("names production in the endpoint's query", () => {
+    expect(webhookEndpoint(SITE_URL)).toBe(ENDPOINT);
+    expect(webhookEndpoint(`${SITE_URL}/`)).toBe(ENDPOINT);
   });
 
   it.effect(
-    "creates the target's webhook and stores its secret on Vercel for that target only",
+    "creates production's webhook and stores its secret on Vercel for Production only",
     () =>
       Effect.gen(function* () {
         const apis = fakeApis([
-          // Another target's webhook is left alone.
+          // Another webhook (an old preview one, another app's) is left alone.
           {
-            endpoint: `${SITE_URL}/resend/webhook?target=production`,
+            endpoint: `${SITE_URL}/resend/webhook?target=preview`,
             events: [],
-            id: "wh_prod",
+            id: "wh_other",
             status: "enabled",
           },
         ]);
@@ -120,18 +118,18 @@ describe("setupResendWebhook", () => {
           "POST https://api.vercel.com/v10/projects/prj_test/env?…",
         ]);
         expect(sentJson(apis.calls, 1)).toEqual({
-          endpoint: PREVIEW_ENDPOINT,
+          endpoint: ENDPOINT,
           events: RESEND_WEBHOOK_EVENTS,
         });
         expect(sentJson(apis.calls, 3)).toMatchObject({
           key: "RESEND_WEBHOOK_SECRET",
-          target: ["preview"],
+          target: ["production"],
           type: "sensitive",
           value: SIGNING_SECRET,
         });
         // The secret goes to Vercel and nowhere else.
         const printed = (yield* TestConsole.logLines).join("\n");
-        expect(printed).toContain("wh_new for preview (created)");
+        expect(printed).toContain("wh_new for production (created)");
         expect(printed).not.toContain(SIGNING_SECRET);
       }),
   );
@@ -140,36 +138,36 @@ describe("setupResendWebhook", () => {
     Effect.gen(function* () {
       const apis = fakeApis([
         {
-          endpoint: PREVIEW_ENDPOINT,
+          endpoint: ENDPOINT,
           events: RESEND_WEBHOOK_EVENTS.toReversed(),
-          id: "wh_preview",
+          id: "wh_prod",
           status: "enabled",
         },
       ]);
 
-      expect(yield* run({ apis })).toEqual({ change: "unchanged", id: "wh_preview" });
+      expect(yield* run({ apis })).toEqual({ change: "unchanged", id: "wh_prod" });
       expect(apis.calls.map((call) => call.method)).toEqual(["GET", "GET", "POST"]);
     }),
   );
 
-  it.effect("points the target's webhook at another backend, and turns it back on", () =>
+  it.effect("points the webhook at another backend, and turns it back on", () =>
     Effect.gen(function* () {
       const apis = fakeApis([
         {
-          endpoint: "https://old-preview-1.convex.site/resend/webhook?target=preview",
+          endpoint: "https://old-prod-1.convex.site/resend/webhook?target=production",
           events: ["email.sent"],
-          id: "wh_preview",
+          id: "wh_prod",
           status: "disabled",
         },
       ]);
 
-      expect(yield* run({ apis })).toEqual({ change: "updated", id: "wh_preview" });
+      expect(yield* run({ apis })).toEqual({ change: "updated", id: "wh_prod" });
       expect(apis.calls[1]).toMatchObject({
         method: "PATCH",
-        url: "https://api.resend.com/webhooks/wh_preview",
+        url: "https://api.resend.com/webhooks/wh_prod",
       });
       expect(sentJson(apis.calls, 1)).toEqual({
-        endpoint: PREVIEW_ENDPOINT,
+        endpoint: ENDPOINT,
         events: RESEND_WEBHOOK_EVENTS,
         status: "enabled",
       });

@@ -153,6 +153,18 @@ describe("deployVercel", () => {
     }),
   );
 
+  it.effect("preview: deploys without a Resend key, which only production needs", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex(() => Effect.succeed(`${CONVEX_URL}\n`));
+      const { RESEND_API_KEY: _key, ...withoutKey } = previewEnv;
+      const deploy = deployWith({ convex, env: withoutKey });
+
+      yield* deploy.run;
+
+      expect(deploy.written.get(webEnvFile)).toContain(`VITE_CONVEX_URL=${CONVEX_URL}\n`);
+    }),
+  );
+
   it.effect("rejected schema: recreates the preview", () =>
     Effect.gen(function* () {
       let deploys = 0;

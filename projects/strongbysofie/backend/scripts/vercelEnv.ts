@@ -29,8 +29,20 @@ export const DeployConfig = Config.all({
 const ConvexRuntimeConfig = Config.all({
   BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
   EMAIL_FROM: Config.NonEmptyString("EMAIL_FROM"),
+});
+
+/** Production's only: the key Resend sends with. */
+const ResendConfig = Config.all({
   RESEND_API_KEY: secret("RESEND_API_KEY"),
 });
+
+/**
+ * The Resend secrets only production gets. A preview sends through the fake
+ * sender (`convex/fakeEmailSender.ts`), which needs neither, so a preview's
+ * build never reads them, and `configure:vercel` removes them from a
+ * preview deployment that has them from before.
+ */
+export const PRODUCTION_ONLY_ENV = ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET"] as const;
 
 /**
  * The Vercel project's `PERSONAL_DATA_KEY` can't be used for this deployment.
@@ -73,11 +85,10 @@ const personalDataKey = Effect.fnUntraced(function* (isPreview: boolean) {
 });
 
 /**
- * The signing secret of the Resend webhook that points at this deployment
- * (`scripts/setupResendWebhook.ts` stores one per Vercel target). Optional:
- * without it the webhook endpoint answers `503` and delivery statuses stay
- * at what each send answered, which is fine for a preview no webhook points
- * at. `{}` when unset, so nothing is set on the deployment.
+ * The signing secret of the Resend webhook that points at production
+ * (`scripts/setupResendWebhook.ts`). Optional: without it the webhook
+ * endpoint answers `503` and delivery statuses stay at what each send
+ * answered. `{}` when unset, so nothing is set on the deployment.
  */
 const resendWebhookSecret = Effect.gen(function* () {
   const configured = yield* Config.option(secret("RESEND_WEBHOOK_SECRET"));
@@ -91,13 +102,16 @@ const resendWebhookSecret = Effect.gen(function* () {
  * Set on the Convex deployment from the Vercel project's variables by
  * `configureVercel.ts`. `deployVercel.ts` reads them too, so a missing one
  * fails the build before anything is pushed. `SITE_URL` and `VERCEL_ENV`
- * come from the deployment itself.
+ * come from the deployment itself. The Resend secrets
+ * ({@link PRODUCTION_ONLY_ENV}) are production's alone: a preview's build
+ * never reads them, even when the Vercel project has them for Preview.
  */
 export const convexRuntimeEnv = Effect.fnUntraced(function* (isPreview: boolean) {
   const runtime = yield* ConvexRuntimeConfig;
+  const resend = isPreview ? {} : { ...(yield* ResendConfig), ...(yield* resendWebhookSecret) };
   return {
     ...runtime,
-    ...(yield* resendWebhookSecret),
+    ...resend,
     PERSONAL_DATA_KEY: yield* personalDataKey(isPreview),
   };
 });

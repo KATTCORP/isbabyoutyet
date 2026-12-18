@@ -10,10 +10,11 @@ export default defineConfig({
       BETTER_AUTH_SECRET: "test-secret-for-vitest-at-least-32-chars",
       CONVEX_SITE_URL: "https://convex.test",
       EMAIL_FROM: "noreply@example.com",
+      // As on a local backend: the fake sender (`src/localDevEnv.ts`).
+      EMAIL_SENDER: "fake",
       NODE_ENV: "test",
       // The public development key (`DEV_PERSONAL_DATA_KEY`).
       PERSONAL_DATA_KEY: "c3Ryb25nYnlzb2ZpZS1sb2NhbC1kZXYta2V5LTAwMDA=",
-      RESEND_API_KEY: "test-resend-key",
       SITE_URL: "http://localhost:3004",
     },
     environment: "edge-runtime",

@@ -1,23 +1,24 @@
 #!/usr/bin/env tsx
 /**
- * `pnpm setup:resend-webhook --target production|preview --site-url <url>`:
- * points Resend's webhook for one Vercel target at a Convex deployment and
- * stores its signing secret where `configure:vercel` picks it up. Safe to
- * run again; run it again to point the preview webhook at another backend.
+ * `pnpm setup:resend-webhook --site-url <url>`: points production's Resend
+ * webhook at its Convex deployment and stores the signing secret where
+ * `configure:vercel` picks it up. Safe to run again. Only production has
+ * one: previews never send through Resend (the fake sender plays their
+ * webhook events, `convex/fakeEmailSender.ts`).
  *
- * 1. The endpoint is `<site-url>/resend/webhook?target=<target>`, where
+ * 1. The endpoint is `<site-url>/resend/webhook?target=production`, where
  *    `<site-url>` is the deployment's HTTP actions URL (`https://<name>.convex.site`,
- *    the dashboard's Settings → URL & Deploy Key). The query names the
- *    target (the backend ignores it), so this finds its own webhook again
- *    whichever deployment it points at.
+ *    the dashboard's Settings → URL & Deploy Key). The query names it (the
+ *    backend ignores it), so this finds its own webhook again whichever
+ *    deployment it points at.
  * 2. Resend (`RESEND_ADMIN_API_KEY`, a full-access key; the sending key
- *    can't manage webhooks): the target's webhook is created, or updated
- *    when its URL, events or status differ, or left alone. It subscribes to
- *    every event `src/emailDeliveries.ts` records.
+ *    can't manage webhooks): the webhook is created, or updated when its
+ *    URL, events or status differ, or left alone. It subscribes to every
+ *    event `src/emailDeliveries.ts` records.
  * 3. Vercel (`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID`): its
  *    signing secret is upserted as `RESEND_WEBHOOK_SECRET`, Sensitive, for
- *    that target only. The next deploy's `configure:vercel` copies it to the
- *    Convex deployment.
+ *    Production only. The next production deploy's `configure:vercel`
+ *    copies it to the Convex deployment.
  *
  * Resend's webhooks are per account: each receives every email's events,
  * and the endpoint ignores ids it didn't send. Nothing secret is printed.
@@ -35,7 +36,8 @@ const VERCEL_API = "https://api.vercel.com";
 /** The path `convex/http.ts` routes to `resendWebhook.ts`. */
 const WEBHOOK_PATH = "/resend/webhook";
 
-export type WebhookTarget = "preview" | "production";
+/** The one Vercel target with a webhook, named in its endpoint's query. */
+const TARGET = "production";
 
 const secret = (name: string) => Config.schema(Schema.Redacted(Schema.NonEmptyString), name);
 
@@ -47,21 +49,21 @@ const SetupConfig = Config.all({
 });
 
 /**
- * The URL Resend posts to for `target`: the deployment's webhook path, with
- * the target in the query to find it by.
+ * The URL Resend posts to: the deployment's webhook path, with the target
+ * in the query to find it by.
  *
  * @internal Exported for tests.
  */
-export function webhookEndpoint(opts: { siteUrl: string; target: WebhookTarget }) {
-  const url = new URL(WEBHOOK_PATH, opts.siteUrl);
-  url.searchParams.set("target", opts.target);
+export function webhookEndpoint(siteUrl: string) {
+  const url = new URL(WEBHOOK_PATH, siteUrl);
+  url.searchParams.set("target", TARGET);
   return url.toString();
 }
 
-function isTargetsWebhook(endpoint: string, target: WebhookTarget) {
+function isOurWebhook(endpoint: string) {
   try {
     const url = new URL(endpoint);
-    return url.pathname === WEBHOOK_PATH && url.searchParams.get("target") === target;
+    return url.pathname === WEBHOOK_PATH && url.searchParams.get("target") === TARGET;
   } catch {
     return false;
   }
@@ -159,24 +161,23 @@ function sameEvents(a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
 /** What `ensureWebhook` did. */
 export type WebhookChange = "created" | "unchanged" | "updated";
 
-/** The target's webhook, and what `ensureWebhook` had to do to it. */
+/** Production's webhook, and what `ensureWebhook` had to do to it. */
 export type EnsuredWebhook = { readonly change: WebhookChange; readonly id: string };
 
 /** What a webhook is created or updated with. */
 type WebhookSettings = { readonly endpoint: string; readonly events: ReadonlyArray<string> };
 
 /**
- * Makes sure `target`'s webhook posts every recorded event to `endpoint`,
+ * Makes sure production's webhook posts every recorded event to `endpoint`,
  * enabled. Answers its id and what had to change.
  */
 const ensureWebhook = Effect.fn("ensureWebhook")(function* (opts: {
   apiKey: Redacted.Redacted<string>;
   endpoint: string;
-  target: WebhookTarget;
 }) {
   const client = yield* authorisedClient(opts.apiKey);
   const existing = (yield* listWebhooks(opts.apiKey)).find((webhook) =>
-    isTargetsWebhook(webhook.endpoint, opts.target),
+    isOurWebhook(webhook.endpoint),
   );
   const wanted: WebhookSettings = { endpoint: opts.endpoint, events: RESEND_WEBHOOK_EVENTS };
   if (existing === undefined) {
@@ -217,11 +218,10 @@ const signingSecret = Effect.fn("signingSecret")(function* (opts: {
   return Redacted.make(webhook.signing_secret);
 });
 
-/** Upserts `RESEND_WEBHOOK_SECRET` as a Sensitive variable of the Vercel project, for `target` only. */
+/** Upserts `RESEND_WEBHOOK_SECRET` as a Sensitive variable of the Vercel project, for Production only. */
 const storeOnVercel = Effect.fn("storeOnVercel")(function* (opts: {
   config: Config.Success<typeof SetupConfig>;
   secret: Redacted.Redacted<string>;
-  target: WebhookTarget;
 }) {
   const client = yield* authorisedClient(opts.config.vercelToken);
   yield* client.execute(
@@ -231,7 +231,7 @@ const storeOnVercel = Effect.fn("storeOnVercel")(function* (opts: {
       HttpClientRequest.bodyJsonUnsafe({
         comment: "Signing secret of the Resend webhook (backend/scripts/setupResendWebhook.ts)",
         key: "RESEND_WEBHOOK_SECRET",
-        target: [opts.target],
+        target: [TARGET],
         type: "sensitive",
         value: Redacted.value(opts.secret),
       }),
@@ -239,25 +239,18 @@ const storeOnVercel = Effect.fn("storeOnVercel")(function* (opts: {
   );
 });
 
-/** The whole setup for one target. */
+/** The whole setup. */
 export const setupResendWebhook = Effect.fn("setupResendWebhook")(function* (opts: {
   siteUrl: string;
-  target: WebhookTarget;
 }) {
   const config = yield* SetupConfig;
-  const endpoint = webhookEndpoint(opts);
-  const webhook = yield* ensureWebhook({
-    apiKey: config.resendApiKey,
-    endpoint,
-    target: opts.target,
-  });
-  yield* Console.log(
-    `Resend webhook ${webhook.id} for ${opts.target} (${webhook.change}): ${endpoint}`,
-  );
+  const endpoint = webhookEndpoint(opts.siteUrl);
+  const webhook = yield* ensureWebhook({ apiKey: config.resendApiKey, endpoint });
+  yield* Console.log(`Resend webhook ${webhook.id} for ${TARGET} (${webhook.change}): ${endpoint}`);
   const secretValue = yield* signingSecret({ apiKey: config.resendApiKey, id: webhook.id });
-  yield* storeOnVercel({ config, secret: secretValue, target: opts.target });
+  yield* storeOnVercel({ config, secret: secretValue });
   yield* Console.log(
-    `Stored its signing secret as RESEND_WEBHOOK_SECRET (Sensitive) for Vercel ${opts.target}. The next ${opts.target} deploy's configure:vercel sets it on Convex.`,
+    `Stored its signing secret as RESEND_WEBHOOK_SECRET (Sensitive) for Vercel Production. The next production deploy's configure:vercel sets it on Convex.`,
   );
   return webhook;
 });
@@ -271,9 +264,6 @@ if (isCli) {
         Flag.withDescription(
           "The Convex deployment's HTTP actions URL, https://<name>.convex.site",
         ),
-      ),
-      target: Flag.Literals("target", ["production", "preview"]).pipe(
-        Flag.withDescription("The Vercel target whose webhook and secret to set up"),
       ),
     },
     (flags) => setupResendWebhook(flags),

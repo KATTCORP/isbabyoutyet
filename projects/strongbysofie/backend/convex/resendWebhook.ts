@@ -6,7 +6,9 @@
  * records the event in its own tables (`handleResendEventWebhook`); then
  * the event moves the booking email's delivery along
  * (`emailDeliveries.recordEvent`), `email.suppressed` too, which the
- * component doesn't know.
+ * component doesn't know. On previews (`VERCEL_ENV=preview`) and backends
+ * marked `EMAIL_SENDER=fake` (local dev), the fake sender's events join
+ * that path after the signature check (`receiveFakeEvent`).
  *
  * | Answer | When |
  * | ------ | ---- |
@@ -22,9 +24,12 @@
  * the booking reference and which email: never an address or the message.
  */
 import { isEmailProblem, webhookBody } from "../src/emailDeliveries";
+import type { EmailEvent } from "../src/emailDeliveries";
+import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { env } from "./_generated/server";
+import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
+import { webhookStatusValidator } from "./bookingEmailValidators";
 import { resendComponent } from "./resendComponent";
 
 /** Where Resend posts, on the deployment's HTTP actions URL (`.convex.site`). */
@@ -130,7 +135,17 @@ export async function handleResendWebhook(ctx: ActionCtx, request: Request): Pro
   if (parsed.kind === "ignored") {
     return answer(200, "Ignored");
   }
-  const event = parsed.event;
+  return (await recordWebhookEvent(ctx, parsed.event)) === "parked"
+    ? answer(200, "Parked")
+    : answer(200, "Recorded");
+}
+
+/**
+ * A checked event, from here on the same for Resend's webhook and the fake
+ * sender's: sent to its email's machine (`emailDeliveries.recordEvent`) and
+ * logged. Answers `parked` for an id no email of ours has yet.
+ */
+async function recordWebhookEvent(ctx: ActionCtx, event: EmailEvent) {
   const recorded = await ctx.runMutation(internal.emailDeliveries.recordEvent, {
     problem: event.problem,
     resendId: event.resendId,
@@ -140,7 +155,7 @@ export async function handleResendWebhook(ctx: ActionCtx, request: Request): Pro
   if (recorded === "parked") {
     // No email of ours has this id yet: kept for the attempt that records it, or another sender's.
     console.log("email.webhook_parked", { resendId: event.resendId, type: event.type });
-    return answer(200, "Parked");
+    return "parked";
   }
   const details: WebhookLogDetails = {
     changed: recorded.changed,
@@ -155,5 +170,24 @@ export async function handleResendWebhook(ctx: ActionCtx, request: Request): Pro
   } else {
     console.log("email.webhook_event", details);
   }
-  return answer(200, "Recorded");
+  return "recorded";
 }
+
+/**
+ * The fake sender's webhook events (`fakeEmailSender.ts`, scheduled when it
+ * takes a message on a preview, `VERCEL_ENV=preview`, or a backend marked
+ * `EMAIL_SENDER=fake`, local dev): the path a genuine event takes once its
+ * signature is checked, timed now.
+ */
+export const receiveFakeEvent = internalAction({
+  args: {
+    problem: v.union(v.string(), v.null()),
+    resendId: v.string(),
+    status: webhookStatusValidator,
+  },
+  handler: async (ctx, args) => {
+    await recordWebhookEvent(ctx, { ...args, statusAt: Date.now(), type: `email.${args.status}` });
+    return null;
+  },
+  returns: v.null(),
+});

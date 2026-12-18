@@ -85,6 +85,8 @@ export function BookingPageView(props: {
   course: PublicCourse;
   locale: Locale;
   onBook: OnBook;
+  /** Offer the test-address picker under the email field: local dev and previews only. */
+  testAddresses: boolean;
   /** Offer the form's "fill in test data" button: local dev and previews only. */
   testData: boolean;
 }) {
@@ -106,6 +108,7 @@ export function BookingPageView(props: {
             key={course.id}
             locale={props.locale}
             onBook={props.onBook}
+            testAddresses={props.testAddresses}
             testData={props.testData}
           />
         ) : (

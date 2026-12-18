@@ -32,6 +32,7 @@ import { BookingTerms } from "@/components/booking/booking-terms";
 import { SessionAside } from "@/components/course-card";
 import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui";
+import { TestAddressPicker } from "@/components/test-address-picker";
 import { TestDataButton } from "@/components/test-data-button";
 import { bookingFieldErrors } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
@@ -683,6 +684,8 @@ export function BookingFormView(props: {
   course: PublicCourse;
   locale: Locale;
   onBook: OnBook;
+  /** Offer the test-address picker under the email field: local dev and previews only (`showTestAddresses`). */
+  testAddresses: boolean;
   /** Offer the "fill in test data" button: local dev and previews only (`hasDemoLogin`). */
   testData: boolean;
 }) {
@@ -830,6 +833,14 @@ export function BookingFormView(props: {
             name="email"
             tidy={null}
           />
+          {props.testAddresses ? (
+            <TestAddressPicker
+              onPick={(address) => {
+                form.clearErrors("email");
+                form.setValue("email", address, { shouldDirty: true });
+              }}
+            />
+          ) : null}
         </Section>
 
         <Section legend={m.book_training_legend()} step={{ control, index: 2, target }}>

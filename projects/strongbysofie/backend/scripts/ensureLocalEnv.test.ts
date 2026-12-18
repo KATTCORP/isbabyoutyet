@@ -41,6 +41,29 @@ describe("ensureLocalConvexEnv", () => {
     }),
   );
 
+  it.effect("removes the old placeholder Resend key, and nothing else", () =>
+    Effect.gen(function* () {
+      const convex = convexWithEnv({ ...LOCAL_DEV_CONVEX_ENV, RESEND_API_KEY: "placeholder" });
+
+      yield* ensureLocalConvexEnv.pipe(Effect.provide(convex.layer));
+
+      expect(convex.calls.map((call) => call.args)).toStrictEqual([
+        ["env", "list"],
+        ["env", "remove", "RESEND_API_KEY"],
+      ]);
+    }),
+  );
+
+  it.effect("keeps a Resend key someone set by hand", () =>
+    Effect.gen(function* () {
+      const convex = convexWithEnv({ ...LOCAL_DEV_CONVEX_ENV, RESEND_API_KEY: "re_by_hand" });
+
+      yield* ensureLocalConvexEnv.pipe(Effect.provide(convex.layer));
+
+      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "list"]]);
+    }),
+  );
+
   it.effect("sets every local value on a fresh backend", () =>
     Effect.gen(function* () {
       const convex = convexWithEnv({});

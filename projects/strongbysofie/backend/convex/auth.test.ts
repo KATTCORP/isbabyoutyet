@@ -70,7 +70,7 @@ test("sendAuthResetPassword delivers through Convex env from an action ctx", asy
   });
 
   expect(log).toHaveBeenCalledWith(
-    "email.skipped_local_delivery",
+    "email.fake_delivery",
     expect.objectContaining({
       to: "sofie@example.com",
     }),
@@ -108,7 +108,7 @@ test("createAuth sendResetPassword uses the action-only delivery helper", async 
   });
 
   expect(log).toHaveBeenCalledWith(
-    "email.skipped_local_delivery",
+    "email.fake_delivery",
     expect.objectContaining({
       to: "sofie@example.com",
     }),

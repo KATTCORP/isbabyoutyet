@@ -32,6 +32,7 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly BETTER_AUTH_SECRET: string | undefined;
   readonly EMAIL_FROM: string | undefined;
+  readonly EMAIL_SENDER: "fake" | undefined;
   readonly NODE_ENV: string | undefined;
   readonly PERSONAL_DATA_KEY: string | undefined;
   readonly RESEND_API_KEY: string | undefined;

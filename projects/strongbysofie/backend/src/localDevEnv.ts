@@ -3,16 +3,16 @@ import { convexEnvSchema } from "./env";
 import { DEV_PERSONAL_DATA_KEY } from "./personalDataCrypto";
 
 /**
- * Placeholder values for a local anonymous Convex backend. Local backends log
- * email instead of sending it, so the Resend key is never used. The personal
+ * Placeholder values for a local anonymous Convex backend. It sends email
+ * through the fake sender, so it has no Resend key at all. The personal
  * data key is the public development one; a valid key already set is kept,
  * so local data stays readable. VERCEL_ENV stays unset.
  */
 export const LOCAL_DEV_CONVEX_ENV = {
   BETTER_AUTH_SECRET: "localhost",
   EMAIL_FROM: "noreply@example.com",
+  EMAIL_SENDER: "fake",
   PERSONAL_DATA_KEY: DEV_PERSONAL_DATA_KEY,
-  RESEND_API_KEY: "placeholder",
   SITE_URL: "http://localhost:3004",
 } as const satisfies Omit<ConvexEnvInput, "VERCEL_ENV">;
 
@@ -23,7 +23,25 @@ const LOCAL_DEV_ENV_KEYS = Object.keys(LOCAL_DEV_CONVEX_ENV).filter(
 );
 
 function localFieldNeedsSet(key: LocalDevEnvKey, existing: string | undefined) {
-  return !convexEnvSchema.safeParse({ ...LOCAL_DEV_CONVEX_ENV, [key]: existing }).success;
+  // Missing counts too: an optional one (`EMAIL_SENDER`) must still be set locally.
+  return (
+    existing === undefined ||
+    !convexEnvSchema.safeParse({ ...LOCAL_DEV_CONVEX_ENV, [key]: existing }).success
+  );
+}
+
+/**
+ * Values earlier local setups wrote that no longer belong: the Resend
+ * placeholder key from before the fake sender. Removed only while they
+ * still hold exactly that value, so a key someone set by hand stays.
+ */
+const STALE_LOCAL_ENV = { RESEND_API_KEY: "placeholder" } as const satisfies Record<string, string>;
+
+/** The names in `existing` that still hold a stale local value ({@link STALE_LOCAL_ENV}). */
+export function staleLocalEnvNames(existing: Readonly<Record<string, string | undefined>>) {
+  return Object.entries(STALE_LOCAL_ENV)
+    .filter(([name, value]) => existing[name] === value)
+    .map(([name]) => name);
 }
 
 /** The local values that are missing or invalid in `existing`; valid values are kept. */

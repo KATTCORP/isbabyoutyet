@@ -60,3 +60,17 @@ export const setEnv = Effect.fn("setEnv")(function* (vars: Readonly<ConvexEnvVar
     stdin: dotenvText,
   });
 });
+
+/**
+ * Unsets each variable, one `convex env remove` per name (Convex has no
+ * batch form). A name the deployment doesn't have is no error. Only names
+ * reach argv and the log.
+ */
+export const removeEnv = Effect.fn("removeEnv")(function* (names: ReadonlyArray<string>) {
+  const convex = yield* ConvexCli;
+  const previewArgs = yield* previewNameArgs;
+  for (const name of names) {
+    yield* Console.log(`convex env remove ${name}`);
+    yield* convex.run(["env", "remove", name, ...previewArgs]);
+  }
+});

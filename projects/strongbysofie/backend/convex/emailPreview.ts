@@ -3,8 +3,8 @@
  * `src/emailPreviews.ts`; this is its "send a test to me" button. It sends
  * the email the admin is looking at, with the made-up data, to the signed-in
  * admin's own address and to nobody else: the action takes no address. It
- * goes out like every other email (`deliverEmail`), so a local backend only
- * logs it and a preview delivers it to Resend's test inbox.
+ * goes out like every other email (`deliverEmail`), so only production
+ * sends it; a preview or a local backend only logs it (the fake sender).
  */
 import { v } from "convex/values";
 import { EMAIL_PREVIEW_IDS } from "../src/emailPreviewCatalog";
@@ -45,7 +45,9 @@ export const sendTest = action({
   handler: async (ctx, args): Promise<{ to: string }> => {
     const to: string = await ctx.runQuery(internal.emailPreview.callerAdminEmail, {});
     await deliverEmail({
-      deps: defaultEmailDeliveryDeps(),
+      attempt: 1,
+      // A test email has no row whose status could follow, so no webhook events.
+      deps: defaultEmailDeliveryDeps(null),
       idempotencyKey: null,
       render: async (envelope) => await renderEmailPreview(args, envelope),
       to,

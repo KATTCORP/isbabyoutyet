@@ -113,7 +113,7 @@ export const bookingEmailFieldsValidator = v.object({
   bookingId: v.id("bookings"),
   kind: bookingEmailKindValidator,
   state: bookingEmailStateValidator,
-  /** Who it was for (on a preview Resend got the test inbox instead). */
+  /** Who it was for. */
   to: v.string(),
 });
 
@@ -132,7 +132,6 @@ export type BookingEmailStatus = Infer<typeof bookingEmailStatusValidator>;
 
 /** How one attempt to send an email ended (`bookingEmail.ts`). */
 export const attemptOutcomeValidator = v.union(
-  v.object({ result: v.literal("logged") }),
   v.object({ resendId: v.string(), result: v.literal("accepted") }),
   v.object({
     failure: failureKindValidator,

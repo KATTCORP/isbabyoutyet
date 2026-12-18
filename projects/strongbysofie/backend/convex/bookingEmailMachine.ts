@@ -6,8 +6,10 @@
  *
  * - **Attempts.** A row is born `sending` (`EMAIL_REQUESTED`), its first attempt scheduled. Each attempt
  *   (`bookingEmail.attemptDelivery`) reports how it went as an event:
- *   `ACCEPTED`, `LOGGED`, `SEND_ATTEMPT_FAILED` (a failure that may pass) or
- *   `SEND_ATTEMPT_REFUSED` (one that won't).
+ *   `ACCEPTED`, `SEND_ATTEMPT_FAILED` (a failure that may pass) or
+ *   `SEND_ATTEMPT_REFUSED` (one that won't). (`LOGGED` is from before the
+ *   fake sender, when local backends only printed an email; nothing sends
+ *   it now, and it stays for the rows and history that have it.)
  * - **Retries are timers.** `retrying` holds when the next attempt is due
  *   (`nextAt`: exponential backoff with full jitter, `retryDelayMs`), and the library's timers' loop sends
  *   `RETRY_DUE` then, back to `sending`, whose job schedules the attempt. A
@@ -552,7 +554,7 @@ export const bookingEmail = defineMachine(
       },
       silent: {
         description:
-          "Resend took it, and no webhook said more in 2 minutes (none on previews, a broken one in production): sent, as far as anyone knows. A later event still moves it along.",
+          "Resend took it, and no webhook said more in 2 minutes (a broken one in production, or a +silent test address): sent, as far as anyone knows. A later event still moves it along.",
         on: {
           ...troubleFromAnywhere,
           DELIVERED: deliveredNow,

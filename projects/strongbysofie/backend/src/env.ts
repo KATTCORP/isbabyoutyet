@@ -6,6 +6,12 @@ export const convexEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(1),
   EMAIL_FROM: z.email(),
   /**
+   * `fake` on local backends (and in tests): their email goes through the
+   * fake sender (`convex/fakeEmailSender.ts`). Previews get it by
+   * `VERCEL_ENV`; production never fakes, whatever this says.
+   */
+  EMAIL_SENDER: z.literal("fake").optional(),
+  /**
    * Seals personnummer in the database (`personalDataCrypto.ts`): 32 random
    * bytes as base64. Once a deployment has stored data under a key, changing
    * it makes that data unreadable.
@@ -13,10 +19,15 @@ export const convexEnvSchema = z.object({
   PERSONAL_DATA_KEY: z
     .string()
     .refine((value) => personalDataKeyProblem(value) === null, "must be 32 bytes as base64"),
-  RESEND_API_KEY: z.string().min(1),
   /**
-   * The signing secret (`whsec_…`) of the Resend webhook that points at this
-   * deployment (`convex/resendWebhook.ts`). Without it the endpoint answers
+   * Resend's sending key: production only. Previews (`VERCEL_ENV=preview`)
+   * and backends marked `EMAIL_SENDER=fake` (local dev) send through the
+   * fake sender (`convex/fakeEmailSender.ts`) and never have it.
+   */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /**
+   * The signing secret (`whsec_…`) of the Resend webhook that points at
+   * production (`convex/resendWebhook.ts`). Without it the endpoint answers
    * `503` and delivery statuses stay at what the send answered.
    */
   RESEND_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),

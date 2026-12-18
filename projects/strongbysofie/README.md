@@ -193,17 +193,21 @@ Out Yet?: `deploy:vercel` pushes Convex and writes the web build's env, then
 `build:vercel` and `configure:vercel` run side by side. Previews get a Convex
 preview deployment per branch.
 
-**Every variable is required** (but `PERSONAL_DATA_KEY` on previews, and
-`RESEND_WEBHOOK_SECRET`). A
+**Every variable is required** (except `PERSONAL_DATA_KEY` and
+`RESEND_API_KEY` on previews, and `RESEND_WEBHOOK_SECRET` anywhere). **Only production talks to Resend:** previews and
+local dev send through a fake sender that plays out each email's delivery
+by its address ([backend](backend/README.md#the-fake-sender)), and their
+booking forms offer test addresses for it. A
 build with one missing fails before it pushes or bundles anything, and names
 it:
 
 | Variable | Set on | Checked by |
 | --- | --- | --- |
 | `CONVEX_DEPLOY_KEY` (prod key / preview key) | Vercel, Production / Preview | `backend/scripts/vercelEnv.ts` |
-| `BETTER_AUTH_SECRET`, `EMAIL_FROM`, `RESEND_API_KEY` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
+| `BETTER_AUTH_SECRET`, `EMAIL_FROM` | Vercel, Production + Preview (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
+| `RESEND_API_KEY` | Vercel, **Production only** (copied to Convex by `configure:vercel`; a preview build never reads it and removes it from its Convex deployment) | `backend/scripts/vercelEnv.ts` |
 | `PERSONAL_DATA_KEY` (`openssl rand -base64 32`; [never change it](backend/README.md#personal-data) once bookings exist) | Vercel, Production. Optional for Preview, which otherwise uses a public development key (copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
-| `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at that target's backend; optional, without it delivery statuses stay "sent") | Vercel, Production (Preview too, with a Resend plan that allows a second webhook), written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
+| `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at production's backend; optional, without it delivery statuses stay "sent") | Vercel, Production only, written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
 | `CONVEX_LOG_STREAM_SECRET` (the Convex log stream's signing secret; optional: without it `/api/logs/convex` answers `503`) | Vercel, Production, written by `pnpm setup:log-stream` (Preview has a test value, to try the endpoint) | read at request time by `web/src/routes/api/logs/convex.ts` |
 | `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |
