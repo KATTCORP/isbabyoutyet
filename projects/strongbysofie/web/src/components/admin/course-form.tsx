@@ -722,9 +722,7 @@ export function CourseFormView(props: {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => question.answer(false)}>
-                  {m.admin_live_save_cancel()}
-                </AlertDialogCancel>
+                <AlertDialogCancel>{m.admin_live_save_cancel()}</AlertDialogCancel>
                 <AlertDialogAction onClick={() => question.answer(true)}>
                   {m.admin_live_save_confirm()}
                 </AlertDialogAction>
@@ -735,12 +733,9 @@ export function CourseFormView(props: {
       >
         {(ask) => (
           <Form
+            confirm={live ? () => ask() : null}
             form={form}
             handleSubmit={async (course) => {
-              // "Avbryt", Esc or leaving the page leaves every edit in the form, unsaved.
-              if (live && !(await ask())) {
-                return;
-              }
               await props.onSave(course).catch((error) => {
                 form.setError("root", {
                   message: error instanceof Error ? error.message : m.admin_save_failed(),

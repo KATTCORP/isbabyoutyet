@@ -169,6 +169,7 @@ function FixEmailForm(props: {
         {m.booking_fix_email_title()}
       </h2>
       <Form
+        confirm={null}
         form={form}
         handleSubmit={async (values) => {
           const answer = await props.onChangeEmail(values.email);

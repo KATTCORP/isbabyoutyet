@@ -708,6 +708,7 @@ export function BookingFormView(props: {
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (args) => {
         // `null` once it is booked (the route has moved on), or why not; `failed` if the call failed.

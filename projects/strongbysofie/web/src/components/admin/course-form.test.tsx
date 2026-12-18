@@ -58,6 +58,9 @@ if (!SPRING) {
 /** The spring course as a draft: it saves without the question a live course asks. */
 const SPRING_DRAFT: CourseFormValues = { ...courseFormValues(SPRING), status: "draft" };
 
+/** The spring course as it is published: open, so saving it asks first. */
+const SPRING_LIVE = courseFormValues(SPRING);
+
 test("editing a course saves every field in the shape Convex takes, without an address", async () => {
   const onSave = saving();
   using _view = await renderForm({
@@ -452,20 +455,54 @@ test("a live course with a problem shows it on its input and never asks", async 
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("leaving the page while the question is open saves nothing", async () => {
+/** The live course with an edit, waiting on the question its save asks. */
+async function askToSaveLiveEdit() {
   const onSave = saving();
-  using view = await renderForm({
+  const view = await renderForm({
     bookingCount: 0,
-    defaultValues: courseFormValues(SPRING),
+    defaultValues: SPRING_LIVE,
     onSave,
     testData: false,
   });
-
+  fill(m.admin_course_title(), "Mammaträning våren 2027");
   save();
-  await screen.findByRole("alertdialog");
-  view.unmount();
+  const question = await screen.findByRole("alertdialog");
+  return Object.assign(view, { onSave, question });
+}
 
-  // The question ends `undefined` on unmount, which is not a yes: let the submit run on.
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(onSave).not.toHaveBeenCalled();
+function discardPrompt() {
+  return screen
+    .queryAllByRole("alertdialog")
+    .find((dialog) => dialog.textContent?.includes(m.admin_discard_title()));
+}
+
+test("after cancelling the question, leaving the page still asks before dropping the edits", async () => {
+  using view = await askToSaveLiveEdit();
+
+  fireEvent.click(within(view.question).getByRole("button", { name: m.admin_live_save_cancel() }));
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  void view.router.navigate({ to: "/admin/courses" });
+
+  await vi.waitFor(() => {
+    expect(discardPrompt()).toBeTruthy();
+  });
+  expect(view.router.state.location.pathname).toBe("/");
+  expect(view.onSave).not.toHaveBeenCalled();
+});
+
+test("while the question is open nothing is saving yet, and leaving asks before dropping the edits", async () => {
+  using view = await askToSaveLiveEdit();
+
+  const button = screen.getByRole("button", { name: new RegExp(m.admin_save_course()) });
+  expect(button.getAttribute("aria-busy")).not.toBe("true");
+  expect(button.hasAttribute("disabled")).toBe(false);
+  void view.router.navigate({ to: "/admin/courses" });
+
+  await vi.waitFor(() => {
+    expect(discardPrompt()).toBeTruthy();
+  });
+  expect(view.router.state.location.pathname).toBe("/");
+  expect(view.onSave).not.toHaveBeenCalled();
 });

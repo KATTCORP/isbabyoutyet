@@ -109,9 +109,15 @@ function FormDiscardDialog(props: DiscardPromptProps) {
  * person can read. It registers its state with the nearest
  * `@workspace/ui-patterns/form-guard` provider, if any (none of the full-page auth forms
  * needs one).
+ *
+ * `confirm`, unless `null`, runs once the values are valid and before anything
+ * submits; anything but `true` submits nothing and leaves the form as it was,
+ * still guarded. Invalid values skip it and submit as usual, so the errors show.
  */
 export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
   children: ReactNode;
+  /** Asked before a valid submit, e.g. "are you sure?"; `null` submits straight away. */
+  confirm: (() => Promise<boolean | undefined>) | null;
   form: UseZodForm<TInput, TContext, TOutput>;
   handleSubmit: (values: TOutput) => Promise<void>;
 }) => {
@@ -131,17 +137,29 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
         id={id}
         noValidate
         onSubmit={(event) => {
+          event.preventDefault();
           if (submittingRef.current) {
-            event.preventDefault();
             return;
           }
           submittingRef.current = true;
           // Errors propagate through RHF's handleSubmit so `isSubmitSuccessful`
           // reflects the real outcome; the outer catch only reports them.
-          return rest
-            .handleSubmit(async (values) => {
-              await props.handleSubmit(values);
-            })(event)
+          const submit = rest.handleSubmit(async (values) => {
+            await props.handleSubmit(values);
+          });
+          const { confirm } = props;
+          // Asked outside RHF's submit: while it is open, and after "no", the
+          // form is neither submitting nor submitted, so the guard keeps
+          // protecting the edits. Invalid values go to `submit`, which shows them.
+          const submitted = confirm
+            ? rest.trigger().then(async (valid) => {
+                if (valid && (await confirm()) !== true) {
+                  return;
+                }
+                await submit(event);
+              })
+            : submit(event);
+          return submitted
             .catch((error) => {
               toast.error(error instanceof Error ? error.message : m.auth_form_submit_failed());
             })

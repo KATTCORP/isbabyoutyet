@@ -50,7 +50,7 @@ export function ForgotPasswordView(props: {
         </div>
       ) : (
         <>
-          <Form form={form} handleSubmit={props.onRequestReset}>
+          <Form confirm={null} form={form} handleSubmit={props.onRequestReset}>
             <div className="space-y-5">
               <FormField
                 control={form.control}

@@ -37,7 +37,7 @@ export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<vo
 
   return (
     <AuthShell description={m.auth_signup_description()} title={m.auth_signup_title()}>
-      <Form form={form} handleSubmit={props.onSignUp}>
+      <Form confirm={null} form={form} handleSubmit={props.onSignUp}>
         <div className="space-y-5">
           <FormField
             control={form.control}
