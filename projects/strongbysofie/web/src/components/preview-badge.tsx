@@ -1,4 +1,5 @@
 import { Asset, HeadContent, useRouter, useTags } from "@tanstack/react-router";
+import type { RouterManagedTag } from "@tanstack/react-router";
 
 import { m } from "@/paraglide/messages";
 
@@ -25,7 +26,7 @@ function PrefixedHeadContent() {
   const tags = useTags();
   const nonce = useRouter().options.ssr?.nonce;
   return tags.map((tag) => {
-    const shown =
+    const shown: RouterManagedTag =
       tag.tag === "title" ? { ...tag, children: `[${m.preview_badge()}] ${tag.children}` } : tag;
     return <Asset {...shown} key={`tsr-meta-${JSON.stringify(shown)}`} nonce={nonce} />;
   });
@@ -47,9 +48,12 @@ export function PreviewBadge(props: PreviewDeployment) {
     <p className="pointer-events-none fixed top-1/2 left-0 z-50 flex max-h-[60dvh] -translate-y-1/2 rotate-180 items-center gap-1.5 overflow-hidden rounded-l-sm border border-r-0 border-ink bg-primary py-2.5 pr-[max(0.25rem,env(safe-area-inset-left))] pl-1 text-[0.625rem] leading-none font-semibold tracking-[0.16em] whitespace-nowrap text-primary-foreground uppercase shadow-[-0.1875rem_-0.1875rem_0_var(--color-ink)] [writing-mode:vertical-rl] print:hidden">
       {m.preview_badge()}
       {props.deployment === "" ? null : (
-        <span className="truncate font-medium tracking-normal normal-case opacity-75">
-          {props.deployment}
-        </span>
+        <>
+          {/* Keeps the words apart for screen readers and copying; `gap` spaces them on screen. */}{" "}
+          <span className="truncate font-medium tracking-normal normal-case opacity-75">
+            {props.deployment}
+          </span>
+        </>
       )}
     </p>
   );

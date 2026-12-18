@@ -6,8 +6,7 @@
  *
  * Decided at build time, the same way as `VITE_HAS_DEMO_LOGIN`: a production
  * build (Vercel rebuilds a preview it promotes) and `vite dev` get
- * `undefined`, so the badge's code is not even in their bundles and no
- * CDN-cached production page can carry it. Always defined, so a stray
+ * `undefined`, so no production page, CDN-cached or not, can carry it. Always defined, so a stray
  * `VITE_PREVIEW_DEPLOYMENT` in the environment can't turn it on.
  *
  * No `@/` imports: `vite.config.ts` loads this module.

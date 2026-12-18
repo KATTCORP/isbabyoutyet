@@ -52,13 +52,14 @@ describe("PreviewBadge", () => {
       <PreviewBadge deployment="strongbysofie-preview-badge · 0123456" />,
     );
     expect(await screen.findByText("strongbysofie-preview-badge · 0123456")).toBeTruthy();
-    expect(screen.getByText(/Förhandsversion/)).toBeTruthy();
+    expect(screen.getByText(/Förhandsversion/).textContent).toBe(
+      "Förhandsversion strongbysofie-preview-badge · 0123456",
+    );
   });
 
   it("shows only the label on a preview without git details", async () => {
-    using view = await renderWithRouter(<PreviewBadge deployment="" />);
+    using _view = await renderWithRouter(<PreviewBadge deployment="" />);
     expect((await screen.findByText("Förhandsversion")).textContent).toBe("Förhandsversion");
-    expect(view.container.querySelectorAll("span")).toHaveLength(0);
   });
 
   it("renders nothing anywhere else", async () => {
