@@ -199,7 +199,9 @@ calls `requestCdnPurge` in its own transaction, and
   write.
 - **Never stuck:** the scheduled flush is recorded in `cdnPurgeFlush`. A
   row whose flush failed, was cancelled or doesn't exist (an imported
-  table) is replaced rather than waited for.
+  table) is replaced rather than waited for, and a cron (`cdnPurge.resume`,
+  every ten minutes) schedules a flush for marks a failed flush left
+  behind.
 - **Nothing to configure:** the request is signed with a token derived
   from `BETTER_AUTH_SECRET`, which the web function and Convex both have.
   Where `SITE_URL` is `localhost` nothing is marked.

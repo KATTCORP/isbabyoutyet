@@ -74,3 +74,32 @@ test("anything but HTML is left alone", () => {
   expect(withoutSharedTraceMeta(ics)).toBe(ics);
   expect(withoutSharedTraceMeta(redirect)).toBe(redirect);
 });
+
+test("a shared page without a body (a HEAD request's) is left alone", () => {
+  const head = new Response(null, {
+    headers: { "content-type": "text/html", "vercel-cdn-cache-control": "s-maxage=300" },
+  });
+
+  expect(withoutSharedTraceMeta(head)).toBe(head);
+});
+
+test("a response without a content type is left alone", () => {
+  const bare = new Response(new TextEncoder().encode("ok"), {
+    headers: { "vercel-cdn-cache-control": "s-maxage=300" },
+  });
+
+  expect(bare.headers.get("content-type")).toBeNull();
+
+  expect(withoutSharedTraceMeta(bare)).toBe(bare);
+});
+
+test("a page cut off inside a character keeps what it has", async () => {
+  const cut = new Uint8Array([...new TextEncoder().encode("<p>H"), 0xc3]);
+  const response = withoutSharedTraceMeta(
+    new Response(cut, {
+      headers: { "content-type": "text/html", "vercel-cdn-cache-control": "s-maxage=300" },
+    }),
+  );
+
+  expect(await response.text()).toBe("<p>H\uFFFD");
+});

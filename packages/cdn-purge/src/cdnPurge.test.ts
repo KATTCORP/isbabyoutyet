@@ -197,17 +197,58 @@ describe("sendCdnPurge", () => {
     expect(deleteByTag).toHaveBeenCalledWith(["courses"]);
   });
 
-  it("waits ten seconds at most for an answer", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    await using _spy = {
-      [Symbol.asyncDispose]: async () => void timeout.mockRestore(),
+  it("gives up on a web app that doesn't answer within ten seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await using _clock = {
+      [Symbol.asyncDispose]: async () => void vi.useRealTimers(),
+    } satisfies AsyncDisposable;
+    const fetcher = vi.fn<typeof fetch>(
+      async (_input, init) =>
+        await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+
+    const sent = sendCdnPurge(
+      { ...KEY, siteUrl: "https://sofie.test", tags: ["courses"] },
+      fetcher,
+    );
+    const tenSeconds = async () => {
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(10_000);
+    };
+
+    await Promise.all([
+      expect(sent).rejects.toThrow(
+        new CdnPurgeError("No answer from https://sofie.test in ten seconds"),
+      ),
+      tenSeconds(),
+    ]);
+  });
+
+  it("leaves no timer running once answered", async () => {
+    vi.useFakeTimers();
+    await using _clock = {
+      [Symbol.asyncDispose]: async () => void vi.useRealTimers(),
     } satisfies AsyncDisposable;
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ purged: ["courses"] }));
 
     await sendCdnPurge({ ...KEY, siteUrl: "https://sofie.test", tags: ["courses"] }, fetcher);
 
-    expect(timeout).toHaveBeenCalledWith(10_000);
-    expect(fetcher.mock.calls[0]?.[1]?.signal).toBe(timeout.mock.results[0]?.value);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("throws with the status when the web app's answer can't be read", async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new Error("connection reset"));
+      },
+    });
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(broken, { status: 502 }));
+
+    await expect(
+      sendCdnPurge({ ...KEY, siteUrl: "https://sofie.test", tags: ["courses"] }, fetcher),
+    ).rejects.toThrow(new CdnPurgeError("Purging courses at https://sofie.test answered 502: "));
   });
 
   it("throws with the status and answer when the web app doesn't purge", async () => {

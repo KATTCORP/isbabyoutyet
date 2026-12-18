@@ -179,20 +179,28 @@ const SEND_TIMEOUT_MS = 10_000;
  * or no answer within ten seconds.
  */
 export async function sendCdnPurge(request: CdnPurgeRequest, fetcher: typeof fetch = fetch) {
-  const response = await fetcher(new URL(CDN_PURGE_PATH, request.siteUrl), {
-    body: JSON.stringify({ tags: request.tags }),
-    headers: {
-      Authorization: `Bearer ${await cdnPurgeToken(request)}`,
-      "Content-Type": "application/json",
-    },
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    const answer = (await response.text().catch(() => "")).slice(0, 200);
-    throw new CdnPurgeError(
-      `Purging ${request.tags.join(", ")} at ${request.siteUrl} answered ${response.status}: ${answer}`,
-    );
+  const authorization = `Bearer ${await cdnPurgeToken(request)}`;
+  // A timer of its own, cleared once answered, rather than
+  // `AbortSignal.timeout`, which would leave one running in Convex.
+  const timeout = new AbortController();
+  const timer = setTimeout(() => {
+    timeout.abort(new CdnPurgeError(`No answer from ${request.siteUrl} in ten seconds`));
+  }, SEND_TIMEOUT_MS);
+  try {
+    const response = await fetcher(new URL(CDN_PURGE_PATH, request.siteUrl), {
+      body: JSON.stringify({ tags: request.tags }),
+      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      method: "POST",
+      redirect: "error",
+      signal: timeout.signal,
+    });
+    if (!response.ok) {
+      const answer = (await response.text().catch(() => "")).slice(0, 200);
+      throw new CdnPurgeError(
+        `Purging ${request.tags.join(", ")} at ${request.siteUrl} answered ${response.status}: ${answer}`,
+      );
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }

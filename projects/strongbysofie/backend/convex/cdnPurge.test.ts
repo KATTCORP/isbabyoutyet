@@ -208,6 +208,36 @@ test("a flush that was cancelled (or failed) doesn't hold later purges up", asyn
   expect(sentTags(backend.purges)).toEqual([["courses"]]);
 });
 
+test("marks a failed flush left behind are picked up by the cron, which leaves a waiting flush alone", async () => {
+  await using backend = setup("https://strongbysofie.se");
+  const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });
+
+  await admin.mutation(api.courses.create, { course: course({}) });
+  // The flush fails (here: is cancelled), so its marks have none to come.
+  await backend.t.run(async (ctx) => {
+    for (const scheduled of await ctx.db.query("cdnPurgeFlush").collect()) {
+      await ctx.scheduler.cancel(scheduled.scheduledId);
+    }
+  });
+  await pass(backend.t, 2000);
+  expect(backend.purges).not.toHaveBeenCalled();
+
+  await backend.t.mutation(internal.cdnPurge.resume, {});
+  await pass(backend.t, 2000);
+  expect(sentTags(backend.purges)).toEqual([["courses"]]);
+
+  // The second purge is a minute away; the cron doesn't bring it forward.
+  await backend.t.mutation(internal.cdnPurge.resume, {});
+  await pass(backend.t, 2000);
+  expect(sentTags(backend.purges)).toEqual([["courses"]]);
+  await pass(backend.t, 60_000);
+  expect(sentTags(backend.purges)).toEqual([["courses"], ["courses"]]);
+
+  await backend.t.mutation(internal.cdnPurge.resume, {});
+  await pass(backend.t, 60_000);
+  expect(sentTags(backend.purges)).toEqual([["courses"], ["courses"]]);
+});
+
 test("a developer's machine has no CDN: nothing is marked or sent", async () => {
   await using backend = setup("http://localhost:3004");
   const admin = await signedInUser(backend.t, { email: "sofie@example.com", isAdmin: true });

@@ -13,7 +13,9 @@
  *   scheduled mutation (exactly once) that sends and then schedules itself
  *   again while any mark is left, so a failed or lost send is retried. A
  *   flush that failed or was cancelled, or a row that names no scheduled
- *   flush, never holds a request up: it is replaced.
+ *   flush, never holds a request up: it is replaced. A flush that threw
+ *   leaves its marks waiting, so a cron ({@link resume}) schedules one
+ *   every ten minutes while any is left without one.
  * - **Twice:** a mark goes once the web app has purged its tag twice at the
  *   mark's latest version, the second time a minute after the first. A page
  *   that was rendered from the data before the write and reached the CDN
@@ -33,6 +35,7 @@ import { v } from "convex/values";
 import { CDN_PURGE_APP } from "../src/cacheTags";
 import { internal } from "./_generated/api";
 import { env, internalAction, internalMutation } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 
 /** How long a request waits for others to share its flush. */
@@ -60,6 +63,12 @@ function cdnSiteUrl() {
   return siteUrl === undefined || isLocalSiteUrl(siteUrl) ? null : siteUrl;
 }
 
+/** Whether a `cdnPurgeFlush` row's flush is still to run (not failed, cancelled or missing). */
+async function willRun(ctx: MutationCtx, scheduled: Doc<"cdnPurgeFlush">) {
+  const job = await ctx.db.system.get("_scheduled_functions", scheduled.scheduledId);
+  return job?.state.kind === "pending" || job?.state.kind === "inProgress";
+}
+
 /**
  * Makes sure a flush runs by `at`: keeps an earlier one that is still to
  * run, or moves a later one forward. A row whose flush failed, was
@@ -68,12 +77,11 @@ function cdnSiteUrl() {
  */
 async function flushBy(ctx: MutationCtx, at: number) {
   for (const scheduled of await ctx.db.query("cdnPurgeFlush").collect()) {
-    const job = await ctx.db.system.get("_scheduled_functions", scheduled.scheduledId);
-    const pending = job?.state.kind === "pending" || job?.state.kind === "inProgress";
+    const pending = await willRun(ctx, scheduled);
     if (pending && scheduled.at <= at) {
       return;
     }
-    if (job?.state.kind === "pending") {
+    if (pending) {
       await ctx.scheduler.cancel(scheduled.scheduledId);
     }
     await ctx.db.delete("cdnPurgeFlush", scheduled._id);
@@ -105,6 +113,29 @@ export async function requestCdnPurge(ctx: MutationCtx, tags: ReadonlyArray<stri
   }
   await flushBy(ctx, now + COALESCE_MS);
 }
+
+/**
+ * The cron's safety net (`crons.ts`): a flush that threw leaves its marks
+ * with no flush to come until the next write, so this schedules one
+ * whenever a mark is left. A flush still to run is kept as it is.
+ */
+export const resume = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if ((await ctx.db.query("cdnPurgeTags").first()) === null) {
+      return null;
+    }
+    for (const scheduled of await ctx.db.query("cdnPurgeFlush").collect()) {
+      if (await willRun(ctx, scheduled)) {
+        // A retry backing off keeps its time.
+        return null;
+      }
+    }
+    await flushBy(ctx, Date.now() + COALESCE_MS);
+    return null;
+  },
+  returns: v.null(),
+});
 
 /** Sends every mark, and runs again (a minute later, or more for an old mark) while any is left. */
 export const flush = internalMutation({

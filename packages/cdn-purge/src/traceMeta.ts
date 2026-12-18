@@ -10,12 +10,6 @@
 /** What Sentry's `getTraceMetaTags` writes: one tag per trace header. */
 const TRACE_META = /<meta name="(?:sentry-trace|baggage|traceparent)" content="[^"]*"\/>/g;
 
-/** Whether Vercel's CDN may keep `response`: it has a CDN header that isn't private. */
-function isShared(response: Response) {
-  const cdn = response.headers.get("vercel-cdn-cache-control");
-  return cdn !== null && !/\b(?:private|no-store)\b/.test(cdn);
-}
-
 /**
  * `response` without Sentry's trace `<meta>` tags when it is HTML the CDN
  * may share; any other response as it is. Wraps the Sentry-wrapped server
@@ -33,7 +27,10 @@ function isShared(response: Response) {
  */
 export function withoutSharedTraceMeta(response: Response) {
   const html = response.headers.get("content-type")?.startsWith("text/html") ?? false;
-  if (!html || !isShared(response) || response.body === null) {
+  // Vercel's CDN may keep it: it has a CDN header that isn't private.
+  const cdn = response.headers.get("vercel-cdn-cache-control");
+  const shared = cdn !== null && !/\b(?:private|no-store)\b/.test(cdn);
+  if (!html || !shared || response.body === null) {
     return response;
   }
   const decoder = new TextDecoder();
