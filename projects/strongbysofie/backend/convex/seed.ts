@@ -152,10 +152,12 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       ),
     sessionIds: [...demo.sessionIds],
     sessionsPerWeek,
+    // The admins heard of every demo booking when it was made.
+    adminNoticeState: { at: createdAt, kind: "sent" },
     state:
       demo.state.kind === "cancelled"
         ? { at: createdAt, kind: "cancelled" }
-        : { adminNotifiedAt: createdAt, at: createdAt, kind: "confirmed" },
+        : { kind: "reserved", since: createdAt },
     status: demo.state.kind,
     updatedAt: createdAt,
   } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;

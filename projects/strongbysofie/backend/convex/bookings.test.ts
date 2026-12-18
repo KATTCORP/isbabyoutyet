@@ -461,7 +461,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   });
 });
 
-test("a booking's lifecycle state follows it: reserved, confirmed, paid, cancelled", async () => {
+test("a booking's lifecycle state and admin notice follow it: reserved, the admins told, paid, cancelled", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -478,25 +478,22 @@ test("a booking's lifecycle state follows it: reserved, confirmed, paid, cancell
   }
   const rowOf = async (id = inserted.bookingId) =>
     await t.run(async (ctx) => await ctx.db.get("bookings", id));
-  const stateOf = async (id = inserted.bookingId) => (await rowOf(id))?.state;
   const now = (await rowOf())?.createdAt ?? 0;
-  expect(await stateOf()).toStrictEqual({
-    kind: "reserved",
-    notifyBy: now + 15 * 60_000,
-    since: now,
+  expect(await rowOf()).toMatchObject({
+    adminNoticeState: { kind: "pending", notifyBy: now + 15 * 60_000 },
+    state: { kind: "reserved", since: now },
   });
 
-  // Its confirmation went: confirmed, and the admins are told.
+  // Its confirmation went: the admins are told (then, before the machines), still reserved.
   vi.advanceTimersByTime(1000);
   const sentAt = Date.now();
   await t.mutation(internal.bookings.markEmailed, {
     bookingId: inserted.bookingId,
     email: "confirmation",
   });
-  expect(await stateOf()).toStrictEqual({
-    adminNotifiedAt: sentAt,
-    at: sentAt,
-    kind: "confirmed",
+  expect(await rowOf()).toMatchObject({
+    adminNoticeState: { at: sentAt, kind: "sent" },
+    state: { kind: "reserved", since: now },
   });
   // A second word of it changes nothing.
   vi.advanceTimersByTime(1000);
@@ -504,14 +501,14 @@ test("a booking's lifecycle state follows it: reserved, confirmed, paid, cancell
     bookingId: inserted.bookingId,
     email: "confirmation",
   });
-  expect(await stateOf()).toMatchObject({ at: sentAt, kind: "confirmed" });
+  expect((await rowOf())?.adminNoticeState).toStrictEqual({ at: sentAt, kind: "sent" });
 
   // `start` sends the confirmation itself.
   const bea = await bookingRow(
     t,
     (await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] })).reference,
   );
-  expect(bea.state).toMatchObject({ kind: "confirmed" });
+  expect(bea).toMatchObject({ adminNoticeState: { kind: "sent" }, state: { kind: "reserved" } });
 
   await admin.mutation(api.bookings.markPaid, {
     bookingId: inserted.bookingId,
@@ -526,22 +523,23 @@ test("a booking's lifecycle state follows it: reserved, confirmed, paid, cancell
   expect(cancelled?.state).toStrictEqual({ at: cancelled?.updatedAt, kind: "cancelled" });
 });
 
-test("the deploy step writes the lifecycle state on bookings from before it, once", async () => {
+test("the deploy step brings every booking's state and admin notice to their current shape, once", async () => {
   await using env = setup();
   const t = env.t;
   const admin = await sofie(t);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const booked = await Promise.all(
-    ["Anna Andersson", "Bea Berg", "Cecilia Carlsson", "Disa Dahl"].map(
+    ["Anna Andersson", "Bea Berg", "Cecilia Carlsson", "Disa Dahl", "Ebba Ek", "Fia Falk"].map(
       async (name) => await book(t, { courseId, name, sessionIds: ["tue"] }),
     ),
   );
-  const [anna, bea, cecilia, disa] = await Promise.all(
+  const rows = await Promise.all(
     booked.map(async (booking) => await bookingRow(t, booking.reference)),
   );
-  if (!anna || !bea || !cecilia || !disa) {
-    throw new Error("expected four bookings");
+  const [anna, bea, cecilia, disa, ebba, fia] = rows;
+  if (!anna || !bea || !cecilia || !disa || !ebba || !fia) {
+    throw new Error("expected six bookings");
   }
   await admin.mutation(api.bookings.markPaid, {
     bookingId: bea._id,
@@ -549,35 +547,55 @@ test("the deploy step writes the lifecycle state on bookings from before it, onc
     paidOn: "2027-01-12",
   });
   await admin.mutation(api.bookings.cancel, { bookingId: cecilia._id });
-  // Before `state`: none of them has one, and Disa's confirmation never went.
+  const at = anna.createdAt;
+  // As earlier code left them: none at all (Anna, Bea, Cecilia), the first shape (Disa,
+  // Ebba, Fia: announced, confirmed, reserved with its deadline), and no admin notice.
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query("bookings").collect()) {
-      await ctx.db.patch("bookings", row._id, { state: undefined });
+      await ctx.db.patch("bookings", row._id, { adminNoticeState: undefined, state: undefined });
     }
     await ctx.db.patch("bookings", disa._id, {
-      emails: { confirmationSentAt: null, receiptSentAt: null },
+      state: { adminNotifiedAt: at + 1, kind: "announced", since: at },
+    });
+    await ctx.db.patch("bookings", ebba._id, {
+      state: { adminNotifiedAt: at + 2, at: at + 2, kind: "confirmed" },
+    });
+    await ctx.db.patch("bookings", fia._id, {
+      state: { kind: "reserved", notifyBy: at + 900_000, since: at },
     });
   });
-  vi.advanceTimersByTime(60_000);
 
-  expect(await t.mutation(internal.bookings.backfillState, {})).toStrictEqual({ written: 4 });
-  const states = Object.fromEntries(
-    (await bookingRows(t)).map((row) => [row.reference, row.state]),
+  expect(await t.mutation(internal.bookings.backfillState, {})).toStrictEqual({ written: 6 });
+  const after = Object.fromEntries(
+    (await bookingRows(t)).map((row) => [row.reference, [row.state, row.adminNoticeState]]),
   );
   const paid = await bookingRow(t, bea.reference);
-  expect(states).toStrictEqual({
-    [anna.reference]: {
-      adminNotifiedAt: anna.emails.confirmationSentAt,
-      at: anna.emails.confirmationSentAt,
-      kind: "confirmed",
-    },
-    [bea.reference]: { at: paid.updatedAt, kind: "paid", receipt: paid.receipt },
-    [cecilia.reference]: {
-      at: (await bookingRow(t, cecilia.reference)).updatedAt,
-      kind: "cancelled",
-    },
-    // Nobody is to tell the admins of one from before: they see it on /admin.
-    [disa.reference]: { adminNotifiedAt: disa.createdAt, kind: "announced", since: disa.createdAt },
+  expect(after).toStrictEqual({
+    [anna.reference]: [
+      { kind: "reserved", since: anna.createdAt },
+      { at: anna.emails.confirmationSentAt, kind: "sent" },
+    ],
+    [bea.reference]: [
+      { at: paid.updatedAt, kind: "paid", receipt: paid.receipt },
+      { at: bea.emails.confirmationSentAt, kind: "sent" },
+    ],
+    [cecilia.reference]: [
+      { at: (await bookingRow(t, cecilia.reference)).updatedAt, kind: "cancelled" },
+      { at: cecilia.emails.confirmationSentAt, kind: "sent" },
+    ],
+    [disa.reference]: [
+      { kind: "reserved", since: at },
+      { at: at + 1, kind: "sent" },
+    ],
+    [ebba.reference]: [
+      { kind: "reserved", since: ebba.createdAt },
+      { at: at + 2, kind: "sent" },
+    ],
+    // Still due to hear of it: its deadline moves to the admin notice.
+    [fia.reference]: [
+      { kind: "reserved", since: at },
+      { kind: "pending", notifyBy: at + 900_000 },
+    ],
   });
   expect(await t.mutation(internal.bookings.backfillState, {})).toStrictEqual({ written: 0 });
 });

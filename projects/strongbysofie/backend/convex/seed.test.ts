@@ -124,9 +124,10 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
     ),
   );
   expect(rows.every((row) => (row.status === "paid") === (row.receipt !== null))).toBe(true);
-  // Each has its lifecycle state: a booked one's confirmation went, so it is confirmed.
+  // Each has its lifecycle state, and the admins heard of each.
+  expect(rows.every((row) => row.adminNoticeState?.kind === "sent")).toBe(true);
   const kinds = {
-    booked: "confirmed",
+    booked: "reserved",
     cancelled: "cancelled",
     paid: "paid",
   } as const satisfies Record<Doc<"bookings">["status"], BookingState["kind"]>;
