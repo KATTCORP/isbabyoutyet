@@ -39,6 +39,12 @@ function adminCalendarPath(token: string) {
 
 /** The addresses the admin's calendar card offers. */
 export type AdminCalendarLinks = {
+  /**
+   * Google Calendar's "add by URL" page with the feed filled in
+   * (`?cid=`, the `webcal://` address): the route that works from its
+   * Android app too.
+   */
+  readonly google: string;
   /** The feed itself, to paste into a calendar app (or Google's "add by URL" page). */
   readonly https: string;
   /** The same as `webcal://`, which opens the device's calendar app to subscribe. */
@@ -47,7 +53,12 @@ export type AdminCalendarLinks = {
 
 export function adminCalendarLinks(opts: { siteUrl: string; token: string }): AdminCalendarLinks {
   const https = `${opts.siteUrl.replace(/\/$/, "")}${adminCalendarPath(opts.token)}`;
-  return { https, webcal: https.replace(/^https?:/, "webcal:") };
+  const webcal = https.replace(/^https?:/, "webcal:");
+  return {
+    google: `https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=${encodeURIComponent(webcal)}`,
+    https,
+    webcal,
+  };
 }
 
 const STATUS_LINES = {

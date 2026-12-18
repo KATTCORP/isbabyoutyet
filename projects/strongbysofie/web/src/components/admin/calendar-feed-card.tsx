@@ -19,9 +19,6 @@ import { toast } from "sonner";
 import type { AdminCalendarLinks } from "@/lib/admin-calendar";
 import { m } from "@/paraglide/messages";
 
-/** Google's own "add by URL" page, where a pasted address works from any browser, a phone's too. */
-const GOOGLE_ADD_BY_URL = "https://calendar.google.com/calendar/u/0/r/settings/addbyurl";
-
 /** A press that makes a new address, and whether it is on its way. */
 type Rotate = { rotate: () => void; rotating: boolean };
 
@@ -113,10 +110,11 @@ function CreateButton(props: { onRotate: () => Promise<void> }) {
 }
 
 /**
- * Two ways to subscribe, the same on every device. "Google Kalender" copies
- * the address and opens Google's "add by URL" page in a new tab, to paste
- * it there: the route that works from a phone too (Google's `?cid=` link
- * doesn't sync in its Android app). "Apple, Outlook eller annan kalender"
+ * Two ways to subscribe, the same on every device. "Google Kalender" opens
+ * Google's "add by URL" page in a new tab with the address filled in
+ * (`links.google`), and copies it too in case the field comes up empty:
+ * the route that works from a phone too (Google's subscribe link,
+ * `calendar/r?cid=`, doesn't sync in its Android app). "Apple, Outlook eller annan kalender"
  * is `webcal://`. Then the address with "Kopiera länk" for anywhere else,
  * that the link is private, and "Byt länk". Nothing to download: a copy
  * would never update.
@@ -128,9 +126,9 @@ function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<v
       <div className="flex flex-wrap items-center gap-2">
         <a
           className={buttonVariants({ className: "h-11" })}
-          href={GOOGLE_ADD_BY_URL}
+          href={links.google}
           onClick={() => {
-            // Copy first; the link itself opens the page, so no popup blocker stops it.
+            // A backup if the field comes up empty; the link itself opens the page, so no popup blocker stops it.
             void navigator.clipboard.writeText(links.https).then(
               () => {
                 toast.success(m.admin_calendar_google_copied());

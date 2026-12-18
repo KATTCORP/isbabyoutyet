@@ -28,7 +28,7 @@ test("without an address, the card offers to make one", async () => {
   expect(onRotate).toHaveBeenCalledOnce();
 });
 
-test("with an address: Google Kalender copies it and opens Google's add-by-URL page, or webcal://, or copy it", async () => {
+test("with an address: Google Kalender opens Google's add-by-URL page filled in and copies it, or webcal://, or copy it", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   using _restore = {
@@ -44,20 +44,20 @@ test("with an address: Google Kalender copies it and opens Google's add-by-URL p
   expect(screen.getByLabelText<HTMLInputElement>(m.admin_calendar_link_label()).value).toBe(
     LINKS.https,
   );
-  // Google: its add-by-URL page in a new tab, with the address copied to paste there. No cid= link.
+  // Google: its add-by-URL page in a new tab, the webcal:// address filled in (and copied too).
   const google = screen.getByRole("link", { name: m.calendar_google() });
   expect(google.getAttribute("href")).toBe(
-    "https://calendar.google.com/calendar/u/0/r/settings/addbyurl",
+    "https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=webcal%3A%2F%2Fstrongbysofie.se%2Fcalendar%2Fadmin%2Fq7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv.ics",
   );
   expect(google.getAttribute("target")).toBe("_blank");
   expect(screen.getByText(m.admin_calendar_google_hint())).toBeTruthy();
   expect(screen.getByRole("link", { name: m.calendar_other() }).getAttribute("href")).toBe(
     LINKS.webcal,
   );
-  // Only subscriptions: nothing to download, no cid= link, no one-off Google event.
+  // Only subscriptions: nothing to download, no calendar/r?cid= link, no one-off Google event.
   expect(
     Array.from(document.querySelectorAll("a"), (link) => link.getAttribute("href") ?? ""),
-  ).toEqual(["https://calendar.google.com/calendar/u/0/r/settings/addbyurl", LINKS.webcal]);
+  ).toEqual([LINKS.google, LINKS.webcal]);
 
   // jsdom doesn't open the tab: the click only runs our copy.
   google.addEventListener("click", (event) => {

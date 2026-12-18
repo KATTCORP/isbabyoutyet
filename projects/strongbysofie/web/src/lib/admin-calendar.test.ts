@@ -194,8 +194,9 @@ test("a wrong or replaced token is not found", async () => {
   expect(await response.text()).toBe("Not found");
 });
 
-test("the card's links: the address, and webcal:// for the calendar app", () => {
+test("the card's links: the address, webcal:// for the calendar app, and Google's add-by-URL page filled in", () => {
   expect(adminCalendarLinks({ siteUrl: `${SITE}/`, token: TOKEN })).toEqual({
+    google: `https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=webcal%3A%2F%2Fstrongbysofie.se%2Fcalendar%2Fadmin%2F${TOKEN}.ics`,
     https: `${SITE}/calendar/admin/${TOKEN}.ics`,
     webcal: `webcal://strongbysofie.se/calendar/admin/${TOKEN}.ics`,
   });
