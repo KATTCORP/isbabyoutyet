@@ -847,8 +847,8 @@ liten omväg…", each held at least 600 ms, read out by screen readers), a
 bar that fills with the steps, light lines in turn after about 8 seconds
 (CSS, in a fixed order per booking, none twice) under the steady "Din
 plats är reserverad … länken till din bokning kommer i mejlet". `sent`
-(Resend took it, and no webhook said more in 2 minutes: none on
-previews, a broken one in production): "Bekräftelsen är skickad till …",
+(Resend took it, and no webhook said more in 2 minutes: a broken one in
+production, or a `+silent` test address): "Bekräftelsen är skickad till …",
 still not "bokad". Until delivered, a box asks to save the page's link
 (a bounce may come after the person has left), with a button that copies
 it.
@@ -1595,8 +1595,8 @@ test-address picker reads too:
 | a `+silent` label                          | taken, then no events: `silent` after 2 minutes                                                                                                    |
 
 An address is `<base>[+<label>…]@<domain>`. A label counts anywhere after
-the first `+`, on any domain (`anna+delay@example.com`); `bounced` and
-`complained` count as the base on `resend.dev`, with any labels
+the first `+`, on any domain (`anna+delay@example.com`); `bounced`,
+`complained` and `suppressed` count as the base on `resend.dev`, with any labels
 (`bounced+k3f9@resend.dev`); a label wins over a base. With several case
 labels the list's order decides, not where they stand in the address:
 `anna+reject+delay@example.com` is delayed (`delay` comes before
