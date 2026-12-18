@@ -9,7 +9,6 @@ import { storedCourseFieldsValidator } from "./courseValidators";
 import {
   bookingEmailContentFieldsValidator,
   bookingEmailFieldsValidator,
-  legacyEmailDeliveryFieldsValidator,
   parkedWebhookEventFieldsValidator,
 } from "./bookingEmailValidators";
 import { supportedLocaleValidator } from "./i18n";
@@ -109,12 +108,6 @@ export default defineSchema({
   })
     .index("by_slug", ["slug"])
     .index("by_courseId", ["courseId"]),
-
-  // The table before `bookingEmails`: nothing reads or writes it, and every
-  // deploy empties it (`emailDeliveries.deleteLegacyDeliveries`). Kept only
-  // so Convex accepts the deploy while production still has rows; a
-  // follow-up drops it.
-  emailDeliveries: defineTable(legacyEmailDeliveryFieldsValidator),
 
   // Every call an AI agent made to a tool of the admin MCP server
   // (`mcp.ts`), shown at `/admin/api-keys` as "Senaste API-anrop". Never

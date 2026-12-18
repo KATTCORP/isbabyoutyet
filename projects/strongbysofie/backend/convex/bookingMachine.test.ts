@@ -692,42 +692,6 @@ test("the receipt's facts are only there for a paid booking, and a page with no 
   expect(await t.query(internal.bookings.bookingEmailContext, { bookingId: anna.id })).toBeNull();
 });
 
-test("the deploy step takes the old status and receipt off bookings from before the machine, once", async () => {
-  await using env = setup(acceptsAll);
-  const t = env.t;
-  await keepAppIdsApart(t);
-  const { admin, courseId } = await openCourse(t);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const anna = await book(t, startArgs(courseId));
-  const bea = await book(t, startArgs(courseId, "bea@example.com"));
-  await admin.mutation(api.bookings.markPaid, {
-    bookingId: bea.id,
-    method: "swish",
-    paidOn: "2027-01-12",
-  });
-  const paid = await stateOf(t, bea.id);
-  if (paid?.kind !== "paid") {
-    throw new Error("expected Bea's booking paid");
-  }
-  // A receipt the state doesn't keep: refused, and nothing dropped.
-  await t.run(async (ctx) => {
-    await ctx.db.patch("bookings", anna.id, { receipt: paid.receipt, status: "paid" });
-    await ctx.db.patch("bookings", bea.id, { receipt: paid.receipt, status: "paid" });
-  });
-  await expect(t.mutation(internal.bookings.dropLegacyFields, {})).rejects.toThrow(
-    `Booking ${anna.reference}: its receipt ${paid.receipt.number} isn't in its state (reserved); nothing dropped`,
-  );
-  expect((await t.run(async (ctx) => await ctx.db.get("bookings", bea.id)))?.status).toBe("paid");
-  // The same receipt as the state's, and none at all: dropped.
-  await t.run(async (ctx) => {
-    await ctx.db.patch("bookings", anna.id, { receipt: null, status: "booked" });
-  });
-  expect(await t.mutation(internal.bookings.dropLegacyFields, {})).toEqual({ changed: 2 });
-  const rows = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
-  expect(rows.every((row) => row.status === undefined && row.receipt === undefined)).toBe(true);
-  expect(await t.mutation(internal.bookings.dropLegacyFields, {})).toEqual({ changed: 0 });
-});
-
 test("a confirmation that isn't the booking's latest tells it nothing when it settles", async () => {
   await using env = setup((to) => (to === "anna@example.com" ? unavailable() : acceptsAll(to)));
   const t = env.t;
@@ -764,73 +728,6 @@ test("a confirmation that isn't the booking's latest tells it nothing when it se
     statusAt: Date.now(),
   });
   expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
-});
-
-test("jobs the code before the machines scheduled still do their work, once, and never delete a booking", async () => {
-  await using env = setup(acceptsAll);
-  const t = env.t;
-  await keepAppIdsApart(t);
-  const { admin, courseId } = await openCourse(t);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const anna = await book(t, startArgs(courseId));
-  const emails = async (kind: "notification" | "receipt") =>
-    (await t.run(async (ctx) => await ctx.db.query("bookingEmails").collect())).filter(
-      (email) => email.kind === kind,
-    );
-  using warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
-  using errors = vi.spyOn(console, "error").mockImplementation(() => {});
-
-  // The old safety net: the booking stays.
-  await t.mutation(internal.bookings.dropUnconfirmed, { bookingId: anna.id });
-  expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
-  // The old report: an error line, not a throw.
-  await t.mutation(internal.bookings.reportUnsentConfirmation, {
-    reason: "Resend rejected the message (503)",
-    reference: anna.reference,
-  });
-  expect(errors).toHaveBeenCalledWith(
-    "booking.email_not_sent",
-    expect.objectContaining({ reference: anna.reference }),
-  );
-
-  // The old notification job: queued once.
-  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: anna.id });
-  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: anna.id });
-  expect((await emails("notification")).map((email) => email.to)).toEqual(["sofie@example.com"]);
-  // The old receipt job: nothing before it is paid, then once.
-  await t.action(internal.bookingEmail.sendReceiptEmail, { bookingId: anna.id });
-  expect(await emails("receipt")).toEqual([]);
-  await admin.mutation(api.bookings.markPaid, {
-    bookingId: anna.id,
-    method: "swish",
-    paidOn: "2027-01-12",
-  });
-  await t.action(internal.bookingEmail.sendReceiptEmail, { bookingId: anna.id });
-  expect(await emails("receipt")).toHaveLength(1);
-  expect(warnings).toHaveBeenCalledWith("booking.legacy_email_skipped", {
-    email: "receipt",
-    reference: anna.reference,
-  });
-  // For a booking that's gone (never done by the app): nothing, and said so.
-  const gone = await t.run(async (ctx) => {
-    const row = await ctx.db.get("bookings", anna.id);
-    if (!row) {
-      throw new Error("expected Anna's booking");
-    }
-    const { _creationTime: _created, _id: _ownId, ...fields } = row;
-    const id = await ctx.db.insert("bookings", fields);
-    await ctx.db.delete("bookings", id);
-    return id;
-  });
-  await t.mutation(internal.bookings.dropUnconfirmed, { bookingId: gone });
-  await t.action(internal.bookingEmail.sendAdminNotifications, { bookingId: gone });
-  expect(warnings).toHaveBeenCalledWith("booking.drop_unconfirmed_skipped", {
-    reference: "(gone)",
-  });
-  expect(warnings).toHaveBeenCalledWith("booking.legacy_email_skipped", {
-    email: "notification",
-    reference: "(gone)",
-  });
 });
 
 test("refused for a reason of ours (403): the page says it comes as soon as it can, offers no other address, and an admin tries it again", async () => {

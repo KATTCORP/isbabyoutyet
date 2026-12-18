@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Where each email a booking sent stands (`emailDeliveries` table): what the
+ * Where each email a booking sent stands (`bookingEmails` table): what the
  * sender answered, then what Resend's webhooks report. Shared with the web
  * app, which words each status for Sofie.
  */

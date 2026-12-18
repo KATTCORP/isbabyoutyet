@@ -22,8 +22,6 @@ const EMPTIED_BY_RESET = {
   courseSlugHistory: true,
   // The demo bookings' emails' written content, and webhook events none claimed.
   bookingEmailContents: true,
-  // The table before `bookingEmails`: nothing writes it any more.
-  emailDeliveries: true,
   // The API calls name courses the reset deletes.
   mcpAuditLog: true,
   // People's own API keys, like their accounts: they made them, no seed does.

@@ -117,23 +117,6 @@ export const bookingEmailFieldsValidator = v.object({
   to: v.string(),
 });
 
-/**
- * A row of `emailDeliveries`, the table before `bookingEmails`: nothing
- * reads or writes it, and every deploy empties it
- * (`emailDeliveries.deleteLegacyDeliveries`). Kept only so Convex accepts
- * the deploy while production still has rows; a follow-up drops it.
- */
-export const legacyEmailDeliveryFieldsValidator = v.object({
-  bookingId: v.id("bookings"),
-  dismissedAt: v.union(v.number(), v.null()),
-  kind: bookingEmailKindValidator,
-  problem: v.union(v.string(), v.null()),
-  resendId: v.union(v.string(), v.null()),
-  status: emailDeliveryStatusValidator,
-  statusAt: v.number(),
-  to: v.string(),
-});
-
 /** How a booking's email stands, as admins see it. */
 export const bookingEmailStatusValidator = v.object({
   /** Attempts made so far: the 3 of "försöker igen (3/12)". */

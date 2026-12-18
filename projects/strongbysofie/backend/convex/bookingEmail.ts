@@ -265,34 +265,3 @@ export const attempt = internalAction({
   },
   returns: v.null(),
 });
-
-// ---------------------------------------------------------------------------
-// The functions the code before the machines scheduled, kept for one deploy so
-// a job already scheduled when it lands still does its work (or says why not).
-// @todo Remove with the old email table (backend README, Schema changes).
-
-/** The admins' notification, as scheduled before the machines: queued now, unless it already is. */
-export const sendAdminNotifications = internalAction({
-  args: { bookingId: v.id("bookings") },
-  handler: async (ctx, args) => {
-    await ctx.runMutation(internal.emailDeliveries.queueLegacy, {
-      bookingId: args.bookingId,
-      kind: "notification",
-    });
-    return null;
-  },
-  returns: v.null(),
-});
-
-/** The receipt, as scheduled before the machines: queued now, unless it already is. */
-export const sendReceiptEmail = internalAction({
-  args: { bookingId: v.id("bookings") },
-  handler: async (ctx, args) => {
-    await ctx.runMutation(internal.emailDeliveries.queueLegacy, {
-      bookingId: args.bookingId,
-      kind: "receipt",
-    });
-    return null;
-  },
-  returns: v.null(),
-});

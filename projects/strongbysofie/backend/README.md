@@ -1765,14 +1765,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
   `RESEND_API_KEY`, `PERSONAL_DATA_KEY` and, when the Vercel project has it
   for the target, `RESEND_WEBHOOK_SECRET` from the Vercel project, plus
-  `SITE_URL` and `VERCEL_ENV` from the deployment. On every target it then
-  deletes the old `emailDeliveries` rows (a batch at a time until none are
-  left), takes bookings' old `status` and `receipt` off (refusing, and
-  dropping nothing, if a receipt isn't the one the `paid` state keeps), and
-  wakes the state machines' timers' loop (`machines:wakeTimerLoop`), which
-  only hears of deadlines from the library's own steps
-  ([Schema changes](#schema-changes)).
-  On previews it then empties
+  `SITE_URL` and `VERCEL_ENV` from the deployment. On previews it then empties
   the demo data ([`demoReset.ts`](convex/demoReset.ts): every table but the
   accounts, and never on production) and runs the three
   [demo data](#demo-data) seeds again, so each push shows the seed its own
@@ -1874,38 +1867,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Seven transients exist.
-
-**Jobs scheduled before the machines.** A deploy may land while jobs the
-code before it scheduled are still waiting, so their functions stay for
-one deploy, with their names and arguments: `bookings.dropUnconfirmed`
-(only logs: bookings are never deleted now),
-`bookings.reportUnsentConfirmation` (an error line instead of a throw),
-and `bookingEmail.sendAdminNotifications` / `sendReceiptEmail`, which queue
-that email through the machine unless the booking already has it
-(`emailDeliveries.queueLegacy`). A booking with no confirmation row (from
-before them) reads as `unknown` on its page, never "delivered". The
-follow-up removes them.
-
-**A booking's old status and receipt.** `bookings.state`, the booking
-machine's, holds what `status` and `receipt` did (`paid` carries the
-receipt). [#599](https://github.com/KATTCORP/isbabyoutyet/pull/599) wrote
-`state` beside them and backfilled it; here it is required, nothing reads
-or writes the two any more, and `configure:vercel` runs
-`bookings:dropLegacyFields`, which takes them off every row (safe to run
-again). They stay optional in `bookingFieldsValidator` only until
-production has run it. **To finish:** a follow-up removes the two fields
-and the deploy step.
-
-**The old email table.** `bookingEmails` replaced `emailDeliveries`.
-Production's rows there are test bookings' only, so they are dropped, not
-copied: `configure:vercel` runs `emailDeliveries:deleteLegacyDeliveries` on
-every deploy, and nothing else reads or writes the table. It stays in the
-schema (`legacyEmailDeliveryFieldsValidator` in
-[`bookingEmailValidators.ts`](convex/bookingEmailValidators.ts)) only
-because Convex refuses a deploy whose schema drops a table that still has
-rows. **To finish:** once production has deployed this, a follow-up
-removes the table, its validator and the deploy step.
+Four transients exist.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-

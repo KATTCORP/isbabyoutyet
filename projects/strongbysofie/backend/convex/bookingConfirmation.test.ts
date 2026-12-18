@@ -961,43 +961,6 @@ test("the Resend component's copies of old emails are pruned daily; the booking'
   expect(await confirmationRow(t)).toMatchObject({ resendId: "re_anna", status: "silent" });
 });
 
-test("every deploy deletes the rows of the table before bookingEmails", async () => {
-  await using env = setup(() => accepted("re_anna"));
-  const t = env.t;
-  await keepAppIdsApart(t);
-  const { courseId } = await openCourse(t, null);
-  const anna = await book(t, startArgs(courseId));
-  const bookingId = (await rows(t)).bookings.find((row) => row.reference === anna.reference)?._id;
-  if (!bookingId) {
-    throw new Error("expected the booking");
-  }
-  // As production's rows from before the machine.
-  await t.run(async (ctx) => {
-    await ctx.db.insert("emailDeliveries", {
-      bookingId,
-      dismissedAt: null,
-      kind: "confirmation",
-      problem: null,
-      resendId: "re_old",
-      status: "delivered",
-      statusAt: Date.now(),
-      to: "anna@example.com",
-    });
-  });
-
-  expect(await t.mutation(internal.emailDeliveries.deleteLegacyDeliveries, {})).toEqual({
-    deleted: 1,
-    more: false,
-  });
-  expect(await t.mutation(internal.emailDeliveries.deleteLegacyDeliveries, {})).toEqual({
-    deleted: 0,
-    more: false,
-  });
-  expect(await t.run(async (ctx) => await ctx.db.query("emailDeliveries").collect())).toEqual([]);
-  // The new table's rows stay.
-  expect((await rows(t)).deliveries).toMatchObject([{ kind: "confirmation" }]);
-});
-
 test("a retry sends exactly what the first attempt wrote, under the same key, though the course changed since", async () => {
   // The first attempt times out on our side although Resend may have taken it; the retry
   // must match it byte for byte, or Resend refuses the key (409 invalid_idempotent_request).

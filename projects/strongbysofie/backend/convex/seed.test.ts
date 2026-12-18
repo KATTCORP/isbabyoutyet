@@ -125,8 +125,6 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
       (_unused, index) => `SBS-2026-${String(index + 1).padStart(4, "0")}`,
     ),
   );
-  // Nothing writes the old fields any more.
-  expect(rows.every((row) => row.status === undefined && row.receipt === undefined)).toBe(true);
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // Personnummer are sealed here too.
   expect(JSON.stringify(rows)).not.toContain("19881101");
