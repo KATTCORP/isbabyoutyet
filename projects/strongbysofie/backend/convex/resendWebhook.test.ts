@@ -1,22 +1,57 @@
+import { advanceTime } from "@convex-dev/state-machines/test";
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
-import { webhookSignature } from "../src/webhookSignature";
-import { api } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import { RESEND_WEBHOOK_PATH } from "./resendWebhook";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { bookedOf, modules, registerComponents, signedInUser } from "./test.setup";
+import {
+  bookedOf,
+  keepAppIdsApart,
+  modules,
+  registerComponents,
+  resendComponentEmailId,
+  signedInUser,
+} from "./test.setup";
 
 /** A made-up signing secret, in Resend's shape (`whsec_` and base64). */
 const SECRET = `whsec_${btoa("a test secret, not Resend's")}`;
 
-/** A backend with `secret` as its `RESEND_WEBHOOK_SECRET`, and one booking whose confirmation Resend accepted as `re_anna`. */
+/** `v1,<base64>`: the HMAC-SHA256 of `content` under the `whsec_` secret's key, as Resend (Svix) signs. */
+async function webhookSignature(opts: { content: string; secret: string }) {
+  const keyBytes = Uint8Array.from(atob(opts.secret.slice("whsec_".length)), (char) =>
+    char.charCodeAt(0),
+  );
+  const key = await crypto.subtle.importKey(
+    "raw",
+    keyBytes,
+    { hash: "SHA-256", name: "HMAC" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(opts.content));
+  return `v1,${btoa(String.fromCharCode(...new Uint8Array(mac)))}`;
+}
+
+/** A production backend with `secret` as its `RESEND_WEBHOOK_SECRET`, and one booking whose confirmation Resend accepted as `re_anna` (`fetch` stubbed). */
 async function setup(secret: string | null) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-12T09:30:00.000Z"));
   if (secret !== null) {
     vi.stubEnv("RESEND_WEBHOOK_SECRET", secret);
   }
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("RESEND_API_KEY", "re_test_key");
+  vi.stubEnv("PERSONAL_DATA_KEY", btoa("p".repeat(32)));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (_url, init) => {
+      const body: { to: Array<string> } = JSON.parse(String(init?.body));
+      return Response.json({
+        id: body.to[0] === "anna@example.com" ? "re_anna" : `re_${crypto.randomUUID()}`,
+      });
+    }),
+  );
   const logs = {
     error: vi.spyOn(console, "error").mockImplementation(() => {}),
     log: vi.spyOn(console, "log").mockImplementation(() => {}),
@@ -24,6 +59,7 @@ async function setup(secret: string | null) {
   } satisfies Record<string, ReturnType<typeof vi.spyOn>>;
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await keepAppIdsApart(t);
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
   const courseId = await admin.mutation(api.courses.create, {
     course: {
@@ -41,7 +77,7 @@ async function setup(secret: string | null) {
     },
   });
   const booked = await bookedOf(
-    t.action(api.bookings.start, {
+    t.mutation(api.bookings.start, {
       acceptedResponsibility: true,
       acceptedTerms: true,
       courseId,
@@ -58,21 +94,14 @@ async function setup(secret: string | null) {
       sessionIds: ["tue"],
     }),
   );
-  // A local backend logs the confirmation; give it the id Resend would have.
-  await t.run(async (ctx) => {
-    const delivery = await ctx.db.query("emailDeliveries").first();
-    if (delivery) {
-      await ctx.db.patch("emailDeliveries", delivery._id, {
-        resendId: "re_anna",
-        status: "accepted",
-      });
-    }
-  });
+  // The confirmation's first attempt, which Resend accepts.
+  await advanceTime(t, 1000);
   return makeResource({ admin, booked, courseId, logs, t }, () => {
     for (const spy of Object.values(logs)) {
       spy.mockRestore();
     }
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 }
@@ -141,6 +170,43 @@ test("a signed event moves the email along, and a late or repeated one changes n
     resendId: "re_anna",
     type: "email.delivered",
   });
+  // The Resend component recorded it too.
+  const emailId = await resendComponentEmailId(env.t, "re_anna");
+  expect(await env.t.query(components.resend.lib.getStatus, { emailId })).toMatchObject({
+    status: "delivered",
+  });
+});
+
+test("each problem Resend reports lands on the card, suppressed too (which the component doesn't know)", async () => {
+  await using env = await setup(SECRET);
+  const statuses: Array<string | undefined> = [];
+  for (const [type, extra] of [
+    ["email.delivery_delayed", {}],
+    ["email.failed", { failed: { reason: "reached_daily_quota" } }],
+  ] as const) {
+    await post(env, {
+      body: event({ at: "2027-01-12T09:30:05.000Z", emailId: "re_anna", extra, type }),
+    });
+    statuses.push((await confirmationStatus(env))?.status);
+  }
+  expect(statuses).toEqual(["delivery_delayed", "failed"]);
+  expect(await confirmationStatus(env)).toMatchObject({ problem: "reached_daily_quota" });
+
+  await using other = await setup(SECRET);
+  const suppressed = await post(other, {
+    body: event({ at: "2027-01-12T09:30:05.000Z", emailId: "re_anna", type: "email.suppressed" }),
+  });
+  expect(suppressed.status).toBe(200);
+  expect(await confirmationStatus(other)).toMatchObject({ status: "suppressed" });
+  expect(await other.admin.query(api.bookings.emailProblems, {})).toEqual([
+    expect.objectContaining({ status: "suppressed" }),
+  ]);
+
+  await using third = await setup(SECRET);
+  await post(third, {
+    body: event({ at: "2027-01-12T09:30:05.000Z", emailId: "re_anna", type: "email.complained" }),
+  });
+  expect(await confirmationStatus(third)).toMatchObject({ status: "complained" });
 });
 
 test("a bounce is kept with Resend's reason and listed for Sofie", async () => {
@@ -190,9 +256,9 @@ test("unsigned, wrongly signed and stale requests are refused and change nothing
 
   expect([unsigned.status, otherSecret.status, stale.status]).toEqual([401, 401, 401]);
   expect(env.logs.warn.mock.calls).toEqual([
-    ["email.webhook_refused", { problem: "HEADERS_MISSING" }],
-    ["email.webhook_refused", { problem: "SIGNATURE_MISMATCH" }],
-    ["email.webhook_refused", { problem: "TIMESTAMP_OUT_OF_RANGE" }],
+    ["email.webhook_refused", { problem: "Missing required headers" }],
+    ["email.webhook_refused", { problem: "No matching signature found" }],
+    ["email.webhook_refused", { problem: "Message timestamp too old" }],
   ]);
   expect(await confirmationStatus(env)).toMatchObject({ status: "accepted" });
 });
@@ -219,4 +285,104 @@ test("without RESEND_WEBHOOK_SECRET the endpoint says it isn't set up", async ()
 
   expect((await post(env, { body })).status).toBe(503);
   expect(env.logs.error).toHaveBeenCalledWith("email.webhook_not_configured");
+});
+
+test("an event before its email records Resend's id is parked, and replayed when it does: before ACCEPTED, and after a timeout", async () => {
+  await using env = await setup(SECRET);
+  // Two receipts: one whose attempt has asked Resend but not recorded the answer yet, and one
+  // whose attempt timed out (recorded as a failure) although Resend took it.
+  const [early, timedOut] = await env.t.run(async (ctx) => {
+    const booking = await ctx.db.query("bookings").first();
+    if (!booking) {
+      throw new Error("expected the booking");
+    }
+    const now = Date.now();
+    return await Promise.all([
+      ctx.db.insert("bookingEmails", {
+        bookingId: booking._id,
+        kind: "receipt",
+        state: { at: now, attempts: 0, kind: "sending", staleAt: now + 60_000 },
+        to: "anna@example.com",
+      }),
+      ctx.db.insert("bookingEmails", {
+        bookingId: booking._id,
+        kind: "receipt",
+        state: {
+          at: now,
+          attempts: 1,
+          kind: "retrying",
+          lastProblem: "Resend didn't answer in time",
+          nextAt: now + 60_000,
+        },
+        to: "anna@example.com",
+      }),
+    ]);
+  });
+  for (const [emailId, type] of [
+    ["re_early", "email.sent"],
+    ["re_early", "email.delivered"],
+    ["re_timed_out", "email.delivered"],
+  ] as const) {
+    const answered = await post(env, {
+      body: event({ at: "2027-01-12T09:31:00.000Z", emailId, type }),
+    });
+    expect(answered.status).toBe(200);
+  }
+  expect(env.logs.log).toHaveBeenCalledWith("email.webhook_parked", {
+    resendId: "re_early",
+    type: "email.sent",
+  });
+  const parked = async () =>
+    await env.t.run(async (ctx) => await ctx.db.query("parkedWebhookEvents").collect());
+  expect(await parked()).toHaveLength(3);
+
+  // The attempt records Resend's id: its events follow, oldest first.
+  await env.t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: early,
+    outcome: { resendId: "re_early", result: "accepted" },
+  });
+  // The retry sends the same key; Resend answers the id it gave the first time.
+  await env.t.run(async (ctx) => {
+    const now = Date.now();
+    await ctx.db.patch("bookingEmails", timedOut, {
+      state: { at: now, attempts: 1, kind: "sending", staleAt: now + 60_000 },
+    });
+  });
+  await env.t.mutation(internal.emailDeliveries.recordAttempt, {
+    deliveryId: timedOut,
+    outcome: { resendId: "re_timed_out", result: "accepted" },
+  });
+  const states = await env.t.run(async (ctx) =>
+    (
+      await Promise.all([early, timedOut].map(async (id) => await ctx.db.get("bookingEmails", id)))
+    ).map((row) => row?.state.kind),
+  );
+  expect(states).toEqual(["delivered", "delivered"]);
+  expect(await parked()).toEqual([]);
+});
+
+test("parked events no email claims (another sender's) go after 48 hours, and written contents after 25", async () => {
+  await using env = await setup(SECRET);
+  await post(env, {
+    body: event({
+      at: "2027-01-12T09:31:00.000Z",
+      emailId: "re_password_reset",
+      type: "email.sent",
+    }),
+  });
+  const counts = async () =>
+    await env.t.run(async (ctx) => ({
+      contents: (await ctx.db.query("bookingEmailContents").collect()).length,
+      parked: (await ctx.db.query("parkedWebhookEvents").collect()).length,
+    }));
+  // The booking's confirmation was written (and kept) when it was sent.
+  expect(await counts()).toEqual({ contents: 1, parked: 1 });
+  vi.advanceTimersByTime(26 * 60 * 60_000);
+  expect(await env.t.mutation(internal.emailDeliveries.pruneTransient, {})).toEqual({
+    contents: 1,
+    parked: 0,
+  });
+  vi.advanceTimersByTime(23 * 60 * 60_000);
+  await env.t.mutation(internal.emailDeliveries.pruneTransient, {});
+  expect(await counts()).toEqual({ contents: 0, parked: 0 });
 });

@@ -7,6 +7,9 @@ catalog:
   '@base-ui/react': ^1.9.0
   '@convex-dev/better-auth': ^0.13.1
   '@convex-dev/migrations': ^0.3.9
+  '@convex-dev/rate-limiter': ^0.5.0
+  '@convex-dev/resend': ^0.2.10
+  '@convex-dev/state-machines': 0.2.1
   '@edge-runtime/vm': ^5.0.0
   '@effect/platform-node': ^4.2.1
   '@effect/vitest': ^4.2.1
@@ -144,3 +147,6 @@ permissions:
     skills: false
   tsdown:
     skills: false
+
+minimumReleaseAgeExclude:
+  - '@convex-dev/state-machines@0.2.1'

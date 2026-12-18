@@ -55,6 +55,7 @@ export const SAMPLE_NOTIFICATION: BookingNotificationEmailInput = {
   amount: "1 650,00 kr",
   babyAge: "4 månader",
   bookingLocale: "sv",
+  confirmation: "delivered",
   courseKind: "mammatraning",
   courseTitle: "Mammaträning vår",
   days: ["Tisdagar 10:00–11:00 (Bara mammor)", "Torsdagar 10:00–11:00"],

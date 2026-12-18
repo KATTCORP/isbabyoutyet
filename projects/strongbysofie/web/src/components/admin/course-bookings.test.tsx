@@ -337,6 +337,7 @@ test("each email of a booking shows where it stands, and one that bounced stands
       adminBooking({
         emails: [
           {
+            attempts: 1,
             kind: "confirmation",
             problem: reason,
             status: "bounced",
@@ -344,11 +345,21 @@ test("each email of a booking shows where it stands, and one that bounced stands
             to: "anna@example.com",
           },
           {
+            attempts: 1,
             kind: "notification",
             problem: null,
             status: "delivered",
             statusAt: at,
             to: "sofie@example.com",
+          },
+          {
+            attempts: 3,
+            kind: "receipt",
+            problem:
+              "Resend rejected the message (503): internal_server_error: Service unavailable",
+            status: "retrying",
+            statusAt: at,
+            to: "anna@example.com",
           },
         ],
       }),
@@ -376,6 +387,11 @@ test("each email of a booking shows where it stands, and one that bounced stands
       status: m.admin_sent_email_status_delivered(),
     }),
   );
+  // One still being tried says how far along, with why, but isn't a problem yet.
+  const retrying = document.querySelector<HTMLElement>('[data-email="receipt"]');
+  expect(retrying?.textContent).toContain("Kvitto: försöker igen (3/12)");
+  expect(retrying?.textContent).toContain("Service unavailable");
+  expect(retrying?.className ?? "").not.toContain("text-destructive");
   // A booking from before emails were recorded says so.
   const bea = document.querySelector<HTMLElement>('[data-booking="AB2222"]');
   expect(bea?.textContent).toContain(m.admin_bookings_emails_none());

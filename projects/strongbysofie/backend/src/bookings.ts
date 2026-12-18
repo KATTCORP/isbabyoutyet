@@ -3,12 +3,16 @@
  * and the web app's booking and admin pages. See the backend README's
  * Bookings section for the whole flow.
  */
+import type { ConfirmationPhase } from "./emailDeliveries";
 import type { CourseKind, CourseSession, CourseVenue, Localized } from "./courses";
 import type { PaymentInstructions } from "./payment";
 
 /**
- * Where a booking is. Nothing is paid online: Sofie invoices each
- * participant and marks the booking paid when the money has arrived.
+ * Where a booking is, as the admin pages show it (payment first). Nothing
+ * is paid online: Sofie invoices each participant and marks the booking
+ * paid when the money has arrived. The booking machine's states
+ * (`convex/bookingMachine.ts`) read as these: `reserved`, `announced` and
+ * `confirmed` are all `booked`.
  *
  * - `booked`: the place is held, the invoice is to come or unpaid.
  * - `paid`: Sofie marked it paid (`bookings.markPaid`); it has a receipt and
@@ -172,6 +176,19 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
  * address.
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
+  /**
+   * Whether the page offers to fix the address: unpaid, and its latest
+   * confirmation refused or not arrived for its address (`undelivered`;
+   * `bookings.changeConfirmationEmail` allows the same).
+   */
+  readonly canChangeEmail: boolean;
+  /**
+   * Where the confirmation email stands (`ConfirmationPhase`), which the
+   * page follows live while the booking is `reserved`: `sending`, `accepted`
+   * and `retrying` show the progress; `undelivered` offers to fix the address
+   * (`bookings.changeConfirmationEmail`).
+   */
+  readonly confirmation: ConfirmationPhase;
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   readonly paidOn: string | null;
   /**
@@ -181,5 +198,30 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
   readonly payment: PaymentInstructions | null;
   /** For example `SBS-2027-0001`; `null` unless `paid`. */
   readonly receiptNumber: string | null;
-  readonly status: BookingStatus;
+  /** Where the booking is, as its page says it (`BookingPageStatus`). */
+  readonly status: BookingPageStatus;
 };
+
+/**
+ * Where a booking is, as its own page says it: the booking machine's state
+ * (`convex/bookingMachine.ts`), with `announced` (the admins have heard of
+ * it) read as `reserved`.
+ *
+ * - `reserved`: "Din plats är reserverad": its places are held, and its
+ *   confirmation hasn't arrived yet.
+ * - `confirmed`: "Du är bokad!": the confirmation arrived.
+ * - `paid` and `cancelled`, as `BookingStatus`.
+ */
+export type BookingPageStatus = "cancelled" | "confirmed" | "paid" | "reserved";
+
+/** Why `bookings.changeConfirmationEmail` didn't change the address. */
+export type ConfirmationEmailProblem =
+  | "EMAIL_INVALID"
+  | "NOT_FOUND"
+  | "NOT_NEEDED"
+  | "TOO_MANY_ATTEMPTS";
+
+/** What `bookings.changeConfirmationEmail` answers. */
+export type ConfirmationEmailChange =
+  | { readonly outcome: "changed" }
+  | { readonly outcome: "rejected"; readonly problem: ConfirmationEmailProblem };

@@ -1,5 +1,6 @@
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
 import type { BookingStatus, PaymentMethod } from "@strongbysofie/backend/src/bookings";
+import { EMAIL_MAX_ATTEMPTS } from "@strongbysofie/backend/src/emailDeliveries";
 import type {
   BookingEmailKind,
   EmailDeliveryStatus,
@@ -99,6 +100,12 @@ export function summaryDays(booking: BookingSummary, locale: Locale) {
     .join(", ");
 }
 
+/** Where an email stands and how many times it has been tried, as the backend answers it. */
+export type EmailStanding = {
+  readonly attempts: number;
+  readonly status: EmailDeliveryStatus;
+};
+
 const emailStatusLabels = {
   accepted: m.admin_sent_email_status_accepted,
   bounced: m.admin_sent_email_status_bounced,
@@ -106,15 +113,22 @@ const emailStatusLabels = {
   delivered: m.admin_sent_email_status_delivered,
   delivery_delayed: m.admin_sent_email_status_delivery_delayed,
   failed: m.admin_sent_email_status_failed,
+  gave_up: () => m.admin_sent_email_status_gave_up({ max: EMAIL_MAX_ATTEMPTS }),
   logged: m.admin_sent_email_status_logged,
   rejected: m.admin_sent_email_status_rejected,
+  replaced: m.admin_sent_email_status_replaced,
+  retrying: (email) =>
+    m.admin_sent_email_status_retrying({ attempt: email.attempts, max: EMAIL_MAX_ATTEMPTS }),
+  sending: m.admin_sent_email_status_sending,
   sent: m.admin_sent_email_status_sent,
+  silent: m.admin_sent_email_status_silent,
+  stopped: m.admin_sent_email_status_stopped,
   suppressed: m.admin_sent_email_status_suppressed,
-} as const satisfies Record<EmailDeliveryStatus, () => string>;
+} as const satisfies Record<EmailDeliveryStatus, (email: EmailStanding) => string>;
 
-/** "levererad", "studsade", …: where an email stands. */
-export function emailStatusLabel(status: EmailDeliveryStatus) {
-  return emailStatusLabels[status]();
+/** "levererad", "försöker igen (3/12)", "studsade", …: where an email stands. */
+export function emailStatusLabel(email: EmailStanding) {
+  return emailStatusLabels[email.status](email);
 }
 
 /** "Bekräftelse", "Kvitto", "Notis till sofie@…": which email it was. */

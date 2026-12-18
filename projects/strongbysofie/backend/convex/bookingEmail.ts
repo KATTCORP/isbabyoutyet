@@ -1,49 +1,58 @@
 /**
- * The emails a booking sends, each once (`bookings.emails`), each recorded
- * in `emailDeliveries` with what Resend answered:
+ * The emails a booking sends, each a row of `bookingEmails` whose
+ * `bookingEmail` machine (`bookingEmailMachine.ts`) tries it until it goes:
+ * this file makes one attempt, and `emailDeliveries.recordAttempt` hands its
+ * outcome to the machine, which decides what follows.
  *
  * - when it is made, a confirmation to the participant in their language
  *   (their lasting record, with how to pay when Sofie has saved a bankgiro
- *   or Swish number), sent by `bookings.start` itself, which answers only
- *   once it is accepted; then a notification to every admin account;
+ *   or Swish number), which the booking's page follows live, so a mistyped
+ *   address can be fixed there; then, once, a notification to every admin
+ *   account (the booking's `adminNotice`);
  * - when Sofie marks it paid, the receipt to the participant.
  *
  * The facts are formatted by `src/emailInputs.ts` and laid out by
  * `@strongbysofie/email`. No email carries a personnummer or the
  * participant's address. Delivered through `deliverEmail` like the
- * password-reset email: logged on local backends, Resend on Vercel.
+ * password-reset email (logged on local backends, Resend on Vercel), each
+ * attempt recorded in the Resend component (`resendComponent.ts`) and sent
+ * with the idempotency key `<bookingId>:<kind>:<emailId>`, so a retry never
+ * sends twice; what the first attempt wrote is kept (sealed), so every retry
+ * sends the same.
  */
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
+import type { EmailEnvelope, NotificationConfirmation, RenderedEmail } from "@strongbysofie/email";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
+import { z } from "zod";
 import { bookingPageUrl } from "../src/accessToken";
 import {
   confirmationEmailInput,
   notificationEmailInput,
   receiptEmailInput,
 } from "../src/emailInputs";
-import type {
-  BookingEmailContext,
-  BookingNotificationContext,
-  ReceiptEmailContext,
-} from "../src/emailInputs";
+import type { BookingNotificationContext, ReceiptEmailContext } from "../src/emailInputs";
+import type { BookingEmailKind } from "../src/emailDeliveries";
 import { openedReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import { defaultEmailDeliveryDeps, deliverEmail, emailSiteUrl } from "./authEmail";
+import type { AttemptOutcome } from "./bookingEmailValidators";
+import { sendFailure } from "./emailSender";
 import type { SentEmail } from "./emailSender";
-import { openWithDeploymentKey } from "./personalData";
+import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
+import { componentTracker } from "./resendComponent";
 
 /**
  * The address of a booking's own page, from its sealed token. Throws when
  * the token can't be opened (the deployment's key changed), so the email
- * is retried or seen failing rather than sent without its link.
+ * fails rather than goes without its link.
  */
 async function bookingUrlFrom(sealed: string) {
   const [token] = await openWithDeploymentKey([{ sealed, what: "bookings.accessToken" }]);
@@ -53,194 +62,236 @@ async function bookingUrlFrom(sealed: string) {
   return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
 }
 
-/** A booking's facts, and the rest of what `bookings.bookingEmailContext` answered. */
+/** A booking's facts, and its sealed token for the confirmation's link. */
 type LoadedFacts = {
+  readonly accessTokenEncrypted: string;
+  /** Where the booking's confirmation is, for the admins' notification. */
+  readonly confirmation: NotificationConfirmation;
   readonly facts: BookingNotificationContext;
-  readonly found: NonNullable<FunctionReturnType<typeof internal.bookings.bookingEmailContext>>;
 };
 
-/** A booking's facts, as `bookings.bookingEmailContext` answers them; `null` when it is gone. */
+/** A booking's facts, as `bookings.bookingEmailContext` answers them; throws when it is gone. */
 async function bookingFacts(ctx: ActionCtx, bookingId: Id<"bookings">) {
-  const found = await ctx.runQuery(internal.bookings.bookingEmailContext, { bookingId });
+  const found: FunctionReturnType<typeof internal.bookings.bookingEmailContext> =
+    await ctx.runQuery(internal.bookings.bookingEmailContext, { bookingId });
   if (!found) {
-    return null;
+    throw new Error("The booking to email is gone");
   }
   const facts: BookingNotificationContext = {
     booking: found.booking,
     course: found.course,
     payment: found.payment,
   };
-  const loaded: LoadedFacts = { facts, found };
+  const loaded: LoadedFacts = {
+    accessTokenEncrypted: found.accessTokenEncrypted,
+    confirmation: found.confirmationStatus,
+    facts,
+  };
   return loaded;
 }
 
-/** How a send ended: what the sender answered, or the message of what it threw (never what was sent). */
-export type SendOutcome = { readonly error: string } | { readonly sent: SentEmail };
-
-/** Runs one send and says how it ended, instead of throwing. */
-export async function outcomeOf(send: () => Promise<SentEmail>): Promise<SendOutcome> {
-  try {
-    return { sent: await send() };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+/** Renders a receipt from the copy stored on its booking, its seller's number opened. */
+async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
+  const found = await ctx.runQuery(internal.bookings.receiptEmailContext, { bookingId });
+  if (!found) {
+    throw new Error("The booking has no receipt to email");
   }
-}
-
-/** The confirmation as `bookings.start` hands it on: how it was sent, and to whom. */
-export type SentConfirmation = { readonly sent: SentEmail; readonly to: string };
-
-/**
- * Sends a just-made booking's confirmation to the participant and answers
- * once the sender has it: logged on a local backend, accepted by Resend on
- * Vercel (with Resend's id). Throws when it can't be sent (Resend refused
- * it, with Resend's reason; the booking's link can't be made; …), so
- * `bookings.start` can undo the booking instead of leaving one nobody was
- * told about.
- */
-export async function sendConfirmation(
-  ctx: ActionCtx,
-  bookingId: Id<"bookings">,
-): Promise<SentConfirmation> {
-  const loaded = await bookingFacts(ctx, bookingId);
-  if (!loaded) {
-    throw new Error("The booking to confirm is gone");
+  const [organisationNumber] = await openWithDeploymentKey([
+    {
+      sealed: found.receipt.seller.organisationNumberEncrypted,
+      what: `receipt ${found.receipt.number} seller.organisationNumber`,
+    },
+  ]);
+  if (organisationNumber === null || organisationNumber === undefined) {
+    throw new Error(`Receipt ${found.receipt.number} can't be printed: its seller is unreadable`);
   }
-  const context: BookingEmailContext = {
-    ...loaded.facts,
-    bookingUrl: await bookingUrlFrom(loaded.found.accessTokenEncrypted),
+  const context: ReceiptEmailContext = {
+    bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
+    calendar: found.calendar,
+    locale: found.locale,
+    participant: found.participant,
+    receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
   };
-  const sent = await deliverEmail({
-    deps: defaultEmailDeliveryDeps(),
-    render: async (envelope) =>
-      await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope)),
-    to: context.booking.participant.email,
-  });
-  const confirmation: SentConfirmation = { sent, to: context.booking.participant.email };
-  return confirmation;
+  return async (envelope: EmailEnvelope) =>
+    await renderReceiptEmail(receiptEmailInput(context, envelope));
+}
+
+/** An email to try, as `emailDeliveries.pending` answers it. */
+type PendingDelivery = {
+  readonly bookingId: Id<"bookings">;
+  /** The sealed `RenderedEmail` an earlier attempt wrote; `null` before the first. */
+  readonly content: string | null;
+  readonly id: Id<"bookingEmails">;
+  readonly kind: BookingEmailKind;
+  readonly to: string;
+};
+
+/** What `emailDeliveries.keepContent` keeps, read back. */
+const renderedEmailSchema = z.object({ html: z.string(), subject: z.string(), text: z.string() });
+
+/** How to write one of a booking's emails, as of now (the course or settings may have changed). */
+async function renderer(
+  ctx: ActionCtx,
+  delivery: PendingDelivery,
+): Promise<(envelope: EmailEnvelope) => Promise<RenderedEmail>> {
+  if (delivery.kind === "receipt") {
+    return await receiptRender(ctx, delivery.bookingId);
+  }
+  const loaded = await bookingFacts(ctx, delivery.bookingId);
+  if (delivery.kind === "notification") {
+    const adminUrl = `${emailSiteUrl()}/admin`;
+    return async (envelope) =>
+      await renderBookingNotificationEmail(
+        notificationEmailInput(
+          {
+            adminUrl,
+            confirmation: loaded.confirmation,
+            context: loaded.facts,
+          },
+          envelope,
+        ),
+      );
+  }
+  const bookingUrl = await bookingUrlFrom(loaded.accessTokenEncrypted);
+  return async (envelope) =>
+    await renderBookingConfirmationEmail(
+      confirmationEmailInput({ ...loaded.facts, bookingUrl }, envelope),
+    );
 }
 
 /**
- * Scheduled by `bookings.start` once the confirmation is accepted: notifies
- * each admin and records each notification (`emailDeliveries`), refused
- * ones too. Every admin is tried: a failure is logged
- * (`booking.notification_failed`, with the reference and the reason, e.g.
- * Resend's own error), and once all are tried the action fails with each
- * of them in its message, so it shows in the Convex logs and in Sentry
- * (README, Deploy). Does nothing for a booking whose admins were already
- * notified, so a retry never notifies twice.
+ * Resend's idempotency key for an email: `<bookingId>:<kind>:<emailId>`.
+ * Each row is one email (one per admin for a notification, a new one for
+ * an address given on the booking's page), so a new address is never
+ * answered as the old, and every attempt at one row shares its key.
  */
-export const sendAdminNotifications = internalAction({
-  args: { bookingId: v.id("bookings") },
+export function idempotencyKey(delivery: Pick<PendingDelivery, "bookingId" | "id" | "kind">) {
+  return `${delivery.bookingId}:${delivery.kind}:${delivery.id}`;
+}
+
+/**
+ * How an attempt writes its email: as an earlier attempt wrote it (kept
+ * sealed), or now, kept before it is sent. A retry under the same
+ * idempotency key with another body (a notification saying where the
+ * confirmation is now, a course edited since) would be refused by Resend
+ * (`409 invalid_idempotent_request`), even when the first attempt went.
+ */
+async function keptRenderer(
+  ctx: ActionCtx,
+  delivery: PendingDelivery,
+): Promise<(envelope: EmailEnvelope) => Promise<RenderedEmail>> {
+  if (delivery.content !== null) {
+    const [opened] = await openWithDeploymentKey([
+      { sealed: delivery.content, what: `bookingEmailContents ${delivery.id}` },
+    ]);
+    const kept = renderedEmailSchema.safeParse(
+      opened === null || opened === undefined ? null : JSON.parse(opened),
+    );
+    if (kept.success) {
+      return async () => kept.data;
+    }
+  }
+  const render = await renderer(ctx, delivery);
+  return async (envelope) => {
+    const rendered = await render(envelope);
+    await ctx.runMutation(internal.emailDeliveries.keepContent, {
+      emailId: delivery.id,
+      sealed: await sealWithDeploymentKey(JSON.stringify(rendered)),
+    });
+    return rendered;
+  };
+}
+
+/** How an attempt went, from what the sender answered or threw. */
+async function attemptOutcome(send: () => Promise<SentEmail>): Promise<AttemptOutcome> {
+  try {
+    const sent = await send();
+    if (sent.via === "log") {
+      return { result: "logged" };
+    }
+    if (sent.resendId === null) {
+      // Resend always answers an id; without one no webhook could find the email.
+      return {
+        failure: "payload",
+        reason: "Resend's answer had no id, so the email can't be followed",
+        result: "failed",
+        retryAfterMs: null,
+      };
+    }
+    return { resendId: sent.resendId, result: "accepted" };
+  } catch (error) {
+    const failure = sendFailure(error instanceof Error ? error : new Error(String(error)));
+    return {
+      failure: failure.kind,
+      reason: failure.reason,
+      result: "failed",
+      retryAfterMs: failure.retryAfterMs,
+    };
+  }
+}
+
+/**
+ * One attempt at a booking email, scheduled by the machine's `attempt` job
+ * when it is queued, when its `RETRY_DUE` timer fires, and when an attempt never
+ * answered (`ATTEMPT_STALLED`). Sends it as its first attempt wrote it (or writes it now), then hands the
+ * outcome to `emailDeliveries.recordAttempt`, never throwing for a failed
+ * send. Does nothing for an email no longer `sending` (sent, given up on, or
+ * its booking removed), and Resend's idempotency key keeps a repeated run
+ * from sending twice.
+ */
+export const attempt = internalAction({
+  args: { deliveryId: v.id("bookingEmails") },
   handler: async (ctx, args) => {
-    const loaded = await bookingFacts(ctx, args.bookingId);
-    if (!loaded || loaded.found.notified) {
+    const delivery: PendingDelivery | null = await ctx.runQuery(internal.emailDeliveries.pending, {
+      deliveryId: args.deliveryId,
+    });
+    if (!delivery) {
       return null;
     }
-    const facts = loaded.facts;
-    const reference = facts.booking.reference;
-    const deps = defaultEmailDeliveryDeps();
-    const adminUrl = `${emailSiteUrl()}/admin`;
-    const admins = loaded.found.notifyEmails;
-    const failures: Array<string> = [];
-    for (const [index, to] of admins.entries()) {
-      const outcome = await outcomeOf(
-        async () =>
-          await deliverEmail({
-            deps,
-            render: async (envelope) =>
-              await renderBookingNotificationEmail(
-                notificationEmailInput({ adminUrl, context: facts }, envelope),
-              ),
-            to,
-          }),
-      );
-      if ("error" in outcome) {
-        console.error("booking.notification_failed", { reason: outcome.error, reference });
-        failures.push(`notification ${index + 1} of ${admins.length}: ${outcome.error}`);
-      }
-      await ctx.runMutation(internal.emailDeliveries.recordSent, {
-        ...deliveryOutcome(outcome),
-        bookingId: args.bookingId,
-        kind: "notification",
-        to,
-      });
-    }
-    if (failures.length > 0) {
-      throw new Error(`Booking ${reference}: couldn't send ${failures.join("; ")}`);
-    }
+    const outcome = await attemptOutcome(async () =>
+      deliverEmail({
+        deps: defaultEmailDeliveryDeps(),
+        idempotencyKey: idempotencyKey(delivery),
+        render: await keptRenderer(ctx, delivery),
+        to: delivery.to,
+        track: componentTracker(ctx),
+      }),
+    );
+    await ctx.runMutation(internal.emailDeliveries.recordAttempt, {
+      deliveryId: args.deliveryId,
+      outcome,
+    });
     return null;
   },
   returns: v.null(),
 });
 
-/** How a send ended, as a delivery row records it. */
-type DeliveryOutcome = {
-  readonly problem: string | null;
-  readonly resendId: string | null;
-  readonly status: "accepted" | "logged" | "rejected";
-};
+// ---------------------------------------------------------------------------
+// The functions the code before the machines scheduled, kept for one deploy so
+// a job already scheduled when it lands still does its work (or says why not).
+// @todo Remove with the old email table (backend README, Schema changes).
 
-/** A send's outcome as `emailDeliveries.recordSent` takes it. */
-function deliveryOutcome(outcome: SendOutcome): DeliveryOutcome {
-  if ("error" in outcome) {
-    return { problem: outcome.error, resendId: null, status: "rejected" };
-  }
-  return {
-    problem: null,
-    resendId: outcome.sent.resendId,
-    status: outcome.sent.via === "log" ? "logged" : "accepted",
-  };
-}
+/** The admins' notification, as scheduled before the machines: queued now, unless it already is. */
+export const sendAdminNotifications = internalAction({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    await ctx.runMutation(internal.emailDeliveries.queueLegacy, {
+      bookingId: args.bookingId,
+      kind: "notification",
+    });
+    return null;
+  },
+  returns: v.null(),
+});
 
-/**
- * Scheduled by `bookings.markPaid`. Opens the seller's organisation number
- * on the stored receipt, sends the receipt to the participant and marks it
- * sent. Does nothing for a booking whose receipt was already emailed.
- */
+/** The receipt, as scheduled before the machines: queued now, unless it already is. */
 export const sendReceiptEmail = internalAction({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
-    const found = await ctx.runQuery(internal.bookings.receiptEmailContext, args);
-    if (!found) {
-      return null;
-    }
-    const [organisationNumber] = await openWithDeploymentKey([
-      {
-        sealed: found.receipt.seller.organisationNumberEncrypted,
-        what: `receipt ${found.receipt.number} seller.organisationNumber`,
-      },
-    ]);
-    if (organisationNumber === null || organisationNumber === undefined) {
-      throw new Error(`Receipt ${found.receipt.number} can't be printed: its seller is unreadable`);
-    }
-    const context: ReceiptEmailContext = {
-      bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
-      calendar: found.calendar,
-      locale: found.locale,
-      participant: found.participant,
-      receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
-    };
-    const to = context.participant.email;
-    const outcome = await outcomeOf(
-      async () =>
-        await deliverEmail({
-          deps: defaultEmailDeliveryDeps(),
-          render: async (envelope) =>
-            await renderReceiptEmail(receiptEmailInput(context, envelope)),
-          to,
-        }),
-    );
-    await ctx.runMutation(internal.emailDeliveries.recordSent, {
-      ...deliveryOutcome(outcome),
+    await ctx.runMutation(internal.emailDeliveries.queueLegacy, {
       bookingId: args.bookingId,
       kind: "receipt",
-      to,
     });
-    if ("error" in outcome) {
-      // Seen failing in the dashboard; the row tells Sofie on the booking's card.
-      throw new Error(`Receipt ${found.receipt.number} wasn't sent: ${outcome.error}`);
-    }
-    await ctx.runMutation(internal.bookings.markEmailed, { ...args, email: "receipt" });
     return null;
   },
   returns: v.null(),

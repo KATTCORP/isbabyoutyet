@@ -14,9 +14,12 @@
  * open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
- * On every target it then writes the lifecycle `state` on bookings from
- * before it (`bookings:backfillState`, safe to run again), until the
- * booking machine makes it required.
+ * On every target it then deletes the rows of the old `emailDeliveries`
+ * table (`emailDeliveries:deleteLegacyDeliveries`, safe to run again):
+ * `bookingEmails` replaced it, and production's rows are test bookings'
+ * only. And it takes the old `status` and `receipt` off bookings
+ * (`bookings:dropLegacyFields`), which the booking machine's `state` holds
+ * now. A follow-up removes both steps with the old fields.
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
@@ -26,14 +29,41 @@ import { convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
 
-/** `bookings:backfillState`: `state` on bookings from before it. */
-const backfillBookingState = Effect.gen(function* () {
-  const backfill = yield* runFunction({
+/** `emailDeliveries:deleteLegacyDeliveries`, a batch at a time until none are left. */
+const deleteLegacyDeliveries = Effect.gen(function* () {
+  let deleted = 0;
+  let more = true;
+  while (more) {
+    const batch = yield* runFunction({
+      args: {},
+      functionName: "emailDeliveries:deleteLegacyDeliveries",
+      returns: Schema.Struct({ deleted: Schema.Number, more: Schema.Boolean }),
+    });
+    deleted += batch.deleted;
+    more = batch.more;
+  }
+  yield* Console.log(`Deleted ${deleted} old emailDeliveries rows`);
+});
+
+/**
+ * `machines:wakeTimerLoop`: the state machines' timers' loop hears of a
+ * deadline only from the library's own steps, so after rows were written
+ * round it (the backfilled lifecycle's deadlines) it is woken once, as the
+ * library's README asks.
+ */
+const wakeTimerLoop = Effect.gen(function* () {
+  yield* runFunction({ args: {}, functionName: "machines:wakeTimerLoop", returns: Schema.Null });
+  yield* Console.log("Woke the state machines' timers");
+});
+
+/** `bookings:dropLegacyFields`: bookings' old `status` and `receipt` go. */
+const dropLegacyBookingFields = Effect.gen(function* () {
+  const dropped = yield* runFunction({
     args: {},
-    functionName: "bookings:backfillState",
-    returns: Schema.Struct({ written: Schema.Number }),
+    functionName: "bookings:dropLegacyFields",
+    returns: Schema.Struct({ changed: Schema.Number }),
   });
-  yield* Console.log(`Wrote the lifecycle state on ${backfill.written} bookings`);
+  yield* Console.log(`Took the old status and receipt off ${dropped.changed} bookings`);
 });
 
 /** `demoReset:resetDemoData`: every demo row goes, accounts stay. */
@@ -108,7 +138,9 @@ export const configureVercel = Effect.gen(function* () {
       SITE_URL: deployment.siteUrl,
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
-    yield* backfillBookingState;
+    yield* deleteLegacyDeliveries;
+    yield* dropLegacyBookingFields;
+    yield* wakeTimerLoop;
     if (deployment.isPreview) {
       yield* resetDemoData;
       yield* seedPlaceholderCourses;

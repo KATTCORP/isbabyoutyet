@@ -3,6 +3,7 @@ export type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   CalendarLinks,
+  NotificationConfirmation,
   PasswordResetEmailInput,
   PaymentDetails,
   ReceiptEmailInput,

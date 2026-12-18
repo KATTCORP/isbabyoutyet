@@ -46,8 +46,10 @@ export const sendTest = action({
     const to: string = await ctx.runQuery(internal.emailPreview.callerAdminEmail, {});
     await deliverEmail({
       deps: defaultEmailDeliveryDeps(),
+      idempotencyKey: null,
       render: async (envelope) => await renderEmailPreview(args, envelope),
       to,
+      track: null,
     });
     return { to };
   },

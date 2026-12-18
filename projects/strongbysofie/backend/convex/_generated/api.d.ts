@@ -15,6 +15,9 @@ import type * as authConvexToken from "../authConvexToken.js";
 import type * as authEmail from "../authEmail.js";
 import type * as authIdentity from "../authIdentity.js";
 import type * as bookingEmail from "../bookingEmail.js";
+import type * as bookingEmailMachine from "../bookingEmailMachine.js";
+import type * as bookingEmailValidators from "../bookingEmailValidators.js";
+import type * as bookingMachine from "../bookingMachine.js";
 import type * as bookingValidators from "../bookingValidators.js";
 import type * as bookings from "../bookings.js";
 import type * as calendarFeed from "../calendarFeed.js";
@@ -30,12 +33,14 @@ import type * as emailPreview from "../emailPreview.js";
 import type * as emailSender from "../emailSender.js";
 import type * as http from "../http.js";
 import type * as i18n from "../i18n.js";
+import type * as machines from "../machines.js";
 import type * as mcp from "../mcp.js";
 import type * as mcpTokens from "../mcpTokens.js";
 import type * as mcpValidators from "../mcpValidators.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
+import type * as resendComponent from "../resendComponent.js";
 import type * as resendWebhook from "../resendWebhook.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
@@ -54,6 +59,9 @@ declare const fullApi: ApiFromModules<{
   authEmail: typeof authEmail;
   authIdentity: typeof authIdentity;
   bookingEmail: typeof bookingEmail;
+  bookingEmailMachine: typeof bookingEmailMachine;
+  bookingEmailValidators: typeof bookingEmailValidators;
+  bookingMachine: typeof bookingMachine;
   bookingValidators: typeof bookingValidators;
   bookings: typeof bookings;
   calendarFeed: typeof calendarFeed;
@@ -69,12 +77,14 @@ declare const fullApi: ApiFromModules<{
   emailSender: typeof emailSender;
   http: typeof http;
   i18n: typeof i18n;
+  machines: typeof machines;
   mcp: typeof mcp;
   mcpTokens: typeof mcpTokens;
   mcpValidators: typeof mcpValidators;
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
+  resendComponent: typeof resendComponent;
   resendWebhook: typeof resendWebhook;
   seed: typeof seed;
   settings: typeof settings;
@@ -108,4 +118,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  stateMachines: import("@convex-dev/state-machines/_generated/component.js").ComponentApi<"stateMachines">;
 };

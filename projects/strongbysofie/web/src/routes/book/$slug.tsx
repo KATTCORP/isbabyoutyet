@@ -1,10 +1,9 @@
 import { load, swr } from "@raf-query/react";
 import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
-import { api } from "@strongbysofie/backend/convex/_generated/api";
-import { useAction } from "convex/react";
+import { useConvex } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
-import { bookingAnswer, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
+import { book, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
 import { useLocale } from "@/lib/use-locale";
@@ -42,8 +41,7 @@ function BookingPage() {
   const router = useRouter();
   // Live in the browser: the places left count down while the form is open.
   const course = usePublicCourse(Route.useLoaderData().course);
-  // An action: it answers once the confirmation email is accepted.
-  const startBooking = useAction(api.bookings.start);
+  const convex = useConvex();
 
   // Gone since the page loaded (an admin deleted or unpublished it).
   if (!course) {
@@ -53,7 +51,7 @@ function BookingPage() {
     <BookingPageView
       course={course}
       locale={locale}
-      onBook={async (args) => await bookingAnswer(await startBooking(args), router)}
+      onBook={async (args) => await book(args, { convex, router })}
       testData={hasDemoLogin}
     />
   );

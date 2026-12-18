@@ -285,6 +285,7 @@ async function renderOverview(props: OverviewProps) {
       locale="sv"
       onDismissEmailProblem={vi.fn()}
       onPublish={props.onPublish}
+      onRetryEmail={vi.fn()}
       openCourses={[]}
     />,
   );

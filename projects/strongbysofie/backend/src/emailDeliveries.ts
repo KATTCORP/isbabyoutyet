@@ -12,18 +12,35 @@ export const BOOKING_EMAIL_KINDS = ["confirmation", "notification", "receipt"] a
 export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
 
 /**
+ * - `sending`: written down, its first attempt not yet made.
+ * - `retrying`: an attempt failed for a reason that may pass (Resend busy,
+ *   down or unreachable); the next is due after a wait
+ *   ({@link retryDelayMs}).
  * - `logged`: a local backend printed it; nothing was sent.
- * - `rejected`: Resend refused it when it was sent (only admin
- *   notifications and receipts are kept like this: a refused confirmation
- *   undoes its booking).
+ * - `rejected`: Resend refused it for good (the address, our API key or
+ *   domain, or a bug of ours), so it isn't tried again by itself; an admin
+ *   may ask for it again once ours is fixed.
+ * - `gave_up`: every one of its {@link EMAIL_MAX_ATTEMPTS} attempts failed.
  * - `accepted`: Resend took it; nothing heard since (previews and
  *   deployments without a webhook stay here).
  * - The rest are Resend's webhook events: `sent`, `delivery_delayed`,
  *   `delivered`, `bounced`, `complained`, `failed`, `suppressed`.
+ * - `replaced`: the participant gave another address while it was still
+ *   being tried; a new confirmation went to that one instead.
+ * - `stopped`: its booking was cancelled while it was still being tried.
+ * - `silent`: Resend took it, but no webhook said more within a couple of
+ *   minutes (none on previews; a broken one in production): sent, as far
+ *   as anyone knows. A later event still moves it along.
+ *
+ * Each is a state of the `bookingEmail` machine
+ * (`convex/bookingEmailMachine.ts`), which decides which may follow which.
  */
 export const EMAIL_DELIVERY_STATUSES = [
+  "sending",
+  "retrying",
   "logged",
   "rejected",
+  "gave_up",
   "accepted",
   "sent",
   "delivery_delayed",
@@ -32,15 +49,42 @@ export const EMAIL_DELIVERY_STATUSES = [
   "complained",
   "failed",
   "suppressed",
+  "replaced",
+  "silent",
+  "stopped",
 ] as const;
 
 export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number];
+
+/**
+ * Where a booking's confirmation stands, as the booking form and the
+ * booking's page word it for the participant (`confirmationPhase` in
+ * `convex/emailDeliveries.ts`): `sending` (its try not answered yet),
+ * `accepted` (Resend took it, waiting for delivery), `retrying` (a try
+ * failed, or Resend reports a delay), `sent` (Resend took it and no
+ * webhook said more: sent, as far as anyone knows), `delivered` (or
+ * logged, on a local backend), `undelivered` (it didn't arrive: the page
+ * offers to fix the address).
+ */
+export type ConfirmationPhase =
+  | "accepted"
+  | "delivered"
+  | "retrying"
+  | "sending"
+  | "sent"
+  | "undelivered"
+  // Not sent, for a reason that isn't the address (our setup or our bug, or Resend
+  // down for every try): an admin tries again; the page says it comes as soon as it can.
+  | "held"
+  // A booking from before confirmations were rows: nothing is known of its email.
+  | "unknown";
 
 /** The statuses that mean the email didn't reach its reader: Sofie should get in touch another way. */
 export const EMAIL_PROBLEM_STATUSES = [
   "bounced",
   "complained",
   "failed",
+  "gave_up",
   "rejected",
   "suppressed",
 ] as const satisfies ReadonlyArray<EmailDeliveryStatus>;
@@ -69,46 +113,80 @@ function isWebhookEventType(type: string): type is keyof typeof STATUS_BY_EVENT 
   return type in STATUS_BY_EVENT;
 }
 
-/**
- * How far along an email is. Webhooks may arrive late or twice, so a status
- * only replaces one of a lower rank (or the same rank, for a later event):
- * a late `email.sent` never hides `delivered`, and a bounce stays a bounce.
- */
-const RANK = {
-  accepted: 1,
-  bounced: 4,
-  complained: 4,
-  delivered: 3,
-  delivery_delayed: 2,
-  failed: 4,
-  logged: 0,
-  rejected: 0,
-  sent: 1,
-  suppressed: 4,
-} as const satisfies Record<EmailDeliveryStatus, number>;
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
 
-/** Where a delivery stands now. */
-export type DeliveryState = {
-  readonly status: EmailDeliveryStatus;
-  /** When it got that status (ms). */
-  readonly statusAt: number;
+/** How many times an email is tried before it is given up on: "försöker igen (3/12)". */
+export const EMAIL_MAX_ATTEMPTS = 12;
+
+/** Whether an email whose attempt number `attempts` just failed may make another. */
+export function hasTriesLeft(attempts: number) {
+  return attempts < EMAIL_MAX_ATTEMPTS;
+}
+
+/** An exponential backoff: the first wait's ceiling, doubled after each attempt up to `capMs`. */
+type Backoff = {
+  readonly baseMs: number;
+  readonly capMs: number;
 };
 
-/** Whether `next` should replace `current`. Applying the same event again changes nothing. */
-export function supersedes(next: DeliveryState, current: DeliveryState) {
-  const rank = RANK[next.status] - RANK[current.status];
-  return rank > 0 || (rank === 0 && next.statusAt > current.statusAt);
+/**
+ * The backoff after a failure that may pass (Resend busy, down or
+ * unreachable): the first wait's ceiling, doubled after each attempt up to
+ * the cap. With {@link EMAIL_MAX_ATTEMPTS} the ceilings are 1, 2, 4, … 256
+ * minutes, then 6 h, 6 h: at worst 20½ hours in all, inside Resend's
+ * 24-hour idempotency window.
+ */
+export const BACKOFF: Backoff = { baseMs: MINUTE, capMs: 6 * HOUR };
+
+/** The longest wait after failed attempt `attempts`: `min(cap, base × 2^(attempts − 1))`. */
+export function backoffCeilingMs(attempts: number) {
+  return Math.min(BACKOFF.capMs, BACKOFF.baseMs * 2 ** (attempts - 1));
+}
+
+/**
+ * How long to wait after a failed attempt before the next: exponential
+ * backoff with full jitter, a random wait between 0 and
+ * {@link backoffCeilingMs}, so emails that failed together (Resend down for
+ * everyone) don't all come back at once. When Resend said how long to wait
+ * (`Retry-After`, on a 429), it waits at least that, up to the ceiling:
+ * so with or without one, every email is given up on within Resend's
+ * 24-hour idempotency window, where its key still guards a retry. The
+ * `bookingEmail` machine's `retryLater` effect
+ * (`convex/bookingEmailMachine.ts`) calls it with `Math.random()`.
+ */
+export function retryDelayMs(opts: {
+  /** Attempts made so far, the failed one included (1 after the first). */
+  readonly attempts: number;
+  /** A number in [0, 1): the jitter. */
+  readonly random: number;
+  /** Resend's `Retry-After`, in ms; `null` when it gave none. */
+  readonly retryAfterMs: number | null;
+}) {
+  const ceiling = backoffCeilingMs(opts.attempts);
+  const jittered = Math.floor(opts.random * ceiling);
+  // Resend's `Retry-After`, up to the try's ceiling: the waits then never add up past the
+  // worst case below, inside Resend's 24-hour idempotency window.
+  return Math.max(Math.min(opts.retryAfterMs ?? 0, ceiling), jittered);
 }
 
 /** The most characters of Resend's explanation kept with a delivery. */
 export const PROBLEM_MAX_LENGTH = 500;
 
+/** The statuses a webhook event reports. */
+export type WebhookEventStatus = (typeof STATUS_BY_EVENT)[keyof typeof STATUS_BY_EVENT];
+
 /** One webhook event, as much as a delivery records. */
-export type EmailEvent = DeliveryState & {
+export type EmailEvent = {
   /** Resend's explanation for a bounce or failure (`Permanent/General: …`), or `null`. */
   readonly problem: string | null;
   /** Resend's id of the email (`data.email_id`), as its send answered it. */
   readonly resendId: string;
+  /** The status it reports. */
+  readonly status: WebhookEventStatus;
+  /** When Resend saw it (ms; `0` when the body didn't say). */
+  readonly statusAt: number;
   /** The event's `type`, e.g. `email.bounced`. */
   readonly type: string;
 };

@@ -1,3 +1,5 @@
+import path from "node:path";
+import { readFileSync } from "node:fs";
 // @vitest-environment jsdom
 import { checkBooking } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingProblem, BookingRejection } from "@strongbysofie/backend/src/bookingRules";
@@ -610,7 +612,6 @@ describe("what bookings.start says no to", () => {
     ["FIRST_NAME_INVALID", m.book_first_name_label],
     ["LAST_NAME_INVALID", m.book_last_name_label],
     ["EMAIL_INVALID", m.book_email_label],
-    ["EMAIL_UNDELIVERABLE", m.book_email_label],
     ["PERSONAL_NUMBER_INVALID", m.book_personal_number_label],
     ["ADDRESS_STREET_INVALID", m.book_street_label],
     ["ADDRESS_POSTAL_CODE_INVALID", m.book_postal_code_label],
@@ -633,7 +634,8 @@ describe("what bookings.start says no to", () => {
     await vi.waitFor(() => {
       expect(invalid(label())).toBe(true);
     });
-    expect(screen.queryByRole("alert")).toBeNull();
+    // The alert for the booking as a whole stays empty.
+    expect(screen.getByRole("alert").textContent).toBe("");
   });
 
   const dayProblems: ReadonlyArray<BookingProblem> = [
@@ -686,8 +688,6 @@ describe("what bookings.start says no to", () => {
     ["BUSY", m.book_problem_busy],
     ["COURSE_NOT_OPEN", m.book_problem_course_not_open],
     ["COURSE_NOT_FOUND", m.book_problem_course_not_open],
-    // Resend refused the confirmation, so the booking was undone: try again or write to Sofie.
-    ["CONFIRMATION_NOT_SENT", () => m.book_problem_confirmation_not_sent({ email: CONTACT_EMAIL })],
   ];
 
   test.each(wholeBookingProblems)("%s shows above the button", async (problem, message) => {
@@ -705,30 +705,6 @@ describe("what bookings.start says no to", () => {
     expect(
       alert.compareDocumentPosition(submitButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-  });
-
-  test("an address the confirmation couldn't be sent to says so on the email field", async () => {
-    const onBook = rejectingSpy({ fullSessionIds: [], problems: ["EMAIL_UNDELIVERABLE"] });
-    using _view = await renderWithRouter(
-      <BookingPageView course={MAMMA} locale="sv" onBook={onBook} testData={false} />,
-    );
-
-    fireEvent.click(day(/Torsdagar/));
-    fillRequired();
-    submit();
-
-    const message = await screen.findByText(m.book_problem_email_undeliverable());
-    expect(
-      message
-        .closest("[data-slot=form-item]")
-        ?.contains(screen.getByLabelText(m.book_email_label())),
-    ).toBe(true);
-    expect(invalid(m.book_email_label())).toBe(true);
-    // A typo to fix, not a failure: nothing above the button, and the rest of the form is kept.
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_street_label()).value).toBe(
-      "Exempelgatan 1",
-    );
   });
 
   test("a call that fails, even with a ConvexError, says the booking wasn't sent", async () => {
@@ -829,8 +805,6 @@ describe("sending", () => {
     });
     expect(submitButton().textContent).toBe(m.book_sending());
     expect(submitButton().hasAttribute("data-pending")).toBe(true);
-    // The wait is for the confirmation email, and the form says so.
-    expect(screen.getByText(m.book_sending_note()).getAttribute("role")).toBe("status");
     submit();
     expect(onBook).toHaveBeenCalledOnce();
 
@@ -839,7 +813,6 @@ describe("sending", () => {
       expect(submitButton().disabled).toBe(false);
     });
     expect(onBook).toHaveBeenCalledOnce();
-    expect(screen.queryByText(m.book_sending_note())).toBeNull();
   });
 });
 
@@ -977,5 +950,80 @@ describe("the test data button", () => {
     expect(screen.getByLabelText<HTMLInputElement>(m.book_email_label()).value).toBe(
       "jag@example.org",
     );
+  });
+});
+
+describe("problems with the days, for every way of reaching them", () => {
+  test("with the first day full, pressing Boka with no day lands on a day that can be ticked, and the days say why", async () => {
+    const firstFull: PublicCourse = {
+      ...MAMMA,
+      sessions: MAMMA.sessions.map((session, index) =>
+        index === 0 ? { ...session, spotsLeft: 0 } : session,
+      ),
+    };
+    using view = await renderWithRouter(
+      <BookingPageView
+        course={firstFull}
+        locale="sv"
+        onBook={bookingSpy(firstFull)}
+        testData={false}
+      />,
+    );
+    fillRequired();
+    submit();
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(day(/Torsdagar/));
+    });
+    const message = screen.getByText(m.book_validation_days());
+    const group = screen.getByRole("group", { name: m.book_days_hint() });
+    expect(day(/Torsdagar/).getAttribute("aria-invalid")).toBe("true");
+    // A group isn't a field: it points at the message, and only the boxes are invalid.
+    expect(group.getAttribute("aria-invalid")).toBeNull();
+    for (const element of [group, day(/Torsdagar/)]) {
+      expect(element.getAttribute("aria-describedby")).toBe(message.id);
+    }
+    // Read before the cards, and seen with the first.
+    expect(message.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(view.container.querySelector("[data-form-problem]")?.textContent).toBe("");
+  });
+
+  test("a single day that filled up while the form was open says so", async () => {
+    const single: PublicCourse = {
+      ...TJEJ,
+      sessions: [
+        { endTime: "19:15", id: "tue", note: null, spotsLeft: 1, startTime: "18:00", weekday: 2 },
+      ],
+      startDate: "2026-12-29",
+      weeks: 1,
+    };
+    const onBook = rejectingSpy({ fullSessionIds: ["tue"], problems: ["SESSION_FULL"] });
+    using _view = await renderWithRouter(
+      <BookingPageView course={single} locale="sv" onBook={onBook} testData={false} />,
+    );
+    fillRequired();
+    submit();
+
+    await vi.waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-fixed-day]")
+          ?.parentElement?.querySelector("[data-slot=form-message]")?.textContent,
+      ).toContain("hann precis ta slut");
+    });
+  });
+
+  test("a problem with the whole booking is announced: its alert is there before its words are", async () => {
+    using view = await renderWithRouter(
+      <BookingPageView course={MAMMA} locale="sv" onBook={bookingSpy(MAMMA)} testData={false} />,
+    );
+    const alert = view.container.querySelector("[data-form-problem]");
+    expect(alert?.getAttribute("role")).toBe("alert");
+    expect(alert?.textContent).toBe("");
+  });
+
+  test("whatever gets the focus in the form stops clear of the bar along the bottom", () => {
+    const appCss = readFileSync(path.resolve(import.meta.dirname, "../../styles/app.css"), "utf8");
+    expect(appCss).toContain("[data-booking-form] :is(a, button, summary, input, textarea) {");
   });
 });
