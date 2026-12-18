@@ -770,8 +770,13 @@ else):
   written before the events were named as facts is read with the new
   names), from → to, who sent it
   (`participant`, `admin`, `server`, `timer`, or the other machine) and
-  whether it was a problem (a link the other machine ignored, a failed
-  try, an email that didn't arrive). Nothing personal: no address, name or
+  whether it was a problem (an event a machine refused, a failed try, an
+  email that didn't arrive). A step's links the other machine didn't take
+  (all are `onRefused: "ignore"`, so a designed no-op, such as marking a
+  booking paid after its admin notice went) are not a row of their own,
+  nor a problem: the library records them as an `ignored` fact right after
+  the step, and the log folds them into that step's `ignored`, shown as a
+  muted note under it. Nothing personal: no address, name or
   text. `reference` narrows it to one booking's whole history, `machine`
   to `booking`, `adminNotice` or `bookingEmail`, `problemsOnly` to what
   went wrong.

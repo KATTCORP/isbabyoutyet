@@ -889,7 +889,7 @@
   "admin_activity_by_booking": "The booking",
   "admin_activity_by_adminNotice": "The admin notice",
   "admin_activity_by_bookingEmail": "The email",
-  "admin_activity_ignored": "Not taken: {reasons}",
+  "admin_activity_ignored": "No change on the other machine (expected, not a problem): {reasons}",
   "admin_activity_problem": "Problem",
   "admin_diagrams_title": "How {reference} went",
   "admin_diagrams_intro": "Drawn from the rules the code runs. Where it is now is marked, and the steps it took are listed below.",

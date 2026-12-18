@@ -135,6 +135,48 @@ test("one booking's log is every step of it and its emails; problems only are wh
   });
 });
 
+test("a step whose link the other machine ignored is one row, no problem, noting what was ignored", async () => {
+  await using env = await setup();
+  // Saga's booking is reserved and her admin notice already sent: marking her paid tells the
+  // notice HANDLED_BY_ADMIN, which it refuses (a link declared `onRefused: "ignore"`).
+  const saga = await referenceOf(env, 17);
+  const bookingId = await env.t.run(
+    async (ctx) =>
+      (
+        await ctx.db
+          .query("bookings")
+          .withIndex("by_reference", (q) => q.eq("reference", saga))
+          .unique()
+      )?._id,
+  );
+  if (!bookingId) {
+    throw new Error("expected Saga's booking");
+  }
+  await env.admin.mutation(api.bookings.markPaid, {
+    bookingId,
+    method: "swish",
+    paidOn: "2027-01-12",
+  });
+  const log = await env.admin.query(api.activity.list, { ...EVERYTHING, reference: saga });
+  const paid = log?.rows.filter((row) => row.event === "ADMIN_MARKED_PAID");
+  expect(paid).toEqual([
+    expect.objectContaining({
+      from: "reserved",
+      ignored: ["adminNotice refused HANDLED_BY_ADMIN: sent is final. Nothing more can happen."],
+      kind: "step",
+      machine: "booking",
+      problem: false,
+      to: "paid",
+    }),
+  ]);
+  const problems = await env.admin.query(api.activity.list, {
+    ...EVERYTHING,
+    problemsOnly: true,
+    reference: saga,
+  });
+  expect(problems?.rows.map((row) => row.event)).not.toContain("ADMIN_MARKED_PAID");
+});
+
 test("a booking's diagrams: each machine drawn from its rules, where it is, and the path it took", async () => {
   await using env = await setup();
   const saga = await referenceOf(env, 17);

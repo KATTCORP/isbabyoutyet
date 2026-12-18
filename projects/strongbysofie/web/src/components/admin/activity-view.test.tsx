@@ -36,6 +36,7 @@ const PAGE: Page = {
       email: null,
       event: "CONFIRMATION_SETTLED",
       from: "pending",
+      ignored: [],
       kind: "step",
       machine: "adminNotice",
       problem: false,
@@ -50,6 +51,7 @@ const PAGE: Page = {
       email: "confirmation",
       event: "BOUNCED",
       from: "accepted",
+      ignored: [],
       kind: "step",
       machine: "bookingEmail",
       problem: true,
@@ -64,6 +66,7 @@ const PAGE: Page = {
       email: null,
       event: "PARTICIPANT_BOOKED",
       from: "start",
+      ignored: [],
       kind: "step",
       machine: "booking",
       problem: false,
@@ -240,7 +243,7 @@ test("nothing to show says so", async () => {
   expect(screen.queryByRole("button", { name: m.admin_activity_older() })).toBeNull();
 });
 
-test("a link the other machine ignored says why, and an unknown sender is shown as it is", async () => {
+test("a step whose link the other machine ignored notes why, as no problem; an unknown sender is shown as it is", async () => {
   using view = await renderWithRouter(
     <ActivityView
       diagrams={null}
@@ -253,9 +256,7 @@ test("a link the other machine ignored says why, and an unknown sender is shown 
           {
             ...PAGE.rows[0]!,
             by: "operator",
-            kind: "ignored",
-            problem: true,
-            reasons: ["adminNotice refused CONFIRMATION_SETTLED: sent is final."],
+            ignored: ["adminNotice refused CONFIRMATION_SETTLED: sent is final."],
           },
         ],
       }}
@@ -268,4 +269,6 @@ test("a link the other machine ignored says why, and an unknown sender is shown 
     }),
   );
   expect(row?.textContent).toContain("operator");
+  expect(row?.hasAttribute("data-problem")).toBe(false);
+  expect(row?.textContent).not.toContain(m.admin_activity_problem());
 });
