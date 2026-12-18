@@ -126,6 +126,13 @@ marks it `full`, so show a day with `spotsLeft === 0` as full.
   skip this rule. A closed course is never bookable (`COURSE_NOT_OPEN`),
   is not on the home page, its booking page says it is finished, and its
   calendar file still downloads.
+- **Rounds that ended while open.** Nothing closes a round when its last
+  class passes; its status stays what Sofie set. From the next day in
+  Stockholm it counts as over all the same, read from the date (no cron,
+  no write): `bookings.start` refuses it with `COURSE_ENDED`, the public
+  pages treat it as `closed` (`closedOnceEnded` in the web app), and the
+  admin list files it under "Avslutade". A round that has started but not
+  ended stays bookable, for late joiners.
 
 ### The slug
 
@@ -567,6 +574,7 @@ the argument validator refuses (say, a box not ticked) still throws.
 | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                              |
 | `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                     |
+| `COURSE_ENDED`                | The course is `open`, but its last class was before today in Stockholm                       |
 | `SESSIONS_EMPTY`              | No session day chosen                                                                        |
 | `SESSION_DUPLICATE`           | The same session id twice                                                                    |
 | `SESSION_UNKNOWN`             | A session id the course doesn't have                                                         |

@@ -9,6 +9,8 @@ import type { FunctionArgs } from "convex/server";
 import { use } from "react";
 
 import { sessionsPerWeekLabel } from "@/lib/course-format";
+import { closedOnceEnded } from "@/lib/public-courses";
+import { useStockholmToday } from "@/lib/use-stockholm-today";
 import type { Locale } from "@/paraglide/runtime";
 
 /**
@@ -23,10 +25,19 @@ export const publicCourseQuery = convexQuery(api.courses.getPublicByRef);
 
 export type PublicCourseHandle = ConvexQueryHandle<typeof api.courses.getPublicByRef>;
 
-/** The course, or `null` once it is a draft, deleted or unknown. */
-export function usePublicCourse(handle: PublicCourseHandle): PublicCourse | null {
+/**
+ * The course as it stands today (`closedOnceEnded`), or `null` once it is a
+ * draft, deleted or unknown. `renderedToday` is the day the loader read
+ * (`useStockholmToday`).
+ */
+export function usePublicCourse(
+  handle: PublicCourseHandle,
+  renderedToday: string,
+): PublicCourse | null {
   const [thenable] = useQuery(publicCourseQuery, handle);
-  return use(thenable);
+  const today = useStockholmToday(renderedToday);
+  const course = use(thenable);
+  return course ? closedOnceEnded(course, today) : null;
 }
 
 /** What the booking form sends `bookings.start`. */

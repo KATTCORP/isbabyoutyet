@@ -1,6 +1,7 @@
 import { load, swr, useQuery } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
+import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { convexQuery } from "@workspace/convex-query";
 import { useMutation } from "convex/react";
 import { use } from "react";
@@ -22,7 +23,8 @@ export const Route = createFileRoute("/admin/")({
       publicCourses: swr(publicCoursesQuery, {}),
       seller: swr(convexQuery(api.settings.getSeller), {}),
     });
-    return handles;
+    // A course whose last class has passed isn't listed as open: today, in Stockholm.
+    return { ...handles, today: stockholmDate(Date.now()) };
   },
   component: AdminOverviewPage,
 });
@@ -34,7 +36,7 @@ function AdminOverviewPage() {
   const [courses] = useQuery(convexQuery(api.courses.listAll), handles.courses);
   const [emailProblems] = useQuery(convexQuery(api.bookings.emailProblems), handles.emailProblems);
   const [seller] = useQuery(convexQuery(api.settings.getSeller), handles.seller);
-  const publicCourses = usePublicCourses(handles.publicCourses);
+  const publicCourses = usePublicCourses(handles.publicCourses, handles.today);
   const updateCourse = useMutation(api.courses.update);
   const dismissEmailProblem = useMutation(api.bookings.dismissEmailProblem);
   const retryEmail = useMutation(api.bookings.retryEmail);

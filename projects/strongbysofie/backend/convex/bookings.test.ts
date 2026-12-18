@@ -941,6 +941,31 @@ test("start refuses a bad personnummer and address, with every reason, and store
   expect(await bookingRows(t)).toEqual([]);
 });
 
+test("start takes late joiners until the last class, then refuses a course still marked open", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  // Tuesdays and Thursdays for six weeks: the last class is on Thursday 25 February.
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+
+  vi.setSystemTime(new Date("2027-02-25T20:00:00.000Z"));
+  expect(
+    await t.mutation(api.bookings.start, startArgs(courseId, { sessionIds: ["thu"] })),
+  ).toMatchObject({ outcome: "booked" });
+
+  // Midnight in Stockholm: nobody marked it closed, but the round is over.
+  vi.setSystemTime(new Date("2027-02-25T23:00:00.000Z"));
+  expect(
+    await rejectionOf(
+      t.mutation(
+        api.bookings.start,
+        startArgs(courseId, { participant: participant("Bea Berg"), sessionIds: ["thu"] }),
+      ),
+    ),
+  ).toEqual({ code: "BOOKING_REJECTED", fullSessionIds: [], problems: ["COURSE_ENDED"] });
+  expect(await bookingRows(t)).toHaveLength(1);
+});
+
 test("one email address gets three bookings per ten minutes", async () => {
   await using env = await setup();
   const t = env.t;

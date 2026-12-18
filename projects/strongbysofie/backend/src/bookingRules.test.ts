@@ -240,6 +240,26 @@ test("no days, a missing course and a closed course are refused", () => {
   }
 });
 
+test("an open course is bookable until its last class, and refused the day after", () => {
+  // Tuesdays and Thursdays for six weeks from 2027-01-19: the last class is on 2027-02-25.
+  const problemsOn = (today: string) => {
+    const result = checkBooking({ course: MAMMA, request: request(), today });
+    return result.ok ? [] : result.problems;
+  };
+  // Started, not ended: late joiners are welcome.
+  expect(problemsOn("2027-02-01")).toEqual([]);
+  expect(problemsOn("2027-02-25")).toEqual([]);
+  expect(problemsOn("2027-02-26")).toEqual(["COURSE_ENDED"]);
+  // Closed says so already; it is never both.
+  expect(
+    checkBooking({
+      course: { ...MAMMA, status: "closed" },
+      request: request(),
+      today: "2027-02-26",
+    }),
+  ).toMatchObject({ problems: ["COURSE_NOT_OPEN"] });
+});
+
 test("emails are trimmed and lowercased, or refused", () => {
   expect(normalizeEmail("  Anna@Example.COM ")).toBe("anna@example.com");
   expect(normalizeEmail("anna@example")).toBeNull();

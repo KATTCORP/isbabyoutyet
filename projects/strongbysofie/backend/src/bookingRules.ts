@@ -10,6 +10,7 @@ import type {
   BookingParticipant,
   PostalAddress,
 } from "./bookings";
+import { hasEnded } from "./courseRules";
 import type { CourseFields } from "./courseRules";
 import { normalizePersonalNumber } from "./personalNumber";
 
@@ -24,6 +25,7 @@ export const BOOKING_PROBLEMS = [
   "ADDRESS_STREET_INVALID",
   "BABY_AGE_TOO_LONG",
   "BUSY",
+  "COURSE_ENDED",
   "COURSE_NOT_FOUND",
   "COURSE_NOT_OPEN",
   "EMAIL_INVALID",
@@ -71,7 +73,10 @@ export const CITY_MAX_LENGTH = 60;
 const EMAIL_MAX_LENGTH = 254;
 
 /** The part of a course a booking is checked against. */
-export type BookableCourse = Pick<CourseFields, "kind" | "prices" | "sessions" | "status">;
+export type BookableCourse = Pick<
+  CourseFields,
+  "kind" | "prices" | "sessions" | "startDate" | "status" | "weeks"
+>;
 
 /** What the booking form sends (`bookings.start` args, minus course and locale). */
 export type BookingRequest = {
@@ -178,7 +183,7 @@ export type BookingCheckInput = {
   /** `null` when the course doesn't exist or was deleted. */
   readonly course: BookableCourse | null;
   readonly request: BookingRequest;
-  /** `YYYY-MM-DD` in Stockholm, for reading the personnummer. */
+  /** `YYYY-MM-DD` in Stockholm, for whether the course is over and for reading the personnummer. */
   readonly today: string;
 };
 
@@ -195,6 +200,10 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   const problems: Array<BookingProblem> = [];
   if (course.status !== "open") {
     problems.push("COURSE_NOT_OPEN");
+  } else if (hasEnded({ course, today: input.today })) {
+    // Its last class has passed, though Sofie never marked it closed. A
+    // round that has started but not ended stays bookable (late joiners).
+    problems.push("COURSE_ENDED");
   }
   problems.push(...sessionProblems(course, request.sessionIds));
   const sessionsPerWeek = request.sessionIds.length;

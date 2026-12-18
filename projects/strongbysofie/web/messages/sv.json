@@ -371,6 +371,7 @@
   "book_validation_too_long": "Max {max} tecken.",
   "book_validation_terms": "Du behöver godkänna villkoren för att boka.",
   "book_validation_ready": "Kryssa i rutan för att boka.",
+  "book_problem_course_ended": "Den här omgången är redan avslutad, så den går inte att boka längre. Hör av dig så hjälper jag dig hitta nästa!",
   "book_problem_course_not_open": "Kursen tar inte emot bokningar just nu. Hör av dig så hjälper jag dig!",
   "book_problem_sessions": "Någon av dagarna går inte att boka längre. Ladda om sidan och välj igen.",
   "book_problem_session_full": "Åh nej, sista platsen på {days} hann precis ta slut! Välj en annan dag, eller hör av dig så ser vi vad vi kan göra. 💛",

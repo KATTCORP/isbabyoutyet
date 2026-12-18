@@ -1,5 +1,6 @@
 import { load, swr } from "@raf-query/react";
 import { createFileRoute } from "@tanstack/react-router";
+import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 
 import { HomeView } from "@/components/home/home-view";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/")({
     const [handles] = await load(opts.context.queryClient, {
       courses: swr(publicCoursesQuery, {}),
     });
-    return handles;
+    // A course whose last class has passed shows as over: today, in Stockholm.
+    return { ...handles, today: stockholmDate(Date.now()) };
   },
 });
 
@@ -26,7 +28,8 @@ function HomePage() {
   // Live in the browser: a course Sofie opens, or a day that fills up, shows
   // without a reload. `useLocale` re-renders the page on an in-place
   // language switch, even when the URL is unchanged.
-  const courses = usePublicCourses(Route.useLoaderData().courses);
+  const loaded = Route.useLoaderData();
+  const courses = usePublicCourses(loaded.courses, loaded.today);
   const locale = useLocale();
   return <HomeView courses={courses} locale={locale} />;
 }
