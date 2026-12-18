@@ -169,22 +169,19 @@ export const CONFIRMATION_COPY = {
 } as const satisfies Record<EmailLocale, ConfirmationCopy>;
 
 type CalendarCopy = {
-  readonly google: (day: string | null) => string;
-  readonly ics: string;
   readonly intro: string;
+  readonly link: string;
 };
 
 /** The calendar links in the participant's emails (the site says the same in `calendar_*`). */
 export const CALENDAR_COPY = {
   en: {
-    google: (day: string | null) => (day === null ? "Google Calendar" : `Google Calendar: ${day}`),
-    ics: "Apple, Outlook or another calendar (.ics)",
-    intro: "Put your classes in your calendar: 📅",
+    intro: "Put your classes in your calendar 📅",
+    link: "Open in your calendar",
   },
   sv: {
-    google: (day: string | null) => (day === null ? "Google Kalender" : `Google Kalender: ${day}`),
-    ics: "Apple-, Outlook- eller annan kalender (.ics)",
-    intro: "Lägg in dina pass i kalendern: 📅",
+    intro: "Lägg in dina pass i kalendern 📅",
+    link: "Öppna i kalendern",
   },
 } as const satisfies Record<EmailLocale, CalendarCopy>;
 

@@ -65,17 +65,24 @@ export type CalendarRouteRequest = {
   readonly visitorLocale: Locale;
 };
 
-/** `/calendar/<ref>.ics`: the file, a redirect to the current slug, or `404`. */
+/**
+ * `/calendar/<ref>.ics`: the file, a redirect to the current slug, or `404`.
+ * By the course's id it is the file itself: a calendar that subscribes to
+ * it would otherwise be redirected on every refresh.
+ */
 export async function calendarFileRoute(
   read: ReadPublicCourse,
   route: CalendarRouteRequest & { readonly now: Date },
 ) {
   const course = await read(api.courses.getPublicByRef, { ref: route.ref });
-  const moved = movedCourseResponse(course, {
-    pathFor: (slug) => calendarFilePath({ courseRef: slug, locale: null, sessionIds: null }),
-    ref: route.ref,
-    request: route.request,
-  });
+  const moved =
+    course?.id === route.ref
+      ? null
+      : movedCourseResponse(course, {
+          pathFor: (slug) => calendarFilePath({ courseRef: slug, locale: null, sessionIds: null }),
+          ref: route.ref,
+          request: route.request,
+        });
   if (moved) {
     return moved;
   }

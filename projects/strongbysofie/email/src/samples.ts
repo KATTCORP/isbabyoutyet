@@ -19,10 +19,6 @@ export const SAMPLE_CALENDAR_URL = `${SITE_URL}/calendar/mammatraning-var-2027`;
 
 /** Both days of the spring mammaträning, in Swedish. */
 const SAMPLE_CALENDAR: CalendarLinks = {
-  google: [
-    { day: "Tisdagar", url: `${SAMPLE_CALENDAR_URL}/google/tue?lang=sv` },
-    { day: "Torsdagar", url: `${SAMPLE_CALENDAR_URL}/google/thu?lang=sv` },
-  ],
   ics: `${SAMPLE_CALENDAR_URL}.ics?sessions=tue,thu&lang=sv`,
 };
 

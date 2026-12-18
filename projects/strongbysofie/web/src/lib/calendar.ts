@@ -1,5 +1,6 @@
 import { parseCalendarLocale, parseSessionIds } from "@strongbysofie/backend/src/calendarLinks";
-import type { CourseSession, PublicCourse, Weekday } from "@strongbysofie/backend/src/courses";
+import { firstSessionDate } from "@strongbysofie/backend/src/courses";
+import type { CourseSession, PublicCourse } from "@strongbysofie/backend/src/courses";
 import { DEFAULT_TIME_ZONE } from "@strongbysofie/backend/src/timeZone";
 
 import { localized } from "@/lib/course-format";
@@ -9,22 +10,6 @@ import type { Locale } from "@/paraglide/runtime";
 
 /** Session times (`HH:MM`) are wall-clock times in Malmö. */
 export const COURSE_TIME_ZONE = DEFAULT_TIME_ZONE;
-
-/** ISO weekday (1 = Monday … 7 = Sunday) of a `YYYY-MM-DD` date. */
-function isoWeekday(date: Date) {
-  return ((date.getUTCDay() + 6) % 7) + 1;
-}
-
-/**
- * The first `YYYY-MM-DD` on or after `startDate` that falls on `weekday`:
- * the first meeting of that session day. Calendar dates only, so no time
- * zone or DST can shift it.
- */
-export function firstSessionDate(startDate: string, weekday: Weekday) {
-  const date = new Date(`${startDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + ((weekday - isoWeekday(date) + 7) % 7));
-  return date.toISOString().slice(0, 10);
-}
 
 /** `2027-01-19` + `10:00` → `20270119T100000`, a floating local time for TZID / `ctz`. */
 export function localDateTime(date: string, time: string) {
@@ -53,7 +38,7 @@ export type SessionEventOptions = {
 
 /** What a calendar shows for one session day: shared by the .ics file and Google links. */
 export function sessionEvent(course: PublicCourse, opts: SessionEventOptions): SessionEvent {
-  const date = firstSessionDate(course.startDate, opts.session.weekday);
+  const date = firstSessionDate({ startDate: course.startDate, weekday: opts.session.weekday });
   // The course's page by id: a calendar keeps it, and the id outlives a
   // rename (the page redirects to the current slug).
   const url = `${opts.siteUrl}/book/${encodeURIComponent(course.id)}`;
@@ -74,7 +59,6 @@ export function sessionEvent(course: PublicCourse, opts: SessionEventOptions): S
   };
 }
 
-/** The weekly repeat rule for a session day's event. */
 /**
  * The weekly repeat of a session day over the course, or `null` for a single
  * class: one occurrence is a plain event, not one that "repeats weekly once".

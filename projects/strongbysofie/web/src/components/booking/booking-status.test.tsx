@@ -8,7 +8,6 @@ import { BookingStatusView } from "@/components/booking/booking-status-view";
 import { priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
-import { calendarPopovers } from "@/test/calendarPopover";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 function booking(overrides: Partial<BookingView>): BookingView {
@@ -331,7 +330,14 @@ test("a single class is shown by its date, and a women's class says it is withou
   expect(text).toContain(m.book_no_babies());
 });
 
-test("the calendar links are for exactly the days booked, until the booking is cancelled", async () => {
+/** The booking's calendar links on the page, by their `href`. */
+function calendarLinks(root: ParentNode) {
+  return Array.from(root.querySelectorAll("a[data-booking-calendar]"), (link) =>
+    link.getAttribute("href"),
+  );
+}
+
+test("one calendar link has exactly the days booked, until the booking is cancelled", async () => {
   // Thursday booked alone, out of a course on Tuesdays and Thursdays.
   const thursday = booking({
     sessions: [{ endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 }],
@@ -341,11 +347,8 @@ test("the calendar links are for exactly the days booked, until the booking is c
     using view = await renderWithRouter(
       <BookingStatusView booking={{ ...thursday, status }} locale="sv" onChangeEmail={noChange} />,
     );
-    const [calendar, ...others] = calendarPopovers(view.container);
-    expect(others).toEqual([]);
-    expect(calendar?.hrefs).toEqual([
+    expect(calendarLinks(view.container)).toEqual([
       "/calendar/mammatraning-var-2027.ics?sessions=thu",
-      "/calendar/mammatraning-var-2027/google/thu",
     ]);
   }
 
@@ -353,11 +356,12 @@ test("the calendar links are for exactly the days booked, until the booking is c
     using both = await renderWithRouter(
       <BookingStatusView booking={booking({})} locale="sv" onChangeEmail={noChange} />,
     );
-    expect(calendarPopovers(both.container)[0]?.hrefs).toEqual([
+    // Two days booked: still one link, both days in one file, and no Google link per day.
+    expect(calendarLinks(both.container)).toEqual([
       "/calendar/mammatraning-var-2027.ics?sessions=tue,thu",
-      "/calendar/mammatraning-var-2027/google/tue",
-      "/calendar/mammatraning-var-2027/google/thu",
     ]);
+    expect(screen.getByRole("link", { name: m.calendar_booking() })).toBeTruthy();
+    expect(both.container.querySelector('a[href*="/google/"]')).toBeNull();
   }
 
   using cancelled = await renderWithRouter(
@@ -367,7 +371,7 @@ test("the calendar links are for exactly the days booked, until the booking is c
       onChangeEmail={noChange}
     />,
   );
-  expect(calendarPopovers(cancelled.container)).toEqual([]);
+  expect(calendarLinks(cancelled.container)).toEqual([]);
 });
 
 test("a link to no booking says so plainly, with how to reach Sofie", async () => {

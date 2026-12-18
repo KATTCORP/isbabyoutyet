@@ -20,7 +20,7 @@ function setup() {
 
 type Backend = ReturnType<typeof setup>["t"];
 
-/** The demo courses and bookings, and one draft that must never show. */
+/** The demo courses and bookings, and one draft. */
 async function seeded(t: Backend) {
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoBookings, {});
@@ -57,7 +57,7 @@ test("only admins read and rotate the token; the first rotate makes it", async (
   expect(await admin.query(api.calendarFeed.getToken, {})).toEqual({ token });
 });
 
-test("the feed answers every non-draft course with counts, and nothing for a wrong or old token", async () => {
+test("the feed answers every course, drafts too, with counts, and nothing for a wrong or old token", async () => {
   using backend = setup();
   const t = backend.t;
   await seeded(t);
@@ -66,12 +66,13 @@ test("the feed answers every non-draft course with counts, and nothing for a wro
 
   const courses = await t.query(api.calendarFeed.courses, { token });
   expect(courses?.map((course) => course.status).toSorted()).toEqual([
+    "draft",
     "full",
     "open",
     "open",
     "open",
   ]);
-  expect(courses?.some((course) => course.title.sv === "Utkast")).toBe(false);
+  expect(courses?.find((course) => course.status === "draft")?.title.sv).toBe("Utkast");
   // The autumn mammaträning is full on both days in the demo data.
   const full = courses?.find((course) => course.status === "full");
   expect(full?.sessions.map((session) => session.booked)).toEqual(
@@ -103,7 +104,7 @@ test("the feed answers every non-draft course with counts, and nothing for a wro
   const next = await admin.mutation(api.calendarFeed.rotate, {});
   expect(next).not.toBe(token);
   expect(await t.query(api.calendarFeed.courses, { token })).toBeNull();
-  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(4);
+  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(5);
   const rows = await t.run(async (ctx) => await ctx.db.query("calendarFeed").collect());
   expect(rows).toHaveLength(1);
 });

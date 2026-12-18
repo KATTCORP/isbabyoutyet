@@ -1,58 +1,77 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from "react";
 import { expect, test } from "vitest";
 
-import { AddToCalendar } from "@/components/add-to-calendar";
+import { BookingCalendarLink, SessionCalendarButton } from "@/components/add-to-calendar";
 import { m } from "@/paraglide/messages";
 import { calendarPopovers } from "@/test/calendarPopover";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const SESSIONS = [
-  { id: "tue", weekday: 2 },
-  { id: "thu", weekday: 4 },
-] as const;
+type ButtonProps = ComponentProps<typeof SessionCalendarButton>;
 
-test("a button opens a native popover with the course's .ics file and a Google link per day", async () => {
+const TUESDAY = {
+  endTime: "11:00",
+  id: "tue",
+  startTime: "10:00",
+  weekday: 2,
+} as const satisfies ButtonProps["session"];
+const THURSDAY = {
+  endTime: "11:00",
+  id: "thu",
+  startTime: "10:00",
+  weekday: 4,
+} as const satisfies ButtonProps["session"];
+
+/** Six weeks from Tuesday 19 January 2027. */
+const COURSE = {
+  slug: "mamma-2027",
+  startDate: "2027-01-19",
+  weeks: 6,
+} as const satisfies ButtonProps["course"];
+
+test("a day's icon opens a native popover with Google Kalender and the .ics for that day only", async () => {
   using view = await renderWithRouter(
-    <AddToCalendar booked={false} className="cal" sessions={SESSIONS} slug="mamma-2027" />,
+    <SessionCalendarButton course={COURSE} locale="sv" session={THURSDAY} />,
   );
 
   const [calendar, ...others] = calendarPopovers(view.container);
   expect(others).toEqual([]);
-  expect(calendar?.button.textContent).toBe(m.calendar_add());
   expect(calendar?.button.getAttribute("type")).toBe("button");
+  // An icon: what it does is in its accessible name and tooltip, naming the day.
+  expect(calendar?.button.textContent).toBe("");
+  expect(calendar?.button.querySelector("svg")).not.toBeNull();
+  expect(calendar?.button.getAttribute("aria-label")).toBe(
+    m.calendar_add_day({ day: "torsdagar" }),
+  );
+  expect(calendar?.button.getAttribute("title")).toBe(m.calendar_add_day({ day: "torsdagar" }));
+  expect(calendar?.labels).toEqual([m.calendar_google(), m.calendar_other()]);
   expect(calendar?.hrefs).toEqual([
-    "/calendar/mamma-2027.ics",
-    "/calendar/mamma-2027/google/tue",
     "/calendar/mamma-2027/google/thu",
+    "/calendar/mamma-2027.ics?sessions=thu",
   ]);
-  expect(calendar?.labels).toEqual([
-    m.calendar_ics(),
-    m.calendar_google_session({ weekday: "tisdagar" }),
-    m.calendar_google_session({ weekday: "torsdagar" }),
-  ]);
-  // Google opens in a new tab; the .ics file downloads where it is.
-  const google = calendar?.popover.querySelectorAll('a[target="_blank"][rel="noopener"]');
-  expect(google?.length).toBe(2);
+  // Google opens in a new tab; the .ics file opens where it is.
+  expect(calendar?.popover.querySelectorAll('a[target="_blank"][rel="noopener"]')).toHaveLength(1);
 });
 
-test("a booking's days: the .ics file has only those, and one day is just 'Google Kalender'", async () => {
+test("a single class's icon names its date, not a weekday", async () => {
   using view = await renderWithRouter(
-    <AddToCalendar booked className={undefined} sessions={[SESSIONS[1]]} slug="mamma-2027" />,
+    <SessionCalendarButton
+      course={{ slug: "jul", startDate: "2026-12-29", weeks: 1 }}
+      locale="sv"
+      session={TUESDAY}
+    />,
   );
 
-  const [calendar] = calendarPopovers(view.container);
-  expect(calendar?.hrefs).toEqual([
-    "/calendar/mamma-2027.ics?sessions=thu",
-    "/calendar/mamma-2027/google/thu",
-  ]);
-  expect(calendar?.labels[1]).toBe(m.calendar_google());
+  expect(calendarPopovers(view.container)[0]?.button.getAttribute("aria-label")).toBe(
+    m.calendar_add_day({ day: "tisdag 29 december" }),
+  );
 });
 
 test("two on one page open their own popovers, each anchored to its own button", async () => {
   using view = await renderWithRouter(
     <>
-      <AddToCalendar booked={false} className={undefined} sessions={SESSIONS} slug="a" />
-      <AddToCalendar booked={false} className={undefined} sessions={SESSIONS} slug="b" />
+      <SessionCalendarButton course={COURSE} locale="sv" session={TUESDAY} />
+      <SessionCalendarButton course={COURSE} locale="sv" session={THURSDAY} />
     </>,
   );
 
@@ -67,4 +86,15 @@ test("two on one page open their own popovers, each anchored to its own button",
       `--${calendar?.popover.id}`,
     );
   }
+});
+
+test("a booking's one link puts every booked day in the calendar at once, in the order chosen", async () => {
+  using view = await renderWithRouter(
+    <BookingCalendarLink className={undefined} sessionIds={["thu", "tue"]} slug="mamma-2027" />,
+  );
+
+  const links = view.container.querySelectorAll("a");
+  expect(links).toHaveLength(1);
+  expect(links[0]?.textContent).toBe(m.calendar_booking());
+  expect(links[0]?.getAttribute("href")).toBe("/calendar/mamma-2027.ics?sessions=thu,tue");
 });

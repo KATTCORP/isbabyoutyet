@@ -50,7 +50,7 @@ test("a booking's days are the course's, in the order chosen, without ones it no
   expect(bookedSessions(sessions, ["thu", "gone", "tue"])).toEqual([sessions[1], sessions[0]]);
 });
 
-test("an email's links are whole URLs for exactly the booked days, in the participant's language", () => {
+test("an email's link is one whole URL with exactly the booked days, in the participant's language", () => {
   const two = bookingCalendarLinks(
     {
       courseRef: "mamma-2027",
@@ -62,22 +62,14 @@ test("an email's links are whole URLs for exactly the booked days, in the partic
     { locale: "sv", siteUrl: "https://strongbysofie.se/" },
   );
   expect(two).toEqual({
-    google: [
-      {
-        day: "Torsdagar",
-        url: "https://strongbysofie.se/calendar/mamma-2027/google/thu?lang=sv",
-      },
-      { day: "Tisdagar", url: "https://strongbysofie.se/calendar/mamma-2027/google/tue?lang=sv" },
-    ],
     ics: "https://strongbysofie.se/calendar/mamma-2027.ics?sessions=thu,tue&lang=sv",
   });
 
-  // One day booked: its link needs no day.
   const one = bookingCalendarLinks(
     { courseRef: "mamma-2027", sessions: [{ id: "tue", weekday: 2 }] },
     { locale: "en", siteUrl: "https://strongbysofie.se" },
   );
-  expect(one.google).toEqual([
-    { day: null, url: "https://strongbysofie.se/calendar/mamma-2027/google/tue?lang=en" },
-  ]);
+  expect(one).toEqual({
+    ics: "https://strongbysofie.se/calendar/mamma-2027.ics?sessions=tue&lang=en",
+  });
 });

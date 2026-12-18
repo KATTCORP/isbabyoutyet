@@ -4,7 +4,6 @@ import { expect, test } from "vitest";
 
 import {
   calendarQuery,
-  firstSessionDate,
   googleCalendarResponse,
   googleCalendarSessionUrl,
   localDateTime,
@@ -21,19 +20,6 @@ function mamma(): PublicCourse {
 }
 
 const MAMMA = mamma();
-
-test("a session day first meets on the first matching weekday on or after the start date", () => {
-  // 19 January 2027 is a Tuesday.
-  expect(firstSessionDate("2027-01-19", 2)).toBe("2027-01-19");
-  expect(firstSessionDate("2027-01-19", 4)).toBe("2027-01-21");
-  expect(firstSessionDate("2027-01-19", 7)).toBe("2027-01-24");
-  expect(firstSessionDate("2027-01-19", 1)).toBe("2027-01-25");
-  // Across a month, a year and a leap day.
-  expect(firstSessionDate("2026-12-31", 1)).toBe("2027-01-04");
-  expect(firstSessionDate("2028-02-28", 3)).toBe("2028-03-01");
-  // Around the switch to summer time (Sunday 28 March 2027).
-  expect(firstSessionDate("2027-03-27", 1)).toBe("2027-03-29");
-});
 
 test("local date-times are floating basic-format times", () => {
   expect(localDateTime("2027-01-19", "09:05")).toBe("20270119T090500");

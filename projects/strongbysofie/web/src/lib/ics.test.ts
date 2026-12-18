@@ -188,7 +188,7 @@ test("folds by octets without splitting a multi-byte character", () => {
   expect(foldLine("SHORT:line")).toBe("SHORT:line");
 });
 
-test("answers a known course as a calendar download, and 404 for an unknown slug", async () => {
+test("answers a known course as a calendar shown inline, and 404 for an unknown slug", async () => {
   const opts = options(MAMMA);
   const found = courseIcsResponse(MAMMA, {
     locale: opts.locale,
@@ -200,7 +200,7 @@ test("answers a known course as a calendar download, and 404 for an unknown slug
   expect(found.status).toBe(200);
   expect(found.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
   expect(found.headers.get("content-disposition")).toBe(
-    'attachment; filename="mammatraning-var-2027.ics"',
+    'inline; filename="mammatraning-var-2027.ics"',
   );
   expect(found.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   expect(await found.text()).toBe(courseIcs(opts));
@@ -215,7 +215,7 @@ test("answers a known course as a calendar download, and 404 for an unknown slug
   expect(missing.headers.get("x-robots-tag")).toBe("noindex, nofollow");
 });
 
-test("a booking's file has only the days it booked, in its order, and a day the course lacks is 404", async () => {
+test("a booking's file has only the days it booked, in its order; a removed day is left out, and only none left is 404", async () => {
   const opts = options(MAMMA);
   const thursday = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["thu"] });
   const thursdayEvents = events(await thursday.text());
@@ -230,8 +230,15 @@ test("a booking's file has only the days it booked, in its order, and a day the 
     "placeholder-mamma-spring-tue@strongbysofie",
   ]);
 
-  const unknown = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["tue", "sat"] });
-  expect(unknown.status).toBe(404);
+  // Sofie removed a booked day: the subscription keeps working for the other one.
+  const removed = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["sat", "tue"] });
+  expect(removed.status).toBe(200);
+  expect(events(await removed.text()).map((event) => event.get("UID"))).toEqual([
+    "placeholder-mamma-spring-tue@strongbysofie",
+  ]);
+
+  const none = courseIcsResponse(MAMMA, { ...opts, sessionIds: ["sat", "sun"] });
+  expect(none.status).toBe(404);
 });
 
 test("a single class's event has no RRULE", () => {
@@ -240,4 +247,10 @@ test("a single class's event has no RRULE", () => {
 
   expect(events(ics)).toHaveLength(1);
   expect(events(ics)[0]?.has("RRULE")).toBe(false);
+});
+
+test("the file asks a calendar that subscribes to it to fetch it again every hour", () => {
+  const lines = unfold(courseIcs(options(MAMMA)));
+  expect(lines).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT1H");
+  expect(lines).toContain("X-PUBLISHED-TTL:PT1H");
 });

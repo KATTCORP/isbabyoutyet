@@ -1,7 +1,6 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 
-import { AddToCalendar } from "@/components/add-to-calendar";
 import { BookingFormView } from "@/components/booking/booking-form";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { CourseBrief } from "@/components/booking/course-brief";
@@ -94,12 +93,6 @@ export function BookingPageView(props: {
     <BookingShell>
       <CourseBrief course={course} locale={props.locale} />
       <div className="mt-3 flex flex-wrap items-start gap-x-6">
-        <AddToCalendar
-          booked={false}
-          className={undefined}
-          sessions={course.sessions}
-          slug={course.slug}
-        />
         <Link className={QUIET_LINK} hash={FAQ_HASH} to="/">
           {m.book_faq_link()}
         </Link>

@@ -28,7 +28,7 @@ test("without an address, the card offers to make one", async () => {
   expect(onRotate).toHaveBeenCalledOnce();
 });
 
-test("with an address: copy it, open it as webcal:// or in Google, and how to subscribe in each app", async () => {
+test("with an address: subscribe in Google or by webcal://, or copy it and paste it into Google by hand", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   using _restore = {
@@ -44,22 +44,21 @@ test("with an address: copy it, open it as webcal:// or in Google, and how to su
   expect(screen.getByLabelText<HTMLInputElement>(m.admin_calendar_link_label()).value).toBe(
     LINKS.https,
   );
-  expect(screen.getByRole("link", { name: m.admin_calendar_open() }).getAttribute("href")).toBe(
+  // Only subscriptions: nothing to download, no one-off Google event.
+  expect(screen.getByRole("link", { name: m.calendar_google() }).getAttribute("href")).toBe(
+    LINKS.google,
+  );
+  expect(screen.getByRole("link", { name: m.calendar_other() }).getAttribute("href")).toBe(
     LINKS.webcal,
   );
   expect(
-    screen.getByRole("link", { name: m.admin_calendar_open_google() }).getAttribute("href"),
-  ).toBe(LINKS.google);
-  for (const text of [
-    m.admin_calendar_subscribe(),
-    m.admin_calendar_howto_iphone(),
-    m.admin_calendar_howto_google(),
-    m.admin_calendar_howto_mac(),
-    m.admin_calendar_howto_outlook(),
-    m.admin_calendar_refresh(),
-  ]) {
-    expect(screen.getByText(text)).toBeTruthy();
-  }
+    screen.getByRole("link", { name: m.admin_calendar_google_web() }).getAttribute("href"),
+  ).toBe("https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
+  expect(
+    Array.from(document.querySelectorAll("a"), (link) => link.getAttribute("href")).filter(
+      (href) => href === LINKS.https,
+    ),
+  ).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_calendar_copy() }));
   await vi.waitFor(() => {

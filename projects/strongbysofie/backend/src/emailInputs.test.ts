@@ -85,19 +85,15 @@ test("the confirmation links exactly the days booked to a calendar, in the order
   const sv = await confirmation(context());
   const site = `https://strongbysofie.se/calendar/${COURSE_ID}`;
   const ics = `${site}.ics?sessions=thu,tue&lang=sv`;
-  expect(sv.text).toContain(`(.ics): ${ics}`);
+  // One link with every booked day, in the order chosen: no Google link per day.
+  expect(sv.text).toContain(`Öppna i kalendern: ${ics}`);
   expect(sv.html).toContain(`href="${ics.replace("&", "&amp;")}"`);
-  expect(sv.text.indexOf(`Google Kalender: Torsdagar: ${site}/google/thu?lang=sv`)).toBeLessThan(
-    sv.text.indexOf(`Google Kalender: Tisdagar: ${site}/google/tue?lang=sv`),
-  );
-  expect(sv.text.indexOf(`Google Kalender: Torsdagar`)).toBeGreaterThan(-1);
+  expect(sv.text).not.toContain("/google/");
 
   const tuesdayOnly = await confirmation(context({ locale: "en", sessionIds: ["tue"] }), PREVIEW);
   expect(tuesdayOnly.text).toContain(
-    `Google Calendar: https://preview.example/calendar/${COURSE_ID}/google/tue?lang=en`,
+    `Open in your calendar: https://preview.example/calendar/${COURSE_ID}.ics?sessions=tue&lang=en`,
   );
-  expect(tuesdayOnly.text).toContain(`${COURSE_ID}.ics?sessions=tue&lang=en`);
-  expect(tuesdayOnly.text).not.toContain("/google/thu");
 });
 
 test("with no bankgiro or Swish saved, the confirmation says the invoice comes by email", async () => {
@@ -206,10 +202,7 @@ test("the receipt email prints the receipt in the participant's language", async
   );
   // The day booked, in the participant's language; a course gone from the site gets no links.
   expect(sv.text).toContain(
-    `Google Kalender: https://strongbysofie.se/calendar/${COURSE_ID}/google/tue?lang=sv`,
-  );
-  expect(sv.text).toContain(
-    `(.ics): https://strongbysofie.se/calendar/${COURSE_ID}.ics?sessions=tue&lang=sv`,
+    `Öppna i kalendern: https://strongbysofie.se/calendar/${COURSE_ID}.ics?sessions=tue&lang=sv`,
   );
   expect(en.text).not.toContain("/calendar/");
   // Both link to the booking's own page.

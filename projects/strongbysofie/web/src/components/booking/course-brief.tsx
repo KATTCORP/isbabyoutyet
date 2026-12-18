@@ -2,6 +2,7 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { cn } from "@workspace/ui/lib/utils";
 
+import { SessionCalendarButton } from "@/components/add-to-calendar";
 import { CoursePrices, FACTS } from "@/components/course-card";
 import { CAPS, DOT_BEFORE, HEADING, MapsLink } from "@/components/site-ui";
 import {
@@ -37,8 +38,9 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
         <dd>
           <ul>
             {course.sessions.map((session) => (
-              <li className="font-semibold" key={session.id}>
+              <li className="flex items-center gap-1 font-semibold" key={session.id}>
                 {sessionDayLabel(course, { locale: props.locale, session })}
+                <SessionCalendarButton course={course} locale={props.locale} session={session} />
               </li>
             ))}
           </ul>

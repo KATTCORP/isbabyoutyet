@@ -70,8 +70,8 @@ test("the confirmation and the receipt previews link the booked days to a calend
       ENVELOPE,
     );
     expect(text).toContain(
-      "(.ics): http://localhost:3004/calendar/mammatraning-var-2027.ics?sessions=",
+      "Open in your calendar: http://localhost:3004/calendar/mammatraning-var-2027.ics?sessions=",
     );
-    expect(text).toContain("Google Calendar: Tuesdays: http://localhost:3004/calendar/");
+    expect(text).not.toContain("/google/");
   }
 });

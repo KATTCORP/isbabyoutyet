@@ -1,24 +1,14 @@
 import { calendarFilePath, googleCalendarPath } from "@strongbysofie/backend/src/calendarLinks";
 import type { CourseSession } from "@strongbysofie/backend/src/courses";
 import { cn } from "@workspace/ui/lib/utils";
+import { CalendarPlusIcon } from "lucide-react";
 import { useId } from "react";
 
-import { QUIET_LINK } from "@/components/site-ui";
-import { weekdayPlural } from "@/lib/course-format";
+import { LINE_BUTTON } from "@/components/site-ui";
+import { sessionDayName } from "@/lib/course-format";
+import type { CourseSchedule } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
-
-type AddToCalendarProps = {
-  /**
-   * The days are a booking's: the `.ics` file then has only these
-   * (`?sessions=`). Otherwise it is the whole course's.
-   */
-  readonly booked: boolean;
-  /** Places the wrapper (its margin); the parts style themselves. */
-  readonly className: string | undefined;
-  /** The session days to offer, each with its own Google Calendar link. */
-  readonly sessions: ReadonlyArray<Pick<CourseSession, "id" | "weekday">>;
-  readonly slug: string;
-};
+import type { Locale } from "@/paraglide/runtime";
 
 /** The links on paper with an ink edge and a hard shadow, floating over the page in the top layer. */
 const POPOVER =
@@ -27,76 +17,120 @@ const POPOVER =
 const CALENDAR_LINK =
   "flex min-h-11 items-center text-[1rem] leading-[1.3] font-medium underline decoration-blush-deep underline-offset-[5px] hover:decoration-current";
 
+/** A small square around the icon, still a full 44px to tap: it sits in a line of text. */
+const ICON_BUTTON =
+  "-my-2.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink";
+
 /** `useId()` (`«r1»`, `_r_1_`) as something both an id and a CSS dashed ident accept. */
 function plainId(id: string) {
   return id.replaceAll(/[^\w-]/g, "");
 }
 
+type SessionCalendarButtonProps = {
+  /** The course as its pages show it: its slug for the links, its schedule to name the day. */
+  readonly course: CourseSchedule & { readonly slug: string };
+  readonly locale: Locale;
+  readonly session: Pick<CourseSession, "endTime" | "id" | "startTime" | "weekday">;
+};
+
 /**
- * "Lägg till i kalendern": a button that opens a native popover (the
- * `popover` attribute, opened by `popovertarget`) with the `.ics` file
- * (Apple, Outlook, …) and one Google Calendar link per session day, each
- * repeating weekly for the whole course. The browser opens and closes it
- * (outside click, Escape) with no state of ours, and draws it in the top
- * layer, so it covers the page instead of pushing it down and no
- * `overflow` clips it. Each button is its own popover's anchor (CSS anchor
- * positioning), so the popover hangs under it: centred on it but kept
- * inside the screen, and above it when there is no room below (Chrome and
- * Edge 125+, Safari 26+, Firefox 147+). Elsewhere it sits at the bottom of
- * the screen, centred, like a small sheet.
+ * A calendar icon beside one session day's line ("Tisdagar 18:00"): it
+ * opens a native popover (the `popover` attribute, opened by
+ * `popovertarget`) to put that day in a calendar, Google Kalender (its
+ * "add event" page, repeating weekly for the whole course) or the `.ics`
+ * file with only that day (`?sessions=`) for Apple, Outlook and the rest.
+ * The browser opens and closes it (outside click, Escape) with no state of
+ * ours, and draws it in the top layer, so it covers the page instead of
+ * pushing it down and no `overflow` clips it. Each button is its own
+ * popover's anchor (CSS anchor positioning), so the popover hangs under
+ * it: centred on it but kept inside the screen, and above it when there is
+ * no room below (Chrome and Edge 125+, Safari 26+, Firefox 147+). Elsewhere
+ * it sits at the bottom of the screen, centred, like a small sheet.
  *
- * Every link goes through the site's own routes
- * (`backend/src/calendarLinks.ts`), so a calendar always gets the course as
- * it is now, in the visitor's language.
+ * Both links go through the site's own routes
+ * (`backend/src/calendarLinks.ts`), so a calendar gets the course as it is
+ * now, in the visitor's language.
  */
-export function AddToCalendar(props: AddToCalendarProps) {
+export function SessionCalendarButton(props: SessionCalendarButtonProps) {
   const popoverId = `calendar-${plainId(useId())}`;
   // CSS anchor positioning: the popover is placed by the button that opens it.
   const anchor = `--${popoverId}`;
-  const single = props.sessions.length === 1;
-  const icsPath = calendarFilePath({
-    courseRef: props.slug,
-    locale: null,
-    sessionIds: props.booked ? props.sessions.map((session) => session.id) : null,
+  const label = m.calendar_add_day({
+    day: sessionDayName(props.course, { locale: props.locale, session: props.session }),
   });
   return (
-    <div className={props.className} data-add-to-calendar="">
+    <span className="inline-flex" data-add-to-calendar="">
       <button
         aria-controls={popoverId}
-        className={cn(QUIET_LINK, "cursor-pointer")}
+        aria-label={label}
+        className={ICON_BUTTON}
         popoverTarget={popoverId}
         style={{ anchorName: anchor }}
+        title={label}
         type="button"
       >
-        {m.calendar_add()}
+        <CalendarPlusIcon aria-hidden className="size-5" strokeWidth={1.75} />
       </button>
-      <div className={POPOVER} id={popoverId} popover="auto" style={{ positionAnchor: anchor }}>
-        <ul className="grid [&>li+li]:border-t [&>li+li]:border-ink/12">
-          <li>
-            <a className={CALENDAR_LINK} href={icsPath}>
-              {m.calendar_ics()}
-            </a>
-          </li>
-          {props.sessions.map((session) => (
-            <li key={session.id}>
-              <a
-                className={CALENDAR_LINK}
-                href={googleCalendarPath({
-                  courseRef: props.slug,
-                  locale: null,
-                  sessionId: session.id,
-                })}
-                rel="noopener"
-                target="_blank"
-              >
-                {single
-                  ? m.calendar_google()
-                  : m.calendar_google_session({ weekday: weekdayPlural(session.weekday) })}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+      <span
+        aria-label={label}
+        className={POPOVER}
+        id={popoverId}
+        popover="auto"
+        role="dialog"
+        style={{ positionAnchor: anchor }}
+      >
+        <span className="grid font-normal [&>a+a]:border-t [&>a+a]:border-ink/12">
+          <a
+            className={CALENDAR_LINK}
+            href={googleCalendarPath({
+              courseRef: props.course.slug,
+              locale: null,
+              sessionId: props.session.id,
+            })}
+            rel="noopener"
+            target="_blank"
+          >
+            {m.calendar_google()}
+          </a>
+          <a
+            className={CALENDAR_LINK}
+            href={calendarFilePath({
+              courseRef: props.course.slug,
+              locale: null,
+              sessionIds: [props.session.id],
+            })}
+          >
+            {m.calendar_other()}
+          </a>
+        </span>
+      </span>
+    </span>
+  );
+}
+
+type BookingCalendarLinkProps = {
+  /** Places the link (its margin). */
+  readonly className: string | undefined;
+  /** The days booked, in the order chosen. */
+  readonly sessionIds: ReadonlyArray<string>;
+  readonly slug: string;
+};
+
+/**
+ * "Lägg in dina pass i kalendern 📅" on a booking's page: one link to the
+ * course's `.ics` file with every day booked (`?sessions=`), so two days
+ * go in at once. The same on every device: Google Kalender's one "add
+ * event" page can't hold two weekly events, and Android's Google Kalender
+ * opens the file too.
+ */
+export function BookingCalendarLink(props: BookingCalendarLinkProps) {
+  return (
+    <a
+      className={cn(LINE_BUTTON, props.className)}
+      data-booking-calendar=""
+      href={calendarFilePath({ courseRef: props.slug, locale: null, sessionIds: props.sessionIds })}
+    >
+      {m.calendar_booking()}
+    </a>
   );
 }

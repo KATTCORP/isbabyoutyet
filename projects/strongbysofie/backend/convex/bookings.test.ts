@@ -576,9 +576,8 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
   );
   const annaReceipt = await paid(anna.reference);
   for (const text of [annaConfirmation?.text ?? "", annaReceipt]) {
-    expect(text).toContain(`(.ics): ${calendar}.ics?sessions=thu&lang=sv`);
-    expect(text).toContain(`Google Kalender: ${calendar}/google/thu?lang=sv`);
-    expect(text).not.toContain("/google/tue");
+    expect(text).toContain(`Öppna i kalendern: ${calendar}.ics?sessions=thu&lang=sv`);
+    expect(text).not.toContain("/google/");
   }
 
   // Back to a draft, the course has no calendar to link to.

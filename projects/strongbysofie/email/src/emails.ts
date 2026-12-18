@@ -15,29 +15,21 @@ import type { PaymentWords } from "./copy";
 type CourseKind = "mammatraning" | "tjejtraning";
 
 /**
- * A booking's calendar links, as whole URLs on the site
+ * A booking's calendar link, as a whole URL on the site
  * (`bookingCalendarLinks` in `backend/src/calendarLinks.ts`): the `.ics`
- * file with only the booked days, and one Google Calendar link per day.
+ * file with every booked day, which every calendar app opens.
  */
 export type CalendarLinks = {
-  readonly google: ReadonlyArray<{
-    /** The day it adds (`Tisdagar`); `null` when only one day was booked. */
-    readonly day: string | null;
-    readonly url: string;
-  }>;
   readonly ics: string;
 };
 
-/** "Lägg in dina pass i kalendern": the `.ics` file, then a Google link per day. */
+/** "Lägg in dina pass i kalendern 📅": one link, the `.ics` file with every booked day. */
 function calendarBlock(locale: EmailLocale, calendar: CalendarLinks): EmailBlock {
   const copy = CALENDAR_COPY[locale];
   return {
     intro: copy.intro,
     kind: "links",
-    links: [
-      { label: copy.ics, url: calendar.ics },
-      ...calendar.google.map((link) => ({ label: copy.google(link.day), url: link.url })),
-    ],
+    links: [{ label: copy.link, url: calendar.ics }],
   };
 }
 

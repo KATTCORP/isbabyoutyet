@@ -469,35 +469,53 @@ function Page() {
   ([`src/lib/calendar-routes.ts`](src/lib/calendar-routes.ts), the read
   injected so its tests stub it), so a link in an old email follows an
   edited time or venue (the CDN keeps them until the course changes, see
-  [Caching](#caching)); an id or an old slug answers `308`
-  to the same address with the current slug and the query kept. Both work
-  for open, full and closed courses, answer `404` for a draft, an unknown
-  course or a day the course doesn't have, and say `X-Robots-Tag:
-  noindex`. Each event's `URL:` and description link `/book/<course id>`,
+  [Caching](#caching)); an old slug (and, for the Google link, the id)
+  answers `308` to the same address with the current slug and the query
+  kept. Both work for open, full and closed courses, answer `404` for a
+  draft or an unknown course, and say `X-Robots-Tag: noindex`. Each event's `URL:` and description link `/book/<course id>`,
   and its `UID` is the course id and the day, so the same event survives
   a rename. `?lang=sv|en` sets the
   events' language (the emails pass the participant's); without it, the
   visitor's.
   - `/calendar/<slug>.ics`
     ([`src/routes/calendar/{$slug}[.]ics.ts`](src/routes/calendar/{$slug}[.]ics.ts))
-    answers an RFC 5545 download: one weekly event per session day
+    answers an RFC 5545 file, served `inline` so a calendar app or browser
+    opens it: one weekly event per session day
     (`RRULE:FREQ=WEEKLY;COUNT=<weeks>`) from the first matching weekday on
     or after `startDate`, in `Europe/Stockholm` local time with its own
-    `VTIMEZONE`. `?sessions=tue,thu` keeps only those days, in that order
-    (a booking's). The pure builder, with escaping, 75-octet folding and
-    CRLFs, is [`src/lib/ics.ts`](src/lib/ics.ts).
+    `VTIMEZONE`. By the course's id (the emails' link) it is served as it
+    is, not redirected, so a calendar that subscribes to that address
+    isn't redirected on every refresh. `?sessions=tue,thu` keeps only those
+    days, in that order (a booking's). A day the course no longer has is
+    left out, so an old link keeps working for the booking's other days;
+    only none left is `404`. It asks a calendar that subscribes to it to
+    fetch it hourly (`REFRESH-INTERVAL`, `X-PUBLISHED-TTL`). The pure
+    builder, with escaping, 75-octet folding and CRLFs, is
+    [`src/lib/ics.ts`](src/lib/ics.ts).
   - `/calendar/<slug>/google/<sessionId>`
     ([`src/routes/calendar/$slug.google.$sessionId.ts`](src/routes/calendar/$slug.google.$sessionId.ts),
     `googleCalendarResponse` in [`src/lib/calendar.ts`](src/lib/calendar.ts))
     answers `302` to Google Calendar's "add event" page for that day,
-    repeating weekly for the whole course.
-- [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is "Lägg till i
-  kalendern": a `<button popovertarget>` that opens a native
-  `popover="auto"` with the `.ics` link and one Google link per day (just
-  "Google Kalender" when there is one day). The home page's course cards
-  and `/book/<slug>` offer the whole course; `/booking/<token>` offers
-  exactly the days booked (`booked`, so the `.ics` gets `?sessions=`), and
-  nothing once cancelled. The browser opens and closes it (outside click,
+    repeating weekly for the whole course, or `404` for a day the course
+    doesn't have.
+- [`add-to-calendar.tsx`](src/components/add-to-calendar.tsx) puts
+  classes in a calendar the same way on every device, with no device
+  detection:
+  - `<SessionCalendarButton>`: a calendar icon beside each session day's
+    line ("Tisdagar 18:00") on the home page's course cards and
+    `/book/<slug>`'s brief, named "Lägg till tisdagar i kalendern" (its
+    `aria-label` and `title`; a single class names its date). It is a
+    `<button popovertarget>` that opens a native `popover="auto"` for that
+    day only: "Google Kalender" (`/calendar/<slug>/google/<sessionId>`) and
+    "Apple, Outlook eller annan kalender" (the `.ics` with
+    `?sessions=<that day>`).
+  - `<BookingCalendarLink>`: on `/booking/<token>`, one link, "Lägg in dina
+    pass i kalendern 📅", to the `.ics` with every day booked
+    (`?sessions=`), so two days go in at once (a Google "add event" link
+    holds only one weekly event, and Android's Google Kalender opens the
+    file too); nothing once the booking is cancelled.
+
+  The browser opens and closes a day's popover (outside click,
   Escape, focus moves into it with Tab) with no state of ours, and draws it
   in the top layer, so opening it moves nothing and no `overflow` clips it.
   It is placed with CSS anchor positioning (each button is its own
@@ -517,8 +535,9 @@ for Sofie's own calendar app to subscribe to (Google Calendar "From URL",
 iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
 
 - **What:** one event per class (each session day of each week) of every
-  course that isn't a draft or deleted (open, full and closed), from six
-  months back on, in `Europe/Stockholm` with its `VTIMEZONE` (the same
+  course that isn't deleted (drafts too, titled `📝 Utkast: …`; published,
+  the same events lose the mark, as their UIDs don't depend on the
+  status; and open, full and closed), from six months back on, in `Europe/Stockholm` with its `VTIMEZONE` (the same
   `ics.ts` as the course files). Titled `Mammaträning vår · 4/8 bokade`
   (`· 4 bokade` without a limit); the description has the places booked
   and free, the course's status, the day's note and a link to
@@ -542,11 +561,12 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
   few times an hour at most; each fetch is one Convex query.
 - **Admin:** the "Kalender" card at `/admin/settings`
   ([`calendar-feed-card.tsx`](src/components/admin/calendar-feed-card.tsx))
-  makes the address on first use ("Skapa kalenderlänk"), then shows it
-  with "Kopiera", a `webcal://` link that opens the device's calendar
-  app, a link to Google Calendar's subscribe page, how to subscribe on
-  iPhone, Google, Mac and Outlook (subscribe, never import: an import is
-  a copy that never updates), and that the app decides when it fetches
-  again (Google every few hours or more, so the exact count is in admin).
+  makes the address on first use ("Skapa kalenderlänk"), then offers it
+  only to subscribe to, the same on every device: "Google Kalender"
+  (Google's `?cid=` page) and "Apple, Outlook eller annan kalender"
+  (`webcal://`). Under them, the manual route, which also works where
+  those buttons don't (Google's app on Android): the address with "Kopiera
+  länk", and "Lägg till i Google via webbläsaren", Google's "add by URL"
+  page to paste it into. Nothing to download: a copy never updates.
   "Byt länk" (asked first) makes a new address; the old one stops
   working at once. Previews have one from the seed.

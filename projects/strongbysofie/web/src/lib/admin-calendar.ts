@@ -4,7 +4,9 @@ import { parseCalendarLocale } from "@strongbysofie/backend/src/calendarLinks";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import type { FunctionReturnType } from "convex/server";
 
-import { COURSE_TIME_ZONE, firstSessionDate, localDateTime } from "@/lib/calendar";
+import { classDates } from "@strongbysofie/backend/src/courses";
+
+import { COURSE_TIME_ZONE, localDateTime } from "@/lib/calendar";
 import { localized } from "@/lib/course-format";
 import { escapeText, icsCalendar, utcDateTime } from "@/lib/ics";
 import { venueLine } from "@/lib/maps";
@@ -15,8 +17,9 @@ import type { Locale } from "@/paraglide/runtime";
 /**
  * Sofie's calendar of every class, at `/calendar/admin/<token>.ics`
  * (`calendarFeed.ts` in the backend keeps the token): one event per class
- * of every course that isn't a draft, titled with how many are booked, for
- * her calendar app to subscribe to. Counts only, never who.
+ * of every course that isn't deleted, drafts too (titled "📝 Utkast"),
+ * titled with how many are booked, for her calendar app to subscribe to.
+ * Counts only, never who.
  */
 
 /**
@@ -54,15 +57,9 @@ export function adminCalendarLinks(opts: { siteUrl: string; token: string }): Ad
   };
 }
 
-/** `YYYY-MM-DD` plus `days`, by the calendar only. */
-function addDays(date: string, days: number) {
-  const next = new Date(`${date}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next.toISOString().slice(0, 10);
-}
-
 const STATUS_LINES = {
   closed: (options) => m.admin_calendar_event_closed({}, options),
+  draft: (options) => m.admin_calendar_event_draft({}, options),
   full: (options) => m.admin_calendar_event_full({}, options),
   open: (options) => m.admin_calendar_event_open({}, options),
 } as const satisfies Record<FeedCourse["status"], (options: { locale: Locale }) => string>;
@@ -84,10 +81,15 @@ function courseEvents(course: FeedCourse, opts: AdminCalendarOptions & { earlies
   const spots = course.spotsPerSession;
   return course.sessions.flatMap((session) => {
     const booked = String(session.booked);
-    const summary =
+    const counted =
       spots === null
         ? m.admin_calendar_event_summary_unlimited({ booked, course: title }, options)
         : m.admin_calendar_event_summary({ booked, course: title, spots: String(spots) }, options);
+    // A draft says so; published, the same events (same UIDs) lose the prefix.
+    const summary =
+      course.status === "draft"
+        ? m.admin_calendar_event_draft_summary({ summary: counted }, options)
+        : counted;
     const places =
       spots === null
         ? m.admin_calendar_event_places_unlimited({ booked }, options)
@@ -104,8 +106,12 @@ function courseEvents(course: FeedCourse, opts: AdminCalendarOptions & { earlies
     ]
       .filter((part) => part !== null)
       .join("\n\n");
-    const first = firstSessionDate(course.startDate, session.weekday);
-    return Array.from({ length: course.weeks }, (_, week) => addDays(first, week * 7))
+    const dates = classDates({
+      startDate: course.startDate,
+      weekday: session.weekday,
+      weeks: course.weeks,
+    });
+    return dates
       .filter((date) => date >= opts.earliest)
       .flatMap((date) => [
         "BEGIN:VEVENT",

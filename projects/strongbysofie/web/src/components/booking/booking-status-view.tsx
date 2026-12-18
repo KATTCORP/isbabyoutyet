@@ -3,7 +3,7 @@ import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@workspace/ui/lib/utils";
 
-import { AddToCalendar } from "@/components/add-to-calendar";
+import { BookingCalendarLink } from "@/components/add-to-calendar";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
@@ -228,7 +228,11 @@ function Booking(props: { booking: BookingView; locale: Locale; onChangeEmail: O
         </dd>
       </dl>
       {booking.status === "cancelled" ? null : (
-        <AddToCalendar booked className="mt-2" sessions={booking.sessions} slug={course.slug} />
+        <BookingCalendarLink
+          className="mt-4"
+          sessionIds={booking.sessions.map((session) => session.id)}
+          slug={course.slug}
+        />
       )}
 
       {isUnpaid(booking) && booking.payment !== null ? (

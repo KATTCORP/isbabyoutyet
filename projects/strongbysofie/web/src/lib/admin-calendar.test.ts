@@ -201,3 +201,17 @@ test("the card's links: the address, webcal:// for the calendar app, and Google'
     webcal: `webcal://strongbysofie.se/calendar/admin/${TOKEN}.ics`,
   });
 });
+
+test("a draft shows too, marked so; published, the same events lose the mark", () => {
+  const draft = parsed(
+    adminCalendarIcs(options({ courses: [{ ...SPRING, status: "draft" }] })),
+  ).events;
+  const published = parsed(adminCalendarIcs(options({ courses: [SPRING] }))).events;
+
+  expect(draft.map((event) => event.summary)).toEqual(
+    published.map((event) => `📝 Utkast: ${event.summary}`),
+  );
+  expect(draft[0]?.description).toContain("Kursen är ett utkast");
+  // The same UIDs, so a calendar updates them rather than adding new ones.
+  expect(draft.map((event) => event.uid)).toEqual(published.map((event) => event.uid));
+});

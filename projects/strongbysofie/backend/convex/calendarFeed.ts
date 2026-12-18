@@ -22,7 +22,7 @@ import {
   courseSessionValidator,
   courseVenueValidator,
   localizedValidator,
-  publicCourseStatusValidator,
+  courseStatusValidator,
   spotsPerSessionValidator,
 } from "./courseValidators";
 
@@ -89,14 +89,16 @@ const feedCourseValidator = v.object({
   sessions: v.array(courseSessionValidator.extend({ booked: v.number() })),
   spotsPerSession: spotsPerSessionValidator,
   startDate: v.string(),
-  status: publicCourseStatusValidator,
+  /** A draft too: only Sofie sees this calendar, and she may want to see what she is planning. */
+  status: courseStatusValidator,
   title: localizedValidator,
   venue: courseVenueValidator,
   weeks: v.number(),
 });
 
 /**
- * Every live course that isn't a draft (open, full or closed) and whose
+ * Every live course, drafts included (marked so in the feed; a draft
+ * published keeps its events, as their ids don't depend on its status), and whose
  * last class is within the feed's reach (`calendarFeedEarliestDate`),
  * earliest start first, each session day with how many bookings hold a
  * place on it (`spotHoldingBookings`): what `/calendar/admin/<token>.ics`
@@ -124,7 +126,7 @@ export const courses = query({
         const status = course.status;
         const last = lastSessionDate(course);
         // Over before the feed's reach: its bookings aren't read.
-        if (status === "draft" || last === null || last < earliest) {
+        if (last === null || last < earliest) {
           return [];
         }
         const taken = takenBySession(await spotHoldingBookings(ctx, course._id));
