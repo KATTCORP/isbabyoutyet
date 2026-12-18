@@ -7,6 +7,7 @@ by its subpath.
 | Export                                             | What                                                                                            |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | [`@workspace/ui-patterns/form-guard`](#form-guard) | Form leave-guard: "may we leave this unsaved form?" for overlay dismissal and in-app navigation |
+| [`@workspace/ui-patterns/ask`](#ask)               | `await` a modal's answer: `const ok = await ask()` from a render prop                           |
 
 Each pattern lives in `src/<name>/`, with its tests beside the code.
 
@@ -122,3 +123,50 @@ stack; "Keep editing" cancels both closes.
 - `src/form-guard/guard-store.ts` — `createFormGuardStore()` and the `FormGuardStore` interface
 - `src/form-guard/use-form-guard.ts` — `useFormGuard(...)`, `FormGuardProvider`, `useRegisterFormState(...)`
 - `src/form-guard/router.ts` — the internal TanStack Router blocker the root provider mounts
+
+## ask
+
+`Ask` lets code `await` a question shown in a modal: "are you sure?" in the
+middle of a submit handler, without lifting open state and a pending callback
+into the caller. `children` gets `ask()`, which opens `renderModal` and
+resolves with what the modal passes to `answer`. It owns no UI: the app renders
+any controlled dialog from `question.open` and `question.answer`.
+
+```tsx
+<Ask<boolean>
+  renderModal={(question) => (
+    <AlertDialog
+      open={question.open}
+      onOpenChange={(open) => {
+        if (!open) question.answer(false); // Esc, backdrop, Cancel
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogTitle>The course is live</AlertDialogTitle>
+        <AlertDialogAction onClick={() => question.answer(true)}>Save</AlertDialogAction>
+      </AlertDialogContent>
+    </AlertDialog>
+  )}
+>
+  {(ask) => (
+    <form
+      onSubmit={form.handleSubmit(async (values) => {
+        if (isLive && !(await ask())) return; // false or undefined: keep editing
+        await save(values);
+      })}
+    />
+  )}
+</Ask>
+```
+
+- `ask()` resolves `undefined` when the question ends without an answer: a
+  newer `ask()` replaces it, or `Ask` unmounts. An awaited `ask()` never hangs,
+  so treat anything but the answer you want as "no".
+- One question at a time; answering after it ended does nothing.
+- Inside a form's submit handler the form stays "submitting" while the
+  question is open (React Hook Form's `isSubmitting`, and so the
+  [form-guard](#form-guard) submit lock), since the handler hasn't returned.
+
+### Source files
+
+- `src/ask/ask.tsx` — `Ask` and the `Question<T>` it hands `renderModal`

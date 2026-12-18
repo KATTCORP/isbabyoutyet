@@ -608,12 +608,16 @@
       }
     },
     {
-      // Audited external-store seam: the form leave-guard bridges Base UI
-      // dismissal, form dirty state, and router blocking through one store.
-      // The React layer needs a lazy useState store instance,
-      // useSyncExternalStore for prompt state, and effects for store wiring.
+      // Audited seams, package-wide: the headless patterns here (form-guard,
+      // ask) own local state and effects by design, so the app components
+      // using them don't, and each is reviewed as such. form-guard keeps a
+      // lazy useState store, useSyncExternalStore for prompt state, and effects
+      // for store wiring; `Ask` keeps the open question's resolvers in state and
+      // resolves it `undefined` from an effect cleanup, so `ask()` never hangs.
+      // Automatic JSX runtime, as in projects/*/web.
       "files": ["packages/ui-patterns/src/**"],
       "rules": {
+        "react/react-in-jsx-scope": "off",
         "workspace/no-use-effect": "off",
         "workspace/no-use-state": "off"
       }

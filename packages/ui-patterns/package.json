@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./form-guard": "./src/form-guard/index.ts"
+    "./form-guard": "./src/form-guard/index.ts",
+    "./ask": "./src/ask/index.ts"
   },
   "scripts": {
     "lint": "oxlint",
@@ -17,13 +18,17 @@
   },
   "devDependencies": {
     "@tanstack/react-router": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@workspace/tsconfig": "workspace:*",
     "jsdom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "react": "catalog:",
+    "react-dom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
