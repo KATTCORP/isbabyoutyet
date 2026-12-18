@@ -98,8 +98,9 @@ HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
 
 0. Convex's Sentry exception integration: created with `SENTRY_DSN` and
    the tag `runtime: convex` when there is none; updated (`PATCH`, which
-   restarts it) when Convex marked it failed or it lists a DSN other than
-   `SENTRY_DSN`; otherwise left alone (Convex may not list its DSN, so
+   restarts it) when Convex marked it `failed`, or it is `active` and lists
+   a DSN other than `SENTRY_DSN`; otherwise left alone (a `paused` or
+   `pending` one is never touched) (Convex may not list its DSN, so
    without one listed it can't be compared). `SentryDsnMissingError`,
    before anything changes, when it must be created or restarted without
    `SENTRY_DSN`.

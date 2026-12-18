@@ -155,9 +155,11 @@ const deploymentIntegrations = Effect.fn("deploymentIntegrations")(function* (op
 /**
  * Convex's Sentry integration, which reports every failing function:
  * created with `SENTRY_DSN` and the tag `runtime: convex` when there is
- * none; updated when Convex marked it failed, or when it lists a DSN other
- * than `SENTRY_DSN`; otherwise left as it is (without `SENTRY_DSN`, or when
- * Convex doesn't list its DSN, there is nothing to compare it with).
+ * none; updated when Convex marked it `failed`, or when it is `active` and
+ * lists a DSN other than `SENTRY_DSN`; otherwise left as it is. One someone
+ * paused, or that is still `pending`, is never touched, and without
+ * `SENTRY_DSN` (or when Convex doesn't list its DSN) there is nothing to
+ * compare it with.
  */
 const ensureSentryExceptions = Effect.fn("ensureSentryExceptions")(function* (opts: {
   deployKey: Redacted.Redacted<string>;
@@ -166,9 +168,10 @@ const ensureSentryExceptions = Effect.fn("ensureSentryExceptions")(function* (op
 }) {
   const { client, integrations, listed } = yield* deploymentIntegrations(opts);
   const existing = listed.find((integration) => integration.logStreamType === "sentry");
-  const failed = existing?.status !== undefined && existing.status.type !== "active";
+  const failed = existing?.status?.type === "failed";
   const otherDsn =
-    existing?.dsn !== undefined &&
+    existing?.status?.type === "active" &&
+    existing.dsn !== undefined &&
     Option.isSome(opts.sentryDsn) &&
     existing.dsn !== opts.sentryDsn.value;
   if (existing !== undefined && !failed && !otherDsn) {

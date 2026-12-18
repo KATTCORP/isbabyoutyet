@@ -161,6 +161,21 @@ test.each([
   ],
   ["a token in a link URL-encoded twice", "%253Ftoken%253Dabc", "%253Ftoken%253D[token]"],
   ["a reset token with . ~ and %", "/reset-password/ab.c~d%2Be?x=1", "/reset-password/[token]?x=1"],
+  ["an object value", "apiKey: { value: 'abc' }, x: 1", "apiKey: [secret], x: 1"],
+  ["an array value", "TOKEN=[abc, def]", "TOKEN=[secret]"],
+  [
+    "a PEM key across lines",
+    "privateKey: '-----BEGIN KEY-----\nMIIE\n-----END KEY-----' ok",
+    "privateKey: '[secret]' ok",
+  ],
+  ["escaped JSON", String.raw`{\"password\":\"abc\"}`, String.raw`{\"password\":\"[secret]\"}`],
+  [
+    "a hyphenated header",
+    "x-api-key: abc123 API-KEY: def",
+    "x-api-key: [secret] API-KEY: [secret]",
+  ],
+  ["apikey in one word", "apikey: abc APIKEY=def", "apikey: [secret] APIKEY=[secret]"],
+  ["an Authorization Token", "Authorization: Token abc123def", "Authorization: Token [token]"],
 ])("%s is cut out", (...[, text, redacted]) => {
   expect(redactPersonalData(text)).toBe(redacted);
 });
@@ -170,7 +185,17 @@ test.each([
   ["an identifier starting with re_", "re_render_component_tree re_renderingWithLongName123"],
   ["the word bearer", "the bearer of the card"],
   ["a variable that isn't set", "RESEND_WEBHOOK_SECRET is not set"],
-  ["a count of tokens", "MAX_TOKENS: 1000 TOKEN_COUNT=5 tokenHash: 'abc'"],
+  ["a count of tokens", "MAX_TOKENS: 1000 TOKEN_COUNT=5 tokenHash: 'abc' token: 1000"],
+  [
+    "flags named after a secret",
+    "hasPassword: true, isSecret: false, noToken: null, secret: undefined",
+  ],
+  ["placeholders and empty values", "secret: [Object] password: [secret] TOKEN='' tokens: []"],
+  [
+    "basic in prose",
+    "Using basic authentication. Basic plan: 1200 kr. Basic information available",
+  ],
+  ["a CSS variable", "color: var(--token-color); --token-color: red"],
 ])("%s is left alone", (_name, text) => {
   expect(redactPersonalData(text)).toBe(text);
 });
@@ -196,6 +221,12 @@ test.each([
   ["links", "https://a.".repeat(10_000)],
   ["queries", "?token=".repeat(14_000)],
   ["reset paths", "/reset-password/%2".repeat(5500)],
+  ["unclosed quoted values", 'TOKEN:"a'.repeat(12_500)],
+  ["mixed quotes", "TOKEN:'a\"TOKEN:\"b'".repeat(5000)],
+  ["unclosed braces", "TOKEN:{".repeat(14_000)],
+  ["escaped quotes", String.raw`\"token\":\"a`.repeat(7000)],
+  ["short names", "n:".repeat(50_000)],
+  ["Basic", "Basic a".repeat(14_000)],
 ])("%s takes linear time", (_name, text) => {
   const started = performance.now();
   redactPersonalData(text);

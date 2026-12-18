@@ -1,4 +1,5 @@
 import { logger } from "@sentry/tanstackstart-react";
+import { isNumber } from "@workspace/runtime/guards";
 import { z } from "zod";
 
 /**
@@ -56,6 +57,8 @@ export type ConvexLogStreamOptions = {
   /** The stream's HMAC secret; `undefined` until it is set up, and every request is refused. */
   readonly secret: string | undefined;
   readonly sink: SentryLogSink;
+  /** Lets the endpoint's own warnings through (default: one a minute of each, see {@link throttle}). */
+  readonly throttle?: (kind: string) => number | null;
 };
 
 /**
@@ -319,8 +322,14 @@ async function readCapped(request: Request, maxBytes: number) {
   return body;
 }
 
-/** A forwarded line, and the request ids of every time it came in the batch. */
-type Collapsed = { readonly log: ForwardedLog; readonly requests: Array<string> };
+/** A forwarded line, the request ids of every time it came in the batch, and the longest delay. */
+type Collapsed = { delay: number; readonly log: ForwardedLog; readonly requests: Array<string> };
+
+/** A line's `convex.delay_ms`, `0` when it wasn't late. */
+function delayOf(log: ForwardedLog) {
+  const delay = log.attributes["convex.delay_ms"];
+  return isNumber(delay) ? delay : 0;
+}
 
 /**
  * The batch's log lines, each distinct one once: a line that repeats an
@@ -335,12 +344,13 @@ function collapse(logs: ReadonlyArray<ForwardedLog>) {
     const requestId = String(log.attributes["convex.request_id"] ?? "");
     const seen = distinct.get(key);
     if (seen === undefined) {
-      distinct.set(key, { log, requests: [requestId] });
+      distinct.set(key, { delay: delayOf(log), log, requests: [requestId] });
     } else {
       seen.requests.push(requestId);
+      seen.delay = Math.max(seen.delay, delayOf(log));
     }
   }
-  return [...distinct.values()].map(({ log, requests }): ForwardedLog => {
+  return [...distinct.values()].map(({ delay, log, requests }): ForwardedLog => {
     if (requests.length === 1) {
       return log;
     }
@@ -353,6 +363,8 @@ function collapse(logs: ReadonlyArray<ForwardedLog>) {
       attributes: {
         ...log.attributes,
         ...definedAttributes({
+          // The latest of them, should any have been late.
+          "convex.delay_ms": delay > 0 ? delay : undefined,
           "convex.repeats": requests.length,
           "convex.request_ids": listed.length > 0 ? listed.join(",") : undefined,
         }),
@@ -361,16 +373,50 @@ function collapse(logs: ReadonlyArray<ForwardedLog>) {
   });
 }
 
-/** Says (once, to Sentry Logs) that a batch was refused for its size, then refuses it. */
+/** What {@link throttle} is made with. */
+type ThrottleOptions = { readonly intervalMs: number; readonly now: () => number };
+
+/**
+ * Lets one of each kind through per `intervalMs`: answers, for a kind, how
+ * many came since the last one let through (this one included), or `null`
+ * to stay quiet. A refusal that anyone can cause (one before the signature
+ * is checked) can't flood the logs that way.
+ */
+export function throttle(opts: ThrottleOptions) {
+  const passed = new Map<string, { at: number; since: number }>();
+  return (kind: string) => {
+    const now = opts.now();
+    const last = passed.get(kind);
+    if (last !== undefined && now >= last.at && now - last.at < opts.intervalMs) {
+      last.since++;
+      return null;
+    }
+    passed.set(kind, { at: now, since: 0 });
+    return (last?.since ?? 0) + 1;
+  };
+}
+
+/** The endpoint's own warnings, at most one a minute each (this instance's memory). */
+const endpointWarnings = throttle({ intervalMs: 60_000, now: () => Date.now() });
+
+/**
+ * Says (to Sentry Logs, at most once a minute with the count, see
+ * {@link throttle}) that a batch was refused for its size, then refuses it.
+ * The line isn't tagged `runtime: convex`: it is the endpoint's, and
+ * nothing has shown that the batch came from Convex.
+ */
 function refuseTooLarge(opts: ConvexLogStreamOptions, size: number | null) {
-  opts.sink("warn", {
-    attributes: definedAttributes({
-      "convex.body_bytes": size,
-      "convex.max_body_bytes": opts.maxBodyBytes ?? MAX_BODY_BYTES,
-      runtime: "convex",
-    }),
-    message: "convex.log_stream_batch_too_large",
-  });
+  const refusals = (opts.throttle ?? endpointWarnings)("batch_too_large");
+  if (refusals !== null) {
+    opts.sink("warn", {
+      attributes: definedAttributes({
+        "log_stream.body_bytes": size,
+        "log_stream.max_body_bytes": opts.maxBodyBytes ?? MAX_BODY_BYTES,
+        "log_stream.refusals": refusals,
+      }),
+      message: "convex.log_stream_batch_too_large",
+    });
+  }
   return refuse(413, "Batch too large");
 }
 
@@ -412,7 +458,6 @@ export async function handleConvexLogStream(request: Request, opts: ConvexLogStr
     return refuse(400, "Not a batch of log events");
   }
   const now = (opts.now ?? Date.now)();
-  let late = 0;
   const logs = events.flatMap((event) => {
     if (event === null) {
       return [];
@@ -422,11 +467,12 @@ export async function handleConvexLogStream(request: Request, opts: ConvexLogStr
     if (delay <= LATE_AFTER_MS) {
       return [log];
     }
-    late++;
     return [{ ...log, attributes: { ...log.attributes, "convex.delay_ms": delay } }];
   });
   const minLevel = LEVEL_ORDER[opts.minLevel ?? "info"];
   const loud = logs.filter((log) => LEVEL_ORDER[log.level] >= minLevel);
+  // Only lines that were forwarded count as late; a dropped DEBUG line doesn't.
+  const late = loud.filter((log) => delayOf(log) > 0).length;
   const distinct = collapse(loud);
   for (const log of distinct) {
     opts.sink(log.level, { attributes: log.attributes, message: log.message });

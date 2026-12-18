@@ -155,7 +155,64 @@ test("what can't be copied (a getter that throws, a toJSON that never ends) neve
   };
 
   expect(redactStrings(hostile, redactPersonalData)).toEqual({
-    broken: { boom: "[unserializable]", looping: { id: 1, toJSON: null }, ok: "[email]" },
+    broken: { boom: "[unserializable]", looping: { back: "[Circular]" }, ok: "[email]" },
     fine: "[email]",
   });
+});
+
+type FanOut = { [key: string]: FanOut };
+type TreeNode = { children: Array<{ parent: TreeNode }> };
+type Huge = { bad: string | undefined; huge: Array<{ email: string }> };
+
+test("an object that refers to itself many times and has a getter that throws is copied in one pass", () => {
+  const fanOut: FanOut = {};
+  for (let i = 0; i < 8; i++) {
+    fanOut[`k${i}`] = fanOut;
+  }
+  Object.defineProperty(fanOut, "bad", {
+    enumerable: true,
+    get() {
+      throw new Error("anna@x.se");
+    },
+  });
+  // A tree whose nodes point back at their parents, with one bad leaf.
+  const root: TreeNode = { children: [] };
+  const children = Array.from({ length: 50 }, () => ({ parent: root }));
+  root.children = children;
+  Object.defineProperty(children[0], "bad", {
+    enumerable: true,
+    get() {
+      throw new Error("x");
+    },
+  });
+
+  const started = performance.now();
+  const copied = redactStrings({ fanOut, root }, redactPersonalData);
+
+  expect(performance.now() - started).toBeLessThan(250);
+  expect(copied.fanOut).toEqual({
+    bad: "[unserializable]",
+    ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`k${i}`, "[Circular]"])),
+  });
+  expect(JSON.stringify(copied.root)).toContain('"parent":"[Circular]","bad":"[unserializable]"');
+});
+
+test("an error's cause is copied, and a value too large to copy is cut short, not dropped", () => {
+  const error = new Error("outer", { cause: new Error("inner anna@x.se") });
+  const huge = Array.from({ length: 30_000 }, (_, i) => ({ email: `u${i}@x.se` }));
+  const huger: Huge = { bad: undefined, huge };
+  Object.defineProperty(huger, "bad", {
+    enumerable: true,
+    get() {
+      throw new Error("x");
+    },
+  });
+
+  expect(redactStrings({ error }, redactPersonalData).error).toMatchObject({
+    cause: { message: "inner [email]" },
+    message: "outer",
+  });
+  const copied = JSON.stringify(redactStrings({ huger }, redactPersonalData));
+  expect(copied).toContain("[truncated]");
+  expect(copied).not.toContain("@x.se");
 });

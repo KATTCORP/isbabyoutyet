@@ -16,6 +16,8 @@ test.each([
     "/login?redirect=%2Fbaby%2F:publicId%2Fsettings",
   ],
   ["{ to: '/baby/astrid-2027' }", "{ to: '/baby/:publicId' }"],
+  ["/login?r=%252Fbaby%252Fastrid-2027%252Fpost", "/login?r=%252Fbaby%252F:publicId%252Fpost"],
+  ["/baby/%25C3%25A5sa-2027", "/baby/:publicId"],
 ])("a baby's public ID in %s is cut out", (text, redacted) => {
   expect(redactBabyPublicIds(text)).toBe(redacted);
 });

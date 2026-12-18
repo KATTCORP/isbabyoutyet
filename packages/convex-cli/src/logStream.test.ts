@@ -227,6 +227,26 @@ describe("setupConvexLogStream", () => {
     }),
   );
 
+  it.effect.each([
+    ["paused", "paused"],
+    ["still pending", "pending"],
+  ] as const)(
+    "leaves Sentry's exception reporting alone when it is %s, even with another DSN",
+    ([, type]) =>
+      Effect.gen(function* () {
+        const apis = fakeApis([
+          { ...SENTRY, dsn: "https://old@o1.ingest.sentry.io/9", status: { type } },
+        ]);
+
+        yield* run(apis, { ...ENV, SENTRY_DSN: "https://k@o1.ingest.sentry.io/2" });
+
+        expect(apis.calls.map((call) => call.method)).toEqual(["GET", "GET", "POST", "POST"]);
+        expect((yield* TestConsole.logLines).join("\n")).toContain(
+          "Convex exception reporting to Sentry (unchanged)",
+        );
+      }),
+  );
+
   it.effect("leaves Sentry's exception reporting alone when it lists the same DSN", () =>
     Effect.gen(function* () {
       const dsn = "https://k@o1.ingest.sentry.io/2";

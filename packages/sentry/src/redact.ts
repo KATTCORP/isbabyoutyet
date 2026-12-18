@@ -1,5 +1,5 @@
 import { addEventProcessor } from "@sentry/tanstackstart-react";
-import { isPlainObject, isString } from "@workspace/runtime/guards";
+import { isFunction, isPlainObject, isString } from "@workspace/runtime/guards";
 import type { JsonValue } from "@workspace/runtime/json";
 
 /** Cuts secrets and personal data out of one string. */
@@ -8,29 +8,60 @@ export type Redact = (text: string) => string;
 /** What stands in for a value that can't be copied (a getter that throws, say). */
 const UNSERIALIZABLE = "[unserializable]";
 
-/** How deep {@link jsonSafe} looks for the part of a value that can't be copied. */
-const MAX_SAFE_DEPTH = 10;
+/** What stands in for everything past {@link MAX_NODES} or {@link MAX_TEXT}. */
+const TRUNCATED = "[truncated]";
+
+/** The most objects, arrays and values copied from one value: Sentry caps an event far below. */
+const MAX_NODES = 20_000;
+
+/** The most characters of text copied from one value (Sentry refuses events over 1 MB). */
+const MAX_TEXT = 2_000_000;
+
+/** Copying ran past {@link MAX_NODES} or {@link MAX_TEXT}. */
+class CopyTooLargeError extends Error {
+  override readonly name = "CopyTooLargeError";
+}
+
+/** How much a copy has taken so far. */
+type Budget = { nodes: number; text: number };
+
+/** Counts one more value of `text` characters, or throws past the budget. */
+function spend(budget: Budget, text: number) {
+  budget.nodes++;
+  budget.text += text;
+  if (budget.nodes > MAX_NODES || budget.text > MAX_TEXT) {
+    throw new CopyTooLargeError("Too large to copy");
+  }
+}
 
 /** An object being copied, and what was put in its place (the holder of its fields). */
 type Ancestor = { readonly copy: object; readonly original: object };
 
 /**
  * `value` as JSON, with what JSON can't carry made plain: an `Error` as its
- * name, message, stack and own fields, a `Map` as its entries, a `Set` as
+ * name, message, stack, cause and own fields, a `Map` as its entries, a `Set` as
  * its values, a `BigInt` as `"12n"`, and a cycle as `"[Circular]"` (one
  * object in two places is copied twice). Throws what `JSON.stringify` throws
- * (a getter that throws, a `toJSON` that never ends).
+ * (a getter that throws, a `toJSON` that never ends), and past the budget.
  */
 function serialize<V>(value: V) {
   const ancestors: Array<Ancestor> = [];
+  const budget: Budget = { nodes: 0, text: 0 };
   return JSON.stringify(value, function replace(_key, item) {
     const tag = Object.prototype.toString.call(item);
+    spend(budget, tag === "[object String]" ? String(item).length : 0);
     if (tag === "[object BigInt]") {
       return `${String(item)}n`;
     }
     let copy = item;
     if (tag === "[object Error]") {
-      copy = { message: item.message, name: item.name, stack: item.stack, ...item };
+      copy = {
+        cause: item.cause,
+        message: item.message,
+        name: item.name,
+        stack: item.stack,
+        ...item,
+      };
     } else if (tag === "[object Map]") {
       copy = [...item.entries()];
     } else if (tag === "[object Set]") {
@@ -51,36 +82,100 @@ function serialize<V>(value: V) {
   });
 }
 
-/**
- * A JSON copy of `value` that is always made: where a part of it can't be
- * serialized, that part (not the whole) becomes `"[unserializable]"`.
- */
-function jsonSafe<V>(value: V, depth: number): JsonValue {
+/** One pass of {@link jsonSafe}: the objects above the value being copied, and the budget. */
+type SafeCopy = { readonly ancestors: Array<object>; readonly budget: Budget };
+
+/** `value`'s fields, `[]` when even listing them throws (a revoked proxy). */
+function ownKeys<V extends object>(value: V) {
   try {
-    const json = serialize(value);
-    return json === undefined ? null : JSON.parse(json);
+    return Object.keys(value);
   } catch {
-    if (depth >= MAX_SAFE_DEPTH) {
-      return UNSERIALIZABLE;
-    }
-    if (Array.isArray(value)) {
-      return value.map((item) => jsonSafe(item, depth + 1));
-    }
-    if (!isPlainObject(value)) {
-      return UNSERIALIZABLE;
-    }
-    const fields = new Map<string, JsonValue>();
-    for (const key of Object.keys(value)) {
-      let field: JsonValue = UNSERIALIZABLE;
-      try {
-        field = jsonSafe(value[key], depth + 1);
-      } catch {
-        // A getter that throws stays `UNSERIALIZABLE`.
-      }
-      fields.set(key, field);
-    }
-    return Object.fromEntries(fields);
+    return [];
   }
+}
+
+/**
+ * A JSON copy of `value` made field by field, for when {@link serialize}
+ * threw: a part that can't be read becomes `"[unserializable]"`, a cycle
+ * `"[Circular]"`, and all past the budget `"[truncated]"`. One pass, so it
+ * takes time linear in what it copies.
+ */
+function jsonSafe<V>(value: V, copy: SafeCopy): JsonValue {
+  const tag = Object.prototype.toString.call(value);
+  if (copy.budget.nodes >= MAX_NODES || copy.budget.text >= MAX_TEXT) {
+    return TRUNCATED;
+  }
+  copy.budget.nodes++;
+  if (isString(value)) {
+    copy.budget.text += value.length;
+    return value;
+  }
+  if (tag === "[object Number]" || tag === "[object Boolean]" || value === null) {
+    return JSON.parse(JSON.stringify(value) ?? "null");
+  }
+  if (tag === "[object BigInt]") {
+    return `${String(value)}n`;
+  }
+  if (!isPlainObject(value) && !Array.isArray(value)) {
+    // `undefined`, a function, a symbol.
+    return null;
+  }
+  if (copy.ancestors.includes(value)) {
+    return "[Circular]";
+  }
+  copy.ancestors.push(value);
+  try {
+    return copyObject(value, copy);
+  } catch {
+    return UNSERIALIZABLE;
+  } finally {
+    copy.ancestors.pop();
+  }
+}
+
+/** The JSON copy of an object or array that isn't a cycle (see {@link jsonSafe}). */
+function copyObject<V extends object>(value: V, copy: SafeCopy): JsonValue {
+  if (Array.isArray(value)) {
+    return value.map((item) => jsonSafe(item, copy));
+  }
+  if (!isPlainObject(value)) {
+    return UNSERIALIZABLE;
+  }
+  const tag = Object.prototype.toString.call(value);
+  if (tag === "[object Map]" || tag === "[object Set]") {
+    // Its entries as `serialize` copies them, or nothing: never retried below.
+    const json = serialize(value);
+    copy.budget.text += json?.length ?? 0;
+    return json === undefined ? null : JSON.parse(json);
+  }
+  const toJson = value.toJSON;
+  if (isFunction(toJson)) {
+    return jsonSafe(toJson.call(value), copy);
+  }
+  const fields = new Map<string, JsonValue>();
+  if (tag === "[object Error]") {
+    fields.set("name", jsonSafe(value.name, copy));
+    fields.set("message", jsonSafe(value.message, copy));
+    fields.set("stack", jsonSafe(value.stack, copy));
+    if (value.cause !== undefined) {
+      fields.set("cause", jsonSafe(value.cause, copy));
+    }
+  }
+  for (const key of ownKeys(value)) {
+    let field: JsonValue = UNSERIALIZABLE;
+    try {
+      const item = value[key];
+      // What JSON leaves out of an object (`undefined`, a function) stays out.
+      if (item === undefined || isFunction(item)) {
+        continue;
+      }
+      field = jsonSafe(item, copy);
+    } catch {
+      // A getter that throws stays `UNSERIALIZABLE`.
+    }
+    fields.set(key, field);
+  }
+  return Object.fromEntries(fields);
 }
 
 /**
@@ -97,7 +192,7 @@ export function redactStrings<T>(value: T, redact: Redact): T {
   try {
     json = serialize(value);
   } catch {
-    json = JSON.stringify(jsonSafe(value, 0));
+    json = JSON.stringify(jsonSafe(value, { ancestors: [], budget: { nodes: 0, text: 0 } }));
   }
   return JSON.parse(json ?? "null", (_key, item) => {
     if (isString(item)) {

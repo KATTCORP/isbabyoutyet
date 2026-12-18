@@ -2,6 +2,7 @@ import { flush, init } from "@sentry/tanstackstart-react";
 import type { Log } from "@sentry/tanstackstart-react";
 import { expect, test } from "vitest";
 import {
+  throttle,
   handleConvexLogStream,
   parseBatch,
   sentryLogSink,
@@ -334,7 +335,12 @@ test("a body over the limit answers 413 before its signature is checked, whateve
   const { sent, sink } = recordingSink();
   const body = JSON.stringify([CONSOLE_EVENT]);
   const signature = await sign(body);
-  const limited: ConvexLogStreamOptions = { ...options(sink), maxBodyBytes: body.length - 1 };
+  // Every warning let through, to see each one.
+  const limited: ConvexLogStreamOptions = {
+    ...options(sink),
+    maxBodyBytes: body.length - 1,
+    throttle: () => 1,
+  };
 
   const declared = await handleConvexLogStream(post(body, signature), limited);
   // A streamed body has no content-length; one that lies about it is read only up to the limit.
@@ -360,9 +366,10 @@ test("a body over the limit answers 413 before its signature is checked, whateve
       "booking.confirmation_undeliverable { reason: '[email] bounced', reference: 'SBS-1042' }",
     ],
   ]);
+  // Not tagged as Convex's: nothing has shown the batch came from Convex.
   expect(sent[1]?.attributes).toEqual({
-    "convex.max_body_bytes": body.length - 1,
-    runtime: "convex",
+    "log_stream.max_body_bytes": body.length - 1,
+    "log_stream.refusals": 1,
   });
 });
 
@@ -383,4 +390,42 @@ test("sentryLogSink sends through the SDK, where beforeSendLog sees it", async (
   expect(seen[0]?.level).toBe("warn");
   expect(seen[0]?.message).toBe("hello");
   expect(seen[0]?.attributes?.runtime).toBe("convex");
+});
+
+test("the size warning, which anyone can cause, is let through once a minute, with how many came", async () => {
+  const { sent, sink } = recordingSink();
+  let now = 0;
+  const warnings = throttle({ intervalMs: 60_000, now: () => now });
+  const tooLarge = () =>
+    handleConvexLogStream(post("x".repeat(20), "sha256=00"), {
+      ...options(sink),
+      maxBodyBytes: 10,
+      throttle: warnings,
+    });
+
+  for (let i = 0; i < 5; i++) {
+    expect((await tooLarge()).status).toBe(413);
+  }
+  now += 60_000;
+  await tooLarge();
+
+  expect(sent.map(({ attributes }) => attributes["log_stream.refusals"])).toEqual([1, 5]);
+});
+
+test("a repeated line keeps the longest delay, and a dropped DEBUG line isn't counted late", async () => {
+  const { sent, sink } = recordingSink();
+  const at = (minutesAgo: number, level: "DEBUG" | "WARN"): ConvexStreamEvent => ({
+    ...CONSOLE_EVENT,
+    log_level: level,
+    timestamp: NOW - minutesAgo * 60_000,
+  });
+  const body = JSON.stringify([at(0, "WARN"), at(9, "WARN"), at(7, "WARN"), at(20, "DEBUG")]);
+
+  const response = await handleConvexLogStream(post(body, await sign(body)), options(sink));
+
+  expect(await response.json()).toEqual(
+    result({ belowLevel: 1, forwarded: 1, late: 2, repeats: 2 }),
+  );
+  expect(sent[0]?.attributes["convex.delay_ms"]).toBe(9 * 60_000);
+  expect(sent[0]?.attributes["convex.repeats"]).toBe(3);
 });

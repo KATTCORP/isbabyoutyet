@@ -121,12 +121,14 @@ const PUSH_ENDPOINT =
  * Secrets of a recognisable shape, should one ever end up in an error or a
  * log: a Resend API key (`re_<id>_<secret>`), a webhook signing secret
  * (`whsec_…`), a JWT (Convex and Better Auth sessions), and the credentials
- * after `Bearer` or `Basic`.
+ * after `Bearer`, `Authorization: Token` or `Basic`.
  */
 const RESEND_API_KEY = /(?<!\w)re_[A-Za-z0-9]{6,}_[A-Za-z0-9]{16,}(?!\w)/g;
 const WEBHOOK_SECRET = /(?<!\w)whsec_[\w+/=]{8,}/g;
 const JWT = /(?<![\w-])eyJ[\w-]{4,}\.eyJ[\w-]{4,}\.[\w-]*/g;
-const BEARER_TOKEN = /(?<!\w)(Bearer|Basic)\s+[\w.~+/[\]-]{8,}=*/gi;
+const BEARER_TOKEN = /(?<!\w)(Bearer|Authorization:\s*Token)\s+[\w.~+/[\]-]{8,}=*/gi;
+/** Basic credentials: base64 with a digit or `+/=` in it, so not "Basic plan" or "basic authentication". */
+const BASIC_CREDENTIALS = /(?<!\w)Basic\s+(?=[A-Za-z0-9]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}/g;
 
 /**
  * The value given to a variable named like a secret, in an env file,
@@ -136,32 +138,107 @@ const BEARER_TOKEN = /(?<!\w)(Bearer|Basic)\s+[\w.~+/[\]-]{8,}=*/gi;
  * first, and the value read only after a secret's name, so the pattern
  * stays linear and a value is never taken for the next name.
  */
-const NAME_AND_SEPARATOR = /(?<![\w$])(["']?)([A-Za-z_]\w*)\1(\s*[=:]\s*)/g;
-const VALUE = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',;}&]+/y;
+const NAME_AND_SEPARATOR = /(?<![\w$-])(\\?["']|)([A-Za-z_][\w-]*)\1(\s*[=:]\s*)/g;
 
-/** A name whose last word is a secret's (`TOKEN`, `apiKey`), but not `MAX_TOKENS` or `TOKEN_COUNT`. */
+/** A value in quotes (newlines too: a PEM key), or in escaped quotes inside a JSON string. */
+const QUOTED = {
+  "'": /'(?:[^'\\]|\\[\s\S])*'/y,
+  '"': /"(?:[^"\\]|\\[\s\S])*"/y,
+  "\\": /\\"(?:[^"\\]|\\[^"])*\\"/y,
+} as const satisfies Record<string, RegExp>;
+const UNQUOTED = /[^\s"',;}&]+/y;
+
+/** How far a `{…}` or `[…]` value is looked into for its end. */
+const MAX_BRACKETED = 200;
+
+/** A value that is no secret: a flag (`hasPassword: true`), nothing, a small count, a placeholder. */
+const NOT_A_SECRET = /^(?:true|false|null|undefined|\d{1,4}|""|''|\\"\\"|\[[A-Za-z ]*\]|\{\})$/;
+
+/** A name whose last word is a secret's (`TOKEN`, `apiKey`, `x-api-key`), but not `MAX_TOKENS` or `TOKEN_COUNT`. */
 const SECRET_NAME =
-  /(?:^|_)(?:SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY|ACCESS_KEY)$/;
+  /(?:^|_)(?:SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|APIKEY|PRIVATE_KEY|SECRET_KEY|ACCESS_KEY)$/;
 
 function isSecretName(name: string) {
-  return SECRET_NAME.test(name.replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase());
+  // Most names end in no secret's word: answered without rewriting them.
+  if (!/(?:secret|passw(?:or)?d|token|key)$/i.test(name)) {
+    return false;
+  }
+  return SECRET_NAME.test(
+    name
+      .replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .replaceAll("-", "_")
+      .toUpperCase(),
+  );
+}
+
+/** Where a `{…}` or `[…]` value starting at `start` ends, or `null` when it doesn't soon. */
+function bracketedEnd(text: string, start: number) {
+  const open = text.charAt(start);
+  const close = open === "{" ? "}" : "]";
+  let depth = 0;
+  for (let index = start; index < Math.min(text.length, start + MAX_BRACKETED); index++) {
+    const char = text.charAt(index);
+    depth += char === open ? 1 : char === close ? -1 : 0;
+    if (depth === 0) {
+      return index + 1;
+    }
+  }
+  return null;
+}
+
+/** Quotes known to have no closing one from a point on (so no value is read past it twice). */
+type Unclosed = Map<string, number>;
+
+/** The value at `start`, or `null` when there is none to redact. */
+function readValue(text: string, at: { readonly start: number; readonly unclosed: Unclosed }) {
+  const { start, unclosed } = at;
+  const first = text.charAt(start);
+  if (first === "{" || first === "[") {
+    const end = bracketedEnd(text, start);
+    return end === null ? null : text.slice(start, end);
+  }
+  const quote = text.startsWith(String.raw`\"`, start) ? "\\" : first;
+  if (quote === '"' || quote === "'" || quote === "\\") {
+    if ((unclosed.get(quote) ?? Infinity) <= start) {
+      return null;
+    }
+    const pattern = QUOTED[quote];
+    pattern.lastIndex = start;
+    const quoted = pattern.exec(text)?.[0];
+    if (quoted === undefined) {
+      unclosed.set(quote, start);
+    }
+    return quoted ?? null;
+  }
+  UNQUOTED.lastIndex = start;
+  return UNQUOTED.exec(text)?.[0] ?? null;
+}
+
+/** `value` replaced, in the quotes or brackets it had. */
+function secretIn(value: string) {
+  if (value.startsWith(String.raw`\"`)) {
+    return String.raw`\"[secret]\"`;
+  }
+  if (/^["']/.test(value)) {
+    return `${value.charAt(0)}[secret]${value.charAt(0)}`;
+  }
+  return "[secret]";
 }
 
 function redactAssignments(text: string) {
   let redacted = "";
   let copied = 0;
+  const unclosed: Unclosed = new Map();
   for (const match of text.matchAll(NAME_AND_SEPARATOR)) {
     const valueStart = match.index + match[0].length;
     if (match.index < copied || !isSecretName(match[2] ?? "")) {
       continue;
     }
-    VALUE.lastIndex = valueStart;
-    const value = VALUE.exec(text)?.[0];
-    if (value === undefined || value.startsWith("[")) {
+    const value = readValue(text, { start: valueStart, unclosed });
+    if (value === null || NOT_A_SECRET.test(value)) {
       continue;
     }
-    const quote = /^["']/.test(value) ? value.charAt(0) : "";
-    redacted += `${text.slice(copied, valueStart)}${quote}[secret]${quote}`;
+    redacted += `${text.slice(copied, valueStart)}${secretIn(value)}`;
     copied = valueStart + value.length;
   }
   return redacted + text.slice(copied);
@@ -177,6 +254,7 @@ export function redactPersonalData(text: string) {
     .replaceAll(PUSH_ENDPOINT, "$1/[endpoint]")
     .replaceAll(JWT, "[jwt]")
     .replaceAll(BEARER_TOKEN, "$1 [token]")
+    .replaceAll(BASIC_CREDENTIALS, "Basic [token]")
     .replaceAll(RESEND_API_KEY, "re_[secret]")
     .replaceAll(WEBHOOK_SECRET, "whsec_[secret]")
     .replaceAll(TOKEN_IN_QUERY, "$1[token]")

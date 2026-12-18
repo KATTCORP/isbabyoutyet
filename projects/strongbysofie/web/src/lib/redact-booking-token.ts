@@ -5,9 +5,9 @@ import { redactPersonalData } from "@workspace/sentry/personal-data";
  * the booking. Error reports and traces carry URLs (the page's own, the
  * navigation breadcrumbs, the request), so the token is cut out of
  * everything sent to Sentry: `/booking/[token]`, in a URL-encoded link
- * (`?redirect=%2Fbooking%2F…`) too.
+ * (`?redirect=%2Fbooking%2F…`, or `%252Fbooking%252F…` encoded twice) too.
  */
-const BOOKING_TOKEN_IN_PATH = /((?:\/|%2F)booking(?:\/|%2F))[\w-]+/gi;
+const BOOKING_TOKEN_IN_PATH = /((?:\/|%(?:25)?2F)booking(?:\/|%(?:25)?2F))[\w-]+/gi;
 
 /** @internal Exported for tests. */
 export function redactBookingTokens(text: string) {

@@ -57,9 +57,11 @@ no regex ever runs over the event as JSON, so no replacement can make
 Sentry drop the event. An `Error` is copied as its name, message, stack and
 fields, a `Map` as its entries, a `Set` as its values, a `BigInt` as
 `"12n"`; two keys that redact alike stay two (`[email]`, `[email] (2)`);
-and a part that can't be copied (a getter that throws, a `toJSON` that
-never ends) becomes `"[unserializable]"` instead of the whole event being
-lost (a newline before an email address once turned into
+a part that can't be copied (a getter that throws, a `toJSON` that never
+ends, a revoked proxy) becomes `"[unserializable]"` instead of the whole
+event being lost; and past 20,000 values or 2 million characters the rest
+is `"[truncated]"`. A cycle is `"[Circular]"` however it was reached, so
+copying takes time linear in the copy (a newline before an email address once turned into
 `\[email]`: invalid JSON, and a lost event). `consoleLogs.redact` does the
 same to each server log line. An app whose URLs carry a secret (Strong by
 Sofie's `/booking/<token>`) or a name (Is Baby Out Yet?'s
@@ -83,10 +85,13 @@ init with a function that replaces it with plain text.
   redirects (`?token=`, `?code=`, `access_token`, `id_token`, `#token=`,
   `/reset-password/<token>`), URL-encoded once or twice too.
 - Secrets of a known shape: Resend API keys (`re_<id>_<secret>`), webhook
-  secrets (`whsec_…`), JWTs, the credentials after `Bearer` or `Basic`, and
+  secrets (`whsec_…`), JWTs, the credentials after `Bearer`,
+  `Authorization: Token` or `Basic` (base64, so not "Basic plan"), and
   the value given to a name whose last word is a secret's
   (`VAPID_PRIVATE_KEY=…`, `BETTER_AUTH_SECRET: 'a b'`, `"apiKey":"…"`,
-  `TOKEN=…`; not `MAX_TOKENS: 1000`).
+  `TOKEN=…`, `x-api-key: …`, `{\"password\":\"…\"}`, an object
+  `apiKey: { … }` or a quoted PEM across lines; not `MAX_TOKENS: 1000`,
+  nor a flag such as `hasPassword: true`).
 
 Every pattern runs in time linear in the text, and a test holds each to
 that on 100 KB of its worst input.
@@ -133,8 +138,9 @@ export const Route = createFileRoute("/api/logs/convex")({
 `handleConvexLogStream` answers `405` to anything but `POST`, `503` without
 a secret, `413` for a body over `maxBodyBytes` (1 MiB by default; checked
 against `content-length` and again while it reads, before the signature;
-each refusal is one `convex.log_stream_batch_too_large` warning in Sentry
-Logs), and `401` unless `x-webhook-signature` is `sha256=` and the HMAC-SHA256 of
+refusals are one `convex.log_stream_batch_too_large` warning a minute in
+Sentry Logs, with their count in `log_stream.refusals`: anyone can cause
+them, so they're throttled, and they aren't tagged `runtime: convex`), and `401` unless `x-webhook-signature` is `sha256=` and the HMAC-SHA256 of
 the body under the secret (compared in constant time). It reads a JSON
 array or JSON lines (`400` for neither). It sends each `console` event to `sink`, its
 text through `redact`. `LOG` and `INFO` become `info`, `DEBUG` `debug`,
@@ -144,7 +150,8 @@ To keep Sentry Logs (and the bill) to what matters, lines quieter than
 `minLevel` (`info` by default, so `DEBUG` lines) are dropped, and a line
 that repeats an earlier one in the same batch (same level, function and
 redacted text) is sent once, with `convex.repeats` set to how many there
-were and `convex.request_ids` listing the first ten requests. Strong by Sofie's Resend webhook logs its refusals
+were, `convex.request_ids` listing the first ten requests, and the longest
+`convex.delay_ms` of them. Strong by Sofie's Resend webhook logs its refusals
 (`email.webhook_refused`) at most once a minute per problem, with their
 count (`refusals`).
 
