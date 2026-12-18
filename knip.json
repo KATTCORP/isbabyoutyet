@@ -94,6 +94,7 @@
         "vite.config.ts!",
         "src/lib/build-env.ts!",
         "src/lib/host-redirects.ts!",
+        "src/lib/preview-deployment.ts!",
         "src/test/stubJsdomWindow.ts!",
         "src/test/adminFixtures.ts!",
         "src/test/calendarPopover.ts!",
