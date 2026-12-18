@@ -242,12 +242,6 @@ export const bookingFieldsValidator = v.object({
   }),
   locale: supportedLocaleValidator,
   participant: storedParticipantValidator,
-  /**
-   * The receipt before it was the `paid` state's: nothing reads or writes it.
-   *
-   * @todo Remove after production has no rows with it (README, Schema changes).
-   */
-  receipt: v.optional(v.union(receiptValidator, v.null())),
   /** Short and unique, e.g. `Q2MXHP`. */
   reference: v.string(),
   /** Session ids of the course, in the order chosen. */
@@ -257,11 +251,5 @@ export const bookingFieldsValidator = v.object({
   state: bookingStateValidator,
   /** Whether the admins have heard of it (`adminNoticeStateValidator`). */
   adminNoticeState: adminNoticeStateValidator,
-  /**
-   * The status before `state`: nothing reads or writes it.
-   *
-   * @todo Remove after production has no rows with it (README, Schema changes).
-   */
-  status: v.optional(bookingStatusValidator),
   updatedAt: v.number(),
 });
