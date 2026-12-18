@@ -4,7 +4,8 @@
  *
  * 1. **Private unless shared.** A response is `private, no-store` unless its
  *    path is one {@link sharedCacheFor} names and it is the successful read
- *    every visitor sharing its cache key gets.
+ *    every visitor sharing its cache key gets. The one exception is the admin
+ *    calendar feed's own `private, max-age=…`, which it keeps.
  * 2. **Shared per locale.** The course pages render in the visitor's
  *    language, so Vercel's CDN keeps one copy per locale: keyed by the
  *    locale cookie (`locale-cache-key.ts`) or, without one, by
@@ -130,6 +131,24 @@ function asksToStayPrivate(response: Response) {
   return /\b(?:private|no-store)\b/.test(response.headers.get("cache-control") ?? "");
 }
 
+/** The paths whose route may set its own `private, max-age=…`. */
+const OWN_PRIVATE_CACHE_PATH = /^\/calendar\/admin\/[^/]+\.ics$/;
+
+/**
+ * The admin calendar feed's own `private, max-age=…` (a calendar app may
+ * keep it for minutes), or `null`. Only for {@link OWN_PRIVATE_CACHE_PATH},
+ * so no other personal page can be kept by a browser by mistake; never
+ * with `no-store`, and never anything the CDN could keep.
+ */
+function ownPrivateCache(response: Response, pathname: string) {
+  const cacheControl = response.headers.get("cache-control") ?? "";
+  return OWN_PRIVATE_CACHE_PATH.test(pathname) &&
+    /^private\b/.test(cacheControl) &&
+    !/\bno-store\b/.test(cacheControl)
+    ? cacheControl
+    : null;
+}
+
 /**
  * Whether every request sharing this one's cache key gets this response:
  * a successful read (or a course's redirect), nobody's own, rendered in the
@@ -183,9 +202,10 @@ function varyWithoutCookie(vary: string | null, add: ReadonlyArray<string>) {
  */
 export function finishCaching(response: Response, opts: CdnCacheOptions) {
   const finished = new Response(response.body, response);
-  const cache = sharedCacheFor(new URL(opts.request.url).pathname);
+  const pathname = new URL(opts.request.url).pathname;
+  const cache = sharedCacheFor(pathname);
   if (cache === null || !isShareable(response, { ...opts, cache })) {
-    finished.headers.set("Cache-Control", PRIVATE);
+    finished.headers.set("Cache-Control", ownPrivateCache(response, pathname) ?? PRIVATE);
     finished.headers.delete("Vercel-CDN-Cache-Control");
     finished.headers.delete("Vercel-Cache-Tag");
     return finished;

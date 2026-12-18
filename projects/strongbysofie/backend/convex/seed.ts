@@ -22,6 +22,7 @@ import type { MutationCtx } from "./_generated/server";
 import { env, internalMutation } from "./_generated/server";
 import { setAdminForUser } from "./admins";
 import { createAuth } from "./auth";
+import { ensureCalendarFeedToken } from "./calendarFeed";
 import { issueReceipt } from "./bookings";
 import { insertCourse } from "./courses";
 import { sealWithDeploymentKey } from "./personalData";
@@ -233,7 +234,8 @@ export const seedDemoBookings = internalMutation({
 /**
  * Makes sure the demo admin (`DEMO_ADMIN`, test@example.com / password)
  * exists and is an admin: signs it up through Better Auth if the email is
- * free, makes its profile if it has none, and sets `isAdmin`. A password
+ * free, makes its profile if it has none, and sets `isAdmin`. Also makes
+ * the admin calendar's address (`calendarFeed`) when there is none. A password
  * changed since is left alone. Safe to run on every deploy.
  */
 export const seedDemoAdmin = internalMutation({
@@ -248,6 +250,8 @@ export const seedDemoAdmin = internalMutation({
     const userId = created ? await signUpDemoAdmin(ctx) : String(existing._id);
     await ensureUserProfileForAuthUser(ctx, { localeHint: null, timeZoneHint: null, userId });
     await setAdminForUser(ctx, { isAdmin: true, userId });
+    // So the calendar card at `/admin/settings` has an address to try.
+    await ensureCalendarFeedToken(ctx);
     return { created, email: DEMO_ADMIN.email };
   },
   returns: v.object({ created: v.boolean(), email: v.string() }),

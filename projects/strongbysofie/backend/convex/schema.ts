@@ -19,6 +19,14 @@ export default defineSchema({
     .index("by_courseId_and_status", ["courseId", "status"])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 
+  // At most one row (`calendarFeed.ts`): the token in the address of Sofie's
+  // calendar of every class, `/calendar/admin/<token>.ics`. Kept as it is
+  // (admins are shown the address); replaced when an admin asks for a new one.
+  calendarFeed: defineTable({
+    createdAt: v.number(),
+    token: v.string(),
+  }).index("by_token", ["token"]),
+
   // Tags to drop from the web app's CDN (`cdnPurge.ts`): one row per tag
   // until the web app has purged it twice at its latest version.
   cdnPurgeTags: defineTable({

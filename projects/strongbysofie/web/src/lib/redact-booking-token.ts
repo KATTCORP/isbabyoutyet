@@ -14,6 +14,21 @@ export function redactBookingTokens(text: string) {
 }
 
 /**
+ * Sofie's calendar of every class is `/calendar/admin/<token>.ics`, and
+ * whoever has the address sees it, so its token is cut out the same way.
+ */
+const CALENDAR_TOKEN_IN_PATH = /(\/calendar\/admin\/)[A-Za-z0-9_-]+/g;
+
+/** The same address URL-encoded, as in a `?redirect=` or a logged query. */
+const CALENDAR_TOKEN_IN_ENCODED_PATH = /(%2Fcalendar%2Fadmin%2F)[A-Za-z0-9_-]+/gi;
+
+function redactCalendarTokens(text: string) {
+  return text
+    .replaceAll(CALENDAR_TOKEN_IN_PATH, "$1[token]")
+    .replaceAll(CALENDAR_TOKEN_IN_ENCODED_PATH, "$1[token]");
+}
+
+/**
  * An admin's personal access token for the MCP server (`sbs_mcp_…`) works
  * as their key to the courses. It travels in a request header, never a
  * URL, but should one ever end up in an error, it is cut out too.
@@ -30,5 +45,5 @@ function redactMcpTokens(text: string) {
  * server's logs and the backend's logs forwarded from Convex.
  */
 export function redactSecrets(text: string) {
-  return redactPersonalData(redactMcpTokens(redactBookingTokens(text)));
+  return redactPersonalData(redactMcpTokens(redactCalendarTokens(redactBookingTokens(text))));
 }

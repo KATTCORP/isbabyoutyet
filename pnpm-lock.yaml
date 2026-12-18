@@ -408,6 +408,9 @@ catalogs:
     eslint-plugin-perfectionist:
       specifier: ^5.14.0
       version: 5.14.0
+    ical.js:
+      specifier: ^2.2.1
+      version: 2.2.1
     input-otp:
       specifier: ^1.5.0
       version: 1.5.0
@@ -1842,6 +1845,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.1(oxc-transform-react@0.156.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      ical.js:
+        specifier: 'catalog:'
+        version: 2.2.1
       jsdom:
         specifier: 'catalog:'
         version: 30.1.3(@noble/hashes@2.5.0)
@@ -6450,6 +6456,9 @@ packages:
   human-signals@2.1.0:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
+
+  ical.js@2.2.1:
+    resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
 
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
@@ -11912,6 +11921,8 @@ snapshots:
       - supports-color
 
   human-signals@2.1.0: {}
+
+  ical.js@2.2.1: {}
 
   ignore@5.3.2: {}
 
