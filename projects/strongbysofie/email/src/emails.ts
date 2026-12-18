@@ -10,7 +10,6 @@ import {
   PASSWORD_RESET_COPY,
   RECEIPT_EMAIL_COPY,
 } from "./copy";
-import type { PaymentWords } from "./copy";
 
 type CourseKind = "mammatraning" | "tjejtraning";
 
@@ -33,10 +32,23 @@ function calendarBlock(locale: EmailLocale, calendar: CalendarLinks): EmailBlock
   };
 }
 
-/** How to pay a booking, formatted: amount and due date as the participant reads them. */
-export type PaymentDetails = PaymentWords;
+/** A receipt laid out for print: `receiptView` in `backend/src/receipts.ts`. */
+export type ReceiptLayout = {
+  readonly heading: string;
+  readonly note: string;
+  readonly rows: ReadonlyArray<EmailRow>;
+};
 
-/** A new booking, as the participant's confirmation says it. */
+/**
+ * Where a booking's money stands when its confirmation goes: `paid` (it was
+ * paid with Swish, and the confirmation carries the receipt), or `invoiced`
+ * (legacy: booked before Swish payments, and Sofie invoices it by hand).
+ */
+export type ConfirmationPayment =
+  | { readonly kind: "invoiced" }
+  | { readonly kind: "paid"; readonly receipt: ReceiptLayout };
+
+/** A booking, as the participant's confirmation says it. */
 export type BookingConfirmationEmailInput = EmailEnvelope & {
   /** `1 650 kr` / `SEK 1,650`. */
   readonly amount: string;
@@ -52,8 +64,8 @@ export type BookingConfirmationEmailInput = EmailEnvelope & {
   /** Without `@`: given means Sofie adds them to the Instagram group chat. `null` when not given. */
   readonly instagramHandle: string | null;
   readonly locale: EmailLocale;
-  /** How to pay; `null` when Sofie has no bankgiro or Swish saved, and the invoice comes by email. */
-  readonly payment: PaymentDetails | null;
+  /** Paid, with the receipt; or invoiced by hand (legacy). */
+  readonly payment: ConfirmationPayment;
   /** `Malmö Muay Thai, Barkgatan 9, Malmö`. */
   readonly place: string;
   readonly reference: string;
@@ -65,30 +77,13 @@ function lines(...texts: ReadonlyArray<string | null>) {
   return texts.filter((text) => text !== null);
 }
 
-function paymentBlock(locale: EmailLocale, payment: PaymentDetails): EmailBlock {
-  const copy = CONFIRMATION_COPY[locale].payment;
-  const rows: Array<EmailRow> = [
-    [copy.labels.amount, payment.amount],
-    ...(payment.bankgiro === null ? [] : [[copy.labels.bankgiro, payment.bankgiro] as const]),
-    ...(payment.swish === null ? [] : [[copy.labels.swish, payment.swish] as const]),
-    [copy.labels.reference, payment.reference],
-    [copy.labels.dueDate, payment.dueDate],
-  ];
-  return {
-    intro: copy.intro(payment),
-    kind: "callout",
-    outro: copy.outro,
-    rows,
-    title: copy.title,
-  };
-}
-
 /**
- * The participant's confirmation, in the language they booked in: what
- * they booked in full, how to pay (or that the invoice comes by email), the
- * link to the booking's own page, the booked days for a calendar, what to bring (for tjejträning also that
- * the class is without babies) and the Instagram group chat if they gave
- * their handle.
+ * The participant's confirmation, in the language they booked in, once it
+ * is paid: what they booked in full, the receipt (or, for an invoiced
+ * booking, that the invoice comes by email), the link to the booking's own
+ * page, the booked days for a calendar, what to bring (for tjejträning also
+ * that the class is without babies) and the Instagram group chat if they
+ * gave their handle.
  */
 export function bookingConfirmationContent(input: BookingConfirmationEmailInput): EmailContent {
   const copy = CONFIRMATION_COPY[input.locale];
@@ -105,7 +100,10 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
     input.instagramHandle === null ? null : copy.groupChatWithHandle(input.instagramHandle);
   const blocks: Array<EmailBlock> = [
     { kind: "heading", text: copy.heading },
-    { kind: "paragraph", text: `${copy.greeting(input.firstName)}\n${copy.intro}` },
+    {
+      kind: "paragraph",
+      text: `${copy.greeting(input.firstName)}\n${input.payment.kind === "paid" ? copy.paidIntro : copy.intro}`,
+    },
     {
       kind: "facts",
       rows: [
@@ -116,9 +114,14 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
         [labels.reference, input.reference],
       ],
     },
-    input.payment === null
-      ? { kind: "paragraph", text: copy.invoice }
-      : paymentBlock(input.locale, input.payment),
+    input.payment.kind === "paid"
+      ? {
+          heading: input.payment.receipt.heading,
+          kind: "receipt",
+          note: input.payment.receipt.note,
+          rows: input.payment.receipt.rows,
+        }
+      : { kind: "paragraph", text: copy.invoice },
     {
       intro: copy.bookingIntro,
       kind: "button",
@@ -144,11 +147,23 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
 
 /**
  * Where the participant's confirmation is when the admins' notification
- * goes (when it settles, or 15 minutes after booking at the latest):
- * delivered, sent (no delivery report), still on its way, or didn't arrive
- * (the invoice won't reach them there either).
+ * goes (when it settles, or 15 minutes after it was paid at the latest):
+ * delivered, sent (no delivery report), still on its way, or didn't arrive.
  */
 export type NotificationConfirmation = "delivered" | "pending" | "sent" | "undelivered";
+
+/**
+ * How the participant is reached, as the admins' notification says it:
+ * their email and where its confirmation is, or none (they booked without
+ * one; their booking's page shows it confirmed).
+ */
+export type NotificationContact =
+  | {
+      readonly confirmation: NotificationConfirmation;
+      readonly email: string;
+      readonly kind: "email";
+    }
+  | { readonly kind: "none" };
 
 /** A new booking, as the admins' notification says it: who, what, and how to reach them. */
 export type BookingNotificationEmailInput = EmailEnvelope & {
@@ -159,12 +174,11 @@ export type BookingNotificationEmailInput = EmailEnvelope & {
   readonly babyAge: string | null;
   /** The language the participant booked in, and gets their emails in. */
   readonly bookingLocale: EmailLocale;
-  /** Where the participant's confirmation is when the notification goes. */
-  readonly confirmation: NotificationConfirmation;
+  /** Their email and where its confirmation is, or none. */
+  readonly contact: NotificationContact;
   readonly courseKind: CourseKind;
   readonly courseTitle: string;
   readonly days: ReadonlyArray<string>;
-  readonly email: string;
   /** "Hälsa och skador": earlier injuries, complications, anything to know. May be empty. */
   readonly health: string;
   /** Without `@`; `null` when not given. Given means she adds them to the group chat. */
@@ -191,7 +205,7 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
     [labels.course, input.courseTitle],
     [input.singleClass ? labels.day : labels.days, input.days.join("\n")],
     [labels.name, input.name],
-    [labels.email, input.email],
+    [labels.email, input.contact.kind === "email" ? input.contact.email : "–"],
     [labels.instagram, input.instagramHandle === null ? "–" : `@${input.instagramHandle}`],
     [labels.health, orDash(input.health)],
     ...(input.courseKind === "mammatraning"
@@ -205,7 +219,13 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
     blocks: [
       { kind: "heading", text: copy.heading },
       { kind: "paragraph", text: copy.intro(input.courseTitle) },
-      { kind: "paragraph", text: copy.confirmation[input.confirmation](input.email) },
+      {
+        kind: "paragraph",
+        text:
+          input.contact.kind === "email"
+            ? copy.confirmation[input.contact.confirmation](input.contact.email)
+            : copy.noEmail,
+      },
       { kind: "facts", rows },
       { intro: copy.adminIntro, kind: "button", label: copy.adminButton, url: input.adminUrl },
     ],
@@ -217,14 +237,7 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
   };
 }
 
-/** A receipt laid out for print: `receiptView` in `backend/src/receipts.ts`. */
-export type ReceiptLayout = {
-  readonly heading: string;
-  readonly note: string;
-  readonly rows: ReadonlyArray<EmailRow>;
-};
-
-/** A paid booking's receipt email. */
+/** A receipt email: an invoiced (legacy) booking that an admin marked paid. */
 export type ReceiptEmailInput = EmailEnvelope & {
   readonly bookingUrl: string;
   /** The booked days in a calendar; `null` when the course is no longer on the site. */
