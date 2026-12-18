@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 
 import type { AppQueryClient } from "@/lib/query-client";
 import { m } from "@/paraglide/messages";
-import { Route } from "@/routes/admin/api-keys";
+import { Route } from "@/routes/admin/advanced/api-keys";
 import { stubQueryClientResource } from "@/test/stubQueryClient";
 
 // @ts-expect-error — the head reads nothing from its match

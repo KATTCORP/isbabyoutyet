@@ -99,6 +99,7 @@ catalog:
   oxfmt: ^0.83.0
   oxlint: ^1.98.0
   oxlint-tsgolint: ^7.0.2009
+  pele: 1.13.0
   playwright: ^1.66.0
   react: ^19.3.1
   react-day-picker: ^10.0.3

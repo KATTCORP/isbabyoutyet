@@ -1,6 +1,6 @@
 /**
  * Admins' personal access tokens for the MCP server (see `mcp.ts` and the
- * README's "MCP server"), managed at `/admin/api-keys` while signed in. An
+ * README's "MCP server"), managed at `/admin/advanced/api-keys` while signed in. An
  * MCP token can't call these: a token is made and revoked by a person.
  */
 import { ConvexError, v } from "convex/values";

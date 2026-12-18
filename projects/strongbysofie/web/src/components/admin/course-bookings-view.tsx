@@ -157,7 +157,16 @@ function BookingCard(props: {
         </Fact>
         <Fact label={m.admin_bookings_amount()}>{priceLabel(booking.amountSek, props.locale)}</Fact>
         <Fact label={m.admin_bookings_reference()}>
-          <span className="font-mono">{booking.reference}</span>
+          <span className="font-mono">{booking.reference}</span>{" "}
+          {/* Its machines' steps and diagrams (Avancerat → Aktivitet). */}
+          <Link
+            className={TEXT_LINK}
+            data-booking-history=""
+            search={{ reference: booking.reference }}
+            to="/admin/advanced/activity"
+          >
+            {m.admin_booking_history()}
+          </Link>
         </Fact>
         <Fact label={m.admin_bookings_created_at()}>
           {momentLabel(booking.createdAt, props.locale)}
