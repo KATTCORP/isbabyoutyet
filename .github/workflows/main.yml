@@ -194,6 +194,21 @@ jobs:
         with:
           team: ${{ vars.TURBO_TEAM }}
 
+      # Run about as many test workers as the runner has cores. Left alone,
+      # Turbo starts up to 10 workspaces at once and each Vitest takes
+      # nproc - 1 workers, so a 4-vCPU runner had ~20 workers fighting over
+      # 4 cores and tests blew through Vitest's 5 s timeout. Two workspaces at
+      # a time (`--concurrency=2` below), each with half the cores.
+      # Turbo passes VITEST_MAX_WORKERS through without hashing it, so the
+      # worker count never invalidates the cache.
+      - name: Size test workers to the runner
+        run: |
+          set -euo pipefail
+          CORES=$(nproc)
+          WORKERS=$(( CORES / 2 > 0 ? CORES / 2 : 1 ))
+          echo "VITEST_MAX_WORKERS=${WORKERS}" >> "$GITHUB_ENV"
+          echo "${CORES} cores: 2 workspaces at a time x ${WORKERS} Vitest workers"
+
       # Prefer exact coverage for CI_BASE_SHA. On miss, remasure that SHA.
       # If remasure fails (base tip red — often not this PR), fall back to:
       # 1) last green tip saved under coverage-summary-branch-<ref>-*
@@ -294,7 +309,7 @@ jobs:
           git checkout --force "$CI_BASE_SHA"
           pnpm install --frozen-lockfile
           rm -rf projects/*/*/coverage packages/*/coverage
-          pnpm exec turbo run test:coverage
+          pnpm exec turbo run test:coverage --concurrency=2
           node packages/scripts/dist/collectCoverage.js .coverage-baseline
           printf '%s\n' "$CI_BASE_SHA" > .coverage-baseline/source-sha.txt
           printf 'exact-remasure\n' > .coverage-baseline/source-kind.txt
@@ -478,7 +493,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf projects/*/*/coverage packages/*/coverage
-          pnpm exec turbo run test:coverage
+          pnpm exec turbo run test:coverage --concurrency=2
           pnpm coverage:collect
 
       - name: Compare coverage with PR base
