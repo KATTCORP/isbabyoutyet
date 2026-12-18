@@ -10,8 +10,6 @@ import type { EmailLocale } from "./content";
 export const CONTACT_EMAIL = "hej@strongbysofie.se";
 export const INSTAGRAM_HANDLE = "sofieostrom";
 export const INSTAGRAM_URL = `https://www.instagram.com/${INSTAGRAM_HANDLE}/`;
-/** Where she trains (`MALMO_MUAY_THAI` in `backend/src/courses.ts`). */
-export const VENUE_LINE = "Malmö Muay Thai, Barkgatan 9, Malmö";
 
 type BrandCopy = {
   readonly logoAlt: string;

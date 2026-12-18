@@ -3,8 +3,9 @@
 Every email [Strong by Sofie](../README.md) sends, in the site's Noir look:
 a near-black header with the logo, the message on paper, condensed bold
 headings, a blush button, and a near-black footer with Sofie's email,
-Instagram and the venue. Built with [React Email](https://react.email),
-modelled on [`@isbabyoutyet/email`](../../isbabyoutyet/email/).
+Instagram and the site. The footer names no venue: courses aren't all held
+in one place, so a course's place is in its email's facts. Built with
+[React Email](https://react.email), modelled on [`@isbabyoutyet/email`](../../isbabyoutyet/email/).
 
 | Email                                                                                          | `render*`                        | Language    |
 | ---------------------------------------------------------------------------------------------- | -------------------------------- | ----------- |

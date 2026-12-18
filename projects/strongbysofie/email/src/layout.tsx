@@ -15,7 +15,7 @@ import {
   Text,
 } from "react-email";
 import type { EmailBlock, EmailContent, EmailRow } from "./content";
-import { BRAND_COPY, CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL, VENUE_LINE } from "./copy";
+import { BRAND_COPY, CONTACT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "./copy";
 import { EMAIL_WIDTH, LOGO_SIZE, assetUrl, emailTheme, fontFaces } from "./theme";
 
 const theme = emailTheme;
@@ -309,7 +309,6 @@ function Footer(props: { content: EmailContent }) {
           {`Instagram @${INSTAGRAM_HANDLE}`}
         </Link>
       </Text>
-      <Text style={{ ...footerText, color: theme.ash }}>{VENUE_LINE}</Text>
       <Text style={{ ...footerText, color: theme.ash, margin: "0" }}>
         <Link href={site} style={{ ...footerLink, color: theme.ash }}>
           {site.replace(/^https?:\/\//, "")}
