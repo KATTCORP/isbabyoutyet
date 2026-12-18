@@ -62,6 +62,8 @@ pnpm clean                            # wipe caches and reinstall
   In **Screenshots / video**, attach screenshots for visible UI changes and a
   short video for interactions. Otherwise write `None — <reason>`. Do not open
   a browser just to fill this section.
+  In **Links**, link this PR's Vercel preview of each changed page;
+  `pnpm preview-urls` prints the preview URLs for the branch.
   Write each PR body to a file only you use: a fresh `mktemp` file, or a
   path named after the branch inside your own temp dir. Never a shared fixed
   name like `pr.md` or `body.md` in a shared scratch directory: agents
