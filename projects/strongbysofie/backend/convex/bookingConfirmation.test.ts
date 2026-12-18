@@ -276,6 +276,8 @@ test("accepted: the booking is answered, Resend's id kept, once, under the booki
     ["notification", "silent", 1],
   ]);
   expect((await rows(t)).bookings).toHaveLength(1);
+  // Sofie's notification going out is no receipt.
+  expect((await rows(t)).bookings[0]?.emails.receiptSentAt).toBeNull();
   // Only the silent webhook (none here) is logged as an error.
   expect(env.errors.mock.calls.map(([line]) => line)).toEqual([
     "email.webhook_silent",
