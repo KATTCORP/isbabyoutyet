@@ -3,11 +3,19 @@ import ICAL from "ical.js";
 import { expect, test, vi } from "vitest";
 
 import { adminCalendarIcs, adminCalendarLinks, adminCalendarRoute } from "@/lib/admin-calendar";
-import type { AdminCalendarOptions, FeedCourse, ReadFeedCourses } from "@/lib/admin-calendar";
+import type {
+  AdminCalendarOptions,
+  FeedCourse,
+  MarkFeedVisited,
+  ReadFeedCourses,
+} from "@/lib/admin-calendar";
 import { courseId } from "@/test/adminFixtures";
 
 const SITE = "https://strongbysofie.se";
 const TOKEN = "q7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv";
+
+/** Noting a fetch, where a test doesn't look at it. */
+const noVisit: MarkFeedVisited = async () => null;
 
 const VENUE = {
   address: "Barkgatan 9",
@@ -151,26 +159,35 @@ test("classes more than half a year back drop out", () => {
 
 test("?lang=en answers the feed in English", async () => {
   const read = vi.fn<ReadFeedCourses>(async () => [SPRING]);
-  const response = await adminCalendarRoute(read, {
-    now: new Date("2027-03-01T08:00:00Z"),
-    request: new Request(`${SITE}/calendar/admin/${TOKEN}.ics?lang=en`),
-    siteUrl: SITE,
-    token: TOKEN,
-  });
+  const response = await adminCalendarRoute(
+    { markVisited: noVisit, read },
+    {
+      now: new Date("2027-03-01T08:00:00Z"),
+      request: new Request(`${SITE}/calendar/admin/${TOKEN}.ics?lang=en`),
+      siteUrl: SITE,
+      token: TOKEN,
+    },
+  );
   const events = parsed(await response.text()).events;
   expect(events[0]?.summary).toBe("Postnatal training, spring · 4/8 booked");
 });
 
-test("the route answers the feed for its token, privately cached and never indexed", async () => {
+test("the route answers the feed for its token, privately cached and never indexed, and notes the fetch", async () => {
   const read = vi.fn<ReadFeedCourses>(async () => [SPRING, AUTUMN]);
-  const response = await adminCalendarRoute(read, {
-    now: new Date("2027-03-01T08:00:00Z"),
-    request: new Request(`${SITE}/calendar/admin/${TOKEN}.ics`),
-    siteUrl: SITE,
-    token: TOKEN,
-  });
+  const markVisited = vi.fn<MarkFeedVisited>(async () => null);
+  const response = await adminCalendarRoute(
+    { markVisited, read },
+    {
+      now: new Date("2027-03-01T08:00:00Z"),
+      request: new Request(`${SITE}/calendar/admin/${TOKEN}.ics`),
+      siteUrl: SITE,
+      token: TOKEN,
+    },
+  );
 
   expect(read).toHaveBeenCalledWith(api.calendarFeed.courses, { token: TOKEN });
+  // The backend writes only the first one (`calendarFeed.markVisited`).
+  expect(markVisited).toHaveBeenCalledWith(api.calendarFeed.markVisited, { token: TOKEN });
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
   expect(response.headers.get("cache-control")).toBe("private, max-age=300");
@@ -181,23 +198,59 @@ test("the route answers the feed for its token, privately cached and never index
   expect(ics).not.toMatch(/@example|personnummer|\b\d{8}-?\d{4}\b/i);
 });
 
-test("a wrong or replaced token is not found", async () => {
+test("a wrong or replaced token, or one whose admin is an admin no longer, is not found, and notes nothing", async () => {
   const read = vi.fn<ReadFeedCourses>(async () => null);
-  const response = await adminCalendarRoute(read, {
-    now: new Date(),
-    request: new Request(`${SITE}/calendar/admin/old.ics`),
-    siteUrl: SITE,
-    token: "old",
-  });
+  const markVisited = vi.fn<MarkFeedVisited>(async () => null);
+  const response = await adminCalendarRoute(
+    { markVisited, read },
+    {
+      now: new Date(),
+      request: new Request(`${SITE}/calendar/admin/old.ics`),
+      siteUrl: SITE,
+      token: "old",
+    },
+  );
   expect(response.status).toBe(404);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(await response.text()).toBe("Not found");
+  expect(markVisited).not.toHaveBeenCalled();
 });
 
-test("the card's links: the address, webcal:// for the calendar app, and Google's subscribe page", () => {
+test("the feed is still served if noting the fetch fails", async () => {
+  const read = vi.fn<ReadFeedCourses>(async () => [SPRING]);
+  const markVisited = vi.fn<MarkFeedVisited>(async () => {
+    throw new Error("offline");
+  });
+  const response = await adminCalendarRoute(
+    { markVisited, read },
+    {
+      now: new Date("2027-03-01T08:00:00Z"),
+      request: new Request(`${SITE}/calendar/admin/${TOKEN}.ics`),
+      siteUrl: SITE,
+      token: TOKEN,
+    },
+  );
+  expect(response.status).toBe(200);
+});
+
+test("the card's links: the address, webcal:// for the calendar app, and Google's add-by-URL page filled in", () => {
   expect(adminCalendarLinks({ siteUrl: `${SITE}/`, token: TOKEN })).toEqual({
-    google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://strongbysofie.se/calendar/admin/${TOKEN}.ics`)}`,
+    google: `https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=webcal%3A%2F%2Fstrongbysofie.se%2Fcalendar%2Fadmin%2F${TOKEN}.ics`,
     https: `${SITE}/calendar/admin/${TOKEN}.ics`,
     webcal: `webcal://strongbysofie.se/calendar/admin/${TOKEN}.ics`,
   });
+});
+
+test("a draft shows too, marked so; published, the same events lose the mark", () => {
+  const draft = parsed(
+    adminCalendarIcs(options({ courses: [{ ...SPRING, status: "draft" }] })),
+  ).events;
+  const published = parsed(adminCalendarIcs(options({ courses: [SPRING] }))).events;
+
+  expect(draft.map((event) => event.summary)).toEqual(
+    published.map((event) => `📝 Utkast: ${event.summary}`),
+  );
+  expect(draft[0]?.description).toContain("Kursen är ett utkast");
+  // The same UIDs, so a calendar updates them rather than adding new ones.
+  expect(draft.map((event) => event.uid)).toEqual(published.map((event) => event.uid));
 });

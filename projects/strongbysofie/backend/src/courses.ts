@@ -52,6 +52,24 @@ export function firstSessionDate(opts: FirstSessionInput) {
   return start.toISOString().slice(0, 10);
 }
 
+/** A session day's classes: when it first meets and for how many weeks. */
+export type ClassDatesInput = FirstSessionInput & {
+  readonly weeks: number;
+};
+
+/**
+ * Every date (`YYYY-MM-DD`) a session day meets: its first, then each week
+ * after, `weeks` in all. A single class has one.
+ */
+export function classDates(opts: ClassDatesInput) {
+  const first = new Date(`${firstSessionDate(opts)}T00:00:00Z`);
+  return Array.from({ length: Math.max(0, opts.weeks) }, (_, week) => {
+    const date = new Date(first);
+    date.setUTCDate(first.getUTCDate() + week * 7);
+    return date.toISOString().slice(0, 10);
+  });
+}
+
 /** One weekday a course meets. Participants book one or more of them. */
 export type CourseSession = {
   readonly endTime: string;

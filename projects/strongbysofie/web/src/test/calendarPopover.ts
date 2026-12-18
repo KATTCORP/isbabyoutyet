@@ -1,7 +1,7 @@
-/** One "Lägg till i kalendern" on the page, as the browser wires it up. */
+/** One session day's calendar button on the page, as the browser wires it up. */
 export type CalendarPopover = {
   readonly button: HTMLButtonElement;
-  /** Every link's `href`, in order: the `.ics` file first, then Google per day. */
+  /** Every link's `href`, in order: Google Kalender, then the `.ics` file. */
   readonly hrefs: ReadonlyArray<string>;
   /** Every link's text, in the same order. */
   readonly labels: ReadonlyArray<string>;

@@ -169,6 +169,7 @@ test("a brand new site's overview says what each part is for and what to do firs
   using _view = await renderWithRouter(
     <OverviewView
       bookings={[]}
+      calendarFetched={false}
       courseCount={0}
       drafts={[]}
       emailProblems={[]}
@@ -200,6 +201,7 @@ test("the overview shows what needs Sofie, what is open with the places left, an
   using _view = await renderWithRouter(
     <OverviewView
       bookings={[BEA_PAID, ...many]}
+      calendarFetched
       courseCount={3}
       drafts={[]}
       emailProblems={[]}
@@ -238,6 +240,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
     using _view = await renderWithRouter(
       <OverviewView
         bookings={[BEA_PAID]}
+        calendarFetched
         courseCount={2}
         drafts={[]}
         emailProblems={[]}
@@ -255,6 +258,7 @@ test("with everything paid and the seller saved there is nothing to do, and cour
   using _view = await renderWithRouter(
     <OverviewView
       bookings={[BEA_PAID]}
+      calendarFetched
       courseCount={2}
       drafts={[]}
       emailProblems={[]}
@@ -267,6 +271,36 @@ test("with everything paid and the seller saved there is nothing to do, and cour
     />,
   );
   expect(screen.getByText(m.admin_overview_no_limit())).toBeTruthy();
+});
+
+test("until a calendar app has fetched the admin's own calendar address, the overview asks them to add it", async () => {
+  for (const calendarFetched of [false, true]) {
+    using _view = await renderWithRouter(
+      <OverviewView
+        bookings={[]}
+        calendarFetched={calendarFetched}
+        courseCount={0}
+        drafts={[]}
+        emailProblems={[]}
+        hasSeller
+        locale="sv"
+        onDismissEmailProblem={vi.fn()}
+        onPublish={vi.fn<PublishCourses>()}
+        onRetryEmail={vi.fn()}
+        openCourses={[]}
+      />,
+    );
+    const todo = document.querySelector('[data-attention="calendar"]');
+    if (calendarFetched) {
+      // Fetched once: nothing left to do.
+      expect(todo).toBeNull();
+      expect(screen.getByText(m.admin_overview_all_good())).toBeTruthy();
+    } else {
+      expect(todo?.textContent).toContain(m.admin_overview_calendar());
+      expect(hrefOf(m.admin_overview_calendar_link())).toBe("/admin/settings#calendar");
+      expect(screen.queryByText(m.admin_overview_all_good())).toBeNull();
+    }
+  }
 });
 
 test("emails that didn't arrive are the first to-do, each leading to its booking and marked done from there", async () => {
@@ -290,6 +324,7 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
   using _view = await renderWithRouter(
     <OverviewView
       bookings={[BEA_PAID]}
+      calendarFetched
       courseCount={1}
       drafts={[]}
       emailProblems={[

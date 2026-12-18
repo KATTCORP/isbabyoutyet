@@ -56,20 +56,33 @@ test("the calendar file answers at the current slug", async () => {
   expect(await response.text()).toContain("UID:placeholder-mamma-spring-thu@strongbysofie");
 });
 
-test("the calendar file by id or an old slug redirects for good to the current slug, the query kept", async () => {
-  for (const ref of [MAMMA.id, "mammatraning-2027"]) {
-    const response = await fileRoute({
-      read: readByRef(MAMMA),
-      ref,
-      search: "?sessions=thu&lang=en",
-    });
+test("the calendar file by an old slug redirects for good to the current slug, the query kept", async () => {
+  const response = await fileRoute({
+    read: readByRef(MAMMA),
+    ref: "mammatraning-2027",
+    search: "?sessions=thu&lang=en",
+  });
 
-    expect(response.status).toBe(308);
-    expect(response.headers.get("location")).toBe(
-      "/calendar/mammatraning-var-2027.ics?sessions=thu&lang=en",
-    );
-    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
-  }
+  expect(response.status).toBe(308);
+  expect(response.headers.get("location")).toBe(
+    "/calendar/mammatraning-var-2027.ics?sessions=thu&lang=en",
+  );
+  expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+});
+
+test("the calendar file by id is the file itself: a subscription to it isn't redirected on every refresh", async () => {
+  const response = await fileRoute({
+    read: readByRef(MAMMA),
+    ref: MAMMA.id,
+    search: "?sessions=thu&lang=en",
+  });
+
+  expect(response.status).toBe(200);
+  const ics = await response.text();
+  expect(ics).toContain("UID:placeholder-mamma-spring-thu@strongbysofie");
+  // `?sessions=thu` drops Tuesday; `?lang=en` is English.
+  expect(ics).not.toContain("placeholder-mamma-spring-tue@strongbysofie");
+  expect(ics).toContain(String.raw`SUMMARY:Postnatal training\, spring – Strong by Sofie`);
 });
 
 test("a Google Calendar link answers at the current slug, and redirects from the id or an old slug", async () => {

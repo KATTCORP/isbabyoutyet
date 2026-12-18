@@ -21,9 +21,9 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start` and `bookings.byToken` (public), the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`, and the `booking` state machine                                 |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                                                                                                                                                                                                                     | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
 | [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                |
-| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's links as whole URLs (by course id) for its emails |
+| [`src/calendarLinks.ts`](src/calendarLinks.ts)                                                                                                                                                                                                                                                                                                                                                                     | The addresses of the web app's calendar routes (`/calendar/<id or slug>.ics?sessions=`, `/calendar/<id or slug>/google/<sessionId>`, `?lang=`), and a booking's link as a whole URL (by course id) for its emails |
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
-| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | The [admin calendar](#admin-calendar)'s token and the counts it shows                                                                                                                                             |
+| [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
 | [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
@@ -168,8 +168,9 @@ them, much like a baby's public id in
 - **The id is the permanent link.** Anything that leaves the site and
   may be kept links the course by id: the emails' calendar links, the
   `.ics` file's `URL:` and descriptions, the MCP tools' `bookingUrl`.
-  The web app redirects an id to the current slug. Pages on the site link
-  the slug.
+  The web app redirects an id to the current slug, but for the `.ics`
+  file, which a calendar may subscribe to by id: that is served as it is,
+  not redirected on every refresh. Pages on the site link the slug.
 - **Named slugs.** `courses.create` with a string, or an `update` patch
   naming `slug`, uses it as it is: it must be valid and, for a published
   course, free (`SLUG_TAKEN` otherwise). A draft's named slug is as
@@ -1058,10 +1059,11 @@ fared ([Delivery status](#delivery-status)).
   participant, with the same link to the booking's page.
 - **Calendar links**, in the confirmation and the receipt: for exactly the
   days booked, in the participant's language, as outlined buttons under
-  the booking's link (and `Label: URL` lines in the text): the `.ics` file
-  with only those days and one Google Calendar link per day, all on the
-  web app's own routes ([`calendarLinks.ts`](src/calendarLinks.ts)), so
-  they follow the course as it is when opened. A receipt for a course that
+  the booking's link (and `Label: URL` lines in the text): one link, the
+  `.ics` file with every booked day (a Google "add event" link holds only
+  one), on the web app's own route
+  ([`calendarLinks.ts`](src/calendarLinks.ts)), so it follows the course
+  as it is when opened. A receipt for a course that
   is deleted or back to draft (or no longer has the booked days) has none.
 
 **No email carries a personnummer or the participant's address.**
@@ -1626,34 +1628,55 @@ bankgiro, no Swish and 10 days.
 
 ## Admin calendar
 
-Sofie subscribes to a calendar of every class at
+Each admin subscribes to a calendar of every class at their own
 `<site>/calendar/admin/<token>.ics`, which the web app serves
-([web](../web/README.md#sofies-calendar-of-every-class)). A calendar app
+([web](../web/README.md#the-admins-calendar-of-every-class)). A calendar app
 can't sign in, so the token is the key: 32 random bytes as base64url (43
-characters), in the one row of the `calendarFeed` table (`token`,
-`createdAt`), kept as it is because admins are shown the address.
+characters), one per admin in the `calendarFeeds` table (`profileId`,
+`token`, `createdAt`), kept as it is because the admin is shown the
+address. Every admin's feed shows the same courses; the token only says
+whose address it is, so one admin's new link leaves the others' working.
+A token whose profile is an admin's no longer (`userProfiles.isAdmin`
+unset) answers nothing, like an unknown one, and works again if they are
+made an admin again.
 
-- `calendarFeed.getToken({})` → `{ token: string | null } | null`:
-  admins only (`null` for anyone else), `token: null` until one is made.
-- `calendarFeed.rotate({})` → the new token (admins; `Not authenticated` /
-  `Not authorized` otherwise): the first, or one replacing the old, whose
-  address stops working at once.
+- `calendarFeed.getToken({})` → `{ token: string | null, visitedAt: number | null } | null`:
+  admins only (`null` for anyone else), their own token, `token: null`
+  until they make one; `visitedAt` is when a calendar app first fetched
+  that address, `null` until one has. `/admin` lists a to-do for that
+  admin while it is `null`.
+- `calendarFeed.markVisited({ token })` → `null` (no sign-in: the token is
+  the key): the web app calls it each time it serves the feed. Only the
+  first fetch of an admin's current token writes (one `calendarFeedVisits`
+  row: `token`, `visitedAt`), so a calendar polling the feed writes
+  nothing after that; any other token is ignored. A separate table, not a
+  field on `calendarFeeds`, since a row is made before anything has
+  fetched it and fields are never optional.
+- `calendarFeed.rotate({})` → the caller's new token (admins;
+  `Not authenticated` / `Not authorized` otherwise): their first, or one
+  replacing their old one, whose address stops working at once; other
+  admins' are left alone. The old token's visit is deleted, so the new
+  address counts as never fetched.
 - `calendarFeed.courses({ token })` → `Array<{ id, title, status, startDate,
   weeks, venue, spotsPerSession, sessions: Array<{ id, weekday, startTime,
   endTime, note, booked }> }> | null` (no sign-in: the token is the key):
-  every live course that isn't a draft and whose last class is within
+  every live course, drafts included (marked so in the feed; no CDN keeps
+  this feed, so a draft's writes need no purge), whose last class is within
   the feed's six months back (`calendarFeedEarliestDate` in
   [`src/calendarFeed.ts`](src/calendarFeed.ts); older courses' bookings
   aren't read), earliest start first, each session day with how many
   bookings hold a place on it (`reserved` or `paid`,
   [The booking's machines](#the-bookings-machines)), counted as the places
-  left are (`spotHoldingBookings`). **Counts only**: nothing about who. `null` for
-  any other token; one without a token's shape is never looked up.
+  left are (`spotHoldingBookings`). **Counts only**: nothing about who.
+  `null` for any other token, or one whose admin is an admin no longer;
+  one without a token's shape is never looked up.
 
-The demo admin seed (`seed:seedDemoAdmin`) makes a token when there is
-none, so local backends and previews have an address to try; a preview
-reset keeps it (like API keys), so a subscription to a preview survives a
-push.
+The demo admin seed (`seed:seedDemoAdmin`) makes the demo admin a token
+when it has none, so local backends and previews have an address to try;
+a preview reset keeps every admin's (like API keys), so a subscription to
+a preview survives a push. It makes no visit, so a fresh local backend or preview shows the
+"Lägg in kalendern i din telefon 📅" to-do until something fetches the
+feed; the reset keeps `calendarFeedVisits` along with the tokens.
 
 ## Personal data
 
@@ -1729,7 +1752,7 @@ Skatteverket's published test numbers, the emails at example.com.
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                      | It does nothing once any course exists, deleted ones included                                         |
 | `seed:seedDemoBookings`       | Saves the demo seller details (with bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and the [admin calendar](#admin-calendar)'s token when there is none                                                                                                                                                                                                                                    | It keeps an existing account                                                                          |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                        | It keeps an existing account                                                                          |
 
 Seeded bookings send no email, but each has its emails recorded as
 delivered (a paid one's receipt too), except Petra's confirmation, which

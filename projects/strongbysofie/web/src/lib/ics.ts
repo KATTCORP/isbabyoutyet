@@ -81,6 +81,14 @@ const STOCKHOLM_TIMEZONE = [
   "END:VTIMEZONE",
 ] as const;
 
+/**
+ * How often a subscribed course file asks to be fetched again. Apple and
+ * Outlook may honour it; Google ignores it and fetches a subscription when
+ * it likes, about every 12–24 hours, so a change can take a day to show
+ * there.
+ */
+const COURSE_REFRESH = "PT1H";
+
 export type CourseIcsOptions = {
   readonly course: PublicCourse;
   readonly locale: Locale;
@@ -126,7 +134,11 @@ export function courseIcs(opts: CourseIcsOptions) {
   });
   return icsCalendar({
     events,
-    headers: [],
+    headers: [
+      // Someone may subscribe to it (`webcal://`): asked of their calendar app (`COURSE_REFRESH`).
+      `REFRESH-INTERVAL;VALUE=DURATION:${COURSE_REFRESH}`,
+      `X-PUBLISHED-TTL:${COURSE_REFRESH}`,
+    ],
     name: localized(course.title, opts.locale),
   });
 }
@@ -159,24 +171,21 @@ export function icsCalendar(calendar: IcsCalendar) {
   return lines.map((line) => foldLine(line)).join(CRLF) + CRLF;
 }
 
-/** Every session id asked for is a day of the course. */
-function hasEverySession(course: PublicCourse, sessionIds: ReadonlyArray<string> | null) {
-  return (
-    sessionIds === null ||
-    sessionIds.every((id) => course.sessions.some((session) => session.id === id))
-  );
-}
-
 /**
- * The HTTP answer for `/calendar/<slug>.ics` (`calendarFilePath`): the file
- * as a download, or 404 when no public course has that slug or a day asked
- * for (`?sessions=`) isn't one of its days.
+ * The HTTP answer for `/calendar/<slug>.ics` (`calendarFilePath`): the file,
+ * shown inline so a calendar app or browser opens it, or 404 when no public
+ * course has that slug or none of the days asked for (`?sessions=`) is one
+ * of its days. A day Sofie removed is left out, so the subscriptions of the
+ * people who booked it keep working for their other days.
  */
 export function courseIcsResponse(
   course: PublicCourse | null,
   opts: Omit<CourseIcsOptions, "course">,
 ) {
-  if (!course || !hasEverySession(course, opts.sessionIds)) {
+  if (
+    !course ||
+    (opts.sessionIds !== null && bookedSessions(course.sessions, opts.sessionIds).length === 0)
+  ) {
     return new Response("Not found", {
       headers: { "Content-Type": "text/plain; charset=utf-8", ...noIndexHeaders() },
       status: 404,
@@ -185,7 +194,7 @@ export function courseIcsResponse(
   return new Response(courseIcs({ ...opts, course }), {
     headers: {
       // Cached as `cdn-cache.ts` says: per language, until the course changes.
-      "Content-Disposition": `attachment; filename="${course.slug}.ics"`,
+      "Content-Disposition": `inline; filename="${course.slug}.ics"`,
       "Content-Type": "text/calendar; charset=utf-8",
       ...noIndexHeaders(),
     },

@@ -110,7 +110,7 @@ step in [`src/server.ts`](src/server.ts)); static files in
 | `/robots.txt`, `/sitemap.xml`                                                                                      | `public, max-age=0, must-revalidate`                            | `s-maxage=86400, stale-while-revalidate=31536000`           | everyone                                | the next deploy                                                                                                                 |
 | `/assets/*` (hashed by the build)                                                                                  | `public, max-age=31536000, immutable` (Vercel's own)            | the deployment                                              | everyone                                | never: a new build has new names                                                                                                |
 | `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                   | `public, max-age=86400, stale-while-revalidate=604800`          | `max-age=31536000`                                          | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                             |
-| `/calendar/admin/<token>.ics` ([Sofie's calendar](#sofies-calendar-of-every-class))                                | `private, max-age=300` (the route's own)                        | not kept                                                    | nobody                                  | five minutes pass                                                                                                               |
+| `/calendar/admin/<token>.ics` ([The admins' calendar](#the-admins-calendar-of-every-class))                        | `private, max-age=300` (the route's own)                        | not kept                                                    | nobody                                  | five minutes pass                                                                                                               |
 | Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes         | `private, no-store`                                             | not kept                                                    | nobody                                  |                                                                                                                                 |
 
 - **Per locale.** The course pages render in the visitor's language: the
@@ -314,13 +314,13 @@ Seven sections, in the header of every admin page:
 
 | Route                                                                                                         | What                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing), what is open with the places left, the latest bookings                                                                                                                                  |
+| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                        |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                     |
 | `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                          |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                       |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                       |
 | `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)                          | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                           |
-| `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([Sofie's calendar](#sofies-calendar-of-every-class))                                                                                                       |
+| `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class))                                                                                               |
 | `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second |
 
 - **Machine diagrams** ([`machine-diagram.ts`](src/lib/machine-diagram.ts)):
@@ -469,35 +469,53 @@ function Page() {
   ([`src/lib/calendar-routes.ts`](src/lib/calendar-routes.ts), the read
   injected so its tests stub it), so a link in an old email follows an
   edited time or venue (the CDN keeps them until the course changes, see
-  [Caching](#caching)); an id or an old slug answers `308`
-  to the same address with the current slug and the query kept. Both work
-  for open, full and closed courses, answer `404` for a draft, an unknown
-  course or a day the course doesn't have, and say `X-Robots-Tag:
-  noindex`. Each event's `URL:` and description link `/book/<course id>`,
+  [Caching](#caching)); an old slug (and, for the Google link, the id)
+  answers `308` to the same address with the current slug and the query
+  kept. Both work for open, full and closed courses, answer `404` for a
+  draft or an unknown course, and say `X-Robots-Tag: noindex`. Each event's `URL:` and description link `/book/<course id>`,
   and its `UID` is the course id and the day, so the same event survives
   a rename. `?lang=sv|en` sets the
   events' language (the emails pass the participant's); without it, the
   visitor's.
   - `/calendar/<slug>.ics`
     ([`src/routes/calendar/{$slug}[.]ics.ts`](src/routes/calendar/{$slug}[.]ics.ts))
-    answers an RFC 5545 download: one weekly event per session day
+    answers an RFC 5545 file, served `inline` so a calendar app or browser
+    opens it: one weekly event per session day
     (`RRULE:FREQ=WEEKLY;COUNT=<weeks>`) from the first matching weekday on
     or after `startDate`, in `Europe/Stockholm` local time with its own
-    `VTIMEZONE`. `?sessions=tue,thu` keeps only those days, in that order
-    (a booking's). The pure builder, with escaping, 75-octet folding and
-    CRLFs, is [`src/lib/ics.ts`](src/lib/ics.ts).
+    `VTIMEZONE`. By the course's id (the emails' link) it is served as it
+    is, not redirected, so a calendar that subscribes to that address
+    isn't redirected on every refresh. `?sessions=tue,thu` keeps only those
+    days, in that order (a booking's). A day the course no longer has is
+    left out, so an old link keeps working for the booking's other days;
+    only none left is `404`. It asks a calendar that subscribes to it to
+    fetch it hourly (`REFRESH-INTERVAL`, `X-PUBLISHED-TTL`). The pure
+    builder, with escaping, 75-octet folding and CRLFs, is
+    [`src/lib/ics.ts`](src/lib/ics.ts).
   - `/calendar/<slug>/google/<sessionId>`
     ([`src/routes/calendar/$slug.google.$sessionId.ts`](src/routes/calendar/$slug.google.$sessionId.ts),
     `googleCalendarResponse` in [`src/lib/calendar.ts`](src/lib/calendar.ts))
     answers `302` to Google Calendar's "add event" page for that day,
-    repeating weekly for the whole course.
-- [`<AddToCalendar>`](src/components/add-to-calendar.tsx) is "Lägg till i
-  kalendern": a `<button popovertarget>` that opens a native
-  `popover="auto"` with the `.ics` link and one Google link per day (just
-  "Google Kalender" when there is one day). The home page's course cards
-  and `/book/<slug>` offer the whole course; `/booking/<token>` offers
-  exactly the days booked (`booked`, so the `.ics` gets `?sessions=`), and
-  nothing once cancelled. The browser opens and closes it (outside click,
+    repeating weekly for the whole course, or `404` for a day the course
+    doesn't have.
+- [`add-to-calendar.tsx`](src/components/add-to-calendar.tsx) puts
+  classes in a calendar the same way on every device, with no device
+  detection:
+  - `<SessionCalendarButton>`: a calendar icon beside each session day's
+    line ("Tisdagar 18:00") on the home page's course cards and
+    `/book/<slug>`'s brief, named "Lägg till tisdagar i kalendern" (its
+    `aria-label` and `title`; a single class names its date). It is a
+    `<button popovertarget>` that opens a native `popover="auto"` for that
+    day only: "Google Kalender" (`/calendar/<slug>/google/<sessionId>`) and
+    "Apple, Outlook eller annan kalender" (the `.ics` with
+    `?sessions=<that day>`).
+  - `<BookingCalendarLink>`: on `/booking/<token>`, one link, "Lägg in dina
+    pass i kalendern 📅", to the `.ics` with every day booked
+    (`?sessions=`), so two days go in at once (a Google "add event" link
+    holds only one weekly event, and Android's Google Kalender opens the
+    file too); nothing once the booking is cancelled.
+
+  The browser opens and closes a day's popover (outside click,
   Escape, focus moves into it with Tab) with no state of ours, and draws it
   in the top layer, so opening it moves nothing and no `overflow` clips it.
   It is placed with CSS anchor positioning (each button is its own
@@ -508,17 +526,20 @@ function Page() {
   and the pages' tests check the markup and the links through
   [`src/test/calendarPopover.ts`](src/test/calendarPopover.ts).
 
-### Sofie's calendar of every class
+### The admins' calendar of every class
 
 `/calendar/admin/<token>.ics`
 ([`src/routes/calendar/admin/{$token}[.]ics.ts`](src/routes/calendar/admin/{$token}[.]ics.ts),
 [`src/lib/admin-calendar.ts`](src/lib/admin-calendar.ts)) is a calendar
-for Sofie's own calendar app to subscribe to (Google Calendar "From URL",
-iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
+for an admin's own calendar app to subscribe to (Google Calendar "From
+URL", iPhone and Mac "subscribed calendar", Outlook "Subscribe from
+web"). Each admin has their own address; the calendar is the same for
+all of them:
 
 - **What:** one event per class (each session day of each week) of every
-  course that isn't a draft or deleted (open, full and closed), from six
-  months back on, in `Europe/Stockholm` with its `VTIMEZONE` (the same
+  course that isn't deleted (drafts too, titled `📝 Utkast: …`; published,
+  the same events lose the mark, as their UIDs don't depend on the
+  status; and open, full and closed), from six months back on, in `Europe/Stockholm` with its `VTIMEZONE` (the same
   `ics.ts` as the course files). Titled `Mammaträning vår · 4/8 bokade`
   (`· 4 bokade` without a limit); the description has the places booked
   and free, the course's status, the day's note and a link to
@@ -530,9 +551,10 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
 - **No personal data:** it reads `calendarFeed.courses`, which answers
   counts only (no names, emails or personnummer).
 - **The token is the key:** no sign-in (calendar apps can't), but the
-  address has 256 random bits, kept in the backend's `calendarFeed` row
-  ([backend](../backend/README.md#admin-calendar)). A wrong or replaced
-  token answers `404`. It is cut out of what Sentry gets, like a
+  address has 256 random bits, one per admin, kept in the backend's
+  `calendarFeeds` table ([backend](../backend/README.md#admin-calendar)).
+  A wrong or replaced token, or one whose admin is an admin no longer,
+  answers `404`. It is cut out of what Sentry gets, like a
   booking's token, and the answers say `noindex`.
 - **Cache:** `Cache-Control: private, max-age=300` (the calendar app may
   keep it five minutes), never on the CDN (`finishCaching` keeps this
@@ -542,11 +564,25 @@ iPhone and Mac "subscribed calendar", Outlook "Subscribe from web"):
   few times an hour at most; each fetch is one Convex query.
 - **Admin:** the "Kalender" card at `/admin/settings`
   ([`calendar-feed-card.tsx`](src/components/admin/calendar-feed-card.tsx))
-  makes the address on first use ("Skapa kalenderlänk"), then shows it
-  with "Kopiera", a `webcal://` link that opens the device's calendar
-  app, a link to Google Calendar's subscribe page, how to subscribe on
-  iPhone, Google, Mac and Outlook (subscribe, never import: an import is
-  a copy that never updates), and that the app decides when it fetches
-  again (Google every few hours or more, so the exact count is in admin).
-  "Byt länk" (asked first) makes a new address; the old one stops
-  working at once. Previews have one from the seed.
+  makes the signed-in admin's own address on first use ("Skapa
+  kalenderlänk"), then offers it
+  only to subscribe to, the same on every device. "Google Kalender" opens
+  Google's "add by URL" page in a new tab with the feed filled in
+  (`settings/addbyurl?cid=<the webcal:// address, URL-encoded>`), and
+  copies the address too in case the field comes up empty; the line under
+  it says to tap "Lägg till kalender". That is the route that works from
+  Google's Android app too (its subscribe link, `calendar/r?cid=`, adds a
+  calendar that never syncs there). "Apple, Outlook eller annan kalender"
+  is `webcal://`. Then the address with "Kopiera länk", for anywhere else.
+  Nothing to download: a copy never updates. Until a calendar app has
+  fetched the admin's current address (`calendarFeed.getToken`'s `visitedAt`; the
+  route notes the first fetch with `calendarFeed.markVisited`), `/admin`
+  lists that admin the to-do "Lägg in kalendern i din telefon 📅", linking
+  to `/admin/settings#calendar`; it goes by itself once their feed is
+  fetched (another admin's fetch doesn't count).
+  A new link ("Byt länk") starts unfetched again.
+  Any fetch counts, a browser or a chat app's link preview too, and
+  re-adding an address Google already has doesn't fetch it again.
+  "Byt länk" (asked first) makes the admin a new address; their old one
+  stops working at once, and other admins' keep working. Previews have
+  one for the demo admin from the seed.

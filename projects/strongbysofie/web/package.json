@@ -42,6 +42,7 @@
     "@workspace/ui": "workspace:*",
     "better-auth": "catalog:",
     "convex": "catalog:",
+    "lucide-react": "catalog:",
     "pele": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

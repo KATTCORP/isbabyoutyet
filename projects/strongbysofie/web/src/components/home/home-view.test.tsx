@@ -246,17 +246,21 @@ describe("home page with courses", () => {
     expect(bookLink.getAttribute("href")).toBe(`/book/${SPRING.slug}`);
   });
 
-  it("puts each course's days in a calendar from a popover on its card, open or full", async () => {
+  it("puts each day of a course in a calendar from an icon beside it, open or full", async () => {
     using _view = await renderHome([SPRING, AUTUMN_FULL]);
 
     for (const course of [SPRING, AUTUMN_FULL]) {
-      const [calendar, ...others] = calendarPopovers(card(course));
-      expect(others).toEqual([]);
-      expect(calendar?.hrefs).toEqual([
-        `/calendar/${course.slug}.ics`,
-        ...course.sessions.map((session) => `/calendar/${course.slug}/google/${session.id}`),
-      ]);
+      // One per session day, that day only: Google Kalender, then the .ics with just it.
+      expect(calendarPopovers(card(course)).map((calendar) => calendar.hrefs)).toEqual(
+        course.sessions.map((session) => [
+          `/calendar/${course.slug}/google/${session.id}`,
+          `/calendar/${course.slug}.ics?sessions=${session.id}`,
+        ]),
+      );
     }
+    expect(calendarPopovers(card(SPRING))[0]?.button.getAttribute("aria-label")).toBe(
+      m.calendar_add_day({ day: "tisdagar" }),
+    );
     // Nothing links to Google directly: every link follows the course as it is now.
     expect(document.querySelector('a[href^="https://calendar.google.com"]')).toBeNull();
   });

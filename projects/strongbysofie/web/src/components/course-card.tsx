@@ -2,7 +2,7 @@ import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/s
 
 import { cn } from "@workspace/ui/lib/utils";
 
-import { AddToCalendar } from "@/components/add-to-calendar";
+import { SessionCalendarButton } from "@/components/add-to-calendar";
 import { BookLink } from "@/components/book-link";
 import {
   BUTTON,
@@ -196,8 +196,15 @@ export function CourseCard(props: CourseCardProps) {
           <ul>
             {course.sessions.map((session) => (
               <li key={session.id}>
-                <span className="block font-semibold">
+                <span className="flex items-center gap-1 font-semibold">
                   {sessionDayLabel(course, { locale: props.locale, session })}
+                  {props.book === "preview" ? null : (
+                    <SessionCalendarButton
+                      course={course}
+                      locale={props.locale}
+                      session={session}
+                    />
+                  )}
                 </span>
                 <SessionAside
                   course={course}
@@ -249,12 +256,6 @@ export function CourseCard(props: CourseCardProps) {
         )}
         {props.book === "preview" ? null : (
           <div className="flex flex-wrap items-start justify-center gap-x-6 sm:justify-start">
-            <AddToCalendar
-              booked={false}
-              className={undefined}
-              sessions={course.sessions}
-              slug={course.slug}
-            />
             {props.book === "form" ? (
               <a className={QUIET_LINK} href={FAQ_HREF}>
                 {m.course_faq_link()}

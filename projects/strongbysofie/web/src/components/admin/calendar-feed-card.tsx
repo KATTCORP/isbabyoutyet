@@ -19,14 +19,6 @@ import { toast } from "sonner";
 import type { AdminCalendarLinks } from "@/lib/admin-calendar";
 import { m } from "@/paraglide/messages";
 
-/** Each calendar app and how to subscribe in it. */
-const HOW_TO = [
-  { body: m.admin_calendar_howto_iphone, title: m.admin_calendar_howto_iphone_title },
-  { body: m.admin_calendar_howto_google, title: m.admin_calendar_howto_google_title },
-  { body: m.admin_calendar_howto_mac, title: m.admin_calendar_howto_mac_title },
-  { body: m.admin_calendar_howto_outlook, title: m.admin_calendar_howto_outlook_title },
-] as const satisfies ReadonlyArray<{ body: () => string; title: () => string }>;
-
 /** A press that makes a new address, and whether it is on its way. */
 type Rotate = { rotate: () => void; rotating: boolean };
 
@@ -117,11 +109,45 @@ function CreateButton(props: { onRotate: () => Promise<void> }) {
   );
 }
 
-/** The address, ways to open it, and how to subscribe in each calendar app. */
+/**
+ * Two ways to subscribe, the same on every device. "Google Kalender" opens
+ * Google's "add by URL" page in a new tab with the address filled in
+ * (`links.google`), and copies it too in case the field comes up empty:
+ * the route that works from a phone too (Google's subscribe link,
+ * `calendar/r?cid=`, doesn't sync in its Android app). "Apple, Outlook eller annan kalender"
+ * is `webcal://`. Then the address with "Kopiera länk" for anywhere else,
+ * that the link is private, and "Byt länk". Nothing to download: a copy
+ * would never update.
+ */
 function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<void> }) {
   const links = props.links;
   return (
     <>
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          className={buttonVariants({ className: "h-11" })}
+          href={links.google}
+          onClick={() => {
+            // A backup if the field comes up empty; the link itself opens the page, so no popup blocker stops it.
+            void navigator.clipboard.writeText(links.https).then(
+              () => {
+                toast.success(m.admin_calendar_google_copied());
+              },
+              () => {
+                toast.error(m.admin_calendar_copy_failed());
+              },
+            );
+          }}
+          rel="noreferrer"
+          target="_blank"
+        >
+          {m.calendar_google()}
+        </a>
+        <a className={buttonVariants({ className: "h-11" })} href={links.webcal}>
+          {m.calendar_other()}
+        </a>
+      </div>
+      <p className="text-sm text-muted-foreground">{m.admin_calendar_google_hint()}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={m.admin_calendar_link_label()}
@@ -145,59 +171,33 @@ function FeedLinks(props: { links: AdminCalendarLinks; onRotate: () => Promise<v
             );
           }}
           type="button"
+          variant="secondary"
         >
           {m.admin_calendar_copy()}
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <a className={buttonVariants({ variant: "outline" })} href={links.webcal}>
-          {m.admin_calendar_open()}
-        </a>
-        <a
-          className={buttonVariants({ variant: "outline" })}
-          href={links.google}
-          rel="noreferrer"
-          target="_blank"
-        >
-          {m.admin_calendar_open_google()}
-        </a>
-      </div>
       <p className="text-sm text-muted-foreground">{m.admin_calendar_secret()}</p>
-      <div className="space-y-3">
-        <h3 className="font-semibold">{m.admin_calendar_howto_title()}</h3>
-        <p className="text-sm">{m.admin_calendar_subscribe()}</p>
-        <dl className="space-y-3 text-sm">
-          {HOW_TO.map((app) => (
-            <div key={app.title()}>
-              <dt className="font-semibold">{app.title()}</dt>
-              <dd className="text-muted-foreground">{app.body()}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-sm" role="note">
-          {m.admin_calendar_refresh()}
-        </p>
-      </div>
       <RotateButton onRotate={props.onRotate} />
     </>
   );
 }
 
 /**
- * "Kalender" at `/admin/settings`: the address of Sofie's calendar of every
- * class (`/calendar/admin/<token>.ics`), or a button to make it.
+ * "Kalender" at `/admin/settings`: the signed-in admin's own address of
+ * the calendar of every class (`/calendar/admin/<token>.ics`), or a button
+ * to make it.
  */
 export function CalendarFeedCard(props: {
-  /** `null` until an admin has made the address. */
+  /** `null` until this admin has made their address. */
   links: AdminCalendarLinks | null;
-  /** Makes a new address, replacing the old one. */
+  /** Makes this admin a new address, replacing their old one. */
   onRotate: () => Promise<void>;
 }) {
   return (
     <section
       className="max-w-2xl space-y-4 rounded-lg border border-border p-4 sm:p-6"
       data-calendar-feed=""
-      id="kalender"
+      id="calendar"
     >
       <h2 className="font-display text-2xl uppercase">{m.admin_calendar_title()}</h2>
       <p className="text-muted-foreground">{m.admin_calendar_intro()}</p>

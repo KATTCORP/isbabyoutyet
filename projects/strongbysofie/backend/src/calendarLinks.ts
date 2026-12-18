@@ -15,7 +15,6 @@
  * participant's language. The web app answers them (`web/src/routes/calendar/`).
  */
 import type { CourseSession } from "./courses";
-import { weekdayPlural } from "./courses";
 import { SUPPORTED_LOCALES } from "./i18n";
 import type { SupportedLocale } from "./i18n";
 
@@ -86,17 +85,9 @@ export function bookedSessions<Session extends Pick<CourseSession, "id">>(
   return sessionIds.flatMap((id) => sessions.find((session) => session.id === id) ?? []);
 }
 
-/** One link in an email: what it says and where it leads. */
-export type CalendarEmailLink = {
-  /** The day it adds (`Tisdagar`), or `null` when it is the only day. */
-  readonly day: string | null;
-  readonly url: string;
-};
-
-/** A booking's calendar links, as whole URLs for its emails. */
+/** A booking's calendar link, as a whole URL for its emails. */
 export type BookingCalendarLinks = {
-  readonly google: ReadonlyArray<CalendarEmailLink>;
-  /** The `.ics` file with only the booked days. */
+  /** The `.ics` file with only the booked days: every day in one go. */
   readonly ics: string;
 };
 
@@ -108,20 +99,16 @@ export type BookedCalendar = {
 };
 
 /**
- * The links an email gives for exactly the days booked, in the
- * participant's language: one `.ics` file and one Google link per day.
+ * The link an email gives for exactly the days booked, in the
+ * participant's language: one `.ics` file with all of them, which every
+ * calendar app opens (a Google "add event" link holds only one day).
  */
 export function bookingCalendarLinks(
   booked: BookedCalendar,
   opts: { readonly locale: SupportedLocale; readonly siteUrl: string },
 ): BookingCalendarLinks {
   const site = opts.siteUrl.replace(/\/$/, "");
-  const single = booked.sessions.length === 1;
   return {
-    google: booked.sessions.map((session) => ({
-      day: single ? null : weekdayPlural(opts.locale, session.weekday),
-      url: `${site}${googleCalendarPath({ courseRef: booked.courseRef, locale: opts.locale, sessionId: session.id })}`,
-    })),
     ics: `${site}${calendarFilePath({
       courseRef: booked.courseRef,
       locale: opts.locale,

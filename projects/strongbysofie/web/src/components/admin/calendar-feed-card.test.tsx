@@ -28,7 +28,7 @@ test("without an address, the card offers to make one", async () => {
   expect(onRotate).toHaveBeenCalledOnce();
 });
 
-test("with an address: copy it, open it as webcal:// or in Google, and how to subscribe in each app", async () => {
+test("with an address: Google Kalender opens Google's add-by-URL page filled in and copies it, or webcal://, or copy it", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   using _restore = {
@@ -44,28 +44,36 @@ test("with an address: copy it, open it as webcal:// or in Google, and how to su
   expect(screen.getByLabelText<HTMLInputElement>(m.admin_calendar_link_label()).value).toBe(
     LINKS.https,
   );
-  expect(screen.getByRole("link", { name: m.admin_calendar_open() }).getAttribute("href")).toBe(
+  // Google: its add-by-URL page in a new tab, the webcal:// address filled in (and copied too).
+  const google = screen.getByRole("link", { name: m.calendar_google() });
+  expect(google.getAttribute("href")).toBe(
+    "https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=webcal%3A%2F%2Fstrongbysofie.se%2Fcalendar%2Fadmin%2Fq7Jc0mVb3xZk_9-PfL2aWnE5sYtRu8Hd1GiOoKjMlNv.ics",
+  );
+  expect(google.getAttribute("target")).toBe("_blank");
+  expect(screen.getByText(m.admin_calendar_google_hint())).toBeTruthy();
+  expect(screen.getByRole("link", { name: m.calendar_other() }).getAttribute("href")).toBe(
     LINKS.webcal,
   );
+  // Only subscriptions: nothing to download, no calendar/r?cid= link, no one-off Google event.
   expect(
-    screen.getByRole("link", { name: m.admin_calendar_open_google() }).getAttribute("href"),
-  ).toBe(LINKS.google);
-  for (const text of [
-    m.admin_calendar_subscribe(),
-    m.admin_calendar_howto_iphone(),
-    m.admin_calendar_howto_google(),
-    m.admin_calendar_howto_mac(),
-    m.admin_calendar_howto_outlook(),
-    m.admin_calendar_refresh(),
-  ]) {
-    expect(screen.getByText(text)).toBeTruthy();
-  }
+    Array.from(document.querySelectorAll("a"), (link) => link.getAttribute("href") ?? ""),
+  ).toEqual([LINKS.google, LINKS.webcal]);
+
+  // jsdom doesn't open the tab: the click only runs our copy.
+  google.addEventListener("click", (event) => {
+    event.preventDefault();
+  });
+  fireEvent.click(google);
+  await vi.waitFor(() => {
+    expect(copied).toHaveBeenCalledWith(m.admin_calendar_google_copied());
+  });
+  expect(writeText).toHaveBeenCalledWith(LINKS.https);
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_calendar_copy() }));
   await vi.waitFor(() => {
     expect(copied).toHaveBeenCalledWith(m.admin_calendar_copied());
   });
-  expect(writeText).toHaveBeenCalledWith(LINKS.https);
+  expect(writeText).toHaveBeenCalledTimes(2);
 });
 
 test("changing the address asks first, and says so when it fails", async () => {

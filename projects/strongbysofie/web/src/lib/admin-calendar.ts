@@ -4,7 +4,9 @@ import { parseCalendarLocale } from "@strongbysofie/backend/src/calendarLinks";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import type { FunctionReturnType } from "convex/server";
 
-import { COURSE_TIME_ZONE, firstSessionDate, localDateTime } from "@/lib/calendar";
+import { classDates } from "@strongbysofie/backend/src/courses";
+
+import { COURSE_TIME_ZONE, localDateTime } from "@/lib/calendar";
 import { localized } from "@/lib/course-format";
 import { escapeText, icsCalendar, utcDateTime } from "@/lib/ics";
 import { venueLine } from "@/lib/maps";
@@ -13,10 +15,11 @@ import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
 /**
- * Sofie's calendar of every class, at `/calendar/admin/<token>.ics`
- * (`calendarFeed.ts` in the backend keeps the token): one event per class
- * of every course that isn't a draft, titled with how many are booked, for
- * her calendar app to subscribe to. Counts only, never who.
+ * The admins' calendar of every class, at `/calendar/admin/<token>.ics`
+ * (`calendarFeed.ts` in the backend keeps one token per admin): one event
+ * per class of every course that isn't deleted, drafts too (titled
+ * "📝 Utkast"), titled with how many are booked, for an admin's calendar
+ * app to subscribe to. The same for every admin. Counts only, never who.
  */
 
 /**
@@ -36,9 +39,13 @@ function adminCalendarPath(token: string) {
 
 /** The addresses the admin's calendar card offers. */
 export type AdminCalendarLinks = {
-  /** Google Calendar's "add this calendar" page for the feed. */
+  /**
+   * Google Calendar's "add by URL" page with the feed filled in
+   * (`?cid=`, the `webcal://` address): the route that works from its
+   * Android app too.
+   */
   readonly google: string;
-  /** The feed itself, to paste into a calendar app. */
+  /** The feed itself, to paste into a calendar app (or Google's "add by URL" page). */
   readonly https: string;
   /** The same as `webcal://`, which opens the device's calendar app to subscribe. */
   readonly webcal: string;
@@ -48,21 +55,15 @@ export function adminCalendarLinks(opts: { siteUrl: string; token: string }): Ad
   const https = `${opts.siteUrl.replace(/\/$/, "")}${adminCalendarPath(opts.token)}`;
   const webcal = https.replace(/^https?:/, "webcal:");
   return {
-    google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`,
+    google: `https://calendar.google.com/calendar/u/0/r/settings/addbyurl?cid=${encodeURIComponent(webcal)}`,
     https,
     webcal,
   };
 }
 
-/** `YYYY-MM-DD` plus `days`, by the calendar only. */
-function addDays(date: string, days: number) {
-  const next = new Date(`${date}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next.toISOString().slice(0, 10);
-}
-
 const STATUS_LINES = {
   closed: (options) => m.admin_calendar_event_closed({}, options),
+  draft: (options) => m.admin_calendar_event_draft({}, options),
   full: (options) => m.admin_calendar_event_full({}, options),
   open: (options) => m.admin_calendar_event_open({}, options),
 } as const satisfies Record<FeedCourse["status"], (options: { locale: Locale }) => string>;
@@ -84,10 +85,15 @@ function courseEvents(course: FeedCourse, opts: AdminCalendarOptions & { earlies
   const spots = course.spotsPerSession;
   return course.sessions.flatMap((session) => {
     const booked = String(session.booked);
-    const summary =
+    const counted =
       spots === null
         ? m.admin_calendar_event_summary_unlimited({ booked, course: title }, options)
         : m.admin_calendar_event_summary({ booked, course: title, spots: String(spots) }, options);
+    // A draft says so; published, the same events (same UIDs) lose the prefix.
+    const summary =
+      course.status === "draft"
+        ? m.admin_calendar_event_draft_summary({ summary: counted }, options)
+        : counted;
     const places =
       spots === null
         ? m.admin_calendar_event_places_unlimited({ booked }, options)
@@ -104,8 +110,12 @@ function courseEvents(course: FeedCourse, opts: AdminCalendarOptions & { earlies
     ]
       .filter((part) => part !== null)
       .join("\n\n");
-    const first = firstSessionDate(course.startDate, session.weekday);
-    return Array.from({ length: course.weeks }, (_, week) => addDays(first, week * 7))
+    const dates = classDates({
+      startDate: course.startDate,
+      weekday: session.weekday,
+      weeks: course.weeks,
+    });
+    return dates
       .filter((date) => date >= opts.earliest)
       .flatMap((date) => [
         "BEGIN:VEVENT",
@@ -148,11 +158,31 @@ export function adminCalendarIcs(opts: AdminCalendarOptions) {
  */
 const FEED_CACHE = "private, max-age=300";
 
-/** Runs `calendarFeed.courses`: `client.query.bind(client)` of a `ConvexHttpClient`. */
+/**
+ * Runs `calendarFeed.courses`: `client.query.bind(client)` of a `ConvexHttpClient`.
+ *
+ * @internal Exported for tests.
+ */
 export type ReadFeedCourses = (
   query: typeof api.calendarFeed.courses,
   args: { token: string },
 ) => Promise<ReadonlyArray<FeedCourse> | null>;
+
+/**
+ * Runs `calendarFeed.markVisited`: `client.mutation.bind(client)` of a `ConvexHttpClient`.
+ *
+ * @internal Exported for tests.
+ */
+export type MarkFeedVisited = (
+  mutation: typeof api.calendarFeed.markVisited,
+  args: { token: string },
+) => Promise<null>;
+
+/** The backend calls `/calendar/admin/<token>.ics` makes. */
+export type AdminFeedBackend = {
+  readonly markVisited: MarkFeedVisited;
+  readonly read: ReadFeedCourses;
+};
 
 /** What `/calendar/admin/<token>.ics` is asked. */
 export type AdminCalendarRequest = {
@@ -164,10 +194,15 @@ export type AdminCalendarRequest = {
 
 /**
  * `/calendar/admin/<token>.ics`: the feed in Swedish (or `?lang=en`), or
- * `404` for a token that isn't the current one.
+ * `404` for a token that isn't an admin's current one (or whose admin is
+ * an admin no longer). Serving it notes the address's first fetch
+ * (`calendarFeed.markVisited`, which writes only once), so `/admin` stops
+ * asking that admin to add it to their calendar. The CDN
+ * never keeps this route (`cdn-cache.ts`), so a calendar's first fetch
+ * always reaches here.
  */
-export async function adminCalendarRoute(read: ReadFeedCourses, route: AdminCalendarRequest) {
-  const courses = await read(api.calendarFeed.courses, { token: route.token });
+export async function adminCalendarRoute(feed: AdminFeedBackend, route: AdminCalendarRequest) {
+  const courses = await feed.read(api.calendarFeed.courses, { token: route.token });
   if (courses === null) {
     return new Response("Not found", {
       headers: {
@@ -178,6 +213,8 @@ export async function adminCalendarRoute(read: ReadFeedCourses, route: AdminCale
       status: 404,
     });
   }
+  // A failed note mustn't cost the admin their calendar: the next fetch tries again.
+  await feed.markVisited(api.calendarFeed.markVisited, { token: route.token }).catch(() => null);
   const lang = new URL(route.request.url).searchParams.get("lang");
   const ics = adminCalendarIcs({
     courses,

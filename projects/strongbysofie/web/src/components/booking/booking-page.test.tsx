@@ -866,7 +866,7 @@ describe("a course that can't be booked", () => {
 
 describe("the calendar", () => {
   test.each([MAMMA, FULL, { ...FULL, status: "closed" } satisfies PublicCourse])(
-    "every day of $slug ($status) can go into a calendar from a popover",
+    "every day of $slug ($status) can go into a calendar from its own popover",
     async (course) => {
       using view = await renderWithRouter(
         <BookingPageView
@@ -876,12 +876,12 @@ describe("the calendar", () => {
           testData={false}
         />,
       );
-      const [calendar, ...others] = calendarPopovers(view.container);
-      expect(others).toEqual([]);
-      expect(calendar?.hrefs).toEqual([
-        `/calendar/${course.slug}.ics`,
-        ...course.sessions.map((session) => `/calendar/${course.slug}/google/${session.id}`),
-      ]);
+      expect(calendarPopovers(view.container).map((calendar) => calendar.hrefs)).toEqual(
+        course.sessions.map((session) => [
+          `/calendar/${course.slug}/google/${session.id}`,
+          `/calendar/${course.slug}.ics?sessions=${session.id}`,
+        ]),
+      );
     },
   );
 });

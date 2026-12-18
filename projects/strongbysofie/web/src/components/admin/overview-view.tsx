@@ -181,15 +181,18 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
 
 /**
  * What needs Sofie: emails that didn't arrive, drafts to publish, seller
- * details to fill in, and bookings waiting to be marked paid.
+ * details to fill in, bookings waiting to be marked paid, and her calendar
+ * address while no calendar app has fetched it.
  */
 function NeedsAttention(props: {
+  calendarFetched: boolean;
   drafts: DraftsTodo;
   emails: EmailProblemsTodo;
   hasSeller: boolean;
   unpaid: number;
 }) {
   if (
+    props.calendarFetched &&
     props.hasSeller &&
     props.unpaid === 0 &&
     props.drafts.drafts.length === 0 &&
@@ -212,6 +215,19 @@ function NeedsAttention(props: {
             to="/admin/settings"
           >
             {m.admin_overview_seller_link()}
+          </Link>
+        </li>
+      )}
+      {props.calendarFetched ? null : (
+        <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="calendar">
+          <p className="font-semibold">{m.admin_overview_calendar()}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_calendar_body()}</p>
+          <Link
+            className={`${TEXT_LINK} mt-2 inline-flex min-h-11 items-center`}
+            hash="calendar"
+            to="/admin/settings"
+          >
+            {m.admin_overview_calendar_link()}
           </Link>
         </li>
       )}
@@ -282,6 +298,12 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
 export function OverviewView(props: {
   /** Every booking, newest first. */
   bookings: ReadonlyArray<BookingSummary>;
+  /**
+   * Whether a calendar app has fetched the signed-in admin's own current
+   * calendar address (`calendarFeed.getToken`'s `visitedAt`); `false`
+   * while they have none.
+   */
+  calendarFetched: boolean;
   /** How many courses there are in all, drafts included. */
   courseCount: number;
   /** The drafts, in the admin's order (soonest first). */
@@ -311,6 +333,7 @@ export function OverviewView(props: {
       <div className="space-y-4">
         <h2 className="font-display text-2xl uppercase">{m.admin_overview_attention()}</h2>
         <NeedsAttention
+          calendarFetched={props.calendarFetched}
           drafts={{ drafts: props.drafts, locale: props.locale, onPublish: props.onPublish }}
           emails={{
             locale: props.locale,
