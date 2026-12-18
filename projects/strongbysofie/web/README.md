@@ -581,6 +581,8 @@ all of them:
   to `/admin/settings#calendar`; it goes by itself once their feed is
   fetched (another admin's fetch doesn't count).
   A new link ("Byt länk") starts unfetched again.
+  Any fetch counts, a browser or a chat app's link preview too, and
+  re-adding an address Google already has doesn't fetch it again.
   "Byt länk" (asked first) makes the admin a new address; their old one
   stops working at once, and other admins' keep working. Previews have
   one for the demo admin from the seed.
