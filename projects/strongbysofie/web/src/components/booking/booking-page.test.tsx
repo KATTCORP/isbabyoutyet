@@ -687,6 +687,7 @@ describe("what bookings.start says no to", () => {
     ["TOO_MANY_ATTEMPTS", m.book_problem_too_many_attempts],
     ["BUSY", m.book_problem_busy],
     ["COURSE_NOT_OPEN", m.book_problem_course_not_open],
+    ["COURSE_ENDED", m.book_problem_course_ended],
     ["COURSE_NOT_FOUND", m.book_problem_course_not_open],
   ];
 

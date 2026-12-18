@@ -13,7 +13,7 @@ import {
 import { subscribingReader } from "@workspace/convex-query";
 import { makeTestConvexClient } from "@workspace/convex-query/testing";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { publicCourseQuery } from "@/lib/bookings";
 import { publicCoursesQuery } from "@/lib/public-courses";
@@ -60,15 +60,22 @@ async function cachedRender(course: PublicCourse) {
   return dehydrate(queryClient);
 }
 
+/** A week before `MAMMA` starts. */
+const BEFORE_THE_START = "2027-01-12T09:30:00.000Z";
+
 /**
- * The browser: hydrates `cached`, then renders `path` with the real route
- * while Convex answers `live`.
+ * The browser at `now` (ISO):
+ * hydrates `cached`, then renders `path` with the real route while Convex
+ * answers `live`.
  */
 async function hydratedPage(opts: {
   cached: Awaited<ReturnType<typeof cachedRender>>;
   live: PublicCourse;
+  now: string;
   path: string;
 }) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(opts.now));
   const window = stubJsdomWindow();
   // Convex answers once the test lets it, so the first frame can be seen.
   const connected = Promise.withResolvers<void>();
@@ -113,13 +120,19 @@ async function hydratedPage(opts: {
     [Symbol.dispose]() {
       cleanup();
       window[Symbol.dispose]();
+      vi.useRealTimers();
     },
   };
   return page;
 }
 
 test("the home page shows the cached places left, then the live ones", async () => {
-  using page = await hydratedPage({ cached: await cachedRender(STALE), live: LIVE, path: "/" });
+  using page = await hydratedPage({
+    cached: await cachedRender(STALE),
+    live: LIVE,
+    now: BEFORE_THE_START,
+    path: "/",
+  });
   const courses = () => within(document.querySelector<HTMLElement>("#courses") ?? document.body);
 
   expect(await courses().findByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
@@ -136,6 +149,7 @@ test("the booking page turns full as soon as the live course says so", async () 
   using page = await hydratedPage({
     cached: await cachedRender(STALE),
     live: { ...LIVE, status: "full" },
+    now: BEFORE_THE_START,
     path: `/book/${STALE.slug}`,
   });
 
@@ -146,4 +160,32 @@ test("the booking page turns full as soon as the live course says so", async () 
 
   expect(await screen.findByText(m.book_full_title())).toBeTruthy();
   expect(screen.queryByRole("checkbox", { name: /tisdag/i })).toBeNull();
+});
+
+/** The day after `MAMMA`'s last class (Thursday 25 February 2027), in Stockholm. */
+const AFTER_THE_LAST_CLASS = "2027-02-25T23:30:00.000Z";
+
+test("a round whose last class has passed is over, though Sofie never closed it", async () => {
+  using _page = await hydratedPage({
+    cached: await cachedRender(STALE),
+    live: STALE,
+    now: AFTER_THE_LAST_CLASS,
+    path: `/book/${STALE.slug}`,
+  });
+
+  expect(await screen.findByText(m.book_closed_title())).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: /tisdag/i })).toBeNull();
+});
+
+test("the home page no longer lists a round whose last class has passed", async () => {
+  using _page = await hydratedPage({
+    cached: await cachedRender(STALE),
+    live: STALE,
+    now: AFTER_THE_LAST_CLASS,
+    path: "/",
+  });
+
+  // The page without courses: booking is an email to Sofie.
+  expect(await screen.findByText(m.home_hero_book())).toBeTruthy();
+  expect(screen.queryByText(m.course_spots_left({ left: 5, total: 8 }))).toBeNull();
 });

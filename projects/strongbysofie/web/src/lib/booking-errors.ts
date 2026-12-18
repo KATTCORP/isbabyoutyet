@@ -62,6 +62,7 @@ const problemErrors = {
     message: m.book_validation_too_long({ max: BABY_AGE_MAX_LENGTH }),
   }),
   BUSY: () => ({ field: "root", message: m.book_problem_busy() }),
+  COURSE_ENDED: () => ({ field: "root", message: m.book_problem_course_ended() }),
   COURSE_NOT_FOUND: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   COURSE_NOT_OPEN: () => ({ field: "root", message: m.book_problem_course_not_open() }),
   EMAIL_INVALID: () => ({ field: "email", message: m.book_validation_email() }),

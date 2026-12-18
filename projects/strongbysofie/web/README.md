@@ -143,6 +143,14 @@ step in [`src/server.ts`](src/server.ts)); static files in
   and whether a course is full, is Convex's right after the page loads
   (`src/routes/live-spots.test.tsx`). A booking is always checked against
   the live count in its own transaction.
+- **A round ends at midnight**, which purges nothing either. The pages
+  read the day in the loader and pass it down, so hydration matches the
+  cached HTML, then `useStockholmToday` swaps in the browser's day: a
+  cached copy that still offers a round that has just ended shows it over
+  right after it loads, like the places left. Until then, and without
+  JavaScript, the HTML may offer it for up to five minutes (or, the first
+  visitor after a quiet day, a day) past midnight; `bookings.start`
+  refuses it (`COURSE_ENDED`) whatever the page shows.
 - **A photo replaced in place** (same name) reaches the CDN with the next
   deploy and a returning browser within a day (a week at most, in the
   background). Give it a new name for an immediate change.
@@ -201,7 +209,8 @@ kept by the CDN until the course changes but never by a browser, so a slug
 renamed back can't loop) to `/book/<current slug>` with the query kept, so the address bar
 always shows the readable slug. A draft, deleted or unknown course is not
 found by any of them; a course that is full (or whose every day is) or
-over says so, with how to reach Sofie, instead of the form. The page is
+over (closed, or its last class before today in Stockholm, whatever its
+status says) says so, with how to reach Sofie, instead of the form. The page is
 `noindex`.
 
 - **Sofie's questions, days first.** The form asks exactly what her own

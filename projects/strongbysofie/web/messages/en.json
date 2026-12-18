@@ -371,6 +371,7 @@
   "book_validation_too_long": "{max} characters at most.",
   "book_validation_terms": "You need to accept the terms to book.",
   "book_validation_ready": "Tick the box to book.",
+  "book_problem_course_ended": "This round has already finished, so it can't be booked any more. Get in touch and I'll help you find the next one!",
   "book_problem_course_not_open": "This course isn't taking bookings right now. Get in touch and I'll help you!",
   "book_problem_sessions": "One of the days can't be booked any more. Reload the page and pick again.",
   "book_problem_session_full": "Oh no, the last spot on {days} was just taken! Pick another day, or get in touch and we'll see what we can do. 💛",

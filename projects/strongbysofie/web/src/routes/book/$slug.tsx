@@ -1,5 +1,6 @@
 import { load, swr } from "@raf-query/react";
 import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
+import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { useConvex } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
@@ -28,7 +29,8 @@ export const Route = createFileRoute("/book/$slug")({
         statusCode: 308,
       });
     }
-    return handles;
+    // A course whose last class has passed says the round is over: today, in Stockholm.
+    return { ...handles, today: stockholmDate(Date.now()) };
   },
   head: () => ({
     meta: [{ title: `${m.book_meta_title()} · ${m.app_name()}` }, ...noIndexMeta()],
@@ -40,7 +42,8 @@ function BookingPage() {
   const locale = useLocale();
   const router = useRouter();
   // Live in the browser: the places left count down while the form is open.
-  const course = usePublicCourse(Route.useLoaderData().course);
+  const loaded = Route.useLoaderData();
+  const course = usePublicCourse(loaded.course, loaded.today);
   const convex = useConvex();
 
   // Gone since the page loaded (an admin deleted or unpublished it).
