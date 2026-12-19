@@ -86,12 +86,15 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   `bg-blush` and `bg-field` follow without classes of their own. An icon
   button in the header, beside the language one, cycles auto → light →
   dark (a half circle, a sun, a moon;
-  [`theme-switcher.tsx`](src/components/theme-switcher.tsx),
-  [`src/lib/use-theme.ts`](src/lib/use-theme.ts)). Auto is no cookie: CSS follows
-  `prefers-color-scheme`. A pick is kept in the `theme` cookie, which a
-  small script in `<head>` copies onto `<html data-theme>` before the
-  first paint, so nothing flashes, and writes again so Safari's 7-day cap
-  on script cookies counts from the last visit. The server never reads it, so the CDN
+  [`theme-switcher.tsx`](src/components/theme-switcher.tsx)). It is
+  `next-themes`, as in the other apps: the pick is kept in `localStorage`,
+  and its script in `<head>` puts it, or on auto the device's setting, on
+  `<html data-theme>` before the first paint, so nothing flashes, and auto
+  follows the device live. It leaves `color-scheme` alone
+  (`enableColorScheme={false}`): each surface sets its own. Without
+  JavaScript the page is light. Safari drops storage written by script
+  after 7 days without a visit, so a pick there lasts a week from the
+  last visit. The server never reads the pick, so the CDN
   still shares one copy per locale. The admin and sign-in are dark in both
   and have no theme button; only the admin's course preview changes.
 - Copy is in

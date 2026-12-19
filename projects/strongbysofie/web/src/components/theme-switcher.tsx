@@ -1,9 +1,12 @@
+import { useHydrated } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
 import { ContrastIcon, MoonIcon, SunIcon } from "lucide-react";
+import { useTheme } from "next-themes";
 
-import { setThemeChoice, useThemeChoice } from "@/lib/use-theme";
-import type { ThemeChoice } from "@/lib/use-theme";
 import { m } from "@/paraglide/messages";
+
+/** Light, dark, or the device's: what `next-themes` keeps in `localStorage`. */
+type ThemeChoice = "light" | "dark" | "system";
 
 /** Each press moves one on: auto, light, dark, and back to auto. */
 const nextChoice = {
@@ -27,11 +30,15 @@ const choiceIcons = {
 /**
  * Light, dark or auto (the device's), as one icon button beside the
  * language one in the header: the sun, the moon, or a half-filled circle
- * for auto. The server renders auto; the visitor's pick shows right after
- * hydration. See `lib/use-theme.ts` for where the pick is kept.
+ * for auto. `next-themes` keeps the pick and puts it on `<html>` (the
+ * `ThemeProvider` in `routes/__root.tsx`). The server can't know it, so the
+ * button shows auto until hydrated, then the visitor's pick.
  */
 export function ThemeSwitcher() {
-  const current = useThemeChoice();
+  const { setTheme, theme } = useTheme();
+  const hydrated = useHydrated();
+  const current: ThemeChoice =
+    hydrated && (theme === "light" || theme === "dark") ? theme : "system";
   const next = nextChoice[current];
   const Icon = choiceIcons[current];
   const label = m.theme_switch_label({
@@ -45,7 +52,7 @@ export function ThemeSwitcher() {
       className="size-10 touch-manipulation sm:size-9"
       data-theme-choice={current}
       onClick={() => {
-        setThemeChoice(next);
+        setTheme(next);
       }}
       size="icon-sm"
       title={label}

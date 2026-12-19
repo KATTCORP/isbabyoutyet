@@ -21,7 +21,7 @@
   and `bg-primary` read right on both.
 
   In the dark theme (the visitor's pick, or the device's when they left it
-  on "system": `lib/use-theme.ts`) the light pages go dark too, each in a warm
+  on auto: `components/theme-switcher.tsx`) the light pages go dark too, each in a warm
   dark of its own so the rhythm of the sections stays: see the surfaces.
 */
 @theme {
@@ -44,20 +44,13 @@
 }
 
 /*
-  The dark theme: picked (`<html data-theme="dark">`), or the device's when
-  nothing was picked (`lib/use-theme.ts`). Not shadcn's `dark:` (`.dark *`),
-  which the admin's components already read as they are.
+  The dark theme: `<html data-theme="dark">`, which `next-themes` sets before
+  the first paint, to the visitor's pick or, on auto, the device's setting
+  (and follows it live). Without JavaScript there is no attribute, so the
+  page is light. Not shadcn's `dark:` (`.dark *`), which the admin's
+  components already read as they are.
 */
-@custom-variant theme-dark {
-  :root[data-theme="dark"] & {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) & {
-      @slot;
-    }
-  }
-}
+@custom-variant theme-dark (:root[data-theme="dark"] &);
 
 /* Tokens shadcn has no slot for, read from the surface like the rest. */
 @theme inline {

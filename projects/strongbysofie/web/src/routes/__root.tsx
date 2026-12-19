@@ -3,9 +3,9 @@ import { Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-rou
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
+import { ThemeProvider } from "next-themes";
 
 import type { AppQueryClient } from "@/lib/query-client";
-import { THEME_SCRIPT } from "@/lib/use-theme";
 import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
@@ -58,8 +58,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         { content: ogLocale(locale), property: "og:locale" },
         { content: "#0d0b0a", name: "theme-color" },
       ],
-      // Light or dark as picked, on `<html>` before the first paint (`lib/use-theme.ts`).
-      scripts: [{ children: THEME_SCRIPT }, ...legacyPolyfillsHeadScripts()],
+      scripts: legacyPolyfillsHeadScripts(),
     };
   },
   notFoundComponent: NotFoundComponent,
@@ -70,15 +69,34 @@ function RootComponent() {
   useSmoothScrollAfterMount();
 
   return (
-    // `THEME_SCRIPT` may set `data-theme` before hydration.
+    // next-themes sets `data-theme` before React loads, so it differs from the server's.
     <html lang={locale} suppressHydrationWarning>
       <head>
         <PreviewHeadContent deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
       </head>
       <body className="min-h-dvh antialiased">
-        <Outlet />
-        <Toaster theme="dark" />
-        <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
+        {/*
+          Light, dark or auto: `<html data-theme>`, which `styles/app.css`
+          reads (`theme-dark:`). Inside `<body>`, not around `<html>` as in
+          the other apps, so its script is the body's first child: it sets
+          the pick (or the device's) before anything paints, and React
+          doesn't log that it can't order a script outside the document.
+          No `color-scheme` on `<html>`: the page is dark at its root and
+          each surface sets its own, so the black pages' fields stay dark
+          in light. No transitions while it switches, so every colour
+          changes at once.
+        */}
+        <ThemeProvider
+          attribute="data-theme"
+          defaultTheme="system"
+          disableTransitionOnChange
+          enableColorScheme={false}
+          enableSystem
+        >
+          <Outlet />
+          <Toaster theme="dark" />
+          <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
+        </ThemeProvider>
         <Scripts />
       </body>
     </html>
