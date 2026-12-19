@@ -1808,6 +1808,9 @@ importers:
       '@raf-query/react':
         specifier: 'catalog:'
         version: 0.16.0(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@resvg/resvg-js':
+        specifier: 'catalog:'
+        version: 2.6.2
       '@strongbysofie/backend':
         specifier: workspace:*
         version: link:../backend
@@ -1859,6 +1862,9 @@ importers:
       react-hook-form:
         specifier: 'catalog:'
         version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
+      satori:
+        specifier: 'catalog:'
+        version: 0.66.0
       sonner:
         specifier: 'catalog:'
         version: 2.0.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

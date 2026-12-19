@@ -86,6 +86,47 @@ function patchLeakedReactRequire(): Plugin {
 }
 
 /**
+ * `@resvg/resvg-js` (the share images, `src/lib/og/og-image.tsx`) loads a
+ * NAPI `.node` binary. Rolldown tries to parse that file as UTF-8 and
+ * crashes, so it stays a plain `require` (as in Is Baby Out Yet?).
+ */
+function skipNativeNodeAddons(): Plugin {
+  return {
+    enforce: "pre",
+    name: "skip-native-node-addons",
+    resolveId(source) {
+      if (!source.endsWith(".node")) {
+        return null;
+      }
+      return { external: true, id: source };
+    },
+  };
+}
+
+/**
+ * Nitro's Vite dev middleware treats every `Sec-Fetch-Dest: image` request
+ * as a static file before TanStack Start sees it, so under `vite dev` an
+ * `<img src="/og/...">` would never reach the share image routes.
+ */
+function routeShareImagesThroughSsr(): Plugin {
+  return {
+    configureServer(server) {
+      server.middlewares.use((...args) => {
+        const request = args[0];
+        const next = args[2];
+        const pathname = request.url?.split(/[?#]/, 1)[0];
+        if (request.headers["sec-fetch-dest"] === "image" && pathname?.startsWith("/og/")) {
+          delete request.headers["sec-fetch-dest"];
+        }
+        next();
+      });
+    },
+    enforce: "pre",
+    name: "route-share-images-through-ssr",
+  };
+}
+
+/**
  * Fails a real build (not tools like knip that only load this config) before
  * anything is bundled when a variable the deployed site needs is missing.
  */
@@ -114,6 +155,9 @@ const livePreviewBranchHost =
     : undefined;
 
 const config = defineConfig({
+  optimizeDeps: {
+    exclude: ["@resvg/resvg-js"],
+  },
   plugins: [
     requireBuildEnv(),
     {
@@ -122,6 +166,8 @@ const config = defineConfig({
       name: "preview-deployment",
     },
     aliasUseSyncExternalStoreShim(),
+    skipNativeNodeAddons(),
+    routeShareImagesThroughSsr(),
     // The email fonts for the admin's sandboxed preview: see src/lib/email-asset-cors.ts.
     emailAssetCors(),
     paraglideVitePlugin({
@@ -207,6 +253,12 @@ const config = defineConfig({
   ],
   resolve: {
     tsconfigPaths: true,
+  },
+  ssr: {
+    external: ["@resvg/resvg-js"],
+    optimizeDeps: {
+      exclude: ["@resvg/resvg-js"],
+    },
   },
 });
 

@@ -61,10 +61,33 @@ const SINGLE_CLASS: CourseFields = {
   weeks: 1,
 };
 
-/** The courses the seed inserts: the placeholders the designs use, and a single class. */
+/**
+ * A round that is coming up and already full: Sofie marked it `full`, so
+ * the home page, its share image and the booking page show a full course
+ * that hasn't started yet (the autumn round's dates have passed).
+ */
+const FULL_EVENING_ROUND: CourseFields = {
+  kind: "tjejtraning",
+  prices: [{ amountSek: 1299, sessionsPerWeek: 1 }],
+  sessions: [{ endTime: "19:45", id: "wed", note: null, startTime: "18:30", weekday: 3 }],
+  slug: "tjejpasset-kvall-2027",
+  spotsPerSession: 12,
+  startDate: "2027-02-03",
+  status: "full",
+  summary: {
+    en: "Ten Wednesday evenings of muay thai after work, at a good pace and with lots of laughs. Full this time, but get in touch and I'll put you on the list! 💛",
+    sv: "Tio onsdagskvällar med thaiboxning efter jobbet, i bra tempo och med mycket skratt. Fullt den här gången, men hör av dig så sätter jag upp dig på listan! 💛",
+  },
+  title: { en: "Women's muay thai, evenings", sv: "Tjejpasset kväll" },
+  venue: MALMO_MUAY_THAI,
+  weeks: 10,
+};
+
+/** The courses the seed inserts: the placeholders the designs use, a single class, and a full round to come. */
 export const DEMO_COURSES: ReadonlyArray<CourseFields> = [
   ...PLACEHOLDER_COURSES.map((course) => courseFields(course)),
   SINGLE_CLASS,
+  FULL_EVENING_ROUND,
 ];
 
 /**

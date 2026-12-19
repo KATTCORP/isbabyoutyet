@@ -99,6 +99,8 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
       ["thu", 5],
     ],
     "tjejtraning-var-2027": [["sun", 11]],
+    // Marked full by hand, before anyone booked.
+    "tjejpasset-kvall-2027": [["wed", 12]],
   });
   expect(courses.find((course) => course.slug === "mellandagspass-2026")).toMatchObject({
     sessions: [{ id: "tue" }],

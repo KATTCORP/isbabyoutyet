@@ -3,25 +3,34 @@ import { createFileRoute } from "@tanstack/react-router";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 
 import { HomeView } from "@/components/home/home-view";
+import { homeShareImage } from "@/lib/og/share-courses";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
 import { siteOrigin } from "@/lib/site-url";
 import { useLocale } from "@/lib/use-locale";
+import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
-  head: () => ({
-    links: [...homeLinks(siteOrigin())],
-    meta: [...homeMeta(siteOrigin())],
-    scripts: [...homeScripts(siteOrigin())],
-  }),
   loader: async (opts) => {
-    const [handles] = await load(opts.context.queryClient, {
+    const [handles, data] = await load(opts.context.queryClient, {
       courses: swr(publicCoursesQuery, {}),
     });
     // A course whose last class has passed shows as over: today, in Stockholm.
-    return { ...handles, today: stockholmDate(Date.now()) };
+    const today = stockholmDate(Date.now());
+    return {
+      ...handles,
+      // The image a shared link shows: the courses coming up, at an address
+      // that changes with them (`share-courses.ts`).
+      shareImage: homeShareImage(data.courses, { locale: getLocale(), today }),
+      today,
+    };
   },
+  head: (opts) => ({
+    links: [...homeLinks(siteOrigin())],
+    meta: opts.loaderData ? [...homeMeta(siteOrigin(), opts.loaderData.shareImage)] : [],
+    scripts: [...homeScripts(siteOrigin())],
+  }),
 });
 
 function HomePage() {

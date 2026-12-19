@@ -6,10 +6,14 @@ import { useConvex } from "convex/react";
 import { BookingPageView } from "@/components/booking/booking-page-view";
 import { book, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
+import { courseShare } from "@/lib/og/share-courses";
 import { noIndexMeta } from "@/lib/robots";
+import { courseShareMeta } from "@/lib/seo";
+import { siteOrigin } from "@/lib/site-url";
 import { showTestAddresses } from "@/lib/test-addresses";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/book/$slug")({
   // `$slug` is the course's id, its slug or an old one (`getPublicByRef`).
@@ -31,10 +35,20 @@ export const Route = createFileRoute("/book/$slug")({
       });
     }
     // A course whose last class has passed says the round is over: today, in Stockholm.
-    return { ...handles, today: stockholmDate(Date.now()) };
+    const today = stockholmDate(Date.now());
+    return {
+      ...handles,
+      // A shared link shows the course's own image, at an address that changes with it.
+      share: courseShare(data.course, { locale: getLocale(), today }),
+      today,
+    };
   },
-  head: () => ({
-    meta: [{ title: `${m.book_meta_title()} · ${m.app_name()}` }, ...noIndexMeta()],
+  head: (opts) => ({
+    meta: [
+      { title: `${m.book_meta_title()} · ${m.app_name()}` },
+      ...noIndexMeta(),
+      ...(opts.loaderData ? courseShareMeta(siteOrigin(), opts.loaderData.share) : []),
+    ],
   }),
   component: BookingPage,
 });
