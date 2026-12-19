@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./form-guard": "./src/form-guard/index.ts",
-    "./ask": "./src/ask/index.ts"
+    "./ask": "./src/ask/index.ts",
+    "./system-browser": "./src/system-browser/index.ts"
   },
   "scripts": {
     "lint": "oxlint",

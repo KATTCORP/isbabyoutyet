@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from "react";
-import { expect, test } from "vitest";
+import { fireEvent } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
 
 import { BookingCalendarLink, SessionCalendarButton } from "@/components/add-to-calendar";
 import { m } from "@/paraglide/messages";
@@ -97,4 +98,75 @@ test("a booking's one link puts every booked day in the calendar at once, in the
   expect(links).toHaveLength(1);
   expect(links[0]?.textContent).toBe(m.calendar_booking());
   expect(links[0]?.getAttribute("href")).toBe("/calendar/mamma-2027.ics?sessions=thu,tue");
+});
+
+const IOS_INSTAGRAM =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 358.0.0.27.92 (iPhone15,2; iOS 18_1; sv_SE; sv; scale=3.00; 1179x2556; 668297227)";
+const IOS_SAFARI =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+
+type Tapped = Disposable & {
+  /** The addresses `location.assign` was sent to. */
+  readonly assigned: ReadonlyArray<string>;
+  /** Whether the browser was let to follow the link. */
+  readonly followed: boolean;
+};
+
+/**
+ * Taps the link matching `selector` in `container` under `userAgent`; the
+ * page's own handler decides, then jsdom (which can't navigate) is stopped.
+ */
+function tap(input: { container: HTMLElement; selector: string; userAgent: string }): Tapped {
+  const assign = vi.fn<(url: string) => void>();
+  vi.stubGlobal("navigator", { userAgent: input.userAgent });
+  vi.stubGlobal("location", { ...window.location, assign });
+  let followed = false;
+  const noteTap = (event: Event) => {
+    followed = !event.defaultPrevented;
+    event.preventDefault();
+  };
+  document.addEventListener("click", noteTap);
+  const link = input.container.querySelector(input.selector);
+  if (link !== null) {
+    fireEvent.click(link);
+  }
+  document.removeEventListener("click", noteTap);
+  return {
+    assigned: assign.mock.calls.map(([url]) => url),
+    followed,
+    [Symbol.dispose]: () => vi.unstubAllGlobals(),
+  };
+}
+
+test("in an in-app browser, every calendar link goes to the system browser instead", async () => {
+  using view = await renderWithRouter(
+    <>
+      <BookingCalendarLink className={undefined} sessionIds={["thu", "tue"]} slug="mamma-2027" />
+      <SessionCalendarButton course={COURSE} locale="sv" session={THURSDAY} />
+    </>,
+  );
+
+  for (const selector of [
+    "[data-booking-calendar]",
+    'a[href$="/google/thu"]',
+    'a[href$=".ics?sessions=thu"]',
+  ]) {
+    using tapped = tap({ container: view.container, selector, userAgent: IOS_INSTAGRAM });
+    expect(tapped.followed).toBe(false);
+    expect(tapped.assigned).toHaveLength(1);
+  }
+});
+
+test("in Safari, the calendar links are followed as they are", async () => {
+  using view = await renderWithRouter(
+    <SessionCalendarButton course={COURSE} locale="sv" session={THURSDAY} />,
+  );
+
+  using tapped = tap({
+    container: view.container,
+    selector: 'a[href$=".ics?sessions=thu"]',
+    userAgent: IOS_SAFARI,
+  });
+  expect(tapped.followed).toBe(true);
+  expect(tapped.assigned).toEqual([]);
 });

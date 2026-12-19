@@ -583,8 +583,8 @@ function Page() {
     repeating weekly for the whole course, or `404` for a day the course
     doesn't have.
 - [`add-to-calendar.tsx`](src/components/add-to-calendar.tsx) puts
-  classes in a calendar the same way on every device, with no device
-  detection:
+  classes in a calendar the same way on every device (in-app browsers
+  aside, below):
   - `<SessionCalendarButton>`: a calendar icon beside each session day's
     line ("Tisdagar 18:00") on the home page's course cards and
     `/book/<slug>`'s brief, named "Lägg till tisdagar i kalendern" (its
@@ -606,6 +606,10 @@ function Page() {
   popover's `anchor-name`): under the button, centred on it but kept on
   screen, flipped above when there is no room below. Browsers without
   anchor positioning show it at the bottom of the screen, centred.
+  In an app's in-app browser (Instagram, Facebook, TikTok, …) the links
+  open in the system browser instead: on iOS an `.ics` tap does nothing
+  there, and Google Kalender isn't signed in. See
+  [`@workspace/ui-patterns/system-browser`](../../../packages/ui-patterns/src/system-browser/README.md).
   [`add-to-calendar.test.tsx`](src/components/add-to-calendar.test.tsx)
   and the pages' tests check the markup and the links through
   [`src/test/calendarPopover.ts`](src/test/calendarPopover.ts).

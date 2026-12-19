@@ -1,6 +1,7 @@
 import { calendarFilePath, googleCalendarPath } from "@strongbysofie/backend/src/calendarLinks";
 import type { CourseSession } from "@strongbysofie/backend/src/courses";
 import { cn } from "@workspace/ui/lib/utils";
+import { openInSystemBrowser } from "@workspace/ui-patterns/system-browser";
 import { CalendarPlusIcon } from "lucide-react";
 import { useId } from "react";
 
@@ -49,7 +50,11 @@ type SessionCalendarButtonProps = {
  *
  * Both links go through the site's own routes
  * (`backend/src/calendarLinks.ts`), so a calendar gets the course as it is
- * now, in the visitor's language.
+ * now, in the visitor's language. In an app's in-app browser (Instagram,
+ * Facebook, TikTok, …), both open in the system browser instead
+ * (`@workspace/ui-patterns/system-browser`): on iOS a tap on the `.ics`
+ * link does nothing there, and Google Kalender, not signed in, shows its
+ * marketing page.
  */
 export function SessionCalendarButton(props: SessionCalendarButtonProps) {
   const popoverId = `calendar-${plainId(useId())}`;
@@ -87,6 +92,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
               locale: null,
               sessionId: props.session.id,
             })}
+            onClick={openInSystemBrowser}
             rel="noopener"
             target="_blank"
           >
@@ -99,6 +105,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
               locale: null,
               sessionIds: [props.session.id],
             })}
+            onClick={openInSystemBrowser}
           >
             {m.calendar_other()}
           </a>
@@ -121,7 +128,10 @@ type BookingCalendarLinkProps = {
  * course's `.ics` file with every day booked (`?sessions=`), so two days
  * go in at once. The same on every device: Google Kalender's one "add
  * event" page can't hold two weekly events, and Android's Google Kalender
- * opens the file too.
+ * opens the file too. In an app's in-app browser (a booking's link opened
+ * from Instagram, say), where on iOS a tap on an `.ics` link does nothing,
+ * it opens in the system browser instead
+ * (`@workspace/ui-patterns/system-browser`).
  */
 export function BookingCalendarLink(props: BookingCalendarLinkProps) {
   return (
@@ -129,6 +139,7 @@ export function BookingCalendarLink(props: BookingCalendarLinkProps) {
       className={cn(LINE_BUTTON, props.className)}
       data-booking-calendar=""
       href={calendarFilePath({ courseRef: props.slug, locale: null, sessionIds: props.sessionIds })}
+      onClick={openInSystemBrowser}
     >
       {m.calendar_booking()}
     </a>
