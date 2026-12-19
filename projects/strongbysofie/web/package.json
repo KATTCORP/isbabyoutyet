@@ -30,6 +30,7 @@
     "@fontsource/mr-dafoe": "catalog:",
     "@hookform/resolvers": "catalog:",
     "@raf-query/react": "catalog:",
+    "@resvg/resvg-js": "catalog:",
     "@strongbysofie/backend": "workspace:*",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
@@ -47,6 +48,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
+    "satori": "catalog:",
     "sonner": "catalog:",
     "zod": "catalog:"
   },

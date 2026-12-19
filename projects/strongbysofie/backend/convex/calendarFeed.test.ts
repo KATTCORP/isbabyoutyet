@@ -83,13 +83,14 @@ test("the feed answers every course, drafts too, with counts, and nothing for a 
   expect(courses?.map((course) => course.status).toSorted()).toEqual([
     "draft",
     "full",
+    "full",
     "open",
     "open",
     "open",
   ]);
   expect(courses?.find((course) => course.status === "draft")?.title.sv).toBe("Utkast");
   // The autumn mammaträning is full on both days in the demo data.
-  const full = courses?.find((course) => course.status === "full");
+  const full = courses?.find((course) => course.title.sv === "Mammaträning höst");
   expect(full?.sessions.map((session) => session.booked)).toEqual(
     full?.sessions.map(() => full.spotsPerSession),
   );
@@ -119,7 +120,9 @@ test("the feed answers every course, drafts too, with counts, and nothing for a 
   const next = await admin.mutation(api.calendarFeed.rotate, {});
   expect(next).not.toBe(token);
   expect(await t.query(api.calendarFeed.courses, { token })).toBeNull();
-  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(5);
+  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(
+    DEMO_COURSES.length + 1,
+  );
   const rows = await t.run(async (ctx) => await ctx.db.query("calendarFeeds").collect());
   expect(rows).toHaveLength(1);
 });
@@ -154,8 +157,12 @@ test("each admin has their own address: the same feed, and a new one replaces on
   // The other admin's new address leaves Sofie's working and fetched.
   const next = await other.mutation(api.calendarFeed.rotate, {});
   expect(await t.query(api.calendarFeed.courses, { token: others })).toBeNull();
-  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(5);
-  expect(await t.query(api.calendarFeed.courses, { token: sofies })).toHaveLength(5);
+  expect(await t.query(api.calendarFeed.courses, { token: next })).toHaveLength(
+    DEMO_COURSES.length + 1,
+  );
+  expect(await t.query(api.calendarFeed.courses, { token: sofies })).toHaveLength(
+    DEMO_COURSES.length + 1,
+  );
   expect(await sofie.query(api.calendarFeed.getToken, {})).toMatchObject({ token: sofies });
   expect((await sofie.query(api.calendarFeed.getToken, {}))?.visitedAt).not.toBeNull();
   expect(await other.query(api.calendarFeed.getToken, {})).toEqual({
@@ -183,10 +190,12 @@ test("an admin's address stops working when they are an admin no longer, and wor
   );
   expect(await former.query(api.calendarFeed.getToken, {})).toBeNull();
   await expect(former.mutation(api.calendarFeed.rotate, {})).rejects.toThrow("Not authorized");
-  expect(await t.query(api.calendarFeed.courses, { token: kept })).toHaveLength(5);
+  expect(await t.query(api.calendarFeed.courses, { token: kept })).toHaveLength(
+    DEMO_COURSES.length + 1,
+  );
 
   await t.mutation(internal.admins.setAdmin, { email: "tidigare@example.com", isAdmin: true });
-  expect(await t.query(api.calendarFeed.courses, { token })).toHaveLength(5);
+  expect(await t.query(api.calendarFeed.courses, { token })).toHaveLength(DEMO_COURSES.length + 1);
 });
 
 test("a course over before the feed's reach is left out", async () => {

@@ -9,8 +9,9 @@ export function noIndexHeaders() {
 
 /**
  * `/robots.txt`: crawlers may fetch the home page, the sitemap and the files
- * the home page is drawn with (scripts, styles, photos, icons), and nothing
- * else. It names no other page, so it doesn't advertise where sign-in, admin
+ * the home page is drawn with (scripts, styles, photos, icons) or shared
+ * with (the share images, `/og/`, which Twitter's crawler only fetches when
+ * allowed), and nothing else. It names no other page, so it doesn't advertise where sign-in, admin
  * or the design proposals live. Those pages also say `noindex` themselves.
  */
 export function robotsTxt(origin: string) {
@@ -20,6 +21,7 @@ Allow: /$
 Allow: /sitemap.xml
 Allow: /assets/
 Allow: /photos/
+Allow: /og/
 Allow: /_vercel/image
 Allow: /favicon.svg
 Allow: /apple-touch-icon.png

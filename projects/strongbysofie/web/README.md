@@ -53,13 +53,16 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   [Booking](#booking).
 - **Search and sharing** for the home page are in
   [`src/lib/seo.ts`](src/lib/seo.ts): title and description per language,
-  a canonical link, Open Graph and Twitter tags with the share image
-  (`public/photos/og.jpg`, 1200 by 630: the logo, the line and the group
-  photo), and schema.org JSON-LD with the address and contact details.
-  `/robots.txt` and `/sitemap.xml` are routes built
+  a canonical link, Open Graph and Twitter tags with the
+  [share image](#share-images) of the courses coming up, and schema.org
+  JSON-LD with the address and contact details (its picture is the fixed
+  `public/photos/og.jpg`: the logo, the line and the group photo). A
+  booking page's tags give the course's name, its words and its own share
+  image. `/robots.txt` and `/sitemap.xml` are routes built
   from `VITE_SITE_URL` ([`src/lib/robots.ts`](src/lib/robots.ts)).
-  `robots.txt` opens only the home page, the sitemap and the files the page
-  is drawn with, and names no other page; every other page also says
+  `robots.txt` opens only the home page, the sitemap, the files the page
+  is drawn with and the share images (`/og/`, which Twitter's crawler only
+  fetches when allowed), and names no other page; every other page also says
   `noindex` itself.
 - **Theme:** one look for the whole site, in
   [`src/styles/app.css`](src/styles/app.css): the palette is registered as
@@ -102,16 +105,17 @@ server. Server responses are decided in one place,
 step in [`src/server.ts`](src/server.ts)); static files in
 [`vercel.json`](vercel.json).
 
-| What                                                                                                               | Browser (`Cache-Control`)                                       | CDN (`Vercel-CDN-Cache-Control`)                            | Shared by                               | Dropped when                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `/`, `/book/<slug>`                                                                                                | `public, max-age=0, must-revalidate`                            | `s-maxage=300, stale-while-revalidate=86400`, tag `courses` | anonymous visitors with the same locale | a public course is written, or five minutes pass (then the next visitor within a day gets the old copy while a new one renders) |
-| Their old-address redirects (`308`)                                                                                | `no-store`                                                      | as above                                                    | as above                                | as above                                                                                                                        |
-| `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>` (Google Calendar's `302`), and their old-address redirects | `public, max-age=0, must-revalidate`; `no-store` for a redirect | `s-maxage=300, stale-while-revalidate=600`, tag `courses`   | as above                                | as above, but the old copy is served for ten minutes at most: nothing corrects a calendar entry after it loads                  |
-| `/robots.txt`, `/sitemap.xml`                                                                                      | `public, max-age=0, must-revalidate`                            | `s-maxage=86400, stale-while-revalidate=31536000`           | everyone                                | the next deploy                                                                                                                 |
-| `/assets/*` (hashed by the build)                                                                                  | `public, max-age=31536000, immutable` (Vercel's own)            | the deployment                                              | everyone                                | never: a new build has new names                                                                                                |
-| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                   | `public, max-age=86400, stale-while-revalidate=604800`          | `max-age=31536000`                                          | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                             |
-| `/calendar/admin/<token>.ics` ([The admins' calendar](#the-admins-calendar-of-every-class))                        | `private, max-age=300` (the route's own)                        | not kept                                                    | nobody                                  | five minutes pass                                                                                                               |
-| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes         | `private, no-store`                                             | not kept                                                    | nobody                                  |                                                                                                                                 |
+| What                                                                                                                        | Browser (`Cache-Control`)                                       | CDN (`Vercel-CDN-Cache-Control`)                            | Shared by                               | Dropped when                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/book/<slug>`                                                                                                         | `public, max-age=0, must-revalidate`                            | `s-maxage=300, stale-while-revalidate=86400`, tag `courses` | anonymous visitors with the same locale | a public course is written, or five minutes pass (then the next visitor within a day gets the old copy while a new one renders) |
+| Their old-address redirects (`308`)                                                                                         | `no-store`                                                      | as above                                                    | as above                                | as above                                                                                                                        |
+| `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>` (Google Calendar's `302`), and their old-address redirects          | `public, max-age=0, must-revalidate`; `no-store` for a redirect | `s-maxage=300, stale-while-revalidate=600`, tag `courses`   | as above                                | as above, but the old copy is served for ten minutes at most: nothing corrects a calendar entry after it loads                  |
+| `/og/home/<version>`, `/og/course/<slug>/<version>` ([Share images](#share-images): the version is a checksum of the image) | `public, max-age=31536000, immutable`                           | `s-maxage=31536000`                                         | everyone                                | never: a changed course or a new build is a new address                                                                         |
+| `/robots.txt`, `/sitemap.xml`                                                                                               | `public, max-age=0, must-revalidate`                            | `s-maxage=86400, stale-while-revalidate=31536000`           | everyone                                | the next deploy                                                                                                                 |
+| `/assets/*` (hashed by the build)                                                                                           | `public, max-age=31536000, immutable` (Vercel's own)            | the deployment                                              | everyone                                | never: a new build has new names                                                                                                |
+| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                            | `public, max-age=86400, stale-while-revalidate=604800`          | `max-age=31536000`                                          | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                             |
+| `/calendar/admin/<token>.ics` ([The admins' calendar](#the-admins-calendar-of-every-class))                                 | `private, max-age=300` (the route's own)                        | not kept                                                    | nobody                                  | five minutes pass                                                                                                               |
+| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes                  | `private, no-store`                                             | not kept                                                    | nobody                                  |                                                                                                                                 |
 
 - **Per locale.** The course pages render in the visitor's language: the
   locale cookie, else `Accept-Language`. Vercel won't key its cache on
@@ -157,6 +161,53 @@ step in [`src/server.ts`](src/server.ts)); static files in
 
 To check a deployment: `curl -sI <url>/` twice and look for `x-vercel-cache:
 HIT` on the second, then again with `-H 'Cookie: PARAGLIDE_LOCALE=en'`.
+
+## Share images
+
+What a shared link shows is drawn on the server, like Is Baby Out Yet?'s:
+[`src/lib/og/og-image.tsx`](src/lib/og/og-image.tsx) lays out a React tree
+with satori and renders it to a 1200 by 630 PNG with resvg, in the site's
+look (the logo in bone on night, cream course cards with a blush edge, the
+site's three fonts) with one of Sofie's photos pinned up like a print. The
+fonts come from the `@fontsource` packages and the photo crops
+(400 by 560 JPEG, from `public/photos/`) sit beside it, both bundled
+(`?inline`), so drawing fetches nothing.
+
+- `/og/home/<version>`, the home page's: the courses coming up (open or
+  full and not over, earliest start first), three by name with kind, days,
+  time, start and weeks, a "Fullbokad" stamp on a full one (marked `full`,
+  or no place left on any day) and "+ 2 till" for the rest. With none, the
+  brand card: the logo, the line and "Mammaträning & tjejträning i Malmö".
+- `/og/course/<slug>/<version>`, a booking page's: the course's name, kind,
+  days, start, its lowest price or the stamp ("Fullbokad", or "Avslutad"
+  once over), and a photo of its kind. `<slug>` may be the id or an old
+  slug, which redirect; a draft or unknown course is `404`.
+- `/og` and `/og/course/<slug>` (each with `?lang=en`): fixed addresses
+  that only redirect to the current image.
+- `/og/preview` (`?courses=0`, `?course=tjejpasset-kvall-2027`,
+  `?lang=en`): the same drawn from made-up courses
+  ([`preview-courses.ts`](src/lib/og/preview-courses.ts)), where the demo
+  login is (local and previews); `404` on production, never cached.
+
+**Fresh when a course changes, without purging an image.** As Is Baby Out
+Yet?'s `/og/baby/<id>` does, the version in an image's address is a
+checksum: the language, exactly what the image shows, and the build that
+draws it (its commit), so what is at an address never changes and is
+cached for good, on the CDN and in browsers
+([`share-courses.ts`](src/lib/og/share-courses.ts)). The pages' `og:image`
+names the current checksum address directly: the page computes it in its
+loader from the courses it loads anyway. A change to a public course (the
+admin form or the MCP server: create, edit, status, delete) already
+purges the pages (the `courses` tag, see [Caching](#caching)), so the next
+page names the new image, at a new address that Facebook, Messenger, Slack
+and the rest fetch afresh rather than showing the picture they kept. The
+image routes compute the checksum again from Convex and answer anything
+else (the fixed addresses, an old page's, a bare `/og/home/sv`) with a
+`307` to the current address, which is never cached, so nothing about the
+images needs purging. A booking that takes a course's last place purges
+nothing, like the places left on the page: the page may name the old
+image for up to five minutes (or, the first visitor after a quiet day,
+once more while it renders afresh).
 
 ## Preview badge
 

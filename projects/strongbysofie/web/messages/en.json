@@ -918,5 +918,14 @@
   "admin_live_save_description": "Your changes show on the site for everyone straight away. Save them?",
   "admin_live_save_booked": "Already booked: {count}.",
   "admin_live_save_confirm": "Save changes",
-  "admin_live_save_cancel": "Cancel"
+  "admin_live_save_cancel": "Cancel",
+  "og_byline": "BY SOFIE",
+  "og_courses_heading": "Join us!",
+  "og_more_courses": "+ {count} more",
+  "og_book_at": "Book at {host}",
+  "og_brand_line": "Postnatal & women's muay thai in Malmö",
+  "og_home_alt_courses": "Strong by Sofie: upcoming courses in Malmö, {courses}.",
+  "og_course_alt": "{course} with Strong by Sofie: {when}, {start}.",
+  "og_single_class": "Single class",
+  "og_course_title": "{course} · Strong by Sofie"
 }

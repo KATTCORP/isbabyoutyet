@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 
-import { FIGURE_PATH } from "@/components/logo-figure";
+import { FIGURE_PATH, FIGURE_TRANSFORM, LETTERS } from "@/components/logo-figure";
 import { PhotoImage } from "@/components/photo-image";
 import { googleMapsUrl } from "@/lib/maps";
 import type { Photo } from "@/lib/photos";
@@ -96,27 +96,6 @@ export const DOT_BEFORE = "before:mx-[0.45em] before:content-['·']";
 
 /** Ruled off under the word, in wide capitals. The word itself is drawn. */
 const BYLINE = "BY SOFIE";
-
-/**
- * The letters of STRONG as the mood board draws them: solid blocks, each cut
- * by one or two thin slits. On a 410 by 100 grid; slits are subtracted with
- * the even-odd rule. The O is drawn apart: a frame with the fighter in it.
- */
-const LETTERS = [
-  // S
-  "M0 0h65v100h-65z M32 30.5h33v4.5h-33z M0 65.5h32.5v4.5h-32.5z",
-  // T
-  "M69.5 0h61.5v27h-15.5v73h-30.5v-73h-15.5z",
-  // R
-  "M135.5 0h65v100h-65z M166 27.5h4.5v15.5h-4.5z M166 81.5h4.5v18.5h-4.5z M191.5 65.5h9v4.5h-9z",
-  // N
-  "M273 0h66v100h-66z M304 30.5h4.5v69.5h-4.5z",
-  // G
-  "M344 0h66v100h-66z M374.5 30.5h35.5v4.5h-31v34.5h-4.5z",
-].join(" ");
-
-/** Fits the traced figure (816 by 1280) into the O's frame, head against its top edge. */
-const FIGURE_TRANSFORM = "translate(206.5 3.6) scale(0.0739)";
 
 type LogoProps = {
   /** Sets the width; the mark keeps its proportions. */
