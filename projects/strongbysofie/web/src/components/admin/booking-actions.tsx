@@ -40,7 +40,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { TEXT_LINK } from "@/components/admin/admin-ui";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/admin-bookings";
 import { bookingAdminErrorCode } from "@/lib/admin-errors";
 import type { BookingAdminErrorCode } from "@/lib/admin-errors";
@@ -145,7 +145,7 @@ function markPaidSchema(today: string) {
  * then shows as paid by itself. A number a receipt already has is refused.
  */
 export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnBooking }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       method: "bankgiro",
       paidOn: props.actions.today,
@@ -305,7 +305,7 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
  * (a booking that was paid in the meantime can't be cancelled).
  */
 export function CancelBookingButton(props: { actions: BookingActions; booking: ActedOnBooking }) {
-  const form = useZodForm({ defaultValues: {}, schema: z.object({}) });
+  const form = useStandardForm({ defaultValues: {}, schema: z.object({}) });
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button className="h-11" type="button" variant="outline" />}>

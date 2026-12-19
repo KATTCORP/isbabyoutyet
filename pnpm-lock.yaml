@@ -315,6 +315,9 @@ catalogs:
     '@shadcn/react':
       specifier: ^0.3.1
       version: 0.3.1
+    '@standard-schema/spec':
+      specifier: ^1.1.0
+      version: 1.1.0
     '@tailwindcss/vite':
       specifier: ^4.3.5
       version: 4.3.5
@@ -942,6 +945,12 @@ importers:
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@hookform/resolvers':
+        specifier: 'catalog:'
+        version: 7.0.21(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(effect@4.2.1)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@standard-schema/spec':
+        specifier: 'catalog:'
+        version: 1.1.0
       '@workspace/ui':
         specifier: workspace:*
         version: link:../ui
@@ -964,12 +973,18 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.4)
+      '@workspace/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@workspace/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -991,6 +1006,9 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      react-hook-form:
+        specifier: 'catalog:'
+        version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1821,9 +1839,6 @@ importers:
       '@fontsource/mr-dafoe':
         specifier: 'catalog:'
         version: 5.3.1
-      '@hookform/resolvers':
-        specifier: 'catalog:'
-        version: 7.0.21(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(effect@4.2.1)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       '@raf-query/react':
         specifier: 'catalog:'
         version: 0.16.0(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)

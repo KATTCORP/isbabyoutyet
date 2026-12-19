@@ -265,9 +265,12 @@ password reset.
   without `isAdmin` → a friendly "not an admin" page. See [Admin](#admin).
   How someone becomes an admin is in
   [the backend README](../backend/README.md#admins).
-- Admin forms use `useZodForm` / `Form` / `FormGuardProvider` from
-  [`src/components/Form.tsx`](src/components/Form.tsx) (react-hook-form +
-  zod + `@workspace/ui-patterns/form-guard`).
+- Forms use `useStandardForm` / `Form` / `FormGuardProvider` from
+  [`@workspace/ui-patterns/form`](../../../packages/ui-patterns/src/form/README.md)
+  (react-hook-form + zod schemas). Each submit handler shows the problems
+  it expects itself (the auth forms toast an `AuthError`'s message, the
+  admin forms set a field or form error); anything else is left unhandled
+  for Sentry.
 - **CDN cache:** never for a render made with a session cookie (its HTML
   carries the visitor's Convex token), `/admin`, `/auth` or a booking's
   page. See [Caching](#caching).
@@ -371,7 +374,7 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in
   `instrument.*.ts`). A token that is nobody's says so plainly. Nothing
   typed in the form is logged, and error messages never repeat it.
-- **One submit at a time:** [`Form`](src/components/Form.tsx) ignores a
+- **One submit at a time:** [`Form`](../../../packages/ui-patterns/src/form/README.md) ignores a
   second submit while one is being sent.
 - **A single class** (a course of one week) is named by its date and priced
   without "a week" everywhere (`isSingleClass`, `sessionDayLabel` in

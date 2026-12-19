@@ -27,7 +27,7 @@ import { z } from "zod";
 
 import { BookingTerms } from "@/components/booking/booking-terms";
 import { SessionAside } from "@/components/course-card";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui";
 import { TestAddressPicker } from "@/components/test-address-picker";
 import { TestDataButton } from "@/components/test-data-button";
@@ -641,7 +641,7 @@ export function BookingFormView(props: {
   testData: boolean;
 }) {
   const target: BookingTarget = { course: props.course, locale: props.locale };
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: bookingFormValues(props.course),
     schema: bookingFormSchema(target),
   });

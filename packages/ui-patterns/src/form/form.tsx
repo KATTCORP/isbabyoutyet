@@ -1,75 +1,90 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertDialogContent } from "@workspace/ui-patterns/overlays";
-import { Button } from "@workspace/ui/components/button";
-import { Spinner } from "@workspace/ui/components/spinner";
-import { useId, useRef, type ComponentProps, type ReactNode } from "react";
-import type { DefaultValues, FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
-import { FormProvider, useForm, useFormState } from "react-hook-form";
-import { toast } from "sonner";
-import type { z } from "zod";
+import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
+  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@workspace/ui/components/alert-dialog";
+import { Button } from "@workspace/ui/components/button";
+import { Spinner } from "@workspace/ui/components/spinner";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
+import type { DefaultValues, FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
+import { FormProvider, useForm, useFormState } from "react-hook-form";
+
 import {
   FormGuardProvider as GuardProvider,
   useRegisterFormState,
   type DiscardPromptProps,
   type FormGuardHandle,
-} from "@workspace/ui-patterns/form-guard";
-import { m } from "@/paraglide/messages";
+} from "../form-guard/index.js";
 
-export interface UseZodForm<TInput extends FieldValues, TContext, TOutput> extends UseFormReturn<
-  TInput,
+/** A React Hook Form form plus the `id` its {@link Form} element gets. */
+export interface UseStandardForm<
+  TInput extends FieldValues,
   TContext,
-  TOutput
-> {
-  id: ReturnType<typeof useId>;
-}
-
-export { useFormGuard } from "@workspace/ui-patterns/form-guard";
-
-/** react-hook-form validated by a zod schema (copied from Is Baby Out Yet?'s `Form`). */
-export function useZodForm<TInput extends FieldValues, TContext, TOutput>(
-  props: Omit<UseFormProps<TInput, TContext, TOutput>, "resolver" | "defaultValues"> & {
-    defaultValues: DefaultValues<NoInfer<TInput>>;
-    schema: z.ZodType<TOutput, TInput>;
-  },
-): UseZodForm<TInput, TContext, TOutput> {
-  const id = useId();
-  const form = useForm<TInput, TContext, TOutput>({
-    ...props,
-    resolver: zodResolver<TInput, TContext, TOutput>(props.schema),
-  });
-
-  return {
-    ...form,
-    id,
-  };
+  TOutput,
+> extends UseFormReturn<TInput, TContext, TOutput> {
+  id: string;
 }
 
 /**
- * Wrap a page's forms so leaving with unsaved edits asks first (the admin
- * course editor). The auth forms don't need one.
+ * React Hook Form validated by any Standard Schema (zod, valibot, arktype,
+ * Effect Schema's `standardSchemaV1`, …): `TInput` is what the fields hold,
+ * `TOutput` what `handleSubmit` gets.
  */
-export function FormGuardProvider(props: { children: ReactNode; guard: FormGuardHandle }) {
+export function useStandardForm<TInput extends FieldValues, TContext, TOutput>(
+  props: Omit<UseFormProps<TInput, TContext, TOutput>, "resolver" | "defaultValues"> & {
+    defaultValues: DefaultValues<NoInfer<TInput>>;
+    schema: StandardSchemaV1<TInput, TOutput>;
+  },
+): UseStandardForm<TInput, TContext, TOutput> {
+  const id = useId();
+  const { schema, ...formProps } = props;
+  const form = useForm<TInput, TContext, TOutput>({
+    ...formProps,
+    resolver: standardSchemaResolver<TInput, TContext, TOutput>(schema),
+  });
+  return { ...form, id };
+}
+
+/** The discard prompt's copy, in the app's language. */
+export interface DiscardMessages {
+  description: string;
+  discard: string;
+  keepEditing: string;
+  title: string;
+}
+
+/**
+ * Wrap an overlay's or a page's forms so leaving with unsaved edits asks
+ * first. The outermost provider shows the discard prompt, an `AlertDialog`
+ * saying `messages`.
+ */
+export function FormGuardProvider(props: {
+  children: ReactNode;
+  guard: FormGuardHandle;
+  messages: DiscardMessages;
+}) {
   return (
     <GuardProvider
       guard={props.guard}
-      renderDiscardPrompt={(promptProps) => <FormDiscardDialog {...promptProps} />}
+      renderDiscardPrompt={(promptProps) => (
+        <DiscardDialog {...promptProps} messages={props.messages} />
+      )}
     >
       {props.children}
     </GuardProvider>
   );
 }
 
-/** Localized discard prompt; the guard mounts it once at the stack root. */
-function FormDiscardDialog(props: DiscardPromptProps) {
+/** The discard prompt; the guard mounts it once at the stack root. */
+function DiscardDialog(props: DiscardPromptProps & { messages: DiscardMessages }) {
+  // The dialog closing after "Discard" is not "keep editing".
   const discardingRef = useRef(false);
   return (
     <AlertDialog
@@ -83,11 +98,11 @@ function FormDiscardDialog(props: DiscardPromptProps) {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{m.admin_discard_title()}</AlertDialogTitle>
-          <AlertDialogDescription>{m.admin_discard_description()}</AlertDialogDescription>
+          <AlertDialogTitle>{props.messages.title}</AlertDialogTitle>
+          <AlertDialogDescription>{props.messages.description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{m.admin_discard_keep_editing()}</AlertDialogCancel>
+          <AlertDialogCancel>{props.messages.keepEditing}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
               discardingRef.current = true;
@@ -95,7 +110,7 @@ function FormDiscardDialog(props: DiscardPromptProps) {
             }}
             variant="destructive"
           >
-            {m.admin_discard_confirm()}
+            {props.messages.discard}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -105,22 +120,25 @@ function FormDiscardDialog(props: DiscardPromptProps) {
 
 /**
  * A form whose submit runs `handleSubmit` with the parsed values, one submit
- * at a time. A thrown error shows as a toast, so flows throw a message a
- * person can read. It registers its state with the nearest
- * `@workspace/ui-patterns/form-guard` provider, if any (none of the full-page auth forms
- * needs one).
+ * at a time. It registers its state with the nearest form-guard provider, if
+ * any.
+ *
+ * `handleSubmit` handles the problems it expects itself (a toast, a field or
+ * root error). Anything else it throws is not caught: the submit fails
+ * (`isSubmitSuccessful` stays false, so the guard re-arms) and the error
+ * surfaces as an unhandled promise rejection, which Sentry reports.
  *
  * `confirm`, unless `null`, runs once the values are valid and before anything
  * submits; "no" (`false`) submits nothing and leaves the form as it was,
  * still guarded. Invalid values skip it and submit as usual, so the errors show.
  */
-export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
+export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   children: ReactNode;
   /** Asked before a valid submit, e.g. "are you sure?"; `null` submits straight away. */
   confirm: (() => Promise<boolean>) | null;
-  form: UseZodForm<TInput, TContext, TOutput>;
+  form: UseStandardForm<TInput, TContext, TOutput>;
   handleSubmit: (values: TOutput) => Promise<void>;
-}) => {
+}) {
   const formState = useFormState({ control: props.form.control });
   useRegisterFormState({
     isDirty: formState.isDirty,
@@ -135,6 +153,9 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
     <FormProvider {...rest}>
       <form
         id={id}
+        // A submit before hydration posts natively instead of a GET that
+        // would put the fields (a password) in the address bar and history.
+        method="post"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -142,8 +163,8 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
             return;
           }
           submittingRef.current = true;
-          // Errors propagate through RHF's handleSubmit so `isSubmitSuccessful`
-          // reflects the real outcome; the outer catch only reports them.
+          // RHF's handleSubmit rethrows what `props.handleSubmit` throws,
+          // after marking the submit unsuccessful.
           const submit = rest.handleSubmit(async (values) => {
             await props.handleSubmit(values);
           });
@@ -165,20 +186,17 @@ export const Form = <TInput extends FieldValues, TContext, TOutput>(props: {
                 await submit(event);
               })
             : submit(event);
-          return submitted
-            .catch((error) => {
-              toast.error(error instanceof Error ? error.message : m.auth_form_submit_failed());
-            })
-            .finally(() => {
-              submittingRef.current = false;
-            });
+          // Not caught: an unexpected error stays an unhandled rejection.
+          void submitted.finally(() => {
+            submittingRef.current = false;
+          });
         }}
       >
         {props.children}
       </form>
     </FormProvider>
   );
-};
+}
 
 /**
  * Submit button for the nearest {@link Form}: disabled, busy and showing a

@@ -15,7 +15,7 @@ import type { Control, FieldValues } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { courseWhenLabel, coursePricesLabel } from "@/lib/admin-courses";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { localized } from "@/lib/course-format";
@@ -77,7 +77,7 @@ export function PublishCourseButton(props: {
   locale: Locale;
   onPublish: PublishCourses;
 }) {
-  const form = useZodForm({ defaultValues: {}, schema: z.object({}) });
+  const form = useStandardForm({ defaultValues: {}, schema: z.object({}) });
   const title = localized(props.course.title, props.locale);
   return (
     <AlertDialog>
@@ -137,7 +137,7 @@ export function PublishDraftsButton(props: {
   locale: Locale;
   onPublish: PublishCourses;
 }) {
-  const form = useZodForm({ defaultValues: { ids: [] }, schema: publishManySchema });
+  const form = useStandardForm({ defaultValues: { ids: [] }, schema: publishManySchema });
   const idsError = form.formState.errors.ids?.message;
   return (
     <AlertDialog>

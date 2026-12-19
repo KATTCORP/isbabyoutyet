@@ -34,7 +34,13 @@ import { Ask } from "@workspace/ui-patterns/ask";
 import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CoursePreview } from "@/components/admin/course-preview";
 import { courseStatusAdminLabel } from "@/components/admin/course-status-badge";
-import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
+import {
+  Form,
+  FormGuardProvider,
+  SubmitButton,
+  useFormGuard,
+  useStandardForm,
+} from "@workspace/ui-patterns/form";
 import { TestDataButton } from "@/components/test-data-button";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
@@ -735,7 +741,7 @@ export function CourseFormView(props: {
   testData: boolean;
 }) {
   const guard = useFormGuard(null);
-  const form = useZodForm({ defaultValues: props.defaultValues, schema: courseFormSchema() });
+  const form = useStandardForm({ defaultValues: props.defaultValues, schema: courseFormSchema() });
   const handle: CourseFormHandle = {
     control: form.control,
     getValues: form.getValues,
@@ -750,7 +756,15 @@ export function CourseFormView(props: {
   const live = props.defaultValues.status === "open" || props.defaultValues.status === "full";
 
   return (
-    <FormGuardProvider guard={guard}>
+    <FormGuardProvider
+      guard={guard}
+      messages={{
+        description: m.admin_discard_description(),
+        discard: m.admin_discard_confirm(),
+        keepEditing: m.admin_discard_keep_editing(),
+        title: m.admin_discard_title(),
+      }}
+    >
       <Ask
         renderModal={(question) => (
           <AlertDialog

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { z } from "zod";
 import {
   FormControl,
@@ -10,8 +11,9 @@ import {
 import { Input } from "@workspace/ui/components/input";
 
 import { AuthShell, authLinkClassName } from "@/components/auth/auth-shell";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import type { NewAccount } from "@/lib/auth-client";
+import { AuthError } from "@/lib/auth-error";
 import { m } from "@/paraglide/messages";
 
 /** Better Auth's default minimum, enforced again on the server. */
@@ -30,14 +32,26 @@ function signupSchema() {
  * accounts later, and admins are made by hand (backend README).
  */
 export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<void> }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { email: "", name: "", password: "" },
     schema: signupSchema(),
   });
 
   return (
     <AuthShell description={m.auth_signup_description()} title={m.auth_signup_title()}>
-      <Form confirm={null} form={form} handleSubmit={props.onSignUp}>
+      <Form
+        confirm={null}
+        form={form}
+        handleSubmit={async (values) => {
+          // A refusal (an email already in use, …) says why; anything else is for Sentry.
+          await props.onSignUp(values).catch((error) => {
+            if (!(error instanceof AuthError)) {
+              throw error;
+            }
+            toast.error(error.message);
+          });
+        }}
+      >
         <div className="space-y-5">
           <FormField
             control={form.control}
