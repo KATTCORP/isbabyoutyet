@@ -601,9 +601,9 @@ function Page() {
   popover's `anchor-name`): under the button, centred on it but kept on
   screen, flipped above when there is no room below. Browsers without
   anchor positioning show it at the bottom of the screen, centred.
-  In an app's in-app browser (Instagram, Facebook, TikTok, …) neither link
-  works (an `.ics` tap does nothing, and Google Kalender isn't signed in),
-  so both open in the system browser instead:
+  In an app's in-app browser (Instagram, Facebook, TikTok, …) the links
+  open in the system browser instead: on iOS an `.ics` tap does nothing
+  there, and Google Kalender isn't signed in. See
   [`@workspace/ui-patterns/system-browser`](../../../packages/ui-patterns/src/system-browser/README.md).
   [`add-to-calendar.test.tsx`](src/components/add-to-calendar.test.tsx)
   and the pages' tests check the markup and the links through

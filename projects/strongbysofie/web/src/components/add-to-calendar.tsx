@@ -52,8 +52,9 @@ type SessionCalendarButtonProps = {
  * (`backend/src/calendarLinks.ts`), so a calendar gets the course as it is
  * now, in the visitor's language. In an app's in-app browser (Instagram,
  * Facebook, TikTok, …), both open in the system browser instead
- * (`@workspace/ui-patterns/system-browser`): there a tap on the `.ics` link does nothing, and
- * Google Kalender, not signed in, shows its marketing page.
+ * (`@workspace/ui-patterns/system-browser`): on iOS a tap on the `.ics`
+ * link does nothing there, and Google Kalender, not signed in, shows its
+ * marketing page.
  */
 export function SessionCalendarButton(props: SessionCalendarButtonProps) {
   const popoverId = `calendar-${plainId(useId())}`;
@@ -128,8 +129,9 @@ type BookingCalendarLinkProps = {
  * go in at once. The same on every device: Google Kalender's one "add
  * event" page can't hold two weekly events, and Android's Google Kalender
  * opens the file too. In an app's in-app browser (a booking's link opened
- * from Instagram, say), where a tap on an `.ics` link does nothing, it
- * opens in the system browser instead (`@workspace/ui-patterns/system-browser`).
+ * from Instagram, say), where on iOS a tap on an `.ics` link does nothing,
+ * it opens in the system browser instead
+ * (`@workspace/ui-patterns/system-browser`).
  */
 export function BookingCalendarLink(props: BookingCalendarLinkProps) {
   return (
