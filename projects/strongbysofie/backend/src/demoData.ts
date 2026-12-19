@@ -15,7 +15,6 @@ import type { CourseFields } from "./courseRules";
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "./courses";
 import type { PublicCourse } from "./courses";
 import type { SupportedLocale } from "./i18n";
-import type { ReceiptSeries } from "./receipts";
 import type { Seller } from "./seller";
 
 /** A public course as an admin would have entered it: no id, no counted `spotsLeft`. */
@@ -111,10 +110,12 @@ export const DEMO_SELLER: Seller = {
 /**
  * Where the demo seller's own receipt numbers got to before the site took
  * over the series, as Sofie's had: the demo bookings' receipts carry on
- * from it, `2026-062` to `2026-073`, so the settings page shows `2026-074`
- * as the next.
+ * from it, `2026-062` to `2026-073`, so "mark as paid" suggests `2026-074`.
  */
-export const DEMO_RECEIPTS_BY_HAND: Pick<ReceiptSeries, "next" | "year"> = { next: 62, year: 2026 };
+export const DEMO_RECEIPTS_BY_HAND = { next: 62, year: 2026 } as const satisfies {
+  next: number;
+  year: number;
+};
 
 /** A demo booking's state: unpaid, paid on a day in a way, or cancelled. */
 type DemoBookingState =

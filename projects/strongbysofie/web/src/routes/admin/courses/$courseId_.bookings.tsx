@@ -14,13 +14,14 @@ import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/courses/$courseId_/bookings")({
-  // Both answer `null` to non-admins, whom the layout never shows this page.
+  // All answer `null` to non-admins, whom the layout never shows this page.
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       bookings: swr(convexQuery(api.bookings.listForCourse), {
         courseId: opts.params.courseId,
       }),
       course: swr(convexQuery(api.courses.get), { id: opts.params.courseId }),
+      receiptCounters: swr(convexQuery(api.bookings.receiptCounters), {}),
     });
     // The day a payment is dated by default: today, in Stockholm.
     return { ...handles, today: stockholmDate(Date.now()) };
@@ -36,6 +37,11 @@ function CourseBookingsPage() {
   const [bookingsThenable] = useQuery(convexQuery(api.bookings.listForCourse), loaded.bookings);
   const course = use(courseThenable);
   const bookings = use(bookingsThenable) ?? [];
+  const [countersThenable] = useQuery(
+    convexQuery(api.bookings.receiptCounters),
+    loaded.receiptCounters,
+  );
+  const receiptCounters = use(countersThenable) ?? [];
   const markPaid = useMutation(api.bookings.markPaid);
   const cancel = useMutation(api.bookings.cancel);
 
@@ -54,6 +60,7 @@ function CourseBookingsPage() {
       await cancel({ bookingId });
     },
     onMarkPaid: (args) => markPaid(args),
+    receiptCounters,
     today: loaded.today,
   };
   return (

@@ -164,6 +164,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
       bookingId: unpaid._id,
       method: "bankgiro",
       paidOn: "2026-12-15",
+      receiptSequence: null,
     }),
   ).toStrictEqual({ alreadyPaid: false, receiptNumber: "2026-074" });
 });

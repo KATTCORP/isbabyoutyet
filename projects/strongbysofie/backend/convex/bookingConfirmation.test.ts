@@ -790,6 +790,7 @@ test("a receipt goes through the same retries, once, however often it is marked 
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   };
   await admin.mutation(api.bookings.markPaid, paid);
   await admin.mutation(api.bookings.markPaid, paid);
@@ -831,6 +832,7 @@ test("a receipt whose booking link can't be made isn't sent: a bug of ours, repo
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await runAll(t);
 
@@ -889,6 +891,7 @@ test("an email whose booking is gone, or whose receipt can't be printed, isn't s
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await t.run(async (ctx) => {
     const booking = await ctx.db.get("bookings", row._id);

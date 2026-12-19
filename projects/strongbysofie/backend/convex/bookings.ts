@@ -32,7 +32,12 @@ import { bookedSessions } from "../src/calendarLinks";
 import { isIsoDate } from "../src/courseRules";
 import { EMAIL_PROBLEM_STATUSES, isEmailProblem } from "../src/emailDeliveries";
 import { paymentInstructions } from "../src/payment";
-import { buildReceipt, formatReceiptNumber, receiptYear } from "../src/receipts";
+import {
+  buildReceipt,
+  formatReceiptNumber,
+  MAX_RECEIPT_SEQUENCE,
+  receiptYear,
+} from "../src/receipts";
 import type { StoredReceipt } from "../src/receipts";
 import type { StoredSeller } from "../src/seller";
 import { COURSES_CACHE_TAG } from "../src/cacheTags";
@@ -112,6 +117,10 @@ export const bookingRateLimiter = new RateLimiter(components.rateLimiter, {
  *   no refunds or credit receipts yet.
  * - `PAID_ON_INVALID` (`markPaid`): `paidOn` isn't a real `YYYY-MM-DD` date,
  *   or it is after today in Stockholm.
+ * - `RECEIPT_NUMBER_INVALID` (`markPaid`): the receipt number typed isn't
+ *   a whole number from 1 to `MAX_RECEIPT_SEQUENCE`.
+ * - `RECEIPT_NUMBER_TAKEN` (`markPaid`): a receipt already has the number
+ *   typed for that year.
  * - `SELLER_MISSING` (`markPaid`): no seller details are saved, so no
  *   receipt can be issued; save them with `settings.saveSeller` first.
  */
@@ -121,6 +130,8 @@ export type BookingAdminError = {
     | "BOOKING_NOT_FOUND"
     | "BOOKING_PAID"
     | "PAID_ON_INVALID"
+    | "RECEIPT_NUMBER_INVALID"
+    | "RECEIPT_NUMBER_TAKEN"
     | "SELLER_MISSING";
 };
 
@@ -970,27 +981,47 @@ export const retryEmail = machineMutation({
 });
 
 /**
- * The next number of `year`'s receipt series, e.g. `2027-001`. The read,
- * the bump and the booking's patch are one transaction, so two receipts never
- * get the same number. It also notes the number as the highest the site has
- * issued, at or below which `settings.setNextReceiptNumber` never moves the series.
+ * A number of `year`'s receipt series, e.g. `2027-001`: `chosen` when the
+ * admin typed one (`markPaid` has checked no receipt has it), else the
+ * series' next. The series then carries on after it, never going back. The
+ * read, the bump and the booking's patch are one transaction, so two
+ * receipts never get the same number.
  */
-async function takeReceiptNumber(ctx: MutationCtx, year: number) {
+async function takeReceiptNumber(
+  ctx: MutationCtx,
+  series: { chosen: number | null; year: number },
+) {
+  const { year } = series;
   const counter = await ctx.db
     .query("receiptCounters")
     .withIndex("by_year", (q) => q.eq("year", year))
     .unique();
-  const sequence = counter?.next ?? 1;
+  const sequence = series.chosen ?? counter?.next ?? 1;
+  const next = Math.max(counter?.next ?? 1, sequence + 1);
   if (counter) {
-    await ctx.db.patch("receiptCounters", counter._id, {
-      issuedUpTo: sequence,
-      next: sequence + 1,
-    });
+    await ctx.db.patch("receiptCounters", counter._id, { next });
   } else {
-    await ctx.db.insert("receiptCounters", { issuedUpTo: sequence, next: sequence + 1, year });
+    await ctx.db.insert("receiptCounters", { next, year });
   }
   return formatReceiptNumber({ sequence, year });
 }
+
+/**
+ * Admins: each year's receipt series, `next` being the number its next
+ * receipt gets unless the admin types another; a year without one starts
+ * at 1. `null` for anyone else.
+ */
+export const receiptCounters = query({
+  args: {},
+  handler: async (ctx) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const counters = await ctx.db.query("receiptCounters").collect();
+    return counters.map((counter) => ({ next: counter.next, year: counter.year }));
+  },
+  returns: v.union(v.array(v.object({ next: v.number(), year: v.number() })), v.null()),
+});
 
 /** A booking being paid, and what its receipt copies. */
 export type ReceiptIssue = {
@@ -1001,6 +1032,8 @@ export type ReceiptIssue = {
   readonly course: Doc<"courses">;
   readonly issuedAt: number;
   readonly payment: { readonly method: PaymentMethod; readonly paidOn: string };
+  /** The place in the year's series the admin typed; `null` takes the next. */
+  readonly receiptSequence: number | null;
   readonly seller: StoredSeller;
 };
 
@@ -1017,7 +1050,10 @@ export async function issueReceipt(ctx: MutationCtx, issue: ReceiptIssue): Promi
     buyerName: issue.booking.participant.name,
     course: issue.course,
     issuedAt: issue.issuedAt,
-    number: await takeReceiptNumber(ctx, receiptYear(issue.payment.paidOn)),
+    number: await takeReceiptNumber(ctx, {
+      chosen: issue.receiptSequence,
+      year: receiptYear(issue.payment.paidOn),
+    }),
     payment: issue.payment,
     seller: issue.seller,
     sessionIds: issue.booking.sessionIds,
@@ -1034,6 +1070,7 @@ export const issueBookingReceipt = internalMutation({
     bookingId: v.id("bookings"),
     issuedAt: v.number(),
     payment: v.object({ method: paymentMethodValidator, paidOn: v.string() }),
+    receiptSequence: v.union(v.number(), v.null()),
   },
   handler: async (ctx, args) => {
     const booking = await ctx.db.get("bookings", args.bookingId);
@@ -1048,6 +1085,7 @@ export const issueBookingReceipt = internalMutation({
       course,
       issuedAt: args.issuedAt,
       payment: args.payment,
+      receiptSequence: args.receiptSequence,
       seller,
     });
   },
@@ -1057,7 +1095,8 @@ export const issueBookingReceipt = internalMutation({
 /**
  * Admins: the money for a booking has arrived. `paidOn` is the day it did
  * (`YYYY-MM-DD`, not after today in Stockholm) and `method` how. Issues the
- * receipt (the next number of the series of `paidOn`'s year), stores its
+ * receipt (number `receiptSequence` of the series of `paidOn`'s year, which
+ * no receipt may have yet, or the series' next for `null`), stores its
  * fixed copy in the booking's `paid` state (`ADMIN_MARKED_PAID`, whose step
  * queues the receipt email), all in one transaction.
  *
@@ -1065,10 +1104,16 @@ export const issueBookingReceipt = internalMutation({
  * number with `alreadyPaid: true`. Throws `Not authenticated` / `Not
  * authorized` for anyone who isn't an admin, and a `ConvexError`
  * `BookingAdminError` (`BOOKING_NOT_FOUND`, `BOOKING_CANCELLED`,
- * `PAID_ON_INVALID`, `SELLER_MISSING`) otherwise.
+ * `PAID_ON_INVALID`, `RECEIPT_NUMBER_INVALID`, `RECEIPT_NUMBER_TAKEN`,
+ * `SELLER_MISSING`) otherwise.
  */
 export const markPaid = machineMutation({
-  args: { bookingId: v.id("bookings"), method: paymentMethodValidator, paidOn: v.string() },
+  args: {
+    bookingId: v.id("bookings"),
+    method: paymentMethodValidator,
+    paidOn: v.string(),
+    receiptSequence: v.union(v.number(), v.null()),
+  },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     const booking = await ctx.db.get("bookings", args.bookingId);
@@ -1085,6 +1130,20 @@ export const markPaid = machineMutation({
     if (!isIsoDate(args.paidOn) || args.paidOn > stockholmDate(now)) {
       return throwAdminError("PAID_ON_INVALID");
     }
+    const chosen = args.receiptSequence;
+    if (chosen !== null) {
+      if (!Number.isInteger(chosen) || chosen < 1 || chosen > MAX_RECEIPT_SEQUENCE) {
+        return throwAdminError("RECEIPT_NUMBER_INVALID");
+      }
+      const number = formatReceiptNumber({ sequence: chosen, year: receiptYear(args.paidOn) });
+      const holder = await ctx.db
+        .query("bookings")
+        .withIndex("by_state_receipt_number", (q) => q.eq("state.receipt.number", number))
+        .first();
+      if (holder) {
+        return throwAdminError("RECEIPT_NUMBER_TAKEN");
+      }
+    }
     const seller = await getStoredSeller(ctx);
     if (!seller) {
       return throwAdminError("SELLER_MISSING");
@@ -1094,6 +1153,7 @@ export const markPaid = machineMutation({
       bookingId: booking._id,
       issuedAt: now,
       payment: { method: args.method, paidOn: args.paidOn },
+      receiptSequence: chosen,
     });
     // The receipt's email is queued by the machine (`markPaid` creates it).
     await bookingMachine.send(ctx, booking._id, { receipt, type: "ADMIN_MARKED_PAID" });

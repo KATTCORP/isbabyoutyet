@@ -65,7 +65,15 @@ async function renderBookings(opts: {
   const onDownload = vi.fn<(file: TextFile) => void>();
   const view = await renderWithRouter(
     <CourseBookingsView
-      actions={{ onCancel: opts.onCancel, onMarkPaid: opts.onMarkPaid, today: "2027-01-15" }}
+      actions={{
+        onCancel: opts.onCancel,
+        onMarkPaid: opts.onMarkPaid,
+        receiptCounters: [
+          { next: 74, year: 2026 },
+          { next: 2, year: 2027 },
+        ],
+        today: "2027-01-15",
+      }}
       bookings={opts.bookings}
       course={COURSE}
       locale="sv"
@@ -153,6 +161,7 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     bookingId: ANNA.id,
     method: "bankgiro",
     paidOn: "2027-01-15",
+    receiptSequence: 2,
   } satisfies Parameters<MarkPaid>[0]);
   await vi.waitFor(() => {
     expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "2027-002" }));
@@ -167,6 +176,39 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     expect(onMarkPaid).toHaveBeenCalledTimes(2);
   });
   expect(onMarkPaid.mock.calls[1]?.[0]).toMatchObject({ method: "swish", paidOn: "2027-01-13" });
+});
+
+test("the receipt number follows the payment's year, and Sofie may type her own", async () => {
+  const onMarkPaid = vi
+    .fn<MarkPaid>()
+    .mockRejectedValueOnce(refusing("RECEIPT_NUMBER_TAKEN"))
+    .mockResolvedValue({ alreadyPaid: false, receiptNumber: "2026-080" });
+  using _view = await renderBookings({ bookings: [ANNA], onCancel: cancelling(), onMarkPaid });
+
+  const anna = card("NA2222");
+  const sequence = anna.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  expect(anna.getByText("2027-")).toBeTruthy();
+  expect(sequence.value).toBe("2");
+  fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2026-12-30" },
+  });
+  expect(anna.getByText("2026-")).toBeTruthy();
+  expect(sequence.value).toBe("74");
+
+  fireEvent.change(sequence, { target: { value: "79" } });
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(
+    await anna.findByText(m.admin_booking_error_receipt_taken({ number: "2026-079" })),
+  ).toBeTruthy();
+  expect(onMarkPaid.mock.calls[0]?.[0]).toMatchObject({
+    paidOn: "2026-12-30",
+    receiptSequence: 79,
+  });
+
+  fireEvent.change(sequence, { target: { value: "x" } });
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(await anna.findByText(m.admin_booking_error_receipt_invalid())).toBeTruthy();
+  expect(onMarkPaid).toHaveBeenCalledOnce();
 });
 
 test("a payment can't be dated in the future, and nothing is sent", async () => {

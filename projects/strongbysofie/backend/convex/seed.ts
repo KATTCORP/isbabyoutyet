@@ -330,6 +330,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     course,
     issuedAt,
     payment: { method: demo.state.method, paidOn: demo.state.paidOn },
+    receiptSequence: null,
     seller,
   });
   const bookingId = await ctx.db.insert("bookings", {
@@ -375,17 +376,13 @@ export const seedDemoBookings = internalMutation({
     if (await ctx.db.query("bookings").first()) {
       return { bookings: 0, seller };
     }
-    // As an admin sets it at `/admin/settings`, so the receipts carry on from the demo seller's own.
+    // As if the demo seller had written receipts by hand before, as Sofie has.
     const byHand = await ctx.db
       .query("receiptCounters")
       .withIndex("by_year", (q) => q.eq("year", DEMO_RECEIPTS_BY_HAND.year))
       .unique();
     if (!byHand) {
-      await ctx.db.insert("receiptCounters", {
-        issuedUpTo: 0,
-        next: DEMO_RECEIPTS_BY_HAND.next,
-        year: DEMO_RECEIPTS_BY_HAND.year,
-      });
+      await ctx.db.insert("receiptCounters", DEMO_RECEIPTS_BY_HAND);
     }
     let bookings = 0;
     for (const [index, demo] of DEMO_BOOKINGS.entries()) {

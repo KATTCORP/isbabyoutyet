@@ -1,6 +1,11 @@
 import type { Id } from "@strongbysofie/backend/convex/_generated/dataModel";
 import type { PaymentMethod } from "@strongbysofie/backend/src/bookings";
 import { isIsoDate } from "@strongbysofie/backend/src/courseRules";
+import {
+  formatReceiptNumber,
+  MAX_RECEIPT_SEQUENCE,
+  receiptYear,
+} from "@strongbysofie/backend/src/receipts";
 import { Link } from "@tanstack/react-router";
 import {
   AlertDialog,
@@ -15,14 +20,21 @@ import {
 import { Button } from "@workspace/ui/components/button";
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@workspace/ui/components/input-group";
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select";
-import { useFormState } from "react-hook-form";
+import { useFormState, useWatch } from "react-hook-form";
 import type { Control, FieldValues } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -40,12 +52,16 @@ type MarkPaidArgs = {
   method: PaymentMethod;
   /** `YYYY-MM-DD`: the day the money arrived. */
   paidOn: string;
+  /** The receipt's place in `paidOn`'s year's series; `null` takes the next. */
+  receiptSequence: number | null;
 };
 
 /** What Sofie can do with a booking, and the day it is in Stockholm (`YYYY-MM-DD`). */
 export type BookingActions = {
   onCancel: (bookingId: Id<"bookings">) => Promise<void>;
   onMarkPaid: (args: MarkPaidArgs) => Promise<{ alreadyPaid: boolean; receiptNumber: string }>;
+  /** Each year's receipt series (`bookings.receiptCounters`): its next number. */
+  receiptCounters: ReadonlyArray<{ readonly next: number; readonly year: number }>;
   today: string;
 };
 
@@ -57,6 +73,9 @@ const errorMessages = {
   BOOKING_NOT_FOUND: m.admin_booking_error_not_found,
   BOOKING_PAID: m.admin_booking_error_paid,
   PAID_ON_INVALID: m.admin_booking_error_paid_on,
+  RECEIPT_NUMBER_INVALID: m.admin_booking_error_receipt_invalid,
+  // `MarkPaidForm` names the number itself.
+  RECEIPT_NUMBER_TAKEN: () => m.admin_booking_error_receipt_taken({ number: "" }),
   SELLER_MISSING: m.admin_booking_error_seller_missing,
 } as const satisfies Record<BookingAdminErrorCode, () => string>;
 
@@ -106,19 +125,39 @@ function markPaidSchema(today: string) {
     paidOn: z
       .string()
       .refine((value) => isIsoDate(value) && value <= today, m.admin_booking_error_paid_on()),
+    receiptSequence: z
+      .string()
+      .transform((value) => Number(value.trim()))
+      .refine(
+        (value) => Number.isInteger(value) && value >= 1 && value <= MAX_RECEIPT_SEQUENCE,
+        m.admin_booking_error_receipt_invalid(),
+      ),
   });
 }
 
+/** The number `year`'s next receipt gets, as typed in the form: last + 1, or 1. */
+function suggestedSequence(actions: BookingActions, year: number) {
+  return String(actions.receiptCounters.find((counter) => counter.year === year)?.next ?? 1);
+}
+
 /**
- * "Markera som betald": the day the money arrived (today unless changed)
- * and how it came. Saving issues the receipt and emails it, and says its
- * number; the booking then shows as paid by itself.
+ * "Markera som betald": the day the money arrived (today unless changed),
+ * how it came, and the receipt's number: `<year>-` of that day, then the
+ * series' next, which Sofie may change (she numbers receipts by hand too).
+ * Saving issues the receipt and emails it, and says its number; the booking
+ * then shows as paid by itself. A number a receipt already has is refused.
  */
 export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnBooking }) {
   const form = useZodForm({
-    defaultValues: { method: "bankgiro", paidOn: props.actions.today },
+    defaultValues: {
+      method: "bankgiro",
+      paidOn: props.actions.today,
+      receiptSequence: suggestedSequence(props.actions, receiptYear(props.actions.today)),
+    },
     schema: markPaidSchema(props.actions.today),
   });
+  const paidOn = useWatch({ control: form.control, name: "paidOn" });
+  const year = isIsoDate(paidOn) ? receiptYear(paidOn) : receiptYear(props.actions.today);
   return (
     <details className="rounded-lg border border-border open:bg-card" data-mark-paid="">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold text-primary">
@@ -135,12 +174,30 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
               },
               (error) => {
                 const problem = failure(error);
-                form.setError(problem.type === "PAID_ON_INVALID" ? "paidOn" : "root", problem);
+                if (problem.type === "RECEIPT_NUMBER_TAKEN") {
+                  const number = formatReceiptNumber({
+                    sequence: values.receiptSequence,
+                    year: receiptYear(values.paidOn),
+                  });
+                  form.setError("receiptSequence", {
+                    message: m.admin_booking_error_receipt_taken({ number }),
+                    type: problem.type,
+                  });
+                  return;
+                }
+                form.setError(
+                  problem.type === "PAID_ON_INVALID"
+                    ? "paidOn"
+                    : problem.type === "RECEIPT_NUMBER_INVALID"
+                      ? "receiptSequence"
+                      : "root",
+                  problem,
+                );
               },
             );
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
             <FormField
               control={form.control}
               name="paidOn"
@@ -153,6 +210,21 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
                       max={props.actions.today}
                       type="date"
                       {...field.field}
+                      onChange={(event) => {
+                        field.field.onChange(event);
+                        const next = event.target.value;
+                        // A new year's series has its own next number, unless she typed one.
+                        if (
+                          isIsoDate(next) &&
+                          receiptYear(next) !== year &&
+                          !form.getFieldState("receiptSequence").isDirty
+                        ) {
+                          form.setValue(
+                            "receiptSequence",
+                            suggestedSequence(props.actions, receiptYear(next)),
+                          );
+                        }
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -181,8 +253,34 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
                 </FormItem>
               )}
             />
-            <SubmitButton className="h-11">{m.admin_booking_mark_paid_submit()}</SubmitButton>
           </div>
+          <FormField
+            control={form.control}
+            name="receiptSequence"
+            render={(field) => (
+              <FormItem className="mt-4">
+                <FormLabel>{m.admin_booking_receipt_number()}</FormLabel>
+                <div className="flex flex-wrap items-center gap-3">
+                  <InputGroup className="h-11 max-w-48">
+                    <InputGroupAddon>
+                      <InputGroupText className="font-mono text-base text-foreground">{`${year}-`}</InputGroupText>
+                    </InputGroupAddon>
+                    <FormControl>
+                      <InputGroupInput
+                        autoComplete="off"
+                        className="font-mono text-base md:text-base"
+                        inputMode="numeric"
+                        {...field.field}
+                      />
+                    </FormControl>
+                  </InputGroup>
+                  <SubmitButton className="h-11">{m.admin_booking_mark_paid_submit()}</SubmitButton>
+                </div>
+                <FormDescription>{m.admin_booking_receipt_number_hint()}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
           <p className="mt-3 text-sm text-muted-foreground">{m.admin_booking_mark_paid_hint()}</p>
           <div className="mt-3 empty:hidden">
             <ActionProblem control={form.control} />

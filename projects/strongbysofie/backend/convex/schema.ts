@@ -54,7 +54,9 @@ export default defineSchema({
       "adminNoticeState.kind",
       "adminNoticeState.notifyBy",
     ])
-    .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
+    .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"])
+    // A paid booking's receipt number: `markPaid` checks a number the admin typed is free.
+    .index("by_state_receipt_number", ["state.receipt.number"]),
 
   // One row per admin who turned off the email about each new booking
   // (`admins.setNotifications`, at `/admin/settings`). No row means on: every
@@ -166,21 +168,10 @@ export default defineSchema({
     .index("by_profileId", ["profileId"]),
 
   // The receipt number series: one row per year, made by the first receipt of
-  // that year or by an admin saying where her own numbering got to
-  // (`settings.setNextReceiptNumber`). `bookings.markPaid` takes `next` and
-  // bumps it in the mutation that marks a booking paid, so the site never
-  // uses a number twice; an admin may move `next` up, but never back to or
-  // below `issuedUpTo`.
+  // that year. `bookings.markPaid` takes `next` (or the number the admin
+  // typed, if no receipt has it) and moves `next` past it in the mutation
+  // that marks a booking paid, so no number is used twice.
   receiptCounters: defineTable({
-    /**
-     * The highest sequence the site itself has issued this year, `0` for
-     * none.
-     *
-     * @todo Rows made before admins could move the series lack it, and reads
-     * take `next - 1` (every number below `next` was the site's then).
-     * Backfill it, then make it required.
-     */
-    issuedUpTo: v.optional(v.number()),
     next: v.number(),
     year: v.number(),
   }).index("by_year", ["year"]),

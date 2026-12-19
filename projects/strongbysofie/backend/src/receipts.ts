@@ -73,7 +73,7 @@ type ReceiptBody = {
   readonly kind: "sale";
   /**
    * `<year>-<sequence>`, e.g. `2027-001`. Receipts issued before the series
-   * took over Sofie's own numbering keep their `2027-001`.
+   * took over Sofie's own numbering keep their `SBS-2027-0001`.
    */
   readonly number: string;
   readonly payment: {
@@ -127,28 +127,8 @@ export function formatReceiptNumber(opts: { sequence: number; year: number }) {
   return `${opts.year}-${String(opts.sequence).padStart(3, "0")}`;
 }
 
-/** The highest number a year's series may be set to: a typo's guard, far above any real year. */
+/** The highest place in a year's series an admin may type: a typo's guard. */
 export const MAX_RECEIPT_SEQUENCE = 99_999;
-
-/** A year's receipt series, as `settings.getReceiptSeries` answers it. */
-export type ReceiptSeries = {
-  /** The highest number the site itself has issued that year; `0` for none. */
-  readonly issuedUpTo: number;
-  /** The number the next receipt gets. */
-  readonly next: number;
-  readonly year: number;
-};
-
-/**
- * Why `settings.setNextReceiptNumber` refused to move a year's series:
- * `RECEIPT_NUMBER_INVALID` for a next number that isn't a whole number from
- * 1 to {@link MAX_RECEIPT_SEQUENCE} (or a year that isn't one), and
- * `RECEIPT_NUMBER_TAKEN` for one at or below the highest the site has
- * issued that year (`issuedUpTo`), which would hand out a number twice.
- */
-export type ReceiptSeriesRejection =
-  | { readonly code: "RECEIPT_NUMBER_INVALID" }
-  | { readonly code: "RECEIPT_NUMBER_TAKEN"; readonly issuedUpTo: number };
 
 /** The year whose series a payment's receipt belongs to: the year of `paidOn` (`YYYY-MM-DD`). */
 export function receiptYear(paidOn: string) {
