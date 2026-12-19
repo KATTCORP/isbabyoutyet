@@ -1539,7 +1539,7 @@ being tried: nothing more is sent.
 
 </details>
 
-**Test emails.** `emailPreview.sendTest({ email, variant, locale })`
+**Test emails.** `emailPreview.sendTest({ email, variant, locale, vat })`
 (admins only, `Not authenticated` / `Not authorized` otherwise) renders one
 of [`emailPreviews.ts`](src/emailPreviews.ts)'s made-up emails, the same
 ones the admin's email preview shows, and sends it to **the signed-in
@@ -1625,7 +1625,8 @@ inline styles, dark on white, so it prints) and as plain text. It works for
 friskvårdsbidrag, and the email says so.
 
 **What it says:** the receipt number, the receipt date, the seller (name,
-address, organisation number, "Godkänd för F-skatt"), the buyer's name, what
+address, organisation number, her VAT number when she charges VAT,
+"Godkänd för F-skatt"), the buyer's name, what
 was bought (course type and title, start date, weeks, the chosen days and
 times, the number of sessions; for a single class its date instead), the
 amount, the VAT in it (rate, VAT and the amount without it) or "Ingen moms
@@ -1651,7 +1652,19 @@ never changes a receipt that was issued. Nothing edits it.
 
 **VAT** is included in the price: `amount × rate / (100 + rate)`, rounded to
 the öre (93,40 kr of 1 650 kr at 6 %). Whether any is charged is the seller's
-`vat` setting.
+`vat` setting, copied onto the receipt when it is issued. A registered
+seller's receipt also has a "Momsreg.nr" / "VAT number" row under the
+organisation number: `SE`, its ten digits and `01` (`vatNumber` in
+[`seller.ts`](src/seller.ts); `SE556677889901` for `556677-8899`, a sole
+trader's from her personnummer the same way), derived from the copy, so it
+needs no setting of its own.
+
+**The booking emails say the same about the price.** The confirmation's
+"Pris" and the admins' notification's "Belopp" have the course pages' line
+under the amount: "Inkl. 6 % moms" / "Incl. 6% VAT" when the seller is
+registered, "Ingen moms tillkommer" / "No VAT added" when not, nothing
+until the seller details are saved (`bookings.bookingEmailContext`'s
+`vat`, read when the email is written).
 
 **Refunds** have no flow yet, which is why a paid booking can't be
 cancelled. The data leaves room for one: a credit receipt would be

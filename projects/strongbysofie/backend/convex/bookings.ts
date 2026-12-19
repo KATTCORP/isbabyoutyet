@@ -79,6 +79,7 @@ import {
   courseSessionValidator,
   courseVenueValidator,
   localizedValidator,
+  sellerVatValidator,
   weekdayValidator,
 } from "./courseValidators";
 import { getLiveCourse, listLiveCourses } from "./courses";
@@ -1140,6 +1141,8 @@ export const bookingEmailContext = internalQuery({
         weeks: course.weeks,
       },
       payment: await getSellerPayment(ctx),
+      // As the course pages say it now (`courses.priceVat`): the price includes it or not.
+      vat: (await getStoredSeller(ctx))?.vat ?? null,
     };
   },
   returns: v.union(
@@ -1170,6 +1173,7 @@ export const bookingEmailContext = internalQuery({
         weeks: v.number(),
       }),
       payment: v.union(sellerPaymentValidator, v.null()),
+      vat: v.union(sellerVatValidator, v.null()),
     }),
     v.null(),
   ),

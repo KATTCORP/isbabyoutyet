@@ -17,6 +17,16 @@ export type SellerVat =
       readonly registered: true;
     };
 
+/**
+ * The VAT registration number (momsregistreringsnummer) Skatteverket gives
+ * a registered seller: `SE`, the ten digits of her organisation number (a
+ * sole trader's personnummer) and `01`, e.g. `SE556677889901` for
+ * `556677-8899`.
+ */
+export function vatNumber(organisationNumber: string) {
+  return `SE${organisationNumber.replaceAll(/\D/g, "").slice(-10)}01`;
+}
+
 /** The seller's details apart from the organisation number. */
 export type SellerDetails = {
   /** Street and postal lines, as they print under the name. */

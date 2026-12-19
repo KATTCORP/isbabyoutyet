@@ -111,6 +111,30 @@ test("without payment details, the confirmation says the invoice comes by email"
   }
 });
 
+test("the price says whether it includes VAT, on the line under it, or nothing without a note", async () => {
+  const registered = await renderBookingConfirmationEmail(SAMPLE_CONFIRMATION);
+  const unregistered = await renderBookingConfirmationEmail({
+    ...SAMPLE_CONFIRMATION,
+    vatNote: "Ingen moms tillkommer",
+  });
+  const unknown = await renderBookingConfirmationEmail({ ...SAMPLE_CONFIRMATION, vatNote: null });
+
+  expect(registered.text).toContain("Pris: 1 650,00 kr\n      Inkl. 6\u00A0% moms\n");
+  expect(visibleText(registered.html)).toContain("Pris 1 650,00 kr\nInkl. 6 % moms Bokningsnummer");
+  expect(unregistered.text).toContain("Pris: 1 650,00 kr\n      Ingen moms tillkommer\n");
+  expect(visibleText(unregistered.html)).toContain("Ingen moms tillkommer");
+  expect(unknown.text).toContain("Pris: 1 650,00 kr\nBokningsnummer");
+  expect(unknown.text).not.toContain("moms");
+
+  const notification = await renderBookingNotificationEmail(SAMPLE_NOTIFICATION);
+  expect(notification.text).toContain("Belopp: 1 650,00 kr\n        Inkl. 6\u00A0% moms\n");
+  const notificationWithout = await renderBookingNotificationEmail({
+    ...SAMPLE_NOTIFICATION,
+    vatNote: null,
+  });
+  expect(notificationWithout.text).not.toContain("moms");
+});
+
 test("a single class is named by its date, and the women's class says it is without babies", async () => {
   const email = await renderBookingConfirmationEmail({
     ...SAMPLE_CONFIRMATION,

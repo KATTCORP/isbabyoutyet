@@ -21,10 +21,11 @@ import type { CourseFields } from "./courseRules";
 import { DEMO_COURSES, DEMO_SELLER } from "./demoData";
 import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
 import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
-import { previewVariant } from "./emailPreviewCatalog";
-import type { EmailPreviewRequest } from "./emailPreviewCatalog";
+import { previewVariant, previewVat } from "./emailPreviewCatalog";
+import type { EmailPreviewRequest, EmailPreviewVat } from "./emailPreviewCatalog";
 import type { SupportedLocale } from "./i18n";
 import { buildReceipt, openedReceipt } from "./receipts";
+import type { SellerVat } from "./seller";
 
 /** 12 January 2027, in the morning in Stockholm: when the made-up booking was made. */
 const BOOKED_AT = Date.UTC(2027, 0, 12, 9, 30);
@@ -37,11 +38,22 @@ function demoCourse(slug: string): CourseFields {
   return course;
 }
 
+/**
+ * The made-up seller's VAT in each case: registered at 6 % (the rate for
+ * sports and exercise), or not registered. Set here rather than read from
+ * `DEMO_SELLER`, so both can always be previewed.
+ */
+const PREVIEW_VAT = {
+  registered: { ratePercent: 6, registered: true },
+  unregistered: { registered: false },
+} as const satisfies Record<EmailPreviewVat, SellerVat>;
+
 /** A booking of the spring mammaträning on both days, or of the single class between the holidays. */
 function bookingContext(opts: {
   locale: SupportedLocale;
   single: boolean;
   siteUrl: string;
+  vat: EmailPreviewVat;
   withPayment: boolean;
 }): BookingEmailContext {
   const course = demoCourse(opts.single ? "mellandagspass-2026" : "mammatraning-var-2027");
@@ -77,14 +89,16 @@ function bookingContext(opts: {
       weeks: course.weeks,
     },
     payment: opts.withPayment ? DEMO_SELLER.payment : null,
+    vat: PREVIEW_VAT[opts.vat],
   };
 }
 
-/** A paid booking's receipt: the course by bankgiro without VAT, or the single class by Swish with 6 % VAT. */
+/** A paid booking's receipt: the course paid by bankgiro, or the single class by Swish. */
 function receiptContext(opts: {
   locale: SupportedLocale;
   single: boolean;
   siteUrl: string;
+  vat: EmailPreviewVat;
 }): ReceiptEmailContext {
   const booking = bookingContext({ ...opts, withPayment: true });
   const course = booking.course;
@@ -103,7 +117,7 @@ function receiptContext(opts: {
       approvedForFSkatt: DEMO_SELLER.approvedForFSkatt,
       name: DEMO_SELLER.name,
       organisationNumberEncrypted: "",
-      vat: opts.single ? DEMO_SELLER.vat : { registered: false },
+      vat: PREVIEW_VAT[opts.vat],
     },
     sessionIds: booking.booking.sessionIds,
     sessionsPerWeek: booking.booking.sessionIds.length,
@@ -122,17 +136,20 @@ function receiptContext(opts: {
 
 /**
  * The email `request` names, rendered for `envelope` exactly as the
- * backend would send it. The admins' notification is always in Swedish;
- * its language says which language the made-up participant booked in.
+ * backend would send it, from a seller with or without VAT. The admins'
+ * notification is always in Swedish; its language says which language the
+ * made-up participant booked in.
  */
 export async function renderEmailPreview(
   request: EmailPreviewRequest,
   envelope: EmailEnvelope,
 ): Promise<RenderedEmail> {
   const variant = previewVariant(request);
-  const common: Pick<EmailPreviewRequest, "locale"> & Pick<EmailEnvelope, "siteUrl"> = {
+  const common: Pick<EmailPreviewRequest, "locale"> &
+    Pick<EmailEnvelope, "siteUrl"> & { readonly vat: EmailPreviewVat } = {
     locale: request.locale,
     siteUrl: envelope.siteUrl,
+    vat: previewVat(request.vat),
   };
   switch (request.email) {
     case "booking-confirmation": {
@@ -155,7 +172,7 @@ export async function renderEmailPreview(
       );
     }
     case "receipt": {
-      const context = receiptContext({ ...common, single: variant === "single-vat" });
+      const context = receiptContext({ ...common, single: variant === "single" });
       return await renderReceiptEmail(receiptEmailInput(context, envelope));
     }
     case "password-reset": {

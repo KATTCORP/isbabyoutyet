@@ -23,17 +23,38 @@ export const EMAIL_PREVIEWS = {
   "booking-confirmation": ["course-payment", "course-invoice", "single-payment", "single-invoice"],
   "booking-notification": ["course", "single"],
   "password-reset": ["default"],
-  receipt: ["course", "single-vat"],
+  receipt: ["course", "single"],
 } as const satisfies Record<EmailPreviewId, ReadonlyArray<string>>;
 
 export type EmailPreviewVariant = (typeof EMAIL_PREVIEWS)[EmailPreviewId][number];
 
-/** Which email, in which made-up case and language. */
+/**
+ * Whether the made-up seller is VAT-registered (at 6 %) or not: every
+ * email that prints a price can be previewed both ways. The first is the
+ * default.
+ */
+export const EMAIL_PREVIEW_VATS = ["registered", "unregistered"] as const;
+
+export type EmailPreviewVat = (typeof EMAIL_PREVIEW_VATS)[number];
+
+/** The emails whose prices say something about VAT: all but the password reset. */
+export function previewShowsVat(email: EmailPreviewId) {
+  return email !== "password-reset";
+}
+
+/** The VAT case `vat` names, else the first. */
+export function previewVat(vat: string): EmailPreviewVat {
+  return EMAIL_PREVIEW_VATS.find((candidate) => candidate === vat) ?? "registered";
+}
+
+/** Which email, in which made-up case and language, from a seller with or without VAT. */
 export type EmailPreviewRequest = {
   readonly email: EmailPreviewId;
   readonly locale: SupportedLocale;
   /** One of the email's own; anything else shows its first. */
   readonly variant: string;
+  /** One of {@link EMAIL_PREVIEW_VATS}; anything else is `registered`. */
+  readonly vat: string;
 };
 
 /** The variant `request` names when it is one of the email's, else the email's first. */

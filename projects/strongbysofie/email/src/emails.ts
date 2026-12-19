@@ -59,7 +59,14 @@ export type BookingConfirmationEmailInput = EmailEnvelope & {
   readonly reference: string;
   /** When a course that runs for weeks starts and for how long; `null` for a single class, named by its date. */
   readonly schedule: { readonly start: string; readonly weeks: number } | null;
+  /** Under the price, as on the course pages: `Inkl. 6 % moms` / `Ingen moms tillkommer`; `null` says nothing. */
+  readonly vatNote: string | null;
 };
+
+/** The price, and its VAT note on the line under it when there is one. */
+function amountWithVat(input: { readonly amount: string; readonly vatNote: string | null }) {
+  return input.vatNote === null ? input.amount : `${input.amount}\n${input.vatNote}`;
+}
 
 function lines(...texts: ReadonlyArray<string | null>) {
   return texts.filter((text) => text !== null);
@@ -112,7 +119,7 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
         [labels.course, input.courseTitle],
         ...schedule,
         [labels.place, input.place],
-        [labels.amount, input.amount],
+        [labels.amount, amountWithVat(input)],
         [labels.reference, input.reference],
       ],
     },
@@ -173,6 +180,8 @@ export type BookingNotificationEmailInput = EmailEnvelope & {
   readonly reference: string;
   /** A single class is named by its date: one "Dag". */
   readonly singleClass: boolean;
+  /** Under the amount, as in the participant's confirmation; `null` says nothing. */
+  readonly vatNote: string | null;
 };
 
 function orDash(value: string | null) {
@@ -198,7 +207,7 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
       ? [[labels.babyAge, orDash(input.babyAge)] as const]
       : []),
     [labels.language, copy.languages[input.bookingLocale]],
-    [labels.amount, input.amount],
+    [labels.amount, amountWithVat(input)],
     [labels.reference, input.reference],
   ];
   return {

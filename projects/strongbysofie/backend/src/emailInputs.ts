@@ -24,6 +24,7 @@ import { paymentInstructions } from "./payment";
 import type { SellerPayment } from "./payment";
 import { formatDay, formatPrice, receiptView, sessionLines } from "./receipts";
 import type { Receipt } from "./receipts";
+import type { SellerVat } from "./seller";
 import { stockholmDate } from "./timeZone";
 
 /**
@@ -55,6 +56,8 @@ export type BookingEmailContext = {
   };
   /** The seller's payment details; `null` when no seller details are saved. */
   readonly payment: SellerPayment | null;
+  /** Whether the price includes VAT, as the seller details say; `null` when none are saved. */
+  readonly vat: SellerVat | null;
 };
 
 /** A booking's facts without the link to its page: what the admins' notification is written from. */
@@ -87,6 +90,31 @@ function chosenDays(context: BookingNotificationContext, locale: SupportedLocale
     const note = chosen[index]?.note;
     return note ? `${line} (${note[locale]})` : line;
   });
+}
+
+const VAT_NOTE = {
+  en: { included: (rate: string) => `Incl. ${rate}% VAT`, none: "No VAT added" },
+  sv: { included: (rate: string) => `Inkl. ${rate}\u00A0% moms`, none: "Ingen moms tillkommer" },
+} as const satisfies Record<
+  SupportedLocale,
+  { readonly included: (rate: string) => string; readonly none: string }
+>;
+
+/**
+ * "Inkl. 6 % moms" / "Ingen moms tillkommer": the line the course pages put
+ * under a price (`priceVatNote` in the web app), for under the email's.
+ * `null` (say nothing) until the seller details are saved.
+ */
+function priceVatNote(locale: SupportedLocale, vat: SellerVat | null) {
+  if (vat === null) {
+    return null;
+  }
+  const note = VAT_NOTE[locale];
+  if (!vat.registered) {
+    return note.none;
+  }
+  const tag = locale === "sv" ? "sv-SE" : "en-GB";
+  return note.included(new Intl.NumberFormat(tag).format(vat.ratePercent));
 }
 
 function firstName(name: string) {
@@ -137,6 +165,7 @@ export function confirmationEmailInput(
         : { start: formatDay(locale, course.startDate), weeks: course.weeks },
     siteUrl: envelope.siteUrl,
     subjectPrefix: envelope.subjectPrefix,
+    vatNote: priceVatNote(locale, context.vat),
   };
 }
 
@@ -169,6 +198,7 @@ export function notificationEmailInput(
     singleClass: course.weeks === 1,
     siteUrl: envelope.siteUrl,
     subjectPrefix: envelope.subjectPrefix,
+    vatNote: priceVatNote("sv", input.context.vat),
   };
 }
 
