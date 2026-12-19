@@ -930,7 +930,7 @@ test("an email whose booking is gone, or whose receipt can't be printed, isn't s
   await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("notification") });
 
   expect(reported(env.errors)).toEqual([
-    `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt SBS-2027-0001 can't be printed: its seller is unreadable`,
+    `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt 2027-001 can't be printed: its seller is unreadable`,
     `Booking ${bea.reference}: receipt not sent, and not tried again: The booking has no receipt to email`,
     "Booking (gone): notification not sent, and not tried again: The booking to email is gone",
   ]);

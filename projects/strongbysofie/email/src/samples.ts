@@ -77,7 +77,7 @@ export const SAMPLE_RECEIPT: ReceiptEmailInput = {
     heading: "Kvitto",
     note: "Det här mejlet är ditt kvitto. Spara eller skriv ut det om du vill söka friskvårdsbidrag hos din arbetsgivare. 💛",
     rows: [
-      ["Kvittonummer", "SBS-2027-0001"],
+      ["Kvittonummer", "2027-001"],
       ["Kvittodatum", "14 januari 2027"],
       ["Säljare", "Sofie Exempelsson (demo)\nExempelgatan 1\n211 00 Malmö"],
       ["Organisationsnummer", "000000-0000"],
@@ -95,7 +95,7 @@ export const SAMPLE_RECEIPT: ReceiptEmailInput = {
       ["Bokningsnummer", "Q2MXHP"],
     ],
   },
-  receiptNumber: "SBS-2027-0001",
+  receiptNumber: "2027-001",
   siteUrl: SITE_URL,
   subjectPrefix: "",
 };

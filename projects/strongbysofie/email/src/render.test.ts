@@ -252,7 +252,7 @@ test("the notification of a women's class or a single class leaves out what does
 test("the receipt prints every row it is given, in order, in both versions", async () => {
   const email = await renderReceiptEmail(SAMPLE_RECEIPT);
 
-  expect(email.subject).toBe("Ditt kvitto SBS-2027-0001");
+  expect(email.subject).toBe("Ditt kvitto 2027-001");
   const html = visibleText(email.html);
   let after = 0;
   for (const [label, value] of SAMPLE_RECEIPT.receipt.rows) {
@@ -270,7 +270,7 @@ test("the receipt prints every row it is given, in order, in both versions", asy
   expect(links(email.html)).toContain(SAMPLE_RECEIPT.bookingUrl);
 
   const english = await renderReceiptEmail({ ...SAMPLE_RECEIPT, locale: "en" });
-  expect(english.subject).toBe("Your receipt SBS-2027-0001");
+  expect(english.subject).toBe("Your receipt 2027-001");
   expect(english.text).toContain("Hi Anna!");
 });
 

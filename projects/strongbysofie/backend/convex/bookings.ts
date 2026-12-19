@@ -599,7 +599,7 @@ const adminBookingValidator = v.object({
   paymentMethod: v.union(paymentMethodValidator, v.null()),
   /** When the receipt email went out; `null` if it hasn't. */
   receiptEmailedAt: v.union(v.number(), v.null()),
-  /** The receipt's number, e.g. `SBS-2027-0001`; `null` unless `paid`. */
+  /** The receipt's number, e.g. `2027-001`; `null` unless `paid`. */
   receiptNumber: v.union(v.string(), v.null()),
   reference: v.string(),
   sessionIds: v.array(v.string()),
@@ -970,9 +970,10 @@ export const retryEmail = machineMutation({
 });
 
 /**
- * The next number of `year`'s receipt series, e.g. `SBS-2027-0001`. The read,
+ * The next number of `year`'s receipt series, e.g. `2027-001`. The read,
  * the bump and the booking's patch are one transaction, so two receipts never
- * get the same number and a number is never skipped.
+ * get the same number. It also notes the number as the highest the site has
+ * issued, at or below which `settings.setNextReceiptNumber` never moves the series.
  */
 async function takeReceiptNumber(ctx: MutationCtx, year: number) {
   const counter = await ctx.db
@@ -981,9 +982,12 @@ async function takeReceiptNumber(ctx: MutationCtx, year: number) {
     .unique();
   const sequence = counter?.next ?? 1;
   if (counter) {
-    await ctx.db.patch("receiptCounters", counter._id, { next: sequence + 1 });
+    await ctx.db.patch("receiptCounters", counter._id, {
+      issuedUpTo: sequence,
+      next: sequence + 1,
+    });
   } else {
-    await ctx.db.insert("receiptCounters", { next: sequence + 1, year });
+    await ctx.db.insert("receiptCounters", { issuedUpTo: sequence, next: sequence + 1, year });
   }
   return formatReceiptNumber({ sequence, year });
 }

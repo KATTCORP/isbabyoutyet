@@ -7,6 +7,7 @@ import { use } from "react";
 
 import { CalendarFeedCard } from "@/components/admin/calendar-feed-card";
 import { NotificationsCard } from "@/components/admin/notifications-card";
+import { ReceiptSeriesCard } from "@/components/admin/receipt-series-card";
 import { SettingsView } from "@/components/admin/settings-view";
 import { adminCalendarLinks } from "@/lib/admin-calendar";
 import { hasDemoLogin } from "@/lib/has-demo-login";
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/admin/settings")({
     const [handles] = await load(opts.context.queryClient, {
       calendar: swr(convexQuery(api.calendarFeed.getToken), {}),
       notifications: swr(convexQuery(api.admins.getNotifications), {}),
+      receiptSeries: swr(convexQuery(api.settings.getReceiptSeries), {}),
       seller: swr(convexQuery(api.settings.getSeller), {}),
     });
     return handles;
@@ -44,6 +46,12 @@ function SettingsPage() {
   );
   const bookingNotifications = use(notificationsThenable)?.bookingNotifications ?? true;
   const setNotifications = useMutation(api.admins.setNotifications);
+  const [receiptSeriesThenable] = useQuery(
+    convexQuery(api.settings.getReceiptSeries),
+    handles.receiptSeries,
+  );
+  const receiptSeries = use(receiptSeriesThenable);
+  const setNextReceiptNumber = useMutation(api.settings.setNextReceiptNumber);
 
   return (
     <div className="space-y-12">
@@ -56,6 +64,16 @@ function SettingsPage() {
         seller={seller}
         testData={hasDemoLogin}
       />
+      {receiptSeries === null ? null : (
+        <ReceiptSeriesCard
+          // Starts again from what is saved whenever that moves (a receipt issued, another admin's change).
+          key={`${receiptSeries.year}-${receiptSeries.next}`}
+          onSave={async (next) => {
+            await setNextReceiptNumber({ next, year: receiptSeries.year });
+          }}
+          series={receiptSeries}
+        />
+      )}
       <CalendarFeedCard
         links={token === null ? null : adminCalendarLinks({ siteUrl: siteOrigin(), token })}
         onRotate={async () => {

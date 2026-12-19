@@ -196,7 +196,7 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
    * Swish number; `null` otherwise (then the invoice comes by email).
    */
   readonly payment: PaymentInstructions | null;
-  /** For example `SBS-2027-0001`; `null` unless `paid`. */
+  /** For example `2027-001`; `null` unless `paid`. */
   readonly receiptNumber: string | null;
   /** Where the booking is, as its page says it (`BookingPageStatus`). */
   readonly status: BookingPageStatus;

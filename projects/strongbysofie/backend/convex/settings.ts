@@ -1,6 +1,7 @@
 /**
  * What Sofie sets up once at `/admin`: the seller details every receipt
- * prints, and where participants pay (bankgiro, Swish) and how soon. They live in the single `settings` row rather than in this public
+ * prints, where participants pay (bankgiro, Swish) and how soon, and where
+ * the year's receipt numbers carry on from her own. They live in the single `settings` row rather than in this public
  * repo, and the organisation number (a sole trader's is her personnummer) is
  * stored sealed. See the backend README's Receipts section.
  */
@@ -8,8 +9,11 @@ import { ConvexError, v } from "convex/values";
 import { COURSES_CACHE_TAG } from "../src/cacheTags";
 import { NO_PAYMENT_DETAILS } from "../src/payment";
 import type { SellerPayment } from "../src/payment";
+import { MAX_RECEIPT_SEQUENCE } from "../src/receipts";
+import type { ReceiptSeries, ReceiptSeriesRejection } from "../src/receipts";
 import { checkSeller } from "../src/seller";
 import type { Seller, SellerRejection, SellerVat, StoredSeller } from "../src/seller";
+import { stockholmDate } from "../src/timeZone";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { WithoutSystemFields } from "convex/server";
@@ -123,6 +127,95 @@ export const saveSeller = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     await saveCheckedSeller(ctx, args.seller);
+    return null;
+  },
+  returns: v.null(),
+});
+
+/**
+ * `year`'s receipt series: its row, the number the next receipt gets
+ * (`next`, `1` before any), and the highest the site itself issued
+ * (`issuedUpTo`, `0` before any).
+ */
+async function receiptSeries(
+  ctx: Pick<QueryCtx, "db">,
+  year: number,
+): Promise<ReceiptSeries & { readonly counter: Doc<"receiptCounters"> | null }> {
+  const counter = await ctx.db
+    .query("receiptCounters")
+    .withIndex("by_year", (q) => q.eq("year", year))
+    .unique();
+  const next = counter?.next ?? 1;
+  return { counter, issuedUpTo: counter?.issuedUpTo ?? next - 1, next, year };
+}
+
+/**
+ * Admins: this year's receipt series (Stockholm's year): `next`, the
+ * number the next receipt gets, and `issuedUpTo`, the highest the site
+ * issued itself, which `next` must stay above. `null` for anyone else.
+ */
+export const getReceiptSeries = query({
+  args: {},
+  handler: async (ctx) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const year = Number(stockholmDate(Date.now()).slice(0, 4));
+    const series = await receiptSeries(ctx, year);
+    return { issuedUpTo: series.issuedUpTo, next: series.next, year };
+  },
+  returns: v.union(
+    v.object({ issuedUpTo: v.number(), next: v.number(), year: v.number() }),
+    v.null(),
+  ),
+});
+
+/**
+ * Admins: say which number `year`'s next receipt gets, so the site's carry
+ * on from the ones Sofie wrote herself: `next: 74` makes it `2026-074`.
+ * Moving it up is always fine; it may come back down only to just above the
+ * highest number the site has issued that year, so no number is ever given
+ * twice. Throws `Not authenticated` / `Not authorized` for anyone else, and
+ * a `ConvexError` `ReceiptSeriesRejection` otherwise.
+ */
+export const setNextReceiptNumber = mutation({
+  args: { next: v.number(), year: v.number() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    if (
+      !Number.isInteger(args.next) ||
+      args.next < 1 ||
+      args.next > MAX_RECEIPT_SEQUENCE ||
+      !Number.isInteger(args.year) ||
+      args.year < 2000 ||
+      args.year > 9999
+    ) {
+      const rejection: ReceiptSeriesRejection = { code: "RECEIPT_NUMBER_INVALID" };
+      throw new ConvexError(rejection);
+    }
+    const series = await receiptSeries(ctx, args.year);
+    if (args.next <= series.issuedUpTo) {
+      const rejection: ReceiptSeriesRejection = {
+        code: "RECEIPT_NUMBER_TAKEN",
+        issuedUpTo: series.issuedUpTo,
+      };
+      throw new ConvexError(rejection);
+    }
+    const row: WithoutSystemFields<Doc<"receiptCounters">> = {
+      issuedUpTo: series.issuedUpTo,
+      next: args.next,
+      year: args.year,
+    };
+    if (series.counter) {
+      await ctx.db.replace("receiptCounters", series.counter._id, row);
+    } else {
+      await ctx.db.insert("receiptCounters", row);
+    }
+    console.log("settings.receipt_series_set", {
+      from: series.next,
+      to: args.next,
+      year: args.year,
+    });
     return null;
   },
   returns: v.null(),

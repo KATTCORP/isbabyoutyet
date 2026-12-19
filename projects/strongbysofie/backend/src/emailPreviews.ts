@@ -108,7 +108,7 @@ function receiptContext(opts: {
     buyerName: booking.booking.participant.name,
     course: { ...course, sessions: [...course.sessions] },
     issuedAt: opts.single ? Date.UTC(2026, 11, 18, 10) : Date.UTC(2027, 0, 14, 10),
-    number: opts.single ? "SBS-2026-0013" : "SBS-2027-0001",
+    number: opts.single ? "2026-013" : "2027-001",
     payment: opts.single
       ? { method: "swish", paidOn: "2026-12-18" }
       : { method: "bankgiro", paidOn: "2027-01-13" },

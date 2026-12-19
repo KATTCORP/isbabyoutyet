@@ -42,7 +42,7 @@ const BEA_PAID = adminBooking({
     personalNumber: null,
   },
   paymentMethod: "swish",
-  receiptNumber: "SBS-2027-0001",
+  receiptNumber: "2027-001",
   reference: "AB2222",
   sessionIds: ["thu"],
   status: "paid",
@@ -76,9 +76,7 @@ async function renderBookings(opts: {
 }
 
 function paying() {
-  return vi
-    .fn<MarkPaid>()
-    .mockResolvedValue({ alreadyPaid: false, receiptNumber: "SBS-2027-0002" });
+  return vi.fn<MarkPaid>().mockResolvedValue({ alreadyPaid: false, receiptNumber: "2027-002" });
 }
 
 function refusing(code: BookingAdminErrorCode) {
@@ -124,7 +122,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
   const bea = document.querySelector<HTMLElement>("#AB2222")?.textContent ?? "";
   for (const expected of [
     m.admin_booking_status_paid(),
-    "SBS-2027-0001",
+    "2027-001",
     "14 januari 2027",
     m.admin_payment_swish(),
     m.admin_bookings_personal_number_unreadable(),
@@ -157,7 +155,7 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     paidOn: "2027-01-15",
   } satisfies Parameters<MarkPaid>[0]);
   await vi.waitFor(() => {
-    expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "SBS-2027-0002" }));
+    expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "2027-002" }));
   });
 
   fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
@@ -311,7 +309,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
     "Anna Andersson;Anna;Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
   );
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;NA2222");
-  expect(bea).toContain("SBS-2027-0001;2027-01-14;Mammaträning vår");
+  expect(bea).toContain("2027-001;2027-01-14;Mammaträning vår");
   expect(end).toBe("");
 });
 

@@ -166,10 +166,21 @@ export default defineSchema({
     .index("by_profileId", ["profileId"]),
 
   // The receipt number series: one row per year, made by the first receipt of
-  // that year. `bookings.markPaid` takes `next` and bumps it in the mutation
-  // that marks a booking paid, so the series has no gaps and no number is
-  // used twice.
+  // that year or by an admin saying where her own numbering got to
+  // (`settings.setNextReceiptNumber`). `bookings.markPaid` takes `next` and
+  // bumps it in the mutation that marks a booking paid, so the site never
+  // uses a number twice; an admin may move `next` up, but never back to or
+  // below `issuedUpTo`.
   receiptCounters: defineTable({
+    /**
+     * The highest sequence the site itself has issued this year, `0` for
+     * none.
+     *
+     * @todo Rows made before admins could move the series lack it, and reads
+     * take `next - 1` (every number below `next` was the site's then).
+     * Backfill it, then make it required.
+     */
+    issuedUpTo: v.optional(v.number()),
     next: v.number(),
     year: v.number(),
   }).index("by_year", ["year"]),

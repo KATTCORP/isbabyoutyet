@@ -47,7 +47,7 @@ const BEA_PAID = bookingSummary({
   paidOn: "2027-01-14",
   participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
   paymentMethod: "swish",
-  receiptNumber: "SBS-2027-0001",
+  receiptNumber: "2027-001",
   reference: "AB2222",
   status: "paid",
 });

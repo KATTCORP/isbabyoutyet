@@ -16,7 +16,7 @@ const loader: (opts: { context: { queryClient: AppQueryClient } }) => Promise<ob
 
 type SellerAnswer = FunctionReturnType<typeof api.settings.getSeller>;
 
-test("the settings page loads the seller details, the calendar's token and the notification setting side by side", async () => {
+test("the settings page loads the seller details, the receipt series, the calendar's token and the notification setting side by side", async () => {
   const answer: SellerAnswer = { seller: null };
   const queryFn = vi.fn<() => Promise<SellerAnswer>>(async () => answer);
   await using client = stubQueryClientResource(queryFn);
@@ -24,9 +24,10 @@ test("the settings page loads the seller details, the calendar's token and the n
   await expect(loader({ context: { queryClient: client.queryClient } })).resolves.toMatchObject({
     calendar: expect.anything(),
     notifications: expect.anything(),
+    receiptSeries: expect.anything(),
     seller: expect.anything(),
   });
-  expect(queryFn).toHaveBeenCalledTimes(3);
+  expect(queryFn).toHaveBeenCalledTimes(4);
 });
 
 test("the settings page is titled as its section", () => {

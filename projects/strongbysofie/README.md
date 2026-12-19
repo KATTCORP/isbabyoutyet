@@ -82,8 +82,11 @@ details, so receipts can be issued straight away.
   link to and which shows where it stands. _Avoid:_
   order, registration.
 - **Receipt:** what a booking gets when it is marked paid: a number in the
-  year's series (`SBS-2027-0001`) and a fixed copy of who sold what to whom,
-  emailed to the participant, also for friskvårdsbidrag. Not the invoice,
+  year's series (`2027-001`; the first ones the site issued were
+  `SBS-2027-0001`) and a fixed copy of who sold what to whom, emailed to
+  the participant, also for friskvårdsbidrag. The series carries on from
+  the receipts Sofie writes by hand: she sets the next number at
+  `/admin/settings` ("Kvittonummer"). Not the invoice,
   which Sofie sends from Fortnox.
 - **Seller details:** Sofie's business as receipts print it (name,
   organisation number, address, F-skatt, VAT), and the **payment details**

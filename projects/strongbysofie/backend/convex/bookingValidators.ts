@@ -164,7 +164,7 @@ export const receiptValidator = v.object({
   }),
   /** Only sales so far. A refund flow would add `credit`, in the same number series. */
   kind: v.literal("sale"),
-  /** `SBS-<year>-<sequence>`, from `receiptCounters`. */
+  /** `<year>-<sequence>` (`2027-001`; older receipts `SBS-2027-0001`), from `receiptCounters`. */
   number: v.string(),
   payment: v.object({
     method: paymentMethodValidator,

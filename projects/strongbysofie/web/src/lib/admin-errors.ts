@@ -1,5 +1,6 @@
 import { SELLER_PROBLEMS } from "@strongbysofie/backend/src/seller";
 import type { McpTokenProblem } from "@strongbysofie/backend/src/mcpTokens";
+import type { ReceiptSeriesRejection } from "@strongbysofie/backend/src/receipts";
 import type { SellerProblem } from "@strongbysofie/backend/src/seller";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
@@ -57,4 +58,18 @@ export function mcpTokenProblem(error: Error): McpTokenProblem | null {
   }
   const parsed = mcpTokenRejection.safeParse(error.data);
   return parsed.success ? parsed.data.problem : null;
+}
+
+const receiptSeriesRejectionSchema = z.discriminatedUnion("code", [
+  z.object({ code: z.literal("RECEIPT_NUMBER_INVALID") }),
+  z.object({ code: z.literal("RECEIPT_NUMBER_TAKEN"), issuedUpTo: z.number() }),
+]);
+
+/** Why `settings.setNextReceiptNumber` refused the number, or `null` for another error. */
+export function receiptSeriesRejection(error: Error): ReceiptSeriesRejection | null {
+  if (!(error instanceof ConvexError)) {
+    return null;
+  }
+  const parsed = receiptSeriesRejectionSchema.safeParse(error.data);
+  return parsed.success ? parsed.data : null;
 }
