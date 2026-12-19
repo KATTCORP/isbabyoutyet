@@ -139,7 +139,7 @@ test("every course page says whether its prices include VAT: saving another VAT 
   expect(await marks(backend.t)).toMatchObject([{ tag: "courses", version: 1 }]);
 
   await admin.mutation(api.settings.saveSeller, {
-    seller: { ...DEMO_SELLER, vat: { ratePercent: 6, registered: true } },
+    seller: { ...DEMO_SELLER, vat: { registered: false } },
   });
   expect(await marks(backend.t)).toMatchObject([{ tag: "courses", version: 2 }]);
   await admin.mutation(api.settings.saveSeller, {

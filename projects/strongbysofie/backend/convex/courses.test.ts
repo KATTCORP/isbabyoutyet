@@ -102,7 +102,9 @@ test("public courses say whether their prices include VAT, as the seller details
   });
   expect(await priceVat()).toEqual({ byRef: null, listed: [null] });
 
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, vat: { registered: false } },
+  });
   expect(await priceVat()).toEqual({
     byRef: { registered: false },
     listed: [{ registered: false }],
