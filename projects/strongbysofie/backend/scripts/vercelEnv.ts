@@ -55,7 +55,7 @@ export class PersonalDataKeyError extends Schema.TaggedError<PersonalDataKeyErro
 ) {}
 
 /**
- * The key this deployment seals personnummer with (`personalDataCrypto.ts`).
+ * The key this deployment seals personal data with (`personalDataCrypto.ts`).
  * Production must have its own in the Vercel project's `PERSONAL_DATA_KEY`:
  * a missing or malformed one, or the public development key, fails the build.
  * A preview uses the Vercel project's Preview value when there is one and

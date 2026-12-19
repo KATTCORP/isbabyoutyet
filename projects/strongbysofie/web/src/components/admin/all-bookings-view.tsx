@@ -61,7 +61,7 @@ function status(value: string) {
  * Every booking across the courses, newest first, to filter by course and
  * by status. Each row leads to the booking's card on its course's page;
  * "Ladda ner CSV" exports what the filter shows (the page fetches the
- * personnummer and addresses for it then, and not before).
+ * addresses for it then, and not before).
  *
  * @internal Exported for tests.
  */

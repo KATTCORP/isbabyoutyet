@@ -456,8 +456,7 @@ test("every booking is listed with its course, days, amount and reference, linki
   const cia = document.querySelector('[data-booking-row="SBSCIAC2222"]');
   expect(cia?.querySelector("a")).toBeNull();
   expect(cia?.textContent).toContain(m.admin_bookings_course_deleted());
-  // No personnummer and no address anywhere in the list.
-  expect(document.body.textContent).not.toContain("9802");
+  // No address anywhere in the list.
   expect(document.body.textContent).not.toContain("Exempelgatan");
 });
 
@@ -542,7 +541,7 @@ test("with no bookings at all, the page says when they appear and where to go", 
   expect(screen.queryByRole("button", { name: m.admin_bookings_download_csv() })).toBeNull();
 });
 
-test("customers are one row per person, with their bookings inside, and no personnummer or address", async () => {
+test("customers are one row per person, with their bookings inside, and no address", async () => {
   const again = bookingSummary({
     course: TJEJ_COURSE,
     createdAt: Date.parse("2027-01-15T08:00:00.000Z"),

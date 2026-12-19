@@ -39,15 +39,17 @@ const previewEnv = {
 } satisfies Record<string, string>;
 
 /**
- * A Convex CLI that accepts `env set`, the demo data reset, the course seed
+ * A Convex CLI that accepts `env set`, the personnummer cleanup (answering
+ * that `cleared` bookings had one), the demo data reset, the course seed
  * (answering that `inserted` courses went in), the bookings seed (answering
  * that `bookings` went in, with the demo seller when any did) and the demo
  * admin seed (answering whether it `created` the account), and dies on
  * anything else.
  */
 function fakeConvex(
-  seeds: { bookings: number; created: boolean; inserted: number } = {
+  seeds: { bookings: number; cleared: number; created: boolean; inserted: number } = {
     bookings: 21,
+    cleared: 0,
     created: true,
     inserted: 4,
   },
@@ -56,6 +58,9 @@ function fakeConvex(
     const command = call.args.slice(0, 2).join(" ");
     if (command === "env set" || command === "env remove") {
       return Effect.succeed("");
+    }
+    if (command === "run personalNumberCleanup:removeFromBookings") {
+      return Effect.succeed(JSON.stringify({ cleared: seeds.cleared }));
     }
     if (command === "run demoReset:resetDemoData") {
       return Effect.succeed(JSON.stringify({ deleted: 4 }));
@@ -90,24 +95,30 @@ function configureWith(services: {
 }
 
 describe("configureVercel", () => {
-  it.effect("production: sets the runtime env through stdin only, and never seeds", () =>
-    Effect.gen(function* () {
-      const convex = fakeConvex();
+  it.effect(
+    "production: sets the runtime env through stdin only, removes stored personnummer, and never seeds",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex({ bookings: 0, cleared: 3, created: false, inserted: 0 });
 
-      yield* configureWith({ convex, env: productionEnv });
+        yield* configureWith({ convex, env: productionEnv });
 
-      expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
-      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
-        ...SECRETS,
-        EMAIL_FROM: "hello@example.com",
-        SITE_URL: "https://strongbysofie.se",
-        VERCEL_ENV: "production",
-      });
-      const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
-      for (const value of Object.values(SECRETS)) {
-        expect(argv).not.toContain(value);
-      }
-    }),
+        expect(convex.calls.map((call) => call.args)).toStrictEqual([
+          ["env", "set", "--force"],
+          ["run", "personalNumberCleanup:removeFromBookings", "{}"],
+        ]);
+        expect(yield* TestConsole.logLines).toContain("Removed the personnummer from 3 bookings");
+        expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
+          ...SECRETS,
+          EMAIL_FROM: "hello@example.com",
+          SITE_URL: "https://strongbysofie.se",
+          VERCEL_ENV: "production",
+        });
+        const argv = convex.calls.map((call) => call.args.join(" ")).join("\n");
+        for (const value of Object.values(SECRETS)) {
+          expect(argv).not.toContain(value);
+        }
+      }),
   );
 
   it.effect(
@@ -120,6 +131,7 @@ describe("configureVercel", () => {
 
         expect(convex.calls.map((call) => call.args)).toStrictEqual([
           ["env", "set", "--force", "--preview-name", "feat/demo"],
+          ["run", "personalNumberCleanup:removeFromBookings", "{}", "--preview-name", "feat/demo"],
           ["env", "remove", "RESEND_API_KEY", "--preview-name", "feat/demo"],
           ["env", "remove", "RESEND_WEBHOOK_SECRET", "--preview-name", "feat/demo"],
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
@@ -134,6 +146,7 @@ describe("configureVercel", () => {
           VERCEL_ENV: "preview",
         });
         const logLines = yield* TestConsole.logLines;
+        expect(logLines).toContain("No booking has a personnummer");
         expect(logLines).toContain("Reset the demo data (4 rows removed)");
         expect(logLines).toContain("Seeded 4 placeholder courses");
         expect(logLines).toContain("Seeded 21 demo bookings");
@@ -233,7 +246,7 @@ describe("configureVercel", () => {
 
   it.effect("preview: a backend that already has courses and the demo admin is left alone", () =>
     Effect.gen(function* () {
-      const convex = fakeConvex({ bookings: 0, created: false, inserted: 0 });
+      const convex = fakeConvex({ bookings: 0, cleared: 0, created: false, inserted: 0 });
 
       yield* configureWith({ convex, env: previewEnv });
 

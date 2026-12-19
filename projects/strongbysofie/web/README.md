@@ -292,7 +292,7 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   translated), but starts with the choice that matters: the days, with the
   places left on each and the price for the days picked. Then first and
   last name ("Förnamn" and "Efternamn", side by side from `sm` up, stacked
-  on a phone; Fortnox needs both), personnummer, street, postal code and
+  on a phone; Fortnox needs both), street, postal code and
   city, email; Instagram username (with her text about
   the round's group chat: a username given means she adds them), health and
   injuries (a help text per course kind), and for mammaträning the baby's
@@ -340,9 +340,6 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   throwing it, so the route's `onBook` hands it back to the form
   (`OnBook` in [`src/lib/bookings.ts`](src/lib/bookings.ts)); only a call
   that failed shows "Bokningen gick inte att skicka".
-- **The personnummer** is rewritten when the field is left, never while
-  typing, by the backend's own parser (`normalizePersonalNumber`):
-  `ÅÅÅÅMMDD-NNNN`. Invalid input is left as typed.
 - **After booking** the form moves on (replacing itself in the history) to
   the booking's own page, `/booking/$token`
   ([`src/routes/booking/$token.tsx`](src/routes/booking/$token.tsx),
@@ -401,7 +398,7 @@ Seven sections, in the header of every admin page:
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                                         |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                                                                                                      |
-| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                                                                                                           |
+| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                                                                                                                            |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                                                                                                        |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                                                                                                        |
 | `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?lang=`, `?width=`, `?view=`)                 | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                            |
@@ -474,10 +471,11 @@ Seven sections, in the header of every admin page:
   red with Resend's reason. Every such problem is also the first to-do on
   `/admin` ("Mejl som inte kom fram"), with a link to the booking's card
   and "Markera som klart" once Sofie has reached the person another way.
-- **Personnummer and addresses** are shown on a booking's own card and
-  written to CSV files, nowhere else. The lists across courses come from
-  `bookings.listAll`, which has neither; exporting such a list fetches them
-  with `bookings.personalData` when the button is pressed.
+- **Addresses** are shown on a booking's own card and written to CSV
+  files, nowhere else. The lists across courses come from
+  `bookings.listAll`, which has none; exporting such a list fetches them
+  with `bookings.personalData` when the button is pressed. No personnummer
+  is asked for or shown.
 - **Email preview** ([`emails-view.tsx`](src/components/admin/emails-view.tsx),
   [`email-previews.ts`](src/lib/email-previews.ts)): a list of every email;
   opening one renders it in its loader with the backend's own made-up cases
@@ -496,7 +494,7 @@ Seven sections, in the header of every admin page:
   backend's fake sender only logs it.
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
   name, last name (empty for a booking made before the form asked for
-  them apart), personnummer, street, postal code, city and email first (Fortnox's
+  them apart), street, postal code, city and email first (Fortnox's
   customer import), then days, amount, reference, status, dates, receipt
   number and course. Health and injuries stay on the booking's card. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
@@ -659,7 +657,7 @@ all of them:
   minutes (`REFRESH-INTERVAL`, `X-PUBLISHED-TTL`), which Apple and
   Outlook may honour and Google ignores. Swedish; `?lang=en` for English.
 - **No personal data:** it reads `calendarFeed.courses`, which answers
-  counts only (no names, emails or personnummer).
+  counts only (no names or emails).
 - **The token is the key:** no sign-in (calendar apps can't), but the
   address has 256 random bits, one per admin, kept in the backend's
   `calendarFeeds` table ([backend](../backend/README.md#admin-calendar)).

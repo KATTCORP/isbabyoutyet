@@ -1,7 +1,6 @@
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import { courseProblems } from "@strongbysofie/backend/src/courseRules";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
-import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
 import { expect, test } from "vitest";
 
 import {
@@ -246,11 +245,5 @@ test("the test data is a course, a booking and a seller that are made up and val
   expect(courseFormIssues(course)).toEqual([]);
   expect(courseProblems({ ...courseInput(course), slug: "x" })).toEqual([]);
   expect(testBooking(7).email).toBe("test.testsson.7@example.com");
-  // The participant is an adult of a believable age, not someone born in 1890.
-  const today = "2026-12-16";
-  const digits = normalizePersonalNumber({ input: testBooking(7).personalNumber, today });
-  const age = Number(today.slice(0, 4)) - Number(digits?.slice(0, 4));
-  expect(age).toBeGreaterThanOrEqual(18);
-  expect(age).toBeLessThanOrEqual(80);
   expect(TEST_SELLER.organisationNumber).toBe("000000-0000");
 });

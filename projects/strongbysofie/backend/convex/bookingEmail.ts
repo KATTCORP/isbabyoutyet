@@ -12,8 +12,7 @@
  * - when Sofie marks it paid, the receipt to the participant.
  *
  * The facts are formatted by `src/emailInputs.ts` and laid out by
- * `@strongbysofie/email`. No email carries a personnummer or the
- * participant's address. Delivered through `deliverEmail` like the
+ * `@strongbysofie/email`. No email carries the participant's address. Delivered through `deliverEmail` like the
  * password-reset email (the fake sender on previews and backends marked
  * `EMAIL_SENDER=fake`, Resend elsewhere), each
  * attempt recorded in the Resend component (`resendComponent.ts`) and sent

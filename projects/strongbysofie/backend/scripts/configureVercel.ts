@@ -10,10 +10,15 @@
  * demo courses, the demo seller details and bookings, and the demo admin
  * (test@example.com / password, which the preview's login form fills in).
  * So every push shows the seed its own code has, whatever an earlier push or
- * a visitor left behind. The env goes first: the bookings seed seals
- * personnummer with `PERSONAL_DATA_KEY`. Production is never reset or
+ * a visitor left behind. The env goes first: the bookings seed seals the
+ * seller's organisation number and each booking's page token with
+ * `PERSONAL_DATA_KEY`. Production is never reset or
  * seeded: Sofie enters real courses there, and a known password must never
  * open its `/admin`.
+ * On every deployment, production included, it then removes the
+ * personnummer bookings were once stored with
+ * (`personalNumberCleanup:removeFromBookings`), which does nothing once they
+ * are gone.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
  * Is Baby Out Yet?'s version also runs migrations; add that step here with
@@ -41,6 +46,20 @@ const resetDemoData = Effect.gen(function* () {
     returns: Schema.Struct({ deleted: Schema.Number }),
   });
   yield* Console.log(`Reset the demo data (${reset.deleted} rows removed)`);
+});
+
+/** `personalNumberCleanup:removeFromBookings`: the personnummer old bookings were stored with goes. */
+const removePersonalNumbers = Effect.gen(function* () {
+  const removed = yield* runFunction({
+    args: {},
+    functionName: "personalNumberCleanup:removeFromBookings",
+    returns: Schema.Struct({ cleared: Schema.Number }),
+  });
+  yield* Console.log(
+    removed.cleared > 0
+      ? `Removed the personnummer from ${removed.cleared} bookings`
+      : "No booking has a personnummer",
+  );
 });
 
 /** `seed:seedPlaceholderCourses`, which only fills an empty table. */
@@ -105,6 +124,7 @@ export const configureVercel = Effect.gen(function* () {
       SITE_URL: deployment.siteUrl,
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
+    yield* removePersonalNumbers;
     if (deployment.isPreview) {
       yield* removeEnv(PRODUCTION_ONLY_ENV);
       yield* resetDemoData;

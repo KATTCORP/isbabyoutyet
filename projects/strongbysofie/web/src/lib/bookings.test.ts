@@ -48,7 +48,6 @@ const ARGS: StartBookingArgs = {
     email: "anna@example.com",
     firstName: "Anna",
     lastName: "Andersson",
-    personalNumber: "18900101-9802",
   },
   sessionIds: ["tue"],
 };

@@ -5,7 +5,7 @@
  * `convex/bookingEmail.ts` sends what comes out, and the admin's email
  * preview (`emailPreviews.ts`) shows the same.
  *
- * No email carries a personnummer or the participant's address: nothing
+ * No email carries the participant's address: nothing
  * here has them.
  */
 import type {
@@ -29,7 +29,7 @@ import { stockholmDate } from "./timeZone";
 
 /**
  * A new booking and its course, as `bookings.bookingEmailContext` hands
- * them over: only what the emails print, so no personnummer and no address.
+ * them over: only what the emails print, so no address.
  */
 export type BookingEmailContext = {
   readonly booking: {

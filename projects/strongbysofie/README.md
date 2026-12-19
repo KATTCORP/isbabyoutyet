@@ -103,8 +103,10 @@ details, so receipts can be issued straight away.
   the admin course form's price labels follow the same setting: "Pris (kr,
   inkl. 6 % moms)", "Pris (kr)" with a note that no VAT is added, or "Pris
   (kr, inkl. eventuell moms)" with a link to the settings until they are saved.
-- **Personnummer:** collected at booking for the invoice. Stored encrypted
-  and shown only to admins; never in an email. See
+- **Personnummer:** not asked for. An invoice needs only the buyer's name
+  and address, and a receipt for friskvårdsbidrag none. The only one
+  stored is the seller's organisation number (a sole trader's is her
+  personnummer), encrypted. See
   [Personal data](backend/README.md#personal-data).
 - **Admin:** an account whose `userProfiles.isAdmin` is set by hand (see
   [the backend README](backend/README.md#admins)). Admins sign in at

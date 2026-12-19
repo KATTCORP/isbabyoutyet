@@ -272,10 +272,7 @@ test("list_courses answers every live course, drafts included, with its places, 
       expect(text).not.toContain(detail);
     }
   }
-  for (const booking of DEMO_BOOKINGS) {
-    expect(text).not.toContain(booking.personalNumber);
-  }
-  for (const forbidden of ["personalNumber", "participant", "email", "reference", "accessToken"]) {
+  for (const forbidden of ["participant", "email", "reference", "accessToken"]) {
     expect(text).not.toContain(forbidden);
   }
 });
@@ -445,7 +442,6 @@ test("a recorded past round is never shown to the public as bookable and takes n
       email: "anna@example.com",
       firstName: "Anna",
       lastName: "Andersson",
-      personalNumber: "18900101-9802",
     },
     sessionIds: ["wed"],
   });
@@ -567,7 +563,6 @@ async function bookedCourse(t: TestConvex, token: string) {
         email: "anna@example.com",
         firstName: "Anna",
         lastName: "Andersson",
-        personalNumber: "18900101-9802",
       },
       sessionIds: ["wed"],
     }),

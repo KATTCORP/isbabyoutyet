@@ -12,7 +12,7 @@ export const convexEnvSchema = z.object({
    */
   EMAIL_SENDER: z.literal("fake").optional(),
   /**
-   * Seals personnummer in the database (`personalDataCrypto.ts`): 32 random
+   * Seals personal data in the database (`personalDataCrypto.ts`): 32 random
    * bytes as base64. Once a deployment has stored data under a key, changing
    * it makes that data unreadable.
    */

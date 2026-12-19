@@ -160,8 +160,7 @@ export type NotificationConfirmation = "delivered" | "pending" | "sent" | "undel
 /** A new booking, as the admins' notification says it: who, what, and how to reach them. */
 export type BookingNotificationEmailInput = EmailEnvelope & {
   /**
-   * The admin pages, `<site>/admin`, where the personnummer and address
-   * are; the last line links to its settings, where an admin turns these
+   * The admin pages, `<site>/admin`, where the address is; the last line links to its settings, where an admin turns these
    * emails off.
    */
   readonly adminUrl: string;
@@ -194,8 +193,8 @@ function orDash(value: string | null) {
 
 /**
  * The notification to the admins, always in Swedish: who booked what, how
- * to reach them and what they answered, in the order of the form. Never the personnummer or the
- * address: those are only at `/admin`, which it links to.
+ * to reach them and what they answered, in the order of the form. Never the
+ * address: that is only at `/admin`, which it links to.
  */
 export function bookingNotificationContent(input: BookingNotificationEmailInput): EmailContent {
   const copy = NOTIFICATION_COPY;

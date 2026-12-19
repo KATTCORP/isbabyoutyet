@@ -40,12 +40,6 @@ export type BookingParticipant = {
   readonly firstName: string;
   /** "Efternamn": 1–60 characters once trimmed; stored with single spaces. */
   readonly lastName: string;
-  /**
-   * A Swedish personnummer as typed (`YYYYMMDD-NNNN`, `YYYYMMDDNNNN`,
-   * `YYMMDD-NNNN`, `YYMMDDNNNN`), for the invoice. Stored encrypted, as
-   * twelve digits, and only admins read it back.
-   */
-  readonly personalNumber: string;
 };
 
 /**

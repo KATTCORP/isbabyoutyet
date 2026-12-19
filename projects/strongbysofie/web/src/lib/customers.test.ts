@@ -40,7 +40,7 @@ test("customers are the people who booked, one per email address, the latest fir
   expect(customersFromBookings([])).toEqual([]);
 });
 
-test("an export of a list across courses gets its personnummer and addresses from what was fetched for it", () => {
+test("an export of a list across courses gets its addresses from what was fetched for it", () => {
   const file = bookingsExportFile({
     bookings: [BEA, FIRST],
     locale: "sv",
@@ -48,7 +48,6 @@ test("an export of a list across courses gets its personnummer and addresses fro
       {
         address: { city: "Malmö", postalCode: "211 34", street: "Exempelgatan 1" },
         id: FIRST.id,
-        personalNumber: "189001019802",
       },
     ],
   });
@@ -57,12 +56,11 @@ test("an export of a list across courses gets its personnummer and addresses fro
   expect(file.mimeType).toBe("text/csv;charset=utf-8");
   const [, bea, anna] = file.text.slice(1).split("\r\n");
   // Nothing was fetched for Bea: her cells are empty, never someone else's.
-  expect(bea?.split(";").slice(0, 7)).toEqual(["Bea Berg", "Bea", "Berg", "", "", "", ""]);
-  expect(anna?.split(";").slice(0, 7)).toEqual([
+  expect(bea?.split(";").slice(0, 6)).toEqual(["Bea Berg", "Bea", "Berg", "", "", ""]);
+  expect(anna?.split(";").slice(0, 6)).toEqual([
     "Anna Andersson",
     "Anna",
     "Andersson",
-    "18900101-9802",
     "Exempelgatan 1",
     "211 34",
     "Malmö",

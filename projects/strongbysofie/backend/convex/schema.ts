@@ -45,7 +45,7 @@ export default defineSchema({
   ]),
 
   // One participant's place on a course (`bookings.ts`). Never deleted: a
-  // cancelled booking keeps its row. The personnummer is stored sealed.
+  // cancelled booking keeps its row.
   bookings: defineTable(bookingFieldsValidator)
     .index("by_reference", ["reference"])
     .index("by_accessTokenHash", ["accessTokenHash"])

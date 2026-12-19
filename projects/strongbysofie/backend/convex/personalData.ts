@@ -1,5 +1,6 @@
 /**
- * Sealing and opening personnummer with this deployment's key
+ * Sealing and opening personal data (the seller's organisation number, a
+ * booking's page token) with this deployment's key
  * (`PERSONAL_DATA_KEY`; see `src/personalDataCrypto.ts` and the backend
  * README's "Personal data" section). Never logs a value, sealed or not.
  */
@@ -23,7 +24,7 @@ async function personalDataKey() {
   return await importPersonalDataKey(encoded);
 }
 
-/** `plaintext` as sealed text, the only form a personnummer is stored in. */
+/** `plaintext` as sealed text, the only form personal data is stored in. */
 export async function sealWithDeploymentKey(plaintext: string) {
   return await sealPersonalData({ key: await personalDataKey(), plaintext });
 }

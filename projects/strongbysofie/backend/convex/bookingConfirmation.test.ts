@@ -137,8 +137,6 @@ function startArgs(courseId: string, email = "anna@example.com"): StartArgs {
       email,
       firstName: "Anna",
       lastName: "Andersson",
-      // From Skatteverket's published test numbers; nobody's.
-      personalNumber: "18900101-9802",
     },
     sessionIds: ["tue"],
   };
@@ -220,7 +218,7 @@ async function runDueNow(t: TestConvex) {
   }
 }
 
-/** Everything logged and reported, to check no address, personnummer or link is in it. */
+/** Everything logged and reported, to check no address or link is in it. */
 function everythingLogged(env: ReturnType<typeof setup>) {
   return JSON.stringify([
     env.errors.mock.calls.map((call) =>

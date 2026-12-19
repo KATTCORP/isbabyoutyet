@@ -15,7 +15,6 @@ function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
     lastName: "Andersson",
     name: "Anna Andersson",
     paidOn: null,
-    personalNumber: "189001019802",
     postalCode: "211 34",
     receiptNumber: null,
     reference: "NA2222",
@@ -40,7 +39,6 @@ test("the file starts with a byte order mark and a header, and has one line per 
     "Namn",
     "Förnamn",
     "Efternamn",
-    "Personnummer",
     "Gatuadress",
     "Postnummer",
     "Ort",
@@ -54,12 +52,12 @@ test("the file starts with a byte order mark and a header, and has one line per 
     "Betald",
     "Kurs",
   ]);
-  expect(first?.split(";")).toHaveLength(16);
+  expect(first?.split(";")).toHaveLength(15);
   expect(second).toContain("Bea Berg");
   expect(rest).toBe("");
 });
 
-test("a row is semicolon-separated, Fortnox's customer columns first, with the personnummer and dates as they are written", () => {
+test("a row is semicolon-separated, Fortnox's customer columns first, with the dates as they are written", () => {
   const [, line] = lines(
     bookingsCsv([row({ paidOn: "2027-01-14", receiptNumber: "2027-001", status: "paid" })]),
   );
@@ -69,7 +67,6 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
       "Anna Andersson",
       "Anna",
       "Andersson",
-      "18900101-9802",
       "Exempelgatan 1",
       "211 34",
       "Malmö",
@@ -86,17 +83,16 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
   );
 });
 
-test("a personnummer that couldn't be opened, and an unpaid booking, leave their cells empty", () => {
-  const [, line] = lines(bookingsCsv([row({ personalNumber: null })]));
+test("an unpaid booking leaves its receipt number and payment date empty", () => {
+  const [, line] = lines(bookingsCsv([row({})]));
 
-  expect(line?.split(";")[3]).toBe("");
-  expect(line?.split(";").slice(13, 15)).toEqual(["", ""]);
+  expect(line?.split(";").slice(12, 14)).toEqual(["", ""]);
 });
 
 test("a booking made before the form asked for first and last name apart has its full name only", () => {
   const [, line] = lines(bookingsCsv([row({ firstName: null, lastName: null })]));
 
-  expect(line?.split(";").slice(0, 4)).toEqual(["Anna Andersson", "", "", "18900101-9802"]);
+  expect(line?.split(";").slice(0, 4)).toEqual(["Anna Andersson", "", "", "Exempelgatan 1"]);
 });
 
 test("a semicolon, a quote and a line break are quoted, with quotes doubled", () => {

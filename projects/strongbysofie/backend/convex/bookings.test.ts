@@ -21,7 +21,6 @@ import {
 } from "./test.setup";
 
 // From Skatteverket's published test numbers; nobody's.
-const PERSONAL_NUMBER = "189001019802";
 const STREET = "Hemliga gatan 7";
 
 /**
@@ -103,7 +102,6 @@ function participant(name: string): StartArgs["participant"] {
     email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
     firstName,
     lastName: rest.join(" "),
-    personalNumber: "18900101-9802",
   };
 }
 
@@ -210,7 +208,7 @@ async function spotsLeft(t: TestConvex) {
   );
 }
 
-test("a booking is priced from the course and answered once, without personnummer or address", async () => {
+test("a booking is priced from the course and answered once, without the address", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -255,7 +253,6 @@ test("a booking is priced from the course and answered once, without personnumme
     name: "Anna Maria Andersson",
   });
   const answered = JSON.stringify(confirmation);
-  expect(answered).not.toContain(PERSONAL_NUMBER);
   expect(answered).not.toContain("9802");
   expect(answered).not.toContain(STREET);
   expect(answered).not.toContain("211 34");
@@ -296,7 +293,6 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
     "firstName",
     "lastName",
     "name",
-    "personalNumberEncrypted",
   ]);
 });
 
@@ -344,7 +340,7 @@ test("a booking made before the form changed still lists, its note shown as heal
   });
 });
 
-test("the personnummer is stored sealed, and only an admin gets it back", async () => {
+test("an admin lists a course's bookings, newest first, with the address", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -356,12 +352,6 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
   await runAll(t);
 
   const rows = await bookingRows(t);
-  expect(JSON.stringify(rows)).not.toContain(PERSONAL_NUMBER);
-  expect(JSON.stringify(rows)).not.toContain("9802");
-  const sealed = rows.map((row) => row.participant.personalNumberEncrypted);
-  expect(sealed).toEqual([expect.stringMatching(/^v1\./), expect.stringMatching(/^v1\./)]);
-  // The same number, sealed twice, never looks the same.
-  expect(sealed[0]).not.toBe(sealed[1]);
 
   const listed = await admin.query(api.bookings.listForCourse, { courseId });
   expect(listed?.map((booking) => booking.reference)).toEqual([second.reference, first.reference]);
@@ -397,7 +387,6 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
-      personalNumber: PERSONAL_NUMBER,
     },
     paymentMethod: null,
     receiptEmailedAt: null,
@@ -451,7 +440,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
     status: "confirmed",
   });
   const everything = JSON.stringify(page);
-  for (const hidden of [PERSONAL_NUMBER, "9802", STREET, "211 34", "Lite ont i axeln"]) {
+  for (const hidden of [STREET, "211 34", "Lite ont i axeln"]) {
     expect(everything).not.toContain(hidden);
   }
   expect((await t.query(api.bookings.byToken, { token: bea.accessToken }))?.reference).toBe(
@@ -641,7 +630,7 @@ test("the admins are told even when the booking's link can't be made: their emai
   expect(emailsSent(env.log)[0]?.text).toContain("Bekräftelsen kom inte fram till");
 });
 
-test("admins list every booking across courses, newest first, without personnummer or address", async () => {
+test("admins list every booking across courses, newest first, without the address", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -722,12 +711,11 @@ test("admins list every booking across courses, newest first, without personnumm
     }),
   ]);
   const everything = JSON.stringify(listed);
-  expect(everything).not.toContain(PERSONAL_NUMBER);
   expect(everything).not.toContain(STREET);
   expect(everything).not.toContain("v1.");
 });
 
-test("admins get the personnummer and address of the bookings an export names", async () => {
+test("admins get the address of the bookings an export names", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -748,27 +736,19 @@ test("admins get the personnummer and address of the bookings an export names", 
     {
       address: { city: "Malmö", postalCode: "211 34", street: STREET },
       id: annaId,
-      personalNumber: PERSONAL_NUMBER,
     },
   ]);
   expect(await admin.query(api.bookings.personalData, { bookingIds: [] })).toEqual([]);
 });
 
-test("a personnummer sealed with another key reads as missing, and the rest still lists", async () => {
+test("a booking stored with a personnummer, from before the form stopped asking, still lists without it", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  await using _restore = makeResource({}, () => {
-    error.mockRestore();
-  });
   const booked = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  const row = await bookingRow(t, booked.reference);
   await t.run(async (ctx) => {
-    const row = await ctx.db.query("bookings").first();
-    if (!row) {
-      throw new Error("expected the booking");
-    }
     await ctx.db.patch("bookings", row._id, {
       participant: {
         ...row.participant,
@@ -777,14 +757,12 @@ test("a personnummer sealed with another key reads as missing, and the rest stil
     });
   });
 
-  const listed = await admin.query(api.bookings.listForCourse, { courseId });
-
-  expect(listed).toMatchObject([
-    { participant: { name: "Anna Andersson", personalNumber: null }, reference: booked.reference },
+  const [listed] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
+  expect(listed?.reference).toBe(booked.reference);
+  expect(listed?.participant).not.toHaveProperty("personalNumber");
+  expect(await admin.query(api.bookings.personalData, { bookingIds: [row._id] })).toEqual([
+    { address: row.participant.address, id: row._id },
   ]);
-  expect(error).toHaveBeenCalledWith("personal_data.unreadable", {
-    what: `bookings.participant.personalNumber of ${booked.reference}`,
-  });
 });
 
 /** How many times a purge of the course pages was asked for (`cdnPurge.ts`'s mark version). */
@@ -932,7 +910,7 @@ test("a course without a limit takes any number, and lowering a limit never show
   ).toMatchObject({ fullSessionIds: ["tue"] });
 });
 
-test("start refuses a bad personnummer and address, with every reason, and stores nothing", async () => {
+test("start refuses a bad address, with every reason, and stores nothing", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -947,7 +925,6 @@ test("start refuses a bad personnummer and address, with every reason, and store
           participant: {
             ...base,
             address: { city: " ", postalCode: "2113", street: "" },
-            personalNumber: "18900101-9803",
           },
         }),
       ),
@@ -955,22 +932,8 @@ test("start refuses a bad personnummer and address, with every reason, and store
   ).toEqual({
     code: "BOOKING_REJECTED",
     fullSessionIds: [],
-    problems: [
-      "PERSONAL_NUMBER_INVALID",
-      "ADDRESS_STREET_INVALID",
-      "ADDRESS_POSTAL_CODE_INVALID",
-      "ADDRESS_CITY_INVALID",
-    ],
+    problems: ["ADDRESS_STREET_INVALID", "ADDRESS_POSTAL_CODE_INVALID", "ADDRESS_CITY_INVALID"],
   });
-  // Someone born tomorrow, on Stockholm's calendar, isn't booking today.
-  expect(
-    await rejectionOf(
-      t.mutation(
-        api.bookings.start,
-        startArgs(courseId, { participant: { ...base, personalNumber: "20270113-0003" } }),
-      ),
-    ),
-  ).toMatchObject({ problems: ["PERSONAL_NUMBER_INVALID"] });
   expect(
     await rejectionOf(
       t.mutation(api.bookings.start, startArgs(courseId, { sessionIds: ["tue", "fri"] })),
@@ -1079,7 +1042,7 @@ test("an attempt recorded for a booking that is gone changes no booking", async 
   ]);
 });
 
-test("a booking sends one confirmation and tells the admins, with no personnummer or address", async () => {
+test("a booking sends one confirmation and tells the admins, with no address", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -1122,7 +1085,6 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   // No seller details saved: the invoice comes by email.
   expect(confirmation?.text).toContain("Fakturan kommer från mig i ett separat mejl");
   const everything = JSON.stringify(sent);
-  expect(everything).not.toContain(PERSONAL_NUMBER);
   expect(everything).not.toContain("9802");
   expect(everything).not.toContain(STREET);
   expect(everything).not.toContain("211 34");
@@ -1476,7 +1438,7 @@ test("an admin may type the receipt number, once per number, and the series carr
   expect(await visitor.query(api.bookings.receiptCounters, {})).toBeNull();
 });
 
-test("each receipt is emailed once, with the seller's number readable and no personnummer", async () => {
+test("each receipt is emailed once, with the seller's number readable and no address", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -1518,7 +1480,6 @@ test("each receipt is emailed once, with the seller's number readable and no per
     expect(sent[0]?.text).toContain(expected);
   }
   const everything = JSON.stringify(sent);
-  expect(everything).not.toContain(PERSONAL_NUMBER);
   expect(everything).not.toContain(STREET);
   expect((await bookingRow(t, anna.reference)).emails.receiptSentAt).not.toBeNull();
 });

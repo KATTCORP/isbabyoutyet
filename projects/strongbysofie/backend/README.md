@@ -26,11 +26,12 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`src/emailPreviews.ts`](src/emailPreviews.ts), [`convex/emailPreview.ts`](convex/emailPreview.ts)                                                                                                                                                                                                                                                                                                                 | Every email with made-up data for the admin's email preview, and `emailPreview.sendTest` (to the signed-in admin only)                                                                                            |
 | [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
-| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
+| [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personal data (the seller's organisation number, a booking's page token) with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                              |
 | [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes, or a day of one fills or frees up ([CDN purge](#cdn-purge))                                                                                               |
 | [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                                                                                                                                                                                                                       | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
+| [`convex/personalNumberCleanup.ts`](convex/personalNumberCleanup.ts)                                                                                                                                                                                                                                                                                                                                               | Removes the personnummer old bookings were stored with, on every deploy ([Schema changes](#schema-changes))                                                                                                       |
 | [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                                                                                                                                                                                                                     | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
-| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                                                                                                                                                                                                               | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
+| [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                                                                                                                                                                                                               | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading an organisation number                                                                  |
 | [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                                                                                                                                                                                                                                                                                             | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                        |
 | [`convex/mcp.ts`](convex/mcp.ts), [`convex/mcpTokens.ts`](convex/mcpTokens.ts), [`src/mcpTokens.ts`](src/mcpTokens.ts)                                                                                                                                                                                                                                                                                             | The [MCP server](#mcp-server-for-ai-agents)'s backend (token check, rate limit, course tools, audit log) and admins' personal access tokens                                                                       |
 | [`scripts/`](scripts/)                                                                                                                                                                                                                                                                                                                                                                                             | Vercel build tasks (`deploy:vercel`, `configure:vercel`), local env setup, `setup:resend-webhook` ([Delivery status](#delivery-status)) and `setup:log-stream` ([Deploy](#deploy-vercel))                         |
@@ -345,7 +346,7 @@ that deployment's address.
 
 A booking is one participant's place on a course. Nothing is paid online:
 the booking form asks what Sofie's own (Google) booking form asks, in its
-order: first and last name, personnummer, address and email (what the invoice needs), the
+order: first and last name, address and email (what the invoice needs), the
 days, an Instagram username for the round's group chat, health and
 injuries, and for mammaträning the baby's age; then two boxes to tick. She
 invoices from Fortnox, and marks the booking paid at `/admin` when the
@@ -415,7 +416,6 @@ reports the confirmation delivered; the place is held throughout.
     firstName: string; // "Förnamn", 1–60 characters once trimmed
     lastName: string; // "Efternamn", 1–60 characters once trimmed
     email: string;
-    personalNumber: string; // "YYYYMMDD-NNNN", "YYYYMMDDNNNN", "YYMMDD-NNNN" or "YYMMDDNNNN"; a space or "+" may replace the dash
     address: {
       street: string;
       postalCode: string;
@@ -435,7 +435,7 @@ reports the confirmation delivered; the place is held throughout.
 // returns BookingStartResult (src/bookingRules.ts):
 //   { outcome: "booked"; booking: BookingConfirmation }
 // | { outcome: "rejected"; rejection: BookingRejection } (below)
-// BookingConfirmation (src/bookings.ts): never the personnummer or address
+// BookingConfirmation (src/bookings.ts): never the address
 {
   accessToken: string; // the key to /booking/<accessToken>: 22 base64url characters
   reference: string; // six characters, e.g. "K7QXMP"
@@ -500,7 +500,7 @@ reports the confirmation delivered; the place is held throughout.
    email's last line links to that switch.
 
 The reason never carries an address (`emailSender.ts` cuts out anything
-shaped like one, also in Resend's own text), a token or a personnummer.
+shaped like one, also in Resend's own text) or a token.
 
 A first try whose action dies is tried again by the machine's `ATTEMPT_STALLED`
 timer ([Sending and retrying](#sending-and-retrying)). Nothing removes a
@@ -555,8 +555,7 @@ Stored normalized: the first and last name with single spaces, and the
 full name (`participant.name`, "First Last") next to them, which is what
 the emails, the receipt's buyer, the booking's page and admin show; the
 email lowercased, the postal code as `NNN NN`, the
-Instagram handle without `@`, the health text trimmed, and the personnummer
-as twelve digits, [sealed](#personal-data).
+Instagram handle without `@`, and the health text trimmed.
 
 The two boxes are only required, never stored: `bookings.start` refuses a
 request without both set to `true` (Convex's argument validation, before
@@ -593,7 +592,6 @@ the argument validator refuses (say, a box not ticked) still throws.
 | `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                 |
 | `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                  |
 | `EMAIL_INVALID`               | Not an email address                                                                         |
-| `PERSONAL_NUMBER_INVALID`     | Not one of the four formats, not a real date that has happened, or a wrong check digit       |
 | `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                          |
 | `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                         |
 | `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                      |
@@ -611,13 +609,6 @@ itself before sending (`checkBooking({ course, request, today })`, with
 request that passes those, and the places only for one that passes the rate
 limits: `TOO_MANY_ATTEMPTS` and `BUSY` arrive without the others (alone or
 together), and `SESSION_FULL` always alone.
-
-A personnummer must be a real date that isn't in the future with the right
-(Luhn) check digit. A space may stand where the dash does. A ten-digit one
-is read as the latest such birthday, or a century before that when it is
-written with a plus (`YYMMDD+NNNN`: someone who has turned 100).
-Coordination numbers (samordningsnummer, the day plus 60) pass. Someone
-without either can't book online.
 
 ### The booking's machines
 
@@ -872,13 +863,12 @@ it.
 It answers `null` for anything that isn't a booking's token: a wrong one,
 the reference, or text that doesn't have a token's shape (which is never
 hashed or looked up). The token is hashed with SHA-256 and the booking
-found through the `by_accessTokenHash` index. **Never the personnummer or
-the address.**
+found through the `by_accessTokenHash` index. **Never the address.**
 
 The token ([`accessToken.ts`](src/accessToken.ts)) lives in three places
 only: the URL of the page, the two emails to the participant, and the
 booking row, as `accessTokenHash` and as `accessTokenEncrypted` (sealed
-like a personnummer, see [Personal data](#personal-data), and opened only
+with the deployment's key, see [Personal data](#personal-data), and opened only
 by the email actions). It is never logged, never an argument of a
 scheduled function, and the web app cuts it out of what it sends to
 Sentry. The admin API never answers it.
@@ -909,7 +899,6 @@ authenticated` / `Not authorized`, like `courses.create`.
       firstName: string | null; // null for a booking made before the form asked for it apart (Schema changes)
       lastName: string | null;
       email: string;
-      personalNumber: string | null; // twelve digits; null if it can't be opened (see Personal data)
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
     };
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
@@ -933,7 +922,7 @@ authenticated` / `Not authorized`, like `courses.create`.
 
 - `bookings.listAll({})` → every booking of every course, any status, newest
   first (at most 1000): what the admin's bookings and customers pages and
-  its overview list. **It opens no personnummer and carries no address**:
+  its overview list. **It carries no address**:
 
   ```ts
   Array<{
@@ -967,11 +956,9 @@ authenticated` / `Not authorized`, like `courses.create`.
   no customers table.
 
 - `bookings.personalData({ bookingIds: Array<Id<"bookings">> })` →
-  `Array<{ id: Id<"bookings">; personalNumber: string | null; address: {
-  street; postalCode; city } }>`: the personnummer (opened) and address of
-  the bookings named, each once, ids of no booking left out. The admin asks
-  for it when it exports a list from `listAll` as CSV, so a personnummer is
-  only opened for a detail (`listForCourse`) or an export.
+  `Array<{ id: Id<"bookings">; address: { street; postalCode; city } }>`:
+  the address of the bookings named, each once, ids of no booking left out.
+  The admin asks for it when it exports a list from `listAll` as CSV.
 - `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
   paid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
   for every live course, drafts included: how many bookings are unpaid and
@@ -1074,7 +1061,7 @@ fared ([Delivery status](#delivery-status)).
   address ([`adminNotificationEmails`](convex/admins.ts)): course, days,
   name, email, Instagram, health and injuries, baby age (mammaträning),
   language, amount and reference, and a link to `/admin` for the
-  personnummer and address. The demo admin is skipped
+  address. The demo admin is skipped
   (`test@example.com` receives nothing), so a preview whose only admin is
   the demo one sends no notification.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
@@ -1088,7 +1075,7 @@ fared ([Delivery status](#delivery-status)).
   as it is when opened. A receipt for a course that
   is deleted or back to draft (or no longer has the booked days) has none.
 
-**No email carries a personnummer or the participant's address.**
+**No email carries the participant's address.**
 
 #### Sending and retrying
 
@@ -1791,26 +1778,26 @@ feed; the reset keeps `calendarFeedVisits` along with the tokens.
 
 ## Personal data
 
-A participant's **personnummer** and the seller's **organisation number**
-(a sole trader's is her personnummer) are encrypted before they are stored,
-so nobody can read them in the Convex dashboard, in an export or in a
-backup. The address, name, email and health text are stored as they are.
+The seller's **organisation number** (a sole trader's is her personnummer)
+and each booking's page token are encrypted before they are stored, so
+nobody can read them in the Convex dashboard, in an export or in a backup.
+A participant's personnummer is neither asked for nor stored: an invoice
+needs only the buyer's name and address, and a receipt for friskvårdsbidrag
+none. The address, name, email and health text are stored as they are.
 
 | Value                        | Stored as                                                              | Read by                                                         |
 | ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Participant's personnummer   | `bookings.participant.personalNumberEncrypted`                         | `bookings.listForCourse`, `bookings.personalData` (admins)      |
 | Seller's organisation number | `settings.seller.organisationNumberEncrypted`                          | `settings.getSeller` (admins)                                   |
-| A booking's page token       | `bookings.accessTokenEncrypted` (and its SHA-256 as `accessTokenHash`) | `bookingEmail.ts`, to link the page in the participant's emails |
 | Its copy on each receipt     | `bookings.state.receipt.seller.organisationNumberEncrypted` (paid)     | `bookingEmail.attempt`, to print the receipt                    |
+| A booking's page token       | `bookings.accessTokenEncrypted` (and its SHA-256 as `accessTokenHash`) | `bookingEmail.ts`, to link the page in the participant's emails |
 
 **How** ([`personalDataCrypto.ts`](src/personalDataCrypto.ts)): AES-256-GCM
 through WebCrypto. Each value gets a fresh random 96-bit IV, and GCM's tag
 makes a changed or truncated value fail to open. The stored text is
 `v1.<iv>.<ciphertext and tag>`, both base64url; the version names the scheme
 and the key, so a later key or scheme can be added as `v2` while `v1` values
-still open. The same personnummer sealed twice gives different text, so two
-bookings by one person can't be matched in the dashboard either (and
-nothing looks a booking up by personnummer).
+still open. The same value sealed twice gives different text, so two
+sealed values can't be matched in the dashboard either.
 
 Resend's webhook bodies are read for the email's id, the event, its time
 and Resend's bounce or failure text, and nothing else is kept (not the
@@ -1841,9 +1828,9 @@ Nothing ever generates a key. To set production's, once:
 3. Keep a copy in a password manager.
 
 **Never change it once bookings exist.** Values sealed with the old key no
-longer open: `bookings.listForCourse` then answers `personalNumber: null`
-for those bookings, `settings.getSeller` an empty `organisationNumber` (save
-it again), and their receipt emails fail; each logs
+longer open: `settings.getSeller` then answers an empty `organisationNumber`
+(save it again), and the emails of bookings made before fail (their receipt,
+and the link to their page); each logs
 `personal_data.unreadable` with the field's name. Putting the old key back
 restores them. The same happens to a preview's existing data if a Preview
 key is added to the Vercel project later.
@@ -1856,8 +1843,7 @@ Preview key first.
 
 Local backends and previews are seeded so every feature has something to
 show; production never is, and each seed refuses to run there. All of it is
-made up ([`demoData.ts`](src/demoData.ts)): the personnummer are from
-Skatteverket's published test numbers, the emails at example.com.
+made up ([`demoData.ts`](src/demoData.ts)), the emails at example.com.
 
 | Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                               | Safe to run again because                                                                             |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -1962,7 +1948,9 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   (and the web build's `VITE_SITE_URL`) is `PRODUCTION_SITE_URL` on
   production, `LIVE_PREVIEW_SITE_URL` on the
   [live preview](../README.md#live-preview) and the branch URL on any other
-  preview ([`src/site.ts`](src/site.ts)). On
+  preview ([`src/site.ts`](src/site.ts)). On every deployment, production
+  included, it then runs `personalNumberCleanup:removeFromBookings`
+  ([Schema changes](#schema-changes)). On
   previews it then removes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`
   from the deployment (`convex env remove`, a no-op when absent), for a
   preview deployed before the fake sender, and empties
@@ -2072,7 +2060,23 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Four transients exist.
+Five transients exist.
+
+**The participant's personnummer.** The booking form no longer asks for a
+personnummer, and nothing writes or reads one, but bookings made while it
+did hold it sealed as `participant.personalNumberEncrypted`. Convex refuses
+a deploy whose schema stored rows don't fit, so the field is optional in
+the table (`storedParticipantValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) until no row has it.
+[`personalNumberCleanup.ts`](convex/personalNumberCleanup.ts)
+(`removeFromBookings`, one transaction, safe to run again) deletes it from
+every booking. `configure:vercel` runs it on every deploy, production
+included, right after setting the env, and the build log says how many
+bookings it cleared ("Removed the personnummer from 3 bookings", or "No
+booking has a personnummer"). **Once a production deploy has run it**, a
+PR drops the field from the schema and deletes the cleanup, its test and
+its step in `configure:vercel`. Should that deploy find a row that still
+has it, Convex refuses the push and nothing changes.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-

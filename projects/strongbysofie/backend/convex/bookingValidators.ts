@@ -29,19 +29,17 @@ export const postalAddressValidator = v.object({
   street: v.string(),
 });
 
-/** `BookingParticipant` as the booking form sends it, the personnummer as typed. */
+/** `BookingParticipant` as the booking form sends it. */
 export const participantInputValidator = v.object({
   address: postalAddressValidator,
   email: v.string(),
   firstName: v.string(),
   lastName: v.string(),
-  personalNumber: v.string(),
 });
 
 /**
- * The participant as stored: email lowercased, the full name ("First Last")
- * next to its parts, and the personnummer only as sealed text
- * (`src/personalDataCrypto.ts`), which nobody reads in the dashboard.
+ * The participant as stored: email lowercased, and the full name
+ * ("First Last") next to its parts.
  */
 const storedParticipantValidator = v.object({
   address: postalAddressValidator,
@@ -62,7 +60,13 @@ const storedParticipantValidator = v.object({
   lastName: v.optional(v.string()),
   /** The full name, "First Last": what emails, receipts and admin show. */
   name: v.string(),
-  personalNumberEncrypted: v.string(),
+  /**
+   * The personnummer, sealed (`src/personalDataCrypto.ts`), from when the
+   * form asked for one. Nothing writes or reads it.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  personalNumberEncrypted: v.optional(v.string()),
   /**
    * E.164. The form no longer asks for a phone number; nothing writes or
    * reads this.

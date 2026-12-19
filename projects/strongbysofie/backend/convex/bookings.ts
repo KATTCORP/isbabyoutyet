@@ -90,7 +90,7 @@ import {
 } from "./courseValidators";
 import { getLiveCourse, listLiveCourses } from "./courses";
 import { supportedLocaleValidator } from "./i18n";
-import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
+import { sealWithDeploymentKey } from "./personalData";
 import { getSellerPayment, getStoredSeller } from "./settings";
 
 /**
@@ -270,7 +270,7 @@ const startArgsValidator = {
  * never waits on Resend: it checks the request against the course
  * (`checkBooking`), the rate limits (`bookingRateLimiter`) and the places
  * left on each chosen session day, and makes the booking (`PARTICIPANT_BOOKED`: the
- * booking machine's `reserved`, the personnummer sealed) with its
+ * booking machine's `reserved`) with its
  * confirmation queued (`emailDeliveries.queueEmail`), all in one
  * transaction, so two people can't take the last place. Its places are
  * held from here on, and the admins hear of it within 15 minutes. The form
@@ -327,7 +327,6 @@ export const start = machineMutation({
           firstName: accepted.participant.firstName,
           lastName: accepted.participant.lastName,
           name: accepted.participant.name,
-          personalNumberEncrypted: await sealWithDeploymentKey(accepted.participant.personalNumber),
         },
         reference,
         sessionIds: [...accepted.sessionIds],
@@ -517,7 +516,7 @@ const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "s
  * receipt number and the day) or cancelled, and while it is booked how to
  * pay for it when Sofie has saved a bankgiro or Swish number. No sign-in:
  * the token is the key. It is hashed and looked up by the hash; `null` for anything that
- * isn't a booking's token. Never the personnummer or the address.
+ * isn't a booking's token. Never the address.
  */
 export const byToken = query({
   args: { token: v.string() },
@@ -603,8 +602,6 @@ const adminBookingValidator = v.object({
     ...namePartsValidator.fields,
     /** The full name, "First Last". */
     name: v.string(),
-    /** Twelve digits, `YYYYMMDDNNNN`; `null` if it can't be opened with this deployment's key. */
-    personalNumber: v.union(v.string(), v.null()),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -621,7 +618,7 @@ const adminBookingValidator = v.object({
 
 /**
  * Admins: every booking of a course, any status, newest first, with the
- * personnummer opened and the address. `null` for anyone else, and `[]` for
+ * address. `null` for anyone else, and `[]` for
  * an unknown course id.
  */
 export const listForCourse = query({
@@ -640,12 +637,6 @@ export const listForCourse = query({
       .take(MAX_COURSE_BOOKINGS);
     const bookings = stored.toSorted(
       (a, b) => b.createdAt - a.createdAt || b._creationTime - a._creationTime,
-    );
-    const personalNumbers = await openWithDeploymentKey(
-      bookings.map((booking) => ({
-        sealed: booking.participant.personalNumberEncrypted,
-        what: `bookings.participant.personalNumber of ${booking.reference}`,
-      })),
     );
     const emails = await Promise.all(
       bookings.map(async (booking) => await bookingEmailStatuses(ctx, booking._id)),
@@ -666,7 +657,6 @@ export const listForCourse = query({
           email: booking.participant.email,
           ...participantNamePartsFromStored(booking.participant),
           name: booking.participant.name,
-          personalNumber: personalNumbers[index] ?? null,
         },
         paymentMethod: receipt?.payment.method ?? null,
         receiptEmailedAt: booking.emails.receiptSentAt,
@@ -687,7 +677,7 @@ const MAX_LISTED_BOOKINGS = 1000;
 
 /**
  * A booking in the lists across courses (`listAll`): who booked what, and
- * where the payment stands. Never the personnummer or the address.
+ * where the payment stands. Never the address.
  */
 const bookingSummaryValidator = v.object({
   amountSek: v.number(),
@@ -723,8 +713,8 @@ const bookingSummaryValidator = v.object({
 /**
  * Admins: every booking of every course, any status, newest first, each
  * with its course and the days booked: what the bookings and customers
- * pages and the overview list. It opens no personnummer and carries no
- * address (`personalData` answers those for an export). `null` for anyone
+ * pages and the overview list. It carries no address (`personalData`
+ * answers that for an export). `null` for anyone
  * else.
  */
 export const listAll = query({
@@ -782,8 +772,8 @@ export const listAll = query({
 });
 
 /**
- * Admins: the personnummer (opened) and the address of the bookings named,
- * for exporting a list that `listAll` answered without them. Ids of no
+ * Admins: the address of the bookings named, for exporting a list that
+ * `listAll` answered without it. Ids of no
  * booking are left out. `null` for anyone else.
  */
 export const personalData = query({
@@ -795,16 +785,9 @@ export const personalData = query({
     const ids = [...new Set(args.bookingIds)].slice(0, MAX_LISTED_BOOKINGS);
     const found = await Promise.all(ids.map(async (id) => await ctx.db.get("bookings", id)));
     const bookings = found.flatMap((booking) => booking ?? []);
-    const personalNumbers = await openWithDeploymentKey(
-      bookings.map((booking) => ({
-        sealed: booking.participant.personalNumberEncrypted,
-        what: `bookings.participant.personalNumber of ${booking.reference}`,
-      })),
-    );
-    return bookings.map((booking, index) => ({
+    return bookings.map((booking) => ({
       address: booking.participant.address,
       id: booking._id,
-      personalNumber: personalNumbers[index] ?? null,
     }));
   },
   returns: v.union(
@@ -812,8 +795,6 @@ export const personalData = query({
       v.object({
         address: postalAddressValidator,
         id: v.id("bookings"),
-        /** Twelve digits; `null` if it can't be opened with this deployment's key. */
-        personalNumber: v.union(v.string(), v.null()),
       }),
     ),
     v.null(),
@@ -1194,7 +1175,7 @@ export const cancel = machineMutation({
 
 // ---------------------------------------------------------------------------
 // Internal steps for `bookingEmail.ts`. They hand the actions only what an
-// email prints: never the personnummer, sealed or not, and never the address.
+// email prints: never the address.
 
 const emailParticipantValidator = v.object({ email: v.string(), name: v.string() });
 
