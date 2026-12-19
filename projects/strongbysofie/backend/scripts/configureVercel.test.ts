@@ -2,11 +2,23 @@
 import { describe, expect, it } from "@effect/vitest";
 import { fakeConvexCli } from "@workspace/convex-cli/testing";
 import dotenv from "dotenv";
-import { ConfigProvider, Effect, Layer, Result } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Result } from "effect";
 import { TestConsole } from "effect/testing";
 import { DEV_PERSONAL_DATA_KEY } from "../src/personalDataCrypto";
 import { LIVE_PREVIEW_BRANCH } from "../src/site";
 import { configureVercel } from "./configureVercel";
+import { webEnvFile } from "./deployVercel";
+
+/** What `deploy:vercel` made for this preview's demo admin. */
+const DEMO_PASSWORD = "k3Jq9vXr-2mT_8wLpZ4nB6cY";
+
+/** The web build's env file as `deploy:vercel` wrote it, for a preview. */
+const PREVIEW_WEB_ENV = [
+  "VITE_CONVEX_URL=https://happy-otter-123.eu-west-1.convex.cloud",
+  "VITE_HAS_DEMO_LOGIN=true",
+  `VITE_DEMO_PASSWORD=${DEMO_PASSWORD}`,
+  "",
+].join("\n");
 
 const SECRETS = {
   BETTER_AUTH_SECRET: "auth-secret-value",
@@ -75,14 +87,27 @@ function fakeConvex(
   });
 }
 
+/**
+ * `configureVercel` against the fakes. Its file system holds only the web
+ * build's env file, with `webEnv` in it (`PREVIEW_WEB_ENV` by default);
+ * `null` leaves it out, as on production.
+ */
 function configureWith(services: {
   convex: ReturnType<typeof fakeConvex>;
   env: Record<string, string>;
+  webEnv?: string | null;
 }) {
+  const webEnv = services.webEnv === undefined ? PREVIEW_WEB_ENV : services.webEnv;
   return configureVercel.pipe(
     Effect.provide(
       Layer.mergeAll(
         services.convex.layer,
+        FileSystem.layerNoop({
+          readFileString: (path) =>
+            path === webEnvFile && webEnv !== null
+              ? Effect.succeed(webEnv)
+              : Effect.die(`unexpected read of ${path}`),
+        }),
         ConfigProvider.layer(ConfigProvider.fromUnknown(services.env)),
       ),
     ),
@@ -94,7 +119,8 @@ describe("configureVercel", () => {
     Effect.gen(function* () {
       const convex = fakeConvex();
 
-      yield* configureWith({ convex, env: productionEnv });
+      // No web env file to read: production has no demo password.
+      yield* configureWith({ convex, env: productionEnv, webEnv: null });
 
       expect(convex.calls.map((call) => call.args)).toStrictEqual([["env", "set", "--force"]]);
       expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toStrictEqual({
@@ -125,7 +151,13 @@ describe("configureVercel", () => {
           ["run", "demoReset:resetDemoData", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedPlaceholderCourses", "{}", "--preview-name", "feat/demo"],
           ["run", "seed:seedDemoBookings", "{}", "--preview-name", "feat/demo"],
-          ["run", "seed:seedDemoAdmin", "{}", "--preview-name", "feat/demo"],
+          [
+            "run",
+            "seed:seedDemoAdmin",
+            JSON.stringify({ password: DEMO_PASSWORD }),
+            "--preview-name",
+            "feat/demo",
+          ],
         ]);
         // With no key in the Vercel project, a preview gets the development one.
         expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
@@ -244,8 +276,21 @@ describe("configureVercel", () => {
       );
       expect(logLines).not.toContain("Saved the demo seller details");
       expect(logLines).toContain(
-        "Demo admin test@example.com already exists — made sure it is an admin",
+        "Demo admin test@example.com already exists — made sure it is an admin with the demo password",
       );
+    }),
+  );
+
+  it.effect("preview: a web env file without the demo password fails before seeding", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+
+      const result = yield* Effect.result(
+        configureWith({ convex, env: previewEnv, webEnv: "VITE_HAS_DEMO_LOGIN=true\n" }),
+      );
+
+      expect(Result.isFailure(result)).toBe(true);
+      expect(convex.calls.some((call) => call.args[0] === "run")).toBe(false);
     }),
   );
 

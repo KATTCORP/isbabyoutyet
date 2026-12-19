@@ -31,7 +31,7 @@ import { sealWithDeploymentKey } from "./personalData";
 import { ensureUserProfileForAuthUser } from "./profileBootstrap";
 import { getStoredSeller, saveCheckedSeller } from "./settings";
 
-/** Demo data, a known password among it, must never reach production. */
+/** Demo data, the demo admin among it, must never reach production. */
 function refuseOnProduction() {
   if (env.VERCEL_ENV === "production") {
     throw new Error("Production is never seeded");
@@ -390,22 +390,27 @@ export const seedDemoBookings = internalMutation({
 });
 
 /**
- * Makes sure the demo admin (`DEMO_ADMIN`, test@example.com / password)
- * exists and is an admin: signs it up through Better Auth if the email is
- * free, makes its profile if it has none, and sets `isAdmin`. Also makes
- * its own admin calendar address (a `calendarFeeds` row) when it has none.
- * A password changed since is left alone. Safe to run on every deploy.
+ * Makes sure the demo admin (`DEMO_ADMIN` in `seedCredentials.ts`) exists,
+ * signs in with `password` and is an admin: signs it up through Better Auth
+ * if the email is free, otherwise sets its password to `password` when it
+ * no longer matches (every preview deploy makes a new one), makes its
+ * profile if it has none, and sets `isAdmin`. Also makes its own admin
+ * calendar address (a `calendarFeeds` row) when it has none. Safe to run on
+ * every deploy.
  */
 export const seedDemoAdmin = internalMutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { password: v.string() },
+  handler: async (ctx, args) => {
     refuseOnProduction();
     const existing = await ctx.runQuery(components.betterAuth.adapter.findOne, {
       model: "user",
       where: [{ field: "email", value: DEMO_ADMIN.email }],
     });
     const created = !existing;
-    const userId = created ? await signUpDemoAdmin(ctx) : String(existing._id);
+    const userId = created ? await signUpDemoAdmin(ctx, args.password) : String(existing._id);
+    if (!created) {
+      await resetDemoAdminPassword(ctx, { password: args.password, userId });
+    }
     await ensureUserProfileForAuthUser(ctx, { localeHint: null, timeZoneHint: null, userId });
     await setAdminForUser(ctx, { isAdmin: true, userId });
     // So the calendar card at `/admin/settings` has an address to try.
@@ -421,9 +426,38 @@ export const seedDemoAdmin = internalMutation({
   returns: v.object({ created: v.boolean(), email: v.string() }),
 });
 
-async function signUpDemoAdmin(ctx: MutationCtx) {
+async function signUpDemoAdmin(ctx: MutationCtx, password: string) {
   const signedUp = await createAuth(ctx).api.signUpEmail({
-    body: { email: DEMO_ADMIN.email, name: DEMO_ADMIN.name, password: DEMO_ADMIN.password },
+    body: { email: DEMO_ADMIN.email, name: DEMO_ADMIN.name, password },
   });
   return signedUp.user.id;
+}
+
+/**
+ * Gives an existing demo admin `password`, hashed by Better Auth
+ * as sign-up would, the way the admin plugin's `setUserPassword` does: it
+ * updates the credential account, or links one if the user has none. A hash
+ * that already matches is left alone, so a re-run writes nothing.
+ */
+async function resetDemoAdminPassword(
+  ctx: MutationCtx,
+  opts: { password: string; userId: string },
+) {
+  const { password, userId } = opts;
+  const auth = await createAuth(ctx).$context;
+  const account = await auth.internalAdapter.findCredentialAccount(userId);
+  if (account?.password && (await auth.password.verify({ hash: account.password, password }))) {
+    return;
+  }
+  const hash = await auth.password.hash(password);
+  if (account) {
+    await auth.internalAdapter.updatePassword(userId, hash);
+  } else {
+    await auth.internalAdapter.createAccount({
+      accountId: userId,
+      password: hash,
+      providerId: "credential",
+      userId,
+    });
+  }
 }

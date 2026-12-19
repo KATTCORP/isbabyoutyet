@@ -6,7 +6,7 @@ import { api, components, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { modules, registerComponents, signedInUser, TEST_DEMO_PASSWORD } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -46,13 +46,13 @@ test("a reset empties courses, bookings, receipts and seller, so the seeds fill 
 
 test("a reset keeps accounts: the demo admin still signs in and is still an admin", async () => {
   const t = setup();
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
 
   await t.mutation(internal.demoReset.resetDemoData, {});
 
   const signedIn = await t.run(async (ctx) => {
     return await createAuth(ctx).api.signInEmail({
-      body: { email: DEMO_ADMIN.email, password: DEMO_ADMIN.password },
+      body: { email: DEMO_ADMIN.email, password: TEST_DEMO_PASSWORD },
     });
   });
   const admin = t.withIdentity({ subject: signedIn.user.id });

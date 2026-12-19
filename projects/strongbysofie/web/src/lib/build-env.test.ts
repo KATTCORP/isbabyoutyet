@@ -46,11 +46,21 @@ describe("parseBuildEnv", () => {
   });
 
   it("only takes true or false for the demo login flag", () => {
-    expect(parseBuildEnv({ ...complete, VITE_HAS_DEMO_LOGIN: "true" }).VITE_HAS_DEMO_LOGIN).toBe(
-      "true",
-    );
+    expect(
+      parseBuildEnv({ ...complete, VITE_DEMO_PASSWORD: "pw", VITE_HAS_DEMO_LOGIN: "true" })
+        .VITE_HAS_DEMO_LOGIN,
+    ).toBe("true");
     expect(() => parseBuildEnv({ ...complete, VITE_HAS_DEMO_LOGIN: "yes" })).toThrow(
       /VITE_HAS_DEMO_LOGIN: /,
+    );
+  });
+
+  it("needs the demo password with the demo login, and refuses one without it", () => {
+    expect(() => parseBuildEnv({ ...complete, VITE_HAS_DEMO_LOGIN: "true" })).toThrow(
+      "  - VITE_DEMO_PASSWORD: missing",
+    );
+    expect(() => parseBuildEnv({ ...complete, VITE_DEMO_PASSWORD: "pw" })).toThrow(
+      "  - VITE_DEMO_PASSWORD: must be unset when VITE_HAS_DEMO_LOGIN is false",
     );
   });
 });

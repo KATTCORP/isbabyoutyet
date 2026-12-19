@@ -165,15 +165,26 @@ describe("deployVercel", () => {
     }),
   );
 
-  it.effect("preview: turns on the demo login its seeded backend has", () =>
-    Effect.gen(function* () {
-      const convex = fakeConvex(() => Effect.succeed(`${CONVEX_URL}\n`));
-      const deploy = deployWith({ convex, env: previewEnv });
+  it.effect(
+    "preview: turns on the demo login its seeded backend has, with a new random password each deploy",
+    () =>
+      Effect.gen(function* () {
+        const convex = fakeConvex(() => Effect.succeed(`${CONVEX_URL}\n`));
+        const first = deployWith({ convex, env: previewEnv });
+        const second = deployWith({ convex, env: previewEnv });
 
-      yield* deploy.run;
+        yield* first.run;
+        yield* second.run;
 
-      expect(deploy.written.get(webEnvFile)).toContain("VITE_HAS_DEMO_LOGIN=true\n");
-    }),
+        const passwords = [first, second].map(
+          (deploy) => deploy.written.get(webEnvFile)?.match(/^VITE_DEMO_PASSWORD=(.*)$/m)?.[1],
+        );
+        expect(first.written.get(webEnvFile)).toContain("VITE_HAS_DEMO_LOGIN=true\n");
+        for (const password of passwords) {
+          expect(password).toMatch(/^[\w-]{24}$/);
+        }
+        expect(passwords[0]).not.toBe(passwords[1]);
+      }),
   );
 
   it.effect("preview: deploys without a Resend key, which only production needs", () =>
@@ -252,6 +263,7 @@ describe("deployVercel", () => {
         `VITE_CONVEX_URL=${MERGE_QUEUE_PLACEHOLDER_CONVEX_URL}\n`,
       );
       expect(deploy.written.get(webEnvFile)).toContain("VITE_HAS_DEMO_LOGIN=false\n");
+      expect(deploy.written.get(webEnvFile)).not.toContain("VITE_DEMO_PASSWORD");
     }),
   );
 

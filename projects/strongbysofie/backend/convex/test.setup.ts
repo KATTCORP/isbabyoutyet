@@ -113,6 +113,9 @@ export async function signUpTestUser(
 /** The password {@link signUpTestUser} gives every user. */
 export const TEST_PASSWORD = "password123";
 
+/** Stands in for the demo admin's random password (`seed:seedDemoAdmin`'s argument). */
+export const TEST_DEMO_PASSWORD = "k3Jq9vXr-2mT_8wLpZ4nB6cY";
+
 /**
  * Signs a user up and, when `isAdmin`, flips the flag as one would in the
  * dashboard. Returns the backend as that user calls it.
