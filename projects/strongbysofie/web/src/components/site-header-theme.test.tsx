@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "next-themes";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { m } from "@/paraglide/messages";
+import { ModeToggle } from "@workspace/ui/components/mode-toggle";
 
-/** The switcher under the same `ThemeProvider` settings as `routes/__root.tsx`. */
-function App() {
+import { SiteHeader } from "@/components/site-header";
+import { m } from "@/paraglide/messages";
+import { renderWithRouter } from "@/test/renderWithRouter";
+
+/** The same `ThemeProvider` settings as `routes/__root.tsx`. */
+function Themed(props: { children: ReactNode }) {
   return (
     <ThemeProvider
       attribute="data-theme"
@@ -17,7 +21,7 @@ function App() {
       enableColorScheme={false}
       enableSystem
     >
-      <ThemeSwitcher />
+      {props.children}
     </ThemeProvider>
   );
 }
@@ -52,7 +56,6 @@ function browser(options: {
   }
   return {
     [Symbol.dispose]() {
-      cleanup();
       localStorage.clear();
       document.documentElement.removeAttribute("data-theme");
       document.documentElement.removeAttribute("style");
@@ -61,75 +64,122 @@ function browser(options: {
   };
 }
 
-/** The button, named for what the page shows now and what a press changes it to. */
-function switchButton(current: () => string, next: () => string) {
-  return screen.getByRole("button", {
-    name: m.theme_switch_label({ current: current(), next: next() }),
-  });
+function trigger() {
+  return screen.getByRole("button", { name: m.theme_menu_label() });
 }
 
-test("each press moves auto → light → dark → auto, shows it at once and keeps it", () => {
+/** Opens the menu once the last one has closed (picking a choice closes it). */
+async function openMenu() {
+  await waitFor(() => {
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+  fireEvent.click(trigger());
+  return screen.findByRole("menu");
+}
+
+function choice(name: () => string) {
+  return screen.getByRole("menuitemradio", { name: name() });
+}
+
+test("the header's theme menu, in Sofie's words, marks the current choice and switches the page", async () => {
   using _browser = browser({ device: "dark", stored: undefined });
-  render(<App />);
+  using _view = await renderWithRouter(
+    <Themed>
+      <SiteHeader hasCourses home={false} />
+    </Themed>,
+  );
   expect(document.documentElement.dataset["theme"]).toBe("dark");
 
-  fireEvent.click(switchButton(m.theme_system, m.theme_light));
+  await openMenu();
+  expect(choice(m.theme_system).getAttribute("aria-checked")).toBe("true");
+  expect(choice(m.theme_light).getAttribute("aria-checked")).toBe("false");
+  expect(choice(m.theme_dark).getAttribute("aria-checked")).toBe("false");
+
+  fireEvent.click(choice(m.theme_light));
   expect(document.documentElement.dataset["theme"]).toBe("light");
   expect(localStorage.getItem("theme")).toBe("light");
 
-  fireEvent.click(switchButton(m.theme_light, m.theme_dark));
+  await openMenu();
+  expect(choice(m.theme_light).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(choice(m.theme_dark));
   expect(document.documentElement.dataset["theme"]).toBe("dark");
   expect(localStorage.getItem("theme")).toBe("dark");
-
-  fireEvent.click(switchButton(m.theme_dark, m.theme_system));
-  expect(document.documentElement.dataset["theme"]).toBe("dark");
-  expect(localStorage.getItem("theme")).toBe("system");
-  expect(switchButton(m.theme_system, m.theme_light).getAttribute("title")).toBe(
-    m.theme_switch_label({ current: m.theme_system(), next: m.theme_light() }),
-  );
 });
 
-test("a pick beats the device, and auto follows it", () => {
+test("a pick beats the device, and auto follows it", async () => {
   {
     using _browser = browser({ device: "light", stored: "dark" });
-    render(<App />);
+    using _view = await renderWithRouter(
+      <Themed>
+        <SiteHeader hasCourses home={false} />
+      </Themed>,
+    );
     expect(document.documentElement.dataset["theme"]).toBe("dark");
   }
   {
     using _browser = browser({ device: "dark", stored: "light" });
-    render(<App />);
+    using _view = await renderWithRouter(
+      <Themed>
+        <SiteHeader hasCourses home={false} />
+      </Themed>,
+    );
     expect(document.documentElement.dataset["theme"]).toBe("light");
   }
   {
     using _browser = browser({ device: "light", stored: undefined });
-    render(<App />);
+    using _view = await renderWithRouter(
+      <Themed>
+        <SiteHeader hasCourses home={false} />
+      </Themed>,
+    );
     expect(document.documentElement.dataset["theme"]).toBe("light");
   }
 });
 
-test("no color-scheme on <html>: the black pages keep their dark fields in the light theme", () => {
+test("no color-scheme on <html>: the black pages keep their dark fields in the light theme", async () => {
   using _browser = browser({ device: "light", stored: "light" });
-  render(<App />);
+  using _view = await renderWithRouter(
+    <Themed>
+      <SiteHeader hasCourses home={false} />
+    </Themed>,
+  );
   expect(document.documentElement.style.colorScheme).toBe("");
 });
 
-test("hydrating, the button matches the server's auto, then shows the visitor's pick", async () => {
+test("hydrating a stored pick logs no mismatch, and the menu then marks it", async () => {
   using _browser = browser({ device: "dark", stored: "light" });
+  const app = (
+    <Themed>
+      <ModeToggle
+        labels={{
+          dark: m.theme_dark(),
+          light: m.theme_light(),
+          system: m.theme_system(),
+          toggle: m.theme_menu_label(),
+        }}
+      />
+    </Themed>
+  );
   const container = document.createElement("div");
-  container.innerHTML = renderToString(<App />);
+  container.innerHTML = renderToString(app);
   document.body.append(container);
   using _container: Disposable = {
     [Symbol.dispose]() {
       container.remove();
     },
   };
-  expect(container.querySelector("button")?.dataset["themeChoice"]).toBe("system");
 
   using errors = vi.spyOn(console, "error");
+  using _view: Disposable = {
+    [Symbol.dispose]() {
+      cleanup();
+    },
+  };
   await act(() => {
-    render(<App />, { container, hydrate: true });
+    render(app, { container, hydrate: true });
   });
-
-  expect(switchButton(m.theme_light, m.theme_dark).dataset["themeChoice"]).toBe("light");
   expect(errors).not.toHaveBeenCalled();
+
+  await openMenu();
+  expect(choice(m.theme_light).getAttribute("aria-checked")).toBe("true");
 });

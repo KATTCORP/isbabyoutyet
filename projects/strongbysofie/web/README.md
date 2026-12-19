@@ -83,12 +83,13 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   a warm coal, paper a lighter espresso, blush a dusky rose, ink bone), and
   the things you press on them go blush: the surface utilities re-ink the
   palette under the `theme-dark:` variant, so `text-ink`, `border-ink`,
-  `bg-blush` and `bg-field` follow without classes of their own. An icon
-  button in the header, beside the language one, cycles auto → light →
-  dark (a half circle, a sun, a moon;
-  [`theme-switcher.tsx`](src/components/theme-switcher.tsx)). It is
-  `next-themes`, as in the other apps: the pick is kept in `localStorage`,
-  and its script in `<head>` puts it, or on auto the device's setting, on
+  `bg-blush` and `bg-field` follow without classes of their own. The header has the shared
+  `ModeToggle` from `@workspace/ui` beside the language button: a sun or
+  moon (the theme shown now) that opens a menu of Ljust, Mörkt and
+  Enhetens inställning, the current one checked, in Sofie's words through
+  its `labels` prop. The theme is `next-themes`, as in the other apps: the
+  pick is kept in `localStorage`, and its script, the first thing in
+  `<body>`, puts it, or on auto the device's setting, on
   `<html data-theme>` before the first paint, so nothing flashes, and auto
   follows the device live. It leaves `color-scheme` alone
   (`enableColorScheme={false}`): each surface sets its own. Without
@@ -96,7 +97,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   after 7 days without a visit, so a pick there lasts a week from the
   last visit. The server never reads the pick, so the CDN
   still shares one copy per locale. The admin and sign-in are dark in both
-  and have no theme button; only the admin's course preview changes.
+  and have no theme menu; only the admin's course preview changes.
 - Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.
