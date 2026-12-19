@@ -5,7 +5,7 @@ import { TemperatureUnitToggle } from "@/components/temperature-unit-toggle";
 import { defaultTemperatureUnit } from "@/lib/temperature";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 
 /** Height is fixed (`--site-header-h` in app.css) so sticky toolbars can sit flush under it. */
 export function SiteHeader() {

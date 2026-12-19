@@ -1,4 +1,5 @@
-import { Dialog, DialogContent, DialogTitle } from "@workspace/ui/components/dialog";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
+import { Dialog, DialogTitle } from "@workspace/ui/components/dialog";
 import { load, swr, useQuery } from "@raf-query/react";
 import { convexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";

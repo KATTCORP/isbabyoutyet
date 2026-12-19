@@ -1,8 +1,8 @@
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,

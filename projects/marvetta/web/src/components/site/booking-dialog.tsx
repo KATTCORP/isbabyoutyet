@@ -6,13 +6,9 @@ import type {
   PublicStudio,
 } from "@marvetta/backend/convex/publicDto";
 import type { StudioErrorCode } from "@marvetta/backend/src/errors";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@workspace/ui/components/dialog";
+import { Dialog, DialogDescription, DialogTitle } from "@workspace/ui/components/dialog";
 import {
   FormControl,
   FormDescription,

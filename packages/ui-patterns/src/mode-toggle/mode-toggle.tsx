@@ -13,17 +13,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/component
 
 /** The toggle's words: the trigger's name (and tooltip) and the three choices. */
 export type ModeToggleLabels = {
-  toggle: string;
-  light: string;
   dark: string;
+  light: string;
   system: string;
+  toggle: string;
 };
 
 const ENGLISH = {
-  toggle: "Toggle theme",
-  light: "Light",
   dark: "Dark",
+  light: "Light",
   system: "System",
+  toggle: "Toggle theme",
 } as const satisfies ModeToggleLabels;
 
 /**
@@ -43,7 +43,7 @@ export function ModeToggle(props: { className?: string; labels?: ModeToggleLabel
         <TooltipTrigger
           render={
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon" className={props.className} />}
+              render={<Button className={props.className} size="icon" variant="ghost" />}
             />
           }
         >
@@ -56,10 +56,10 @@ export function ModeToggle(props: { className?: string; labels?: ModeToggleLabel
       {/* As wide as its longest label, not the icon button it opens from. */}
       <DropdownMenuContent align="end" className="w-auto">
         <DropdownMenuRadioGroup
-          value={theme}
           onValueChange={(value: string) => {
             setTheme(value);
           }}
+          value={theme}
         >
           <DropdownMenuRadioItem closeOnClick value="light">
             <Sun />

@@ -12,7 +12,7 @@ are changing; each links further down.
 | [`projects/marvetta/`](projects/marvetta/README.md) | **Marvetta** ([marvetta.com](https://marvetta.com)): coming-soon web app, coach sign-in, Convex backend |
 | [`projects/strongbysofie/`](projects/strongbysofie/README.md) | **Strong by Sofie** ([strongbysofie.se](https://strongbysofie.se)): course site, Convex backend |
 | [`projects/`](projects/README.md) | Rules shared by every `projects/*/web` |
-| [`packages/`](packages/) | Shared libraries: `ui` (vendored shadcn), [`ui-patterns`](packages/ui-patterns/README.md) (shared headless UI patterns: `form-guard`, `ask`, `system-browser`), [`convex-cli`](packages/convex-cli/README.md), [`convex-query`](packages/convex-query/README.md), [`browser-support`](packages/browser-support/README.md), [`cdn-purge`](packages/cdn-purge/README.md), `runtime`, `scripts`, `oxlint-plugins` |
+| [`packages/`](packages/) | Shared libraries: [`ui`](packages/ui/README.md) (vanilla shadcn only, reinstalled with its CLI), [`ui-patterns`](packages/ui-patterns/README.md) (the repo's own UI: headless patterns `form-guard`, `ask`, `system-browser`, and `mode-toggle` and `overlays` on top of shadcn), [`convex-cli`](packages/convex-cli/README.md), [`convex-query`](packages/convex-query/README.md), [`browser-support`](packages/browser-support/README.md), [`cdn-purge`](packages/cdn-purge/README.md), `runtime`, `scripts`, `oxlint-plugins` |
 | [`.agents/skills/`](.agents/skills/) | Agent skills (third-party ones are pinned in `skills-lock.json`) |
 | [`.repos/`](#vendored-source) | Read-only upstream sources managed by `vendor-src` |
 

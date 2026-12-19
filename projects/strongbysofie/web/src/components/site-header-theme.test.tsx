@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 
 import { SiteHeader } from "@/components/site-header";
 import { m } from "@/paraglide/messages";

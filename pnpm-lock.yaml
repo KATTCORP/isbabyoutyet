@@ -938,6 +938,22 @@ importers:
         version: 7.0.2
 
   packages/ui-patterns:
+    dependencies:
+      '@base-ui/react':
+        specifier: 'catalog:'
+        version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@workspace/ui':
+        specifier: workspace:*
+        version: link:../ui
+      cn:
+        specifier: 'catalog:'
+        version: 0.5.2
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.93.0(@types/react@19.3.4)(react@19.3.1)
+      next-themes:
+        specifier: 'catalog:'
+        version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@tanstack/react-router':
         specifier: 'catalog:'
@@ -1595,6 +1611,9 @@ importers:
       '@workspace/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
+      '@workspace/ui-patterns':
+        specifier: workspace:*
+        version: link:../../../packages/ui-patterns
       next-themes:
         specifier: 'catalog:'
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

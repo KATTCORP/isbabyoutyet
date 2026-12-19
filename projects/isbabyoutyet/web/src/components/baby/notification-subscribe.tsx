@@ -17,11 +17,11 @@ import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,

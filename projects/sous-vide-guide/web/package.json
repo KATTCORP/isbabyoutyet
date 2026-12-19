@@ -28,6 +28,7 @@
     "@workspace/cdn-purge": "workspace:*",
     "@workspace/sentry": "workspace:*",
     "@workspace/ui": "workspace:*",
+    "@workspace/ui-patterns": "workspace:*",
     "next-themes": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

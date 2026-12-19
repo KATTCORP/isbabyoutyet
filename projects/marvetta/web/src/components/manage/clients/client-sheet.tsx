@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { Doc, Id } from "@marvetta/backend/convex/_generated/dataModel";
 import type { BookingStatus } from "@marvetta/backend/convex/validators";
+import { SheetContent } from "@workspace/ui-patterns/overlays";
 import {
   FormControl,
   FormDescription,
@@ -11,7 +12,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
+import { Sheet, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "cn";
 import { ChevronRightIcon, LanguagesIcon, MailCheckIcon, MailXIcon } from "lucide-react";

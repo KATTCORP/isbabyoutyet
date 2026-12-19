@@ -5,7 +5,7 @@ import { LocaleButtons } from "@/components/locale-buttons";
 import type { EarlyAccessStatus } from "@/lib/early-access";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 
 type EarlyAccessViewProps = {
   locale: Locale;

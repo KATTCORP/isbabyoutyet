@@ -1,4 +1,5 @@
-import { Dialog, DialogContent } from "@workspace/ui/components/dialog";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
+import { Dialog } from "@workspace/ui/components/dialog";
 import { XIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/lib/i18n";
 import { BlurImage } from "@/components/blur-image";
