@@ -14,5 +14,7 @@ type DemoLogin = {
 export const DEMO_ADMIN = {
   email: "test@example.com",
   name: "Demo Admin",
-  password: "password",
+  // Not a secret, just not a breached common password, so Chrome doesn't warn
+  // every time the login form fills it in.
+  password: "sofie-demo-Kx7m2Q",
 } as const satisfies DemoLogin;

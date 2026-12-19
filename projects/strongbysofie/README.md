@@ -41,14 +41,17 @@ Strong by Sofie change, for example after a shared package changed.
 
 ## Demo login
 
-Local and preview backends seed one admin, `test@example.com` / `password`
-("Demo Admin", [`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts)).
+Local and preview backends seed one admin, `test@example.com` /
+`sofie-demo-Kx7m2Q` ("Demo Admin",
+[`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts)).
 There, `/auth/login` starts filled in with it and says so; sign in and go to
 `/admin`. Production never has it: its backend isn't seeded and its build
 gets `VITE_HAS_DEMO_LOGIN=false`, so the form starts empty.
 
 `pnpm --filter @strongbysofie/backend seed` re-seeds (idempotent: it also
-makes the account an admin again). `pnpm reset-dev` wipes the local backend.
+makes the account an admin again and sets its password back to the demo
+one, so a backend seeded before the demo password changed gets the new one).
+`pnpm reset-dev` wipes the local backend.
 Where the demo login exists (local and previews, never production), the
 booking form, the new-course form and the seller settings also have a
 "🧪 Fyll i testdata" button that fills them in with made-up values, without

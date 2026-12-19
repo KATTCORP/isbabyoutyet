@@ -7,7 +7,13 @@ import { api, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, sessionIdentity, signUpTestUser } from "./test.setup";
+import {
+  modules,
+  registerComponents,
+  sessionIdentity,
+  signUpTestUser,
+  TEST_PASSWORD,
+} from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -22,6 +28,19 @@ async function signInDemoAdmin(t: ReturnType<typeof setup>) {
     });
   });
   return t.withIdentity(await sessionIdentity(t, signedIn));
+}
+
+/** The demo admin's credential account password hash, as Better Auth stores it. */
+async function demoAdminPasswordHash(t: ReturnType<typeof setup>) {
+  return await t.run(async (ctx) => {
+    const auth = await createAuth(ctx).$context;
+    const user = await auth.internalAdapter.findUserByEmail(DEMO_ADMIN.email);
+    if (!user) {
+      throw new Error("expected the demo admin");
+    }
+    const account = await auth.internalAdapter.findCredentialAccount(user.user.id);
+    return account?.password ?? null;
+  });
 }
 
 test("seedDemoAdmin creates an admin who signs in with the demo password", async () => {
@@ -54,6 +73,16 @@ test("seedDemoAdmin run again keeps the same account and its admin flag", async 
   expect(await again.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
 });
 
+test("seedDemoAdmin run again leaves a matching password hash as it is", async () => {
+  const t = setup();
+  await t.mutation(internal.seed.seedDemoAdmin, {});
+  const hash = await demoAdminPasswordHash(t);
+
+  await t.mutation(internal.seed.seedDemoAdmin, {});
+
+  expect(await demoAdminPasswordHash(t)).toBe(hash);
+});
+
 test("seedDemoAdmin makes an existing account with the demo email an admin again", async () => {
   const t = setup();
   const signedUp = await signUpTestUser(t, {
@@ -67,6 +96,44 @@ test("seedDemoAdmin makes an existing account with the demo email an admin again
   expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toMatchObject({ created: false });
 
   expect(await account.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
+});
+
+test("seedDemoAdmin gives an existing demo admin with another password the demo password", async () => {
+  // Like a backend seeded before the demo password changed.
+  const t = setup();
+  await signUpTestUser(t, { email: DEMO_ADMIN.email, headers: null, name: DEMO_ADMIN.name });
+
+  await t.mutation(internal.seed.seedDemoAdmin, {});
+
+  const admin = await signInDemoAdmin(t);
+  expect(await admin.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
+  const oldPassword = await t.run(async (ctx) => {
+    const signIn = await createAuth(ctx).api.signInEmail({
+      asResponse: true,
+      body: { email: DEMO_ADMIN.email, password: TEST_PASSWORD },
+    });
+    return signIn.status;
+  });
+  expect(oldPassword).toBe(401);
+});
+
+test("seedDemoAdmin links a credential account to a demo admin that has none", async () => {
+  const t = setup();
+  const signedUp = await signUpTestUser(t, {
+    email: DEMO_ADMIN.email,
+    headers: null,
+    name: DEMO_ADMIN.name,
+  });
+  await t.run(async (ctx) => {
+    const auth = await createAuth(ctx).$context;
+    await auth.internalAdapter.deleteAccounts(signedUp.user.id);
+  });
+  expect(await demoAdminPasswordHash(t)).toBeNull();
+
+  expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toMatchObject({ created: false });
+
+  const admin = await signInDemoAdmin(t);
+  expect(await admin.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
 });
 
 test("the demo seed leaves a backend ready to click through: courses, seller, bookings in every state", async () => {

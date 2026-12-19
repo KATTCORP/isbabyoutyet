@@ -8,7 +8,7 @@
  * before that may still have them), empties the demo data
  * (`demoReset:resetDemoData`, which keeps accounts) and seeds it again: the
  * demo courses, the demo seller details and bookings, and the demo admin
- * (test@example.com / password, which the preview's login form fills in).
+ * (`DEMO_ADMIN`, which the preview's login form fills in).
  * So every push shows the seed its own code has, whatever an earlier push or
  * a visitor left behind. The env goes first: the bookings seed seals
  * personnummer with `PERSONAL_DATA_KEY`. Production is never reset or
@@ -77,7 +77,10 @@ const seedDemoBookings = Effect.gen(function* () {
   }
 });
 
-/** `seed:seedDemoAdmin`, which creates the demo admin once and keeps it an admin. */
+/**
+ * `seed:seedDemoAdmin`, which creates the demo admin once and keeps it an
+ * admin with the demo password.
+ */
 const seedDemoAdmin = Effect.gen(function* () {
   const seeded = yield* runFunction({
     args: {},
@@ -87,7 +90,7 @@ const seedDemoAdmin = Effect.gen(function* () {
   yield* Console.log(
     seeded.created
       ? `Created the demo admin ${seeded.email}`
-      : `Demo admin ${seeded.email} already exists — made sure it is an admin`,
+      : `Demo admin ${seeded.email} already exists — made sure it is an admin with the demo password`,
   );
 });
 

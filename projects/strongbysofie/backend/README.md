@@ -1843,7 +1843,7 @@ Skatteverket's published test numbers, the emails at example.com.
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, and a single class (`weeks: 1`, one session)                                                                                                                                                                                                                          | It does nothing once any course exists, deleted ones included                                         |
 | `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6 %, so course pages show "Inkl. 6 % moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                            | It keeps an existing account                                                                          |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                            | It keeps an existing account, setting its password back to the demo one                               |
 
 Seeded bookings send no email, but each has its emails recorded as
 delivered (a paid one's receipt too), except Petra's confirmation, which
@@ -1882,9 +1882,14 @@ admin, have them sign up (or sign in) once at `/auth/signup`, then either:
 
 Local and preview backends also have a demo admin, `DEMO_ADMIN` in
 [`seedCredentials.ts`](src/seedCredentials.ts): `test@example.com` /
-`password`. `seed:seedDemoAdmin` signs it up through Better Auth if the email
-is free, makes its profile if it has none and sets `isAdmin`, so it is safe
-to run again (a changed password is kept). `pnpm setup-dev` and `pnpm seed`
+`sofie-demo-Kx7m2Q` (public, and not a breached common password, so Chrome
+doesn't warn when the form fills it in). `seed:seedDemoAdmin` signs it up
+through Better Auth if the email is free, otherwise sets its password back
+to `DEMO_ADMIN.password` when it no longer matches (hashed by Better Auth, as
+its admin plugin's `setUserPassword` does), makes its profile if it has none
+and sets `isAdmin`, so it is safe to run again. That is how a backend seeded
+before the demo password changed (a kept preview account, a local backend)
+gets the new one on its next seed. `pnpm setup-dev` and `pnpm seed`
 run it locally (`pnpm seed:demo-admin` alone), and `configureVercel.ts` runs
 it on previews only. Production never gets it. The web login form fills it
 in where `VITE_HAS_DEMO_LOGIN` is `true` (see [Deploy](#deploy-vercel)).

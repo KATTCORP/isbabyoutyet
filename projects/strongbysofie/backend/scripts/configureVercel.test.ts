@@ -244,7 +244,7 @@ describe("configureVercel", () => {
       );
       expect(logLines).not.toContain("Saved the demo seller details");
       expect(logLines).toContain(
-        "Demo admin test@example.com already exists — made sure it is an admin",
+        "Demo admin test@example.com already exists — made sure it is an admin with the demo password",
       );
     }),
   );
