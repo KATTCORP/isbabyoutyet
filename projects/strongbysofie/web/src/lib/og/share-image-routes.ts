@@ -39,6 +39,12 @@ type ShareImageRequest = {
   readonly draw: DrawShareImage;
   /** Decides which courses are over. */
   readonly now: number;
+  /**
+   * The request's query (`?r=x`), or `""`. A checksum address is the same
+   * image whatever the query, so one with a query redirects to it without,
+   * rather than being drawn and cached again under another key.
+   */
+  readonly query: string;
   /** The version the address names: `sv-1x2y3z`, or a bare `sv`. */
   readonly version: string;
 };
@@ -66,7 +72,7 @@ export async function homeShareImageRoute(read: ReadPublicCourses, route: ShareI
   }
   const courses = await read(api.courses.listPublic, {});
   const card = homeShareCard(courses, { locale, today: stockholmDate(route.now) });
-  if (shareImageVersion(card) !== route.version) {
+  if (shareImageVersion(card) !== route.version || route.query !== "") {
     return redirectTo(homeShareImagePath(card));
   }
   return await png(route.draw, homeShareElement(card));
@@ -91,7 +97,11 @@ export async function courseShareImageRoute(
     return notFound();
   }
   const card = courseShareCard(course, { locale, today: stockholmDate(route.now) });
-  if (course.slug !== route.ref || shareImageVersion(card) !== route.version) {
+  if (
+    course.slug !== route.ref ||
+    shareImageVersion(card) !== route.version ||
+    route.query !== ""
+  ) {
     return redirectTo(courseShareImagePath(course.slug, card));
   }
   return await png(route.draw, courseShareElement(card));

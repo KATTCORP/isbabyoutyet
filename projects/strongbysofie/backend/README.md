@@ -27,7 +27,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/calendarFeed.ts`](convex/calendarFeed.ts)                                                                                                                                                                                                                                                                                                                                                                 | Each admin's [admin calendar](#admin-calendar) token, and the counts it shows                                                                                                                                     |
 | [`convex/settings.ts`](convex/settings.ts), [`src/payment.ts`](src/payment.ts)                                                                                                                                                                                                                                                                                                                                     | `settings.getSeller` / `settings.saveSeller`: the seller details receipts print, and the payment details (bankgiro, Swish, days to pay)                                                                           |
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personnummer with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                                                                                          |
-| [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes ([CDN purge](#cdn-purge))                                                                                                                                  |
+| [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes, or a day of one fills or frees up ([CDN purge](#cdn-purge))                                                                                               |
 | [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                                                                                                                                                                                                                       | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
 | [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                                                                                                                                                                                                                     | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
 | [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                                                                                                                                                                                                               | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading a personnummer                                                                          |
@@ -188,7 +188,11 @@ The web app's CDN keeps the course pages for anonymous visitors
 ([web: Caching](../web/README.md#caching)), tagged `courses`. Every write
 to a course that is or was public (`insertCourse`, `patchCourse`,
 `removeCourse`: the admin form, the MCP tools and the seeds; not a draft's)
-calls `requestCdnPurge` in its own transaction, and
+calls `requestCdnPurge` in its own transaction, as does a booking
+(`bookings.start`) or cancellation (`bookings.cancel`) that fills one of a
+course's days or gives a full day a place back, which changes "Fullbokad"
+on the pages and the share image they name, and
+[`cdnPurge.ts`](convex/cdnPurge.ts) has the web app drop the tag
 [`cdnPurge.ts`](convex/cdnPurge.ts) has the web app drop the tag
 (`POST <SITE_URL>/api/cache/purge`, [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)):
 
@@ -206,9 +210,8 @@ calls `requestCdnPurge` in its own transaction, and
   (Sentry), and are tried again after a tenth of the mark's age (a minute
   at first, half an hour at most). A mark nobody could purge for 25 hours
   is given up (`cdn_purge.given_up`): a course page is fresh for five
-  minutes and served stale for a day at most (its calendar entries ten
-  minutes), so by then the CDN has dropped every copy from before the
-  write.
+  minutes and served stale for ten minutes at most, so by then the CDN has
+  dropped every copy from before the write.
 - **Never stuck:** the scheduled flush is recorded in `cdnPurgeFlush`. A
   row whose flush failed, was cancelled or doesn't exist (an imported
   table) is replaced rather than waited for, and a cron (`cdnPurge.resume`,

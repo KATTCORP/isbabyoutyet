@@ -12,10 +12,10 @@
  *    `Accept-Language`. A signed-in render is never shared (its HTML carries
  *    the visitor's Convex token).
  * 3. **Until it changes.** Course pages are tagged `courses`, which a write
- *    to a public course purges (`backend/convex/cdnPurge.ts`); places left
- *    change with every booking without a purge, so the pages read them live
- *    after the first load. The calendar files and links, which nothing
- *    corrects after they load, are served stale for minutes, not a day. The
+ *    to a public course, or a booking that fills a day or frees a full
+ *    one's place, purges (`backend/convex/cdnPurge.ts`); other counts of
+ *    places left purge nothing, so the pages read them live after the first
+ *    load. A stale copy is served for ten minutes at most. The
  *    share images (`/og/...`) are kept for good instead: their address is a
  *    checksum of what they show, so a purged page names a new one. A deploy
  *    starts an empty cache.
@@ -70,27 +70,17 @@ export type SharedCache = {
 };
 
 /**
- * The home page, the booking pages, and their old addresses' redirects.
- * Purged when a public course changes; otherwise fresh for five minutes,
- * then served while a new render is made for a day. The places left in the
- * HTML may be that old, which the page's live query corrects right after it
- * loads.
+ * The home page, the booking pages, a course's calendar file and Google
+ * Calendar links, and their old addresses' redirects. Purged when a public
+ * course changes or a day of one fills up or gets a place back; otherwise
+ * fresh for five minutes, then served while a new render is made for ten
+ * minutes at most. So a copy that nothing purged (a round that ended at
+ * midnight, a count of places left) is a quarter of an hour old at most:
+ * the share image it names, the calendar entries, which nothing corrects
+ * after they load. The places left in the HTML are corrected by the page's
+ * live query right after it loads.
  */
 const COURSE_PAGES = {
-  immutable: false,
-  maxAgeSeconds: FIVE_MINUTES_SECONDS,
-  sameFor: "language",
-  staleSeconds: ONE_DAY_SECONDS,
-  tags: [COURSES_CACHE_TAG],
-} as const satisfies SharedCache;
-
-/**
- * A course's calendar file and Google Calendar links (and their old
- * addresses' redirects). Purged like the pages, but nothing corrects them
- * after they load, so a copy a purge missed is served stale for ten minutes
- * at most, not a day.
- */
-const COURSE_CALENDAR = {
   immutable: false,
   maxAgeSeconds: FIVE_MINUTES_SECONDS,
   sameFor: "language",
@@ -139,7 +129,7 @@ const LOCALE_KEYED = new RegExp(LOCALE_KEYED_PATHS);
  */
 export function sharedCacheFor(pathname: string): SharedCache | null {
   if (LOCALE_KEYED.test(pathname)) {
-    return pathname.startsWith("/calendar/") ? COURSE_CALENDAR : COURSE_PAGES;
+    return COURSE_PAGES;
   }
   if (SHARE_IMAGE_PATH.test(pathname)) {
     return SHARE_IMAGES;

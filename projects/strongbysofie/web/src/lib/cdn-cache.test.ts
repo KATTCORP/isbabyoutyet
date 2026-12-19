@@ -30,7 +30,7 @@ function cacheHeaders(response: Response): CacheHeaders {
   };
 }
 
-const COURSE_PAGE = "public, s-maxage=300, stale-while-revalidate=86400";
+const COURSE_PAGE = "public, s-maxage=300, stale-while-revalidate=600";
 
 const privateHeaders = {
   cacheControl: "private, no-store",
@@ -50,12 +50,12 @@ describe("sharedCacheFor", () => {
     for (const path of ["/", "/book/mammatraning-var-2027"]) {
       expect(sharedCacheFor(path)).toMatchObject({
         sameFor: "language",
-        staleSeconds: 86_400,
+        staleSeconds: 600,
         tags: ["courses"],
       });
     }
-    // Nothing corrects a calendar file or link after it loads, so a copy a
-    // purge missed is served stale for minutes, not a day.
+    // Nothing corrects a calendar file or link after it loads: like the
+    // pages, a copy a purge missed is served stale for ten minutes at most.
     for (const path of [
       "/calendar/mammatraning-var-2027.ics",
       "/calendar/mammatraning-var-2027/google/tue",

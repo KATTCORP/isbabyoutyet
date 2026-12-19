@@ -105,15 +105,15 @@ describe("robots.txt and sitemap.xml", () => {
     expect(
       allowed.filter(
         (path) =>
-          !/^\/(\$|sitemap\.xml|assets\/|photos\/|og\/|_vercel\/image|[\w-]+\.(svg|png))$/.test(
+          !/^\/(\$|sitemap\.xml|assets\/|photos\/|og\/|book\/|_vercel\/image|[\w-]+\.(svg|png))$/.test(
             path,
           ),
       ),
     ).toEqual([]);
   });
 
-  it("names no page but the home page", () => {
-    expect(robotsTxt(ORIGIN)).not.toMatch(/admin|auth|designs|api|calendar|book/);
+  it("names no page but the home page and the booking pages a link is shared to", () => {
+    expect(robotsTxt(ORIGIN)).not.toMatch(/admin|auth|designs|api|calendar|booking/);
   });
 
   it("lists the home page in the sitemap", () => {

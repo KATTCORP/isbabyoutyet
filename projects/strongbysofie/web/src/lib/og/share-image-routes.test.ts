@@ -62,7 +62,12 @@ describe("/og/home/<version>", () => {
     const draw = fakeDraw();
     const version = versionOf(homeShareImagePath(homeShareCard(COURSES, TODAY)));
 
-    const response = await homeShareImageRoute(readCourses(COURSES), { draw, now: NOW, version });
+    const response = await homeShareImageRoute(readCourses(COURSES), {
+      draw,
+      now: NOW,
+      query: "",
+      version,
+    });
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
@@ -74,7 +79,12 @@ describe("/og/home/<version>", () => {
     const current = homeShareImagePath(homeShareCard(COURSES, TODAY));
 
     for (const version of ["sv", "sv-old123"]) {
-      const response = await homeShareImageRoute(readCourses(COURSES), { draw, now: NOW, version });
+      const response = await homeShareImageRoute(readCourses(COURSES), {
+        draw,
+        now: NOW,
+        query: "",
+        version,
+      });
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe(current);
     }
@@ -90,6 +100,7 @@ describe("/og/home/<version>", () => {
     const response = await homeShareImageRoute(readCourses(changed), {
       draw: fakeDraw(),
       now: NOW,
+      query: "",
       version: before,
     });
 
@@ -100,10 +111,31 @@ describe("/og/home/<version>", () => {
     expect(response.headers.get("location")).not.toContain(before);
   });
 
+  it("sends the current address with a query to it without, rather than drawing it again", async () => {
+    const draw = fakeDraw();
+    const current = homeShareImagePath(homeShareCard(COURSES, TODAY));
+
+    const response = await homeShareImageRoute(readCourses(COURSES), {
+      draw,
+      now: NOW,
+      query: "?r=x",
+      version: versionOf(current),
+    });
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(current);
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   it("is not found in a language the site doesn't have", async () => {
     const read = readCourses(COURSES);
 
-    const response = await homeShareImageRoute(read, { draw: fakeDraw(), now: NOW, version: "de" });
+    const response = await homeShareImageRoute(read, {
+      draw: fakeDraw(),
+      now: NOW,
+      query: "",
+      version: "de",
+    });
 
     expect(response.status).toBe(404);
     expect(read).not.toHaveBeenCalled();
@@ -118,6 +150,7 @@ describe("/og/course/<ref>/<version>", () => {
     const response = await courseShareImageRoute(readByRef(MAMMA), {
       draw,
       now: NOW,
+      query: "",
       ref: MAMMA.slug,
       version,
     });
@@ -136,6 +169,7 @@ describe("/og/course/<ref>/<version>", () => {
       const response = await courseShareImageRoute(readByRef(MAMMA), {
         draw: fakeDraw(),
         now: NOW,
+        query: "",
         ref,
         version: "en",
       });
@@ -148,6 +182,7 @@ describe("/og/course/<ref>/<version>", () => {
     const response = await courseShareImageRoute(readByRef(null), {
       draw: fakeDraw(),
       now: NOW,
+      query: "",
       ref: "utkast",
       version: "sv",
     });

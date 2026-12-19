@@ -24,8 +24,8 @@
  *   age, at least a minute and at most half an hour apart, and a mark
  *   nobody could purge for 25 hours is given up, with an error. By then no
  *   copy from before it can be served: a course page is fresh for five
- *   minutes and served stale, while it renders again, for a day at most
- *   (the calendar links for ten minutes), so the CDN has dropped it.
+ *   minutes and served stale, while it renders again, for ten minutes at
+ *   most, so the CDN has dropped it.
  *
  * A failed send throws, so Convex reports it (Sentry). Nothing happens
  * where `SITE_URL` is a developer's machine, or isn't set.
@@ -47,7 +47,7 @@ const MAX_AGAIN_MS = 30 * 60_000;
 /**
  * How long a mark is retried before it is given up: longer than a course
  * page can be served from the CDN, fresh (five minutes) and then stale
- * (a day, `web/src/lib/cdn-cache.ts`).
+ * (ten minutes, `web/src/lib/cdn-cache.ts`), with room to spare.
  */
 const GIVE_UP_MS = 25 * 60 * 60_000;
 /** Purges the web app must confirm at a mark's latest version. */
@@ -113,6 +113,20 @@ export async function requestCdnPurge(ctx: MutationCtx, tags: ReadonlyArray<stri
   }
   await flushBy(ctx, now + COALESCE_MS);
 }
+
+/**
+ * {@link requestCdnPurge} as a nested mutation, in the caller's transaction,
+ * for a caller whose `ctx.db` is a state machine builder's
+ * (`bookings.start`, `bookings.cancel`).
+ */
+export const request = internalMutation({
+  args: { tags: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    await requestCdnPurge(ctx, args.tags);
+    return null;
+  },
+  returns: v.null(),
+});
 
 /**
  * The cron's safety net (`crons.ts`): a flush that threw leaves its marks

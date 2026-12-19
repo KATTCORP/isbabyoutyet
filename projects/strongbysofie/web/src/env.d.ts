@@ -11,5 +11,10 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_DSN: string | undefined;
   readonly VITE_SENTRY_ENVIRONMENT: string | undefined;
   readonly VITE_SENTRY_RELEASE: string | undefined;
+  /**
+   * The build the share images are drawn by: the commit on Vercel, a value
+   * of the build's own elsewhere (`vite.config.ts`).
+   */
+  readonly VITE_SHARE_IMAGE_BUILD: string;
   readonly VITE_SITE_URL: string;
 }

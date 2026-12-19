@@ -27,3 +27,6 @@ export const LETTERS = [
 
 /** Fits the traced figure (816 by 1280) into the O's frame, head against its top edge. */
 export const FIGURE_TRANSFORM = "translate(206.5 3.6) scale(0.0739)";
+
+/** The line under STRONG: the brand's own words, the same in every language. */
+export const BYLINE = "BY SOFIE";

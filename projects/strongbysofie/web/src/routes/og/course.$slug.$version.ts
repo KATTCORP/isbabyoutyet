@@ -1,22 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConvexHttpClient } from "convex/browser";
 
-import { renderShareImage } from "@/lib/og/og-image";
-import { courseShareImageRoute } from "@/lib/og/share-image-routes";
-
 /**
- * A course's share image, for its booking page (`courseShareImagePath`
- * names the current address). Cached as `cdn-cache.ts` says: until a public
- * course changes.
+ * A course's share image at its checksum address (`courseShareImagePath`),
+ * for its booking page, cached for good (`cdn-cache.ts`); any other version
+ * or an old slug redirects to the current one.
  */
 export const Route = createFileRoute("/og/course/$slug/$version")({
   server: {
     handlers: {
       GET: async (opts) => {
+        // Loaded here, so resvg and the fonts stay out of every other page's cold start.
+        const [drawing, routes] = await Promise.all([
+          import("@/lib/og/og-image"),
+          import("@/lib/og/share-image-routes"),
+        ]);
         const client = new ConvexHttpClient(import.meta.env.VITE_CONVEX_URL);
-        return await courseShareImageRoute(client.query.bind(client), {
-          draw: renderShareImage,
+        return await routes.courseShareImageRoute(client.query.bind(client), {
+          draw: drawing.renderShareImage,
           now: Date.now(),
+          query: new URL(opts.request.url).search,
           ref: opts.params.slug,
           version: opts.params.version,
         });

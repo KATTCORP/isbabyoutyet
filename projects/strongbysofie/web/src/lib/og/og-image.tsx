@@ -18,7 +18,7 @@ import type { CourseKind } from "@strongbysofie/backend/src/courses";
 import type { CSSProperties, ReactElement } from "react";
 import satori from "satori";
 
-import { FIGURE_PATH, FIGURE_TRANSFORM, LETTERS } from "@/components/logo-figure";
+import { BYLINE, FIGURE_PATH, FIGURE_TRANSFORM, LETTERS } from "@/components/logo-figure";
 import bodyKick from "@/lib/og/body-kick.jpg?inline";
 import groupCheer from "@/lib/og/group-cheer.jpg?inline";
 import padsAndBaby from "@/lib/og/pads-and-baby.jpg?inline";
@@ -111,7 +111,7 @@ function Logo(props: { readonly color: string; readonly width: number }) {
         }}
       >
         <div style={rule} />
-        {m.og_byline()}
+        {BYLINE}
         <div style={rule} />
       </div>
     </div>
@@ -386,21 +386,12 @@ export function homeShareElement(card: HomeShareCard) {
   );
 }
 
-/** Steps a title down as it gets longer, so it stays on two lines at most. */
-function titleSize(title: string) {
-  const length = [...title].length;
-  if (length <= 14) {
-    return 104;
-  }
-  if (length <= 22) {
-    return 84;
-  }
-  return 66;
-}
-
 /** A course's own image, for its booking page: its name, when, from what price, and its state. */
 export function courseShareElement(card: CourseShareCard) {
   const course = card.course;
+  // Smaller as the title grows, so it stays on two lines at most.
+  const titleLength = [...course.title].length;
+  const titleSize = titleLength <= 14 ? 104 : titleLength <= 22 ? 84 : 66;
   return (
     <Frame>
       <div
@@ -419,7 +410,7 @@ export function courseShareElement(card: CourseShareCard) {
             style={{
               display: "block",
               fontFamily: DISPLAY,
-              fontSize: titleSize(course.title),
+              fontSize: titleSize,
               fontWeight: 700,
               lineClamp: 2,
               lineHeight: 0.98,

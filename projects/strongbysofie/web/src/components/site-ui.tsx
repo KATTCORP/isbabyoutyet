@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 
-import { FIGURE_PATH, FIGURE_TRANSFORM, LETTERS } from "@/components/logo-figure";
+import { BYLINE, FIGURE_PATH, FIGURE_TRANSFORM, LETTERS } from "@/components/logo-figure";
 import { PhotoImage } from "@/components/photo-image";
 import { googleMapsUrl } from "@/lib/maps";
 import type { Photo } from "@/lib/photos";
@@ -95,7 +95,6 @@ export const ASIDE = "bg-blush px-4 py-[0.8rem] text-base leading-[1.45]";
 export const DOT_BEFORE = "before:mx-[0.45em] before:content-['·']";
 
 /** Ruled off under the word, in wide capitals. The word itself is drawn. */
-const BYLINE = "BY SOFIE";
 
 type LogoProps = {
   /** Sets the width; the mark keeps its proportions. */

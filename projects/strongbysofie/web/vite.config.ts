@@ -154,6 +154,19 @@ const livePreviewBranchHost =
     ? process.env.VERCEL_BRANCH_URL
     : undefined;
 
+/**
+ * The build the share images are drawn by, part of each image's checksum
+ * address (`src/lib/og/share-courses.ts`): the commit on Vercel; anywhere
+ * else a value of this build's own, so an address never outlives the
+ * drawing it names.
+ */
+const shareImageBuild =
+  present(process.env.VERCEL_GIT_COMMIT_SHA) ?? `local-${Date.now().toString(36)}`;
+
+function present(value: string | undefined) {
+  return value === undefined || value === "" ? undefined : value;
+}
+
 const config = defineConfig({
   optimizeDeps: {
     exclude: ["@resvg/resvg-js"],
@@ -164,6 +177,12 @@ const config = defineConfig({
       // Marks a Vercel preview build: see src/lib/preview-deployment.ts.
       config: () => ({ define: previewDeploymentDefine(process.env) }),
       name: "preview-deployment",
+    },
+    {
+      config: () => ({
+        define: { "import.meta.env.VITE_SHARE_IMAGE_BUILD": JSON.stringify(shareImageBuild) },
+      }),
+      name: "share-image-build",
     },
     aliasUseSyncExternalStoreShim(),
     skipNativeNodeAddons(),

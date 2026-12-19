@@ -782,6 +782,43 @@ test("a personnummer sealed with another key reads as missing, and the rest stil
   });
 });
 
+/** How many times a purge of the course pages was asked for (`cdnPurge.ts`'s mark version). */
+async function coursePurges(t: TestConvex) {
+  const marks = await t.run(async (ctx) => await ctx.db.query("cdnPurgeTags").collect());
+  return marks.find((mark) => mark.tag === "courses")?.version ?? 0;
+}
+
+test("a day that fills up or gets a place back purges the cached pages; other bookings don't", async () => {
+  await using env = await setup();
+  const t = env.t;
+  // A deployed site has a CDN to purge; its flush is never let run here.
+  using _siteUrl = makeResource(vi.stubEnv("SITE_URL", "https://strongbysofie.se"), () => {
+    vi.unstubAllEnvs();
+  });
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, {
+    course: mamma({ spotsPerSession: 2 }),
+  });
+  const published = await coursePurges(t);
+
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  expect(await coursePurges(t)).toBe(published);
+
+  // Tuesday's last place.
+  await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue", "thu"] });
+  expect(await coursePurges(t)).toBe(published + 1);
+
+  // Thursday's last place.
+  await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
+  expect(await coursePurges(t)).toBe(published + 2);
+
+  // Cancelling Anna gives Tuesday a place again.
+  await admin.mutation(api.bookings.cancel, {
+    bookingId: (await bookingRow(t, anna.reference))._id,
+  });
+  expect(await coursePurges(t)).toBe(published + 3);
+});
+
 test("a full day is refused, days are counted apart, and a cancelled booking frees its places", async () => {
   await using env = await setup();
   const t = env.t;

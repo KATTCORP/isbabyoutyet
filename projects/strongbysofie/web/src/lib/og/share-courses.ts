@@ -25,12 +25,8 @@ import { m } from "@/paraglide/messages";
 import { isLocale } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
 
-/**
- * The build the image is drawn by (its commit, on Vercel), so a deploy that
- * changes the drawing gives every image a new address. `dev` locally, where
- * nothing is cached.
- */
-const BUILD = import.meta.env.VITE_SENTRY_RELEASE ?? "dev";
+/** The build that draws the image (`vite.config.ts`): a new one is a new address. */
+const BUILD = import.meta.env.VITE_SHARE_IMAGE_BUILD;
 
 const INTL_LOCALE = {
   en: "en-GB",
@@ -80,35 +76,10 @@ export type CourseShareCard = {
   readonly price: string | null;
 };
 
-/** The emoji and symbols a title may have, which the image's fonts can't draw. */
-function drawable(text: string) {
-  return text
-    .normalize("NFKC")
-    .replaceAll(/[^\p{Script=Latin}\p{Nd}\p{P}\p{Zs}\p{M}+&%]+/gu, "")
-    .replaceAll(/\s+/g, " ")
-    .trim();
-}
-
 const kindLabels = {
   mammatraning: m.course_kind_mammatraning,
   tjejtraning: m.course_kind_tjejtraning,
 } as const satisfies Record<CourseKind, typeof m.course_kind_mammatraning>;
-
-/**
- * The days and time: "tis & tors 10:00" (each day's start when they differ),
- * or a single class's date with its whole time, "tis 29 dec. 18:00–19:15".
- */
-function when(course: PublicCourse, locale: Locale) {
-  const session = course.sessions[0];
-  if (isSingleClass(course) && course.sessions.length === 1 && session !== undefined) {
-    return `${singleClassDaysShort(course, locale)} ${session.startTime}–${session.endTime}`;
-  }
-  const days = isSingleClass(course)
-    ? singleClassDaysShort(course, locale)
-    : courseDaysShort(course, locale);
-  const times = [...new Set(course.sessions.map((each) => each.startTime))];
-  return `${days} ${times.join(" / ")}`.trim();
-}
 
 /**
  * `course` as an image draws it, in `locale`.
@@ -117,6 +88,16 @@ function when(course: PublicCourse, locale: Locale) {
  */
 export function shareCourse(course: PublicCourse, locale: Locale): ShareCourse {
   const date = m.course_starts({ date: courseStartShort(course, locale) }, { locale });
+  // The days and time: "tis & tors 10:00" (each day's start when they
+  // differ), or a single class's date with its whole time.
+  const days = isSingleClass(course)
+    ? singleClassDaysShort(course, locale)
+    : courseDaysShort(course, locale);
+  const [only, ...others] = course.sessions;
+  const when =
+    isSingleClass(course) && only !== undefined && others.length === 0
+      ? `${days} ${only.startTime}–${only.endTime}`
+      : `${days} ${[...new Set(course.sessions.map((each) => each.startTime))].join(" / ")}`.trim();
   return {
     full: isBookable(course) ? null : m.course_status_full({}, { locale }),
     kind: course.kind,
@@ -125,8 +106,13 @@ export function shareCourse(course: PublicCourse, locale: Locale): ShareCourse {
     start: isSingleClass(course)
       ? m.og_single_class({}, { locale })
       : `${date} · ${m.course_weeks({ weeks: course.weeks }, { locale })}`,
-    title: drawable(course.title[locale]),
-    when: when(course, locale),
+    // Without the emoji and symbols a title may have, which the image's fonts can't draw.
+    title: course.title[locale]
+      .normalize("NFKC")
+      .replaceAll(/[^\p{Script=Latin}\p{Nd}\p{P}\p{Zs}\p{M}+&%]+/gu, "")
+      .replaceAll(/\s+/g, " ")
+      .trim(),
+    when,
   };
 }
 
@@ -189,8 +175,10 @@ export function courseShareCard(course: PublicCourse, opts: ShareCardOptions): C
   };
 }
 
-/** A short, stable hash (two 32-bit FNV-style lanes in base 36), as Is Baby Out Yet?'s images use. */
-function stableHash(source: string) {
+/** The version in an image's address: its language and a checksum of what it draws, and with what. */
+export function shareImageVersion(card: HomeShareCard | CourseShareCard) {
+  // Two 32-bit FNV-style lanes in base 36, as Is Baby Out Yet?'s images use.
+  const source = JSON.stringify([BUILD, card]);
   let first = 0x81_1c_9d_c5;
   let second = 0x9e_37_79_b9;
   for (let index = 0; index < source.length; index++) {
@@ -198,12 +186,7 @@ function stableHash(source: string) {
     first = Math.imul(first ^ code, 0x01_00_01_93);
     second = Math.imul(second ^ code, 0x85_eb_ca_6b);
   }
-  return `${(first >>> 0).toString(36)}${(second >>> 0).toString(36)}`;
-}
-
-/** The version in an image's address: its language and a hash of what it draws. */
-export function shareImageVersion(card: HomeShareCard | CourseShareCard) {
-  return `${card.locale}-${stableHash(JSON.stringify([BUILD, card]))}`;
+  return `${card.locale}-${(first >>> 0).toString(36)}${(second >>> 0).toString(36)}`;
 }
 
 /** The language an address's version names (`sv-1x2y3z`, or a bare `sv`), or `null`. */

@@ -2,7 +2,6 @@ import { createFileRoute, defaultParseSearch } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { hasDemoLogin } from "@/lib/has-demo-login";
-import { courseShareElement, homeShareElement, renderShareImage } from "@/lib/og/og-image";
 import { PREVIEW_COURSES, PREVIEW_TODAY } from "@/lib/og/preview-courses";
 import { courseShareCard, homeShareCard } from "@/lib/og/share-courses";
 
@@ -35,6 +34,8 @@ export const Route = createFileRoute("/og/preview")({
         if (!hasDemoLogin || !search.success) {
           return new Response(null, { status: 404 });
         }
+        // Loaded here, so resvg and the fonts stay out of every other page's cold start.
+        const drawing = await import("@/lib/og/og-image");
         const locale = search.data.lang;
         const course = PREVIEW_COURSES.find((candidate) => candidate.slug === search.data.course);
         if (search.data.course !== undefined && course === undefined) {
@@ -42,14 +43,14 @@ export const Route = createFileRoute("/og/preview")({
         }
         const element =
           course === undefined
-            ? homeShareElement(
+            ? drawing.homeShareElement(
                 homeShareCard(PREVIEW_COURSES.slice(0, search.data.courses), {
                   locale,
                   today: PREVIEW_TODAY,
                 }),
               )
-            : courseShareElement(courseShareCard(course, { locale, today: PREVIEW_TODAY }));
-        return new Response(new Uint8Array(await renderShareImage(element)), {
+            : drawing.courseShareElement(courseShareCard(course, { locale, today: PREVIEW_TODAY }));
+        return new Response(new Uint8Array(await drawing.renderShareImage(element)), {
           headers: { "Content-Type": "image/png" },
         });
       },
