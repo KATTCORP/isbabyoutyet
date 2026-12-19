@@ -189,14 +189,21 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
   const anna = card("NA2222");
   const sequence = anna.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
   expect(anna.getByText("2027-")).toBeTruthy();
-  expect(sequence.value).toBe("2");
+  expect(sequence.value).toBe("002");
+  expect(anna.getByText(m.admin_booking_receipt_number_full({ number: "2027-002" }))).toBeTruthy();
   fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
     target: { value: "2026-12-30" },
   });
   expect(anna.getByText("2026-")).toBeTruthy();
-  expect(sequence.value).toBe("74");
+  expect(sequence.value).toBe("074");
+  expect(anna.getByText(m.admin_booking_receipt_number_full({ number: "2026-074" }))).toBeTruthy();
 
+  // As typed while she types, with the full number live, padded as issued once she leaves it.
   fireEvent.change(sequence, { target: { value: "79" } });
+  expect(sequence.value).toBe("79");
+  expect(anna.getByText(m.admin_booking_receipt_number_full({ number: "2026-079" }))).toBeTruthy();
+  fireEvent.blur(sequence);
+  expect(sequence.value).toBe("079");
   fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect(
     await anna.findByText(m.admin_booking_error_receipt_taken({ number: "2026-079" })),
@@ -251,12 +258,12 @@ test("after one booking is paid, the next shows the number after and lets the ba
 
   const sequenceOf = (reference: string) =>
     card(reference).getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
-  expect(sequenceOf("NA2222").value).toBe("74");
-  expect(sequenceOf("AB2222").value).toBe("74");
+  expect(sequenceOf("NA2222").value).toBe("074");
+  expect(sequenceOf("AB2222").value).toBe("074");
 
   fireEvent.click(card("NA2222").getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   await vi.waitFor(() => {
-    expect(sequenceOf("AB2222").value).toBe("75");
+    expect(sequenceOf("AB2222").value).toBe("075");
   });
   fireEvent.click(card("AB2222").getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   await vi.waitFor(() => {
