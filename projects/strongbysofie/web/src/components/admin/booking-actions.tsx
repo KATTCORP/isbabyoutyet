@@ -158,6 +158,13 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
   // Live: once another booking takes it, this one shows the number after.
   const suggested =
     props.actions.receiptCounters.find((counter) => counter.year === year)?.next ?? 1;
+  const typed = useWatch({ control: form.control, name: "receiptSequence" });
+  // What the receipt will be called, as issued: the typed number when it is one.
+  const sequence = typed === null ? suggested : Number(typed);
+  const receiptNumber =
+    Number.isInteger(sequence) && sequence >= 1 && sequence <= MAX_RECEIPT_SEQUENCE
+      ? formatReceiptNumber({ sequence, year })
+      : null;
   return (
     <details className="rounded-lg border border-border open:bg-card" data-mark-paid="">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold text-primary">
@@ -245,28 +252,43 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
             render={(field) => (
               <FormItem className="mt-4">
                 <FormLabel>{m.admin_booking_receipt_number()}</FormLabel>
-                <div className="flex flex-wrap items-center gap-3">
-                  <InputGroup className="h-11 max-w-48">
-                    <InputGroupAddon>
-                      <InputGroupText className="font-mono text-base text-foreground">{`${year}-`}</InputGroupText>
-                    </InputGroupAddon>
-                    <FormControl>
-                      <InputGroupInput
-                        autoComplete="off"
-                        className="font-mono text-base md:text-base"
-                        inputMode="numeric"
-                        {...field.field}
-                        value={field.field.value ?? String(suggested)}
-                      />
-                    </FormControl>
-                  </InputGroup>
-                  <SubmitButton className="h-11">{m.admin_booking_mark_paid_submit()}</SubmitButton>
-                </div>
+                <InputGroup className="h-11 w-40">
+                  <InputGroupAddon className="pr-0">
+                    <InputGroupText className="font-mono text-base text-foreground">{`${year}-`}</InputGroupText>
+                  </InputGroupAddon>
+                  <FormControl>
+                    <InputGroupInput
+                      autoComplete="off"
+                      // Flush against the year, so it reads as one number.
+                      className="pl-0! font-mono text-base md:text-base"
+                      inputMode="numeric"
+                      {...field.field}
+                      // As typed while she types; padded as issued (`074`) once she leaves it.
+                      onBlur={() => {
+                        field.field.onBlur();
+                        if (field.field.value !== null && /^\d+$/.test(field.field.value)) {
+                          field.field.onChange(
+                            field.field.value.replace(/^0*/, "").padStart(3, "0"),
+                          );
+                        }
+                      }}
+                      value={field.field.value ?? String(suggested).padStart(3, "0")}
+                    />
+                  </FormControl>
+                </InputGroup>
+                {receiptNumber === null ? null : (
+                  <p className="font-semibold" data-receipt-number="">
+                    {m.admin_booking_receipt_number_full({ number: receiptNumber })}
+                  </p>
+                )}
                 <FormDescription>{m.admin_booking_receipt_number_hint()}</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
+          <SubmitButton className="mt-4 h-11 w-full sm:w-auto">
+            {m.admin_booking_mark_paid_submit()}
+          </SubmitButton>
           <p className="mt-3 text-sm text-muted-foreground">{m.admin_booking_mark_paid_hint()}</p>
           <div className="mt-3 empty:hidden">
             <ActionProblem control={form.control} />

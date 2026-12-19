@@ -483,9 +483,11 @@ Seven sections, in the header of every admin page:
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
 - **Receipt number:** "Markera som betald" has "Kvittonummer": the year of
-  the payment date, fixed (`2026-`), then the series' next number, live
-  from `bookings.receiptCounters`, and sent as `null` so the backend takes
-  the next. Only a number Sofie typed is sent. A number a receipt already
+  the payment date, fixed (`2026-`) and flush with the number, then the
+  series' next number padded as issued (`074`), live from
+  `bookings.receiptCounters`, and sent as `null` so the backend takes the
+  next. Only a number Sofie typed is sent, padded once she leaves the field;
+  under it, "Kvittot får nummer 2026-074 ✨" follows what she types. A number a receipt already
   has is refused ("Kvitto 2026-074 finns redan…").
 
 ### MCP server
