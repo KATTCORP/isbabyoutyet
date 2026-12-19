@@ -1,4 +1,5 @@
 import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+import { DEMO_SELLER } from "@strongbysofie/backend/src/demoData";
 import type { Seller } from "@strongbysofie/backend/src/seller";
 
 import { blankCourseFormValues, firstDateOn } from "@/lib/course-form";
@@ -93,15 +94,8 @@ export function testCourseFormValues(now: number): CourseFormValues {
 }
 
 /**
- * The demo seller, as the seed saves it: `000000-0000` is nobody's
- * organisation number, bankgiro `000-0000` nobody's bankgiro, and the Swish
- * number a mobile from the range PTS keeps for fiction.
+ * The demo seller, as the seed saves it (`DEMO_SELLER`): `000000-0000` is
+ * nobody's organisation number, and the Swish number is the one Swish's
+ * simulator takes test payments to, so nobody pays a stranger.
  */
-export const TEST_SELLER: Seller = {
-  addressLines: ["Exempelgatan 1", "211 00 Malmö"],
-  approvedForFSkatt: true,
-  name: "Sofie Exempelsson (demo)",
-  organisationNumber: "000000-0000",
-  payment: { bankgiro: "000-0000", swish: "070-174 06 99", termsDays: 10 },
-  vat: { registered: false },
-};
+export const TEST_SELLER: Seller = DEMO_SELLER;

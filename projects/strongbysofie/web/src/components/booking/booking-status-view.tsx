@@ -1,12 +1,25 @@
-import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
-import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
+import type {
+  BookingPageState,
+  BookingView,
+  RetryPaymentProblem,
+  RetryPaymentResult,
+} from "@strongbysofie/backend/src/bookings";
 import { Link } from "@tanstack/react-router";
+import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
+import { z } from "zod";
 
 import { BookingCalendarLink } from "@/components/add-to-calendar";
-import { BookingConfirmation } from "@/components/booking/booking-confirmation";
+import {
+  BookingConfirmation,
+  GiveEmailForm,
+  SaveLink,
+} from "@/components/booking/booking-confirmation";
+import type { OnGiveEmail } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
+import { QrCode } from "@/components/booking/qr-code";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
+import { Form, SubmitButton, useZodForm } from "@/components/Form";
 import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/components/site-ui";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
@@ -41,117 +54,262 @@ function BookingNotFound() {
   );
 }
 
-/** The heading: booked only once the confirmation has arrived (`confirmed`); reserved until then. */
-function title(booking: BookingView) {
-  switch (booking.status) {
+/** A payment that ended unpaid: the payer said no, Swish ended it, or nobody paid in time. */
+type EndedUnpaid = Extract<BookingPageState, { kind: "expired" | "paymentFailed" }>;
+
+/** What the page says of a payment that ended unpaid: its heading, and why. */
+type EndedCopy = { readonly body: string; readonly title: string };
+
+function endedCopy(state: EndedUnpaid): EndedCopy {
+  if (state.kind === "expired") {
+    return { body: m.booking_expired_body(), title: m.booking_expired_title() };
+  }
+  return state.reason === "declined"
+    ? { body: m.booking_declined_body(), title: m.booking_declined_title() }
+    : { body: m.booking_error_body(), title: m.booking_error_title() };
+}
+
+/** The heading: "Du är bokad!" only once paid (or for a legacy invoiced booking). */
+function title(state: BookingPageState) {
+  switch (state.kind) {
+    case "startingPayment":
+    case "awaitingPayment":
+      return m.booking_paying_title();
+    case "paymentFailed":
+    case "expired":
+      return endedCopy(state).title;
     case "paid":
-      return m.booking_paid_title();
+    case "invoiced":
+      return m.book_done_title();
     case "cancelled":
       return m.booking_cancelled_title();
-    case "confirmed":
-      return m.book_done_title();
-    case "reserved":
-      return m.booking_pending_title();
   }
 }
 
-/** Whether it holds its places and isn't paid yet. */
-function isUnpaid(booking: BookingView) {
-  return booking.status === "reserved" || booking.status === "confirmed";
-}
-
-/** The line under the heading: thanks, thanks for paying, or what a cancelled booking means. */
-function intro(booking: BookingView) {
+/** The line under the heading. */
+function intro(booking: BookingView, locale: Locale) {
   const name = booking.participant.name;
-  if (booking.status === "paid") {
-    return m.booking_paid_body({ name });
+  switch (booking.state.kind) {
+    case "startingPayment":
+    case "awaitingPayment":
+      return m.booking_paying_body({ amount: priceLabel(booking.amountSek, locale), name });
+    case "paymentFailed":
+    case "expired":
+      return endedCopy(booking.state).body;
+    case "paid":
+    case "invoiced":
+      return m.book_done_body({ name });
+    case "cancelled":
+      return m.booking_cancelled_body({ email: CONTACT_EMAIL });
   }
-  return booking.status === "cancelled"
-    ? m.booking_cancelled_body({ email: CONTACT_EMAIL })
-    : m.book_done_body({ name });
 }
 
 /** Where the booking stands, in a few words. */
-function statusLine(booking: BookingView, locale: Locale) {
-  if (booking.status === "paid") {
-    return booking.paidOn === null
-      ? m.admin_booking_status_paid()
-      : m.booking_status_paid({ date: dayLabel(booking.paidOn, locale) });
+function statusLine(state: BookingPageState, locale: Locale) {
+  switch (state.kind) {
+    case "startingPayment":
+    case "awaitingPayment":
+      return m.booking_status_paying();
+    case "paymentFailed":
+    case "expired":
+      return m.booking_status_unpaid();
+    case "paid":
+      return m.booking_status_paid({ date: dayLabel(state.paidOn, locale) });
+    case "invoiced":
+      return m.booking_status_booked();
+    case "cancelled":
+      return m.booking_status_cancelled();
   }
-  if (booking.status === "cancelled") {
-    return m.booking_status_cancelled();
-  }
-  if (booking.status === "reserved") {
-    return booking.payment === null
-      ? m.booking_status_reserved()
-      : m.booking_status_reserved_pay({ date: dayLabel(booking.payment.dueDate, locale) });
-  }
-  return booking.payment === null
-    ? m.booking_status_booked()
-    : m.booking_status_booked_pay({ date: dayLabel(booking.payment.dueDate, locale) });
 }
 
-/** "bankgiro 123-4567 eller Swish 123 456 78 90", or just the one there is. */
-function payTo(payment: PaymentInstructions) {
-  const ways = [
-    ...(payment.bankgiro === null ? [] : [m.booking_pay_to_bankgiro({ number: payment.bankgiro })]),
-    ...(payment.swish === null ? [] : [m.booking_pay_to_swish({ number: payment.swish })]),
-  ];
-  return ways.join(` ${m.booking_pay_or()} `);
+/** Whether the booking is booked: paid, or invoiced from before Swish. */
+function isBooked(state: BookingPageState) {
+  return state.kind === "paid" || state.kind === "invoiced";
 }
+
+const intlLocale = { en: "en-GB", sv: "sv-SE" } as const satisfies Record<Locale, string>;
 
 /**
- * How to pay, while the booking waits for it and Sofie has a bankgiro or
- * Swish number saved: the same as the confirmation email says.
+ * Pay with Swish: on a phone the "Öppna Swish" button leads (it opens the
+ * Swish app with the payment request, which sends the payer back to
+ * `callbackUrl`), elsewhere the QR code to scan with the Swish app does
+ * (`D` and the request's token). Which one leads is CSS only. When it runs
+ * out is said once, as a time: the page moves on by itself, no timers.
  */
-function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
-  const payment = props.payment;
-  const amount = priceLabel(payment.amountSek, props.locale);
-  const date = dayLabel(payment.dueDate, props.locale);
+function SwishPayment(props: {
+  callbackUrl: string;
+  expiresAt: number;
+  locale: Locale;
+  token: string;
+}) {
+  const time = new Intl.DateTimeFormat(intlLocale[props.locale], {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Stockholm",
+  }).format(new Date(props.expiresAt));
   return (
-    <section aria-labelledby="booking-pay" className="mt-10" data-booking-payment="">
-      <h2 className={`${HEADING} text-[1.75rem]`} id="booking-pay">
-        {m.booking_pay_title()}
-      </h2>
-      <p className="mt-3">
-        {m.booking_pay_body({ amount, date, reference: payment.reference, to: payTo(payment) })}
-      </p>
-      <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-5")}>
-        <dt>{m.booking_pay_amount()}</dt>
-        <dd className="font-semibold tabular-nums">{amount}</dd>
-        {payment.bankgiro === null ? null : (
-          <>
-            <dt>{m.booking_pay_bankgiro()}</dt>
-            <dd className="font-semibold tracking-wider">{payment.bankgiro}</dd>
-          </>
-        )}
-        {payment.swish === null ? null : (
-          <>
-            <dt>{m.booking_pay_swish()}</dt>
-            <dd className="font-semibold tracking-wider">{payment.swish}</dd>
-          </>
-        )}
-        <dt>{m.booking_pay_reference()}</dt>
-        <dd className="font-semibold tracking-wider">{payment.reference}</dd>
-        <dt>{m.booking_pay_due()}</dt>
-        <dd className="font-semibold">{date}</dd>
-      </dl>
-      <p className={cn(ASIDE, "mt-4")}>{m.booking_pay_receipt()}</p>
+    <section className="mt-8 grid gap-6" data-swish-payment="">
+      <div className="grid gap-3 md:order-2">
+        <a
+          className={cn(
+            BUTTON,
+            "min-h-14 w-full justify-center text-[1.25rem] md:w-auto md:justify-self-start",
+          )}
+          href={`swish://paymentrequest?token=${encodeURIComponent(props.token)}&callbackurl=${encodeURIComponent(props.callbackUrl)}`}
+        >
+          {m.booking_swish_open()}
+          <LineIcon className="size-4" name="arrow" />
+        </a>
+        <p className="text-muted-foreground">{m.booking_swish_open_hint()}</p>
+      </div>
+      <div className="flex flex-col items-center gap-4 border-2 border-ink bg-white p-5 sm:flex-row md:order-1">
+        <QrCode
+          className="size-40 shrink-0 md:size-56"
+          label={m.booking_swish_qr_label()}
+          value={`D${props.token}`}
+        />
+        <div className="grid gap-2 text-center sm:text-left">
+          <h2 className={`${HEADING} text-[1.5rem]`}>{m.booking_swish_qr_title()}</h2>
+          <p>{m.booking_swish_qr_body()}</p>
+        </div>
+      </div>
+      <div className="grid gap-2 md:order-3">
+        <p className="font-semibold">{m.booking_swish_expires({ time })}</p>
+        <p className="flex items-center gap-2 text-muted-foreground">
+          {/* Decorative: the words beside it are the status. */}
+          <Spinner
+            aria-hidden="true"
+            aria-label={undefined}
+            className="size-4 shrink-0 motion-reduce:animate-none"
+            role="presentation"
+          />
+          {m.booking_swish_waiting()}
+        </p>
+      </div>
     </section>
   );
 }
 
-/** What happens between booking and the first class; said only while the booking is waiting to be paid. */
-function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
+/** What the page says for each reason it can't start a new payment. */
+const RETRY_PROBLEMS = {
+  COURSE_ENDED: m.book_problem_course_ended,
+  COURSE_NOT_OPEN: m.book_problem_course_not_open,
+  NOT_FOUND: m.booking_not_found_title,
+  NOT_NEEDED: m.booking_not_needed,
+  PAYMENT_NOT_SET_UP: m.book_problem_payment_not_set_up,
+  SESSION_FULL: m.booking_retry_session_full,
+  TOO_MANY_ATTEMPTS: m.booking_retry_too_many,
+} as const satisfies Record<RetryPaymentProblem, () => string>;
+
+/** Start a new Swish payment for the booking (`bookings.retryPayment`). */
+export type OnRetryPayment = () => Promise<RetryPaymentResult>;
+
+/**
+ * "Försök igen": a new Swish payment for the same booking. The page then
+ * follows it live; a refusal, or a call that failed, is said under the
+ * button.
+ */
+function RetryPayment(props: { onRetry: OnRetryPayment }) {
+  const form = useZodForm({ defaultValues: {}, schema: z.object({}) });
+  const problem = form.formState.errors.root?.message;
+  return (
+    <Form
+      confirm={null}
+      form={form}
+      handleSubmit={async () => {
+        const answer = await props.onRetry().catch(() => "failed" as const);
+        if (answer === "failed") {
+          form.setError("root", { message: m.booking_retry_failed(), type: "server" });
+        } else if (answer.outcome === "rejected") {
+          form.setError("root", { message: RETRY_PROBLEMS[answer.problem](), type: "server" });
+        }
+      }}
+    >
+      <div className="mt-6 grid gap-3" data-retry-payment="">
+        <SubmitButton
+          className={cn(BUTTON, "min-h-14 rounded-none text-[1.25rem] sm:justify-self-start")}
+        >
+          {m.booking_retry()}
+        </SubmitButton>
+        {problem === undefined ? null : (
+          <p className="font-semibold text-destructive" role="alert">
+            {problem}
+          </p>
+        )}
+      </div>
+    </Form>
+  );
+}
+
+/**
+ * Where the payment stands, under the intro: being set up, waiting to be
+ * paid with Swish, or ended unpaid with "Försök igen" (or why it can't be
+ * tried again). Nothing once the booking is booked or cancelled.
+ */
+function PaymentSection(props: {
+  callbackUrl: string;
+  locale: Locale;
+  onRetry: OnRetryPayment;
+  state: BookingPageState;
+}) {
+  const state = props.state;
+  switch (state.kind) {
+    case "startingPayment":
+      return (
+        <p
+          aria-live="polite"
+          className="mt-8 flex items-center gap-3 font-medium"
+          data-starting-payment=""
+          role="status"
+        >
+          <Spinner
+            aria-hidden="true"
+            aria-label={undefined}
+            className="size-5 shrink-0 motion-reduce:animate-none"
+            role="presentation"
+          />
+          {m.booking_paying_starting()}
+        </p>
+      );
+    case "awaitingPayment":
+      return (
+        <SwishPayment
+          callbackUrl={props.callbackUrl}
+          expiresAt={state.expiresAt}
+          locale={props.locale}
+          token={state.token}
+        />
+      );
+    case "paymentFailed":
+    case "expired":
+      return state.retry.kind === "available" ? (
+        <RetryPayment onRetry={props.onRetry} />
+      ) : (
+        <p className={cn(ASIDE, "mt-6 font-medium")} data-retry-unavailable={state.retry.problem}>
+          {RETRY_PROBLEMS[state.retry.problem]()}
+        </p>
+      );
+    case "paid":
+    case "invoiced":
+    case "cancelled":
+      return null;
+  }
+}
+
+/** What happens between booking and the first class; said once it is booked. */
+function WhatHappensNext(props: { booking: BookingView }) {
   const booking = props.booking;
+  const hasEmail = booking.participant.contact.kind === "email";
   return (
     <>
       <h2 className={`${HEADING} mt-10 text-[1.75rem]`}>{m.book_done_next()}</h2>
       <ul className="mt-3 grid gap-3">
         <li>
-          {booking.payment === null
+          {booking.state.kind === "invoiced"
             ? m.book_done_invoice()
-            : m.booking_pay_next({ date: dayLabel(booking.payment.dueDate, props.locale) })}
+            : hasEmail
+              ? m.book_done_receipt_email()
+              : m.book_done_receipt_page()}
         </li>
         <li>{m.book_done_group_chat()}</li>
         {booking.course.kind === "tjejtraning" ? <li>{m.book_no_babies()}</li> : null}
@@ -161,47 +319,89 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
   );
 }
 
-/** Another address for a confirmation that didn't arrive (`bookings.changeConfirmationEmail`). */
-type OnChangeEmail = (email: string) => Promise<ConfirmationEmailChange>;
+/**
+ * The booking's email: where its confirmation is (an email given), the form
+ * to give one (`canGiveEmail`: none given, or the confirmation didn't
+ * arrive), and the box to save the page's link when the page is the only
+ * record or the confirmation isn't delivered yet. Nothing for a cancelled
+ * booking.
+ */
+function EmailSection(props: {
+  booking: BookingView;
+  onGiveEmail: OnGiveEmail;
+  testAddresses: boolean;
+}) {
+  const booking = props.booking;
+  const contact = booking.participant.contact;
+  if (booking.state.kind === "cancelled") {
+    return null;
+  }
+  const saveLink =
+    contact.kind === "none" ||
+    (contact.confirmation !== "delivered" && contact.confirmation !== "unknown");
+  return (
+    <>
+      {contact.kind === "email" ? (
+        <BookingConfirmation
+          email={contact.email}
+          phase={contact.confirmation}
+          reference={booking.reference}
+        />
+      ) : null}
+      {booking.canGiveEmail ? (
+        <GiveEmailForm
+          kind={contact.kind === "none" ? "add" : "fix"}
+          onGiveEmail={props.onGiveEmail}
+          testAddresses={props.testAddresses}
+        />
+      ) : null}
+      {saveLink ? <SaveLink noEmail={contact.kind === "none"} /> : null}
+    </>
+  );
+}
 
 function Booking(props: {
   booking: BookingView;
+  callbackUrl: string;
   locale: Locale;
-  onChangeEmail: OnChangeEmail;
+  onGiveEmail: OnGiveEmail;
+  onRetry: OnRetryPayment;
   testAddresses: boolean;
 }) {
   const booking = props.booking;
   const course = booking.course;
+  const state = booking.state;
   return (
     <section
       aria-labelledby="booking-title"
       data-booking-page={booking.reference}
-      data-booking-status={booking.status}
+      data-booking-status={state.kind}
     >
       <h1 className={`${HEADING} text-[clamp(2.2rem,9vw,3.25rem)]`} id="booking-title">
-        {title(booking)}
+        {title(state)}
       </h1>
-      <p className="mt-4">{intro(booking)}</p>
-      {isUnpaid(booking) ? (
-        <BookingConfirmation
-          canChangeEmail={booking.canChangeEmail}
-          email={booking.participant.email}
-          onChangeEmail={props.onChangeEmail}
-          phase={booking.confirmation}
-          reference={booking.reference}
-          testAddresses={props.testAddresses}
-        />
-      ) : null}
+      <p className="mt-4">{intro(booking, props.locale)}</p>
+      <PaymentSection
+        callbackUrl={props.callbackUrl}
+        locale={props.locale}
+        onRetry={props.onRetry}
+        state={state}
+      />
+      <EmailSection
+        booking={booking}
+        onGiveEmail={props.onGiveEmail}
+        testAddresses={props.testAddresses}
+      />
 
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-8")}>
         <dt>{m.booking_status_label()}</dt>
-        <dd className="font-semibold">{statusLine(booking, props.locale)}</dd>
-        {booking.receiptNumber === null ? null : (
+        <dd className="font-semibold">{statusLine(state, props.locale)}</dd>
+        {state.kind === "paid" ? (
           <>
             <dt>{m.booking_receipt_label()}</dt>
-            <dd className="font-semibold tracking-wider">{booking.receiptNumber}</dd>
+            <dd className="font-semibold tracking-wider">{state.receiptNumber}</dd>
           </>
-        )}
+        ) : null}
         <dt>{m.book_done_reference()}</dt>
         <dd className="font-semibold tracking-wider">{booking.reference}</dd>
         <dt>{m.book_done_course()}</dt>
@@ -228,24 +428,21 @@ function Booking(props: {
         <dd>
           <MapsLink className="inline-block" venue={course.venue} />
         </dd>
-        <dt>{booking.status === "paid" ? m.booking_amount_paid() : m.book_done_amount()}</dt>
+        <dt>{state.kind === "paid" ? m.booking_amount_paid() : m.book_done_amount()}</dt>
         <dd className="font-semibold tabular-nums">
           {priceLabel(booking.amountSek, props.locale)}
         </dd>
       </dl>
-      {booking.status === "cancelled" ? null : (
+      {isBooked(state) ? (
         <BookingCalendarLink
           className="mt-4"
           sessionIds={booking.sessions.map((session) => session.id)}
           slug={course.slug}
         />
-      )}
-
-      {isUnpaid(booking) && booking.payment !== null ? (
-        <HowToPay locale={props.locale} payment={booking.payment} />
       ) : null}
-      {isUnpaid(booking) ? <WhatHappensNext booking={booking} locale={props.locale} /> : null}
-      {booking.status === "cancelled" ? null : (
+
+      {isBooked(state) ? <WhatHappensNext booking={booking} /> : null}
+      {state.kind === "cancelled" || booking.participant.contact.kind === "none" ? null : (
         <p className={cn(ASIDE, "mt-8")}>{m.booking_keep_link()}</p>
       )}
 
@@ -260,21 +457,26 @@ function Booking(props: {
 /**
  * A booking's own page, `/booking/$token`, which whoever has the link can
  * come back to: what was booked (a single class by its date), what it
- * costs, the reference, the booked days for a calendar (unless cancelled),
- * and where it stands, live: booked with the invoice
- * to come (and its confirmation email on its way, delivered, or not
- * arrived with a way to fix the address: `BookingConfirmation`), paid with
- * the receipt number and the day, or cancelled. `null`
- * is a link to no booking. It shows the name and the email, and never the
- * personnummer or the address, which it doesn't have.
+ * costs, the reference, and where it stands, live (`BookingPageState`):
+ * the Swish payment being set up, waiting to be paid (a button that opens
+ * Swish on this phone, a QR code for another, and when it runs out), ended
+ * unpaid with "Försök igen", paid ("Du är bokad!", the receipt number and
+ * the day, the confirmation email's progress, and the days for a
+ * calendar), invoiced (legacy), or cancelled. A booking without an email
+ * can be given one here, as can one whose confirmation didn't arrive.
+ * `null` is a link to no booking. It shows the name and the email, and
+ * never the personnummer or the address, which it doesn't have.
  *
  * @internal Exported for tests.
  */
 export function BookingStatusView(props: {
   booking: BookingView | null;
+  /** This page's whole URL, where Swish sends the payer back. */
+  callbackUrl: string;
   locale: Locale;
-  onChangeEmail: OnChangeEmail;
-  /** Offer the test-address picker when fixing the address: local dev and previews only. */
+  onGiveEmail: OnGiveEmail;
+  onRetry: OnRetryPayment;
+  /** Offer the test-address picker on the email form: local dev and previews only. */
   testAddresses: boolean;
 }) {
   return (
@@ -284,8 +486,10 @@ export function BookingStatusView(props: {
       ) : (
         <Booking
           booking={props.booking}
+          callbackUrl={props.callbackUrl}
           locale={props.locale}
-          onChangeEmail={props.onChangeEmail}
+          onGiveEmail={props.onGiveEmail}
+          onRetry={props.onRetry}
           testAddresses={props.testAddresses}
         />
       )}

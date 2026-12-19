@@ -17,11 +17,13 @@ export function courseId(id: string): BookingSummary["course"]["id"] {
   return id as BookingSummary["course"]["id"];
 }
 
-/** An unpaid booking of Tuesdays and Thursdays, as `bookings.listForCourse` answers it. */
+/**
+ * An invoiced (legacy, unpaid) booking of Tuesdays and Thursdays, as
+ * `bookings.listForCourse` answers it.
+ */
 export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
   return {
     amountSek: 1650,
-    confirmationEmailedAt: null,
     createdAt: Date.parse("2027-01-12T09:30:00.000Z"),
     details: {
       babyAge: "4 månader",
@@ -34,19 +36,18 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
     paidOn: null,
     participant: {
       address: { city: "Malmö", postalCode: "211 34", street: "Exempelgatan 1" },
-      email: "anna@example.com",
+      contact: { email: "anna@example.com", kind: "email" },
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
       personalNumber: "189001019802",
     },
     paymentMethod: null,
-    receiptEmailedAt: null,
     receiptNumber: null,
     reference: "NA2222",
     sessionIds: ["tue", "thu"],
     sessionsPerWeek: 2,
-    status: "booked",
+    status: "invoiced",
     updatedAt: Date.parse("2027-01-12T09:30:00.000Z"),
     ...overrides,
   };
@@ -68,7 +69,7 @@ export function bookingSummary(overrides: Partial<BookingSummary>): BookingSumma
     id: bookingId("booking-anna"),
     paidOn: null,
     participant: {
-      email: "anna@example.com",
+      contact: { email: "anna@example.com", kind: "email" },
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
@@ -80,7 +81,7 @@ export function bookingSummary(overrides: Partial<BookingSummary>): BookingSumma
       { endTime: "11:00", id: "tue", note: null, startTime: "10:00", weekday: 2 },
       { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
     ],
-    status: "booked",
+    status: "invoiced",
     ...overrides,
   };
 }

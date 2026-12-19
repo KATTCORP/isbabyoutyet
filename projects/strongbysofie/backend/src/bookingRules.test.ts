@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  bookingDetailsFromStored,
-  bookingReferenceFromBytes,
-  participantNamePartsFromStored,
-} from "./bookings";
+import { bookingReferenceFromBytes, participantNamePartsFromStored } from "./bookings";
 import type { BookableCourse, BookingProblem, BookingRequest } from "./bookingRules";
 import { checkBooking, normalizeEmail, normalizePostalCode } from "./bookingRules";
 import { PLACEHOLDER_COURSES } from "./courses";
@@ -21,7 +17,7 @@ type Participant = BookingRequest["participant"];
 function participant(overrides: Partial<Participant> = {}): Participant {
   return {
     address: { city: "  Malmö ", postalCode: "21134", street: " Storgatan   1 " },
-    email: " Anna@Example.COM ",
+    contact: { email: " Anna@Example.COM ", kind: "email" },
     firstName: "  Anna  Maria ",
     lastName: " von   Andersson  ",
     // From Skatteverket's published test numbers.
@@ -63,7 +59,7 @@ test("an accepted booking is normalized and priced from the course", () => {
       },
       participant: {
         address: { city: "Malmö", postalCode: "211 34", street: "Storgatan 1" },
-        email: "anna@example.com",
+        contact: { email: "anna@example.com", kind: "email" },
         firstName: "Anna Maria",
         lastName: "von Andersson",
         name: "Anna Maria von Andersson",
@@ -91,26 +87,6 @@ test("health may be empty and holds up to 2000 characters", () => {
   expect(empty.ok && empty.booking.details.health).toBe("");
   const longest = check(MAMMA, { details: { ...base.details, health: "x".repeat(2000) } });
   expect(longest.ok).toBe(true);
-});
-
-test("a stored row's details read as health, an old row's note as its health", () => {
-  expect(
-    bookingDetailsFromStored({ babyAge: null, health: "Diastas", instagramHandle: "anna" }),
-  ).toEqual({ babyAge: null, health: "Diastas", instagramHandle: "anna" });
-  expect(
-    bookingDetailsFromStored({
-      babyAge: "4 månader",
-      experience: "new",
-      instagramHandle: null,
-      joinGroupChat: true,
-      note: "Ont i axeln",
-    }),
-  ).toEqual({ babyAge: "4 månader", health: "Ont i axeln", instagramHandle: null });
-  expect(bookingDetailsFromStored({ babyAge: null, instagramHandle: null })).toEqual({
-    babyAge: null,
-    health: "",
-    instagramHandle: null,
-  });
 });
 
 test("baby age is only kept for mammaträning", () => {
@@ -185,7 +161,7 @@ test("every broken rule is reported, in a stable order", () => {
         },
         participant: {
           address: { city: "", postalCode: "", street: "" },
-          email: "nope",
+          contact: { email: "nope", kind: "email" },
           firstName: " ",
           lastName: "x".repeat(61),
           personalNumber: "1",
@@ -225,11 +201,17 @@ test("first and last name are each required, 1 to 60 characters once trimmed", (
 });
 
 test("a stored participant's name parts, or null for an old row with only the full name", () => {
-  expect(participantNamePartsFromStored({ firstName: "Anna", lastName: "Andersson" })).toEqual({
-    firstName: "Anna",
-    lastName: "Andersson",
+  expect(
+    participantNamePartsFromStored({
+      firstName: "Anna",
+      kind: "firstAndLast",
+      lastName: "Andersson",
+    }),
+  ).toEqual({ firstName: "Anna", lastName: "Andersson" });
+  expect(participantNamePartsFromStored({ kind: "fullOnly" })).toEqual({
+    firstName: null,
+    lastName: null,
   });
-  expect(participantNamePartsFromStored({})).toEqual({ firstName: null, lastName: null });
 });
 
 test("no days, a missing course and a closed course are refused", () => {
@@ -258,6 +240,16 @@ test("an open course is bookable until its last class, and refused the day after
       today: "2027-02-26",
     }),
   ).toMatchObject({ problems: ["COURSE_NOT_OPEN"] });
+});
+
+test("the email is optional: a booking without one is made all the same", () => {
+  expect(check(MAMMA, { participant: participant({ contact: { kind: "none" } }) })).toMatchObject({
+    booking: { participant: { contact: { kind: "none" } } },
+    ok: true,
+  });
+  expect(
+    problemsOf(MAMMA, { participant: participant({ contact: { email: " ", kind: "email" } }) }),
+  ).toEqual(["EMAIL_INVALID"]);
 });
 
 test("emails are trimmed and lowercased, or refused", () => {

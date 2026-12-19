@@ -1,13 +1,14 @@
 /**
  * What Sofie sets up once at `/admin`: the seller details every receipt
- * prints, and where participants pay (bankgiro, Swish) and how soon. They live in the single `settings` row rather than in this public
- * repo, and the organisation number (a sole trader's is her personnummer) is
- * stored sealed. See the backend README's Receipts section.
+ * prints, and the Swish number participants pay. They live in the single
+ * `settings` row rather than in this public repo, and the organisation
+ * number (a sole trader's is her personnummer) is stored sealed. See the
+ * backend README's Receipts and Swish sections.
  */
 import { ConvexError, v } from "convex/values";
 import { COURSES_CACHE_TAG } from "../src/cacheTags";
-import { NO_PAYMENT_DETAILS } from "../src/payment";
-import type { SellerPayment } from "../src/payment";
+import { formatSwishNumber } from "../src/payment";
+import type { StoredSellerPayment } from "../src/payment";
 import { checkSeller } from "../src/seller";
 import type { Seller, SellerRejection, SellerVat, StoredSeller } from "../src/seller";
 import type { Doc } from "./_generated/dataModel";
@@ -26,22 +27,22 @@ export async function getStoredSeller(ctx: Pick<QueryCtx, "db">): Promise<Stored
 }
 
 /**
- * Where participants pay and how soon, as saved with the seller details:
- * `null` until the seller details are saved, and {@link NO_PAYMENT_DETAILS}
- * for a row saved before there were any.
+ * Where participants pay, as saved with the seller details: `null` until
+ * they are saved (`payeeAlias` in `src/payment.ts` reads it).
  */
-export async function getSellerPayment(ctx: Pick<QueryCtx, "db">): Promise<SellerPayment | null> {
+export async function getSellerPayment(
+  ctx: Pick<QueryCtx, "db">,
+): Promise<StoredSellerPayment | null> {
   const settings = await ctx.db.query("settings").first();
-  if (!settings) {
-    return null;
-  }
-  return settings.payment ?? NO_PAYMENT_DETAILS;
+  return settings?.payment ?? null;
 }
 
 /**
  * Admins: the seller details, `{ seller: null }` until they are saved, and
  * `null` for anyone else. An organisation number that can't be opened (the
- * deployment's key changed) comes back empty, to be entered again.
+ * deployment's key changed) comes back empty, to be entered again, and so
+ * does the Swish number of a row saved before Swish payments (its legacy
+ * bankgiro details aren't shown).
  */
 export const getSeller = query({
   args: {},
@@ -62,7 +63,10 @@ export const getSeller = query({
       approvedForFSkatt: stored.approvedForFSkatt,
       name: stored.name,
       organisationNumber: organisationNumber ?? "",
-      payment: settings.payment ?? NO_PAYMENT_DETAILS,
+      payment: {
+        swishNumber:
+          settings.payment.kind === "swish" ? formatSwishNumber(settings.payment.swishNumber) : "",
+      },
       vat: stored.vat,
     };
     return { seller };
@@ -94,7 +98,7 @@ export async function saveCheckedSeller(ctx: MutationCtx, seller: Seller) {
     vat: accepted.vat,
   };
   const row: WithoutSystemFields<Doc<"settings">> = {
-    payment: accepted.payment,
+    payment: { kind: "swish", swishNumber: accepted.payment.swishNumber },
     seller: stored,
     updatedAt: Date.now(),
   };

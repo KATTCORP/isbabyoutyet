@@ -1,5 +1,5 @@
 import type { api } from "@strongbysofie/backend/convex/_generated/api";
-import type { BookingStatus, PaymentMethod } from "@strongbysofie/backend/src/bookings";
+import type { BookingStatus, ManualPaymentMethod } from "@strongbysofie/backend/src/bookings";
 import { EMAIL_MAX_ATTEMPTS } from "@strongbysofie/backend/src/emailDeliveries";
 import type {
   BookingEmailKind,
@@ -35,39 +35,44 @@ export type EmailProblem = NonNullable<
 const intlLocale = { en: "en-GB", sv: "sv-SE" } as const satisfies Record<Locale, string>;
 
 const statusLabels = {
-  booked: m.admin_booking_status_booked,
   cancelled: m.admin_booking_status_cancelled,
+  invoiced: m.admin_booking_status_invoiced,
   paid: m.admin_booking_status_paid,
+  paying: m.admin_booking_status_paying,
+  unpaid: m.admin_booking_status_unpaid,
 } as const satisfies Record<BookingStatus, () => string>;
 
-/** "Bokad, inte betald", "Betald", "Avbokad". */
+/** "Betalar nu", "Obetald", "Betald", "Avbokad", "Faktureras": see `BookingStatus`. */
 export function bookingStatusLabel(status: BookingStatus) {
   return statusLabels[status]();
 }
 
-/** In the order the admin filters and counts them. */
+/** In the order the admin filters and counts them; legacy invoiced bookings last. */
 export const BOOKING_STATUSES = [
-  "booked",
   "paid",
+  "paying",
+  "unpaid",
   "cancelled",
+  "invoiced",
 ] as const satisfies ReadonlyArray<BookingStatus>;
 
 const methodLabels = {
   bankgiro: m.admin_payment_bankgiro,
   other: m.admin_payment_other,
   swish: m.admin_payment_swish,
-} as const satisfies Record<PaymentMethod, () => string>;
+} as const satisfies Record<ManualPaymentMethod, () => string>;
 
-export function paymentMethodLabel(method: PaymentMethod) {
+/** How a paid booking's money came: Swish, or what an admin picked for an invoiced one. */
+export function paymentMethodLabel(method: ManualPaymentMethod) {
   return methodLabels[method]();
 }
 
-/** In the order Sofie picks from: an invoice is usually paid by bankgiro. */
+/** In the order Sofie picks from when marking an invoiced booking paid: usually bankgiro. */
 export const PAYMENT_METHODS = [
   "bankgiro",
   "swish",
   "other",
-] as const satisfies ReadonlyArray<PaymentMethod>;
+] as const satisfies ReadonlyArray<ManualPaymentMethod>;
 
 /** A stored personnummer (twelve digits) as it is written: `YYYYMMDD-NNNN`. */
 export function personalNumberLabel(digits: string) {

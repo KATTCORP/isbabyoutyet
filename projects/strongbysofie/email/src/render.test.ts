@@ -63,50 +63,27 @@ test("the confirmation says everything in HTML and in text, and links to the boo
   expect(links(email.html)).toContain("https://www.instagram.com/sofieostrom/");
 });
 
-test("with a bankgiro and Swish, the confirmation says what to pay, where, marked with what and by when", async () => {
+test("a paid booking's confirmation carries its receipt, and says nothing of paying", async () => {
   const email = await renderBookingConfirmationEmail(SAMPLE_CONFIRMATION);
-  const sentence =
-    "Betala 1 650,00 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med Q2MXHP";
 
   for (const body of [email.text, visibleText(email.html)]) {
-    expect(body).toContain(sentence);
-    // Prominent: pay as soon as you can; the date is the latest.
-    expect(body).toMatch(/betala så snart du kan för att säkra din plats/i);
-    expect(body).not.toContain("Fakturan kommer");
+    expect(body).toContain("Tack för din betalning, din plats är bokad!");
+    expect(body).toContain("Kvitto");
+    expect(body).toContain("SBS-2027-0001");
+    expect(body).toContain("1E2FC19E5E5E4E18916609B7F8911C12");
+    expect(body).not.toMatch(/bankgiro|Fakturan kommer|betala så snart/i);
   }
-  expect(email.text).toContain("Bankgiro: 000-0000");
-  expect(email.text).toContain("Swish: 070-174 06 99");
 });
 
-test("with only one way to pay, it names only that one", async () => {
-  const payment = SAMPLE_CONFIRMATION.payment;
-  if (payment === null) {
-    throw new Error("the sample has payment details");
-  }
-  const swishOnly = await renderBookingConfirmationEmail({
+test("an invoiced (legacy) booking's confirmation says the invoice comes by email", async () => {
+  const email = await renderBookingConfirmationEmail({
     ...SAMPLE_CONFIRMATION,
-    locale: "en",
-    payment: { ...payment, bankgiro: null, dueDate: "22 January 2027" },
+    payment: { kind: "invoiced" },
   });
-  expect(swishOnly.text).toContain(
-    "Pay 1 650,00 kr to Swish 070-174 06 99 by 22 January 2027, and mark the payment with Q2MXHP",
-  );
-  expect(swishOnly.text).not.toContain("Bankgiro");
-
-  const bankgiroOnly = await renderBookingConfirmationEmail({
-    ...SAMPLE_CONFIRMATION,
-    payment: { ...payment, swish: null },
-  });
-  expect(bankgiroOnly.text).toContain("Betala 1 650,00 kr till bankgiro 000-0000 senast");
-  expect(bankgiroOnly.text).not.toContain("Swish");
-});
-
-test("without payment details, the confirmation says the invoice comes by email", async () => {
-  const email = await renderBookingConfirmationEmail({ ...SAMPLE_CONFIRMATION, payment: null });
 
   for (const body of [email.text, visibleText(email.html)]) {
     expect(body).toContain("Fakturan kommer från mig i ett separat mejl");
-    expect(body).not.toMatch(/betala så snart du kan/i);
+    expect(body).not.toContain("Kvittonummer");
     expect(body).not.toContain("bankgiro");
   }
 });
@@ -117,6 +94,8 @@ test("a single class is named by its date, and the women's class says it is with
     courseKind: "tjejtraning",
     days: ["Tisdag 29 december 2026 18:00–19:15"],
     instagramHandle: null,
+    // The sample receipt is of a six-week course.
+    payment: { kind: "invoiced" },
     schedule: null,
   });
 
@@ -181,12 +160,25 @@ test("the admins' notification says where the participant's confirmation is", as
   for (const [confirmation, line] of Object.entries(lines)) {
     const email = await renderBookingNotificationEmail({
       ...SAMPLE_NOTIFICATION,
-      // SAFETY: Object.entries of `lines`, whose keys are exactly the statuses.
-      confirmation: confirmation as NotificationConfirmation,
+      contact: {
+        // SAFETY: Object.entries of `lines`, whose keys are exactly the statuses.
+        confirmation: confirmation as NotificationConfirmation,
+        email: "anna.andersson@example.com",
+        kind: "email",
+      },
     });
     expect(email.text).toContain(line);
     expect(visibleText(email.html)).toContain(line);
   }
+});
+
+test("the admins' notification of a booking without an email says where it is confirmed", async () => {
+  const email = await renderBookingNotificationEmail({
+    ...SAMPLE_NOTIFICATION,
+    contact: { kind: "none" },
+  });
+  expect(email.text).toContain("E-post: –");
+  expect(email.text).toContain("bokningens egen sida");
 });
 
 test("the notification of a women's class or a single class leaves out what doesn't apply", async () => {

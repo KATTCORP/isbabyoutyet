@@ -47,9 +47,9 @@ const AUTUMN = adminCourse({
 });
 
 const COUNTS = new Map<string, CourseBookingCount>([
-  ["spring", { booked: 2, paid: 3, sessions: [{ id: "tue", spotsLeft: 3 }] }],
+  ["spring", { paid: 3, sessions: [{ id: "tue", spotsLeft: 3 }], unpaid: 2 }],
   // Still `open`, but nobody fits on its only day.
-  ["full", { booked: 0, paid: 8, sessions: [{ id: "tue", spotsLeft: 0 }] }],
+  ["full", { paid: 8, sessions: [{ id: "tue", spotsLeft: 0 }], unpaid: 0 }],
 ]);
 
 type ListProps = {
@@ -152,7 +152,7 @@ test("each row shows when, the days with places left, and the bookings", async (
   expect(spring).toContain(m.admin_course_round_when({ start: "19 januari 2027", weeks: 6 }));
   expect(spring).toContain("Tisdagar 10:00–11:00");
   expect(spring).toContain(m.course_spots_left({ left: 3, total: 8 }));
-  expect(spring).toContain(m.admin_course_booking_counts({ booked: 5, paid: 3 }));
+  expect(spring).toContain(m.admin_course_booking_counts({ paid: 3, unpaid: 2 }));
   expect(row("tjejpasset-var-2027").textContent).toContain(m.course_status_full());
   // A draft has nothing booked: every place is free. A single class by its date.
   const christmas = row("julpass-2026").textContent;

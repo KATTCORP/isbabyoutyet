@@ -9,7 +9,7 @@ const LATEST = bookingSummary({
   createdAt: Date.parse("2027-01-14T08:00:00.000Z"),
   id: bookingId("booking-anna-2"),
   participant: {
-    email: "anna@example.com",
+    contact: { email: "anna@example.com", kind: "email" },
     firstName: "Anna",
     lastName: "Berg",
     name: "Anna Berg",
@@ -19,7 +19,12 @@ const LATEST = bookingSummary({
 const BEA = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
-  participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
+  participant: {
+    contact: { email: "bea@example.com", kind: "email" },
+    firstName: "Bea",
+    lastName: "Berg",
+    name: "Bea Berg",
+  },
   reference: "AB2222",
 });
 const FIRST = bookingSummary({});
@@ -74,7 +79,7 @@ test("an export of a list across courses gets its personnummer and addresses fro
 test("a booking made before the form asked for first and last name apart still lists and exports", () => {
   const old = bookingSummary({
     participant: {
-      email: "anna@example.com",
+      contact: { email: "anna@example.com", kind: "email" },
       firstName: null,
       lastName: null,
       name: "Anna Andersson",

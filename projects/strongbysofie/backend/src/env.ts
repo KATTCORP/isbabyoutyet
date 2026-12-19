@@ -32,6 +32,20 @@ export const convexEnvSchema = z.object({
    */
   RESEND_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
   SITE_URL: z.url("SITE_URL must be a valid URL"),
+  /**
+   * Where Swish is (`swish/client.ts`): Swish's simulator (MSS) on previews,
+   * the real API on production (`swish/target.ts` checks which), `fake` on
+   * local backends and in tests (pays after three seconds, no certificate).
+   */
+  SWISH_API_URL: z.union([z.literal("fake"), z.url()]),
+  /**
+   * The merchant certificate chain, its unencrypted private key, and
+   * Swish's root CA, as PEM text (or base64 of it). Not a `.p12`: base64 of
+   * one is over Convex's 8 KB limit for a value. `fake` needs none.
+   */
+  SWISH_CERT_PEM: z.string().min(1).optional(),
+  SWISH_KEY_PEM: z.string().min(1).optional(),
+  SWISH_SERVER_CA_PEM: z.string().min(1).optional(),
   VERCEL_ENV: z.enum(["production", "preview"]).optional(),
 });
 

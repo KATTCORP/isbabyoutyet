@@ -1,33 +1,36 @@
-import { expect, test } from "vitest";
-import { addDays, paymentInstructions } from "./payment";
-import type { PaymentInstructionsInput } from "./payment";
+import { describe, expect, it } from "vitest";
+import { formatSwishNumber, normalizeSwishNumber, payeeAlias } from "./payment";
 
-test("the due date counts calendar days from the day of booking, across months and years", () => {
-  expect(addDays("2027-01-12", 10)).toBe("2027-01-22");
-  expect(addDays("2026-12-28", 10)).toBe("2027-01-07");
-  expect(addDays("2028-02-25", 5)).toBe("2028-03-01");
+describe("normalizeSwishNumber", () => {
+  it.each([
+    ["123 456 78 90", "1234567890"],
+    ["1234567890", "1234567890"],
+    [" 123-456 78 90 ", "1234567890"],
+  ])("reads %j as %j", (input, written) => {
+    expect(normalizeSwishNumber(input)).toBe(written);
+  });
+
+  it.each(["", "070-123 45 67", "123 456 78 9", "1244567890", "123 456 78 900"])(
+    "refuses %j: payments go to a Swish Handel number",
+    (input) => {
+      expect(normalizeSwishNumber(input)).toBeNull();
+    },
+  );
 });
 
-test("instructions only when there is a bankgiro or a Swish number to pay to", () => {
-  const booking: Omit<PaymentInstructionsInput, "payment"> = {
-    amountSek: 960,
-    bookedOn: "2027-01-12",
-    reference: "Q2MXHP",
-  };
-  expect(paymentInstructions({ ...booking, payment: null })).toBeNull();
+it("writes a Swish number as people do", () => {
+  expect(formatSwishNumber("1234679304")).toBe("123 467 93 04");
+});
+
+it("pays only a saved Swish number, never legacy invoice details", () => {
+  expect(payeeAlias({ kind: "swish", swishNumber: "1234679304" })).toBe("1234679304");
   expect(
-    paymentInstructions({ ...booking, payment: { bankgiro: null, swish: null, termsDays: 10 } }),
-  ).toBeNull();
-  expect(
-    paymentInstructions({
-      ...booking,
-      payment: { bankgiro: "5050-1055", swish: null, termsDays: 14 },
+    payeeAlias({
+      bankgiro: "5050-1055",
+      kind: "legacyInvoice",
+      swish: "1234679304",
+      termsDays: 10,
     }),
-  ).toEqual({
-    amountSek: 960,
-    bankgiro: "5050-1055",
-    dueDate: "2027-01-26",
-    reference: "Q2MXHP",
-    swish: null,
-  });
+  ).toBeNull();
+  expect(payeeAlias(null)).toBeNull();
 });

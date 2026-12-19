@@ -23,11 +23,9 @@ import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } fro
 import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
 import { previewVariant } from "./emailPreviewCatalog";
 import type { EmailPreviewRequest } from "./emailPreviewCatalog";
+import type { ParticipantContact } from "./bookings";
 import type { SupportedLocale } from "./i18n";
 import { buildReceipt, openedReceipt } from "./receipts";
-
-/** 12 January 2027, in the morning in Stockholm: when the made-up booking was made. */
-const BOOKED_AT = Date.UTC(2027, 0, 12, 9, 30);
 
 function demoCourse(slug: string): CourseFields {
   const course = DEMO_COURSES.find((candidate) => candidate.slug === slug);
@@ -38,29 +36,25 @@ function demoCourse(slug: string): CourseFields {
 }
 
 /** A booking of the spring mammaträning on both days, or of the single class between the holidays. */
-function bookingContext(opts: {
+function bookingFacts(opts: {
+  contact: ParticipantContact;
   locale: SupportedLocale;
   single: boolean;
   siteUrl: string;
-  withPayment: boolean;
-}): BookingEmailContext {
+}): Omit<BookingEmailContext, "payment"> {
   const course = demoCourse(opts.single ? "mellandagspass-2026" : "mammatraning-var-2027");
   const sessionIds = course.sessions.map((session) => session.id);
   return {
     booking: {
       amountSek:
         course.prices.find((price) => price.sessionsPerWeek === sessionIds.length)?.amountSek ?? 0,
-      createdAt: opts.single ? Date.UTC(2026, 11, 16, 9, 30) : BOOKED_AT,
       details: {
         babyAge: opts.single ? null : "4 månader",
         health: opts.single ? "" : "Lite ont i ena axeln sedan förlossningen.",
         instagramHandle: opts.single ? null : "anna.tranar",
       },
       locale: opts.locale,
-      participant: {
-        email: "anna.andersson@example.com",
-        name: "Anna Andersson",
-      },
+      participant: { contact: opts.contact, name: "Anna Andersson" },
       reference: "Q2MXHP",
       sessionIds,
     },
@@ -76,28 +70,33 @@ function bookingContext(opts: {
       venue: course.venue,
       weeks: course.weeks,
     },
-    payment: opts.withPayment ? DEMO_SELLER.payment : null,
   };
 }
 
-/** A paid booking's receipt: the course by bankgiro without VAT, or the single class by Swish with 6 % VAT. */
-function receiptContext(opts: {
-  locale: SupportedLocale;
-  single: boolean;
-  siteUrl: string;
-}): ReceiptEmailContext {
-  const booking = bookingContext({ ...opts, withPayment: true });
-  const course = booking.course;
+const ANNA: ParticipantContact = { email: "anna.andersson@example.com", kind: "email" };
+
+/**
+ * The receipt of a made-up booking: paid with Swish (the course without
+ * VAT; the single class with 6 % VAT), or, for the receipt email of an
+ * invoiced booking, marked paid by bankgiro.
+ */
+function demoReceipt(
+  facts: Omit<BookingEmailContext, "payment">,
+  opts: { single: boolean; via: "bankgiro" | "swish" },
+) {
+  const course = facts.course;
+  const paidOn = opts.single ? "2026-12-18" : "2027-01-13";
   const stored = buildReceipt({
-    amountSek: booking.booking.amountSek,
-    bookingReference: booking.booking.reference,
-    buyerName: booking.booking.participant.name,
+    amountSek: facts.booking.amountSek,
+    bookingReference: facts.booking.reference,
+    buyerName: facts.booking.participant.name,
     course: { ...course, sessions: [...course.sessions] },
-    issuedAt: opts.single ? Date.UTC(2026, 11, 18, 10) : Date.UTC(2027, 0, 14, 10),
+    issuedAt: opts.single ? Date.UTC(2026, 11, 18, 10) : Date.UTC(2027, 0, 13, 10),
     number: opts.single ? "SBS-2026-0013" : "SBS-2027-0001",
-    payment: opts.single
-      ? { method: "swish", paidOn: "2026-12-18" }
-      : { method: "bankgiro", paidOn: "2027-01-13" },
+    payment:
+      opts.via === "swish"
+        ? { method: "swish", paidOn, paymentReference: "1E2FC19E5E5E4E18916609B7F8911C12" }
+        : { method: "legacyManual", paidOn, via: "bankgiro" },
     seller: {
       addressLines: DEMO_SELLER.addressLines,
       approvedForFSkatt: DEMO_SELLER.approvedForFSkatt,
@@ -105,19 +104,10 @@ function receiptContext(opts: {
       organisationNumberEncrypted: "",
       vat: opts.single ? { ratePercent: 6, registered: true } : DEMO_SELLER.vat,
     },
-    sessionIds: booking.booking.sessionIds,
-    sessionsPerWeek: booking.booking.sessionIds.length,
+    sessionIds: facts.booking.sessionIds,
+    sessionsPerWeek: facts.booking.sessionIds.length,
   });
-  return {
-    bookingUrl: booking.bookingUrl,
-    calendar: {
-      courseRef: course.id,
-      sessions: bookedSessions(course.sessions, booking.booking.sessionIds),
-    },
-    locale: opts.locale,
-    participant: booking.booking.participant,
-    receipt: openedReceipt({ organisationNumber: DEMO_SELLER.organisationNumber, receipt: stored }),
-  };
+  return openedReceipt({ organisationNumber: DEMO_SELLER.organisationNumber, receipt: stored });
 }
 
 /**
@@ -136,26 +126,44 @@ export async function renderEmailPreview(
   };
   switch (request.email) {
     case "booking-confirmation": {
-      const context = bookingContext({
-        ...common,
-        single: variant.startsWith("single"),
-        withPayment: variant.endsWith("payment"),
-      });
+      const single = variant.startsWith("single");
+      const facts = bookingFacts({ ...common, contact: ANNA, single });
+      const context: BookingEmailContext = {
+        ...facts,
+        payment: variant.endsWith("paid")
+          ? { kind: "paid", receipt: demoReceipt(facts, { single, via: "swish" }) }
+          : { kind: "invoiced" },
+      };
       return await renderBookingConfirmationEmail(confirmationEmailInput(context, envelope));
     }
     case "booking-notification": {
-      const context = bookingContext({
+      const noEmail = variant === "no-email";
+      const facts = bookingFacts({
         ...common,
+        contact: noEmail ? { kind: "none" } : ANNA,
         single: variant === "single",
-        withPayment: false,
       });
       const adminUrl = `${envelope.siteUrl.replace(/\/$/, "")}/admin`;
       return await renderBookingNotificationEmail(
-        notificationEmailInput({ adminUrl, confirmation: "delivered", context }, envelope),
+        notificationEmailInput(
+          { adminUrl, confirmation: noEmail ? "noEmail" : "delivered", context: facts },
+          envelope,
+        ),
       );
     }
     case "receipt": {
-      const context = receiptContext({ ...common, single: variant === "single-vat" });
+      const single = variant === "single-vat";
+      const facts = bookingFacts({ ...common, contact: ANNA, single });
+      const context: ReceiptEmailContext = {
+        bookingUrl: facts.bookingUrl,
+        calendar: {
+          courseRef: facts.course.id,
+          sessions: bookedSessions(facts.course.sessions, facts.booking.sessionIds),
+        },
+        locale: request.locale,
+        participantName: facts.booking.participant.name,
+        receipt: demoReceipt(facts, { single, via: "bankgiro" }),
+      };
       return await renderReceiptEmail(receiptEmailInput(context, envelope));
     }
     case "password-reset": {

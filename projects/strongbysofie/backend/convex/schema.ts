@@ -2,7 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   bookingFieldsValidator,
-  sellerPaymentValidator,
+  storedSellerPaymentValidator,
   storedSellerValidator,
 } from "./bookingValidators";
 import { storedCourseFieldsValidator } from "./courseValidators";
@@ -46,15 +46,19 @@ export default defineSchema({
 
   // One participant's place on a course (`bookings.ts`). Never deleted: a
   // cancelled booking keeps its row. The personnummer is stored sealed.
+  // Swish's callback finds a booking by the id of the payment request its
+  // state holds (`by_state_instructionId`); the two timers' deadlines are
+  // indexed for the library's timers' loop.
   bookings: defineTable(bookingFieldsValidator)
     .index("by_reference", ["reference"])
     .index("by_accessTokenHash", ["accessTokenHash"])
     .index("by_courseId_and_state_kind", ["courseId", "state.kind"])
+    .index("by_state_instructionId", ["state.instructionId"])
+    .index("by_state_kind_and_expiresAt", ["state.kind", "state.expiresAt"])
     .index("by_adminNoticeState_kind_and_notifyBy", [
       "adminNoticeState.kind",
       "adminNoticeState.notifyBy",
-    ])
-    .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
+    ]),
 
   // One row per admin who made one (`calendarFeed.ts`): the token in the
   // address of their own calendar of every class,
@@ -169,16 +173,10 @@ export default defineSchema({
 
   // At most one row (`settings.ts`): what Sofie sets up once at `/admin`.
   // The seller details every receipt prints live here rather than in the
-  // repo, with the organisation number sealed.
+  // repo, with the organisation number sealed, and the Swish number
+  // participants pay (`storedSellerPaymentValidator`).
   settings: defineTable({
-    /**
-     * Where participants pay (bankgiro, Swish) and how soon.
-     *
-     * @todo Rows saved before payment details existed lack it, and reads
-     * treat that as `NO_PAYMENT_DETAILS` (`src/payment.ts`). Backfill it into
-     * those rows, then make it required.
-     */
-    payment: v.optional(sellerPaymentValidator),
+    payment: storedSellerPaymentValidator,
     seller: storedSellerValidator,
     updatedAt: v.number(),
   }),

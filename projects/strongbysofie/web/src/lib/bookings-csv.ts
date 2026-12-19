@@ -21,7 +21,8 @@ export type BookingCsvRow = {
   readonly createdAt: number;
   /** The days booked, already worded: "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00". */
   readonly days: string;
-  readonly email: string;
+  /** `null` for a booking made without one: its cell is empty. */
+  readonly email: string | null;
   /** `null` for a booking made before the form asked for it apart: its cell is empty. */
   readonly firstName: string | null;
   /** `null` like `firstName`. */
@@ -92,7 +93,7 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
       row.street,
       row.postalCode,
       row.city,
-      row.email,
+      row.email ?? "",
       row.days,
       String(row.amountSek),
       row.reference,

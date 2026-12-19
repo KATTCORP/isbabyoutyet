@@ -42,8 +42,9 @@ async function referenceOf(env: Awaited<ReturnType<typeof setup>>, index: number
   const demo = DEMO_BOOKINGS[index];
   const row = rows.find(
     (candidate) =>
-      candidate.participant.firstName === demo?.firstName &&
-      candidate.participant.lastName === demo?.lastName,
+      candidate.participant.nameParts.kind === "firstAndLast" &&
+      candidate.participant.nameParts.firstName === demo?.firstName &&
+      candidate.participant.nameParts.lastName === demo?.lastName,
   );
   if (!row) {
     throw new Error(`expected demo booking ${index}`);
@@ -81,7 +82,7 @@ test("the log pages by booking, newest booked first, and carries no personal dat
 
 test("one booking's log is every step of it and its emails; problems only are what went wrong", async () => {
   await using env = await setup();
-  // Petra's confirmation bounced; Saga's is being retried (`DEMO_CONFIRMATION_TROUBLE`).
+  // Both paid with Swish; Petra's confirmation bounced, Saga's is being retried (`DEMO_CONFIRMATION_TROUBLE`).
   const petra = await referenceOf(env, 15);
   const saga = await referenceOf(env, 17);
   const log = await env.admin.query(api.activity.list, {
@@ -94,8 +95,11 @@ test("one booking's log is every step of it and its emails; problems only are wh
       .toReversed(),
   ).toEqual(
     expect.arrayContaining([
-      ["booking", null, "PARTICIPANT_BOOKED", "start", "reserved", "participant"],
-      ["adminNotice", null, "PARTICIPANT_BOOKED", "start", "pending", "participant"],
+      ["booking", null, "PARTICIPANT_BOOKED", "start", "requestingPayment", "participant"],
+      ["booking", null, "SWISH_REPORTED_PAID", "awaitingPayment", "paid", "server"],
+      ["adminNotice", null, "PARTICIPANT_BOOKED", "start", "awaitingPayment", "participant"],
+      ["adminNotice", null, "PAYMENT_CONFIRMED", "awaitingPayment", "pending", "booking"],
+      ["bookingEmail", "confirmation", "CONFIRMATION_REQUESTED", "start", "sending", "booking"],
       ["bookingEmail", "confirmation", "BOUNCED", "accepted", "bounced", "server"],
       ["adminNotice", null, "CONFIRMATION_SETTLED", "pending", "sent", "bookingEmail"],
     ]),
@@ -118,6 +122,8 @@ test("one booking's log is every step of it and its emails; problems only are wh
     reference: saga,
   });
   expect(bookingsOnly?.rows.map((row) => [row.event, row.by])).toEqual([
+    ["SWISH_REPORTED_PAID", "server"],
+    ["SWISH_REQUEST_CREATED", "server"],
     ["PARTICIPANT_BOOKED", "participant"],
   ]);
   const noticeOnly = await env.admin.query(api.activity.list, {
@@ -127,6 +133,7 @@ test("one booking's log is every step of it and its emails; problems only are wh
   });
   expect(noticeOnly?.rows.map((row) => [row.event, row.by])).toEqual([
     ["SETTLE_DEADLINE_PASSED", "timer"],
+    ["PAYMENT_CONFIRMED", "booking"],
     ["PARTICIPANT_BOOKED", "participant"],
   ]);
   expect(await env.admin.query(api.activity.list, { ...EVERYTHING, reference: "NOPE42" })).toEqual({
@@ -137,27 +144,27 @@ test("one booking's log is every step of it and its emails; problems only are wh
 
 test("a step whose link the other machine ignored is one row, no problem, noting what was ignored", async () => {
   await using env = await setup();
-  // Saga's booking is reserved and her admin notice already sent: marking her paid tells the
-  // notice HANDLED_BY_ADMIN, which it refuses (a link declared `onRefused: "ignore"`).
-  const saga = await referenceOf(env, 17);
+  // Maja's booking is invoiced (legacy `reserved`) and her admin notice already sent: marking
+  // her paid tells the notice HANDLED_BY_ADMIN, which it refuses (a link declared `onRefused: "ignore"`).
+  const maja = await referenceOf(env, 12);
   const bookingId = await env.t.run(
     async (ctx) =>
       (
         await ctx.db
           .query("bookings")
-          .withIndex("by_reference", (q) => q.eq("reference", saga))
+          .withIndex("by_reference", (q) => q.eq("reference", maja))
           .unique()
       )?._id,
   );
   if (!bookingId) {
-    throw new Error("expected Saga's booking");
+    throw new Error("expected Maja's booking");
   }
   await env.admin.mutation(api.bookings.markPaid, {
     bookingId,
     method: "swish",
     paidOn: "2027-01-12",
   });
-  const log = await env.admin.query(api.activity.list, { ...EVERYTHING, reference: saga });
+  const log = await env.admin.query(api.activity.list, { ...EVERYTHING, reference: maja });
   const paid = log?.rows.filter((row) => row.event === "ADMIN_MARKED_PAID");
   expect(paid).toEqual([
     expect.objectContaining({
@@ -172,7 +179,7 @@ test("a step whose link the other machine ignored is one row, no problem, noting
   const problems = await env.admin.query(api.activity.list, {
     ...EVERYTHING,
     problemsOnly: true,
-    reference: saga,
+    reference: maja,
   });
   expect(problems?.rows.map((row) => row.event)).not.toContain("ADMIN_MARKED_PAID");
 });
@@ -181,14 +188,17 @@ test("a booking's diagrams: each machine drawn from its rules, where it is, and 
   await using env = await setup();
   const saga = await referenceOf(env, 17);
   const drawn = await env.admin.query(api.activity.diagrams, { reference: saga });
-  expect(drawn?.booking.current).toBe("reserved");
+  expect(drawn?.booking.current).toBe("paid");
   expect(drawn?.booking.path.map((step) => [step.event, step.from, step.to])).toEqual([
-    ["PARTICIPANT_BOOKED", "start", "reserved"],
+    ["PARTICIPANT_BOOKED", "start", "requestingPayment"],
+    ["SWISH_REQUEST_CREATED", "requestingPayment", "awaitingPayment"],
+    ["SWISH_REPORTED_PAID", "awaitingPayment", "paid"],
   ]);
   expect(drawn?.booking.source).toMatch(/^stateDiagram-v2/);
   expect(drawn?.adminNotice.current).toBe("sent");
   expect(drawn?.adminNotice.path.map((step) => [step.event, step.from, step.to])).toEqual([
-    ["PARTICIPANT_BOOKED", "start", "pending"],
+    ["PARTICIPANT_BOOKED", "start", "awaitingPayment"],
+    ["PAYMENT_CONFIRMED", "awaitingPayment", "pending"],
     ["SETTLE_DEADLINE_PASSED", "pending", "sent"],
   ]);
   expect(drawn?.adminNotice.source).toContain("pending --> skipped");
@@ -241,6 +251,17 @@ test("history from before the events were named as facts reads with today's name
           subject: row?._id ?? "",
           to: "paid",
         },
+        // Named before an email could be given on the page of a booking made without one.
+        {
+          by: "participant",
+          event: "PARTICIPANT_CHANGED_EMAIL",
+          from: "paid",
+          kind: "step",
+          machine: "booking",
+          reasons: [],
+          subject: row?._id ?? "",
+          to: "paid",
+        },
       ],
     });
     return row?._id;
@@ -251,6 +272,9 @@ test("history from before the events were named as facts reads with today's name
     machine: "booking",
     reference: saga,
   });
-  expect(log?.rows.map((row) => row.event)).toContain("ADMIN_MARKED_PAID");
-  expect(log?.rows.map((row) => row.event)).not.toContain("MARK_PAID");
+  const events = log?.rows.map((row) => row.event);
+  expect(events).toContain("ADMIN_MARKED_PAID");
+  expect(events).toContain("PARTICIPANT_GAVE_EMAIL");
+  expect(events).not.toContain("MARK_PAID");
+  expect(events).not.toContain("PARTICIPANT_CHANGED_EMAIL");
 });

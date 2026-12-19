@@ -5,9 +5,9 @@ import { makeFunctionReference } from "convex/server";
 import type { FunctionArgs } from "convex/server";
 import { expect, test, vi } from "vitest";
 import type { BookingRejection } from "../src/bookingRules";
-import { DEMO_SELLER } from "../src/demoData";
-import type { SellerPayment } from "../src/payment";
+import { DEMO_BOOKINGS, DEMO_SELLER } from "../src/demoData";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import type { BookingAdminError } from "./bookings";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
@@ -16,7 +16,9 @@ import {
   keepAppIdsApart,
   modules,
   registerComponents,
+  payBooking,
   rejectionOf,
+  saveDemoSeller,
   signedInUser,
 } from "./test.setup";
 
@@ -36,6 +38,8 @@ async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
   await keepAppIdsApart(t);
+  // Sofie's Swish number: no booking is made without one (`PAYMENT_NOT_SET_UP`).
+  await saveDemoSeller(t);
   return makeResource({ log, t }, () => {
     log.mockRestore();
     vi.useRealTimers();
@@ -95,15 +99,27 @@ async function sofie(t: TestConvex) {
   return await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
 }
 
-/** `name` is "First Last": the first word is the first name, the rest the last name. */
+/** Skatteverket's test numbers (`DEMO_BOOKINGS`'), so people have numbers of their own. */
+const OTHER_PERSONAL_NUMBERS = DEMO_BOOKINGS.map((booking) => booking.personalNumber);
+
+/**
+ * `name` is "First Last": the first word is the first name, the rest the
+ * last name. Anna Andersson has {@link PERSONAL_NUMBER}; everyone else a
+ * test number of their own, picked by their name (the rate limit counts
+ * bookings per person).
+ */
 function participant(name: string): StartArgs["participant"] {
   const [firstName = "", ...rest] = name.split(" ");
+  const pick = [...name].reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0);
   return {
     address: { city: "Malmö", postalCode: "21134", street: STREET },
-    email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
+    contact: { email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`, kind: "email" },
     firstName,
     lastName: rest.join(" "),
-    personalNumber: "18900101-9802",
+    personalNumber:
+      name === "Anna Andersson"
+        ? "18900101-9802"
+        : (OTHER_PERSONAL_NUMBERS[pick % OTHER_PERSONAL_NUMBERS.length] ?? "18900101-9802"),
   };
 }
 
@@ -143,10 +159,34 @@ async function tryToBook(t: TestConvex, opts: Attempt) {
   );
 }
 
-/** Books `name` onto `sessionIds` of the course, and runs its confirmation's first attempt. */
+/** Books `name` onto `sessionIds` of the course, has Swish report it paid, and runs its confirmation's first attempt. */
 async function book(t: TestConvex, opts: Attempt) {
   const booked = await bookedOf(tryToBook(t, opts));
+  await payBooking(t, booked.reference);
   await advanceTime(t, 1);
+  return booked;
+}
+
+/**
+ * Turns a booking just made into one from before Swish payments: the
+ * legacy `reserved`, its notice `pending`, as `start` left a booking then
+ * (Swish's scheduled request finds nothing to do for it).
+ */
+async function makeLegacy(t: TestConvex, reference: string) {
+  const row = await bookingRow(t, reference);
+  await t.run(async (ctx) => {
+    await ctx.db.patch("bookings", row._id, {
+      adminNoticeState: { kind: "pending", notifyBy: Date.now() + 15 * 60_000 },
+      state: { kind: "reserved", since: row.createdAt },
+    });
+  });
+  return row._id;
+}
+
+/** Books `name` as a booking from before Swish payments: invoiced by hand (`makeLegacy`). */
+async function bookLegacy(t: TestConvex, opts: Attempt) {
+  const booked = await bookedOf(tryToBook(t, opts));
+  await makeLegacy(t, booked.reference);
   return booked;
 }
 
@@ -222,7 +262,7 @@ test("a booking is priced from the course and answered once, without personnumme
       startArgs(courseId, {
         participant: {
           ...participant("Anna Andersson"),
-          email: " Anna@Example.com ",
+          contact: { email: " Anna@Example.com ", kind: "email" },
           firstName: " Anna  Maria ",
           lastName: " Andersson ",
         },
@@ -242,17 +282,19 @@ test("a booking is priced from the course and answered once, without personnumme
       venue: { address: "Barkgatan 9", city: "Malmö", name: "Malmö Muay Thai" },
       weeks: 6,
     },
-    participant: { email: "anna@example.com", name: "Anna Maria Andersson" },
+    participant: {
+      contact: { email: "anna@example.com", kind: "email" },
+      name: "Anna Maria Andersson",
+    },
     reference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{6}$/),
     sessions: mamma().sessions,
     sessionsPerWeek: 2,
-    status: "booked",
+    status: "paying",
   });
   // Stored in its parts, single-spaced, and in full for everything that shows a name.
   expect((await bookingRow(t, confirmation.reference)).participant).toMatchObject({
-    firstName: "Anna Maria",
-    lastName: "Andersson",
     name: "Anna Maria Andersson",
+    nameParts: { firstName: "Anna Maria", kind: "firstAndLast", lastName: "Andersson" },
   });
   const answered = JSON.stringify(confirmation);
   expect(answered).not.toContain(PERSONAL_NUMBER);
@@ -292,44 +334,40 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
   });
   expect(Object.keys(row.participant).toSorted()).toEqual([
     "address",
-    "email",
-    "firstName",
-    "lastName",
+    "contact",
     "name",
+    "nameParts",
     "personalNumberEncrypted",
   ]);
+
+  // Without an email: booked all the same, and keyed by the person for the rate limit.
+  const none = await bookedOf(
+    t.mutation(
+      api.bookings.start,
+      startArgs(courseId, {
+        participant: { ...participant("Bea Berg"), contact: { kind: "none" } },
+      }),
+    ),
+  );
+  expect(none.participant).toEqual({ contact: { kind: "none" }, name: "Bea Berg" });
+  expect((await bookingRow(t, none.reference)).participant.contact).toEqual({ kind: "none" });
 });
 
-test("a booking made before the form changed still lists, its note shown as health", async () => {
+test("a booking made when the form asked for one full name lists without its parts", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, booked.reference);
-  // The shape production's first rows have: phone, experience, the group chat box and a note,
-  // and one full name without its parts.
-  const { firstName: _first, lastName: _last, ...withoutParts } = row.participant;
+  // The legacy shape (`upgradeBookings` writes it): one full name, never split by guessing.
   await t.run(async (ctx) => {
     await ctx.db.patch("bookings", row._id, {
-      details: {
-        babyAge: "4 månader",
-        experience: "some",
-        instagramHandle: null,
-        joinGroupChat: true,
-        note: "Ont i ena handleden",
-      },
-      participant: { ...withoutParts, phone: "+46701740605" },
+      participant: { ...row.participant, nameParts: { kind: "fullOnly" } },
     });
   });
 
   const [listed] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
-  expect(listed?.details).toEqual({
-    babyAge: "4 månader",
-    health: "Ont i ena handleden",
-    instagramHandle: null,
-  });
-  expect(listed?.participant).not.toHaveProperty("phone");
   expect(listed?.participant).toMatchObject({
     firstName: null,
     lastName: null,
@@ -337,7 +375,7 @@ test("a booking made before the form changed still lists, its note shown as heal
   });
   const [summary] = (await admin.query(api.bookings.listAll, {})) ?? [];
   expect(summary?.participant).toEqual({
-    email: "anna.andersson@example.com",
+    contact: { email: "anna.andersson@example.com", kind: "email" },
     firstName: null,
     lastName: null,
     name: "Anna Andersson",
@@ -367,7 +405,6 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
   expect(listed?.map((booking) => booking.reference)).toEqual([second.reference, first.reference]);
   expect(listed?.[1]).toEqual({
     amountSek: 960,
-    confirmationEmailedAt: expect.any(Number),
     createdAt: pinnedAt("2027-01-12T09:30:00.000Z"),
     details: startArgs(courseId).details,
     emails: [
@@ -390,22 +427,21 @@ test("the personnummer is stored sealed, and only an admin gets it back", async 
     ],
     id: rows[0]?._id,
     locale: "sv",
-    paidOn: null,
+    paidOn: "2027-01-12",
     participant: {
       address: { city: "Malmö", postalCode: "211 34", street: STREET },
-      email: "anna.andersson@example.com",
+      contact: { email: "anna.andersson@example.com", kind: "email" },
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
       personalNumber: PERSONAL_NUMBER,
     },
-    paymentMethod: null,
-    receiptEmailedAt: null,
-    receiptNumber: null,
+    paymentMethod: "swish",
+    receiptNumber: "SBS-2027-0001",
     reference: first.reference,
     sessionIds: ["tue"],
     sessionsPerWeek: 1,
-    status: "booked",
+    status: "paid",
     updatedAt: pinnedAt("2027-01-12T09:30:00.000Z"),
   });
   expect(await admin.query(api.bookings.listForCourse, { courseId: "not-an-id" })).toEqual([]);
@@ -415,12 +451,11 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
-  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
+  const bea = await bookedOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] }));
 
-  // 256 bits as base64url; only its hash and a sealed copy are stored.
+  // 128 bits as base64url; only its hash and a sealed copy are stored.
   expect(anna.accessToken).toMatch(/^[A-Za-z0-9_-]{22}$/);
   expect(anna.accessToken).not.toBe(bea.accessToken);
   const row = await bookingRow(t, anna.reference);
@@ -428,27 +463,18 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
   expect(row.accessTokenEncrypted).toMatch(/^v1\./);
   expect(JSON.stringify(await bookingRows(t))).not.toContain(anna.accessToken);
 
-  // The fake sender's webhook events say the confirmation was delivered.
-  await runAll(t);
-  // No sign-in: the token is the key.
+  // No sign-in: the token is the key. Until Swish has the request, the page says it is starting.
   const page = await t.query(api.bookings.byToken, { token: anna.accessToken });
-  const { accessToken: _token, ...confirmed } = anna;
-  // While it waits to be paid, it says how: the seller's bankgiro and Swish, ten days from booking.
+  const { accessToken: _token, participant: _participant, status: _status, ...booked } = anna;
   expect(page).toEqual({
-    ...confirmed,
-    confirmation: "delivered",
-    paidOn: null,
-    payment: {
-      amountSek: 1650,
-      bankgiro: "000-0000",
-      dueDate: "2027-01-22",
-      reference: anna.reference,
-      swish: "070-174 06 99",
+    ...booked,
+    canGiveEmail: false,
+    // No confirmation is sent before it is paid.
+    participant: {
+      contact: { confirmation: "unknown", email: "anna.andersson@example.com", kind: "email" },
+      name: "Anna Andersson",
     },
-    receiptNumber: null,
-    // Delivered: confirmed ("Du är bokad!"), so no other address is offered.
-    canChangeEmail: false,
-    status: "confirmed",
+    state: { kind: "startingPayment" },
   });
   const everything = JSON.stringify(page);
   for (const hidden of [PERSONAL_NUMBER, "9802", STREET, "211 34", "Lite ont i axeln"]) {
@@ -460,7 +486,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
 
   // Anything that isn't a booking's token finds nothing: another token, the reference, junk.
   for (const token of [
-    `${anna.accessToken.slice(0, 42)}${anna.accessToken.endsWith("A") ? "B" : "A"}`,
+    `${anna.accessToken.slice(0, 21)}${anna.accessToken.endsWith("A") ? "B" : "A"}`,
     anna.reference,
     "",
     "x".repeat(500),
@@ -468,104 +494,98 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
     expect(await t.query(api.bookings.byToken, { token })).toBeNull();
   }
 
-  // What Sofie does shows on the page.
-  await admin.mutation(api.bookings.markPaid, {
-    bookingId: row._id,
-    method: "swish",
+  // Paid with Swish, and cancelled by Sofie: the pages say so, live.
+  await payBooking(t, anna.reference);
+  expect((await t.query(api.bookings.byToken, { token: anna.accessToken }))?.state).toEqual({
+    kind: "paid",
     paidOn: "2027-01-12",
-  });
-  expect(await t.query(api.bookings.byToken, { token: anna.accessToken })).toMatchObject({
-    paidOn: "2027-01-12",
-    payment: null,
     receiptNumber: "SBS-2027-0001",
-    status: "paid",
   });
   await admin.mutation(api.bookings.cancel, {
     bookingId: (await bookingRow(t, bea.reference))._id,
   });
-  expect(await t.query(api.bookings.byToken, { token: bea.accessToken })).toMatchObject({
-    paidOn: null,
-    payment: null,
-    receiptNumber: null,
-    status: "cancelled",
+  expect((await t.query(api.bookings.byToken, { token: bea.accessToken }))?.state).toEqual({
+    kind: "cancelled",
   });
 });
 
-test("a booking's page says the invoice comes by email until there is a bankgiro or Swish to pay to", async () => {
+test("no booking is made until Sofie has saved her Swish number", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
-  const payment = async () =>
-    (await t.query(api.bookings.byToken, { token: anna.accessToken }))?.payment;
-
-  // No seller details at all, then seller details without anywhere to pay.
-  expect(await payment()).toBeNull();
-  const nowhere: SellerPayment = { bankgiro: null, swish: null, termsDays: 10 };
-  await admin.mutation(api.settings.saveSeller, {
-    seller: { ...DEMO_SELLER, payment: nowhere },
+  // Settings saved before Swish payments: kept as they were, and no number to pay.
+  await t.run(async (ctx) => {
+    const settings = await ctx.db.query("settings").first();
+    if (settings) {
+      await ctx.db.patch("settings", settings._id, {
+        payment: { bankgiro: "5050-1055", kind: "legacyInvoice", swish: null, termsDays: 10 },
+      });
+    }
   });
-  expect(await payment()).toBeNull();
-
-  // Swish only, on 30 days: live, without a new booking.
-  await admin.mutation(api.settings.saveSeller, {
-    seller: { ...DEMO_SELLER, payment: { ...nowhere, swish: "1231234567", termsDays: 30 } },
-  });
-  expect(await payment()).toEqual({
-    amountSek: 1650,
-    bankgiro: null,
-    dueDate: "2027-02-11",
-    reference: anna.reference,
-    swish: "123 123 45 67",
-  });
-});
-
-test("the confirmation and the receipt email link to the booking's page, and nothing else does", async () => {
-  await using env = await setup();
-  const t = env.t;
-  const admin = await sofie(t);
+  expect((await rejectionOf(t.mutation(api.bookings.start, startArgs(courseId)))).problems).toEqual(
+    ["PAYMENT_NOT_SET_UP"],
+  );
+  expect(await bookingRows(t)).toEqual([]);
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+});
+
+test("the confirmation, and a legacy booking's receipt email, link to the booking's page; the admins' email doesn't", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   await runAll(t);
+  const bea = await bookedOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] }));
+  const beaId = await makeLegacy(t, bea.reference);
+  env.log.mockClear();
   await admin.mutation(api.bookings.markPaid, {
-    bookingId: (await bookingRow(t, anna.reference))._id,
+    bookingId: beaId,
     method: "bankgiro",
     paidOn: "2027-01-12",
   });
   await runAll(t);
+  const [receipt] = emailsSent(env.log);
+  expect(receipt?.text).toContain(`/booking/${bea.accessToken}`);
+  expect(receipt?.text).toContain("Betalsätt: Bankgiro");
 
-  const [confirmation, notification, receipt] = emailsSent(env.log);
-  const link = `/booking/${anna.accessToken}`;
-  expect(confirmation?.text).toContain(link);
-  expect(receipt?.text).toContain(link);
-  // The seller has a bankgiro and Swish saved, so the confirmation says how to pay by when.
-  expect(confirmation?.text).toContain(
-    `Betala 1 650 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027, och märk betalningen med ${anna.reference}`,
-  );
+  env.log.mockClear();
+  const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] });
+  await runAll(t);
+  const confirmation = emailsSent(env.log).find((email) => email.to !== "sofie@example.com");
+  const notification = emailsSent(env.log).find((email) => email.to === "sofie@example.com");
+  expect(confirmation?.text).toContain(`/booking/${cia.accessToken}`);
+  // Paid with Swish: the confirmation carries the receipt, and says nothing of paying.
+  expect(confirmation?.text).toContain("Kvittonummer: SBS-2027-0003");
+  expect(confirmation?.text).toContain("Betalsätt: Swish");
+  expect(confirmation?.text).not.toMatch(/bankgiro|Fakturan/i);
   // Sofie's notification is about the booking, not a key to it.
-  expect(notification?.to).toBe("sofie@example.com");
-  expect(notification?.text).not.toContain(anna.accessToken);
+  expect(notification?.text).not.toContain(cia.accessToken);
+  expect(anna.reference).not.toBe(cia.reference);
 });
 
 test("the confirmation and the receipt link exactly the days booked to a calendar, and only while the course is on the site", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["thu"] });
-  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue", "thu"] });
-  const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["tue"] });
   await runAll(t);
+  const legacy = async (name: string, sessionIds: Array<string>) => {
+    const booked = await bookedOf(tryToBook(t, { courseId, name, sessionIds }));
+    return await makeLegacy(t, booked.reference);
+  };
+  const bea = await legacy("Bea Berg", ["tue", "thu"]);
+  const cia = await legacy("Cia Ceder", ["tue"]);
   // By id, not slug: an email is kept, and the id outlives a rename.
   const calendar = `http://localhost:3004/calendar/${courseId}`;
 
-  const paid = async (reference: string) => {
+  const paid = async (bookingId: Id<"bookings">) => {
     env.log.mockClear();
     await admin.mutation(api.bookings.markPaid, {
-      bookingId: (await bookingRow(t, reference))._id,
+      bookingId,
       method: "swish",
       paidOn: "2027-01-12",
     });
@@ -573,23 +593,22 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
     return emailsSent(env.log)[0]?.text ?? "";
   };
 
-  // The three confirmations are sent concurrently: find Anna's by address.
   const annaConfirmation = emailsSent(env.log).find(
-    (email) => email.to === participant("Anna Andersson").email,
+    (email) => email.to === "anna.andersson@example.com",
   );
-  const annaReceipt = await paid(anna.reference);
-  for (const text of [annaConfirmation?.text ?? "", annaReceipt]) {
-    expect(text).toContain(`Öppna i kalendern: ${calendar}.ics?sessions=thu&lang=sv`);
-    expect(text).not.toContain("/google/");
-  }
+  expect(annaConfirmation?.text).toContain(
+    `Öppna i kalendern: ${calendar}.ics?sessions=thu&lang=sv`,
+  );
+  expect(annaConfirmation?.text).not.toContain("/google/");
+  expect(anna.sessionsPerWeek).toBe(1);
 
   // Back to a draft, the course has no calendar to link to.
   await admin.mutation(api.courses.update, { id: courseId, patch: { status: "draft" } });
-  expect(await paid(bea.reference)).not.toContain("/calendar/");
+  expect(await paid(bea)).not.toContain("/calendar/");
   // Nor once it is deleted.
   await admin.mutation(api.courses.update, { id: courseId, patch: { status: "open" } });
   await admin.mutation(api.courses.remove, { id: courseId });
-  const ciaReceipt = await paid(cia.reference);
+  const ciaReceipt = await paid(cia);
   expect(ciaReceipt).toContain("Tack");
   expect(ciaReceipt).not.toContain("/calendar/");
 });
@@ -598,11 +617,11 @@ test("a receipt whose booked days the course no longer has links no calendar", a
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["thu"] });
-  await runAll(t);
-  const bookingId = (await bookingRow(t, anna.reference))._id;
+  const anna = await bookedOf(
+    tryToBook(t, { courseId, name: "Anna Andersson", sessionIds: ["thu"] }),
+  );
+  const bookingId = await makeLegacy(t, anna.reference);
   // Never done from the admin (a booked day stays), but a row may say so.
   await t.run(async (ctx) => {
     await ctx.db.patch("bookings", bookingId, { sessionIds: ["gone"] });
@@ -631,7 +650,8 @@ test("the admins are told even when the booking's link can't be made: their emai
   });
   env.log.mockClear();
 
-  // The confirmation can't be written: that settles it, so the admins hear of it at once.
+  // Paid: the confirmation can't be written, which settles it, so the admins hear of it at once.
+  await payBooking(t, anna.reference);
   await runAll(t);
   expect(emailsSent(env.log).map((email) => email.to)).toEqual(["sofie@example.com"]);
   expect(emailsSent(env.log)[0]?.text).toContain("Bekräftelsen kom inte fram till");
@@ -653,16 +673,13 @@ test("admins list every booking across courses, newest first, without personnumm
   const orphanId = await admin.mutation(api.courses.create, { course: mamma({ slug: "borta" }) });
   const anna = await book(t, { courseId: mammaId, name: "Anna Andersson", sessionIds: ["tue"] });
   await tick(t, 60_000);
-  // Thursday ticked first: the days come back in the order chosen.
-  const bea = await book(t, { courseId: tjejId, name: "Bea Berg", sessionIds: ["thu", "tue"] });
+  // Thursday ticked first: the days come back in the order chosen. Not paid yet.
+  const bea = await bookedOf(
+    tryToBook(t, { courseId: tjejId, name: "Bea Berg", sessionIds: ["thu", "tue"] }),
+  );
   await tick(t, 60_000);
   await book(t, { courseId: orphanId, name: "Cia Ceder", sessionIds: ["tue"] });
   const annaId = (await bookingRow(t, anna.reference))._id;
-  await admin.mutation(api.bookings.markPaid, {
-    bookingId: annaId,
-    method: "swish",
-    paidOn: "2027-01-12",
-  });
   await admin.mutation(api.courses.remove, { id: tjejId });
   // Never happens (courses are only soft-deleted): such a booking is left out.
   await t.run(async (ctx) => {
@@ -686,7 +703,7 @@ test("admins list every booking across courses, newest first, without personnumm
       id: (await bookingRow(t, bea.reference))._id,
       paidOn: null,
       participant: {
-        email: "bea.berg@example.com",
+        contact: { email: "bea.berg@example.com", kind: "email" },
         firstName: "Bea",
         lastName: "Berg",
         name: "Bea Berg",
@@ -704,7 +721,7 @@ test("admins list every booking across courses, newest first, without personnumm
           weekday: 2,
         },
       ],
-      status: "booked",
+      status: "paying",
     },
     expect.objectContaining({
       course: expect.objectContaining({ deleted: false, id: mammaId }),
@@ -791,7 +808,10 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
   });
   expect(await spotsLeft(t)).toEqual({ thu: 2, tue: 2 });
 
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  // One paying (its places held while it is paid), one paid.
+  const anna = await bookedOf(
+    tryToBook(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] }),
+  );
   await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue", "thu"] });
   expect(await spotsLeft(t)).toEqual({ thu: 1, tue: 0 });
 
@@ -816,31 +836,20 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
   ).toMatchObject({ fullSessionIds: ["tue", "thu"], problems: ["SESSION_FULL"] });
 
   // A paid booking keeps its place; a cancelled one gives it back.
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const bea = (await bookingRows(t))[1];
-  if (!bea) {
-    throw new Error("expected Bea's booking");
-  }
-  await admin.mutation(api.bookings.markPaid, {
-    bookingId: bea._id,
-    method: "bankgiro",
-    paidOn: "2027-01-12",
-  });
-  expect(await spotsLeft(t)).toEqual({ thu: 0, tue: 0 });
   await admin.mutation(api.bookings.cancel, {
     bookingId: (await bookingRow(t, anna.reference))._id,
   });
   expect(await spotsLeft(t)).toEqual({ thu: 0, tue: 1 });
-  // The admin's counts say the same, per day, beside who has paid.
+  // The admin's counts say the same, per day, beside who has paid and who is paying.
   expect(await admin.query(api.bookings.counts, {})).toEqual([
     {
-      booked: 1,
       courseId,
-      paid: 1,
+      paid: 2,
       sessions: [
         { id: "tue", spotsLeft: 1 },
         { id: "thu", spotsLeft: 0 },
       ],
+      unpaid: 0,
     },
   ]);
   await book(t, { courseId, name: "Disa Dal", sessionIds: ["tue"] });
@@ -861,13 +870,13 @@ test("the admin's counts include drafts, with their places all free", async () =
 
   expect(await admin.query(api.bookings.counts, {})).toEqual([
     {
-      booked: 0,
       courseId: draftId,
       paid: 0,
       sessions: [
         { id: "tue", spotsLeft: 8 },
         { id: "thu", spotsLeft: 8 },
       ],
+      unpaid: 0,
     },
   ]);
 });
@@ -968,23 +977,54 @@ test("start takes late joiners until the last class, then refuses a course still
   expect(await bookingRows(t)).toHaveLength(1);
 });
 
-test("one email address gets three bookings per ten minutes", async () => {
+test("one person, and one email address, get three bookings per ten minutes", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   for (let attempt = 0; attempt < 3; attempt++) {
-    await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+    await bookedOf(tryToBook(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] }));
   }
-
+  const refused: BookingRejection = {
+    code: "BOOKING_REJECTED",
+    fullSessionIds: [],
+    problems: ["TOO_MANY_ATTEMPTS"],
+  };
   expect(
     await rejectionOf(tryToBook(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] })),
-  ).toEqual({ code: "BOOKING_REJECTED", fullSessionIds: [], problems: ["TOO_MANY_ATTEMPTS"] });
-  await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  ).toEqual(refused);
+  const anna = participant("Anna Andersson");
+  // The same person without an email, or with another: counted by her personnummer.
+  for (const contact of [
+    { kind: "none" },
+    { email: "anna.other@example.com", kind: "email" },
+  ] as const) {
+    expect(
+      await rejectionOf(
+        t.mutation(api.bookings.start, startArgs(courseId, { participant: { ...anna, contact } })),
+      ),
+    ).toEqual(refused);
+  }
+  // Someone else on Anna's address: counted by the address too.
+  expect(
+    await rejectionOf(
+      t.mutation(
+        api.bookings.start,
+        startArgs(courseId, {
+          participant: { ...participant("Bea Berg"), contact: anna.contact },
+        }),
+      ),
+    ),
+  ).toEqual(refused);
+  await bookedOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] }));
 
   await tick(t, 10 * 60_000 + 1);
-  await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  await bookedOf(tryToBook(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] }));
   expect(await bookingRows(t)).toHaveLength(5);
+  // Nothing in the limiter's own table says who: the person is a keyed hash of the personnummer.
+  expect(
+    JSON.stringify(await t.run(async (ctx) => await ctx.db.query("bookings").collect())),
+  ).not.toContain(PERSONAL_NUMBER);
 });
 
 test("the whole site takes thirty bookings a minute, then asks people to wait", async () => {
@@ -993,7 +1033,7 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   for (let index = 0; index < 30; index++) {
-    await book(t, { courseId, name: `Deltagare ${index}`, sessionIds: ["tue"] });
+    await bookedOf(tryToBook(t, { courseId, name: `Deltagare ${index}`, sessionIds: ["tue"] }));
   }
 
   expect(
@@ -1004,7 +1044,7 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
     problems: ["BUSY"],
   });
   await tick(t, 60_001);
-  await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  await bookedOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] }));
   expect(await bookingRows(t)).toHaveLength(31);
 });
 
@@ -1013,7 +1053,8 @@ test("an attempt recorded for a booking that is gone changes no booking", async 
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  await payBooking(t, anna.reference);
   const confirmationId = await t.run(async (ctx) => {
     // Never done by the app: its booking goes before the confirmation's first attempt answers.
     for (const booking of await ctx.db.query("bookings").collect()) {
@@ -1045,6 +1086,9 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  await tick(t, 1000);
+  // Nothing goes to anyone until Swish reports it paid: the fake Swish does, three seconds on.
+  expect(emailsSent(env.log)).toEqual([]);
   await runAll(t);
 
   // The demo admin's address receives nothing, so it is left out.
@@ -1076,8 +1120,9 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   ]) {
     expect(notification?.text).toContain(expected);
   }
-  // No seller details saved: the invoice comes by email.
-  expect(confirmation?.text).toContain("Fakturan kommer från mig i ett separat mejl");
+  // Paid with Swish: the confirmation carries the receipt.
+  expect(confirmation?.text).toContain("Kvittonummer: SBS-2027-0001");
+  expect(confirmation?.text).not.toContain("Fakturan");
   const everything = JSON.stringify(sent);
   expect(everything).not.toContain(PERSONAL_NUMBER);
   expect(everything).not.toContain("9802");
@@ -1086,8 +1131,6 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   expect(everything).not.toContain("v1.");
 
   // Each is delivered, as the fake sender's webhook events say: nothing reached Resend.
-  const row = await bookingRow(t, booked.reference);
-  expect(row.emails.confirmationSentAt).not.toBeNull();
   const fakeId = expect.stringMatching(/^fake_/u);
   expect(await deliveries(t)).toEqual([
     {
@@ -1121,6 +1164,7 @@ test("a notification that can't be written is logged by reference, doesn't stop 
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  await payBooking(t, booked.reference);
   await runAll(t);
 
   // One error-level log line, which reaches Sentry Logs; nothing throws.
@@ -1145,7 +1189,9 @@ test("a notification that can't be written is logged by reference, doesn't stop 
       .map((email) => email.to)
       .toSorted(),
   ).toEqual(["anna.andersson@example.com", "kollega@example.com", "sofie@example.com"]);
-  expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).not.toBeNull();
+  expect(await deliveries(t)).toContainEqual(
+    expect.objectContaining({ kind: "confirmation", status: "delivered" }),
+  );
 });
 
 test("a confirmation that can't be written keeps the booking: Sofie gets a to-do, Sentry the reason", async () => {
@@ -1161,6 +1207,7 @@ test("a confirmation that can't be written keeps the booking: Sofie gets a to-do
   using failures = vi.spyOn(console, "error").mockImplementation(() => {});
 
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  await payBooking(t, booked.reference);
   await runAll(t);
 
   // One error-level log line, which reaches Sentry Logs; nothing throws.
@@ -1170,7 +1217,8 @@ test("a confirmation that can't be written keeps the booking: Sofie gets a to-do
     "anna.andersson@example.com",
     "sofie@example.com",
   ]);
-  expect((await bookingRow(t, booked.reference)).emails.confirmationSentAt).toBeNull();
+  // The booking stays paid.
+  expect((await bookingRow(t, booked.reference)).state.kind).toBe("paid");
   expect(await admin.query(api.bookings.emailProblems, {})).toEqual([
     expect.objectContaining({
       kind: "confirmation",
@@ -1186,9 +1234,10 @@ test("the confirmation is written in the language the participant booked in", as
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 
-  await bookedOf(
+  const booked = await bookedOf(
     t.mutation(api.bookings.start, startArgs(courseId, { locale: "en", sessionIds: ["tue"] })),
   );
+  await payBooking(t, booked.reference);
   await runAll(t);
 
   const [confirmation, notification] = emailsSent(env.log);
@@ -1215,7 +1264,6 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
       weeks: 1,
     }),
   });
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
 
   for (const locale of ["sv", "en"] as const) {
     const booked = await bookedOf(
@@ -1223,15 +1271,10 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
     );
     expect(booked).toMatchObject({ amountSek: 150, course: { weeks: 1 }, sessionsPerWeek: 1 });
     const row = await bookingRow(t, booked.reference);
-    // Its confirmation and the admins' notification, then its receipt.
+    // Paid: its confirmation, with the receipt, and the admins' notification.
+    await payBooking(t, booked.reference);
     await runAll(t);
-    await admin.mutation(api.bookings.markPaid, {
-      bookingId: row._id,
-      method: "swish",
-      paidOn: "2027-01-12",
-    });
-    await runAll(t);
-    // One place: free it for the next language (round the machine, keeping the receipt sent).
+    // One place: free it for the next language (round the machine, keeping the emails sent).
     await t.run(async (ctx) => {
       await ctx.db.patch("bookings", row._id, {
         state: { at: Date.now(), kind: "cancelled" },
@@ -1241,14 +1284,14 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
   await runAll(t);
 
   const sent = emailsSent(env.log);
-  expect(sent).toHaveLength(6);
+  expect(sent).toHaveLength(4);
   const everything = sent.map((email) => `${email.subject}\n${email.text}`).join("\n");
   expect(everything).toContain("Tisdag 2 februari 2027 18:00–19:15");
   expect(everything).toMatch(/Tuesday,? 2 February 2027 18:00–19:15/);
   expect(everything).not.toMatch(/\b1 veckor|\b1 weeks|\b1 vecka\b|Tisdagar|Tuesdays/);
 });
 
-test("marking paid issues receipts numbered without gaps, once each", async () => {
+test("legacy: marking invoiced bookings paid issues receipts numbered without gaps, once each, in the series Swish payments use", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -1260,13 +1303,17 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       vat: { ratePercent: 6, registered: true },
     },
   });
-  const disa = await book(t, { courseId, name: "Disa Dal", sessionIds: ["thu"] });
+  const disa = await bookLegacy(t, { courseId, name: "Disa Dal", sessionIds: ["thu"] });
   await tick(t, 1000);
-  const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
+  const cia = await bookLegacy(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
   await tick(t, 1000);
-  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  const bea = await bookLegacy(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
   await tick(t, 1000);
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue", "thu"] });
+  const anna = await bookLegacy(t, {
+    courseId,
+    name: "Anna Andersson",
+    sessionIds: ["tue", "thu"],
+  });
   await runAll(t);
   const idOf = async (reference: string) => (await bookingRow(t, reference))._id;
   expect(await receiptCounters(t)).toEqual([]);
@@ -1343,7 +1390,7 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       buyerName: "Anna Andersson",
       item: { sessionCount: 12, sessionsPerWeek: 2, weeks: 6 },
       number: "SBS-2027-0001",
-      payment: { method: "bankgiro", paidOn: "2027-01-11" },
+      payment: { method: "legacyManual", paidOn: "2027-01-11", via: "bankgiro" },
       seller: { name: DEMO_SELLER.name },
       vat: { ratePercent: 6, registered: true, vatSek: 93.4 },
     },
@@ -1370,8 +1417,14 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
     ["Disa Dal", "paid", "SBS-2026-0001", "2026-12-30", "other"],
   ]);
   expect(await admin.query(api.bookings.counts, {})).toEqual([
-    { booked: 0, courseId, paid: 3, sessions: NO_LIMIT_DAYS },
+    { courseId, paid: 3, sessions: NO_LIMIT_DAYS, unpaid: 0 },
   ]);
+
+  // A booking paid with Swish takes the next number of the same series.
+  const eva = await book(t, { courseId, name: "Eva Ek", sessionIds: ["tue"] });
+  expect((await bookingRow(t, eva.reference)).state).toMatchObject({
+    receipt: { number: "SBS-2027-0003", payment: { method: "swish" } },
+  });
 });
 
 test("each receipt is emailed once, with the seller's number readable and no personnummer", async () => {
@@ -1382,7 +1435,11 @@ test("each receipt is emailed once, with the seller's number readable and no per
   await admin.mutation(api.settings.saveSeller, {
     seller: { ...DEMO_SELLER, organisationNumber: "18900102-9819" },
   });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue", "thu"] });
+  const anna = await bookLegacy(t, {
+    courseId,
+    name: "Anna Andersson",
+    sessionIds: ["tue", "thu"],
+  });
   await runAll(t);
   env.log.mockClear();
   const bookingId = (await bookingRow(t, anna.reference))._id;
@@ -1416,7 +1473,9 @@ test("each receipt is emailed once, with the seller's number readable and no per
   const everything = JSON.stringify(sent);
   expect(everything).not.toContain(PERSONAL_NUMBER);
   expect(everything).not.toContain(STREET);
-  expect((await bookingRow(t, anna.reference)).emails.receiptSentAt).not.toBeNull();
+  expect(await deliveries(t)).toContainEqual(
+    expect.objectContaining({ kind: "receipt", status: "delivered" }),
+  );
 });
 
 test("a receipt keeps what it said when the course and the seller change afterwards", async () => {
@@ -1424,8 +1483,7 @@ test("a receipt keeps what it said when the course and the seller change afterwa
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  const anna = await bookLegacy(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   const bookingId = (await bookingRow(t, anna.reference))._id;
   await admin.mutation(api.bookings.markPaid, {
     bookingId,
@@ -1450,10 +1508,16 @@ test("no receipt is issued until the seller details are saved", async () => {
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  const anna = await bookLegacy(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   const bookingId = (await bookingRow(t, anna.reference))._id;
   const pay = () =>
     admin.mutation(api.bookings.markPaid, { bookingId, method: "bankgiro", paidOn: "2027-01-11" });
+  // A backend whose invoiced bookings came before any seller details were saved.
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("settings").collect()) {
+      await ctx.db.delete("settings", row._id);
+    }
+  });
 
   expect(await errorData(pay())).toEqual({ code: "SELLER_MISSING" });
   expect((await bookingRow(t, anna.reference)).state.kind).toBe("reserved");
@@ -1468,9 +1532,8 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
-  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  const anna = await bookLegacy(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  const bea = await bookedOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] }));
   const annaId = (await bookingRow(t, anna.reference))._id;
   const beaId = (await bookingRow(t, bea.reference))._id;
   await admin.mutation(api.bookings.markPaid, {
@@ -1484,15 +1547,15 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
   });
   expect((await bookingRow(t, anna.reference)).state.kind).toBe("paid");
 
-  await runAll(t);
   await admin.mutation(api.bookings.cancel, { bookingId: beaId });
+  await runAll(t);
   const cancelled = await bookingRow(t, bea.reference);
   await tick(t, 1000);
   await admin.mutation(api.bookings.cancel, { bookingId: beaId });
   expect(await bookingRow(t, bea.reference)).toEqual(cancelled);
   expect(cancelled.state.kind).toBe("cancelled");
   expect(await admin.query(api.bookings.counts, {})).toEqual([
-    { booked: 0, courseId, paid: 1, sessions: NO_LIMIT_DAYS },
+    { courseId, paid: 1, sessions: NO_LIMIT_DAYS, unpaid: 0 },
   ]);
 
   await t.run(async (ctx) => {
@@ -1517,8 +1580,7 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  const anna = await bookLegacy(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   const bookingId = (await bookingRow(t, anna.reference))._id;
   const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
 
@@ -1542,6 +1604,6 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
   );
   expect((await bookingRow(t, anna.reference)).state.kind).toBe("reserved");
   expect(await admin.query(api.bookings.counts, {})).toEqual([
-    { booked: 1, courseId, paid: 0, sessions: NO_LIMIT_DAYS },
+    { courseId, paid: 0, sessions: NO_LIMIT_DAYS, unpaid: 1 },
   ]);
 });

@@ -3,9 +3,10 @@ export type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   CalendarLinks,
+  ConfirmationPayment,
   NotificationConfirmation,
+  NotificationContact,
   PasswordResetEmailInput,
-  PaymentDetails,
   ReceiptEmailInput,
   ReceiptLayout,
 } from "./emails";

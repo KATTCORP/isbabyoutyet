@@ -8,15 +8,19 @@
 import { v } from "convex/values";
 import { hashAccessToken, newAccessToken } from "../src/accessToken";
 import { fullName } from "../src/bookings";
+import type { ParticipantContact } from "../src/bookings";
 import {
   DEMO_BOOKINGS,
   DEMO_CONFIRMATION_TROUBLE,
   DEMO_COURSES,
   DEMO_SELLER,
+  SWISH_SIMULATOR_PAYEE,
 } from "../src/demoData";
 import type { DemoBooking, DemoConfirmationTrouble } from "../src/demoData";
+import type { ReceiptPayment } from "../src/receipts";
 import { DEMO_ADMIN } from "../src/seedCredentials";
-import { components } from "./_generated/api";
+import { instructionIdFromUuid } from "../src/swish/paymentRequest";
+import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { env, internalMutation } from "./_generated/server";
@@ -25,6 +29,7 @@ import { createAuth } from "./auth";
 import type { BookingEmailState } from "./bookingEmailValidators";
 import type { BookingState } from "./bookingValidators";
 import { ensureCalendarFeedToken } from "./calendarFeed";
+import { PAYMENT_WINDOW_MS } from "./bookingMachine";
 import { issueReceipt } from "./bookings";
 import { insertCourse } from "./courses";
 import { sealWithDeploymentKey } from "./personalData";
@@ -90,6 +95,8 @@ type DemoInsert = {
 /** One of a demo booking's emails. */
 type DemoDelivery = {
   readonly bookingId: Id<"bookings">;
+  /** What made it: the server for a confirmation sent when booking (before Swish payments), or the booking's step. */
+  readonly bornBy: "booking" | "server";
   readonly kind: Doc<"bookingEmails">["kind"];
   readonly sentAt: number;
   readonly to: string;
@@ -136,6 +143,9 @@ async function recordDemoHistory(
     readonly subject: string;
   },
 ) {
+  if (row.steps.length === 0) {
+    return;
+  }
   await ctx.runMutation(components.stateMachines.lib.record, {
     facts: row.steps.map(([event, from, to, by]) => ({
       by,
@@ -152,13 +162,13 @@ async function recordDemoHistory(
 
 /** The steps a demo email took to the state `demoEmailState` gives it. */
 function demoEmailSteps(delivery: DemoDelivery, state: BookingEmailState): Array<DemoStep> {
-  const born = (
-    {
-      confirmation: ["EMAIL_REQUESTED", "start", "sending", "server"],
-      notification: ["EMAIL_REQUESTED", "start", "sending", "server"],
-      receipt: ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`],
-    } as const satisfies Record<DemoDelivery["kind"], DemoStep>
-  )[delivery.kind];
+  const booking = `booking:${delivery.bookingId}`;
+  const born: DemoStep =
+    delivery.kind === "receipt"
+      ? ["RECEIPT_REQUESTED", "start", "sending", booking]
+      : delivery.bornBy === "booking"
+        ? ["CONFIRMATION_REQUESTED", "start", "sending", booking]
+        : ["EMAIL_REQUESTED", "start", "sending", "server"];
   if (state.kind === "retrying") {
     const tries = Array.from({ length: state.attempts - 1 }, (): Array<DemoStep> => [
       ["SEND_ATTEMPT_FAILED", "sending", "retrying", "server"],
@@ -199,62 +209,89 @@ async function insertDemoDelivery(ctx: MutationCtx, delivery: DemoDelivery) {
 }
 
 /** The steps a demo booking's own machine took to its state. */
-function demoBookingSteps(kind: BookingState["kind"]): Array<DemoStep> {
-  const booked: DemoStep = ["PARTICIPANT_BOOKED", "start", "reserved", "participant"];
-  if (kind === "paid") {
-    return [booked, ["ADMIN_MARKED_PAID", "reserved", "paid", "admin"]];
+function demoBookingSteps(kind: DemoBooking["state"]["kind"]): Array<DemoStep> {
+  const legacy: DemoStep = ["PARTICIPANT_BOOKED", "start", "reserved", "participant"];
+  const requested: Array<DemoStep> = [
+    ["PARTICIPANT_BOOKED", "start", "requestingPayment", "participant"],
+    ["SWISH_REQUEST_CREATED", "requestingPayment", "awaitingPayment", "server"],
+  ];
+  switch (kind) {
+    case "legacyInvoiced": {
+      return [legacy];
+    }
+    case "legacyPaid": {
+      return [legacy, ["ADMIN_MARKED_PAID", "reserved", "paid", "admin"]];
+    }
+    case "cancelled": {
+      return [legacy, ["ADMIN_CANCELLED", "reserved", "cancelled", "admin"]];
+    }
+    case "awaitingPayment": {
+      return requested;
+    }
+    case "paidBySwish": {
+      return [...requested, ["SWISH_REPORTED_PAID", "awaitingPayment", "paid", "server"]];
+    }
+    case "paymentFailed": {
+      return [
+        ...requested,
+        ["SWISH_REPORTED_DECLINED", "awaitingPayment", "paymentFailed", "server"],
+      ];
+    }
+    case "expired": {
+      return [...requested, ["PAYMENT_WINDOW_PASSED", "awaitingPayment", "expired", "timer"]];
+    }
+    default: {
+      const _exhaustive: never = kind;
+      return _exhaustive;
+    }
   }
-  if (kind === "cancelled") {
-    return [booked, ["ADMIN_CANCELLED", "reserved", "cancelled", "admin"]];
-  }
-  return [booked];
 }
 
 /**
- * The steps a demo booking's admin notice took to `sent`: told by its
- * confirmation `confirmationId` once it settled (delivered or bounced), or
- * by its 15-minute timer while it was delayed or retried.
+ * The steps a demo booking's admin notice took: none past
+ * `awaitingPayment` while it isn't paid; to `sent` once paid without an
+ * email; otherwise, told by its confirmation `confirmationId` once it
+ * settled (delivered or bounced), or by its 15-minute timer while it was
+ * delayed or retried.
  */
-function demoNoticeSteps(
-  confirmationId: string,
-  trouble: DemoConfirmationTrouble | undefined,
-): Array<DemoStep> {
-  const settled = trouble === undefined || trouble.status === "bounced";
+function demoNoticeSteps(row: {
+  readonly confirmationId: string | null;
+  readonly kind: DemoBooking["state"]["kind"];
+  readonly trouble: DemoConfirmationTrouble | undefined;
+}): Array<DemoStep> {
+  const swish =
+    row.kind !== "legacyInvoiced" && row.kind !== "legacyPaid" && row.kind !== "cancelled";
+  const born: DemoStep = swish
+    ? ["PARTICIPANT_BOOKED", "start", "awaitingPayment", "participant"]
+    : ["PARTICIPANT_BOOKED", "start", "pending", "participant"];
+  if (swish && row.kind !== "paidBySwish") {
+    return [born];
+  }
+  if (row.confirmationId === null) {
+    return [born, ["PAYMENT_CONFIRMED", "awaitingPayment", "sent", "booking"]];
+  }
+  const settled = row.trouble === undefined || row.trouble.status === "bounced";
   return [
-    ["PARTICIPANT_BOOKED", "start", "pending", "participant"],
+    born,
+    ...(swish ? [["PAYMENT_CONFIRMED", "awaitingPayment", "pending", "booking"] as const] : []),
     settled
-      ? ["CONFIRMATION_SETTLED", "pending", "sent", `bookingEmail:${confirmationId}`]
+      ? ["CONFIRMATION_SETTLED", "pending", "sent", `bookingEmail:${row.confirmationId}`]
       : ["SETTLE_DEADLINE_PASSED", "pending", "sent", "timer"],
   ];
 }
 
-/** A demo booking's history on both its machines (`demoBookingSteps`, `demoNoticeSteps`). */
-async function recordDemoBookingHistory(
-  ctx: MutationCtx,
-  row: {
-    readonly bookingId: string;
-    readonly confirmationId: string;
-    readonly kind: BookingState["kind"];
-    readonly trouble: DemoConfirmationTrouble | undefined;
-  },
-) {
-  await recordDemoHistory(ctx, {
-    machine: "booking",
-    steps: demoBookingSteps(row.kind),
-    subject: row.bookingId,
-  });
-  await recordDemoHistory(ctx, {
-    machine: "adminNotice",
-    steps: demoNoticeSteps(row.confirmationId, row.trouble),
-    subject: row.bookingId,
-  });
+/** Swish's reference for a demo payment: 32 hex digits, made up. */
+function demoPaymentReference(index: number) {
+  return `DEMO${String(index).padStart(2, "0")}${"0123456789ABCDEF".repeat(2)}`.slice(0, 32);
 }
 
 /**
- * Inserts one demo booking as `start`, `markPaid` and `cancel` would have
- * left it, without sending anything: the price from the course, the
- * personnummer sealed, a receipt from the real number series when paid,
- * and its emails as delivered (or not, `DEMO_CONFIRMATION_TROUBLE`).
+ * Inserts one demo booking as `start`, Swish and an admin would have left
+ * it, without sending anything or asking Swish: the price from the course,
+ * the personnummer sealed, a receipt from the real number series when paid,
+ * and its emails as delivered (or not, `DEMO_CONFIRMATION_TROUBLE`). One
+ * still paying holds its places for four minutes from now, as a live
+ * request would.
  */
 async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   const { course, demo, index } = insert;
@@ -264,14 +301,15 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
   if (!price || !seller) {
     throw new Error(`Demo booking ${index} has no price or no seller to be made with`);
   }
-  const createdAt = middayOn(demo.bookedOn);
-  // Before it is paid (`bookingMachine.ts`): reserved, or cancelled.
-  const state: BookingState =
-    demo.state.kind === "cancelled"
-      ? { at: createdAt, kind: "cancelled" }
-      : { kind: "reserved", since: createdAt };
+  const live = demo.state.kind === "awaitingPayment";
+  const now = Date.now();
+  const createdAt = live ? now : middayOn(demo.bookedOn);
+  const email = `${asciiSlug(fullName(demo))}@example.com`;
+  const contact: ParticipantContact =
+    demo.contact === "email" ? { email, kind: "email" } : { kind: "none" };
   // Its own page works like a real booking's; the token is only in the (unsent) emails.
   const accessToken = newAccessToken();
+  const instructionId = instructionIdFromUuid(crypto.randomUUID());
   const booking = {
     accessTokenEncrypted: await sealWithDeploymentKey(accessToken),
     accessTokenHash: await hashAccessToken(accessToken),
@@ -279,19 +317,12 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     courseId: course._id,
     createdAt,
     details: demo.details,
-    emails: {
-      // One still being retried hasn't gone out: its page says the place is reserved, with the progress.
-      confirmationSentAt:
-        DEMO_CONFIRMATION_TROUBLE.get(index)?.status === "retrying" ? null : createdAt,
-      receiptSentAt: null,
-    },
     locale: demo.locale,
     participant: {
       address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
-      email: `${asciiSlug(fullName(demo))}@example.com`,
-      firstName: demo.firstName,
-      lastName: demo.lastName,
+      contact,
       name: fullName(demo),
+      nameParts: { firstName: demo.firstName, kind: "firstAndLast", lastName: demo.lastName },
       personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
     },
     reference:
@@ -301,66 +332,138 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       ),
     sessionIds: [...demo.sessionIds],
     sessionsPerWeek,
-    state,
-    // The admins heard of every demo booking long ago.
-    adminNoticeState: { at: createdAt, kind: "sent" },
-    updatedAt: createdAt,
-  } satisfies Omit<Doc<"bookings">, "_creationTime" | "_id">;
-  const confirmation = {
-    kind: "confirmation",
-    sentAt: createdAt,
-    to: booking.participant.email,
-    trouble: DEMO_CONFIRMATION_TROUBLE.get(index),
-  } as const satisfies Omit<DemoDelivery, "bookingId">;
-  if (demo.state.kind !== "paid") {
-    const bookingId = await ctx.db.insert("bookings", booking);
-    const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
-    await recordDemoBookingHistory(ctx, {
-      bookingId,
-      confirmationId,
-      kind: state.kind,
-      trouble: confirmation.trouble,
-    });
-    return;
+  } as const satisfies Omit<
+    Doc<"bookings">,
+    "_creationTime" | "_id" | "adminNoticeState" | "state" | "updatedAt"
+  >;
+  const receipt = async (payment: ReceiptPayment, issuedAt: number) =>
+    await issueReceipt(ctx, { booking, course, issuedAt, payment, seller });
+  let state: BookingState;
+  switch (demo.state.kind) {
+    case "legacyInvoiced": {
+      state = { kind: "reserved", since: createdAt };
+      break;
+    }
+    case "legacyPaid": {
+      const issuedAt = middayOn(demo.state.paidOn);
+      const payment: ReceiptPayment = {
+        method: "legacyManual",
+        paidOn: demo.state.paidOn,
+        via: demo.state.via,
+      };
+      state = { at: issuedAt, kind: "paid", receipt: await receipt(payment, issuedAt) };
+      break;
+    }
+    case "cancelled": {
+      state = { at: createdAt + 24 * 60 * 60_000, kind: "cancelled" };
+      break;
+    }
+    case "paidBySwish": {
+      const issuedAt = createdAt + 40_000;
+      const payment: ReceiptPayment = {
+        method: "swish",
+        paidOn: demo.bookedOn,
+        paymentReference: demoPaymentReference(index),
+      };
+      state = { at: issuedAt, kind: "paid", receipt: await receipt(payment, issuedAt) };
+      break;
+    }
+    case "awaitingPayment": {
+      state = {
+        expiresAt: createdAt + PAYMENT_WINDOW_MS,
+        instructionId,
+        kind: "awaitingPayment",
+        payeeAlias: SWISH_SIMULATOR_PAYEE,
+        requestedAt: createdAt + 1500,
+        since: createdAt,
+        // Made up: Swish has no such request, so the app can't open it.
+        token: `demo-${instructionId.toLowerCase()}`,
+      };
+      break;
+    }
+    case "paymentFailed": {
+      state = {
+        at: createdAt + 50_000,
+        failure: { kind: "declined" },
+        instructionId,
+        kind: "paymentFailed",
+        payeeAlias: SWISH_SIMULATOR_PAYEE,
+      };
+      break;
+    }
+    case "expired": {
+      state = {
+        at: createdAt + PAYMENT_WINDOW_MS,
+        instructionId,
+        kind: "expired",
+        payeeAlias: SWISH_SIMULATOR_PAYEE,
+      };
+      break;
+    }
+    default: {
+      const _exhaustive: never = demo.state;
+      return _exhaustive;
+    }
   }
-  const issuedAt = middayOn(demo.state.paidOn);
-  const receipt = await issueReceipt(ctx, {
-    booking,
-    course,
-    issuedAt,
-    payment: { method: demo.state.method, paidOn: demo.state.paidOn },
-    seller,
-  });
+  const legacy =
+    state.kind === "reserved" ||
+    demo.state.kind === "legacyPaid" ||
+    demo.state.kind === "cancelled";
+  const confirmed = legacy || state.kind === "paid";
+  const notice: Doc<"bookings">["adminNoticeState"] = confirmed
+    ? // The admins heard of every confirmed demo booking long ago.
+      { at: createdAt, kind: "sent" }
+    : { kind: "awaitingPayment" };
   const bookingId = await ctx.db.insert("bookings", {
     ...booking,
-    emails: { confirmationSentAt: createdAt, receiptSentAt: issuedAt },
-    state: { at: issuedAt, kind: "paid", receipt },
-    updatedAt: issuedAt,
+    adminNoticeState: notice,
+    state,
+    updatedAt: "at" in state ? state.at : createdAt,
   });
-  const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
-  await insertDemoDelivery(ctx, {
-    ...confirmation,
-    bookingId,
-    kind: "receipt",
-    sentAt: issuedAt,
-    trouble: undefined,
+  const trouble = DEMO_CONFIRMATION_TROUBLE.get(index);
+  const confirmationId =
+    confirmed && contact.kind === "email"
+      ? await insertDemoDelivery(ctx, {
+          bookingId,
+          bornBy: legacy ? "server" : "booking",
+          kind: "confirmation",
+          sentAt: state.kind === "paid" && !legacy ? state.at : createdAt,
+          to: contact.email,
+          trouble,
+        })
+      : null;
+  if (demo.state.kind === "legacyPaid" && state.kind === "paid" && contact.kind === "email") {
+    await insertDemoDelivery(ctx, {
+      bookingId,
+      bornBy: "booking",
+      kind: "receipt",
+      sentAt: state.at,
+      to: contact.email,
+      trouble: undefined,
+    });
+  }
+  await recordDemoHistory(ctx, {
+    machine: "booking",
+    steps: demoBookingSteps(demo.state.kind),
+    subject: bookingId,
   });
-  await recordDemoBookingHistory(ctx, {
-    bookingId,
-    confirmationId,
-    kind: "paid",
-    trouble: confirmation.trouble,
+  await recordDemoHistory(ctx, {
+    machine: "adminNotice",
+    steps: demoNoticeSteps({ confirmationId, kind: demo.state.kind, trouble }),
+    subject: bookingId,
   });
 }
 
 /**
  * Makes previews and local backends ready to click through: saves the demo
- * seller details when none are saved (so "mark as paid" issues a receipt
- * straight away), and fills an empty `bookings` table with `DEMO_BOOKINGS`
- * for the demo courses that exist: paid ones with receipts, unpaid ones and
- * a cancelled one, with one session day nearly full. Sends no email. Does
- * nothing to bookings once any exists, so it is safe to run on every deploy.
- * Run it after `seedPlaceholderCourses`.
+ * seller details when none are saved (with the Swish simulator's number, so
+ * a booking can be paid at once), and fills an empty `bookings` table with
+ * `DEMO_BOOKINGS` for the demo courses that exist: a booking in every state
+ * (paid with Swish with and without an email, paying, declined, run out,
+ * and from before Swish payments invoiced, marked paid and cancelled), with
+ * one session day nearly full. Sends no email and asks Swish nothing. Does
+ * nothing to bookings once any exists, so it is safe to run on every
+ * deploy. Run it after `seedPlaceholderCourses`.
  */
 export const seedDemoBookings = internalMutation({
   args: {},
@@ -374,6 +477,8 @@ export const seedDemoBookings = internalMutation({
       return { bookings: 0, seller };
     }
     let bookings = 0;
+    // The one still paying holds its places until its timer runs out: the loop hears of it.
+    await ctx.scheduler.runAfter(0, internal.machines.wakeTimerLoop, {});
     for (const [index, demo] of DEMO_BOOKINGS.entries()) {
       const course = await ctx.db
         .query("courses")

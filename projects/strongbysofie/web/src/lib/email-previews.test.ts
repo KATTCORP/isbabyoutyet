@@ -35,7 +35,7 @@ test("what the address leaves out is the default: the page's language, the first
   ).toEqual({ lang: "sv", variant: "single-vat", view: "text", width: "phone" });
   // A case the email doesn't have shows its first.
   expect(
-    emailPreviewSearch("receipt", { locale: "sv", query: { ...none, variant: "course-payment" } })
+    emailPreviewSearch("receipt", { locale: "sv", query: { ...none, variant: "course-paid" } })
       .variant,
   ).toBe("course");
   expect(variantName("single-vat")).toBe(m.admin_email_variant_single_vat());

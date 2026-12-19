@@ -7,7 +7,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Result } from "effect";
 import { DEV_PERSONAL_DATA_KEY } from "../src/personalDataCrypto";
 import { MERGE_QUEUE_PLACEHOLDER_CONVEX_URL } from "../src/previewDeploy";
 import { deployVercel, webEnvFile } from "./deployVercel";
-import { PersonalDataKeyError } from "./vercelEnv";
+import { PersonalDataKeyError, SwishTargetError } from "./vercelEnv";
 
 const CONVEX_URL = "https://happy-otter-123.eu-west-1.convex.cloud";
 
@@ -19,6 +19,10 @@ const sharedEnv = {
   CONVEX_DEPLOY_KEY: "prod:happy-otter-123|deploy-key-value",
   EMAIL_FROM: "hello@example.com",
   RESEND_API_KEY: "resend-secret-value",
+  SWISH_API_URL: "https://cpc.getswish.net/swish-cpcapi",
+  SWISH_CERT_PEM: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+  SWISH_KEY_PEM: "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n",
+  SWISH_SERVER_CA_PEM: "-----BEGIN CERTIFICATE-----\nMIIC\n-----END CERTIFICATE-----\n",
   VERCEL_BRANCH_URL: "strongbysofie-git-main.vercel.app",
   VERCEL_ENV: "production",
   VERCEL_GIT_COMMIT_REF: "main",
@@ -32,6 +36,8 @@ const productionEnv = {
 /** No `PERSONAL_DATA_KEY`: a preview falls back to the development key. */
 const previewEnv = {
   ...sharedEnv,
+  // Swish's simulator (MSS), with its public test certificate.
+  SWISH_API_URL: "https://mss.cpc.getswish.net/swish-cpcapi",
   VERCEL_BRANCH_URL: "strongbysofie-git-feat-demo.vercel.app",
   VERCEL_ENV: "preview",
   VERCEL_GIT_COMMIT_REF: "feat/demo",
@@ -265,21 +271,48 @@ describe("deployVercel", () => {
     }),
   );
 
-  it.effect.each(["CONVEX_DEPLOY_KEY", "BETTER_AUTH_SECRET", "EMAIL_FROM", "RESEND_API_KEY"])(
-    "fails before deploying when %s is missing",
-    (missing) =>
-      Effect.gen(function* () {
-        const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
-        const env = Object.fromEntries(
-          Object.entries(productionEnv).filter(([name]) => name !== missing),
-        );
-        const deploy = deployWith({ convex, env });
+  it.effect.each([
+    ["production on the simulator", { ...productionEnv, SWISH_API_URL: previewEnv.SWISH_API_URL }],
+    ["production on the local fake", { ...productionEnv, SWISH_API_URL: "fake" }],
+    [
+      "a preview on the real Swish API",
+      { ...previewEnv, SWISH_API_URL: productionEnv.SWISH_API_URL },
+    ],
+  ] as const)("refuses %s before pushing anything", ([, env]) =>
+    Effect.gen(function* () {
+      const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
+      const deploy = deployWith({ convex, env });
 
-        const result = yield* Effect.result(deploy.run);
+      const error = yield* deploy.run.pipe(Effect.flip);
 
-        expect(Result.isFailure(result)).toBe(true);
-        expect(convex.calls).toStrictEqual([]);
-        expect(deploy.written.size).toBe(0);
-      }),
+      expect(error).toBeInstanceOf(SwishTargetError);
+      expect(convex.calls).toStrictEqual([]);
+      expect(deploy.written.size).toBe(0);
+    }),
+  );
+
+  it.effect.each([
+    "CONVEX_DEPLOY_KEY",
+    "BETTER_AUTH_SECRET",
+    "EMAIL_FROM",
+    "RESEND_API_KEY",
+    "SWISH_API_URL",
+    "SWISH_CERT_PEM",
+    "SWISH_KEY_PEM",
+    "SWISH_SERVER_CA_PEM",
+  ])("fails before deploying when %s is missing", (missing) =>
+    Effect.gen(function* () {
+      const convex = fakeConvex(() => Effect.succeed(CONVEX_URL));
+      const env = Object.fromEntries(
+        Object.entries(productionEnv).filter(([name]) => name !== missing),
+      );
+      const deploy = deployWith({ convex, env });
+
+      const result = yield* Effect.result(deploy.run);
+
+      expect(Result.isFailure(result)).toBe(true);
+      expect(convex.calls).toStrictEqual([]);
+      expect(deploy.written.size).toBe(0);
+    }),
   );
 });

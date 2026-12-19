@@ -20,7 +20,7 @@ function seller(overrides: Partial<Seller> = {}): Seller {
     name: "Sofie Exempelsson",
     // From Skatteverket's published test numbers, as a sole trader would type it.
     organisationNumber: "18900101-9802",
-    payment: { bankgiro: null, swish: null, termsDays: 10 },
+    payment: { swishNumber: "123 467 93 04" },
     vat: { registered: false },
     ...overrides,
   };
@@ -51,6 +51,8 @@ test("an admin saves the seller details and reads them back, the number sealed i
   const rows = await t.run(async (ctx) => await ctx.db.query("settings").collect());
   expect(rows).toHaveLength(1);
   expect(rows[0]?.seller.organisationNumberEncrypted).toMatch(/^v1\./);
+  // The Swish number as Swish takes it: its payee alias.
+  expect(rows[0]?.payment).toEqual({ kind: "swish", swishNumber: "1234679304" });
   expect(JSON.stringify(rows)).not.toContain("9802");
 
   // Saving again replaces the one row.
@@ -68,7 +70,7 @@ test("an admin saves the seller details and reads them back, the number sealed i
       approvedForFSkatt: false,
       name: "Strong by Sofie AB",
       organisationNumber: "121212-1212",
-      payment: { bankgiro: null, swish: null, termsDays: 10 },
+      payment: { swishNumber: "123 467 93 04" },
       vat: { ratePercent: 6, registered: true },
     },
   });
@@ -102,36 +104,40 @@ test("seller details that break a rule are refused with every reason, and nothin
   expect(
     await rejectionOf(
       admin.mutation(api.settings.saveSeller, {
-        seller: seller({ payment: { bankgiro: "5050-1056", swish: "12345", termsDays: 0 } }),
+        // A private Swish (a mobile) can't take payment requests: a Swish Handel number is needed.
+        seller: seller({ payment: { swishNumber: "070-174 06 99" } }),
       }),
     ),
-  ).toEqual({
-    code: "SELLER_REJECTED",
-    problems: ["BANKGIRO_INVALID", "SWISH_INVALID", "PAYMENT_TERMS_INVALID"],
-  });
+  ).toEqual({ code: "SELLER_REJECTED", problems: ["SWISH_INVALID"] });
   expect(await admin.query(api.settings.getSeller, {})).toEqual({ seller: null });
 });
 
-test("payment details are saved tidied, and a row saved before them reads as none and ten days", async () => {
+test("payment details saved before Swish payments (legacy) read as no Swish number, until one is saved", async () => {
   const t = setup();
   const admin = await signedInUser(t, { email: "sofie@example.com", isAdmin: true });
-
-  await admin.mutation(api.settings.saveSeller, {
-    seller: seller({ payment: { bankgiro: "50501055", swish: "1231234567", termsDays: 14 } }),
-  });
-  expect(await admin.query(api.settings.getSeller, {})).toMatchObject({
-    seller: { payment: { bankgiro: "5050-1055", swish: "123 123 45 67", termsDays: 14 } },
-  });
-
+  await admin.mutation(api.settings.saveSeller, { seller: seller() });
   await t.run(async (ctx) => {
     const row = await ctx.db.query("settings").first();
     if (!row) {
       throw new Error("expected the settings row");
     }
-    await ctx.db.replace("settings", row._id, { seller: row.seller, updatedAt: row.updatedAt });
+    await ctx.db.patch("settings", row._id, {
+      payment: {
+        bankgiro: "5050-1055",
+        kind: "legacyInvoice",
+        swish: "070-174 06 99",
+        termsDays: 14,
+      },
+    });
   });
+  // Never shown again: the form asks for a Swish number.
   expect(await admin.query(api.settings.getSeller, {})).toMatchObject({
-    seller: { payment: { bankgiro: null, swish: null, termsDays: 10 } },
+    seller: { payment: { swishNumber: "" } },
+  });
+  await admin.mutation(api.settings.saveSeller, { seller: seller() });
+  expect((await t.run(async (ctx) => await ctx.db.query("settings").first()))?.payment).toEqual({
+    kind: "swish",
+    swishNumber: "1234679304",
   });
 });
 

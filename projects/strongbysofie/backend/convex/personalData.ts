@@ -48,3 +48,29 @@ export async function openWithDeploymentKey(fields: ReadonlyArray<SealedField>) 
     }),
   );
 }
+
+/**
+ * A stand-in for a personnummer that can't be turned back into it: its
+ * HMAC-SHA-256 under this deployment's key, base64url. What the booking
+ * rate limit per person is keyed by (`bookings.ts`), so the limiter's own
+ * table never holds a personnummer. A plain hash wouldn't do: there are few
+ * enough personnummer to try them all.
+ */
+export async function personPseudonym(personalNumber: string) {
+  const encoded = env.PERSONAL_DATA_KEY ?? "";
+  // `personalDataKey` checks the key first, so a missing or malformed one throws there.
+  await personalDataKey();
+  const raw = Uint8Array.from(atob(encoded.trim()), (char) => char.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", raw, { hash: "SHA-256", name: "HMAC" }, false, [
+    "sign",
+  ]);
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`booking-rate-limit:${personalNumber}`),
+  );
+  return btoa(String.fromCodePoint(...new Uint8Array(mac)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}

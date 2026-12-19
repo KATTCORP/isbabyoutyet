@@ -37,7 +37,7 @@ const BEA_PAID = adminBooking({
   paidOn: "2027-01-14",
   participant: {
     ...ANNA.participant,
-    email: "bea@example.com",
+    contact: { email: "bea@example.com", kind: "email" },
     name: "Bea Berg",
     personalNumber: null,
   },
@@ -107,7 +107,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
   const anna = document.querySelector<HTMLElement>("#NA2222")?.textContent ?? "";
   for (const expected of [
     "Anna Andersson",
-    m.admin_booking_status_booked(),
+    m.admin_booking_status_invoiced(),
     "anna@example.com",
     "18900101-9802",
     "Exempelgatan 1",
@@ -135,8 +135,11 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
   // Nothing written under health, and no baby age given: neither is shown.
   expect(bea).not.toContain(m.admin_bookings_health());
   expect(bea).not.toContain(m.admin_bookings_baby_age());
+  // Each status that has bookings, none with zero.
   expect(
-    screen.getByText(m.admin_bookings_counts({ booked: 1, cancelled: 0, paid: 1 })),
+    screen.getByText(
+      `${m.admin_bookings_count_paid({ count: 1 })} · ${m.admin_bookings_count_invoiced({ count: 1 })}`,
+    ),
   ).toBeTruthy();
 });
 
@@ -208,6 +211,7 @@ test("missing seller details stop the receipt, say so and link to the settings",
 test.each([
   ["BOOKING_CANCELLED", m.admin_booking_error_cancelled],
   ["BOOKING_NOT_FOUND", m.admin_booking_error_not_found],
+  ["BOOKING_NOT_INVOICED", m.admin_booking_error_not_invoiced],
 ] as const)("marking as paid says why when the answer is %s", async (code, message) => {
   using _view = await renderBookings({
     bookings: [ANNA],
@@ -291,6 +295,53 @@ test("a paid booking offers neither action and says why it can't be cancelled; a
   expect(screen.queryByRole("button", { name: m.admin_booking_mark_paid_submit() })).toBeNull();
   expect(card("AB2222").getByText(m.admin_booking_paid_no_cancel())).toBeTruthy();
   expect(card("SBSCIAC2222").queryByText(m.admin_booking_paid_no_cancel())).toBeNull();
+});
+
+test("only an invoiced booking (from before Swish) is marked paid by hand; one paying or unpaid can only be cancelled", async () => {
+  const payingNow = adminBooking({
+    id: bookingId("booking-paying"),
+    reference: "PAY222",
+    status: "paying",
+  });
+  const unpaid = adminBooking({
+    id: bookingId("booking-unpaid"),
+    reference: "UNP222",
+    status: "unpaid",
+  });
+  using _view = await renderBookings({
+    bookings: [ANNA, payingNow, unpaid],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+
+  expect(card("NA2222").getByText(m.admin_booking_mark_paid())).toBeTruthy();
+  for (const [reference, status] of [
+    ["PAY222", m.admin_booking_status_paying()],
+    ["UNP222", m.admin_booking_status_unpaid()],
+  ] as const) {
+    expect(card(reference).queryByText(m.admin_booking_mark_paid())).toBeNull();
+    expect(card(reference).getByRole("button", { name: m.admin_booking_cancel() })).toBeTruthy();
+    expect(card(reference).getByText(status)).toBeTruthy();
+  }
+});
+
+test("a booking made without an email says so, and exports an empty email cell", async () => {
+  const dee = adminBooking({
+    participant: { ...ANNA.participant, contact: { kind: "none" } },
+    status: "paid",
+  });
+  const view = await renderBookings({
+    bookings: [dee],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  using _view = view;
+
+  expect(card("NA2222").getByText(m.admin_bookings_no_email())).toBeTruthy();
+  expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
+  const [, row] = (view.onDownload.mock.calls[0]?.[0].text ?? "").slice(1).split("\r\n");
+  expect(row).toContain("211 34;Malmö;;Tisdagar");
 });
 
 test("the list downloads as a CSV file named after the course, one row per booking", async () => {

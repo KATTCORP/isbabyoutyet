@@ -16,7 +16,7 @@ const ENVELOPE: Parameters<typeof renderEmailPreview>[1] = {
 
 const SEARCH: EmailPreviewSearch = {
   lang: "sv",
-  variant: "course-payment",
+  variant: "course-paid",
   view: "html",
   width: "desktop",
 };
@@ -77,11 +77,11 @@ test("every choice is a link that changes only its own part of the address", asy
 
   const href = (name: string) =>
     new URL(screen.getByRole("link", { name }).getAttribute("href") ?? "", "http://x");
-  const single = href(m.admin_email_variant_single_invoice());
+  const single = href(m.admin_email_variant_single_invoiced());
   expect(single.pathname).toBe("/admin/emails/booking-confirmation");
   expect(Object.fromEntries(single.searchParams)).toEqual({
     lang: "sv",
-    variant: "single-invoice",
+    variant: "single-invoiced",
     view: "html",
     width: "desktop",
   });
@@ -90,7 +90,7 @@ test("every choice is a link that changes only its own part of the address", asy
   expect(href(m.admin_emails_view_text()).searchParams.get("view")).toBe("text");
   expect(
     screen
-      .getByRole("link", { name: m.admin_email_variant_course_payment() })
+      .getByRole("link", { name: m.admin_email_variant_course_paid() })
       .getAttribute("aria-current"),
   ).toBe("true");
 });

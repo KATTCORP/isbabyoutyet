@@ -16,6 +16,8 @@ export default defineConfig({
       // The public development key (`DEV_PERSONAL_DATA_KEY`).
       PERSONAL_DATA_KEY: "c3Ryb25nYnlzb2ZpZS1sb2NhbC1kZXYta2V5LTAwMDA=",
       SITE_URL: "http://localhost:3004",
+      // As on a local backend: the fake Swish (`src/swish/client.ts`).
+      SWISH_API_URL: "fake",
     },
     environment: "edge-runtime",
     include: ["convex/**/*.test.ts", "scripts/**/*.test.ts", "src/**/*.test.ts"],
@@ -28,6 +30,7 @@ export default defineConfig({
         // in tests via t.registerComponent
         inline: [
           "@convex-dev/better-auth",
+          "@convex-dev/migrations",
           "@convex-dev/rate-limiter",
           "@convex-dev/state-machines",
           "@convex-dev/batch-worker",

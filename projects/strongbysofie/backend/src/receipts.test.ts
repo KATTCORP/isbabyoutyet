@@ -38,7 +38,7 @@ function input(overrides: Partial<ReceiptInput>): ReceiptInput {
     course: mamma(),
     issuedAt: Date.UTC(2027, 0, 14, 9, 32, 30),
     number: "SBS-2027-0001",
-    payment: { method: "bankgiro", paidOn: "2027-01-12" },
+    payment: { method: "legacyManual", paidOn: "2027-01-12", via: "bankgiro" },
     seller: SOFIE,
     sessionIds: ["tue", "thu"],
     sessionsPerWeek: 2,
@@ -155,7 +155,7 @@ test("a receipt copies the seller, the buyer, the course and the payment", () =>
     },
     kind: "sale",
     number: "SBS-2027-0001",
-    payment: { method: "bankgiro", paidOn: "2027-01-12" },
+    payment: { method: "legacyManual", paidOn: "2027-01-12", via: "bankgiro" },
     // The organisation number stays sealed in the stored copy.
     seller: {
       addressLines: ["Exempelgatan 1", "211 00 Malmö"],
@@ -206,7 +206,16 @@ test("the Swedish receipt names every field", () => {
 
 test("the English receipt names every field", () => {
   expect(
-    receiptView(printed({ payment: { method: "swish", paidOn: "2027-01-12" } }), "en"),
+    receiptView(
+      printed({
+        payment: {
+          method: "swish",
+          paidOn: "2027-01-12",
+          paymentReference: "1E2FC19E5E5E4E18916609B7F8911C12",
+        },
+      }),
+      "en",
+    ),
   ).toEqual({
     heading: "Receipt",
     note: expect.stringContaining("receipt"),
@@ -231,6 +240,7 @@ test("the English receipt names every field", () => {
       ["of which VAT (6%)", "SEK 93.40 (SEK 1,556.60 excl. VAT)"],
       ["Payment date", "12 January 2027"],
       ["Payment method", "Swish"],
+      ["Swish reference", "1E2FC19E5E5E4E18916609B7F8911C12"],
       ["Booking reference", "Q2MXHP"],
     ],
   });

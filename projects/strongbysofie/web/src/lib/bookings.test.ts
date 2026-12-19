@@ -29,11 +29,11 @@ const BOOKING: BookingConfirmation = {
     venue: COURSE.venue,
     weeks: COURSE.weeks,
   },
-  participant: { email: "anna@example.com", name: "Anna Andersson" },
+  participant: { contact: { email: "anna@example.com", kind: "email" }, name: "Anna Andersson" },
   reference: "K7QXMP",
   sessions: COURSE.sessions.slice(0, 1),
   sessionsPerWeek: 1,
-  status: "booked",
+  status: "paying",
 };
 
 /** What the form sends; `book` only hands it on. */
@@ -45,7 +45,7 @@ const ARGS: StartBookingArgs = {
   locale: "sv",
   participant: {
     address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
-    email: "anna@example.com",
+    contact: { email: "anna@example.com", kind: "email" },
     firstName: "Anna",
     lastName: "Andersson",
     personalNumber: "18900101-9802",
@@ -68,7 +68,7 @@ function deps(started: BookingStartResult): Deps {
   return { bookingDeps, mutation, navigate };
 }
 
-test("booked: the booking's page replaces the form at once, where the confirmation shows live", async () => {
+test("booked: the booking's page replaces the form at once, where the Swish payment shows live", async () => {
   const { bookingDeps, mutation, navigate } = deps({ booking: BOOKING, outcome: "booked" });
 
   expect(await book(ARGS, bookingDeps)).toBeNull();

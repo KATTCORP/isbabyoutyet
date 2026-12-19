@@ -30,15 +30,6 @@ export const BRAND_COPY = {
   },
 } as const satisfies Record<EmailLocale, BrandCopy>;
 
-/** How a payment is put in words, by which numbers there are to pay to. */
-export type PaymentWords = {
-  readonly amount: string;
-  readonly bankgiro: string | null;
-  readonly dueDate: string;
-  readonly reference: string;
-  readonly swish: string | null;
-};
-
 type ConfirmationCopy = {
   readonly bookingButton: string;
   readonly bookingIntro: string;
@@ -52,26 +43,13 @@ type ConfirmationCopy = {
     "amount" | "course" | "day" | "days" | "place" | "reference" | "start" | "weeks",
     string
   >;
-  readonly payment: {
-    readonly intro: (words: PaymentWords) => string;
-    readonly labels: Record<"amount" | "bankgiro" | "dueDate" | "reference" | "swish", string>;
-    readonly outro: string;
-    readonly title: string;
-  };
+  /** The intro of a booking paid with Swish, whose receipt follows. */
+  readonly paidIntro: string;
   readonly previewText: (title: string) => string;
   readonly signOff: string;
   readonly subject: (title: string) => string;
   readonly weeks: (weeks: number) => string;
 };
-
-/** "bankgiro 123-4567 eller Swish 123 456 78 90", or just the one there is. */
-function payTo(words: PaymentWords, or: string) {
-  const ways = [
-    ...(words.bankgiro === null ? [] : [`bankgiro ${words.bankgiro}`]),
-    ...(words.swish === null ? [] : [`Swish ${words.swish}`]),
-  ];
-  return ways.join(` ${or} `);
-}
 
 export const CONFIRMATION_COPY = {
   en: {
@@ -100,21 +78,8 @@ export const CONFIRMATION_COPY = {
       start: "Starts",
       weeks: "Length",
     },
-    payment: {
-      intro: (words: PaymentWords) =>
-        `Pay ${words.amount} to ${payTo(words, "or")} by ${words.dueDate}, and mark the payment with ${words.reference} so I know it's yours. The date is the latest; the sooner, the surer your spot.`,
-      labels: {
-        amount: "Amount",
-        bankgiro: "Bankgiro",
-        dueDate: "At the latest",
-        reference: "Mark it with",
-        swish: "Swish",
-      },
-      outro:
-        "Once it's in I'll send you a receipt, which also works for a wellness allowance (friskvårdsbidrag).",
-      // Prominent: paying is what secures the spot; the date is only the latest.
-      title: "Pay as soon as you can to secure your spot 💕",
-    },
+    paidIntro:
+      "Thank you for your payment, your place is booked! I'm so happy you're joining me. Your receipt is below, and it also works for a wellness allowance (friskvårdsbidrag). 💛",
     previewText: (title: string) => `Your place on ${title} is booked. Here's everything you need.`,
     signOff: "See you on the mat! 🥊\nHugs, Sofie",
     subject: (title: string) => `You're booked: ${title} 🥊`,
@@ -146,21 +111,8 @@ export const CONFIRMATION_COPY = {
       start: "Start",
       weeks: "Längd",
     },
-    payment: {
-      intro: (words: PaymentWords) =>
-        `Betala ${words.amount} till ${payTo(words, "eller")} senast ${words.dueDate}, och märk betalningen med ${words.reference} så att jag vet att den är din. Datumet är det senaste – ju förr, desto säkrare är din plats.`,
-      labels: {
-        amount: "Belopp",
-        bankgiro: "Bankgiro",
-        dueDate: "Senast",
-        reference: "Märk med",
-        swish: "Swish",
-      },
-      outro:
-        "När pengarna har kommit in skickar jag ett kvitto, som också funkar för friskvårdsbidrag.",
-      // Prominent: paying is what secures the spot; the date is only the latest.
-      title: "Betala så snart du kan för att säkra din plats 💕",
-    },
+    paidIntro:
+      "Tack för din betalning, din plats är bokad! Vad roligt att du vill träna med mig. Kvittot finns här nedanför, och det funkar också för friskvårdsbidrag. 💛",
     previewText: (title: string) => `Din plats på ${title} är bokad. Här är allt du behöver veta.`,
     signOff: "Vi ses på mattan! 🥊\nKram, Sofie",
     subject: (title: string) => `Du är bokad: ${title} 🥊`,
@@ -209,6 +161,7 @@ type NotificationCopy = {
     string
   >;
   readonly languages: Record<EmailLocale, string>;
+  readonly noEmail: string;
   readonly previewText: (name: string) => string;
   readonly subject: (opts: { name: string; title: string }) => string;
 };
@@ -216,13 +169,13 @@ type NotificationCopy = {
 /** The admins' notification: always Swedish. */
 export const NOTIFICATION_COPY = {
   adminButton: "Öppna admin",
-  adminIntro: "Personnummer och adress till fakturan hittar du i admin:",
+  adminIntro: "Personnummer och adress hittar du i admin:",
   confirmation: {
     delivered: (email: string) => `Bekräftelsen är levererad till ${email}.`,
     pending: (email: string) => `Bekräftelsen till ${email} skickas fortfarande.`,
     sent: (email: string) => `Bekräftelsen är skickad till ${email} (ingen leveransrapport än).`,
     undelivered: (email: string) =>
-      `Bekräftelsen kom inte fram till ${email}. Hör av dig till hen på annat sätt, så att fakturan också når fram.`,
+      `Bekräftelsen kom inte fram till ${email}. Hör av dig till hen på annat sätt.`,
   },
   heading: "Ny bokning! 🎉",
   intro: (title: string) => `Ny bokning till ${title}! 🎉`,
@@ -240,6 +193,8 @@ export const NOTIFICATION_COPY = {
     reference: "Bokningsnummer",
   },
   languages: { en: "Engelska", sv: "Svenska" },
+  noEmail:
+    "Hen bokade utan e-post, så ingen bekräftelse har skickats: bokningen och kvittot finns på bokningens egen sida.",
   previewText: (name: string) => `${name} har bokat en plats.`,
   subject: (opts: { name: string; title: string }) => `Ny bokning: ${opts.name}, ${opts.title}`,
 } as const satisfies NotificationCopy;

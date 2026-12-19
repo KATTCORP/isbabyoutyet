@@ -93,12 +93,13 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
       ["tue", 0],
       ["thu", 0],
     ],
-    // One place left on Tuesdays.
+    // Two places left on Tuesdays, one of them held by a booking being paid.
     "mammatraning-var-2027": [
-      ["tue", 1],
+      ["tue", 2],
       ["thu", 5],
     ],
-    "tjejtraning-var-2027": [["sun", 11]],
+    // A payment that ran out holds no place.
+    "tjejtraning-var-2027": [["sun", 12]],
   });
   expect(courses.find((course) => course.slug === "mellandagspass-2026")).toMatchObject({
     sessions: [{ id: "tue" }],
@@ -110,18 +111,41 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   );
 
   const rows = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
-  const kinds = rows.map((row) => row.state.kind);
-  expect(kinds.filter((kind) => kind === "paid")).toHaveLength(12);
-  expect(kinds.filter((kind) => kind === "cancelled")).toHaveLength(1);
-  expect(kinds.filter((kind) => kind === "reserved")).toHaveLength(8);
-  // The admins heard of every demo booking.
-  expect(rows.every((row) => row.adminNoticeState.kind === "sent")).toBe(true);
+  const count = (kind: string) => rows.filter((row) => row.state.kind === kind).length;
+  // A booking in every state, legacy ones included.
+  expect({
+    awaitingPayment: count("awaitingPayment"),
+    cancelled: count("cancelled"),
+    expired: count("expired"),
+    paid: count("paid"),
+    paymentFailed: count("paymentFailed"),
+    reserved: count("reserved"),
+  }).toEqual({
+    awaitingPayment: 1,
+    cancelled: 1,
+    expired: 1,
+    paid: 16,
+    paymentFailed: 1,
+    reserved: 1,
+  });
+  const methods = rows.flatMap((row) =>
+    row.state.kind === "paid" ? [row.state.receipt.payment.method] : [],
+  );
+  expect(methods.filter((method) => method === "swish")).toHaveLength(7);
+  expect(methods.filter((method) => method === "legacyManual")).toHaveLength(9);
+  // With and without an email.
+  expect(rows.filter((row) => row.participant.contact.kind === "none")).toHaveLength(3);
+  // The admins heard of every confirmed demo booking; the unpaid ones wait for payment.
+  expect(rows.map((row) => row.adminNoticeState.kind).toSorted()).toEqual([
+    ...Array.from({ length: 3 }, () => "awaitingPayment"),
+    ...Array.from({ length: 18 }, () => "sent"),
+  ]);
   // Paid ones have receipts from the real series, with no gaps; nothing else does.
   expect(
     rows.flatMap((row) => (row.state.kind === "paid" ? [row.state.receipt.number] : [])).toSorted(),
   ).toEqual(
     Array.from(
-      { length: 12 },
+      { length: 16 },
       (_unused, index) => `SBS-2026-${String(index + 1).padStart(4, "0")}`,
     ),
   );
@@ -131,7 +155,7 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   expect(rows.every((row) => row.participant.personalNumberEncrypted.startsWith("v1."))).toBe(true);
 });
 
-test("the demo seed run again adds nothing, and an admin can mark a demo booking paid straight away", async () => {
+test("the demo seed run again adds nothing, and an admin can mark the invoiced demo booking paid straight away", async () => {
   const t = setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoBookings, {});
@@ -149,9 +173,10 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
   expect(await t.run(async (ctx) => await ctx.db.query("settings").collect())).toHaveLength(1);
   expect(await admin.query(api.settings.getSeller, {})).toEqual({ seller: DEMO_SELLER });
 
+  // The one invoiced from before Swish payments.
   const unpaid = before.find((row) => row.state.kind === "reserved");
   if (!unpaid) {
-    throw new Error("expected an unpaid demo booking");
+    throw new Error("expected an invoiced demo booking");
   }
   const listed = await admin.query(api.bookings.listForCourse, { courseId: unpaid.courseId });
   expect(
@@ -165,7 +190,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
       method: "bankgiro",
       paidOn: "2026-12-15",
     }),
-  ).toStrictEqual({ alreadyPaid: false, receiptNumber: "SBS-2026-0013" });
+  ).toStrictEqual({ alreadyPaid: false, receiptNumber: "SBS-2026-0017" });
 });
 
 test("the demo seed keeps seller details someone saved, and bookings that exist", async () => {

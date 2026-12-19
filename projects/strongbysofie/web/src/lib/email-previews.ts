@@ -43,16 +43,17 @@ export const emailNames = {
 
 const variantNames = {
   course: m.admin_email_variant_course,
-  "course-invoice": m.admin_email_variant_course_invoice,
-  "course-payment": m.admin_email_variant_course_payment,
+  "course-invoiced": m.admin_email_variant_course_invoiced,
+  "course-paid": m.admin_email_variant_course_paid,
   default: m.admin_email_variant_default,
+  "no-email": m.admin_email_variant_no_email,
   single: m.admin_email_variant_single,
-  "single-invoice": m.admin_email_variant_single_invoice,
-  "single-payment": m.admin_email_variant_single_payment,
+  "single-invoiced": m.admin_email_variant_single_invoiced,
+  "single-paid": m.admin_email_variant_single_paid,
   "single-vat": m.admin_email_variant_single_vat,
 } as const satisfies Record<EmailPreviewVariant, () => string>;
 
-/** A made-up case's name: "Kurs, med bankgiro och Swish". */
+/** A made-up case's name: "Kurs, betald med Swish". */
 export function variantName(variant: EmailPreviewVariant) {
   return variantNames[variant]();
 }
