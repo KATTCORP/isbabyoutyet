@@ -41,17 +41,19 @@ Strong by Sofie change, for example after a shared package changed.
 
 ## Demo login
 
-Local and preview backends seed one admin, `test@example.com` /
-`sofie-demo-Kx7m2Q` ("Demo Admin",
-[`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts)).
-There, `/auth/login` starts filled in with it and says so; sign in and go to
-`/admin`. Production never has it: its backend isn't seeded and its build
-gets `VITE_HAS_DEMO_LOGIN=false`, so the form starts empty.
+Local and preview backends seed one admin, `test@example.com` ("Demo
+Admin", [`backend/src/seedCredentials.ts`](backend/src/seedCredentials.ts)).
+There, `/auth/login` starts filled in with it, password included, and says
+so; sign in and go to `/admin`. The password is random and nobody needs to
+know it: each preview deploy makes a new one, and locally `pnpm seed` makes
+one once and keeps it in `web/.env.local`
+([`backend/scripts/seedDemoAdmin.ts`](backend/scripts/seedDemoAdmin.ts)).
+Production never has it: its backend isn't seeded and its build gets
+`VITE_HAS_DEMO_LOGIN=false` and no password, so the form starts empty.
 
 `pnpm --filter @strongbysofie/backend seed` re-seeds (idempotent: it also
-makes the account an admin again and sets its password back to the demo
-one, so a backend seeded before the demo password changed gets the new one).
-`pnpm reset-dev` wipes the local backend.
+makes the account an admin again and sets its password to the one the form
+fills in). `pnpm reset-dev` wipes the local backend.
 Where the demo login exists (local and previews, never production), the
 booking form, the new-course form and the seller settings also have a
 "🧪 Fyll i testdata" button that fills them in with made-up values, without
@@ -225,4 +227,4 @@ it:
 | `RESEND_WEBHOOK_SECRET` (the signing secret of the Resend webhook that points at production's backend; optional, without it delivery statuses stay "sent") | Vercel, Production only, written by `pnpm setup:resend-webhook` ([Delivery status](backend/README.md#delivery-status); copied to Convex by `configure:vercel`) | `backend/scripts/vercelEnv.ts` |
 | `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Vercel, Production + Preview | `web/src/lib/build-env.ts` |
 | `CONVEX_LOG_STREAM_SECRET` (the Convex log stream's signing secret; optional: without it `/api/logs/convex` answers `503`) | Vercel, Production, written by `pnpm setup:log-stream` (Preview has a test value, to try the endpoint) | read at request time by `web/src/routes/api/logs/convex.ts` |
-| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |
+| `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_SITE_URL`, `VITE_HAS_DEMO_LOGIN` (`true` on previews, `false` on production), `VITE_DEMO_PASSWORD` (previews only, random per deploy) | written by `deploy:vercel` | `web/src/lib/build-env.ts` |

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { LoginView } from "@/components/auth/login-view";
 import { signInThenGo } from "@/lib/auth-client";
-import { hasDemoLogin } from "@/lib/has-demo-login";
+import { demoPassword } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
 import { loginRedirectTarget } from "@/lib/safe-redirect";
 import { m } from "@/paraglide/messages";
@@ -25,7 +25,7 @@ function LoginPage() {
 
   return (
     <LoginView
-      demoLoginEnabled={hasDemoLogin}
+      demoPassword={demoPassword}
       onSignIn={(values) =>
         signInThenGo(values, {
           convexClient: context.convexClient,

@@ -1,6 +1,11 @@
 interface ImportMetaEnv {
   readonly VITE_CONVEX_SITE_URL: string;
   readonly VITE_CONVEX_URL: string;
+  /**
+   * The demo admin's random password the login form fills in: a new one per
+   * preview deploy, one per checkout locally. Unset on production.
+   */
+  readonly VITE_DEMO_PASSWORD: string | undefined;
   /** `"true"` where the backend has the demo admin (local, previews), else `"false"`. */
   readonly VITE_HAS_DEMO_LOGIN: string | undefined;
   /**

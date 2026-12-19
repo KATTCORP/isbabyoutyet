@@ -8,11 +8,12 @@
  * before that may still have them), empties the demo data
  * (`demoReset:resetDemoData`, which keeps accounts) and seeds it again: the
  * demo courses, the demo seller details and bookings, and the demo admin
- * (`DEMO_ADMIN`, which the preview's login form fills in).
+ * (`DEMO_ADMIN`), with the random password `deploy:vercel` wrote into the
+ * web build's env for the login form to fill in (`seedDemoAdmin.ts`).
  * So every push shows the seed its own code has, whatever an earlier push or
  * a visitor left behind. The env goes first: the bookings seed seals
  * personnummer with `PERSONAL_DATA_KEY`. Production is never reset or
- * seeded: Sofie enters real courses there, and a known password must never
+ * seeded: Sofie enters real courses there, and a demo password must never
  * open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
@@ -28,7 +29,9 @@ import {
   runFunction,
   setEnv,
 } from "@workspace/convex-cli";
-import { Console, Effect, Layer, Option, Schema } from "effect";
+import { Config, ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect";
+import { webEnvFile } from "./deployVercel";
+import { DEMO_PASSWORD_VAR, seedDemoAdmin } from "./seedDemoAdmin";
 import { PRODUCTION_ONLY_ENV, convexRuntimeEnv, vercelDeployment } from "./vercelEnv";
 
 const convexPackageDir = path.resolve(import.meta.dirname, "..");
@@ -78,20 +81,14 @@ const seedDemoBookings = Effect.gen(function* () {
 });
 
 /**
- * `seed:seedDemoAdmin`, which creates the demo admin once and keeps it an
- * admin with the demo password.
+ * The demo admin's password `deploy:vercel` made for this deploy, read back
+ * from the web build's env file it wrote, so the backend and the login form
+ * the bundle fills in get the same one. Turbo runs this task after
+ * `deploy:vercel`, in the same build.
  */
-const seedDemoAdmin = Effect.gen(function* () {
-  const seeded = yield* runFunction({
-    args: {},
-    functionName: "seed:seedDemoAdmin",
-    returns: Schema.Struct({ created: Schema.Boolean, email: Schema.String }),
-  });
-  yield* Console.log(
-    seeded.created
-      ? `Created the demo admin ${seeded.email}`
-      : `Demo admin ${seeded.email} already exists — made sure it is an admin with the demo password`,
-  );
+const previewDemoPassword = Effect.gen(function* () {
+  const provider = yield* ConfigProvider.fromDotEnv({ path: webEnvFile });
+  return yield* Config.NonEmptyString(DEMO_PASSWORD_VAR).parse(provider);
 });
 
 export const configureVercel = Effect.gen(function* () {
@@ -109,11 +106,12 @@ export const configureVercel = Effect.gen(function* () {
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
     if (deployment.isPreview) {
+      const demoPassword = yield* previewDemoPassword;
       yield* removeEnv(PRODUCTION_ONLY_ENV);
       yield* resetDemoData;
       yield* seedPlaceholderCourses;
       yield* seedDemoBookings;
-      yield* seedDemoAdmin;
+      yield* seedDemoAdmin(demoPassword);
     }
   }).pipe(
     Effect.provideService(

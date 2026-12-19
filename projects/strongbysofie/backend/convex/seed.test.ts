@@ -12,6 +12,7 @@ import {
   registerComponents,
   sessionIdentity,
   signUpTestUser,
+  TEST_DEMO_PASSWORD,
   TEST_PASSWORD,
 } from "./test.setup";
 
@@ -24,7 +25,7 @@ function setup() {
 async function signInDemoAdmin(t: ReturnType<typeof setup>) {
   const signedIn = await t.run(async (ctx) => {
     return await createAuth(ctx).api.signInEmail({
-      body: { email: DEMO_ADMIN.email, password: DEMO_ADMIN.password },
+      body: { email: DEMO_ADMIN.email, password: TEST_DEMO_PASSWORD },
     });
   });
   return t.withIdentity(await sessionIdentity(t, signedIn));
@@ -46,7 +47,9 @@ async function demoAdminPasswordHash(t: ReturnType<typeof setup>) {
 test("seedDemoAdmin creates an admin who signs in with the demo password", async () => {
   const t = setup();
 
-  expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toStrictEqual({
+  expect(
+    await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD }),
+  ).toStrictEqual({
     created: true,
     email: DEMO_ADMIN.email,
   });
@@ -58,10 +61,12 @@ test("seedDemoAdmin creates an admin who signs in with the demo password", async
 
 test("seedDemoAdmin run again keeps the same account and its admin flag", async () => {
   const t = setup();
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
   const first = await signInDemoAdmin(t);
 
-  expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toStrictEqual({
+  expect(
+    await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD }),
+  ).toStrictEqual({
     created: false,
     email: DEMO_ADMIN.email,
   });
@@ -75,12 +80,32 @@ test("seedDemoAdmin run again keeps the same account and its admin flag", async 
 
 test("seedDemoAdmin run again leaves a matching password hash as it is", async () => {
   const t = setup();
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
   const hash = await demoAdminPasswordHash(t);
 
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
 
   expect(await demoAdminPasswordHash(t)).toBe(hash);
+});
+
+test("seedDemoAdmin with a new password, as every preview deploy has, replaces the old one", async () => {
+  const t = setup();
+  await t.mutation(internal.seed.seedDemoAdmin, { password: "last-deploys-password" });
+
+  expect(
+    await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD }),
+  ).toMatchObject({ created: false });
+
+  const admin = await signInDemoAdmin(t);
+  expect(await admin.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
+  const oldPassword = await t.run(async (ctx) => {
+    const signIn = await createAuth(ctx).api.signInEmail({
+      asResponse: true,
+      body: { email: DEMO_ADMIN.email, password: "last-deploys-password" },
+    });
+    return signIn.status;
+  });
+  expect(oldPassword).toBe(401);
 });
 
 test("seedDemoAdmin makes an existing account with the demo email an admin again", async () => {
@@ -93,17 +118,19 @@ test("seedDemoAdmin makes an existing account with the demo email an admin again
   const account = t.withIdentity({ subject: signedUp.user.id });
   expect(await account.query(api.profile.get, {})).toMatchObject({ isAdmin: false });
 
-  expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toMatchObject({ created: false });
+  expect(
+    await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD }),
+  ).toMatchObject({ created: false });
 
   expect(await account.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
 });
 
-test("seedDemoAdmin gives an existing demo admin with another password the demo password", async () => {
-  // Like a backend seeded before the demo password changed.
+test("seedDemoAdmin gives an existing demo admin with another password the one it is given", async () => {
+  // Like a preview's kept account, seeded by the deploy before with its own password.
   const t = setup();
   await signUpTestUser(t, { email: DEMO_ADMIN.email, headers: null, name: DEMO_ADMIN.name });
 
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
 
   const admin = await signInDemoAdmin(t);
   expect(await admin.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
@@ -130,7 +157,9 @@ test("seedDemoAdmin links a credential account to a demo admin that has none", a
   });
   expect(await demoAdminPasswordHash(t)).toBeNull();
 
-  expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toMatchObject({ created: false });
+  expect(
+    await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD }),
+  ).toMatchObject({ created: false });
 
   const admin = await signInDemoAdmin(t);
   expect(await admin.query(api.profile.get, {})).toMatchObject({ isAdmin: true });
@@ -202,7 +231,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
   const t = setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoBookings, {});
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
   const admin = await signInDemoAdmin(t);
   const before = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
 
@@ -238,7 +267,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
 test("the demo seed keeps seller details someone saved, and bookings that exist", async () => {
   const t = setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
   const admin = await signInDemoAdmin(t);
   const own: Seller = { ...DEMO_SELLER, name: "Mitt eget företag" };
   await admin.mutation(api.settings.saveSeller, { seller: own });
@@ -264,12 +293,11 @@ test("no seed runs on production", async () => {
     vi.unstubAllEnvs();
   });
 
-  for (const seed of [
-    internal.seed.seedPlaceholderCourses,
-    internal.seed.seedDemoBookings,
-    internal.seed.seedDemoAdmin,
-  ]) {
+  for (const seed of [internal.seed.seedPlaceholderCourses, internal.seed.seedDemoBookings]) {
     await expect(t.mutation(seed, {})).rejects.toThrow("Production is never seeded");
   }
+  await expect(
+    t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD }),
+  ).rejects.toThrow("Production is never seeded");
   expect(await t.query(api.courses.listPublic, {})).toEqual([]);
 });

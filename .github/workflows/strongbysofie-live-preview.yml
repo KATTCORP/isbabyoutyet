@@ -1,7 +1,7 @@
 # Keeps `preview/strongbysofie` one commit ahead of `main`, so Strong by Sofie
 # has a Vercel preview at a URL that never changes and always runs what is on
-# `main`, with seeded courses and the demo admin (test@example.com /
-# sofie-demo-Kx7m2Q): the place to try things without touching the real site.
+# `main`, with seeded courses and the demo admin (test@example.com, which the
+# login form fills in): the place to try things without touching the real site.
 # https://test.strongbysofie.se (pinned to this branch in Vercel; the branch name
 # is also `LIVE_PREVIEW_BRANCH` in projects/strongbysofie/backend/src/site.ts).
 #

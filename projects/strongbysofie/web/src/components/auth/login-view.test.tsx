@@ -8,13 +8,16 @@ import { LoginView, type Credentials } from "@/components/auth/login-view";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
+/** Stands in for the random one each preview and checkout gets. */
+const DEMO_PASSWORD = "k3Jq9vXr-2mT_8wLpZ4nB6cY";
+
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 test("without the demo login, the form starts empty and links to password reset, not sign-up", async () => {
   const onSignIn = vi.fn<(values: Credentials) => Promise<void>>();
-  using _view = await renderWithRouter(<LoginView demoLoginEnabled={false} onSignIn={onSignIn} />);
+  using _view = await renderWithRouter(<LoginView demoPassword={null} onSignIn={onSignIn} />);
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.auth_login_title());
   expect(screen.getByLabelText<HTMLInputElement>(m.auth_email_label()).value).toBe("");
@@ -27,7 +30,7 @@ test("without the demo login, the form starts empty and links to password reset,
 
 test("Tab goes from the email field to the password field, and only then to the reset link", async () => {
   const onSignIn = vi.fn<(values: Credentials) => Promise<void>>();
-  using _view = await renderWithRouter(<LoginView demoLoginEnabled={false} onSignIn={onSignIn} />);
+  using _view = await renderWithRouter(<LoginView demoPassword={null} onSignIn={onSignIn} />);
 
   const form = screen.getByLabelText(m.auth_email_label()).closest("form");
   const tabStops = Array.from(form?.querySelectorAll("input, a[href], button") ?? []);
@@ -42,14 +45,16 @@ test("Tab goes from the email field to the password field, and only then to the 
 
 test("with the demo login, the form starts filled in with the demo admin and signs it in", async () => {
   const onSignIn = vi.fn<(values: Credentials) => Promise<void>>().mockResolvedValue(undefined);
-  using _view = await renderWithRouter(<LoginView demoLoginEnabled onSignIn={onSignIn} />);
+  using _view = await renderWithRouter(
+    <LoginView demoPassword={DEMO_PASSWORD} onSignIn={onSignIn} />,
+  );
 
   expect(screen.getByText(m.auth_demo_login_hint({ email: DEMO_ADMIN.email }))).toBeTruthy();
   expect(screen.getByLabelText<HTMLInputElement>(m.auth_email_label()).value).toBe(
     DEMO_ADMIN.email,
   );
   expect(screen.getByLabelText<HTMLInputElement>(m.auth_password_label()).value).toBe(
-    DEMO_ADMIN.password,
+    DEMO_PASSWORD,
   );
 
   fireEvent.click(screen.getByRole("button", { name: m.auth_sign_in_button() }));
@@ -57,14 +62,14 @@ test("with the demo login, the form starts filled in with the demo admin and sig
   await vi.waitFor(() => {
     expect(onSignIn).toHaveBeenCalledWith({
       email: DEMO_ADMIN.email,
-      password: DEMO_ADMIN.password,
+      password: DEMO_PASSWORD,
     });
   });
 });
 
 test("submitting hands the trimmed credentials to the sign-in flow", async () => {
   const onSignIn = vi.fn<(values: Credentials) => Promise<void>>().mockResolvedValue(undefined);
-  using _view = await renderWithRouter(<LoginView demoLoginEnabled={false} onSignIn={onSignIn} />);
+  using _view = await renderWithRouter(<LoginView demoPassword={null} onSignIn={onSignIn} />);
 
   fill(m.auth_email_label(), "  sofie@example.com ");
   fill(m.auth_password_label(), "password123");
@@ -80,7 +85,7 @@ test("submitting hands the trimmed credentials to the sign-in flow", async () =>
 
 test("an invalid email is caught before the request", async () => {
   const onSignIn = vi.fn<(values: Credentials) => Promise<void>>();
-  using _view = await renderWithRouter(<LoginView demoLoginEnabled={false} onSignIn={onSignIn} />);
+  using _view = await renderWithRouter(<LoginView demoPassword={null} onSignIn={onSignIn} />);
 
   fill(m.auth_email_label(), "not-an-email");
   fill(m.auth_password_label(), "password123");

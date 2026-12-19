@@ -18,6 +18,7 @@ import {
   registerComponents,
   rejectionOf,
   signedInUser,
+  TEST_DEMO_PASSWORD,
 } from "./test.setup";
 
 // From Skatteverket's published test numbers; nobody's.
@@ -1040,7 +1041,7 @@ test("a booking sends one confirmation and tells the admins, with no personnumme
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
-  await t.mutation(internal.seed.seedDemoAdmin, {});
+  await t.mutation(internal.seed.seedDemoAdmin, { password: TEST_DEMO_PASSWORD });
   await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
 

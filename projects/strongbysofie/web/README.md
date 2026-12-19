@@ -186,7 +186,7 @@ password reset.
   `/auth/reset-password`. Nothing public links to sign-up or login.
   Where `hasDemoLogin` ([`src/lib/has-demo-login.ts`](src/lib/has-demo-login.ts):
   `vite dev`, or `VITE_HAS_DEMO_LOGIN=true` on previews) is on, `/auth/login`
-  starts filled in with the demo admin (see
+  starts filled in with the demo admin and its random `VITE_DEMO_PASSWORD` (see
   [the project README](../README.md#demo-login)).
 - `/admin` ([`src/routes/admin/route.tsx`](src/routes/admin/route.tsx)) is
   guarded in its loader: signed out → `/auth/login?redirect=…`; signed in
