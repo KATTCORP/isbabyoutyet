@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./form-guard": "./src/form-guard/index.ts",
-    "./ask": "./src/ask/index.ts"
+    "./ask": "./src/ask/index.ts",
+    "./form": "./src/form/index.ts"
   },
   "scripts": {
     "lint": "oxlint",
@@ -16,12 +17,19 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
+  "dependencies": {
+    "@hookform/resolvers": "catalog:",
+    "@standard-schema/spec": "catalog:",
+    "@workspace/ui": "workspace:*"
+  },
   "devDependencies": {
     "@tanstack/react-router": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@workspace/runtime": "workspace:*",
     "@workspace/tsconfig": "workspace:*",
     "jsdom": "catalog:",
     "oxfmt": "catalog:",
@@ -29,11 +37,13 @@
     "oxlint-tsgolint": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "@tanstack/react-router": "^1.0.0",
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "react-hook-form": "^7.0.0"
   }
 }
