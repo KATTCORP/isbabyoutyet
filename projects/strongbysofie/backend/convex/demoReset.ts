@@ -12,6 +12,8 @@ const EMPTIED_BY_RESET = {
   // The demo bookings' emails, which the bookings seed makes again.
   bookingEmails: true,
   bookings: true,
+  // An admin's own choice, like their account: kept.
+  bookingNotificationOptOuts: false,
   // The calendar addresses admins may have subscribed to on a preview:
   // kept, like API keys, so they keep working after a push.
   calendarFeeds: false,

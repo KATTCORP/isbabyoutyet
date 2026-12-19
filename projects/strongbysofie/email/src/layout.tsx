@@ -247,6 +247,24 @@ function Block(props: { block: EmailBlock }): ReactNode {
         </Section>
       );
     }
+    case "note": {
+      return (
+        <Text
+          style={{
+            ...paragraph,
+            color: theme.inkSoft,
+            fontSize: "14px",
+            lineHeight: "22px",
+            margin: "8px 0 24px",
+          }}
+        >
+          {`${block.text} `}
+          <Link href={block.link.url} style={{ color: theme.ink, textDecoration: "underline" }}>
+            {block.link.label}
+          </Link>
+        </Text>
+      );
+    }
     case "callout": {
       return (
         <Section

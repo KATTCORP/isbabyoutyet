@@ -489,7 +489,12 @@ reports the confirmation delivered; the place is held throughout.
    then: "Bekräftelsen är levererad till …", "… är skickad till … (ingen
    leveransrapport än)", "… till … skickas fortfarande", or "… kom inte
    fram till …". A confirmation that fails after it went is a to-do on
-   `/admin`, never a second email.
+   `/admin`, never a second email. It goes to every admin but the demo
+   admin and those who turned it off ("Mejl om bokningar" at
+   `/admin/settings`, `admins.setNotifications`: a
+   `bookingNotificationOptOuts` row for them; none means on). With
+   nobody left, none is sent and the notice is `sent` all the same. The
+   email's last line links to that switch.
 
 The reason never carries an address (`emailSender.ts` cuts out anything
 shaped like one, also in Resend's own text), a token or a personnummer.
@@ -1877,6 +1882,10 @@ admin, have them sign up (or sign in) once at `/auth/signup`, then either:
   `pnpm exec convex run admins:setAdmin '{"email":"sofie@example.com","isAdmin":true}'`
   (add `--prod`, or `--preview-name <branch>`, for a deployed backend; locally
   prefix `CONVEX_AGENT_MODE=anonymous`).
+
+Each admin gets [the email about each new booking](#bookings) until they
+turn it off for themselves at `/admin/settings` (`admins.getNotifications`
+/ `admins.setNotifications`).
 
 ### Demo admin
 

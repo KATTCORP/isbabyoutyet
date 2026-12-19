@@ -1,8 +1,10 @@
 import { v } from "convex/values";
 import { DEMO_ADMIN } from "../src/seedCredentials";
 import { components } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { adminProfile, requireAdminProfile } from "./adminAccess";
 import { authComponent } from "./auth";
 
 /** More admins than there will ever be; the list of them stops here. */
@@ -10,19 +12,66 @@ const MAX_ADMINS = 20;
 
 /**
  * Where a new booking's notification goes: the email address of every admin
- * account. The demo admin is left out, since `test@example.com` receives
- * nothing, so a preview with no other admin sends no notification.
+ * account that hasn't turned the notifications off
+ * (`bookingNotificationOptOuts`, at `/admin/settings`). The demo admin is left out, since
+ * `test@example.com` receives nothing, so a preview with no other admin
+ * sends no notification. May be empty: then none is sent.
  */
 export async function adminNotificationEmails(ctx: QueryCtx) {
   const admins = await ctx.db
     .query("userProfiles")
     .withIndex("by_isAdmin", (q) => q.eq("isAdmin", true))
     .take(MAX_ADMINS);
+  const optedOut = await Promise.all(admins.map((admin) => optOutOf(ctx, admin._id)));
   const users = await Promise.all(
-    admins.map((admin) => authComponent.getAnyUserById(ctx, admin.userId)),
+    admins
+      .filter((_admin, index) => optedOut[index] === null)
+      .map((admin) => authComponent.getAnyUserById(ctx, admin.userId)),
   );
   return users.flatMap((user) => (user && user.email !== DEMO_ADMIN.email ? [user.email] : []));
 }
+
+/** The admin `profileId`'s opt-out of the booking notifications, or `null` while they get them. */
+async function optOutOf(ctx: Pick<QueryCtx, "db">, profileId: Id<"userProfiles">) {
+  return await ctx.db
+    .query("bookingNotificationOptOuts")
+    .withIndex("by_profileId", (q) => q.eq("profileId", profileId))
+    .unique();
+}
+
+/**
+ * Admins: whether they get the email about each new booking
+ * (`{ bookingNotifications }`, on unless they turned it off); `null` for
+ * anyone else.
+ */
+export const getNotifications = query({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await adminProfile(ctx);
+    if (!profile) {
+      return null;
+    }
+    return { bookingNotifications: (await optOutOf(ctx, profile._id)) === null };
+  },
+  returns: v.union(v.object({ bookingNotifications: v.boolean() }), v.null()),
+});
+
+/** Admins: turns the email about each new booking on or off, for themselves only. */
+export const setNotifications = mutation({
+  args: { bookingNotifications: v.boolean() },
+  handler: async (ctx, args) => {
+    const profile = await requireAdminProfile(ctx);
+    const optOut = await optOutOf(ctx, profile._id);
+    if (args.bookingNotifications && optOut) {
+      await ctx.db.delete("bookingNotificationOptOuts", optOut._id);
+    }
+    if (!args.bookingNotifications && !optOut) {
+      await ctx.db.insert("bookingNotificationOptOuts", { profileId: profile._id });
+    }
+    return null;
+  },
+  returns: v.null(),
+});
 
 /**
  * Makes the account with `email` an admin, or takes that away. Internal, so

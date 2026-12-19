@@ -6,6 +6,7 @@ import { useMutation } from "convex/react";
 import { use } from "react";
 
 import { CalendarFeedCard } from "@/components/admin/calendar-feed-card";
+import { NotificationsCard } from "@/components/admin/notifications-card";
 import { SettingsView } from "@/components/admin/settings-view";
 import { adminCalendarLinks } from "@/lib/admin-calendar";
 import { hasDemoLogin } from "@/lib/has-demo-login";
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/admin/settings")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       calendar: swr(convexQuery(api.calendarFeed.getToken), {}),
+      notifications: swr(convexQuery(api.admins.getNotifications), {}),
       seller: swr(convexQuery(api.settings.getSeller), {}),
     });
     return handles;
@@ -36,6 +38,12 @@ function SettingsPage() {
   const saveSeller = useMutation(api.settings.saveSeller);
   const token = use(calendarThenable)?.token ?? null;
   const rotateCalendar = useMutation(api.calendarFeed.rotate);
+  const [notificationsThenable] = useQuery(
+    convexQuery(api.admins.getNotifications),
+    handles.notifications,
+  );
+  const bookingNotifications = use(notificationsThenable)?.bookingNotifications ?? true;
+  const setNotifications = useMutation(api.admins.setNotifications);
 
   return (
     <div className="space-y-12">
@@ -52,6 +60,12 @@ function SettingsPage() {
         links={token === null ? null : adminCalendarLinks({ siteUrl: siteOrigin(), token })}
         onRotate={async () => {
           await rotateCalendar({});
+        }}
+      />
+      <NotificationsCard
+        bookingNotifications={bookingNotifications}
+        onChange={async (next) => {
+          await setNotifications({ bookingNotifications: next });
         }}
       />
     </div>

@@ -56,6 +56,13 @@ export default defineSchema({
     ])
     .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
 
+  // One row per admin who turned off the email about each new booking
+  // (`admins.setNotifications`, at `/admin/settings`). No row means on: every
+  // admin gets them until they say otherwise.
+  bookingNotificationOptOuts: defineTable({
+    profileId: v.id("userProfiles"),
+  }).index("by_profileId", ["profileId"]),
+
   // One row per admin who made one (`calendarFeed.ts`): the token in the
   // address of their own calendar of every class,
   // `/calendar/admin/<token>.ics`. Kept as it is (the admin is shown the

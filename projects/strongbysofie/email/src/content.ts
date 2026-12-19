@@ -50,6 +50,8 @@ export type EmailBlock =
       readonly kind: "links";
       readonly links: ReadonlyArray<EmailLink>;
     }
+  /** A small aside at the end, with one plain link: how to stop an admin's emails. */
+  | { readonly kind: "note"; readonly link: EmailLink; readonly text: string }
   /** A boxed-off part that must not be missed: how to pay. */
   | {
       readonly intro: string;

@@ -36,6 +36,9 @@ function blockText(block: EmailBlock): string {
     case "links": {
       return [block.intro, ...block.links.map((link) => `${link.label}: ${link.url}`)].join("\n");
     }
+    case "note": {
+      return `${block.text} ${block.link.label}: ${block.link.url}`;
+    }
     case "callout": {
       return [
         block.title.toUpperCase(),

@@ -210,6 +210,8 @@ type NotificationCopy = {
   >;
   readonly languages: Record<EmailLocale, string>;
   readonly previewText: (name: string) => string;
+  /** The last line: where an admin turns these emails off. */
+  readonly settings: { readonly link: string; readonly text: string };
   readonly subject: (opts: { name: string; title: string }) => string;
 };
 
@@ -241,6 +243,10 @@ export const NOTIFICATION_COPY = {
   },
   languages: { en: "Engelska", sv: "Svenska" },
   previewText: (name: string) => `${name} har bokat en plats.`,
+  settings: {
+    link: "Stäng av dem under Inställningar",
+    text: "Vill du inte få de här mejlen?",
+  },
   subject: (opts: { name: string; title: string }) => `Ny bokning: ${opts.name}, ${opts.title}`,
 } as const satisfies NotificationCopy;
 
