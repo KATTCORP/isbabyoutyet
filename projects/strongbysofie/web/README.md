@@ -478,15 +478,15 @@ Seven sections, in the header of every admin page:
   name, last name (empty for a booking made before the form asked for
   them apart), personnummer, street, postal code, city and email first (Fortnox's
   customer import), then days, amount, reference, status, dates, receipt
-  number and course. Health and injuries stay on the booking's card.
-- **Receipt number:** "Markera som betald" has "Kvittonummer": the year of
-  the payment date, fixed (`2026-`), then the series' next number
-  (`bookings.receiptCounters`), which follows a date moved to another year
-  unless Sofie typed her own. A number a receipt already has is refused
-  ("Kvitto 2026-074 finns redan…"). Semicolons, a
+  number and course. Health and injuries stay on the booking's card. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
+- **Receipt number:** "Markera som betald" has "Kvittonummer": the year of
+  the payment date, fixed (`2026-`), then the series' next number, live
+  from `bookings.receiptCounters`, and sent as `null` so the backend takes
+  the next. Only a number Sofie typed is sent. A number a receipt already
+  has is refused ("Kvitto 2026-074 finns redan…").
 
 ### MCP server
 

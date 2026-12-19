@@ -125,19 +125,16 @@ function markPaidSchema(today: string) {
     paidOn: z
       .string()
       .refine((value) => isIsoDate(value) && value <= today, m.admin_booking_error_paid_on()),
+    // `null` until she types one: the series' next, taken by the backend.
     receiptSequence: z
       .string()
       .transform((value) => Number(value.trim()))
       .refine(
         (value) => Number.isInteger(value) && value >= 1 && value <= MAX_RECEIPT_SEQUENCE,
         m.admin_booking_error_receipt_invalid(),
-      ),
+      )
+      .nullable(),
   });
-}
-
-/** The number `year`'s next receipt gets, as typed in the form: last + 1, or 1. */
-function suggestedSequence(actions: BookingActions, year: number) {
-  return String(actions.receiptCounters.find((counter) => counter.year === year)?.next ?? 1);
 }
 
 /**
@@ -152,12 +149,15 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
     defaultValues: {
       method: "bankgiro",
       paidOn: props.actions.today,
-      receiptSequence: suggestedSequence(props.actions, receiptYear(props.actions.today)),
+      receiptSequence: null,
     },
     schema: markPaidSchema(props.actions.today),
   });
   const paidOn = useWatch({ control: form.control, name: "paidOn" });
   const year = isIsoDate(paidOn) ? receiptYear(paidOn) : receiptYear(props.actions.today);
+  // Live: once another booking takes it, this one shows the number after.
+  const suggested =
+    props.actions.receiptCounters.find((counter) => counter.year === year)?.next ?? 1;
   return (
     <details className="rounded-lg border border-border open:bg-card" data-mark-paid="">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold text-primary">
@@ -176,7 +176,7 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
                 const problem = failure(error);
                 if (problem.type === "RECEIPT_NUMBER_TAKEN") {
                   const number = formatReceiptNumber({
-                    sequence: values.receiptSequence,
+                    sequence: values.receiptSequence ?? suggested,
                     year: receiptYear(values.paidOn),
                   });
                   form.setError("receiptSequence", {
@@ -210,21 +210,6 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
                       max={props.actions.today}
                       type="date"
                       {...field.field}
-                      onChange={(event) => {
-                        field.field.onChange(event);
-                        const next = event.target.value;
-                        // A new year's series has its own next number, unless she typed one.
-                        if (
-                          isIsoDate(next) &&
-                          receiptYear(next) !== year &&
-                          !form.getFieldState("receiptSequence").isDirty
-                        ) {
-                          form.setValue(
-                            "receiptSequence",
-                            suggestedSequence(props.actions, receiptYear(next)),
-                          );
-                        }
-                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -271,6 +256,7 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
                         className="font-mono text-base md:text-base"
                         inputMode="numeric"
                         {...field.field}
+                        value={field.field.value ?? String(suggested)}
                       />
                     </FormControl>
                   </InputGroup>

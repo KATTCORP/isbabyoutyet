@@ -982,10 +982,10 @@ export const retryEmail = machineMutation({
 
 /**
  * A number of `year`'s receipt series, e.g. `2027-001`: `chosen` when the
- * admin typed one (`markPaid` has checked no receipt has it), else the
- * series' next. The series then carries on after it, never going back. The
- * read, the bump and the booking's patch are one transaction, so two
- * receipts never get the same number.
+ * admin typed one, else the series' next. A number some receipt already has
+ * throws `RECEIPT_NUMBER_TAKEN`. The series then carries on after it, never
+ * going back. The check, the bump and the booking's patch are one
+ * transaction, so two receipts never get the same number.
  */
 async function takeReceiptNumber(
   ctx: MutationCtx,
@@ -997,13 +997,21 @@ async function takeReceiptNumber(
     .withIndex("by_year", (q) => q.eq("year", year))
     .unique();
   const sequence = series.chosen ?? counter?.next ?? 1;
+  const number = formatReceiptNumber({ sequence, year });
+  const holder = await ctx.db
+    .query("bookings")
+    .withIndex("by_state_receipt_number", (q) => q.eq("state.receipt.number", number))
+    .first();
+  if (holder) {
+    return throwAdminError("RECEIPT_NUMBER_TAKEN");
+  }
   const next = Math.max(counter?.next ?? 1, sequence + 1);
   if (counter) {
     await ctx.db.patch("receiptCounters", counter._id, { next });
   } else {
     await ctx.db.insert("receiptCounters", { next, year });
   }
-  return formatReceiptNumber({ sequence, year });
+  return number;
 }
 
 /**
@@ -1131,18 +1139,11 @@ export const markPaid = machineMutation({
       return throwAdminError("PAID_ON_INVALID");
     }
     const chosen = args.receiptSequence;
-    if (chosen !== null) {
-      if (!Number.isInteger(chosen) || chosen < 1 || chosen > MAX_RECEIPT_SEQUENCE) {
-        return throwAdminError("RECEIPT_NUMBER_INVALID");
-      }
-      const number = formatReceiptNumber({ sequence: chosen, year: receiptYear(args.paidOn) });
-      const holder = await ctx.db
-        .query("bookings")
-        .withIndex("by_state_receipt_number", (q) => q.eq("state.receipt.number", number))
-        .first();
-      if (holder) {
-        return throwAdminError("RECEIPT_NUMBER_TAKEN");
-      }
+    if (
+      chosen !== null &&
+      (!Number.isInteger(chosen) || chosen < 1 || chosen > MAX_RECEIPT_SEQUENCE)
+    ) {
+      return throwAdminError("RECEIPT_NUMBER_INVALID");
     }
     const seller = await getStoredSeller(ctx);
     if (!seller) {

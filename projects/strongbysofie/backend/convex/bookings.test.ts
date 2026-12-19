@@ -1455,6 +1455,17 @@ test("an admin may type the receipt number, once per number, and the series carr
     });
   }
   expect((await bookingRow(t, bea.reference)).state.kind).toBe("reserved");
+  // Every way a receipt is issued checks it, not only `markPaid`.
+  expect(
+    await errorData(
+      t.mutation(internal.bookings.issueBookingReceipt, {
+        bookingId: (await bookingRow(t, bea.reference))._id,
+        issuedAt: Date.now(),
+        payment: { method: "swish", paidOn: "2027-01-11" },
+        receiptSequence: 74,
+      }),
+    ),
+  ).toEqual({ code: "RECEIPT_NUMBER_TAKEN" });
 
   // A free number below the series' next is fine, and leaves the next where it was.
   expect(await pay(bea.reference, 12)).toEqual({ alreadyPaid: false, receiptNumber: "2027-012" });

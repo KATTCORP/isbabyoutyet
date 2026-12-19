@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, within } from "@testing-library/react";
+import { useRouterState } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 import { toast } from "sonner";
@@ -161,7 +162,7 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     bookingId: ANNA.id,
     method: "bankgiro",
     paidOn: "2027-01-15",
-    receiptSequence: 2,
+    receiptSequence: null,
   } satisfies Parameters<MarkPaid>[0]);
   await vi.waitFor(() => {
     expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "2027-002" }));
@@ -209,6 +210,59 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
   fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect(await anna.findByText(m.admin_booking_error_receipt_invalid())).toBeTruthy();
   expect(onMarkPaid).toHaveBeenCalledOnce();
+});
+
+/**
+ * The course's bookings with `receiptCounters` live, as the page's query
+ * has them: each receipt issued moves the year's next on, through the
+ * router's hash (a store the view re-renders from).
+ */
+function LiveBookings(props: { bookings: ReadonlyArray<AdminBooking>; onMarkPaid: MarkPaid }) {
+  const next = useRouterState({ select: (state) => Number(state.location.hash || "74") });
+  return (
+    <CourseBookingsView
+      actions={{
+        onCancel: cancelling(),
+        onMarkPaid: props.onMarkPaid,
+        receiptCounters: [{ next, year: 2027 }],
+        today: "2027-01-15",
+      }}
+      bookings={props.bookings}
+      course={COURSE}
+      locale="sv"
+      onDownload={vi.fn<(file: TextFile) => void>()}
+    />
+  );
+}
+
+test("after one booking is paid, the next shows the number after and lets the backend take it", async () => {
+  const bea = adminBooking({ id: bookingId("booking-bea"), reference: "AB2222" });
+  const issued: Array<string> = [];
+  const onMarkPaid = vi.fn<MarkPaid>(async (args) => {
+    const number = `2027-${String(74 + issued.length).padStart(3, "0")}`;
+    issued.push(number);
+    await view.router.navigate({ hash: String(74 + issued.length), to: "/" });
+    expect(args.receiptSequence).toBeNull();
+    return { alreadyPaid: false, receiptNumber: number };
+  });
+  using view = await renderWithRouter(
+    <LiveBookings bookings={[ANNA, bea]} onMarkPaid={onMarkPaid} />,
+  );
+
+  const sequenceOf = (reference: string) =>
+    card(reference).getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  expect(sequenceOf("NA2222").value).toBe("74");
+  expect(sequenceOf("AB2222").value).toBe("74");
+
+  fireEvent.click(card("NA2222").getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(sequenceOf("AB2222").value).toBe("75");
+  });
+  fireEvent.click(card("AB2222").getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledTimes(2);
+  });
+  expect(issued).toEqual(["2027-074", "2027-075"]);
 });
 
 test("a payment can't be dated in the future, and nothing is sent", async () => {
