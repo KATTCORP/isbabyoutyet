@@ -578,8 +578,8 @@ function Page() {
     repeating weekly for the whole course, or `404` for a day the course
     doesn't have.
 - [`add-to-calendar.tsx`](src/components/add-to-calendar.tsx) puts
-  classes in a calendar the same way on every device, with no device
-  detection:
+  classes in a calendar the same way on every device (in-app browsers
+  aside, below):
   - `<SessionCalendarButton>`: a calendar icon beside each session day's
     line ("Tisdagar 18:00") on the home page's course cards and
     `/book/<slug>`'s brief, named "Lägg till tisdagar i kalendern" (its
@@ -601,6 +601,15 @@ function Page() {
   popover's `anchor-name`): under the button, centred on it but kept on
   screen, flipped above when there is no room below. Browsers without
   anchor positioning show it at the bottom of the screen, centred.
+  In an app's in-app browser (Instagram, Facebook, Messenger, TikTok,
+  LinkedIn, Snapchat, known by their user agent tokens), a tap on an
+  `.ics` link does nothing: those browsers don't hand the file to the
+  calendar the way Safari and Chrome do. There the link's `onClick` opens
+  the same address in the system browser instead (`systemBrowserUrl`):
+  `x-safari-https://…` on iOS (Safari, iOS 17+), an `intent://` with no
+  package on Android (the default browser, falling back to the address).
+  It reads the user agent on the tap, never on the server, so the
+  CDN-cached `href` is the plain `.ics` path for everyone.
   [`add-to-calendar.test.tsx`](src/components/add-to-calendar.test.tsx)
   and the pages' tests check the markup and the links through
   [`src/test/calendarPopover.ts`](src/test/calendarPopover.ts).

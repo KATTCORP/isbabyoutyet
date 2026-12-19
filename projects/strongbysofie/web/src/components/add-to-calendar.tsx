@@ -3,6 +3,7 @@ import type { CourseSession } from "@strongbysofie/backend/src/courses";
 import { cn } from "@workspace/ui/lib/utils";
 import { CalendarPlusIcon } from "lucide-react";
 import { useId } from "react";
+import type { MouseEvent } from "react";
 
 import { LINE_BUTTON } from "@/components/site-ui";
 import { sessionDayName } from "@/lib/course-format";
@@ -20,6 +21,57 @@ const CALENDAR_LINK =
 /** A small square around the icon, still a full 44px to tap: it sits in a line of text. */
 const ICON_BUTTON =
   "-my-2.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink";
+
+/**
+ * The in-app browsers of Instagram, Facebook and Messenger (`FBAN`, `FBAV`,
+ * `FB_IAB`), TikTok (`musical_ly`, `BytedanceWebview`, `TikTok`), LinkedIn
+ * and Snapchat, by the tokens their apps add to the user agent.
+ */
+const IN_APP_BROWSER =
+  /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|LinkedInApp|Snapchat/;
+
+/**
+ * Where to send an `.ics` link (`url`, absolute) instead when the page runs
+ * in an app's in-app browser (`userAgent`), or `null` to follow it as is.
+ * In-app browsers don't hand an `.ics` file to the phone's calendar the way
+ * Safari and Chrome do: the tap does nothing. So it goes to the system
+ * browser: on iOS by `x-safari-https://…` (iOS 17+ opens Safari), on
+ * Android by an `intent://` with no package (the default browser), falling
+ * back to the same address. In-app browsers pass both schemes on to the OS.
+ *
+ * @internal Exported for tests.
+ */
+export function systemBrowserUrl(input: { readonly url: URL; readonly userAgent: string }) {
+  if (!IN_APP_BROWSER.test(input.userAgent)) {
+    return null;
+  }
+  if (/iPhone|iPad|iPod/.test(input.userAgent)) {
+    return `x-safari-${input.url.href}`;
+  }
+  if (/Android/.test(input.userAgent)) {
+    const scheme = input.url.protocol.slice(0, -1);
+    return `intent://${input.url.host}${input.url.pathname}${input.url.search}#Intent;scheme=${scheme};S.browser_fallback_url=${encodeURIComponent(input.url.href)};end`;
+  }
+  return null;
+}
+
+/**
+ * An `.ics` link's `onClick`: in an in-app browser, opens the link in the
+ * system browser (`systemBrowserUrl`). It reads the user agent on the
+ * click, not on the server, so the CDN-cached HTML and its hydration are
+ * the same for everyone: the plain `.ics` path.
+ */
+function openIcsInSystemBrowser(event: MouseEvent<HTMLAnchorElement>) {
+  const escape = systemBrowserUrl({
+    url: new URL(event.currentTarget.href),
+    userAgent: navigator.userAgent,
+  });
+  if (escape === null) {
+    return;
+  }
+  event.preventDefault();
+  window.location.assign(escape);
+}
 
 /** `useId()` (`«r1»`, `_r_1_`) as something both an id and a CSS dashed ident accept. */
 function plainId(id: string) {
@@ -49,7 +101,10 @@ type SessionCalendarButtonProps = {
  *
  * Both links go through the site's own routes
  * (`backend/src/calendarLinks.ts`), so a calendar gets the course as it is
- * now, in the visitor's language.
+ * now, in the visitor's language. In an app's in-app browser (Instagram,
+ * Facebook, TikTok, …), where a tap on an `.ics` link does nothing, the
+ * `.ics` link opens in the system browser instead (`systemBrowserUrl`);
+ * the Google link is a web page and works there.
  */
 export function SessionCalendarButton(props: SessionCalendarButtonProps) {
   const popoverId = `calendar-${plainId(useId())}`;
@@ -99,6 +154,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
               locale: null,
               sessionIds: [props.session.id],
             })}
+            onClick={openIcsInSystemBrowser}
           >
             {m.calendar_other()}
           </a>
@@ -121,7 +177,9 @@ type BookingCalendarLinkProps = {
  * course's `.ics` file with every day booked (`?sessions=`), so two days
  * go in at once. The same on every device: Google Kalender's one "add
  * event" page can't hold two weekly events, and Android's Google Kalender
- * opens the file too.
+ * opens the file too. In an app's in-app browser (a booking's link opened
+ * from Instagram, say), where a tap on an `.ics` link does nothing, it
+ * opens in the system browser instead (`systemBrowserUrl`).
  */
 export function BookingCalendarLink(props: BookingCalendarLinkProps) {
   return (
@@ -129,6 +187,7 @@ export function BookingCalendarLink(props: BookingCalendarLinkProps) {
       className={cn(LINE_BUTTON, props.className)}
       data-booking-calendar=""
       href={calendarFilePath({ courseRef: props.slug, locale: null, sessionIds: props.sessionIds })}
+      onClick={openIcsInSystemBrowser}
     >
       {m.calendar_booking()}
     </a>
