@@ -17,8 +17,8 @@
   `border-ink`, …) and mapped onto the shadcn tokens below, which every
   page reads: the home page, the booking pages, sign-in and admin. A light
   page (`surface-cream`, `surface-paper`, `surface-blush`) re-inks the same
-  tokens for black type, so `text-muted-foreground`, `border-border` and
-  `bg-primary` read right on both.
+  tokens for black type, so `text-muted-foreground`, `bg-muted`, `border-border`
+  and `bg-primary` read right on both.
 */
 @theme {
   --color-night: #0d0b0a;
@@ -79,6 +79,8 @@
   color-scheme: light;
   --background: var(--color-cream);
   --foreground: var(--color-ink);
+  /* A faint ink wash, so a hover fill reads on cream, paper and blush alike. */
+  --muted: rgb(20 17 15 / 0.08);
   --muted-foreground: var(--color-ink-soft);
   --primary: var(--color-ink);
   --primary-foreground: var(--color-cream);
