@@ -1,9 +1,9 @@
 import { calendarFilePath, googleCalendarPath } from "@strongbysofie/backend/src/calendarLinks";
 import type { CourseSession } from "@strongbysofie/backend/src/courses";
 import { cn } from "@workspace/ui/lib/utils";
+import { openInSystemBrowser } from "@workspace/ui-patterns/system-browser";
 import { CalendarPlusIcon } from "lucide-react";
 import { useId } from "react";
-import type { MouseEvent } from "react";
 
 import { LINE_BUTTON } from "@/components/site-ui";
 import { sessionDayName } from "@/lib/course-format";
@@ -21,60 +21,6 @@ const CALENDAR_LINK =
 /** A small square around the icon, still a full 44px to tap: it sits in a line of text. */
 const ICON_BUTTON =
   "-my-2.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink";
-
-/**
- * The in-app browsers of Instagram, Facebook and Messenger (`FBAN`, `FBAV`,
- * `FB_IAB`), TikTok (`musical_ly`, `BytedanceWebview`, `TikTok`), LinkedIn
- * and Snapchat, by the tokens their apps add to the user agent.
- */
-const IN_APP_BROWSER =
-  /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|LinkedInApp|Snapchat/;
-
-/**
- * Where to send a calendar link (`url`, absolute) instead when the page runs
- * in an app's in-app browser (`userAgent`), or `null` to follow it as is.
- * In-app browsers don't hand an `.ics` file to the phone's calendar the way
- * Safari and Chrome do (the tap does nothing), and they aren't signed in to
- * Google, so Google Kalender's "add event" page bounces to its marketing
- * page. So the link goes to the system browser: on iOS by
- * `x-safari-https://…` (iOS 17+ opens Safari), on Android by an `intent://`
- * with no package (the default browser, or an app that takes the address,
- * such as Google Kalender), falling back to the same address. In-app
- * browsers pass both schemes on to the OS.
- *
- * @internal Exported for tests.
- */
-export function systemBrowserUrl(input: { readonly url: URL; readonly userAgent: string }) {
-  if (!IN_APP_BROWSER.test(input.userAgent)) {
-    return null;
-  }
-  if (/iPhone|iPad|iPod/.test(input.userAgent)) {
-    return `x-safari-${input.url.href}`;
-  }
-  if (/Android/.test(input.userAgent)) {
-    const scheme = input.url.protocol.slice(0, -1);
-    return `intent://${input.url.host}${input.url.pathname}${input.url.search}#Intent;scheme=${scheme};S.browser_fallback_url=${encodeURIComponent(input.url.href)};end`;
-  }
-  return null;
-}
-
-/**
- * A calendar link's `onClick`: in an in-app browser, opens the link in the
- * system browser (`systemBrowserUrl`). It reads the user agent on the
- * click, not on the server, so the CDN-cached HTML and its hydration are
- * the same for everyone: the site's own path.
- */
-function openInSystemBrowser(event: MouseEvent<HTMLAnchorElement>) {
-  const escape = systemBrowserUrl({
-    url: new URL(event.currentTarget.href),
-    userAgent: navigator.userAgent,
-  });
-  if (escape === null) {
-    return;
-  }
-  event.preventDefault();
-  window.location.assign(escape);
-}
 
 /** `useId()` (`«r1»`, `_r_1_`) as something both an id and a CSS dashed ident accept. */
 function plainId(id: string) {
@@ -106,7 +52,7 @@ type SessionCalendarButtonProps = {
  * (`backend/src/calendarLinks.ts`), so a calendar gets the course as it is
  * now, in the visitor's language. In an app's in-app browser (Instagram,
  * Facebook, TikTok, …), both open in the system browser instead
- * (`systemBrowserUrl`): there a tap on the `.ics` link does nothing, and
+ * (`@workspace/ui-patterns/system-browser`): there a tap on the `.ics` link does nothing, and
  * Google Kalender, not signed in, shows its marketing page.
  */
 export function SessionCalendarButton(props: SessionCalendarButtonProps) {
@@ -183,7 +129,7 @@ type BookingCalendarLinkProps = {
  * event" page can't hold two weekly events, and Android's Google Kalender
  * opens the file too. In an app's in-app browser (a booking's link opened
  * from Instagram, say), where a tap on an `.ics` link does nothing, it
- * opens in the system browser instead (`systemBrowserUrl`).
+ * opens in the system browser instead (`@workspace/ui-patterns/system-browser`).
  */
 export function BookingCalendarLink(props: BookingCalendarLinkProps) {
   return (

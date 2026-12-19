@@ -601,17 +601,10 @@ function Page() {
   popover's `anchor-name`): under the button, centred on it but kept on
   screen, flipped above when there is no room below. Browsers without
   anchor positioning show it at the bottom of the screen, centred.
-  In an app's in-app browser (Instagram, Facebook, Messenger, TikTok,
-  LinkedIn, Snapchat, known by their user agent tokens), neither link
-  works: a tap on an `.ics` link does nothing (those browsers don't hand
-  the file to the calendar the way Safari and Chrome do), and Google
-  Kalender, not signed in there, bounces to its marketing page. So both
-  links' `onClick` opens the same address in the system browser instead
-  (`systemBrowserUrl`): `x-safari-https://…` on iOS (Safari, iOS 17+), an
-  `intent://` with no package on Android (the default browser, or an app
-  that takes the address, falling back to it). It reads the user agent on
-  the tap, never on the server, so the CDN-cached `href` is the site's own
-  path for everyone.
+  In an app's in-app browser (Instagram, Facebook, TikTok, …) neither link
+  works (an `.ics` tap does nothing, and Google Kalender isn't signed in),
+  so both open in the system browser instead:
+  [`@workspace/ui-patterns/system-browser`](../../../packages/ui-patterns/src/system-browser/README.md).
   [`add-to-calendar.test.tsx`](src/components/add-to-calendar.test.tsx)
   and the pages' tests check the markup and the links through
   [`src/test/calendarPopover.ts`](src/test/calendarPopover.ts).
