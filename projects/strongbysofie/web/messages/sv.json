@@ -191,7 +191,6 @@
   "auth_reset_request_failed": "Länken kunde inte skickas. Testa igen!",
   "auth_reset_failed": "Lösenordet kunde inte sparas. Testa igen!",
   "auth_session_expired": "Du har blivit utloggad. Logga in igen så fortsätter vi.",
-  "auth_form_submit_failed": "Något gick fel. Testa igen!",
   "admin_title": "Admin",
   "admin_view_site": "Till sajten",
   "admin_sign_out": "Logga ut",

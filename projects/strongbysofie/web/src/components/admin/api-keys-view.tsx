@@ -40,7 +40,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { momentLabel } from "@/lib/admin-bookings";
 import { mcpTokenProblem } from "@/lib/admin-errors";
 import { m } from "@/paraglide/messages";
@@ -203,7 +203,7 @@ function CreateProblem(props: { control: CreateKeyControl }) {
 
 /** "Skapa en nyckel": a name and how long it lasts; the key is then shown once. */
 function CreateKeyForm(props: { endpoint: string; onCreate: ApiKeyActions["onCreate"] }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { lifetime: "90", name: "", revealed: "" },
     schema: createKeySchema(),
   });

@@ -16,7 +16,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { ASIDE, BUTTON, HEADING } from "@/components/site-ui";
 import { TestAddressPicker } from "@/components/test-address-picker";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -159,7 +159,7 @@ function FixEmailForm(props: {
   onChangeEmail: (email: string) => Promise<ConfirmationEmailChange>;
   testAddresses: boolean;
 }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { email: "" },
     schema: z.object({ email: z.string().trim().min(1, m.booking_fix_email_invalid()) }),
   });
