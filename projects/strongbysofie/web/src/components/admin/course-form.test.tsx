@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { SellerVat } from "@strongbysofie/backend/src/seller";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
@@ -10,6 +11,9 @@ import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 type Save = (course: CourseInput) => Promise<void>;
+
+/** What the price labels say they are in before the seller details are saved, as `renderForm` renders. */
+const UNIT = m.admin_course_price_unit_maybe_vat();
 
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -31,6 +35,7 @@ async function renderForm(opts: {
       defaultValues={opts.defaultValues}
       locale="sv"
       onSave={opts.onSave}
+      priceVat={null}
       submitLabel={m.admin_save_course()}
       testData={opts.testData}
     />,
@@ -110,7 +115,7 @@ test("a new course needs only Swedish: a name, a description, a date and a price
   fill(m.admin_course_title(), "Mammaträning vår");
   fill(m.admin_course_summary(), "Sex veckor.");
   fill(m.admin_course_start_date(), "2027-01-19");
-  fill(m.admin_course_price_one_day(), "960");
+  fill(m.admin_course_price_one_day({ unit: UNIT }), "960");
   save();
   await vi.waitFor(() => {
     expect(onSave).toHaveBeenCalledOnce();
@@ -216,7 +221,7 @@ test("the end time follows the start time, and class days ask for a price per nu
   fill(m.admin_course_start_time(), "18:00");
   expect(valueOf(m.admin_course_end_time())).toBe("19:00");
 
-  expect(screen.queryByLabelText(m.admin_course_price_days({ count: 2 }))).toBeNull();
+  expect(screen.queryByLabelText(m.admin_course_price_days({ count: 2, unit: UNIT }))).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: m.admin_course_add_session() }));
   expect(screen.getAllByLabelText(m.admin_course_weekday())).toHaveLength(2);
   // The new day is one the course doesn't have yet.
@@ -225,10 +230,10 @@ test("the end time follows the start time, and class days ask for a price per nu
       .getAllByLabelText<HTMLSelectElement>(m.admin_course_weekday())
       .map((select) => select.value),
   ).toEqual(["2", "1"]);
-  expect(screen.getByLabelText(m.admin_course_price_days({ count: 2 }))).toBeTruthy();
+  expect(screen.getByLabelText(m.admin_course_price_days({ count: 2, unit: UNIT }))).toBeTruthy();
 
   fireEvent.click(screen.getAllByRole("button", { name: m.admin_course_remove_session() })[1]!);
-  expect(screen.queryByLabelText(m.admin_course_price_days({ count: 2 }))).toBeNull();
+  expect(screen.queryByLabelText(m.admin_course_price_days({ count: 2, unit: UNIT }))).toBeNull();
   expect(screen.queryByRole("button", { name: m.admin_course_remove_session() })).toBeNull();
 });
 
@@ -250,7 +255,7 @@ test("a single class asks for a date, a time and one price, and is saved as one 
   fill(m.admin_course_date(), "2026-12-29");
   fill(m.admin_course_start_time(), "18:00");
   fill(m.admin_course_end_time(), "19:15");
-  fill(m.admin_course_price_single(), "150");
+  fill(m.admin_course_price_single({ unit: UNIT }), "150");
   expect(preview()).toContain("Tisdag 29 december 18:00–19:15");
   save();
 
@@ -281,7 +286,7 @@ test("the preview shows the course as visitors will see it, as it is typed", asy
   fill(m.admin_course_title(), "Mammaträning vår");
   fill(m.admin_course_start_date(), "2027-01-19");
   fill(m.admin_course_spots(), "8");
-  fill(m.admin_course_price_one_day(), "960");
+  fill(m.admin_course_price_one_day({ unit: UNIT }), "960");
   for (const expected of [
     "Mammaträning vår",
     "Tisdagar 10:00–11:00",
@@ -536,4 +541,53 @@ test("while the question is open nothing is saving yet, and leaving asks before 
   });
   expect(view.router.state.location.pathname).toBe("/");
   expect(view.onSave).not.toHaveBeenCalled();
+});
+
+async function renderWithVat(priceVat: SellerVat | null) {
+  return await renderWithRouter(
+    <CourseFormView
+      bookingCount={0}
+      defaultValues={SPRING_LIVE}
+      locale="sv"
+      onSave={saving()}
+      priceVat={priceVat}
+      submitLabel={m.admin_save_course()}
+      testData={false}
+    />,
+  );
+}
+
+function vatHint() {
+  return document.querySelector("[data-price-vat-hint]");
+}
+
+test("VAT-registered: every price says it includes VAT at the seller's rate", async () => {
+  using _view = await renderWithVat({ ratePercent: 6, registered: true });
+
+  // Testing Library reads the label's non-breaking space ("6\u00A0%") as a plain one.
+  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr, inkl. 6 % moms)")).toBeTruthy();
+  expect(screen.getByLabelText("Pris för 2 dagar i veckan (kr, inkl. 6 % moms)")).toBeTruthy();
+  expect(vatHint()).toBeNull();
+});
+
+test("not VAT-registered: the prices are plain kronor, and a hint says no VAT is added", async () => {
+  using _view = await renderWithVat({ registered: false });
+
+  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr)")).toBeTruthy();
+  expect(screen.getByLabelText("Pris för 2 dagar i veckan (kr)")).toBeTruthy();
+  expect(vatHint()?.textContent).toBe("Ingen moms – du är inte momsregistrerad.");
+  expect(vatHint()?.querySelector("a")).toBeNull();
+});
+
+test("before the seller details are saved, the prices include any VAT and the hint links to settings", async () => {
+  using _view = await renderWithVat(null);
+
+  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr, inkl. eventuell moms)")).toBeTruthy();
+  expect(
+    screen.getByLabelText("Pris för 2 dagar i veckan (kr, inkl. eventuell moms)"),
+  ).toBeTruthy();
+  expect(vatHint()?.textContent).toContain(m.admin_course_price_vat_unknown());
+  const link = screen.getByRole("link", { name: m.admin_course_price_vat_link() });
+  expect(vatHint()?.contains(link)).toBe(true);
+  expect(link.getAttribute("href")).toBe("/admin/settings");
 });

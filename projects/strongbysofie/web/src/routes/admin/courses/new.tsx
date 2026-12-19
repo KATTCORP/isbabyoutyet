@@ -29,6 +29,7 @@ export const Route = createFileRoute("/admin/courses/new")({
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       copied: swr(convexQuery(api.courses.get), { id: opts.deps.copy }),
+      seller: swr(convexQuery(api.settings.getSeller), {}),
       venue: swr(convexQuery(api.courses.newCourseVenue), {}),
     });
     return handles;
@@ -49,6 +50,9 @@ function NewCoursePage() {
   const [venueThenable] = useQuery(convexQuery(api.courses.newCourseVenue), loaded.venue);
   // `null` only for a visitor who isn't an admin, whom the layout turns away.
   const venue = use(venueThenable) ?? MALMO_MUAY_THAI;
+  const [sellerThenable] = useQuery(convexQuery(api.settings.getSeller), loaded.seller);
+  // The price labels say whether they include VAT, after the seller details.
+  const priceVat = use(sellerThenable)?.seller?.vat ?? null;
   const createCourse = useMutation(api.courses.create);
   const format = single ? "single" : "round";
 
@@ -79,6 +83,7 @@ function NewCoursePage() {
           });
           await router.navigate({ to: "/admin/courses" });
         }}
+        priceVat={priceVat}
         submitLabel={m.admin_create_course()}
         testData={hasDemoLogin}
       />

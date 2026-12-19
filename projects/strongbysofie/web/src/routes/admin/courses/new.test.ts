@@ -20,18 +20,24 @@ const loader: (opts: {
 
 type Answer =
   | FunctionReturnType<typeof api.courses.get>
-  | FunctionReturnType<typeof api.courses.newCourseVenue>;
+  | FunctionReturnType<typeof api.courses.newCourseVenue>
+  | FunctionReturnType<typeof api.settings.getSeller>;
 
-test("the new course page loads the course to copy and the venue a new course starts at", async () => {
+test("the new course page loads the course to copy, the venue a new course starts at and the seller's VAT", async () => {
   const queryFn = vi.fn<(query: AnyQueryReference) => Promise<Answer>>(async () => null);
   await using client = stubQueryClientResource(queryFn);
 
   await expect(
     loader({ context: { queryClient: client.queryClient }, deps: { copy: "" } }),
-  ).resolves.toMatchObject({ copied: expect.anything(), venue: expect.anything() });
+  ).resolves.toMatchObject({
+    copied: expect.anything(),
+    seller: expect.anything(),
+    venue: expect.anything(),
+  });
   expect(queryFn.mock.calls.map(([query]) => getFunctionName(query)).toSorted()).toEqual([
     getFunctionName(api.courses.get),
     getFunctionName(api.courses.newCourseVenue),
+    getFunctionName(api.settings.getSeller),
   ]);
 });
 

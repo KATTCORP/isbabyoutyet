@@ -92,7 +92,10 @@ details, so receipts can be issued straight away.
   VAT setting also puts a line under the prices on each course's booking
   page and under its total: "Inkl. 6 % moms" (her rate) when registered,
   "Ingen moms tillkommer" when not, nothing until the details are saved.
-  The home page's cards leave it out.
+  The home page's cards leave it out. Prices are stored VAT included, and
+  the admin course form's price labels follow the same setting: "Pris (kr,
+  inkl. 6 % moms)", "Pris (kr)" with a note that no VAT is added, or "Pris
+  (kr, inkl. eventuell moms)" with a link to the settings until they are saved.
 - **Personnummer:** collected at booking for the invoice. Stored encrypted
   and shown only to admins; never in an email. See
   [Personal data](backend/README.md#personal-data).
