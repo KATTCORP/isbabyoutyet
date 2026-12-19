@@ -13,6 +13,7 @@ import {
   DEMO_CONFIRMATION_TROUBLE,
   DEMO_COURSES,
   DEMO_SELLER,
+  DEMO_RECEIPTS_BY_HAND,
 } from "../src/demoData";
 import type { DemoBooking, DemoConfirmationTrouble } from "../src/demoData";
 import { DEMO_ADMIN } from "../src/seedCredentials";
@@ -329,6 +330,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     course,
     issuedAt,
     payment: { method: demo.state.method, paidOn: demo.state.paidOn },
+    receiptSequence: null,
     seller,
   });
   const bookingId = await ctx.db.insert("bookings", {
@@ -356,7 +358,8 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
 /**
  * Makes previews and local backends ready to click through: saves the demo
  * seller details when none are saved (so "mark as paid" issues a receipt
- * straight away), and fills an empty `bookings` table with `DEMO_BOOKINGS`
+ * straight away), and fills an empty `bookings` table with `DEMO_BOOKINGS`,
+ * their receipts carrying on from `DEMO_RECEIPTS_BY_HAND`,
  * for the demo courses that exist: paid ones with receipts, unpaid ones and
  * a cancelled one, with one session day nearly full. Sends no email. Does
  * nothing to bookings once any exists, so it is safe to run on every deploy.
@@ -372,6 +375,14 @@ export const seedDemoBookings = internalMutation({
     }
     if (await ctx.db.query("bookings").first()) {
       return { bookings: 0, seller };
+    }
+    // As if the demo seller had written receipts by hand before, as Sofie has.
+    const byHand = await ctx.db
+      .query("receiptCounters")
+      .withIndex("by_year", (q) => q.eq("year", DEMO_RECEIPTS_BY_HAND.year))
+      .unique();
+    if (!byHand) {
+      await ctx.db.insert("receiptCounters", DEMO_RECEIPTS_BY_HAND);
     }
     let bookings = 0;
     for (const [index, demo] of DEMO_BOOKINGS.entries()) {

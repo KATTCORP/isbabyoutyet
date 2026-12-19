@@ -54,7 +54,9 @@ export default defineSchema({
       "adminNoticeState.kind",
       "adminNoticeState.notifyBy",
     ])
-    .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"]),
+    .index("by_participant_email_and_createdAt", ["participant.email", "createdAt"])
+    // A paid booking's receipt number: `markPaid` checks a number the admin typed is free.
+    .index("by_state_receipt_number", ["state.receipt.number"]),
 
   // One row per admin who turned off the email about each new booking
   // (`admins.setNotifications`, at `/admin/settings`). No row means on: every
@@ -166,9 +168,9 @@ export default defineSchema({
     .index("by_profileId", ["profileId"]),
 
   // The receipt number series: one row per year, made by the first receipt of
-  // that year. `bookings.markPaid` takes `next` and bumps it in the mutation
-  // that marks a booking paid, so the series has no gaps and no number is
-  // used twice.
+  // that year. `bookings.markPaid` takes `next` (or the number the admin
+  // typed, if no receipt has it) and moves `next` past it in the mutation
+  // that marks a booking paid, so no number is used twice.
   receiptCounters: defineTable({
     next: v.number(),
     year: v.number(),

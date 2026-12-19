@@ -118,14 +118,12 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   expect(kinds.filter((kind) => kind === "reserved")).toHaveLength(8);
   // The admins heard of every demo booking.
   expect(rows.every((row) => row.adminNoticeState.kind === "sent")).toBe(true);
-  // Paid ones have receipts from the real series, with no gaps; nothing else does.
+  // Paid ones have receipts from the real series, carrying on from the demo seller's own
+  // numbers with no gaps; nothing else does.
   expect(
     rows.flatMap((row) => (row.state.kind === "paid" ? [row.state.receipt.number] : [])).toSorted(),
   ).toEqual(
-    Array.from(
-      { length: 12 },
-      (_unused, index) => `SBS-2026-${String(index + 1).padStart(4, "0")}`,
-    ),
+    Array.from({ length: 12 }, (_unused, index) => `2026-${String(index + 62).padStart(3, "0")}`),
   );
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // Personnummer are sealed here too.
@@ -166,8 +164,9 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
       bookingId: unpaid._id,
       method: "bankgiro",
       paidOn: "2026-12-15",
+      receiptSequence: null,
     }),
-  ).toStrictEqual({ alreadyPaid: false, receiptNumber: "SBS-2026-0013" });
+  ).toStrictEqual({ alreadyPaid: false, receiptNumber: "2026-074" });
 });
 
 test("the demo seed keeps seller details someone saved, and bookings that exist", async () => {

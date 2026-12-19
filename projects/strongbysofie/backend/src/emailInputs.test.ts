@@ -214,7 +214,7 @@ test("the receipt email prints the receipt in the participant's language", async
     buyerName: "Anna Andersson",
     course: context().course,
     issuedAt: Date.UTC(2027, 0, 14, 9),
-    number: "SBS-2027-0001",
+    number: "2027-001",
     payment: { method: "bankgiro", paidOn: "2027-01-12" },
     seller: {
       addressLines: ["Exempelgatan 1", "211 00 Malmö"],
@@ -253,12 +253,12 @@ test("the receipt email prints the receipt in the participant's language", async
     expect(body).toContain(BOOKING_URL);
   }
 
-  expect(sv.subject).toContain("SBS-2027-0001");
-  expect(en.subject).toMatch(/^\[Preview\] .*SBS-2027-0001/);
+  expect(sv.subject).toContain("2027-001");
+  expect(en.subject).toMatch(/^\[Preview\] .*2027-001/);
   for (const body of [sv.text, sv.html]) {
     for (const expected of [
       "Kvitto",
-      "SBS-2027-0001",
+      "2027-001",
       "900101-9802",
       "Sofie Exempelsson",
       "12 januari 2027",
@@ -291,7 +291,7 @@ test("a VAT-registered seller's receipt email has the VAT and her VAT number", a
     buyerName: "Anna Andersson",
     course: context().course,
     issuedAt: Date.UTC(2027, 0, 14, 9),
-    number: "SBS-2027-0001",
+    number: "2027-001",
     payment: { method: "swish", paidOn: "2027-01-12" },
     seller: {
       addressLines: ["Exempelgatan 1", "211 00 Malmö"],

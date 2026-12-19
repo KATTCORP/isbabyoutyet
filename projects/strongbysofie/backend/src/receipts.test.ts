@@ -38,7 +38,7 @@ function input(overrides: Partial<ReceiptInput>): ReceiptInput {
     buyerName: "Anna Andersson",
     course: mamma(),
     issuedAt: Date.UTC(2027, 0, 14, 9, 32, 30),
-    number: "SBS-2027-0001",
+    number: "2027-001",
     payment: { method: "bankgiro", paidOn: "2027-01-12" },
     seller: SOFIE,
     sessionIds: ["tue", "thu"],
@@ -55,11 +55,11 @@ function printed(overrides: Partial<ReceiptInput>) {
   });
 }
 
-test("receipt numbers are the year and a sequence of at least four digits", () => {
-  expect(formatReceiptNumber({ sequence: 1, year: 2027 })).toBe("SBS-2027-0001");
-  expect(formatReceiptNumber({ sequence: 42, year: 2027 })).toBe("SBS-2027-0042");
-  expect(formatReceiptNumber({ sequence: 9999, year: 2027 })).toBe("SBS-2027-9999");
-  expect(formatReceiptNumber({ sequence: 10_000, year: 2028 })).toBe("SBS-2028-10000");
+test("receipt numbers are the year and a sequence of at least three digits, like Sofie's own", () => {
+  expect(formatReceiptNumber({ sequence: 1, year: 2027 })).toBe("2027-001");
+  expect(formatReceiptNumber({ sequence: 74, year: 2026 })).toBe("2026-074");
+  expect(formatReceiptNumber({ sequence: 999, year: 2027 })).toBe("2027-999");
+  expect(formatReceiptNumber({ sequence: 1000, year: 2028 })).toBe("2028-1000");
 });
 
 test("a receipt belongs to the year the money arrived", () => {
@@ -155,7 +155,7 @@ test("a receipt copies the seller, the buyer, the course and the payment", () =>
       weeks: 6,
     },
     kind: "sale",
-    number: "SBS-2027-0001",
+    number: "2027-001",
     payment: { method: "bankgiro", paidOn: "2027-01-12" },
     // The organisation number stays sealed in the stored copy.
     seller: {
@@ -180,7 +180,7 @@ test("the Swedish receipt names every field", () => {
     heading: "Kvitto",
     note: expect.stringContaining("friskvårdsbidrag"),
     rows: [
-      ["Kvittonummer", "SBS-2027-0001"],
+      ["Kvittonummer", "2027-001"],
       ["Kvittodatum", "14 januari 2027"],
       ["Säljare", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
       ["Organisationsnummer", "900101-9802"],
@@ -213,7 +213,7 @@ test("the English receipt names every field", () => {
     heading: "Receipt",
     note: expect.stringContaining("receipt"),
     rows: [
-      ["Receipt number", "SBS-2027-0001"],
+      ["Receipt number", "2027-001"],
       ["Receipt date", "14 January 2027"],
       ["Seller", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
       ["Organisation number", "900101-9802"],

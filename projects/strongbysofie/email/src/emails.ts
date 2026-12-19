@@ -251,7 +251,7 @@ export type ReceiptEmailInput = EmailEnvelope & {
   readonly locale: EmailLocale;
   /** Printed exactly as given: every row of the receipt, in order. */
   readonly receipt: ReceiptLayout;
-  /** `SBS-2027-0001`, for the subject. */
+  /** `2027-001`, for the subject. */
   readonly receiptNumber: string;
 };
 

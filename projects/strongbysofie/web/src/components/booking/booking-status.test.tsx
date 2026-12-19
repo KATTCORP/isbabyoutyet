@@ -323,7 +323,7 @@ test("with only Swish, it names only Swish", async () => {
 test("once paid, it says when, with the receipt number, and no longer talks about the invoice", async () => {
   using _view = await renderWithRouter(
     <BookingStatusView
-      booking={booking({ paidOn: "2027-01-14", receiptNumber: "SBS-2027-0001", status: "paid" })}
+      booking={booking({ paidOn: "2027-01-14", receiptNumber: "2027-001", status: "paid" })}
       locale="sv"
       onChangeEmail={noChange}
       testAddresses={false}
@@ -335,7 +335,7 @@ test("once paid, it says when, with the receipt number, and no longer talks abou
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_paid_title());
   const text = page().textContent ?? "";
   expect(text).toContain(m.booking_status_paid({ date: "14 januari 2027" }));
-  expect(text).toContain("SBS-2027-0001");
+  expect(text).toContain("2027-001");
   expect(text).not.toContain(m.book_done_invoice());
   expect(text).not.toContain(m.booking_status_booked());
 });

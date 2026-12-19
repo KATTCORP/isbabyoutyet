@@ -473,11 +473,12 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   expect(await t.query(api.bookings.byToken, { token: anna.accessToken })).toMatchObject({
     paidOn: "2027-01-12",
     payment: null,
-    receiptNumber: "SBS-2027-0001",
+    receiptNumber: "2027-001",
     status: "paid",
   });
   await admin.mutation(api.bookings.cancel, {
@@ -533,6 +534,7 @@ test("the confirmation and the receipt email link to the booking's page, and not
     bookingId: (await bookingRow(t, anna.reference))._id,
     method: "bankgiro",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await runAll(t);
 
@@ -568,6 +570,7 @@ test("the confirmation and the receipt link exactly the days booked to a calenda
       bookingId: (await bookingRow(t, reference))._id,
       method: "swish",
       paidOn: "2027-01-12",
+      receiptSequence: null,
     });
     await runAll(t);
     return emailsSent(env.log)[0]?.text ?? "";
@@ -612,6 +615,7 @@ test("a receipt whose booked days the course no longer has links no calendar", a
     bookingId,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await runAll(t);
   expect(emailsSent(env.log)[0]?.text).not.toContain("/calendar/");
@@ -662,6 +666,7 @@ test("admins list every booking across courses, newest first, without personnumm
     bookingId: annaId,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await admin.mutation(api.courses.remove, { id: tjejId });
   // Never happens (courses are only soft-deleted): such a booking is left out.
@@ -711,7 +716,7 @@ test("admins list every booking across courses, newest first, without personnumm
       id: annaId,
       paidOn: "2027-01-12",
       paymentMethod: "swish",
-      receiptNumber: "SBS-2027-0001",
+      receiptNumber: "2027-001",
       reference: anna.reference,
       status: "paid",
     }),
@@ -862,6 +867,7 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
     bookingId: bea._id,
     method: "bankgiro",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   expect(await spotsLeft(t)).toEqual({ thu: 0, tue: 0 });
   await admin.mutation(api.bookings.cancel, {
@@ -1266,6 +1272,7 @@ test("a single class is confirmed by its date, never as one week of Tuesdays", a
       bookingId: row._id,
       method: "swish",
       paidOn: "2027-01-12",
+      receiptSequence: null,
     });
     await runAll(t);
     // One place: free it for the next language (round the machine, keeping the receipt sent).
@@ -1313,8 +1320,9 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       bookingId: await idOf(anna.reference),
       method: "bankgiro",
       paidOn: "2027-01-11",
+      receiptSequence: null,
     }),
-  ).toEqual({ alreadyPaid: false, receiptNumber: "SBS-2027-0001" });
+  ).toEqual({ alreadyPaid: false, receiptNumber: "2027-001" });
 
   // A cancelled booking can't be paid, and a bad date is refused: neither takes a number.
   await admin.mutation(api.bookings.cancel, { bookingId: await idOf(bea.reference) });
@@ -1324,6 +1332,7 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
         bookingId: await idOf(bea.reference),
         method: "bankgiro",
         paidOn: "2027-01-11",
+        receiptSequence: null,
       }),
     ),
   ).toEqual({ code: "BOOKING_CANCELLED" });
@@ -1334,6 +1343,7 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
           bookingId: await idOf(cia.reference),
           method: "swish",
           paidOn,
+          receiptSequence: null,
         }),
       ),
     ).toEqual({ code: "PAID_ON_INVALID" });
@@ -1345,8 +1355,9 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       bookingId: await idOf(cia.reference),
       method: "swish",
       paidOn: "2027-01-12",
+      receiptSequence: null,
     }),
-  ).toEqual({ alreadyPaid: false, receiptNumber: "SBS-2027-0002" });
+  ).toEqual({ alreadyPaid: false, receiptNumber: "2027-002" });
 
   // Marking Anna paid again, even with other details, changes nothing.
   const before = await bookingRow(t, anna.reference);
@@ -1355,8 +1366,9 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       bookingId: before._id,
       method: "other",
       paidOn: "2027-01-12",
+      receiptSequence: null,
     }),
-  ).toEqual({ alreadyPaid: true, receiptNumber: "SBS-2027-0001" });
+  ).toEqual({ alreadyPaid: true, receiptNumber: "2027-001" });
   expect(await bookingRow(t, anna.reference)).toEqual(before);
 
   // Money that arrived last year belongs to last year's series.
@@ -1365,8 +1377,9 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       bookingId: await idOf(disa.reference),
       method: "other",
       paidOn: "2026-12-30",
+      receiptSequence: null,
     }),
-  ).toEqual({ alreadyPaid: false, receiptNumber: "SBS-2026-0001" });
+  ).toEqual({ alreadyPaid: false, receiptNumber: "2026-001" });
   expect(await receiptCounters(t)).toEqual([
     [2027, 3],
     [2026, 2],
@@ -1379,7 +1392,7 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       bookingReference: anna.reference,
       buyerName: "Anna Andersson",
       item: { sessionCount: 12, sessionsPerWeek: 2, weeks: 6 },
-      number: "SBS-2027-0001",
+      number: "2027-001",
       payment: { method: "bankgiro", paidOn: "2027-01-11" },
       seller: { name: DEMO_SELLER.name },
       vat: { ratePercent: 6, registered: true, vatSek: 93.4 },
@@ -1401,14 +1414,66 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
       booking.paymentMethod,
     ]),
   ).toEqual([
-    ["Anna Andersson", "paid", "SBS-2027-0001", "2027-01-11", "bankgiro"],
+    ["Anna Andersson", "paid", "2027-001", "2027-01-11", "bankgiro"],
     ["Bea Berg", "cancelled", null, null, null],
-    ["Cia Ceder", "paid", "SBS-2027-0002", "2027-01-12", "swish"],
-    ["Disa Dal", "paid", "SBS-2026-0001", "2026-12-30", "other"],
+    ["Cia Ceder", "paid", "2027-002", "2027-01-12", "swish"],
+    ["Disa Dal", "paid", "2026-001", "2026-12-30", "other"],
   ]);
   expect(await admin.query(api.bookings.counts, {})).toEqual([
     { booked: 0, courseId, paid: 3, sessions: NO_LIMIT_DAYS },
   ]);
+});
+
+test("an admin may type the receipt number, once per number, and the series carries on after it", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
+  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
+  const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
+  await runAll(t);
+  const pay = async (reference: string, receiptSequence: number | null) =>
+    await admin.mutation(api.bookings.markPaid, {
+      bookingId: (await bookingRow(t, reference))._id,
+      method: "swish",
+      paidOn: "2027-01-11",
+      receiptSequence,
+    });
+  expect(await admin.query(api.bookings.receiptCounters, {})).toEqual([]);
+
+  // Sofie has written 73 receipts by hand this year: she types 74 the first time.
+  expect(await pay(anna.reference, 74)).toEqual({ alreadyPaid: false, receiptNumber: "2027-074" });
+  expect(await admin.query(api.bookings.receiptCounters, {})).toEqual([{ next: 75, year: 2027 }]);
+
+  // A number a receipt already has is refused, and takes nothing; so is one that isn't a number.
+  expect(await errorData(pay(bea.reference, 74))).toEqual({ code: "RECEIPT_NUMBER_TAKEN" });
+  for (const receiptSequence of [0, 1.5, 100_000]) {
+    expect(await errorData(pay(bea.reference, receiptSequence))).toEqual({
+      code: "RECEIPT_NUMBER_INVALID",
+    });
+  }
+  expect((await bookingRow(t, bea.reference)).state.kind).toBe("reserved");
+  // Every way a receipt is issued checks it, not only `markPaid`.
+  expect(
+    await errorData(
+      t.mutation(internal.bookings.issueBookingReceipt, {
+        bookingId: (await bookingRow(t, bea.reference))._id,
+        issuedAt: Date.now(),
+        payment: { method: "swish", paidOn: "2027-01-11" },
+        receiptSequence: 74,
+      }),
+    ),
+  ).toEqual({ code: "RECEIPT_NUMBER_TAKEN" });
+
+  // A free number below the series' next is fine, and leaves the next where it was.
+  expect(await pay(bea.reference, 12)).toEqual({ alreadyPaid: false, receiptNumber: "2027-012" });
+  expect(await pay(cia.reference, null)).toEqual({ alreadyPaid: false, receiptNumber: "2027-075" });
+  expect(await admin.query(api.bookings.receiptCounters, {})).toEqual([{ next: 76, year: 2027 }]);
+
+  const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
+  expect(await visitor.query(api.bookings.receiptCounters, {})).toBeNull();
 });
 
 test("each receipt is emailed once, with the seller's number readable and no personnummer", async () => {
@@ -1428,18 +1493,20 @@ test("each receipt is emailed once, with the seller's number readable and no per
     bookingId,
     method: "bankgiro",
     paidOn: "2027-01-11",
+    receiptSequence: null,
   });
   await admin.mutation(api.bookings.markPaid, {
     bookingId,
     method: "bankgiro",
     paidOn: "2027-01-11",
+    receiptSequence: null,
   });
   await runAll(t);
 
   const sent = emailsSent(env.log);
   expect(sent.map((email) => email.to)).toEqual(["anna.andersson@example.com"]);
   for (const expected of [
-    "SBS-2027-0001",
+    "2027-001",
     DEMO_SELLER.name,
     "900102-9819",
     "Anna Andersson",
@@ -1470,6 +1537,7 @@ test("a receipt keeps what it said when the course and the seller change afterwa
     bookingId,
     method: "bankgiro",
     paidOn: "2027-01-11",
+    receiptSequence: null,
   });
   const issued = (await bookingRow(t, anna.reference)).state;
 
@@ -1489,7 +1557,7 @@ test("a receipt keeps what it said when the course and the seller change afterwa
   expect((await bookingRow(t, anna.reference)).state).toEqual(issued);
   // Its VAT too, so the email (written from that copy) still has the VAT and her VAT number.
   await runAll(t);
-  const receipt = emailsSent(env.log).find((email) => email.subject.includes("SBS-2027-0001"));
+  const receipt = emailsSent(env.log).find((email) => email.subject.includes("2027-001"));
   expect(receipt?.text).toContain("Momsreg.nr: SE000000000001");
   expect(receipt?.text).toContain("varav moms (6 %)");
 });
@@ -1531,14 +1599,19 @@ test("no receipt is issued until the seller details are saved", async () => {
   const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   const bookingId = (await bookingRow(t, anna.reference))._id;
   const pay = () =>
-    admin.mutation(api.bookings.markPaid, { bookingId, method: "bankgiro", paidOn: "2027-01-11" });
+    admin.mutation(api.bookings.markPaid, {
+      bookingId,
+      method: "bankgiro",
+      paidOn: "2027-01-11",
+      receiptSequence: null,
+    });
 
   expect(await errorData(pay())).toEqual({ code: "SELLER_MISSING" });
   expect((await bookingRow(t, anna.reference)).state.kind).toBe("reserved");
   expect(await receiptCounters(t)).toEqual([]);
 
   await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
-  expect(await pay()).toEqual({ alreadyPaid: false, receiptNumber: "SBS-2027-0001" });
+  expect(await pay()).toEqual({ alreadyPaid: false, receiptNumber: "2027-001" });
 });
 
 test("a paid booking can't be cancelled, and cancelling twice changes nothing", async () => {
@@ -1555,6 +1628,7 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
     bookingId: annaId,
     method: "bankgiro",
     paidOn: "2027-01-11",
+    receiptSequence: null,
   });
 
   expect(await errorData(admin.mutation(api.bookings.cancel, { bookingId: annaId }))).toEqual({
@@ -1585,6 +1659,7 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
         bookingId: beaId,
         method: "bankgiro",
         paidOn: "2027-01-11",
+        receiptSequence: null,
       }),
     ),
   ).toEqual({ code: "BOOKING_NOT_FOUND" });
@@ -1604,6 +1679,7 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
     bookingId,
     method: "bankgiro",
     paidOn: "2027-01-11",
+    receiptSequence: null,
   };
 
   for (const caller of [t, visitor]) {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, within } from "@testing-library/react";
+import { useRouterState } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 import { toast } from "sonner";
@@ -42,7 +43,7 @@ const BEA_PAID = adminBooking({
     personalNumber: null,
   },
   paymentMethod: "swish",
-  receiptNumber: "SBS-2027-0001",
+  receiptNumber: "2027-001",
   reference: "AB2222",
   sessionIds: ["thu"],
   status: "paid",
@@ -65,7 +66,15 @@ async function renderBookings(opts: {
   const onDownload = vi.fn<(file: TextFile) => void>();
   const view = await renderWithRouter(
     <CourseBookingsView
-      actions={{ onCancel: opts.onCancel, onMarkPaid: opts.onMarkPaid, today: "2027-01-15" }}
+      actions={{
+        onCancel: opts.onCancel,
+        onMarkPaid: opts.onMarkPaid,
+        receiptCounters: [
+          { next: 74, year: 2026 },
+          { next: 2, year: 2027 },
+        ],
+        today: "2027-01-15",
+      }}
       bookings={opts.bookings}
       course={COURSE}
       locale="sv"
@@ -76,9 +85,7 @@ async function renderBookings(opts: {
 }
 
 function paying() {
-  return vi
-    .fn<MarkPaid>()
-    .mockResolvedValue({ alreadyPaid: false, receiptNumber: "SBS-2027-0002" });
+  return vi.fn<MarkPaid>().mockResolvedValue({ alreadyPaid: false, receiptNumber: "2027-002" });
 }
 
 function refusing(code: BookingAdminErrorCode) {
@@ -124,7 +131,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
   const bea = document.querySelector<HTMLElement>("#AB2222")?.textContent ?? "";
   for (const expected of [
     m.admin_booking_status_paid(),
-    "SBS-2027-0001",
+    "2027-001",
     "14 januari 2027",
     m.admin_payment_swish(),
     m.admin_bookings_personal_number_unreadable(),
@@ -155,9 +162,10 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     bookingId: ANNA.id,
     method: "bankgiro",
     paidOn: "2027-01-15",
+    receiptSequence: null,
   } satisfies Parameters<MarkPaid>[0]);
   await vi.waitFor(() => {
-    expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "SBS-2027-0002" }));
+    expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "2027-002" }));
   });
 
   fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
@@ -169,6 +177,92 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     expect(onMarkPaid).toHaveBeenCalledTimes(2);
   });
   expect(onMarkPaid.mock.calls[1]?.[0]).toMatchObject({ method: "swish", paidOn: "2027-01-13" });
+});
+
+test("the receipt number follows the payment's year, and Sofie may type her own", async () => {
+  const onMarkPaid = vi
+    .fn<MarkPaid>()
+    .mockRejectedValueOnce(refusing("RECEIPT_NUMBER_TAKEN"))
+    .mockResolvedValue({ alreadyPaid: false, receiptNumber: "2026-080" });
+  using _view = await renderBookings({ bookings: [ANNA], onCancel: cancelling(), onMarkPaid });
+
+  const anna = card("NA2222");
+  const sequence = anna.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  expect(anna.getByText("2027-")).toBeTruthy();
+  expect(sequence.value).toBe("2");
+  fireEvent.change(anna.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2026-12-30" },
+  });
+  expect(anna.getByText("2026-")).toBeTruthy();
+  expect(sequence.value).toBe("74");
+
+  fireEvent.change(sequence, { target: { value: "79" } });
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(
+    await anna.findByText(m.admin_booking_error_receipt_taken({ number: "2026-079" })),
+  ).toBeTruthy();
+  expect(onMarkPaid.mock.calls[0]?.[0]).toMatchObject({
+    paidOn: "2026-12-30",
+    receiptSequence: 79,
+  });
+
+  fireEvent.change(sequence, { target: { value: "x" } });
+  fireEvent.click(anna.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(await anna.findByText(m.admin_booking_error_receipt_invalid())).toBeTruthy();
+  expect(onMarkPaid).toHaveBeenCalledOnce();
+});
+
+/**
+ * The course's bookings with `receiptCounters` live, as the page's query
+ * has them: each receipt issued moves the year's next on, through the
+ * router's hash (a store the view re-renders from).
+ */
+function LiveBookings(props: { bookings: ReadonlyArray<AdminBooking>; onMarkPaid: MarkPaid }) {
+  const next = useRouterState({ select: (state) => Number(state.location.hash || "74") });
+  return (
+    <CourseBookingsView
+      actions={{
+        onCancel: cancelling(),
+        onMarkPaid: props.onMarkPaid,
+        receiptCounters: [{ next, year: 2027 }],
+        today: "2027-01-15",
+      }}
+      bookings={props.bookings}
+      course={COURSE}
+      locale="sv"
+      onDownload={vi.fn<(file: TextFile) => void>()}
+    />
+  );
+}
+
+test("after one booking is paid, the next shows the number after and lets the backend take it", async () => {
+  const bea = adminBooking({ id: bookingId("booking-bea"), reference: "AB2222" });
+  const issued: Array<string> = [];
+  const onMarkPaid = vi.fn<MarkPaid>(async (args) => {
+    const number = `2027-${String(74 + issued.length).padStart(3, "0")}`;
+    issued.push(number);
+    await view.router.navigate({ hash: String(74 + issued.length), to: "/" });
+    expect(args.receiptSequence).toBeNull();
+    return { alreadyPaid: false, receiptNumber: number };
+  });
+  using view = await renderWithRouter(
+    <LiveBookings bookings={[ANNA, bea]} onMarkPaid={onMarkPaid} />,
+  );
+
+  const sequenceOf = (reference: string) =>
+    card(reference).getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  expect(sequenceOf("NA2222").value).toBe("74");
+  expect(sequenceOf("AB2222").value).toBe("74");
+
+  fireEvent.click(card("NA2222").getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(sequenceOf("AB2222").value).toBe("75");
+  });
+  fireEvent.click(card("AB2222").getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledTimes(2);
+  });
+  expect(issued).toEqual(["2027-074", "2027-075"]);
 });
 
 test("a payment can't be dated in the future, and nothing is sent", async () => {
@@ -311,7 +405,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
     "Anna Andersson;Anna;Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
   );
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;NA2222");
-  expect(bea).toContain("SBS-2027-0001;2027-01-14;Mammaträning vår");
+  expect(bea).toContain("2027-001;2027-01-14;Mammaträning vår");
   expect(end).toBe("");
 });
 

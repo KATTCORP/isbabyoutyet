@@ -562,12 +562,13 @@ test("marking paid sends the receipt through its own email machine; cancelling f
     bookingId: anna.id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await admin.mutation(api.bookings.cancel, { bookingId: bea.id });
   await runDueNow(t);
   expect(await stateOf(t, anna.id)).toMatchObject({
     kind: "paid",
-    receipt: { number: "SBS-2027-0001" },
+    receipt: { number: "2027-001" },
   });
   const receipt = (await t.run(async (ctx) => await ctx.db.query("bookingEmails").collect())).find(
     (email) => email.kind === "receipt",
@@ -632,6 +633,7 @@ test("markPaid's receipt is only issued for a booking, course and seller it has 
         bookingId,
         issuedAt: Date.now(),
         payment: { method: "swish", paidOn: "2027-01-12" },
+        receiptSequence: null,
       })
       .then(
         () => "issued",

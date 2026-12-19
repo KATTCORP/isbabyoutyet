@@ -790,6 +790,7 @@ test("a receipt goes through the same retries, once, however often it is marked 
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   };
   await admin.mutation(api.bookings.markPaid, paid);
   await admin.mutation(api.bookings.markPaid, paid);
@@ -831,6 +832,7 @@ test("a receipt whose booking link can't be made isn't sent: a bug of ours, repo
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await runAll(t);
 
@@ -889,6 +891,7 @@ test("an email whose booking is gone, or whose receipt can't be printed, isn't s
     bookingId: row._id,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   await t.run(async (ctx) => {
     const booking = await ctx.db.get("bookings", row._id);
@@ -930,7 +933,7 @@ test("an email whose booking is gone, or whose receipt can't be printed, isn't s
   await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("notification") });
 
   expect(reported(env.errors)).toEqual([
-    `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt SBS-2027-0001 can't be printed: its seller is unreadable`,
+    `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt 2027-001 can't be printed: its seller is unreadable`,
     `Booking ${bea.reference}: receipt not sent, and not tried again: The booking has no receipt to email`,
     "Booking (gone): notification not sent, and not tried again: The booking to email is gone",
   ]);

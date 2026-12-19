@@ -821,7 +821,7 @@ key) → `BookingView | null`, live:
   status: "reserved" | "confirmed" | "paid" | "cancelled"; // the booking's state; confirmed: reserved, its confirmation delivered
   canChangeEmail: boolean; // the page offers another address: unpaid, its latest confirmation undelivered for its address (a late bounce too)
   paidOn: string | null; // "YYYY-MM-DD"; null unless paid
-  receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
+  receiptNumber: string | null; // "2027-001"; null unless paid
   amountSek: number;
   sessionsPerWeek: number;
   sessions: Array<{ id; weekday; startTime; endTime; note }>; // the days booked, in the order chosen
@@ -913,7 +913,7 @@ authenticated` / `Not authorized`, like `courses.create`.
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
     };
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
-    receiptNumber: string | null; // "SBS-2027-0001"; null unless paid
+    receiptNumber: string | null; // "2027-001"; null unless paid
     paidOn: string | null; // "YYYY-MM-DD"; null unless paid
     paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
     confirmationEmailedAt: number | null; // null: the confirmation hasn't gone out
@@ -997,14 +997,20 @@ authenticated` / `Not authorized`, like `courses.create`.
   booking's card still shows its status. Throws `Not authenticated` / `Not
   authorized` for anyone else.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
-  "bankgiro" | "swish" | "other" })` → `{ alreadyPaid: boolean;
-  receiptNumber: string }`. `paidOn` is the day the money arrived,
-  `YYYY-MM-DD`, today (in Stockholm) at the latest. It issues the
+  "bankgiro" | "swish" | "other", receiptSequence: number | null })` →
+  `{ alreadyPaid: boolean; receiptNumber: string }`. `paidOn` is the day
+  the money arrived, `YYYY-MM-DD`, today (in Stockholm) at the latest.
+  `receiptSequence` is the receipt's place in `paidOn`'s year's series
+  (`74` for `2026-074`), or `null` for the series' next. It issues the
   [receipt](#receipts) and sends the booking `ADMIN_MARKED_PAID`, whose step keeps
   its fixed copy in the `paid` state and queues the receipt email, in one
   transaction. Marking a paid
   booking again changes nothing and answers its receipt number with
   `alreadyPaid: true`.
+- `bookings.receiptCounters({})` → `Array<{ year: number; next: number }> |
+  null`: each year's series and the number its next receipt gets (a year
+  without a row starts at 1), which "Markera som betald" fills in; `null`
+  for anyone who isn't an admin.
 - `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`: `ADMIN_CANCELLED`, from
   any state but `paid`, which frees its places. Cancelling a cancelled booking changes
   nothing. Nothing is emailed.
@@ -1012,13 +1018,15 @@ authenticated` / `Not authorized`, like `courses.create`.
 What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
 [`bookings.ts`](convex/bookings.ts)):
 
-| `code`              | From       | When                                                                                                     |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
-| `BOOKING_NOT_FOUND` | both       | No booking has that id                                                                                   |
-| `SELLER_MISSING`    | `markPaid` | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
-| `PAID_ON_INVALID`   | `markPaid` | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
-| `BOOKING_CANCELLED` | `markPaid` | A cancelled booking can't be paid                                                                        |
-| `BOOKING_PAID`      | `cancel`   | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
+| `code`                   | From       | When                                                                                                     |
+| ------------------------ | ---------- | -------------------------------------------------------------------------------------------------------- |
+| `BOOKING_NOT_FOUND`      | both       | No booking has that id                                                                                   |
+| `SELLER_MISSING`         | `markPaid` | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
+| `PAID_ON_INVALID`        | `markPaid` | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
+| `BOOKING_CANCELLED`      | `markPaid` | A cancelled booking can't be paid                                                                        |
+| `RECEIPT_NUMBER_TAKEN`   | `markPaid` | A receipt already has that number (`receiptSequence` in `paidOn`'s year)                                 |
+| `RECEIPT_NUMBER_INVALID` | `markPaid` | `receiptSequence` isn't a whole number from 1 to 99 999                                                  |
+| `BOOKING_PAID`           | `cancel`   | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
 
 ### Emails
 
@@ -1640,14 +1648,18 @@ times, the number of sessions; for a single class its date instead), the
 amount, the VAT in it (rate, VAT and the amount without it) or "Ingen moms
 debiteras", the payment date and method, and the booking reference.
 
-**The number** is `SBS-<year>-<sequence>`, e.g. `SBS-2027-0001`: one series
-per year, counting up from 1 with no gaps, at least four digits. The year is
-`paidOn`'s. The `receiptCounters` table holds one row per year with the next
-sequence; `markPaid` reads and bumps it in the mutation that marks the
-booking paid, and Convex mutations are serializable transactions, so two
-receipts never share a number and a number is only taken by a booking that
-becomes paid. Numbers follow the order bookings are marked paid in, which
-need not be the order of their payment dates.
+**The number** is `<year>-<sequence>`, e.g. `2027-001`: one series per
+year, at least three digits, the way Sofie numbers the receipts she writes
+by hand. The year is `paidOn`'s. Receipts issued before keep their
+`SBS-2027-0001`. The `receiptCounters` table holds one row per year with
+the next sequence, which "Markera som betald" fills in. Sofie may type
+another (`74` the first time, to carry on from her own); `markPaid` refuses
+a number a receipt already has (`RECEIPT_NUMBER_TAKEN`, through the
+`by_state_receipt_number` index on the paid bookings' receipts) and sets the
+next to after the one taken, never back. The check, the counter and the
+booking's patch are one mutation, and Convex mutations are serializable
+transactions, so two receipts never share a number and a number is only
+taken by a booking that becomes paid.
 
 **The fixed copy.** The `paid` state's `receipt` (`StoredReceipt` in
 [`receipts.ts`](src/receipts.ts)) stores everything the
@@ -1850,8 +1862,11 @@ Skatteverket's published test numbers, the emails at example.com.
 | Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                               | Safe to run again because                                                                             |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, a single class (`weeks: 1`, one session) and a tjejträning round to come that is already marked full                                                                                                                                                                  | It does nothing once any course exists, deleted ones included                                         |
-| `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6 %, so course pages show "Inkl. 6 % moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid with receipts `SBS-2026-0001`–`0012`, 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
+| `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6 %, so course pages show "Inkl. 6 % moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid, receipts `2026-062`–`073` (next 74), 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
 | `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                            | It keeps an existing account                                                                          |
+
+The 2026 receipt series starts at 62 (`DEMO_RECEIPTS_BY_HAND`), as if the
+demo seller had written 61 receipts by hand, as Sofie has.
 
 Seeded bookings send no email, but each has its emails recorded as
 delivered (a paid one's receipt too), except Petra's confirmation, which

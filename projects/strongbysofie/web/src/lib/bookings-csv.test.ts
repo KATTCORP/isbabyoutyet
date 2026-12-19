@@ -61,7 +61,7 @@ test("the file starts with a byte order mark and a header, and has one line per 
 
 test("a row is semicolon-separated, Fortnox's customer columns first, with the personnummer and dates as they are written", () => {
   const [, line] = lines(
-    bookingsCsv([row({ paidOn: "2027-01-14", receiptNumber: "SBS-2027-0001", status: "paid" })]),
+    bookingsCsv([row({ paidOn: "2027-01-14", receiptNumber: "2027-001", status: "paid" })]),
   );
 
   expect(line).toBe(
@@ -79,7 +79,7 @@ test("a row is semicolon-separated, Fortnox's customer columns first, with the p
       "NA2222",
       "Betald",
       "2027-01-12",
-      "SBS-2027-0001",
+      "2027-001",
       "2027-01-14",
       "Mammaträning vår",
     ].join(";"),

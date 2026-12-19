@@ -71,7 +71,7 @@ test("the receipt's cases: a course or a single class, each from a seller with o
   const single = await receipt("single", "registered");
   expect(single.text).toContain("varav moms (6 %): 8,49 kr");
   expect(single.text).toContain("Momsreg.nr: SE000000000001");
-  expect(single.subject).toBe("Ditt kvitto SBS-2026-0013");
+  expect(single.subject).toBe("Ditt kvitto 2026-013");
   expect((await receipt("single", "unregistered")).text).toContain("Ingen moms debiteras");
   // With VAT is the default, as for any unknown value.
   expect((await receipt("single", "nonsense")).text).toEqual(single.text);

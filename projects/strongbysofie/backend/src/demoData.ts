@@ -107,6 +107,16 @@ export const DEMO_SELLER: Seller = {
   vat: { ratePercent: 6, registered: true },
 };
 
+/**
+ * Where the demo seller's own receipt numbers got to before the site took
+ * over the series, as Sofie's had: the demo bookings' receipts carry on
+ * from it, `2026-062` to `2026-073`, so "mark as paid" suggests `2026-074`.
+ */
+export const DEMO_RECEIPTS_BY_HAND = { next: 62, year: 2026 } as const satisfies {
+  next: number;
+  year: number;
+};
+
 /** A demo booking's state: unpaid, paid on a day in a way, or cancelled. */
 type DemoBookingState =
   | { readonly kind: "booked" }

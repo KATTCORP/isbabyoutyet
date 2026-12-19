@@ -156,6 +156,7 @@ test("a step whose link the other machine ignored is one row, no problem, noting
     bookingId,
     method: "swish",
     paidOn: "2027-01-12",
+    receiptSequence: null,
   });
   const log = await env.admin.query(api.activity.list, { ...EVERYTHING, reference: saga });
   const paid = log?.rows.filter((row) => row.event === "ADMIN_MARKED_PAID");

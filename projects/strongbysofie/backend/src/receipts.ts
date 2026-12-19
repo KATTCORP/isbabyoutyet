@@ -71,7 +71,10 @@ type ReceiptBody = {
     readonly weeks: number;
   };
   readonly kind: "sale";
-  /** `SBS-<year>-<sequence>`, e.g. `SBS-2027-0001`. */
+  /**
+   * `<year>-<sequence>`, e.g. `2027-001`. Receipts issued before the series
+   * took over Sofie's own numbering keep their `SBS-2027-0001`.
+   */
   readonly number: string;
   readonly payment: {
     readonly method: PaymentMethod;
@@ -115,12 +118,17 @@ export function openedReceipt(input: OpenedReceiptInput): Receipt {
   };
 }
 
-const RECEIPT_NUMBER_PREFIX = "SBS";
-
-/** `SBS-2027-0001`: the year's series and the place in it, at least four digits. */
+/**
+ * `2027-001`: the year's series and the place in it, at least three digits,
+ * the way Sofie numbers the receipts she writes by hand, so the site's carry
+ * on from hers.
+ */
 export function formatReceiptNumber(opts: { sequence: number; year: number }) {
-  return `${RECEIPT_NUMBER_PREFIX}-${opts.year}-${String(opts.sequence).padStart(4, "0")}`;
+  return `${opts.year}-${String(opts.sequence).padStart(3, "0")}`;
 }
+
+/** The highest place in a year's series an admin may type: a typo's guard. */
+export const MAX_RECEIPT_SEQUENCE = 99_999;
 
 /** The year whose series a payment's receipt belongs to: the year of `paidOn` (`YYYY-MM-DD`). */
 export function receiptYear(paidOn: string) {

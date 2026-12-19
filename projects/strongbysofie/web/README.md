@@ -482,6 +482,11 @@ Seven sections, in the header of every admin page:
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
+- **Receipt number:** "Markera som betald" has "Kvittonummer": the year of
+  the payment date, fixed (`2026-`), then the series' next number, live
+  from `bookings.receiptCounters`, and sent as `null` so the backend takes
+  the next. Only a number Sofie typed is sent. A number a receipt already
+  has is refused ("Kvitto 2026-074 finns redan…").
 
 ### MCP server
 
