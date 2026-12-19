@@ -1,9 +1,16 @@
-import { cn } from "@workspace/ui/lib/utils";
+import { Button } from "@workspace/ui/components/button";
+import { ContrastIcon, MoonIcon, SunIcon } from "lucide-react";
 
-import { CAPS } from "@/components/site-ui";
-import { THEME_CHOICES, setThemeChoice, useThemeChoice } from "@/lib/use-theme";
+import { setThemeChoice, useThemeChoice } from "@/lib/use-theme";
 import type { ThemeChoice } from "@/lib/use-theme";
 import { m } from "@/paraglide/messages";
+
+/** Each press moves one on: auto, light, dark, and back to auto. */
+const nextChoice = {
+  dark: "system",
+  light: "dark",
+  system: "light",
+} as const satisfies Record<ThemeChoice, ThemeChoice>;
 
 const choiceLabels = {
   dark: () => m.theme_dark(),
@@ -11,40 +18,45 @@ const choiceLabels = {
   system: () => m.theme_system(),
 } as const satisfies Record<ThemeChoice, () => string>;
 
+const choiceIcons = {
+  dark: MoonIcon,
+  light: SunIcon,
+  system: ContrastIcon,
+} as const satisfies Record<ThemeChoice, typeof SunIcon>;
+
 /**
- * Light, dark or auto (the device's), as three tabs in a row: the picked one
- * blush, like the things you press. Radio buttons, so arrow keys move the
- * pick. See `lib/use-theme.ts` for where the pick is kept.
+ * Light, dark or auto (the device's), as one icon button beside the
+ * language one in the header: the sun, the moon, or a half-filled circle
+ * for auto. The server renders auto; the visitor's pick shows right after
+ * hydration. See `lib/use-theme.ts` for where the pick is kept.
  */
 export function ThemeSwitcher() {
   const current = useThemeChoice();
+  const next = nextChoice[current];
+  const Icon = choiceIcons[current];
+  const label = m.theme_switch_label({
+    current: choiceLabels[current](),
+    next: choiceLabels[next](),
+  });
 
   return (
-    <fieldset className="flex items-center gap-3">
-      <legend className={cn(CAPS, "float-left text-muted-foreground")}>{m.theme_label()}</legend>
-      <div className="flex border-[1.5px] border-current">
-        {THEME_CHOICES.map((choice) => (
-          <label
-            className={cn(
-              CAPS,
-              "flex min-h-11 cursor-pointer touch-manipulation items-center px-3 font-semibold select-none [-webkit-tap-highlight-color:transparent] has-checked:bg-blush has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring hover:bg-muted has-checked:hover:bg-blush [&+&]:border-l-[1.5px] [&+&]:border-current",
-            )}
-            key={choice}
-          >
-            <input
-              checked={current === choice}
-              className="sr-only"
-              name="theme"
-              onChange={() => {
-                setThemeChoice(choice);
-              }}
-              type="radio"
-              value={choice}
-            />
-            {choiceLabels[choice]()}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <Button
+      aria-label={label}
+      className="size-10 touch-manipulation sm:size-9"
+      data-theme-choice={current}
+      onClick={() => {
+        setThemeChoice(next);
+      }}
+      size="icon-sm"
+      title={label}
+      type="button"
+      variant="ghost"
+    >
+      <Icon
+        aria-hidden="true"
+        className="size-5 drop-shadow-[0_1px_6px_rgb(32_19_17/0.55)]"
+        strokeWidth={1.75}
+      />
+    </Button>
   );
 }

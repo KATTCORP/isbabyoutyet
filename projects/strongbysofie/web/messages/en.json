@@ -110,7 +110,7 @@
   "contact_email_label": "Email",
   "contact_instagram_label": "Instagram",
   "footer_made_with": "Made with 💕 in Malmö",
-  "theme_label": "Appearance",
+  "theme_switch_label": "Appearance: {current}. Switch to {next}",
   "theme_light": "Light",
   "theme_dark": "Dark",
   "theme_system": "Auto",

@@ -132,6 +132,7 @@
     --color-blush: #4a312b;
     --color-blush-deep: #8c5d51;
     --color-field: #161110;
+    --muted: rgb(244 236 229 / 0.08);
     --muted-foreground: var(--color-ink-soft);
     /* Blush, as on the black pages: written out, since `--color-blush` is the dusky rose here. */
     --primary: #ecd2c2;

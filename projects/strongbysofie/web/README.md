@@ -83,15 +83,17 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   a warm coal, paper a lighter espresso, blush a dusky rose, ink bone), and
   the things you press on them go blush: the surface utilities re-ink the
   palette under the `theme-dark:` variant, so `text-ink`, `border-ink`,
-  `bg-blush` and `bg-field` follow without classes of their own. The
-  footer's "Utseende" switch picks light, dark or auto
-  ([`theme-switcher.tsx`](src/components/theme-switcher.tsx),
+  `bg-blush` and `bg-field` follow without classes of their own. An icon
+  button in the header, beside the language one, cycles auto → light →
+  dark (a half circle, a sun, a moon;
+  [`theme-switcher.tsx`](src/components/theme-switcher.tsx),
   [`src/lib/use-theme.ts`](src/lib/use-theme.ts)). Auto is no cookie: CSS follows
   `prefers-color-scheme`. A pick is kept in the `theme` cookie, which a
   small script in `<head>` copies onto `<html data-theme>` before the
-  first paint, so nothing flashes. The server never reads it, so the CDN
-  still shares one copy per locale. The admin and sign-in are dark in both;
-  only the admin's course preview changes.
+  first paint, so nothing flashes, and writes again so Safari's 7-day cap
+  on script cookies counts from the last visit. The server never reads it, so the CDN
+  still shares one copy per locale. The admin and sign-in are dark in both
+  and have no theme button; only the admin's course preview changes.
 - Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.

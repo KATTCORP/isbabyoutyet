@@ -3,6 +3,7 @@ import { cn } from "@workspace/ui/lib/utils";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { BUTTON, CAPS, Logo } from "@/components/site-ui";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { m } from "@/paraglide/messages";
 
 type NavItem = {
@@ -62,10 +63,10 @@ function SectionLink(props: SectionLinkProps) {
 
 /**
  * The header of every public page: the logo at the bar's left end, the home
- * page's sections in wide capitals, a blush "Boka nu" and the language. Its
- * size, colours and the logo's place come from one set of values in
- * `site-header.css`, which the home page's docking logo ends on, so the bar
- * looks the same on every page.
+ * page's sections in wide capitals, a blush "Boka nu", light or dark
+ * (`ThemeSwitcher`) and the language. Its size, colours and the logo's
+ * place come from one set of values in `site-header.css`, which the home
+ * page's docking logo ends on, so the bar looks the same on every page.
  */
 export function SiteHeader(props: SiteHeaderProps) {
   const items = props.hasCourses ? [COURSES, ...navItems] : navItems;
@@ -109,6 +110,7 @@ export function SiteHeader(props: SiteHeaderProps) {
               {m.home_book_now()}
             </SectionLink>
           </span>
+          <ThemeSwitcher />
           <LocaleSwitcher />
         </div>
       </div>

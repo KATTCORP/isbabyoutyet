@@ -67,53 +67,55 @@ function renderSwitcher() {
   });
 }
 
-function radio(name: string) {
-  return screen.getByRole<HTMLInputElement>("radio", { name });
+/** The button, named for what the page shows now and what a press changes it to. */
+function switchButton(current: () => string, next: () => string) {
+  return screen.getByRole("button", {
+    name: m.theme_switch_label({ current: current(), next: next() }),
+  });
 }
 
-test("picking dark or light shows it at once and keeps it in the cookie; auto forgets it", () => {
+test("each press moves auto → light → dark → auto, shows it at once and keeps it in the cookie", () => {
   using _view = renderSwitcher();
-  expect(radio(m.theme_system()).checked).toBe(true);
 
-  fireEvent.click(radio(m.theme_dark()));
-  expect(document.documentElement.dataset["theme"]).toBe("dark");
-  expect(document.cookie).toContain("theme=dark");
-  expect(radio(m.theme_dark()).checked).toBe(true);
-
-  fireEvent.click(radio(m.theme_light()));
+  fireEvent.click(switchButton(m.theme_system, m.theme_light));
   expect(document.documentElement.dataset["theme"]).toBe("light");
   expect(document.cookie).toContain("theme=light");
 
-  fireEvent.click(radio(m.theme_system()));
+  fireEvent.click(switchButton(m.theme_light, m.theme_dark));
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
+  expect(document.cookie).toContain("theme=dark");
+
+  fireEvent.click(switchButton(m.theme_dark, m.theme_system));
   expect(document.documentElement.dataset["theme"]).toBeUndefined();
   expect(document.cookie).not.toContain("theme=");
-  expect(radio(m.theme_system()).checked).toBe(true);
+  expect(switchButton(m.theme_system, m.theme_light).getAttribute("title")).toBe(
+    m.theme_switch_label({ current: m.theme_system(), next: m.theme_light() }),
+  );
 });
 
-test("a pick from an earlier visit is the one the switcher shows", () => {
+test("a pick from an earlier visit is the one the button shows", () => {
   using _cookie = cookie("theme=dark");
   runThemeScript();
   using _view = renderSwitcher();
 
-  expect(radio(m.theme_dark()).checked).toBe(true);
-  expect(screen.getByRole("group", { name: m.theme_label() })).toBeTruthy();
+  expect(switchButton(m.theme_dark, m.theme_system).dataset["themeChoice"]).toBe("dark");
 });
 
 test("when React has dropped the attribute from <html>, the cookie's pick is shown and put back", () => {
   using _cookie = cookie("theme=dark");
   using _view = renderSwitcher();
 
-  expect(radio(m.theme_dark()).checked).toBe(true);
+  expect(switchButton(m.theme_dark, m.theme_system)).toBeTruthy();
   expect(document.documentElement.dataset["theme"]).toBe("dark");
 });
 
-test("hydrating, the switcher matches the server's Auto, then shows the visitor's pick", async () => {
+test("hydrating, the button matches the server's auto, then shows the visitor's pick", async () => {
   using _cookie = cookie("theme=light");
   const serverHtml = renderToString(<ThemeSwitcher />);
   const container = document.createElement("div");
   container.innerHTML = serverHtml;
   document.body.append(container);
-  expect(container.querySelector<HTMLInputElement>("input[value=system]")?.checked).toBe(true);
+  expect(container.querySelector("button")?.dataset["themeChoice"]).toBe("system");
 
   runThemeScript();
   using errors = vi.spyOn(console, "error");
@@ -128,6 +130,6 @@ test("hydrating, the switcher matches the server's Auto, then shows the visitor'
     render(<ThemeSwitcher />, { container, hydrate: true });
   });
 
-  expect(radio(m.theme_light()).checked).toBe(true);
+  expect(switchButton(m.theme_light, m.theme_dark).dataset["themeChoice"]).toBe("light");
   expect(errors).not.toHaveBeenCalled();
 });
