@@ -159,7 +159,11 @@ export type NotificationConfirmation = "delivered" | "pending" | "sent" | "undel
 
 /** A new booking, as the admins' notification says it: who, what, and how to reach them. */
 export type BookingNotificationEmailInput = EmailEnvelope & {
-  /** The admin pages, `<site>/admin`, where the personnummer and address are. */
+  /**
+   * The admin pages, `<site>/admin`, where the personnummer and address
+   * are; the last line links to its settings, where an admin turns these
+   * emails off.
+   */
   readonly adminUrl: string;
   readonly amount: string;
   /** `null` when not given; only asked for mammaträning. */
@@ -217,6 +221,11 @@ export function bookingNotificationContent(input: BookingNotificationEmailInput)
       { kind: "paragraph", text: copy.confirmation[input.confirmation](input.email) },
       { kind: "facts", rows },
       { intro: copy.adminIntro, kind: "button", label: copy.adminButton, url: input.adminUrl },
+      {
+        kind: "note",
+        link: { label: copy.settings.link, url: `${input.adminUrl}/settings#notifications` },
+        text: copy.settings.text,
+      },
     ],
     locale: "sv",
     previewText: copy.previewText(input.name),

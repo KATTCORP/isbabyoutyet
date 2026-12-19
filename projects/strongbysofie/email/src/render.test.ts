@@ -195,6 +195,19 @@ test("the admins' notification says who booked what, escaped, and links to admin
   expect(links(email.html)).toContain(SAMPLE_NOTIFICATION.adminUrl);
 });
 
+test("the admins' notification ends with where to turn these emails off", async () => {
+  const email = await renderBookingNotificationEmail(SAMPLE_NOTIFICATION);
+  const settingsUrl = `${SAMPLE_NOTIFICATION.adminUrl}/settings#notifications`;
+
+  expect(email.text).toContain(
+    `Vill du inte få de här mejlen? Stäng av dem under Inställningar: ${settingsUrl}`,
+  );
+  expect(visibleText(email.html)).toContain(
+    "Vill du inte få de här mejlen? Stäng av dem under Inställningar",
+  );
+  expect(links(email.html)).toContain(settingsUrl);
+});
+
 test("the admins' notification says where the participant's confirmation is", async () => {
   const lines = {
     delivered: "Bekräftelsen är levererad till anna.andersson@example.com.",
