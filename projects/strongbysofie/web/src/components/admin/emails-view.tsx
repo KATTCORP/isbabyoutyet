@@ -1,3 +1,7 @@
+import {
+  EMAIL_PREVIEW_VATS,
+  previewShowsVat,
+} from "@strongbysofie/backend/src/emailPreviewCatalog";
 import type {
   EmailPreviewId,
   EmailPreviewVariant,
@@ -9,7 +13,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/admin/admin-ui";
-import { EMAIL_WIDTH_PX, emailNames, variantName } from "@/lib/email-previews";
+import { EMAIL_WIDTH_PX, emailNames, variantName, vatNames } from "@/lib/email-previews";
 import type { EmailPreviewSearch } from "@/lib/email-previews";
 import { m } from "@/paraglide/messages";
 
@@ -87,8 +91,8 @@ function Choice(props: {
 /**
  * One email with its made-up data: the subject, then the message in a
  * sandboxed frame (no scripts, no forms, nothing it can reach) at desktop or
- * phone width, or as the plain text it also carries. Case, language, width
- * and view are links that change the address. "Send a test to me" sends
+ * phone width, or as the plain text it also carries. Case, VAT, language,
+ * width and view are links that change the address. "Send a test to me" sends
  * this very email to the signed-in admin.
  *
  * @internal Exported for tests.
@@ -135,6 +139,19 @@ export function EmailPreviewView(props: {
                 key={variant}
                 label={variantName(variant)}
                 search={{ ...search, variant }}
+              />
+            ))}
+          </Choices>
+        ) : null}
+        {previewShowsVat(props.email) ? (
+          <Choices label={m.admin_emails_vat()}>
+            {EMAIL_PREVIEW_VATS.map((vat) => (
+              <Choice
+                active={vat === search.vat}
+                email={props.email}
+                key={vat}
+                label={vatNames[vat]()}
+                search={{ ...search, vat }}
               />
             ))}
           </Choices>

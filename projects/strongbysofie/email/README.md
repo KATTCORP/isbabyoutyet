@@ -17,7 +17,9 @@ in one place, so a course's place is in its email's facts. Built with
 Each takes one input with the facts already formatted (the backend's
 [`emailInputs.ts`](../backend/src/emailInputs.ts) makes them: days, dates,
 amounts, the receipt's rows) plus `siteUrl` and `subjectPrefix`, and
-answers `{ subject, html, text }`. The copy, in Sofie's voice, is in
+answers `{ subject, html, text }`. The confirmation and the notification
+take `vatNote` too ("Inkl. 6 % moms", "Ingen moms tillkommer" or `null`),
+printed on the line under the price. The copy, in Sofie's voice, is in
 [`src/copy.ts`](src/copy.ts). The receipt's rows are printed exactly as
 given, in a bordered dark-on-white table that prints.
 

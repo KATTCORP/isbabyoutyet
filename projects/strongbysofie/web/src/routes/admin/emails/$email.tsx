@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
-import { EMAIL_PREVIEWS } from "@strongbysofie/backend/src/emailPreviewCatalog";
+import { EMAIL_PREVIEWS, EMAIL_PREVIEW_VATS } from "@strongbysofie/backend/src/emailPreviewCatalog";
 import { useAction } from "convex/react";
 import { useTransition } from "react";
 import { z } from "zod";
@@ -21,15 +21,20 @@ import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/admin/emails/$email")({
-  // Case, language, width and view live in the address, so a preview can be
+  // Case, VAT, language, width and view live in the address, so a preview can be
   // linked to and the back button undoes a choice.
   validateSearch: z.object({
     lang: z.enum(["sv", "en"]).optional(),
     variant: z.string().optional(),
+    vat: z.enum(EMAIL_PREVIEW_VATS).optional(),
     view: z.enum(EMAIL_VIEWS).optional(),
     width: z.enum(EMAIL_WIDTHS).optional(),
   }),
-  loaderDeps: (opts) => ({ lang: opts.search.lang, variant: opts.search.variant }),
+  loaderDeps: (opts) => ({
+    lang: opts.search.lang,
+    variant: opts.search.variant,
+    vat: opts.search.vat,
+  }),
   // Rendered with the very `render*` functions the backend sends with, from
   // the made-up data built into `emailPreviews.ts`.
   loader: async (opts) => {
@@ -38,7 +43,12 @@ export const Route = createFileRoute("/admin/emails/$email")({
       throw notFound();
     }
     const rendered = await renderPreview(
-      { email, lang: opts.deps.lang ?? getLocale(), variant: opts.deps.variant ?? "" },
+      {
+        email,
+        lang: opts.deps.lang ?? getLocale(),
+        variant: opts.deps.variant ?? "",
+        vat: opts.deps.vat ?? "",
+      },
       siteOrigin(),
     );
     return { rendered };
@@ -65,6 +75,7 @@ function EmailPreviewPage() {
     query: {
       lang: query.lang,
       variant: query.variant,
+      vat: query.vat,
       view: query.view,
       width: query.width,
     },
@@ -76,7 +87,13 @@ function EmailPreviewPage() {
       onSendTest={() => {
         startSending(async () => {
           await sendTestEmail(
-            async () => await sendTest({ email, locale: search.lang, variant: search.variant }),
+            async () =>
+              await sendTest({
+                email,
+                locale: search.lang,
+                variant: search.variant,
+                vat: search.vat,
+              }),
           );
         });
       }}

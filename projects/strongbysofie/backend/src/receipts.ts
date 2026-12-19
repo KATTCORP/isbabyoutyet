@@ -14,6 +14,7 @@ import type { PaymentMethod } from "./bookings";
 import { firstSessionDate, weekdayPlural } from "./courses";
 import type { CourseKind, Localized, PublicCourse, Weekday } from "./courses";
 import type { SupportedLocale } from "./i18n";
+import { vatNumber } from "./seller";
 import type { SellerVat, StoredSeller } from "./seller";
 import { stockholmDate } from "./timeZone";
 
@@ -314,7 +315,8 @@ type ReceiptCopy = {
     | "organisationNumber"
     | "paidOn"
     | "seller"
-    | "vat",
+    | "vat"
+    | "vatNumber",
     string
   >;
   readonly methods: Record<PaymentMethod, string>;
@@ -344,6 +346,7 @@ const RECEIPT_COPY = {
       paidOn: "Payment date",
       seller: "Seller",
       vat: "VAT",
+      vatNumber: "VAT number",
     },
     methods: { bankgiro: "Bankgiro", other: "Other", swish: "Swish" },
     netOfVat: (net: string) => `${net} excl. VAT`,
@@ -371,6 +374,7 @@ const RECEIPT_COPY = {
       paidOn: "Betalningsdatum",
       seller: "Säljare",
       vat: "Moms",
+      vatNumber: "Momsreg.nr",
     },
     methods: { bankgiro: "Bankgiro", other: "Annat", swish: "Swish" },
     netOfVat: (net: string) => `${net} exkl. moms`,
@@ -415,7 +419,8 @@ function itemLines(receipt: Receipt, locale: SupportedLocale) {
 
 /**
  * `receipt` in `locale`, in the order a receipt reads: its number and dates,
- * who sold, who bought, what, for how much, and how it was paid.
+ * who sold (with her VAT number when she charged VAT), who bought, what,
+ * for how much, and how it was paid.
  */
 export function receiptView(receipt: Receipt, locale: SupportedLocale): ReceiptView {
   const copy = RECEIPT_COPY[locale];
@@ -435,6 +440,10 @@ export function receiptView(receipt: Receipt, locale: SupportedLocale): ReceiptV
       [labels.issued, formatDay(locale, stockholmDate(receipt.issuedAt))],
       [labels.seller, [receipt.seller.name, ...receipt.seller.addressLines].join("\n")],
       [labels.organisationNumber, receipt.seller.organisationNumber],
+      // Whether she was registered is the receipt's own copy, made when it was issued.
+      ...(vat.registered
+        ? [[labels.vatNumber, vatNumber(receipt.seller.organisationNumber)] as const]
+        : []),
       ...(receipt.seller.approvedForFSkatt ? [[labels.fSkatt, copy.fSkatt] as const] : []),
       [labels.buyer, receipt.buyerName],
       [labels.item, itemLines(receipt, locale).join("\n")],

@@ -82,6 +82,7 @@ async function bookingFacts(ctx: ActionCtx, bookingId: Id<"bookings">) {
     booking: found.booking,
     course: found.course,
     payment: found.payment,
+    vat: found.vat,
   };
   const loaded: LoadedFacts = {
     accessTokenEncrypted: found.accessTokenEncrypted,

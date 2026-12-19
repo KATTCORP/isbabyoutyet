@@ -1424,7 +1424,9 @@ test("a receipt keeps what it said when the course and the seller change afterwa
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, vat: { ratePercent: 6, registered: true } },
+  });
   const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
   const bookingId = (await bookingRow(t, anna.reference))._id;
   await admin.mutation(api.bookings.markPaid, {
@@ -1439,10 +1441,49 @@ test("a receipt keeps what it said when the course and the seller change afterwa
     patch: { title: { en: "Renamed", sv: "Omdöpt" }, weeks: 8 },
   });
   await admin.mutation(api.settings.saveSeller, {
-    seller: { ...DEMO_SELLER, name: "Ett annat namn", organisationNumber: "18900102-9819" },
+    seller: {
+      ...DEMO_SELLER,
+      name: "Ett annat namn",
+      organisationNumber: "18900102-9819",
+      vat: { registered: false },
+    },
   });
 
   expect((await bookingRow(t, anna.reference)).state).toEqual(issued);
+  // Its VAT too, so the email (written from that copy) still has the VAT and her VAT number.
+  await runAll(t);
+  const receipt = emailsSent(env.log).find((email) => email.subject.includes("SBS-2027-0001"));
+  expect(receipt?.text).toContain("Momsreg.nr: SE000000000001");
+  expect(receipt?.text).toContain("varav moms (6 %)");
+});
+
+test("the confirmation and the notification say whether the price includes VAT, as the seller details say", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const bookAndRead = async (name: string) => {
+    env.log.mockClear();
+    await book(t, { courseId, name, sessionIds: ["tue", "thu"] });
+    await runAll(t);
+    return emailsSent(env.log).map((email) => email.text);
+  };
+
+  // No seller details yet: nothing said about VAT.
+  for (const text of await bookAndRead("Anna Andersson")) {
+    expect(text).not.toContain("moms");
+  }
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, vat: { ratePercent: 6, registered: true } },
+  });
+  const [registered, registeredNotice] = await bookAndRead("Bea Berg");
+  expect(registered).toContain("Pris: 1 650 kr\n      Inkl. 6\u00A0% moms");
+  expect(registeredNotice).toContain("Belopp: 1 650 kr\n        Inkl. 6\u00A0% moms");
+  await admin.mutation(api.settings.saveSeller, {
+    seller: { ...DEMO_SELLER, vat: { registered: false } },
+  });
+  const [unregistered] = await bookAndRead("Cia Carlsson");
+  expect(unregistered).toContain("Pris: 1 650 kr\n      Ingen moms tillkommer");
 });
 
 test("no receipt is issued until the seller details are saved", async () => {

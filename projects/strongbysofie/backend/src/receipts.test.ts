@@ -12,6 +12,7 @@ import {
   sessionLines,
 } from "./receipts";
 import type { ReceiptInput } from "./receipts";
+import { vatNumber } from "./seller";
 import type { StoredSeller } from "./seller";
 
 const SOFIE: StoredSeller = {
@@ -183,6 +184,7 @@ test("the Swedish receipt names every field", () => {
       ["Kvittodatum", "14 januari 2027"],
       ["Säljare", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
       ["Organisationsnummer", "900101-9802"],
+      ["Momsreg.nr", "SE900101980201"],
       ["F-skatt", "Godkänd för F-skatt"],
       ["Köpare", "Anna Andersson"],
       [
@@ -215,6 +217,7 @@ test("the English receipt names every field", () => {
       ["Receipt date", "14 January 2027"],
       ["Seller", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
       ["Organisation number", "900101-9802"],
+      ["VAT number", "SE900101980201"],
       ["F-tax", "Approved for F-tax (godkänd för F-skatt)"],
       ["Buyer", "Anna Andersson"],
       [
@@ -242,7 +245,16 @@ test("a seller who isn't VAT-registered or F-skatt approved gets a receipt that 
   const sv = receiptView(receipt, "sv").rows;
   expect(sv).toContainEqual(["Moms", "Ingen moms debiteras"]);
   expect(sv.map(([label]) => label)).not.toContain("F-skatt");
-  expect(receiptView(receipt, "en").rows).toContainEqual(["VAT", "No VAT charged"]);
+  // No VAT number either: she has none.
+  expect(sv.map(([label]) => label)).not.toContain("Momsreg.nr");
+  const en = receiptView(receipt, "en").rows;
+  expect(en).toContainEqual(["VAT", "No VAT charged"]);
+  expect(en.map(([label]) => label)).not.toContain("VAT number");
+});
+
+test("the VAT number is SE, the organisation number's ten digits and 01", () => {
+  expect(vatNumber("556677-8899")).toBe("SE556677889901");
+  expect(vatNumber("900101-9802")).toBe("SE900101980201");
 });
 
 /** A single class: one week, one session, on Tuesday 29 December 2026. */

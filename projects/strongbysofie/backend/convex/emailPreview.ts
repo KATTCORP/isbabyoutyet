@@ -33,14 +33,16 @@ export const callerAdminEmail = internalQuery({
 });
 
 /**
- * Admins: send the previewed email (`email`, in its made-up `variant` and
- * `locale`) to themselves. Answers the address it went to.
+ * Admins: send the previewed email (`email`, in its made-up `variant`,
+ * `locale` and `vat`) to themselves. Answers the address it went to.
  */
 export const sendTest = action({
   args: {
     email: emailPreviewIdValidator,
     locale: supportedLocaleValidator,
     variant: v.string(),
+    /** `registered` or `unregistered`; anything else is `registered`. */
+    vat: v.string(),
   },
   handler: async (ctx, args): Promise<{ to: string }> => {
     const to: string = await ctx.runQuery(internal.emailPreview.callerAdminEmail, {});

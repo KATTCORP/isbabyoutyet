@@ -4,10 +4,15 @@
  * The emails and their data are the backend's (`emailPreviews.ts`), rendered
  * by the same `render*` functions the backend sends with.
  */
-import { EMAIL_PREVIEW_IDS, previewVariant } from "@strongbysofie/backend/src/emailPreviewCatalog";
+import {
+  EMAIL_PREVIEW_IDS,
+  previewVariant,
+  previewVat,
+} from "@strongbysofie/backend/src/emailPreviewCatalog";
 import type {
   EmailPreviewId,
   EmailPreviewVariant,
+  EmailPreviewVat,
   RenderedEmail,
 } from "@strongbysofie/backend/src/emailPreviewCatalog";
 import { toast } from "sonner";
@@ -49,13 +54,18 @@ const variantNames = {
   single: m.admin_email_variant_single,
   "single-invoice": m.admin_email_variant_single_invoice,
   "single-payment": m.admin_email_variant_single_payment,
-  "single-vat": m.admin_email_variant_single_vat,
 } as const satisfies Record<EmailPreviewVariant, () => string>;
 
 /** A made-up case's name: "Kurs, med bankgiro och Swish". */
 export function variantName(variant: EmailPreviewVariant) {
   return variantNames[variant]();
 }
+
+/** The made-up seller's VAT, as the choice names it: "Momsregistrerad (6 %)" or "Ingen moms". */
+export const vatNames = {
+  registered: m.admin_email_vat_registered,
+  unregistered: m.admin_email_vat_unregistered,
+} as const satisfies Record<EmailPreviewVat, () => string>;
 
 /** The email an address names, or `null` for one the site doesn't send. */
 export function emailPreviewId(param: string): EmailPreviewId | null {
@@ -66,14 +76,16 @@ export function emailPreviewId(param: string): EmailPreviewId | null {
 export type EmailPreviewSearch = {
   readonly lang: Locale;
   readonly variant: EmailPreviewVariant;
+  readonly vat: EmailPreviewVat;
   readonly view: EmailView;
   readonly width: EmailWidth;
 };
 
-/** The address's choices, each left out meaning its default: the page's language, the first case, as email, desktop. */
+/** The address's choices, each left out meaning its default: the page's language, the first case, with VAT, as email, desktop. */
 export type EmailPreviewQuery = {
   readonly lang: Locale | undefined;
   readonly variant: string | undefined;
+  readonly vat: EmailPreviewVat | undefined;
   readonly view: EmailView | undefined;
   readonly width: EmailWidth | undefined;
 };
@@ -86,6 +98,7 @@ export function emailPreviewSearch(
   return {
     lang: opts.query.lang ?? opts.locale,
     variant: previewVariant({ email, variant: opts.query.variant ?? "" }),
+    vat: previewVat(opts.query.vat ?? ""),
     view: opts.query.view ?? "html",
     width: opts.query.width ?? "desktop",
   };
@@ -93,16 +106,16 @@ export function emailPreviewSearch(
 
 /**
  * The email rendered as the backend would send it from `siteUrl`, in the
- * chosen case and language. Imported on demand, so React Email stays out of
+ * chosen case and language, from a seller with or without VAT. Imported on demand, so React Email stays out of
  * every other page's bundle.
  */
 export async function renderPreview(
-  request: { email: EmailPreviewId; lang: Locale; variant: string },
+  request: { email: EmailPreviewId; lang: Locale; variant: string; vat: string },
   siteUrl: string,
 ): Promise<RenderedEmail> {
   const previews = await import("@strongbysofie/backend/src/emailPreviews");
   return await previews.renderEmailPreview(
-    { email: request.email, locale: request.lang, variant: request.variant },
+    { email: request.email, locale: request.lang, variant: request.variant, vat: request.vat },
     { siteUrl, subjectPrefix: "" },
   );
 }

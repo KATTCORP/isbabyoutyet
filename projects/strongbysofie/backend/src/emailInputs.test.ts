@@ -57,6 +57,7 @@ function context(overrides: Partial<BookingEmailContext["booking"]> = {}): Booki
       weeks: 6,
     },
     payment: null,
+    vat: null,
   };
 }
 
@@ -126,6 +127,48 @@ test("with a bankgiro and Swish saved, the confirmation says what to pay, where,
     "Pay SEK 1,650 to Swish 070-174 06 99 by 11 February 2027, and mark the payment with Q2MXHP",
   );
   expect(english.text).not.toContain("bankgiro");
+});
+
+test("the price says whether it includes VAT, as the course pages do, and nothing before the seller details are saved", async () => {
+  const notification = async (vat: BookingEmailContext["vat"]) =>
+    await renderBookingNotificationEmail(
+      notificationEmailInput(
+        {
+          adminUrl: "https://strongbysofie.se/admin",
+          confirmation: "delivered",
+          context: { ...context(), vat },
+        },
+        PRODUCTION,
+      ),
+    );
+  const registered: BookingEmailContext["vat"] = { ratePercent: 6, registered: true };
+
+  const sv = await confirmation({ ...context(), vat: registered });
+  expect(sv.text).toContain("Pris: 1 650 kr\n      Inkl. 6\u00A0% moms\n");
+  expect(sv.html).toContain("Inkl. 6\u00A0% moms");
+  const en = await confirmation({ ...context({ locale: "en" }), vat: registered });
+  expect(en.text).toContain("Price: SEK 1,650\n       Incl. 6% VAT\n");
+  const halfRate = await confirmation({
+    ...context(),
+    vat: { ratePercent: 6.5, registered: true },
+  });
+  expect(halfRate.text).toContain("Inkl. 6,5\u00A0% moms");
+
+  const none = await confirmation({ ...context(), vat: { registered: false } });
+  expect(none.text).toContain("Pris: 1 650 kr\n      Ingen moms tillkommer\n");
+  const noneEn = await confirmation({ ...context({ locale: "en" }), vat: { registered: false } });
+  expect(noneEn.text).toContain("Price: SEK 1,650\n       No VAT added\n");
+
+  const unknown = await confirmation(context());
+  expect(unknown.text).toContain("Pris: 1 650 kr\nBokningsnummer");
+  expect(unknown.text).not.toMatch(/moms|VAT/);
+
+  // The admins' notification says the same, in Swedish.
+  expect((await notification(registered)).text).toContain(
+    "Belopp: 1 650 kr\n        Inkl. 6\u00A0% moms",
+  );
+  expect((await notification({ registered: false })).text).toContain("Ingen moms tillkommer");
+  expect((await notification(null)).text).not.toContain("moms");
 });
 
 test("only the women's class is confirmed as being without babies", async () => {
@@ -237,4 +280,49 @@ test("the receipt email prints the receipt in the participant's language", async
   }
   expect(en.text).toContain("Receipt");
   expect(en.text).toContain("12 January 2027");
+  // Not VAT-registered: no VAT number.
+  expect(sv.text).not.toContain("Momsreg.nr");
+});
+
+test("a VAT-registered seller's receipt email has the VAT and her VAT number", async () => {
+  const stored = buildReceipt({
+    amountSek: 1650,
+    bookingReference: "Q2MXHP",
+    buyerName: "Anna Andersson",
+    course: context().course,
+    issuedAt: Date.UTC(2027, 0, 14, 9),
+    number: "SBS-2027-0001",
+    payment: { method: "swish", paidOn: "2027-01-12" },
+    seller: {
+      addressLines: ["Exempelgatan 1", "211 00 Malmö"],
+      approvedForFSkatt: true,
+      name: "Sofie Exempelsson",
+      organisationNumberEncrypted: "v1.sealed.text",
+      vat: { ratePercent: 6, registered: true },
+    },
+    sessionIds: ["tue", "thu"],
+    sessionsPerWeek: 2,
+  });
+  const receipt = openedReceipt({ organisationNumber: "900101-9802", receipt: stored });
+  const email = async (locale: "en" | "sv") =>
+    await renderReceiptEmail(
+      receiptEmailInput(
+        {
+          bookingUrl: BOOKING_URL,
+          calendar: null,
+          locale,
+          participant: { email: "anna@example.com", name: "Anna Andersson" },
+          receipt,
+        },
+        PRODUCTION,
+      ),
+    );
+
+  const sv = await email("sv");
+  expect(sv.text).toContain("Organisationsnummer: 900101-9802\nMomsreg.nr: SE900101980201\n");
+  expect(sv.text).toContain("varav moms (6 %): 93,40 kr (1 556,60 kr exkl. moms)");
+  expect(sv.html).toContain("SE900101980201");
+  const en = await email("en");
+  expect(en.text).toContain("VAT number: SE900101980201");
+  expect(en.text).toContain("of which VAT (6%): SEK 93.40 (SEK 1,556.60 excl. VAT)");
 });

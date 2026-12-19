@@ -17,13 +17,19 @@ const ENVELOPE: Parameters<typeof renderEmailPreview>[1] = {
 const SEARCH: EmailPreviewSearch = {
   lang: "sv",
   variant: "course-payment",
+  vat: "registered",
   view: "html",
   width: "desktop",
 };
 
 async function confirmation(search: EmailPreviewSearch) {
   return await renderEmailPreview(
-    { email: "booking-confirmation", locale: search.lang, variant: search.variant },
+    {
+      email: "booking-confirmation",
+      locale: search.lang,
+      variant: search.variant,
+      vat: search.vat,
+    },
     ENVELOPE,
   );
 }
@@ -82,9 +88,20 @@ test("every choice is a link that changes only its own part of the address", asy
   expect(Object.fromEntries(single.searchParams)).toEqual({
     lang: "sv",
     variant: "single-invoice",
+    vat: "registered",
     view: "html",
     width: "desktop",
   });
+  expect(Object.fromEntries(href(m.admin_email_vat_unregistered()).searchParams)).toEqual({
+    lang: "sv",
+    variant: "course-payment",
+    vat: "unregistered",
+    view: "html",
+    width: "desktop",
+  });
+  expect(
+    screen.getByRole("link", { name: m.admin_email_vat_registered() }).getAttribute("aria-current"),
+  ).toBe("true");
   expect(href(m.locale_en()).searchParams.get("lang")).toBe("en");
   expect(href(m.admin_emails_width_phone()).searchParams.get("width")).toBe("phone");
   expect(href(m.admin_emails_view_text()).searchParams.get("view")).toBe("text");
@@ -97,7 +114,7 @@ test("every choice is a link that changes only its own part of the address", asy
 
 test("as text it shows the plain-text version, and the button sends a test", async () => {
   const rendered = await renderEmailPreview(
-    { email: "receipt", locale: "en", variant: "course" },
+    { email: "receipt", locale: "en", variant: "course", vat: "registered" },
     ENVELOPE,
   );
   const onSendTest = vi.fn();
@@ -107,7 +124,13 @@ test("as text it shows the plain-text version, and the button sends a test", asy
         email="receipt"
         onSendTest={onSendTest}
         rendered={rendered}
-        search={{ lang: "en", variant: "course", view: "text", width: "desktop" }}
+        search={{
+          lang: "en",
+          variant: "course",
+          vat: "registered",
+          view: "text",
+          width: "desktop",
+        }}
         sending={false}
         variants={EMAIL_PREVIEWS.receipt}
       />,
@@ -125,7 +148,7 @@ test("as text it shows the plain-text version, and the button sends a test", asy
       email="booking-notification"
       onSendTest={onSendTest}
       rendered={rendered}
-      search={{ lang: "en", variant: "course", view: "text", width: "desktop" }}
+      search={{ lang: "en", variant: "course", vat: "registered", view: "text", width: "desktop" }}
       sending
       variants={EMAIL_PREVIEWS["booking-notification"]}
     />,
@@ -138,13 +161,13 @@ test("as text it shows the plain-text version, and the button sends a test", asy
   expect(screen.getByText(m.admin_emails_language_note())).toBeTruthy();
 });
 
-test("an email with one case has no case to choose", async () => {
+test("an email with one case and no price has no case or VAT to choose", async () => {
   using _view = await renderWithRouter(
     <EmailPreviewView
       email="password-reset"
       onSendTest={vi.fn()}
       rendered={await renderEmailPreview(
-        { email: "password-reset", locale: "sv", variant: "default" },
+        { email: "password-reset", locale: "sv", variant: "default", vat: "" },
         ENVELOPE,
       )}
       search={{ ...SEARCH, variant: "default" }}
@@ -153,4 +176,5 @@ test("an email with one case has no case to choose", async () => {
     />,
   );
   expect(screen.queryByText(m.admin_emails_variant())).toBeNull();
+  expect(screen.queryByText(m.admin_emails_vat())).toBeNull();
 });

@@ -332,7 +332,7 @@ Seven sections, in the header of every admin page:
 | `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (personnummer and address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                          |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                       |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                       |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?lang=`, `?width=`, `?view=`)                          | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                           |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?lang=`, `?width=`, `?view=`)                 | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                           |
 | `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class))                                                                                               |
 | `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second |
 
@@ -410,10 +410,13 @@ Seven sections, in the header of every admin page:
   [`email-previews.ts`](src/lib/email-previews.ts)): a list of every email;
   opening one renders it in its loader with the backend's own made-up cases
   ([`emailPreviews.ts`](../backend/src/emailPreviews.ts): a course and a
-  single class, with and without payment details, a receipt with VAT)
-  through the very `render*` functions the backend sends with, loaded on
-  demand so React Email stays out of other pages. Case, language, width
-  (600 / 375 px) and "as email" / "as text" are links in the address. The
+  single class, with and without payment details) through the very
+  `render*` functions the backend sends with, loaded on demand so React
+  Email stays out of other pages. Every email with a price can be seen
+  from a seller who is VAT-registered at 6 % (the default) or who isn't
+  ("Moms": `?vat=registered|unregistered`), whatever the saved seller
+  details say. Case, VAT, language, width (600 / 375 px) and "as email" /
+  "as text" are links in the address. The
   message is shown in an `<iframe sandbox="" srcdoc>`, so nothing in it runs
   or reaches the page. "Skicka test till mig" calls `emailPreview.sendTest`,
   which sends that email to the signed-in admin's own address only, through
