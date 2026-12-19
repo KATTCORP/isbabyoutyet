@@ -204,7 +204,7 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
 const LABEL = "text-[0.9375rem] leading-[1.3] font-medium";
 
 /** Big enough to tap, and 16px type so a phone doesn't zoom in on focus. */
-const INPUT = "min-h-12 rounded-none bg-white px-[0.8rem] text-base md:text-base";
+const INPUT = "min-h-12 rounded-none bg-field px-[0.8rem] text-base md:text-base";
 
 const DESCRIPTION = "text-[0.9375rem] leading-[1.4]";
 
@@ -217,7 +217,7 @@ const MESSAGE = "text-[0.9375rem] leading-[1.4] font-medium";
  * `styles/app.css` (`[data-choice]`), with the offset ink edge.
  */
 const CHOICE =
-  "flex min-h-12 w-full cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:cursor-pointer [&_input]:accent-ink";
+  "flex min-h-12 w-full cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-field px-[0.8rem] py-[0.7rem] leading-[1.4] select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:cursor-pointer [&_input]:accent-ink";
 
 /** A session day: the main choice of the form, so a bigger card with a bigger box. */
 const DAY_CHOICE = cn(

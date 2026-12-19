@@ -78,6 +78,20 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   is kept for what utilities can't say well: the first screen's shades and
   the header with its scroll-driven logo (`site-header.css`). The fonts (Jost, Barlow Condensed, Mr Dafoe) are
   self-hosted `@fontsource` packages.
+- **Light and dark:** the black pages are the same in both. In the dark
+  theme the light pages go dark too, each in a warm dark of its own (cream
+  a warm coal, paper a lighter espresso, blush a dusky rose, ink bone), and
+  the things you press on them go blush: the surface utilities re-ink the
+  palette under the `theme-dark:` variant, so `text-ink`, `border-ink`,
+  `bg-blush` and `bg-field` follow without classes of their own. The
+  footer's "Utseende" switch picks light, dark or auto
+  ([`theme-switcher.tsx`](src/components/theme-switcher.tsx),
+  [`src/lib/use-theme.ts`](src/lib/use-theme.ts)). Auto is no cookie: CSS follows
+  `prefers-color-scheme`. A pick is kept in the `theme` cookie, which a
+  small script in `<head>` copies onto `<html data-theme>` before the
+  first paint, so nothing flashes. The server never reads it, so the CDN
+  still shares one copy per locale. The admin and sign-in are dark in both;
+  only the admin's course preview changes.
 - Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.

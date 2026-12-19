@@ -5,6 +5,7 @@ import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
 
 import type { AppQueryClient } from "@/lib/query-client";
+import { THEME_SCRIPT } from "@/lib/use-theme";
 import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
@@ -57,7 +58,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         { content: ogLocale(locale), property: "og:locale" },
         { content: "#0d0b0a", name: "theme-color" },
       ],
-      scripts: legacyPolyfillsHeadScripts(),
+      // Light or dark as picked, on `<html>` before the first paint (`lib/use-theme.ts`).
+      scripts: [{ children: THEME_SCRIPT }, ...legacyPolyfillsHeadScripts()],
     };
   },
   notFoundComponent: NotFoundComponent,
@@ -68,7 +70,8 @@ function RootComponent() {
   useSmoothScrollAfterMount();
 
   return (
-    <html lang={locale}>
+    // `THEME_SCRIPT` may set `data-theme` before hydration.
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <PreviewHeadContent deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
       </head>
