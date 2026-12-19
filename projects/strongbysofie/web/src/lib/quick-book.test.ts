@@ -20,12 +20,19 @@ test("lists only the courses you can book", () => {
   expect(listed.hasMore).toBe(false);
 });
 
-test("holds three courses and says when more are open", () => {
-  const four = ["a", "b", "c", "d"].map(openCourse);
+test("lists up to six open courses whole, so the link never hides just one", () => {
+  const six = ["a", "b", "c", "d", "e", "f"].map(openCourse);
 
-  expect(quickBook(four.slice(0, 3)).hasMore).toBe(false);
-  expect(quickBook(four).courses.map((course) => course.id)).toEqual(["a", "b", "c"]);
-  expect(quickBook(four).hasMore).toBe(true);
+  expect(quickBook(six.slice(0, 4))).toEqual({ courses: six.slice(0, 4), hasMore: false });
+  expect(quickBook(six)).toEqual({ courses: six, hasMore: false });
+});
+
+test("holds five courses and says when more are open", () => {
+  const seven = ["a", "b", "c", "d", "e", "f", "g"].map(openCourse);
+  const listed = quickBook(seven);
+
+  expect(listed.courses.map((course) => course.id)).toEqual(["a", "b", "c", "d", "e"]);
+  expect(listed.hasMore).toBe(true);
 });
 
 test("is empty when nothing is open", () => {
