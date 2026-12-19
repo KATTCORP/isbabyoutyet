@@ -8,9 +8,11 @@ export function noIndexHeaders() {
 }
 
 /**
- * `/robots.txt`: crawlers may fetch the home page, the sitemap and the files
- * the home page is drawn with (scripts, styles, photos, icons), and nothing
- * else. It names no other page, so it doesn't advertise where sign-in, admin
+ * `/robots.txt`: crawlers may fetch the home page, the sitemap, the files
+ * the home page is drawn with (scripts, styles, photos, icons), and what a
+ * shared link is shown with: the booking pages' share tags (`/book/`; the
+ * pages say `noindex` themselves) and the share images (`/og/`). Twitter's
+ * and LinkedIn's crawlers fetch neither unless allowed. Nothing else. It names no other page, so it doesn't advertise where sign-in, admin
  * or the design proposals live. Those pages also say `noindex` themselves.
  */
 export function robotsTxt(origin: string) {
@@ -20,6 +22,8 @@ Allow: /$
 Allow: /sitemap.xml
 Allow: /assets/
 Allow: /photos/
+Allow: /og/
+Allow: /book/
 Allow: /_vercel/image
 Allow: /favicon.svg
 Allow: /apple-touch-icon.png

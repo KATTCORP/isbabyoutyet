@@ -13,6 +13,7 @@ export default defineConfig({
     env: {
       VITE_CONVEX_SITE_URL: "https://example.invalid",
       VITE_CONVEX_URL: "https://example.invalid",
+      VITE_SHARE_IMAGE_BUILD: "test",
       VITE_SITE_URL: "https://example.test",
     },
     include: ["src/**/*.test.{ts,tsx}"],

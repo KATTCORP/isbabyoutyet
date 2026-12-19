@@ -13,8 +13,9 @@ const loader: (opts: {
   params: { slug: string };
 }) => Promise<object> = Route.options.loader;
 
-// @ts-expect-error — the head reads nothing from its match
-const head: () => { meta: ReadonlyArray<object> } = Route.options.head;
+// @ts-expect-error — the head reads only what the loader returned
+const head: (opts: { loaderData: object | undefined }) => { meta: ReadonlyArray<object> } =
+  Route.options.head;
 
 /** What the stub query client asks for each Convex read. */
 type QueryRunner = Parameters<typeof stubQueryClientResource>[0];
@@ -70,6 +71,29 @@ test("a draft, deleted or unknown course is not found by any address, from the l
   }
 });
 
-test("the booking page asks search engines to leave it out", () => {
-  expect(head().meta).toContainEqual({ content: "noindex, nofollow", name: "robots" });
+test("the booking page asks search engines to leave it out, and shares the course's own image", async () => {
+  await using client = stubQueryClientResource(async () => COURSE ?? null);
+  const loaderData = await loader({
+    context: { queryClient: client.queryClient },
+    location: { searchStr: "" },
+    params: { slug: "mammatraning-var-2027" },
+  });
+
+  const meta = head({ loaderData }).meta;
+  expect(meta).toContainEqual({ content: "noindex, nofollow", name: "robots" });
+  expect(meta).toContainEqual({
+    content: expect.stringMatching(
+      /^https:\/\/example\.test\/og\/course\/mammatraning-var-2027\/sv-[0-9a-z]+$/,
+    ),
+    property: "og:image",
+  });
+  expect(meta).toContainEqual({
+    content: "Mammaträning vår · Strong by Sofie",
+    property: "og:title",
+  });
+  // Before it has loaded, the page's own tags still say so.
+  expect(head({ loaderData: undefined }).meta).toContainEqual({
+    content: "noindex, nofollow",
+    name: "robots",
+  });
 });

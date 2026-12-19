@@ -30,7 +30,7 @@ function cacheHeaders(response: Response): CacheHeaders {
   };
 }
 
-const COURSE_PAGE = "public, s-maxage=300, stale-while-revalidate=86400";
+const COURSE_PAGE = "public, s-maxage=300, stale-while-revalidate=600";
 
 const privateHeaders = {
   cacheControl: "private, no-store",
@@ -50,12 +50,12 @@ describe("sharedCacheFor", () => {
     for (const path of ["/", "/book/mammatraning-var-2027"]) {
       expect(sharedCacheFor(path)).toMatchObject({
         sameFor: "language",
-        staleSeconds: 86_400,
+        staleSeconds: 600,
         tags: ["courses"],
       });
     }
-    // Nothing corrects a calendar file or link after it loads, so a copy a
-    // purge missed is served stale for minutes, not a day.
+    // Nothing corrects a calendar file or link after it loads: like the
+    // pages, a copy a purge missed is served stale for ten minutes at most.
     for (const path of [
       "/calendar/mammatraning-var-2027.ics",
       "/calendar/mammatraning-var-2027/google/tue",
@@ -65,6 +65,16 @@ describe("sharedCacheFor", () => {
         sameFor: "language",
         staleSeconds: 600,
         tags: ["courses"],
+      });
+    }
+    // A share image's address is a checksum of it, language included: one
+    // copy is everyone's, for good.
+    for (const path of ["/og/home/sv-abc123", "/og/course/mammatraning-var-2027/en-abc123"]) {
+      expect(sharedCacheFor(path)).toMatchObject({
+        immutable: true,
+        maxAgeSeconds: 31_536_000,
+        sameFor: "everyone",
+        tags: [],
       });
     }
     for (const path of ["/robots.txt", "/sitemap.xml"]) {
@@ -82,6 +92,13 @@ describe("sharedCacheFor", () => {
       "/book/a/b",
       "/calendar/x",
       "/calendar/admin/abc123.ics",
+      // Made-up courses, drawn afresh each time.
+      "/og/preview",
+      // The fixed addresses only redirect to the current checksum.
+      "/og",
+      "/og/home",
+      "/og/course/mammatraning-var-2027",
+      "/og/course/a/b/c",
     ]) {
       expect(sharedCacheFor(path)).toBeNull();
     }
@@ -187,6 +204,33 @@ describe("finishCaching", () => {
       vary: "Accept-Language",
     });
     expect(response.headers.get("location")).toBe("/book/mammatraning-var-2027");
+  });
+
+  it("keeps a share image for good, in browsers too, and never its redirect", () => {
+    const image = new Response("png", { headers: { "content-type": "image/png", vary: "Cookie" } });
+    const moved = new Response(null, { headers: { location: "/og/home/sv-new" }, status: 307 });
+
+    expect(
+      cacheHeaders(
+        finishCaching(image, {
+          ...anonymousSv,
+          request: request("/og/home/sv-new", { headers: sv }),
+        }),
+      ),
+    ).toEqual({
+      cacheControl: "public, max-age=31536000, immutable",
+      cdnCacheControl: "public, s-maxage=31536000, stale-while-revalidate=0",
+      tags: null,
+      vary: null,
+    });
+    expect(
+      cacheHeaders(
+        finishCaching(moved, {
+          ...anonymousSv,
+          request: request("/og/home/sv-old", { headers: sv }),
+        }),
+      ).cacheControl,
+    ).toBe("private, no-store");
   });
 
   it("serves a stale Google Calendar link for ten minutes at most", () => {

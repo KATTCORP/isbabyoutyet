@@ -1,23 +1,24 @@
 import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
 
+import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "@/lib/og/share-courses";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { absoluteUrl } from "@/lib/site-url";
 import { m } from "@/paraglide/messages";
 
-/** The picture a shared link shows: the logo, the line and the group cheering. */
-const SHARE_IMAGE = {
-  height: 630,
-  path: "/photos/og.jpg",
-  width: 1200,
-} as const satisfies ShareImage;
+/**
+ * Strong by Sofie's picture for search engines (schema.org's `image`): the
+ * logo, the line and the group cheering. Fixed, unlike the share images.
+ */
+const BUSINESS_IMAGE_PATH = "/photos/og.jpg";
 
-type ShareImage = {
-  readonly height: number;
+/** The picture a shared link shows: a drawn share image (`/og/...`) and what it shows, in words. */
+export type ShareImage = {
+  readonly alt: string;
+  /** `homeShareImagePath` or `courseShareImagePath`: its current version. */
   readonly path: string;
-  readonly width: number;
 };
 
-type HeadMeta =
+export type HeadMetaTag =
   | { readonly content: string; readonly name: string }
   | { readonly content: string; readonly property: string }
   | { readonly title: string };
@@ -95,7 +96,7 @@ function homeStructuredData(origin: string): StructuredData {
         containedInPlace: { "@type": "SportsActivityLocation", name: MALMO_MUAY_THAI.name },
         description: m.home_meta_description(),
         email: CONTACT_EMAIL,
-        image: absoluteUrl(SHARE_IMAGE.path, origin),
+        image: absoluteUrl(BUSINESS_IMAGE_PATH, origin),
         name: m.app_name(),
         sameAs: [INSTAGRAM_URL],
         url: home,
@@ -104,29 +105,69 @@ function homeStructuredData(origin: string): StructuredData {
   };
 }
 
+/** What a shared link to one page shows. */
+type SharedPage = {
+  readonly description: string;
+  readonly image: ShareImage;
+  /** The page's own path. */
+  readonly path: string;
+  readonly title: string;
+};
+
+/** How a shared link looks: Open Graph, which most apps read, and Twitter's card. */
+function shareMeta(origin: string, page: SharedPage): ReadonlyArray<HeadMetaTag> {
+  const image = absoluteUrl(page.image.path, origin);
+  return [
+    { content: "website", property: "og:type" },
+    { content: absoluteUrl(page.path, origin), property: "og:url" },
+    { content: page.title, property: "og:title" },
+    { content: page.description, property: "og:description" },
+    { content: image, property: "og:image" },
+    { content: "image/png", property: "og:image:type" },
+    { content: String(SHARE_IMAGE_WIDTH), property: "og:image:width" },
+    { content: String(SHARE_IMAGE_HEIGHT), property: "og:image:height" },
+    { content: page.image.alt, property: "og:image:alt" },
+    { content: "summary_large_image", name: "twitter:card" },
+    { content: page.title, name: "twitter:title" },
+    { content: page.description, name: "twitter:description" },
+    { content: image, name: "twitter:image" },
+    { content: page.image.alt, name: "twitter:image:alt" },
+  ];
+}
+
 /**
  * The home page's `<meta>` tags: its own title and description, and how a
- * shared link looks (Open Graph, which most apps read, and Twitter's card).
+ * shared link looks, with the courses coming up in its image.
  */
-export function homeMeta(origin: string): ReadonlyArray<HeadMeta> {
-  const image = absoluteUrl(SHARE_IMAGE.path, origin);
+export function homeMeta(origin: string, image: ShareImage): ReadonlyArray<HeadMetaTag> {
   return [
     { title: m.home_meta_title() },
     { content: m.home_meta_description(), name: "description" },
-    { content: "website", property: "og:type" },
-    { content: absoluteUrl("/", origin), property: "og:url" },
-    { content: m.home_meta_title(), property: "og:title" },
-    { content: m.home_meta_description(), property: "og:description" },
-    { content: image, property: "og:image" },
-    { content: String(SHARE_IMAGE.width), property: "og:image:width" },
-    { content: String(SHARE_IMAGE.height), property: "og:image:height" },
-    { content: m.home_share_image_alt(), property: "og:image:alt" },
-    { content: "summary_large_image", name: "twitter:card" },
-    { content: m.home_meta_title(), name: "twitter:title" },
-    { content: m.home_meta_description(), name: "twitter:description" },
-    { content: image, name: "twitter:image" },
-    { content: m.home_share_image_alt(), name: "twitter:image:alt" },
+    ...shareMeta(origin, {
+      description: m.home_meta_description(),
+      image,
+      path: "/",
+      title: m.home_meta_title(),
+    }),
   ];
+}
+
+/** A course's booking page as a shared link shows it: its name, its words and its own image. */
+export type CourseShare = {
+  readonly description: string;
+  readonly image: ShareImage;
+  readonly slug: string;
+  readonly title: string;
+};
+
+/** A booking page's sharing tags (the page's title and `noindex` are its own). */
+export function courseShareMeta(origin: string, course: CourseShare): ReadonlyArray<HeadMetaTag> {
+  return shareMeta(origin, {
+    description: course.description,
+    image: course.image,
+    path: `/book/${encodeURIComponent(course.slug)}`,
+    title: m.og_course_title({ course: course.title }),
+  });
 }
 
 /** The structured data as the JSON-LD script tag search engines look for. */

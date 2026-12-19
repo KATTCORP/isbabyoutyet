@@ -12,11 +12,13 @@
  *    `Accept-Language`. A signed-in render is never shared (its HTML carries
  *    the visitor's Convex token).
  * 3. **Until it changes.** Course pages are tagged `courses`, which a write
- *    to a public course purges (`backend/convex/cdnPurge.ts`); places left
- *    change with every booking without a purge, so the pages read them live
- *    after the first load. The calendar files and links, which nothing
- *    corrects after they load, are served stale for minutes, not a day. A
- *    deploy starts an empty cache.
+ *    to a public course, or a booking that fills a day or frees a full
+ *    one's place, purges (`backend/convex/cdnPurge.ts`); other counts of
+ *    places left purge nothing, so the pages read them live after the first
+ *    load. A stale copy is served for ten minutes at most. The
+ *    share images (`/og/...`) are kept for good instead: their address is a
+ *    checksum of what they show, so a purged page names a new one. A deploy
+ *    starts an empty cache.
  *
  * Static files (`/assets`, `/photos`, …) never reach this: Vercel serves
  * them, with the headers `vite.config.ts` gives them.
@@ -37,6 +39,8 @@ const ONE_YEAR_SECONDS = 31_536_000;
 const PRIVATE = "private, no-store";
 /** The CDN holds the copy; a browser asks for it every time, so a deploy or a purge shows at once. */
 const BROWSER_REVALIDATES = "public, max-age=0, must-revalidate";
+/** An address whose content never changes. */
+const BROWSER_KEEPS_FOR_GOOD = `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
 /**
  * Never kept by a browser: a slug can be renamed back, and a redirect a
  * browser kept from it would then loop. The CDN's copy is purged instead.
@@ -47,6 +51,11 @@ const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 307, 308]);
 
 /** How the CDN shares a response. */
 export type SharedCache = {
+  /**
+   * What is at the address never changes (it names a checksum of it), so
+   * browsers keep it for good too. Otherwise they ask the CDN every time.
+   */
+  immutable: boolean;
   /** Seconds the CDN serves its copy without asking the server. */
   maxAgeSeconds: number;
   /**
@@ -61,26 +70,18 @@ export type SharedCache = {
 };
 
 /**
- * The home page, the booking pages, and their old addresses' redirects.
- * Purged when a public course changes; otherwise fresh for five minutes,
- * then served while a new render is made for a day. The places left in the
- * HTML may be that old, which the page's live query corrects right after it
- * loads.
+ * The home page, the booking pages, a course's calendar file and Google
+ * Calendar links, and their old addresses' redirects. Purged when a public
+ * course changes or a day of one fills up or gets a place back; otherwise
+ * fresh for five minutes, then served while a new render is made for ten
+ * minutes at most. So a copy that nothing purged (a round that ended at
+ * midnight, a count of places left) is a quarter of an hour old at most:
+ * the share image it names, the calendar entries, which nothing corrects
+ * after they load. The places left in the HTML are corrected by the page's
+ * live query right after it loads.
  */
 const COURSE_PAGES = {
-  maxAgeSeconds: FIVE_MINUTES_SECONDS,
-  sameFor: "language",
-  staleSeconds: ONE_DAY_SECONDS,
-  tags: [COURSES_CACHE_TAG],
-} as const satisfies SharedCache;
-
-/**
- * A course's calendar file and Google Calendar links (and their old
- * addresses' redirects). Purged like the pages, but nothing corrects them
- * after they load, so a copy a purge missed is served stale for ten minutes
- * at most, not a day.
- */
-const COURSE_CALENDAR = {
+  immutable: false,
   maxAgeSeconds: FIVE_MINUTES_SECONDS,
   sameFor: "language",
   staleSeconds: TEN_MINUTES_SECONDS,
@@ -88,11 +89,30 @@ const COURSE_CALENDAR = {
 } as const satisfies SharedCache;
 
 /**
+ * The share images, `/og/home/<version>` and `/og/course/<slug>/<version>`:
+ * the version is a checksum of what the image shows and the build that drew
+ * it, so the copy is good forever, for everyone (the language is in the
+ * address too). Never purged: a changed course gets a new address, which
+ * the purged pages name. Their redirects to the current version are not
+ * shared at all (`isShareable`), so they are always the current one.
+ */
+const SHARE_IMAGES = {
+  immutable: true,
+  maxAgeSeconds: ONE_YEAR_SECONDS,
+  sameFor: "everyone",
+  staleSeconds: 0,
+  tags: [],
+} as const satisfies SharedCache;
+
+const SHARE_IMAGE_PATH = /^\/og\/(?:home\/[^/]+|course\/[^/]+\/[^/]+)$/;
+
+/**
  * Made from the site's address alone, which only a deploy changes, and a
  * deploy starts an empty cache. Rendered again once a day in the
  * background anyway, so a bad copy can't stay.
  */
 const UNTIL_DEPLOY = {
+  immutable: false,
   maxAgeSeconds: ONE_DAY_SECONDS,
   sameFor: "everyone",
   staleSeconds: ONE_YEAR_SECONDS,
@@ -109,7 +129,10 @@ const LOCALE_KEYED = new RegExp(LOCALE_KEYED_PATHS);
  */
 export function sharedCacheFor(pathname: string): SharedCache | null {
   if (LOCALE_KEYED.test(pathname)) {
-    return pathname.startsWith("/calendar/") ? COURSE_CALENDAR : COURSE_PAGES;
+    return COURSE_PAGES;
+  }
+  if (SHARE_IMAGE_PATH.test(pathname)) {
+    return SHARE_IMAGES;
   }
   if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
     return UNTIL_DEPLOY;
@@ -151,8 +174,8 @@ function ownPrivateCache(response: Response, pathname: string) {
 
 /**
  * Whether every request sharing this one's cache key gets this response:
- * a successful read (or a course's redirect), nobody's own, rendered in the
- * locale its key stands for.
+ * a successful read (or a course's redirect), nobody's own, rendered in
+ * the locale its key stands for.
  */
 function isShareable(response: Response, opts: CdnCacheOptions & { cache: SharedCache }) {
   const request = opts.request;
@@ -211,7 +234,10 @@ export function finishCaching(response: Response, opts: CdnCacheOptions) {
     return finished;
   }
   const redirect = REDIRECT_STATUSES.has(response.status);
-  finished.headers.set("Cache-Control", redirect ? BROWSER_NEVER_KEEPS : BROWSER_REVALIDATES);
+  finished.headers.set(
+    "Cache-Control",
+    redirect ? BROWSER_NEVER_KEEPS : cache.immutable ? BROWSER_KEEPS_FOR_GOOD : BROWSER_REVALIDATES,
+  );
   finished.headers.set(
     "Vercel-CDN-Cache-Control",
     `public, s-maxage=${cache.maxAgeSeconds}, stale-while-revalidate=${cache.staleSeconds}`,

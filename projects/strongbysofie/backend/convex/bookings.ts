@@ -35,9 +35,10 @@ import { paymentInstructions } from "../src/payment";
 import { buildReceipt, formatReceiptNumber, receiptYear } from "../src/receipts";
 import type { StoredReceipt } from "../src/receipts";
 import type { StoredSeller } from "../src/seller";
+import { COURSES_CACHE_TAG } from "../src/cacheTags";
 import { stockholmDate } from "../src/timeZone";
 import { components, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
@@ -183,6 +184,30 @@ async function fullSessionIds(
   return opts.sessionIds.filter((id) => (taken.get(id) ?? 0) >= limit);
 }
 
+/**
+ * After a booking took its places (`freed: false`) or gave them back
+ * (`freed: true`): a day that just filled up, or just got a place again,
+ * changes what the cached public pages say ("Fullbokad") and which share
+ * image they name, so the web app's CDN drops them (`COURSES_CACHE_TAG`).
+ * Any other count purges nothing: the pages read places left live.
+ */
+async function purgeIfDayFilledOrFreed(
+  ctx: Pick<QueryCtx, "db"> & Pick<MutationCtx, "runMutation">,
+  opts: { booking: { courseId: Id<"courses">; sessionIds: ReadonlyArray<string> }; freed: boolean },
+) {
+  const course = await getLiveCourse(ctx, opts.booking.courseId);
+  const limit = course === null ? null : spotsPerSession(course);
+  if (course === null || limit === null || course.status === "draft") {
+    return;
+  }
+  const taken = await spotsTakenBySession(ctx, course);
+  const edge = opts.freed ? limit - 1 : limit;
+  if (opts.booking.sessionIds.some((id) => (taken.get(id) ?? 0) === edge)) {
+    // Nested: a machine builder's `ctx.db` isn't the one `requestCdnPurge` takes.
+    await ctx.runMutation(internal.cdnPurge.request, { tags: [COURSES_CACHE_TAG] });
+  }
+}
+
 /** `BookingConfirmation` (`src/bookings.ts`): what `start` answers. */
 const bookingConfirmationValidator = v.object({
   accessToken: v.string(),
@@ -300,6 +325,10 @@ export const start = machineMutation({
       },
       { type: "PARTICIPANT_BOOKED" },
     );
+    await purgeIfDayFilledOrFreed(ctx, {
+      booking: { courseId: course._id, sessionIds: accepted.sessionIds },
+      freed: false,
+    });
     await bookingRateLimiter.limit(ctx, "bookingsPerEmail", { key: accepted.participant.email });
     await bookingRateLimiter.limit(ctx, "bookingsSiteWide");
     // Its first attempt is scheduled at once. A nested mutation: a start can't create
@@ -1091,6 +1120,7 @@ export const cancel = machineMutation({
     if (booking.state.kind !== "cancelled") {
       await bookingMachine.send(ctx, booking._id, { type: "ADMIN_CANCELLED" });
       await ctx.db.patch("bookings", booking._id, { updatedAt: Date.now() });
+      await purgeIfDayFilledOrFreed(ctx, { booking, freed: true });
     }
     return null;
   },
