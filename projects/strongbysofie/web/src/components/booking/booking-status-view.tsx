@@ -214,6 +214,7 @@ function RetryPayment(props: { onRetry: OnRetryPayment }) {
   const problem = form.formState.errors.root?.message;
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async () => {
         const answer = await props.onRetry().catch(() => "failed" as const);
