@@ -103,7 +103,7 @@ function receiptContext(opts: {
       approvedForFSkatt: DEMO_SELLER.approvedForFSkatt,
       name: DEMO_SELLER.name,
       organisationNumberEncrypted: "",
-      vat: opts.single ? { ratePercent: 6, registered: true } : DEMO_SELLER.vat,
+      vat: opts.single ? DEMO_SELLER.vat : { registered: false },
     },
     sessionIds: booking.booking.sessionIds,
     sessionsPerWeek: booking.booking.sessionIds.length,

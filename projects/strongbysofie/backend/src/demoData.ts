@@ -79,7 +79,9 @@ export const DEMO_SELLER: Seller = {
   name: "Sofie Exempelsson (demo)",
   organisationNumber: "000000-0000",
   payment: { bankgiro: "000-0000", swish: "070-174 06 99", termsDays: 10 },
-  vat: { registered: false },
+  // VAT-registered at 6 %, as Sofie's training is, so previews show the
+  // price's VAT note and receipts carry the VAT in their amounts.
+  vat: { ratePercent: 6, registered: true },
 };
 
 /** A demo booking's state: unpaid, paid on a day in a way, or cancelled. */
