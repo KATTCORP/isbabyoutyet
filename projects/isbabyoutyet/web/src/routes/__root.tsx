@@ -180,20 +180,18 @@ function RootComponent() {
   });
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      {/* Phosphor icons render in the two-tone "duotone" style app-wide */}
-      <IconContext.Provider value={{ weight: "duotone" }}>
-        <TooltipProvider>
-          <LocaleProvider locale={locale}>
-            <RenderedAtProvider renderedAt={context.renderedAt}>
-              <RootDocument locale={locale}>
-                <Outlet />
-              </RootDocument>
-            </RenderedAtProvider>
-          </LocaleProvider>
-        </TooltipProvider>
-      </IconContext.Provider>
-    </ThemeProvider>
+    // Phosphor icons render in the two-tone "duotone" style app-wide
+    <IconContext.Provider value={{ weight: "duotone" }}>
+      <TooltipProvider>
+        <LocaleProvider locale={locale}>
+          <RenderedAtProvider renderedAt={context.renderedAt}>
+            <RootDocument locale={locale}>
+              <Outlet />
+            </RootDocument>
+          </RenderedAtProvider>
+        </LocaleProvider>
+      </TooltipProvider>
+    </IconContext.Provider>
   );
 }
 
@@ -324,12 +322,18 @@ export function RootDocument(props: { children: ReactNode; locale: SupportedLoca
         <HeadContent />
       </head>
       <body>
-        <NavigationProgress />
-        {props.children}
-        {showPreviewDevTools ? <DevBar /> : null}
-        <Toaster />
-        <Analytics />
-        {showPreviewDevTools ? <TanStackAppDevtools /> : null}
+        {/* Inside <body>, not around <html>, so its inline script is the
+            body's first child: it sets the theme before anything paints, and
+            React doesn't log that it can't order a script outside the
+            document. */}
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <NavigationProgress />
+          {props.children}
+          {showPreviewDevTools ? <DevBar /> : null}
+          <Toaster />
+          <Analytics />
+          {showPreviewDevTools ? <TanStackAppDevtools /> : null}
+        </ThemeProvider>
         <Scripts />
       </body>
     </html>

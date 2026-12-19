@@ -92,21 +92,28 @@ function RootComponent() {
   useSmoothScrollAfterMount();
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <TooltipProvider>
-        <html lang={locale}>
-          <head>
-            <HeadContent />
-          </head>
-          <body className="min-h-dvh antialiased">
+    <TooltipProvider>
+      {/* next-themes sets the theme class and color-scheme on <html> before
+          React loads, so those attributes legitimately differ from the
+          server's. */}
+      <html lang={locale} suppressHydrationWarning>
+        <head>
+          <HeadContent />
+        </head>
+        <body className="min-h-dvh antialiased">
+          {/* Inside <body>, not around <html>, so its inline script is the
+              body's first child: it sets the theme before anything paints,
+              and React doesn't log that it can't order a script outside the
+              document. */}
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <SiteHeader />
             <Outlet />
             <Toaster />
-            <Scripts />
-          </body>
-        </html>
-      </TooltipProvider>
-    </ThemeProvider>
+          </ThemeProvider>
+          <Scripts />
+        </body>
+      </html>
+    </TooltipProvider>
   );
 }
 
