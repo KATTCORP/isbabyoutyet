@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Light, dark, or whatever the device is set to: the visitor's pick from the
- * footer (`ThemeSwitcher`). A seam over two things outside React: the
- * `theme` cookie that keeps the pick, and `<html data-theme>`, which
- * `styles/app.css` reads (the `theme-dark:` variant).
+ * Light, dark, or whatever the device is set to: the visitor's pick with
+ * the header's theme button (`ThemeSwitcher`). A seam over two things
+ * outside React: the `theme` cookie that keeps the pick, and
+ * `<html data-theme>`, which `styles/app.css` reads (the `theme-dark:` variant).
  *
  * "System" is no cookie and no attribute, so the page follows
  * `prefers-color-scheme` in CSS alone, live. A pick is written to both; on
@@ -13,9 +13,7 @@ import { useSyncExternalStore } from "react";
  * cookie: the HTML is the same for every theme, so the CDN keeps sharing one
  * copy per locale (see the README's Caching).
  */
-export const THEME_CHOICES = ["light", "dark", "system"] as const;
-
-export type ThemeChoice = (typeof THEME_CHOICES)[number];
+export type ThemeChoice = "light" | "dark" | "system";
 
 const COOKIE = "theme";
 
