@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 import { cn } from "@workspace/ui/lib/utils";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";

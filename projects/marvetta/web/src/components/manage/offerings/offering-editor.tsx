@@ -1,10 +1,10 @@
 import type { Doc, Id } from "@marvetta/backend/convex/_generated/dataModel";
 import type { OfferingInput } from "@marvetta/backend/convex/offerings";
 import type { OfferingKind } from "@marvetta/backend/convex/validators";
+import { AlertDialogContent, SheetContent } from "@workspace/ui-patterns/overlays";
 import {
   AlertDialog,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -12,13 +12,7 @@ import {
   AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@workspace/ui/components/sheet";
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@workspace/ui/components/sheet";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { ArchiveIcon, EyeIcon, Undo2Icon } from "lucide-react";
 import type { ReactNode } from "react";

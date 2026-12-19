@@ -1,6 +1,7 @@
 import { CheckIcon } from "@phosphor-icons/react";
 import { fireEvent } from "@testing-library/react";
-import { Dialog, DialogContent } from "@workspace/ui/components/dialog";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
+import { Dialog } from "@workspace/ui/components/dialog";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 import { renderResource } from "@/test/renderResource";
 import {

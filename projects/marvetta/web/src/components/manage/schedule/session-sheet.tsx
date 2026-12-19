@@ -4,6 +4,7 @@ import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { Doc, Id } from "@marvetta/backend/convex/_generated/dataModel";
 import type { StudioLocation } from "@marvetta/backend/convex/validators";
 import { spotsLeft } from "@marvetta/backend/src/bookingRules";
+import { SheetContent } from "@workspace/ui-patterns/overlays";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -11,13 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@workspace/ui/components/sheet";
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@workspace/ui/components/sheet";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "cn";
 import {

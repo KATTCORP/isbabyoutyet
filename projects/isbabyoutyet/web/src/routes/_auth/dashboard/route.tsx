@@ -3,7 +3,7 @@ import { load, swr, useQuery } from "@raf-query/react";
 import { use } from "react";
 import { convexQuery } from "@workspace/convex-query";
 import { ButtonGroup } from "@workspace/ui/components/button-group";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { BabyIcon, PlusIcon, UserIcon } from "@phosphor-icons/react";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";

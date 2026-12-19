@@ -7,10 +7,10 @@ import {
   receiptYear,
 } from "@strongbysofie/backend/src/receipts";
 import { Link } from "@tanstack/react-router";
+import { AlertDialogContent } from "@workspace/ui-patterns/overlays";
 import {
   AlertDialog,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,

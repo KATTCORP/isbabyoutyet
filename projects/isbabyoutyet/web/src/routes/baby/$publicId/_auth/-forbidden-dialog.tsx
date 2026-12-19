@@ -2,10 +2,10 @@ import { useI18n } from "@/lib/i18n";
 import type { OverlayControl } from "@/lib/overlay-nav";
 import { BabyIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { buttonVariants } from "@workspace/ui/components/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,

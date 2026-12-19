@@ -1,6 +1,6 @@
 import { Button } from "@workspace/ui/components/button";
 import { ButtonGroup, ButtonGroupSeparator } from "@workspace/ui/components/button-group";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import {
   ChatCircleTextIcon,

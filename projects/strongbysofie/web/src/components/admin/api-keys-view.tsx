@@ -7,11 +7,11 @@ import type {
   McpTokenState,
 } from "@strongbysofie/backend/src/mcpTokens";
 import { Link } from "@tanstack/react-router";
+import { AlertDialogContent } from "@workspace/ui-patterns/overlays";
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,

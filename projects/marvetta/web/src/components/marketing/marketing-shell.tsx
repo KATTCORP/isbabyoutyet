@@ -15,7 +15,7 @@ import { companyName, contactEmail, mailtoHref } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import { locales } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 
 type NavLink = { label: () => string; to: LinkProps["to"] };
 

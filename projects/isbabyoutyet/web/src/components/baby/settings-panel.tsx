@@ -1,4 +1,5 @@
 import type { BrowserPushHandle } from "@/lib/use-browser-push-capability";
+import { AlertDialogContent, DialogContent } from "@workspace/ui-patterns/overlays";
 import {
   Item,
   ItemActions,
@@ -12,7 +13,6 @@ import {
 import {
   AlertDialog,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -20,7 +20,7 @@ import {
   AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import {
   Select,
   SelectContent,

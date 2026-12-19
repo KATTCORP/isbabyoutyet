@@ -3,11 +3,11 @@ import type { CourseStatus } from "@strongbysofie/backend/src/courseRules";
 import type { Weekday } from "@strongbysofie/backend/src/courses";
 import type { SellerVat } from "@strongbysofie/backend/src/seller";
 import { Link } from "@tanstack/react-router";
+import { AlertDialogContent } from "@workspace/ui-patterns/overlays";
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,

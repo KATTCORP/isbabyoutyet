@@ -59,7 +59,7 @@ points the app at that backend (`VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`,
   [`src/styles/coming-soon.css`](src/styles/coming-soon.css). Motion stops
   under `prefers-reduced-motion`; the stopwatch then reads 0:30 at once.
 - **Color mode** is `next-themes` (set up in `__root.tsx`) with the shared
-  `ModeToggle`; the app's tokens for light and dark are in `src/styles/app.css`,
+  `ModeToggle` (`@workspace/ui-patterns/mode-toggle`); the app's tokens for light and dark are in `src/styles/app.css`,
   the marketing site's brand tokens in `src/styles/marketing.css`.
 - The favicon is a single SVG (`public/favicon.svg`); `public/og.png` is the
   1200×630 sharing card. There is no web app manifest, service worker or PNG

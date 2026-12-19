@@ -1,6 +1,6 @@
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,

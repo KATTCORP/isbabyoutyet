@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { BookingView } from "@marvetta/backend/convex/booking";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@workspace/ui/components/dialog";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
+import { Dialog, DialogDescription, DialogTitle } from "@workspace/ui/components/dialog";
 import { cn } from "cn";
 import {
   ArrowLeftIcon,

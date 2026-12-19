@@ -18,7 +18,7 @@ their sources live in `src/data/cutGuide.ts`.
 
 ## UX contracts
 
-- **Header** is sticky and holds color mode (`@workspace/ui` `ModeToggle`, via
+- **Header** is sticky and holds color mode (`@workspace/ui-patterns/mode-toggle`, via
   `next-themes` in `__root.tsx`), the °C/°F toggle, and the language dropdown
   (region codes GB / US / SE, no emoji flags). Dark tokens are in
   `src/styles/app.css`.

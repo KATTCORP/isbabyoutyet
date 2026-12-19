@@ -1,8 +1,8 @@
 import type { Id } from "@strongbysofie/backend/convex/_generated/dataModel";
+import { AlertDialogContent } from "@workspace/ui-patterns/overlays";
 import {
   AlertDialog,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,

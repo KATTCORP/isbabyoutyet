@@ -12,7 +12,7 @@ import type { WaitlistFormProps } from "@/components/waitlist";
 import { mailtoHref } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
-import { ModeToggle } from "@workspace/ui/components/mode-toggle";
+import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
 
 type SellingPoint = {
   body: () => string;

@@ -2,10 +2,10 @@ import type { FunctionReturnType } from "convex/server";
 import type { api } from "@marvetta/backend/convex/_generated/api";
 import type { RefundChoice } from "@marvetta/backend/src/bookingRules";
 import { refundAmount } from "@marvetta/backend/src/bookingRules";
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,

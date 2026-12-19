@@ -1,3 +1,4 @@
+import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Button } from "@workspace/ui/components/button";
 import { load, swr, useQuery } from "@raf-query/react";
 import { use } from "react";
@@ -13,7 +14,6 @@ import {
 } from "@workspace/ui/components/card";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,

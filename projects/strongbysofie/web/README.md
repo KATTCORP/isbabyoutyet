@@ -84,7 +84,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   the things you press on them go blush: the surface utilities re-ink the
   palette under the `theme-dark:` variant, so `text-ink`, `border-ink`,
   `bg-blush` and `bg-field` follow without classes of their own. The header has the shared
-  `ModeToggle` from `@workspace/ui` beside the language button: a sun or
+  `ModeToggle` from `@workspace/ui-patterns/mode-toggle` beside the language button: a sun or
   moon (the theme shown now) that opens a menu of Ljust, Mörkt and
   Enhetens inställning, the current one checked, in Sofie's words through
   its `labels` prop. The theme is `next-themes`, as in the other apps: the
