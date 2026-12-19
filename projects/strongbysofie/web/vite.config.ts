@@ -10,7 +10,12 @@ import { sentryVitePlugins } from "@workspace/sentry/vite";
 import { readFileSync } from "node:fs";
 
 import { parseBuildEnv } from "./src/lib/build-env.ts";
-import { PRODUCTION_SITE_URL, REDIRECTED_HOSTS } from "@strongbysofie/backend/src/site";
+import {
+  LIVE_PREVIEW_BRANCH,
+  LIVE_PREVIEW_SITE_URL,
+  PRODUCTION_SITE_URL,
+  REDIRECTED_HOSTS,
+} from "@strongbysofie/backend/src/site";
 
 import { emailAssetCors } from "./src/lib/email-asset-cors.ts";
 import { hostRedirectRoutes } from "./src/lib/host-redirects.ts";
@@ -98,6 +103,16 @@ function requireBuildEnv(): Plugin {
   };
 }
 
+/**
+ * The live preview's build is made for `LIVE_PREVIEW_SITE_URL` (see
+ * `backend/scripts/vercelEnv.ts`), so its branch's own `vercel.app` host
+ * sends everyone there. Every other build leaves its hosts alone.
+ */
+const livePreviewBranchHost =
+  process.env.VERCEL_GIT_COMMIT_REF === LIVE_PREVIEW_BRANCH
+    ? process.env.VERCEL_BRANCH_URL
+    : undefined;
+
 const config = defineConfig({
   plugins: [
     requireBuildEnv(),
@@ -163,6 +178,10 @@ const config = defineConfig({
           routes: [
             // The old addresses go to the site's own one first, before anything is served.
             ...hostRedirectRoutes({ hosts: REDIRECTED_HOSTS, target: PRODUCTION_SITE_URL }),
+            ...hostRedirectRoutes({
+              hosts: livePreviewBranchHost ? [livePreviewBranchHost] : [],
+              target: LIVE_PREVIEW_SITE_URL,
+            }),
             ...localeCacheKeyRoutes({
               cookieName: localeCookieName,
               locales: inlangSettings.locales,

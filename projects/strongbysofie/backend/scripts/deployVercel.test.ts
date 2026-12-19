@@ -6,6 +6,7 @@ import { fakeConvexCli } from "@workspace/convex-cli/testing";
 import { ConfigProvider, Effect, FileSystem, Layer, Result } from "effect";
 import { DEV_PERSONAL_DATA_KEY } from "../src/personalDataCrypto";
 import { MERGE_QUEUE_PLACEHOLDER_CONVEX_URL } from "../src/previewDeploy";
+import { LIVE_PREVIEW_BRANCH } from "../src/site";
 import { deployVercel, webEnvFile } from "./deployVercel";
 import { PersonalDataKeyError } from "./vercelEnv";
 
@@ -138,6 +139,28 @@ describe("deployVercel", () => {
       expect(deploy.written.get(webEnvFile)).toContain(`VITE_CONVEX_URL=${CONVEX_URL}\n`);
       expect(deploy.written.get(webEnvFile)).toContain(
         "VITE_SITE_URL=https://strongbysofie-git-feat-demo.vercel.app\n",
+      );
+    }),
+  );
+
+  it.effect("live preview: builds for its own domain, not its branch URL", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex(() => Effect.succeed(`${CONVEX_URL}\n`));
+      const deploy = deployWith({
+        convex,
+        env: {
+          ...previewEnv,
+          VERCEL_BRANCH_URL:
+            "strongbysofie-git-preview-strongbysofie-alex-katts-projects.vercel.app",
+          VERCEL_GIT_COMMIT_REF: LIVE_PREVIEW_BRANCH,
+        },
+      });
+
+      yield* deploy.run;
+
+      expect(deployFlags(convex)).toStrictEqual([["--preview-name", "preview/strongbysofie"]]);
+      expect(deploy.written.get(webEnvFile)).toContain(
+        "VITE_SITE_URL=https://test.strongbysofie.se\n",
       );
     }),
   );

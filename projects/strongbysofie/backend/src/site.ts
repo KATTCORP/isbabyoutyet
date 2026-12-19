@@ -15,3 +15,17 @@ export const REDIRECTED_HOSTS: ReadonlyArray<string> = [
   "strongbysofie.katt.dev",
   "www.strongbysofie.se",
 ];
+
+/**
+ * The branch Strong by Sofie's live preview is deployed from. The
+ * `strongbysofie-live-preview` workflow keeps it at `main` plus one commit;
+ * it names the branch itself, so change both together.
+ */
+export const LIVE_PREVIEW_BRANCH = "preview/strongbysofie";
+
+/**
+ * The address the live preview is built for, the way production is built for
+ * `PRODUCTION_SITE_URL`. The domain is pinned to {@link LIVE_PREVIEW_BRANCH} in
+ * the Vercel project, and that branch's own `vercel.app` URL redirects here.
+ */
+export const LIVE_PREVIEW_SITE_URL = "https://test.strongbysofie.se";

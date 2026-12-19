@@ -6,7 +6,7 @@
 import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { DEV_PERSONAL_DATA_KEY, personalDataKeyProblem } from "../src/personalDataCrypto";
 import { planConvexDeploy } from "../src/previewDeploy";
-import { PRODUCTION_SITE_URL } from "../src/site";
+import { LIVE_PREVIEW_BRANCH, LIVE_PREVIEW_SITE_URL, PRODUCTION_SITE_URL } from "../src/site";
 
 /** https://vercel.com/docs/environment-variables/system-environment-variables */
 const VercelConfig = Config.all({
@@ -120,10 +120,13 @@ export const convexRuntimeEnv = Effect.fnUntraced(function* (isPreview: boolean)
 export const vercelDeployment = Effect.gen(function* () {
   const vercel = yield* VercelConfig;
   const isPreview = vercel.env === "preview";
+  // Production and the live preview live at their addresses in `site.ts`;
+  // any other preview at its branch URL.
+  const previewSiteUrl =
+    vercel.gitRef === LIVE_PREVIEW_BRANCH ? LIVE_PREVIEW_SITE_URL : `https://${vercel.branchUrl}`;
   return {
     isPreview,
     plan: planConvexDeploy({ gitRef: vercel.gitRef, vercelEnv: vercel.env }),
-    // A preview lives at its branch URL; production at the one address in `site.ts`.
-    siteUrl: isPreview ? `https://${vercel.branchUrl}` : PRODUCTION_SITE_URL,
+    siteUrl: isPreview ? previewSiteUrl : PRODUCTION_SITE_URL,
   };
 });

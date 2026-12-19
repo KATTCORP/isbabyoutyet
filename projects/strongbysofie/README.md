@@ -23,14 +23,17 @@ on ports 3230/3231.
 
 ## Live preview
 
-**https://strongbysofie-git-preview-strongbysofie-alex-katts-projects.vercel.app**
-always runs what is on `main`, with the seeded courses and the demo login
+**https://test.strongbysofie.se** always runs what is on `main`, with the seeded courses and the demo login
 below: the place to try things without touching the real site. The
 [`strongbysofie-live-preview`](../../.github/workflows/strongbysofie-live-preview.yml)
 workflow resets the `preview/strongbysofie` branch to `main` plus one commit
 (which writes `main`'s SHA to `web/.live-preview`, so Vercel sees a change) on
 every push to `main` that touches `projects/strongbysofie/`, and Vercel
-deploys it. Each deploy empties the demo data and seeds it again, so whatever
+deploys it. The domain is pinned to that branch in the Vercel project, and
+the build is made for it (`LIVE_PREVIEW_SITE_URL` in
+[`backend/src/site.ts`](backend/src/site.ts)), so sign-in and email links
+use it; the branch's own `vercel.app` URL redirects there (`308`). Like
+every preview, its pages say `noindex`. Each deploy empties the demo data and seeds it again, so whatever
 was booked or edited there is gone after the next push; accounts are kept. A
 draft PR from that branch holds the link; never merge it. Run the workflow
 by hand (`gh workflow run strongbysofie-live-preview`) to redeploy without a

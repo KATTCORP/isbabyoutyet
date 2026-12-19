@@ -11,8 +11,10 @@ type PreviewDeployment = { readonly deployment: string | undefined };
 
 /**
  * The route-managed head tags, with the tab title prefixed by `[Förhandsversion]`
- * on a preview so its tabs stand apart from the live site's. Anywhere else it
- * is the router's own `HeadContent`.
+ * on a preview so its tabs stand apart from the live site's, and every page
+ * of a preview kept out of search results: the live preview has a domain of
+ * its own, which Vercel's automatic `noindex` for previews doesn't cover.
+ * Anywhere else it is the router's own `HeadContent`.
  */
 export function PreviewHeadContent(props: PreviewDeployment) {
   if (props.deployment === undefined) {
@@ -21,11 +23,19 @@ export function PreviewHeadContent(props: PreviewDeployment) {
   return <PrefixedHeadContent />;
 }
 
-/** `HeadContent`'s own rendering, with the deepest route's title prefixed. */
+const NO_INDEX_TAG: RouterManagedTag = {
+  attrs: { content: "noindex, nofollow", name: "robots" },
+  tag: "meta",
+};
+
+/**
+ * `HeadContent`'s own rendering, with the deepest route's title prefixed and a
+ * `noindex` added.
+ */
 function PrefixedHeadContent() {
   const tags = useTags();
   const nonce = useRouter().options.ssr?.nonce;
-  return tags.map((tag) => {
+  return [...tags, NO_INDEX_TAG].map((tag) => {
     const shown: RouterManagedTag =
       tag.tag === "title" ? { ...tag, children: `[${m.preview_badge()}] ${tag.children}` } : tag;
     return <Asset {...shown} key={`tsr-meta-${JSON.stringify(shown)}`} nonce={nonce} />;
