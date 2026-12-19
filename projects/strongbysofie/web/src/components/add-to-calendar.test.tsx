@@ -235,3 +235,19 @@ test("a tap on a day's .ics link in Facebook on Android opens it in the default 
     /^intent:\/\/[^/]+\/calendar\/mamma-2027\.ics\?sessions=thu#Intent;scheme=https?;S\.browser_fallback_url=https?%3A%2F%2F.+;end$/,
   );
 });
+
+test("a tap on a day's Google Kalender link in Instagram on Android opens it in the default browser", async () => {
+  using assign = stubBrowser(USER_AGENTS.androidInstagram);
+  using view = await renderWithRouter(
+    <SessionCalendarButton course={COURSE} locale="sv" session={THURSDAY} />,
+  );
+
+  const link = view.container.querySelector('a[href$="/google/thu"]');
+  expect(link?.getAttribute("target")).toBe("_blank");
+  const followed = link !== null && fireEvent.click(link);
+
+  expect(followed).toBe(false);
+  expect(assign.mock.calls[0]?.[0]).toMatch(
+    /^intent:\/\/[^/]+\/calendar\/mamma-2027\/google\/thu#Intent;scheme=https?;S\.browser_fallback_url=https?%3A%2F%2F[^;]+%2Fcalendar%2Fmamma-2027%2Fgoogle%2Fthu;end$/,
+  );
+});

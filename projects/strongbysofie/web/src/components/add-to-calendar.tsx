@@ -31,13 +31,16 @@ const IN_APP_BROWSER =
   /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|LinkedInApp|Snapchat/;
 
 /**
- * Where to send an `.ics` link (`url`, absolute) instead when the page runs
+ * Where to send a calendar link (`url`, absolute) instead when the page runs
  * in an app's in-app browser (`userAgent`), or `null` to follow it as is.
  * In-app browsers don't hand an `.ics` file to the phone's calendar the way
- * Safari and Chrome do: the tap does nothing. So it goes to the system
- * browser: on iOS by `x-safari-https://…` (iOS 17+ opens Safari), on
- * Android by an `intent://` with no package (the default browser), falling
- * back to the same address. In-app browsers pass both schemes on to the OS.
+ * Safari and Chrome do (the tap does nothing), and they aren't signed in to
+ * Google, so Google Kalender's "add event" page bounces to its marketing
+ * page. So the link goes to the system browser: on iOS by
+ * `x-safari-https://…` (iOS 17+ opens Safari), on Android by an `intent://`
+ * with no package (the default browser, or an app that takes the address,
+ * such as Google Kalender), falling back to the same address. In-app
+ * browsers pass both schemes on to the OS.
  *
  * @internal Exported for tests.
  */
@@ -56,12 +59,12 @@ export function systemBrowserUrl(input: { readonly url: URL; readonly userAgent:
 }
 
 /**
- * An `.ics` link's `onClick`: in an in-app browser, opens the link in the
+ * A calendar link's `onClick`: in an in-app browser, opens the link in the
  * system browser (`systemBrowserUrl`). It reads the user agent on the
  * click, not on the server, so the CDN-cached HTML and its hydration are
- * the same for everyone: the plain `.ics` path.
+ * the same for everyone: the site's own path.
  */
-function openIcsInSystemBrowser(event: MouseEvent<HTMLAnchorElement>) {
+function openInSystemBrowser(event: MouseEvent<HTMLAnchorElement>) {
   const escape = systemBrowserUrl({
     url: new URL(event.currentTarget.href),
     userAgent: navigator.userAgent,
@@ -102,9 +105,9 @@ type SessionCalendarButtonProps = {
  * Both links go through the site's own routes
  * (`backend/src/calendarLinks.ts`), so a calendar gets the course as it is
  * now, in the visitor's language. In an app's in-app browser (Instagram,
- * Facebook, TikTok, …), where a tap on an `.ics` link does nothing, the
- * `.ics` link opens in the system browser instead (`systemBrowserUrl`);
- * the Google link is a web page and works there.
+ * Facebook, TikTok, …), both open in the system browser instead
+ * (`systemBrowserUrl`): there a tap on the `.ics` link does nothing, and
+ * Google Kalender, not signed in, shows its marketing page.
  */
 export function SessionCalendarButton(props: SessionCalendarButtonProps) {
   const popoverId = `calendar-${plainId(useId())}`;
@@ -142,6 +145,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
               locale: null,
               sessionId: props.session.id,
             })}
+            onClick={openInSystemBrowser}
             rel="noopener"
             target="_blank"
           >
@@ -154,7 +158,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
               locale: null,
               sessionIds: [props.session.id],
             })}
-            onClick={openIcsInSystemBrowser}
+            onClick={openInSystemBrowser}
           >
             {m.calendar_other()}
           </a>
@@ -187,7 +191,7 @@ export function BookingCalendarLink(props: BookingCalendarLinkProps) {
       className={cn(LINE_BUTTON, props.className)}
       data-booking-calendar=""
       href={calendarFilePath({ courseRef: props.slug, locale: null, sessionIds: props.sessionIds })}
-      onClick={openIcsInSystemBrowser}
+      onClick={openInSystemBrowser}
     >
       {m.calendar_booking()}
     </a>
