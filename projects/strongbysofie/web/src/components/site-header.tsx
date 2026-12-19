@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ModeToggle } from "@workspace/ui/components/mode-toggle";
 import { cn } from "@workspace/ui/lib/utils";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -62,10 +63,10 @@ function SectionLink(props: SectionLinkProps) {
 
 /**
  * The header of every public page: the logo at the bar's left end, the home
- * page's sections in wide capitals, a blush "Boka nu" and the language. Its
- * size, colours and the logo's place come from one set of values in
- * `site-header.css`, which the home page's docking logo ends on, so the bar
- * looks the same on every page.
+ * page's sections in wide capitals, a blush "Boka nu", light, dark or the device's
+ * (the shared `ModeToggle`) and the language. Its size, colours and the logo's
+ * place come from one set of values in `site-header.css`, which the home
+ * page's docking logo ends on, so the bar looks the same on every page.
  */
 export function SiteHeader(props: SiteHeaderProps) {
   const items = props.hasCourses ? [COURSES, ...navItems] : navItems;
@@ -109,6 +110,15 @@ export function SiteHeader(props: SiteHeaderProps) {
               {m.home_book_now()}
             </SectionLink>
           </span>
+          <ModeToggle
+            className="size-10 touch-manipulation sm:size-9 [&_svg]:drop-shadow-[0_1px_6px_rgb(32_19_17/0.55)]"
+            labels={{
+              dark: m.theme_dark(),
+              light: m.theme_light(),
+              system: m.theme_system(),
+              toggle: m.theme_menu_label(),
+            }}
+          />
           <LocaleSwitcher />
         </div>
       </div>

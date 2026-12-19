@@ -19,6 +19,10 @@
   page (`surface-cream`, `surface-paper`, `surface-blush`) re-inks the same
   tokens for black type, so `text-muted-foreground`, `bg-muted`, `border-border`
   and `bg-primary` read right on both.
+
+  In the dark theme (the visitor's pick, or the device's when they left it
+  on auto: `components/theme-switcher.tsx`) the light pages go dark too, each in a warm
+  dark of its own so the rhythm of the sections stays: see the surfaces.
 */
 @theme {
   --color-night: #0d0b0a;
@@ -31,11 +35,22 @@
   --color-paper: #fffaf5;
   --color-ink: #14110f;
   --color-ink-soft: #594f49;
+  /* What fields and tick-box cards are filled with on a light page. */
+  --color-field: #ffffff;
   /* Warmer than black: the shade behind the first screen's logo and header. */
   --color-espresso: #201311;
 
   --font-script: "Mr Dafoe", "Bradley Hand", cursive;
 }
+
+/*
+  The dark theme: `<html data-theme="dark">`, which `next-themes` sets before
+  the first paint, to the visitor's pick or, on auto, the device's setting
+  (and follows it live). Without JavaScript there is no attribute, so the
+  page is light. Not shadcn's `dark:` (`.dark *`), which the admin's
+  components already read as they are.
+*/
+@custom-variant theme-dark (:root[data-theme="dark"] &);
 
 /* Tokens shadcn has no slot for, read from the surface like the rest. */
 @theme inline {
@@ -74,6 +89,15 @@
   A light page: ink on cream, with ink for the things you press. Paper is
   the lighter cream the courses and the booking form sit on; blush is for
   the row of signs and kind asides.
+
+  In the dark theme it re-inks the palette itself, so everything drawn in
+  it (`text-ink`, `border-ink`, the hard `var(--color-ink)` shadows, `bg-blush`
+  asides, `bg-field` fields) follows: ink becomes bone, cream a warm coal,
+  paper a lighter espresso, blush a dusky rose, each apart from the night
+  of the black pages and from each other. The things you press go blush,
+  as on the black pages. Bone is 10:1 on the dusky rose and over 13:1 on
+  the rest; ash (the quieter text) 5.4:1 on the rose and over 7:1 on the
+  rest.
 */
 @utility surface-cream {
   color-scheme: light;
@@ -91,6 +115,27 @@
   --destructive: #a12a1c;
   background-color: var(--background);
   color: var(--foreground);
+
+  @variant theme-dark {
+    color-scheme: dark;
+    --color-ink: #f4ece5;
+    --color-ink-soft: #b9ada5;
+    --color-cream: #221a16;
+    --color-paper: #2c231e;
+    --color-blush: #4a312b;
+    --color-blush-deep: #8c5d51;
+    --color-field: #161110;
+    --muted: rgb(244 236 229 / 0.08);
+    --muted-foreground: var(--color-ink-soft);
+    /* Blush, as on the black pages: written out, since `--color-blush` is the dusky rose here. */
+    --primary: #ecd2c2;
+    --primary-foreground: #14110f;
+    --primary-hover: #e2bfac;
+    --border: rgb(244 236 229 / 0.18);
+    --input: rgb(244 236 229 / 0.4);
+    --ring: #ecd2c2;
+    --destructive: oklch(0.72 0.17 25);
+  }
 }
 
 @utility surface-paper {
@@ -189,7 +234,7 @@ body {
 @media (hover: hover) {
   [data-choice]:hover {
     border-color: var(--color-ink);
-    background-color: color-mix(in srgb, var(--color-cream) 55%, white);
+    background-color: color-mix(in srgb, var(--color-cream) 55%, var(--color-field));
     box-shadow: 0.1875rem 0.1875rem 0 var(--color-ink);
   }
 

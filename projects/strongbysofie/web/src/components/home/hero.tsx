@@ -52,10 +52,11 @@ function quickRowMeta(course: PublicCourse, locale: Locale) {
  * the row is tapped and while the form loads. Its right margin is the
  * shadow's width, so tab and shadow end at the row's edge and the pressed
  * tab lands flush with it. Reduced motion keeps the shadow change but not
- * the move.
+ * the move. In the dark theme the card's blush is a dusky rose, so the tab
+ * takes the pressable blush (`bg-primary`) instead.
  */
 const GO =
-  "mr-[0.1875rem] inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] border-2 border-ink bg-blush px-[0.75rem] text-[0.75rem] font-semibold tracking-[0.16em] text-ink uppercase shadow-[0.1875rem_0.1875rem_0_var(--color-ink)] transition-colors duration-150 ease-[ease] group-hover:bg-blush-deep group-active:bg-blush-deep group-active:shadow-none group-active:transition-none group-data-pending:bg-blush-deep group-data-pending:shadow-none motion-safe:group-active:translate-x-[0.1875rem] motion-safe:group-active:translate-y-[0.1875rem] motion-safe:group-data-pending:translate-x-[0.1875rem] motion-safe:group-data-pending:translate-y-[0.1875rem]";
+  "mr-[0.1875rem] inline-flex min-h-9 shrink-0 items-center gap-[0.4rem] border-2 border-ink bg-blush px-[0.75rem] text-[0.75rem] font-semibold tracking-[0.16em] text-ink uppercase shadow-[0.1875rem_0.1875rem_0_var(--color-ink)] transition-colors duration-150 ease-[ease] group-hover:bg-blush-deep group-active:bg-blush-deep group-active:shadow-none group-active:transition-none group-data-pending:bg-blush-deep group-data-pending:shadow-none motion-safe:group-active:translate-x-[0.1875rem] motion-safe:group-active:translate-y-[0.1875rem] motion-safe:group-data-pending:translate-x-[0.1875rem] motion-safe:group-data-pending:translate-y-[0.1875rem] theme-dark:bg-primary theme-dark:text-primary-foreground theme-dark:group-hover:bg-primary-hover theme-dark:group-active:bg-primary-hover theme-dark:group-data-pending:bg-primary-hover";
 
 /**
  * One open round: its name, when it runs and what it costs, and "Boka" at
@@ -96,7 +97,7 @@ function QuickBookList(props: HeroProps) {
         aria-hidden="true"
         className={cn(
           CAPS,
-          "-mt-8 mb-1 -ml-[0.4rem] w-fit -rotate-2 border-2 border-ink bg-blush px-[0.65rem] py-[0.2rem] font-semibold text-ink",
+          "-mt-8 mb-1 -ml-[0.4rem] w-fit -rotate-2 border-2 border-ink bg-blush px-[0.65rem] py-[0.2rem] font-semibold text-ink theme-dark:bg-primary theme-dark:text-primary-foreground",
         )}
       >
         {m.quick_book_label()}

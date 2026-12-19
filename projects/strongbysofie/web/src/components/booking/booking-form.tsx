@@ -204,7 +204,7 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
 const LABEL = "text-[0.9375rem] leading-[1.3] font-medium";
 
 /** Big enough to tap, and 16px type so a phone doesn't zoom in on focus. */
-const INPUT = "min-h-12 rounded-none bg-white px-[0.8rem] text-base md:text-base";
+const INPUT = "min-h-12 rounded-none bg-field px-[0.8rem] text-base md:text-base";
 
 const DESCRIPTION = "text-[0.9375rem] leading-[1.4]";
 
@@ -217,7 +217,7 @@ const MESSAGE = "text-[0.9375rem] leading-[1.4] font-medium";
  * `styles/app.css` (`[data-choice]`), with the offset ink edge.
  */
 const CHOICE =
-  "flex min-h-12 w-full cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-white px-[0.8rem] py-[0.7rem] leading-[1.4] select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:cursor-pointer [&_input]:accent-ink";
+  "flex min-h-12 w-full cursor-pointer items-start gap-[0.8rem] border-2 border-border bg-field px-[0.8rem] py-[0.7rem] leading-[1.4] select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink [&_input]:mt-[0.08rem] [&_input]:size-5 [&_input]:shrink-0 [&_input]:cursor-pointer [&_input]:accent-ink";
 
 /** A session day: the main choice of the form, so a bigger card with a bigger box. */
 const DAY_CHOICE = cn(
@@ -274,7 +274,10 @@ function StepBadge(props: { step: Step }) {
     <span
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center border-2 border-ink font-display text-[1.25rem] leading-none transition-colors duration-150 motion-reduce:transition-none",
-        done ? "bg-ink text-blush" : "bg-transparent text-ink",
+        // In the dark theme a finished step is blush, like the things you press.
+        done
+          ? "bg-ink text-blush theme-dark:border-primary theme-dark:bg-primary theme-dark:text-primary-foreground"
+          : "bg-transparent text-ink",
       )}
       data-step-done={done ? "" : undefined}
     >

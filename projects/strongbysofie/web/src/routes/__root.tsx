@@ -3,6 +3,7 @@ import { Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-rou
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
+import { ThemeProvider } from "next-themes";
 
 import type { AppQueryClient } from "@/lib/query-client";
 import { useLocale } from "@/lib/use-locale";
@@ -68,14 +69,34 @@ function RootComponent() {
   useSmoothScrollAfterMount();
 
   return (
-    <html lang={locale}>
+    // next-themes sets `data-theme` before React loads, so it differs from the server's.
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <PreviewHeadContent deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
       </head>
       <body className="min-h-dvh antialiased">
-        <Outlet />
-        <Toaster theme="dark" />
-        <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
+        {/*
+          Light, dark or auto: `<html data-theme>`, which `styles/app.css`
+          reads (`theme-dark:`). Inside `<body>`, not around `<html>` as in
+          the other apps, so its script is the body's first child: it sets
+          the pick (or the device's) before anything paints, and React
+          doesn't log that it can't order a script outside the document.
+          No `color-scheme` on `<html>`: the page is dark at its root and
+          each surface sets its own, so the black pages' fields stay dark
+          in light. No transitions while it switches, so every colour
+          changes at once.
+        */}
+        <ThemeProvider
+          attribute="data-theme"
+          defaultTheme="system"
+          disableTransitionOnChange
+          enableColorScheme={false}
+          enableSystem
+        >
+          <Outlet />
+          <Toaster theme="dark" />
+          <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
+        </ThemeProvider>
         <Scripts />
       </body>
     </html>
