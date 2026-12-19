@@ -102,8 +102,9 @@
   asides, `bg-field` fields) follows: ink becomes bone, cream a warm coal,
   paper a lighter espresso, blush a dusky rose, each apart from the night
   of the black pages and from each other. The things you press go blush,
-  as on the black pages. Bone on each is over 12:1, ash (the quieter text)
-  over 5.5:1.
+  as on the black pages. Bone is 10:1 on the dusky rose and over 13:1 on
+  the rest; ash (the quieter text) 5.4:1 on the rose and over 7:1 on the
+  rest.
 */
 @utility surface-cream {
   color-scheme: light;
@@ -152,10 +153,6 @@
   @apply surface-cream;
   --background: var(--color-blush);
   --muted-foreground: #4f423c;
-
-  @variant theme-dark {
-    --muted-foreground: var(--color-ink-soft);
-  }
 }
 
 /* Headings: condensed and bold. Pages add `uppercase`. */

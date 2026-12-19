@@ -55,6 +55,8 @@ export const BUTTON = cn(
 export const LINE_BUTTON = cn(
   BUTTON,
   "border-[1.5px] border-current bg-transparent text-inherit hover:bg-blush hover:text-ink active:bg-blush active:text-ink data-pending:bg-blush data-pending:text-ink",
+  // On a light page in the dark theme `blush` is the dusky rose: pressed, it takes the pressable blush.
+  "theme-dark:hover:bg-primary theme-dark:hover:text-primary-foreground theme-dark:active:bg-primary theme-dark:active:text-primary-foreground theme-dark:data-pending:bg-primary theme-dark:data-pending:text-primary-foreground",
 );
 
 /** A link in running text: underlined in deep blush, in the text's colour when pointed at or pressed. */

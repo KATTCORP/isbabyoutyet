@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { expect, test, vi } from "vitest";
 
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { THEME_SCRIPT, setThemeChoice } from "@/lib/use-theme";
@@ -35,6 +36,13 @@ test("the head script puts a picked light or dark onto <html> before the page pa
     using _cookie = cookie("theme=light");
     expect(runThemeScript()).toBe("light");
   }
+});
+
+test("the head script writes the pick again, so Safari's 7-day cap on script cookies counts from the last visit", () => {
+  using _cookie = cookie("theme=dark");
+  using written = vi.spyOn(document, "cookie", "set");
+  runThemeScript();
+  expect(written).toHaveBeenCalledWith("theme=dark; Path=/; Max-Age=31536000; SameSite=Lax");
 });
 
 test("without a pick the head script leaves the page to the device's setting", () => {
@@ -89,4 +97,37 @@ test("a pick from an earlier visit is the one the switcher shows", () => {
 
   expect(radio(m.theme_dark()).checked).toBe(true);
   expect(screen.getByRole("group", { name: m.theme_label() })).toBeTruthy();
+});
+
+test("when React has dropped the attribute from <html>, the cookie's pick is shown and put back", () => {
+  using _cookie = cookie("theme=dark");
+  using _view = renderSwitcher();
+
+  expect(radio(m.theme_dark()).checked).toBe(true);
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
+});
+
+test("hydrating, the switcher matches the server's Auto, then shows the visitor's pick", async () => {
+  using _cookie = cookie("theme=light");
+  const serverHtml = renderToString(<ThemeSwitcher />);
+  const container = document.createElement("div");
+  container.innerHTML = serverHtml;
+  document.body.append(container);
+  expect(container.querySelector<HTMLInputElement>("input[value=system]")?.checked).toBe(true);
+
+  runThemeScript();
+  using errors = vi.spyOn(console, "error");
+  using _view: Disposable = {
+    [Symbol.dispose]() {
+      cleanup();
+      container.remove();
+      setThemeChoice("system");
+    },
+  };
+  await act(() => {
+    render(<ThemeSwitcher />, { container, hydrate: true });
+  });
+
+  expect(radio(m.theme_light()).checked).toBe(true);
+  expect(errors).not.toHaveBeenCalled();
 });

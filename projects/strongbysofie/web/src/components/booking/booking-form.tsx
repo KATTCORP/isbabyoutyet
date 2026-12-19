@@ -274,7 +274,10 @@ function StepBadge(props: { step: Step }) {
     <span
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center border-2 border-ink font-display text-[1.25rem] leading-none transition-colors duration-150 motion-reduce:transition-none",
-        done ? "bg-ink text-blush" : "bg-transparent text-ink",
+        // In the dark theme a finished step is blush, like the things you press.
+        done
+          ? "bg-ink text-blush theme-dark:border-primary theme-dark:bg-primary theme-dark:text-primary-foreground"
+          : "bg-transparent text-ink",
       )}
       data-step-done={done ? "" : undefined}
     >
