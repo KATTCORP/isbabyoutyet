@@ -106,36 +106,40 @@ function RootComponent() {
   });
 
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      // A studio page wears the coach's theme, which has its own light or
-      // dark palette: the visitor's OS colour mode doesn't repaint it.
-      forcedTheme={studio ? studioColorScheme(studio.look.theme) : undefined}
-    >
-      <TooltipProvider>
-        {/* next-themes sets the class and color-scheme on <html> before React
-            loads, so those attributes legitimately differ from the server's. */}
-        <html
-          lang={studio?.locale ?? appLocale}
-          suppressHydrationWarning
-          {...launchAttributes(launch)}
+    <TooltipProvider>
+      {/* next-themes sets the class and color-scheme on <html> before React
+          loads, so those attributes legitimately differ from the server's. */}
+      <html
+        lang={studio?.locale ?? appLocale}
+        suppressHydrationWarning
+        {...launchAttributes(launch)}
+      >
+        <head>
+          <HeadContent />
+        </head>
+        <body
+          className="min-h-dvh antialiased"
+          {...(studio ? studioThemeAttributes(studio.look) : null)}
         >
-          <head>
-            <HeadContent />
-          </head>
-          <body
-            className="min-h-dvh antialiased"
-            {...(studio ? studioThemeAttributes(studio.look) : null)}
+          {/* Inside <body>, not around <html>, so its inline script is the
+              body's first child: it sets the theme before anything paints,
+              and React doesn't log that it can't order a script outside the
+              document. */}
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            // A studio page wears the coach's theme, which has its own light
+            // or dark palette: the visitor's OS colour mode doesn't repaint it.
+            forcedTheme={studio ? studioColorScheme(studio.look.theme) : undefined}
           >
             <Outlet />
             <Toaster />
-            <Scripts />
-          </body>
-        </html>
-      </TooltipProvider>
-    </ThemeProvider>
+          </ThemeProvider>
+          <Scripts />
+        </body>
+      </html>
+    </TooltipProvider>
   );
 }
 

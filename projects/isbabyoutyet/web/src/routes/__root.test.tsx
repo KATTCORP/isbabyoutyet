@@ -66,6 +66,16 @@ test("the root document shell sets the html lang attribute", async () => {
   expect(document.documentElement.getAttribute("lang")).toBe("en-GB");
 });
 
+test("the theme script is inside <body>, so React can order it and it runs before paint", async () => {
+  await using _view = await renderRootDocument();
+
+  const themeScript = [...document.scripts].find((script) =>
+    script.textContent.includes("prefers-color-scheme"),
+  );
+  expect(themeScript).toBeDefined();
+  expect(document.body.contains(themeScript ?? null)).toBe(true);
+});
+
 test("TanStack Devtools are omitted outside local dev and preview", async () => {
   vi.stubEnv("DEV", false);
   await using _env = makeResource({}, () => {
