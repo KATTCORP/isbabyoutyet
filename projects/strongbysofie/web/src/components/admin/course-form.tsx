@@ -1,6 +1,7 @@
 import { COURSE_KINDS, COURSE_STATUSES, WEEKDAYS } from "@strongbysofie/backend/src/courseRules";
 import type { CourseStatus } from "@strongbysofie/backend/src/courseRules";
 import type { Weekday } from "@strongbysofie/backend/src/courses";
+import type { SellerVat } from "@strongbysofie/backend/src/seller";
 import { Link } from "@tanstack/react-router";
 import {
   AlertDialog,
@@ -30,6 +31,7 @@ import type { Control, UseFormGetValues, UseFormSetValue } from "react-hook-form
 import { z } from "zod";
 
 import { Ask } from "@workspace/ui-patterns/ask";
+import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CoursePreview } from "@/components/admin/course-preview";
 import { courseStatusAdminLabel } from "@/components/admin/course-status-badge";
 import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
@@ -534,23 +536,68 @@ function WhenFields(props: { form: CourseFormHandle; locale: Locale }) {
   );
 }
 
-function priceLabelFor(opts: { daysPerWeek: number; format: CourseFormat }) {
+/**
+ * What a price is in, after the seller's VAT setting: "kr, inkl. 6 % moms"
+ * when registered, "kr" when not, "kr, inkl. eventuell moms" until the
+ * seller details are saved. Prices are stored with VAT included.
+ */
+function priceUnit(opts: { locale: Locale; vat: SellerVat | null }) {
+  if (opts.vat === null) {
+    return m.admin_course_price_unit_maybe_vat();
+  }
+  if (!opts.vat.registered) {
+    return m.admin_course_price_unit();
+  }
+  return m.admin_course_price_unit_vat({
+    rate: new Intl.NumberFormat(opts.locale).format(opts.vat.ratePercent),
+  });
+}
+
+function priceLabelFor(opts: { daysPerWeek: number; format: CourseFormat; unit: string }) {
   if (opts.format === "single") {
-    return m.admin_course_price_single();
+    return m.admin_course_price_single({ unit: opts.unit });
   }
   return opts.daysPerWeek === 1
-    ? m.admin_course_price_one_day()
-    : m.admin_course_price_days({ count: opts.daysPerWeek });
+    ? m.admin_course_price_one_day({ unit: opts.unit })
+    : m.admin_course_price_days({ count: opts.daysPerWeek, unit: opts.unit });
+}
+
+/** Under the prices: no VAT when not registered, where to say so until the details are saved. */
+function PriceVatHint(props: { vat: SellerVat | null }) {
+  if (props.vat?.registered === true) {
+    return null;
+  }
+  return (
+    <p className="text-sm text-muted-foreground" data-price-vat-hint>
+      {props.vat === null ? (
+        <>
+          {m.admin_course_price_vat_unknown()}{" "}
+          <Link className={TEXT_LINK} to="/admin/settings">
+            {m.admin_course_price_vat_link()}
+          </Link>
+        </>
+      ) : (
+        m.admin_course_price_no_vat()
+      )}
+    </p>
+  );
 }
 
 /**
  * Places and prices. A price is asked for each number of days a week the
  * class days allow: one for a single class or one class day, two for two.
- * Says what changing them means once the course has bookings.
+ * Each says whether it includes VAT, after the seller details. Says what
+ * changing them means once the course has bookings.
  */
-function SpotsAndPrices(props: { bookingCount: number; control: CourseFormControl }) {
+function SpotsAndPrices(props: {
+  bookingCount: number;
+  control: CourseFormControl;
+  locale: Locale;
+  priceVat: SellerVat | null;
+}) {
   const [format, sessions] = useWatch({ control: props.control, name: ["format", "sessions"] });
   const count = activeSessions({ format, sessions }).length;
+  const unit = priceUnit({ locale: props.locale, vat: props.priceVat });
   return (
     <Fieldset legend={m.admin_course_spots_and_prices()}>
       {props.bookingCount > 0 ? (
@@ -570,11 +617,12 @@ function SpotsAndPrices(props: { bookingCount: number; control: CourseFormContro
             control={props.control}
             hint={count > 1 && index === count - 1 ? m.admin_course_price_hint() : null}
             key={index}
-            label={priceLabelFor({ daysPerWeek: index + 1, format })}
+            label={priceLabelFor({ daysPerWeek: index + 1, format, unit })}
             name={`prices.${index}`}
           />
         ))}
       </div>
+      <PriceVatHint vat={props.priceVat} />
     </Fieldset>
   );
 }
@@ -680,6 +728,8 @@ export function CourseFormView(props: {
   defaultValues: CourseFormValues;
   locale: Locale;
   onSave: (course: CourseInput) => Promise<void>;
+  /** The seller's VAT setting, which the price labels follow; `null` until the details are saved. */
+  priceVat: SellerVat | null;
   submitLabel: string;
   /** Offer the "fill in test data" button: a new course on local dev and previews only. */
   testData: boolean;
@@ -797,7 +847,12 @@ export function CourseFormView(props: {
                   />
                 </Fieldset>
                 <WhenFields form={handle} locale={props.locale} />
-                <SpotsAndPrices bookingCount={props.bookingCount} control={control} />
+                <SpotsAndPrices
+                  bookingCount={props.bookingCount}
+                  control={control}
+                  locale={props.locale}
+                  priceVat={props.priceVat}
+                />
                 <Fieldset legend={m.admin_course_venue()}>
                   <div className="grid gap-4 sm:grid-cols-3">
                     <TextField
