@@ -163,7 +163,9 @@ HIT` on the second, then again with `-H 'Cookie: PARAGLIDE_LOCALE=en'`.
 A Vercel preview build shows a small blush "Förhandsversion" tab on the
 left edge of every page, with the branch and short commit it was built from,
 and its tab titles start with `[Förhandsversion]` (`[Preview]` in English)
-([`preview-badge.tsx`](src/components/preview-badge.tsx)). The build
+([`preview-badge.tsx`](src/components/preview-badge.tsx)), and every page
+says `noindex`, since the live preview's own domain doesn't get Vercel's
+automatic one. The build
 decides it: `vite.config.ts` defines `import.meta.env.VITE_PREVIEW_DEPLOYMENT`
 from `VERCEL_ENV` and the git variables
 ([`preview-deployment.ts`](src/lib/preview-deployment.ts)), so it is off

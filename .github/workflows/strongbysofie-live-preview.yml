@@ -2,7 +2,8 @@
 # has a Vercel preview at a URL that never changes and always runs what is on
 # `main`, with seeded courses and the demo admin (test@example.com /
 # password): the place to try things without touching the real site.
-# https://strongbysofie-git-preview-strongbysofie-alex-katts-projects.vercel.app
+# https://test.strongbysofie.se (pinned to this branch in Vercel; the branch name
+# is also `LIVE_PREVIEW_BRANCH` in projects/strongbysofie/backend/src/site.ts).
 #
 # A draft PR from that branch ("Strong by Sofie live preview — do not merge")
 # holds the link and the login. The extra commit only writes `main`'s SHA to

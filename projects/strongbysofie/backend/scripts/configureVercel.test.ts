@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import { ConfigProvider, Effect, Layer, Result } from "effect";
 import { TestConsole } from "effect/testing";
 import { DEV_PERSONAL_DATA_KEY } from "../src/personalDataCrypto";
+import { LIVE_PREVIEW_BRANCH } from "../src/site";
 import { configureVercel } from "./configureVercel";
 
 const SECRETS = {
@@ -139,6 +140,28 @@ describe("configureVercel", () => {
         expect(logLines).toContain("Saved the demo seller details");
         expect(logLines).toContain("Created the demo admin test@example.com");
       }),
+  );
+
+  it.effect("live preview: its backend's SITE_URL is the live preview's domain", () =>
+    Effect.gen(function* () {
+      const convex = fakeConvex();
+
+      yield* configureWith({
+        convex,
+        env: { ...previewEnv, VERCEL_GIT_COMMIT_REF: LIVE_PREVIEW_BRANCH },
+      });
+
+      expect(convex.calls[0]?.args).toStrictEqual([
+        "env",
+        "set",
+        "--force",
+        "--preview-name",
+        "preview/strongbysofie",
+      ]);
+      expect(dotenv.parse(convex.calls[0]?.stdin ?? "")).toMatchObject({
+        SITE_URL: "https://test.strongbysofie.se",
+      });
+    }),
   );
 
   it.effect("preview: a key set for Preview in the Vercel project is the one used", () =>

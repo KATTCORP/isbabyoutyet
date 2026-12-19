@@ -1918,7 +1918,11 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   in one `convex env set` over stdin: `BETTER_AUTH_SECRET`, `EMAIL_FROM`,
   `PERSONAL_DATA_KEY` and, on production only, `RESEND_API_KEY` and (when
   the Vercel project has it) `RESEND_WEBHOOK_SECRET` from the Vercel
-  project, plus `SITE_URL` and `VERCEL_ENV` from the deployment. On
+  project, plus `SITE_URL` and `VERCEL_ENV` from the deployment. `SITE_URL`
+  (and the web build's `VITE_SITE_URL`) is `PRODUCTION_SITE_URL` on
+  production, `LIVE_PREVIEW_SITE_URL` on the
+  [live preview](../README.md#live-preview) and the branch URL on any other
+  preview ([`src/site.ts`](src/site.ts)). On
   previews it then removes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`
   from the deployment (`convex env remove`, a no-op when absent), for a
   preview deployed before the fake sender, and empties
