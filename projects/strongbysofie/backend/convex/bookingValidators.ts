@@ -35,6 +35,13 @@ export const participantInputValidator = v.object({
   email: v.string(),
   firstName: v.string(),
   lastName: v.string(),
+  /**
+   * What a page loaded before the form stopped asking for a personnummer
+   * still sends. Taken so its booking goes through; never checked or stored.
+   *
+   * @todo Remove once no page from before can be open (README, Schema changes).
+   */
+  personalNumber: v.optional(v.string()),
 });
 
 /**

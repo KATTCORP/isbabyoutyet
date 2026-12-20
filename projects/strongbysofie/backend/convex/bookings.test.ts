@@ -20,7 +20,6 @@ import {
   signedInUser,
 } from "./test.setup";
 
-// From Skatteverket's published test numbers; nobody's.
 const STREET = "Hemliga gatan 7";
 
 /**
@@ -253,7 +252,6 @@ test("a booking is priced from the course and answered once, without the address
     name: "Anna Maria Andersson",
   });
   const answered = JSON.stringify(confirmation);
-  expect(answered).not.toContain("9802");
   expect(answered).not.toContain(STREET);
   expect(answered).not.toContain("211 34");
 
@@ -387,6 +385,7 @@ test("an admin lists a course's bookings, newest first, with the address", async
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
+      personalNumber: null,
     },
     paymentMethod: null,
     receiptEmailedAt: null,
@@ -741,6 +740,25 @@ test("admins get the address of the bookings an export names", async () => {
   expect(await admin.query(api.bookings.personalData, { bookingIds: [] })).toEqual([]);
 });
 
+test("a booking page from before the form stopped asking still books, and its personnummer isn't kept", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const args = startArgs(courseId);
+
+  const booked = await bookedOf(
+    t.mutation(api.bookings.start, {
+      ...args,
+      participant: { ...args.participant, personalNumber: "18900101-9802" },
+    }),
+  );
+
+  const row = await bookingRow(t, booked.reference);
+  expect(row.participant).not.toHaveProperty("personalNumberEncrypted");
+  expect(JSON.stringify(row)).not.toContain("9802");
+});
+
 test("a booking stored with a personnummer, from before the form stopped asking, still lists without it", async () => {
   await using env = await setup();
   const t = env.t;
@@ -759,7 +777,8 @@ test("a booking stored with a personnummer, from before the form stopped asking,
 
   const [listed] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
   expect(listed?.reference).toBe(booked.reference);
-  expect(listed?.participant).not.toHaveProperty("personalNumber");
+  // `null`, which an admin page from before shows as "can't be read".
+  expect(listed?.participant.personalNumber).toBeNull();
   expect(await admin.query(api.bookings.personalData, { bookingIds: [row._id] })).toEqual([
     { address: row.participant.address, id: row._id },
   ]);
@@ -1085,7 +1104,6 @@ test("a booking sends one confirmation and tells the admins, with no address", a
   // No seller details saved: the invoice comes by email.
   expect(confirmation?.text).toContain("Fakturan kommer från mig i ett separat mejl");
   const everything = JSON.stringify(sent);
-  expect(everything).not.toContain("9802");
   expect(everything).not.toContain(STREET);
   expect(everything).not.toContain("211 34");
   expect(everything).not.toContain("v1.");

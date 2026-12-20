@@ -35,6 +35,7 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
+      personalNumber: null,
     },
     paymentMethod: null,
     receiptEmailedAt: null,

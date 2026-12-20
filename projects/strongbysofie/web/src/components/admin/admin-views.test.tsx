@@ -571,7 +571,6 @@ test("customers are one row per person, with their bookings inside, and no addre
       row.getAttribute("data-booking-row"),
     ),
   ).toEqual(["NA3333", "NA2222"]);
-  expect(document.body.textContent).not.toContain("9802");
 });
 
 test("with no customers, the page says who will be listed", async () => {

@@ -415,6 +415,7 @@ reports the confirmation delivered; the place is held throughout.
   participant: {
     firstName: string; // "Förnamn", 1–60 characters once trimmed
     lastName: string; // "Efternamn", 1–60 characters once trimmed
+    personalNumber?: string; // sent by a page from before; ignored, never stored (Schema changes)
     email: string;
     address: {
       street: string;
@@ -899,6 +900,7 @@ authenticated` / `Not authorized`, like `courses.create`.
       firstName: string | null; // null for a booking made before the form asked for it apart (Schema changes)
       lastName: string | null;
       email: string;
+      personalNumber: null; // always; an admin page from before needs it (Schema changes)
       address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
     };
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
@@ -2073,10 +2075,27 @@ the table (`storedParticipantValidator` in
 every booking. `configure:vercel` runs it on every deploy, production
 included, right after setting the env, and the build log says how many
 bookings it cleared ("Removed the personnummer from 3 bookings", or "No
-booking has a personnummer"). **Once a production deploy has run it**, a
-PR drops the field from the schema and deletes the cleanup, its test and
-its step in `configure:vercel`. Should that deploy find a row that still
-has it, Convex refuses the push and nothing changes.
+booking has a personnummer").
+
+Pages loaded before the change keep working while they are open:
+`bookings.start` still takes a `participant.personalNumber` (optional,
+ignored, never stored), and `listForCourse` answers `personalNumber: null`,
+which an old admin card shows as "can't be read" (without it, it throws).
+
+**Then a PR drops the field from the schema**, both of those, and the
+cleanup with its test and its `configure:vercel` step. Merge it only once a
+production deploy of the cleanup has succeeded, never in the same
+merge-queue batch. Every other backend must be clean too: a preview runs
+the cleanup on its next deploy, and a local backend seeded before this
+change needs `pnpm reset-dev` (then `pnpm dev`), or
+`CONVEX_AGENT_MODE=anonymous pnpm exec convex run personalNumberCleanup:removeFromBookings`
+while `pnpm dev` runs. A deploy that still finds the field is refused by
+Convex: production keeps running the code it had, but a preview is
+recreated, which wipes its accounts, API keys and calendar tokens.
+
+Once the cleanup has run, reverting this change needs a fix forward: the
+old schema requires `personalNumberEncrypted`, which no row has any more,
+so Convex refuses it.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-

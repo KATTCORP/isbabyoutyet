@@ -113,7 +113,7 @@ export function bookingDetailsFromStored(stored: StoredBookingDetails): BookingD
  * What `bookings.start` answers, once: everything the confirmation view
  * shows. Nothing public can read a booking afterwards, so the browser keeps
  * this until the page is left; the confirmation email says the same.
- * Never the personnummer or the address.
+ * Never the address.
  */
 export type BookingConfirmation = {
   /**
@@ -166,8 +166,7 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
 
 /**
  * A booking as its own page shows it (`bookings.byToken`): what was booked
- * and where it stands. Name and email, but never the personnummer or the
- * address.
+ * and where it stands. Name and email, but never the address.
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
   /**

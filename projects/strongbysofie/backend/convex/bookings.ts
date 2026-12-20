@@ -602,6 +602,13 @@ const adminBookingValidator = v.object({
     ...namePartsValidator.fields,
     /** The full name, "First Last". */
     name: v.string(),
+    /**
+     * Always `null`: no personnummer is kept. An admin page loaded before
+     * that reads `null` as "can't be read", and throws without it.
+     *
+     * @todo Remove once no admin page from before can be open (README, Schema changes).
+     */
+    personalNumber: v.null(),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -657,6 +664,7 @@ export const listForCourse = query({
           email: booking.participant.email,
           ...participantNamePartsFromStored(booking.participant),
           name: booking.participant.name,
+          personalNumber: null,
         },
         paymentMethod: receipt?.payment.method ?? null,
         receiptEmailedAt: booking.emails.receiptSentAt,
