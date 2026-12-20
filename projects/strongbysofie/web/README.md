@@ -246,7 +246,7 @@ can carry it.
 
 ## Convex, auth and admin
 
-Ported from [Marvetta](../../marvetta/web/README.md): `src/router.tsx` builds
+`src/router.tsx` builds
 one raf-query client per server request (reads wait for the request's cookie
 token, `src/lib/request-convex.ts`) and, in the browser, a live client over
 the Convex websocket. Better Auth runs in Convex; `/api/auth/*`

@@ -8,8 +8,7 @@ and the course's id redirect to it). Nothing is paid online: participants pay by
 bookings paid at `/admin`, which sends the receipt. Live at
 [strongbysofie.se](https://strongbysofie.se)
 ([`backend/src/site.ts`](backend/src/site.ts) names that address; the old
-`strongbysofie.katt.dev` redirects to it). A light, single-coach cousin of
-[Marvetta](../marvetta/README.md).
+`strongbysofie.katt.dev` redirects to it).
 
 | Path | Package | Role |
 | --- | --- | --- |

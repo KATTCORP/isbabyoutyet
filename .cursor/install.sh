@@ -64,12 +64,6 @@ setup_backend() {
 }
 (setup_backend)
 
-# Marvetta: web Vite env and its own local backend (ports 3220/3221, invite
-# code `dev-invite`). No seed. Drop .env.local on failure so `pnpm dev`
-# provisions it again.
-(cd projects/marvetta/web && { [ -f .env.local ] || pnpm setup-dev; })
-(cd projects/marvetta/backend && { [ -f .env.local ] || pnpm setup-dev || rm -f .env.local; })
-
 # `pnpm dev` seeds the homepage demo once `convex dev` has pushed functions,
 # and the seed skips work that is already stored. Seed now so the snapshot is
 # complete and agent boots skip the photo uploads. `--start` only runs after

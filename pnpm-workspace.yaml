@@ -13,32 +13,14 @@ catalog:
   '@edge-runtime/vm': ^5.0.0
   '@effect/platform-node': ^4.2.1
   '@effect/vitest': ^4.2.1
-  '@fontsource-variable/archivo': ^5.3.1
-  '@fontsource-variable/big-shoulders-display': 5.3.1
-  '@fontsource-variable/big-shoulders-stencil-display': 5.3.1
-  '@fontsource-variable/bricolage-grotesque': 5.3.2
-  '@fontsource-variable/caveat': 5.3.1
-  '@fontsource-variable/fraunces': ^5.3.2
-  '@fontsource-variable/instrument-sans': ^5.3.1
-  '@fontsource-variable/jetbrains-mono': ^5.3.1
-  '@fontsource-variable/manrope': ^5.3.2
   '@fontsource-variable/nunito': ^5.3.1
   '@fontsource-variable/plus-jakarta-sans': ^5.3.1
   '@fontsource-variable/source-sans-3': ^5.3.2
   '@fontsource-variable/source-serif-4': ^5.3.2
-  '@fontsource-variable/space-grotesk': ^5.3.1
-  '@fontsource/alfa-slab-one': 5.3.1
-  '@fontsource/anton': ^5.3.1
-  '@fontsource/barlow': ^5.3.1
   '@fontsource/barlow-condensed': ^5.3.1
-  '@fontsource/cabin-sketch': 5.3.1
   '@fontsource/instrument-serif': ^5.3.1
   '@fontsource/jost': ^5.3.1
-  '@fontsource/limelight': 5.3.1
   '@fontsource/mr-dafoe': ^5.3.1
-  '@fontsource/permanent-marker': 5.3.1
-  '@fontsource/space-mono': 5.3.1
-  '@fontsource/young-serif': 5.3.1
   '@hookform/resolvers': ^7.0.21
   '@inlang/paraglide-js': ^3.5.1
   '@oxlint/plugins': ^1.98.0

@@ -6,8 +6,8 @@ courses the site shows, bookings of them (no online payment: participants
 pay by Swish or bankgiro), and the receipts she issues from `/admin` when
 the money has arrived.
 
-The auth layout is ported from [Marvetta](../../marvetta/README.md), which
-copied it from [Is Baby Out Yet?](../../isbabyoutyet/backend/README.md).
+The auth layout is ported from
+[Is Baby Out Yet?](../../isbabyoutyet/backend/README.md).
 Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 (docs that match the installed version; this backend doesn't install AI files,
 `aiFiles` is off in `convex.json`).
