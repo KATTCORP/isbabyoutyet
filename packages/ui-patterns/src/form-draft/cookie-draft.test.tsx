@@ -238,6 +238,36 @@ test("clearFormDrafts removes draft cookies and keeps every other cookie", () =>
   documentSession.removeItem("PARAGLIDE_LOCALE");
 });
 
+test("with sessionStorage refused, drafts still go to cookies, and clearFormDrafts still clears them", async () => {
+  using _cookie = draftCookieOf({ name: "Mormor" });
+  const refused = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new DOMException("Refused", "SecurityError");
+  });
+  using _refused = { [Symbol.dispose]: () => refused.mockRestore() } satisfies Disposable;
+  const drafts: FormDraftCookies = { readOnServer: () => true, session: documentSession };
+  render(withDrafts(drafts, <CookieDraftForm onRender={() => {}} />));
+  expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Mormor");
+
+  clearFormDrafts();
+  expect(documentSession.getItem(STORED_KEY)).toBeNull();
+});
+
+test("without a draft cookie, one sessionStorage can't read is no draft", () => {
+  using _cookie = draftCookieOf({});
+  documentSession.removeItem(STORED_KEY);
+  const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("Refused", "SecurityError");
+  });
+  using _refused = { [Symbol.dispose]: () => getItem.mockRestore() } satisfies Disposable;
+  render(
+    withDrafts(
+      { readOnServer: () => true, session: documentSession },
+      <CookieDraftForm onRender={() => {}} />,
+    ),
+  );
+  expect(screen.getByText("Fresh")).toBeTruthy();
+});
+
 test("withoutFormDraftCookies strips the draft cookies and nothing else", () => {
   const request = new Request("https://example.test/book/x", {
     headers: {
@@ -257,4 +287,7 @@ test("withoutFormDraftCookies strips the draft cookies and nothing else", () => 
   expect(withoutFormDraftCookies(onlyDrafts).headers.has("cookie")).toBe(false);
   const none = new Request("https://example.test/", { headers: { cookie: "a=1" } });
   expect(withoutFormDraftCookies(none)).toBe(none);
+  const noCookies = new Request("https://example.test/");
+  expect(withoutFormDraftCookies(noCookies)).toBe(noCookies);
+  expect(hasFormDraftCookie(null)).toBe(false);
 });

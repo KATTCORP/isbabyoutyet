@@ -1,3 +1,4 @@
+import { createServerEntry } from "@tanstack/react-start/server";
 import { expect, test } from "vitest";
 
 import {
@@ -5,6 +6,7 @@ import {
   documentSession,
   MAX_COOKIE_BYTES,
   parseCookieHeader,
+  session,
   type CookieJar,
 } from "./session.js";
 
@@ -105,4 +107,25 @@ test("in the browser it is document.cookie", () => {
   expect(documentSession.getItem("form-draft:test")).toBe("hej");
   documentSession.removeItem("form-draft:test");
   expect(document.cookie).not.toContain("form-draft");
+});
+
+test("on the server, `session` reads the request's cookies and never sets one", async () => {
+  // Uncompiled (no Start compiler in Vitest), `createIsomorphicFn` runs its server side.
+  const entry = createServerEntry({
+    fetch: async () => {
+      session.setItem("form-draft:signup", "changed");
+      session.removeItem("form-draft:signup");
+      return new Response(session.getItem("form-draft:signup") ?? "none");
+    },
+  });
+  const response = await entry.fetch(
+    new Request("https://example.test/admin", { headers: { cookie: "form-draft%3Asignup=aGVq" } }),
+    {},
+  );
+
+  expect(await response.text()).toBe("hej");
+  expect(response.headers.has("set-cookie")).toBe(false);
+
+  const without = await entry.fetch(new Request("https://example.test/admin"), {});
+  expect(await without.text()).toBe("none");
 });

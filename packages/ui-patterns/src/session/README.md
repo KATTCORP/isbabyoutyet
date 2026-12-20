@@ -39,4 +39,5 @@ compiler, which every app that uses `ui-patterns/form` already runs.
 
 - `session.ts` — the store, both jars, the isomorphic `session`
 - `session.test.ts` — the store over a fake jar (attributes, limits, a
-  read-only server side) and over `document.cookie`
+  read-only server side), over `document.cookie`, and `session` inside a
+  real Start request scope (`createServerEntry`)
