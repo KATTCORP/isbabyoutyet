@@ -652,6 +652,7 @@ export function BookingFormView(props: {
     <Form
       confirm={null}
       form={form}
+      guard={false}
       handleSubmit={async (args) => {
         // `null` once it is booked (the route has moved on), or why not; `failed` if the call failed.
         const rejection = await props.onBook(args).catch(() => "failed" as const);

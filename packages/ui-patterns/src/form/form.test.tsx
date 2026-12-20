@@ -42,6 +42,7 @@ function RootError() {
 type NameFormProps = {
   confirm: (() => Promise<boolean>) | null;
   defaultName: string;
+  guard: boolean;
   onSubmit: (values: { name: string }) => Promise<void>;
 };
 
@@ -51,6 +52,7 @@ function NameForm(props: NameFormProps) {
     <Form
       confirm={props.confirm}
       form={form}
+      guard={props.guard}
       handleSubmit={async (values) => {
         // What a handler expects it handles itself: a form-level error.
         await props.onSubmit(values).catch((error: unknown) => {
@@ -135,6 +137,7 @@ test("submits the schema's output", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "  Sofie ",
+    guard: true,
     onError: vi.fn(),
     onSubmit,
   });
@@ -149,6 +152,7 @@ test("shows the schema's issues and submits nothing", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "",
+    guard: true,
     onError: vi.fn(),
     onSubmit,
   });
@@ -165,6 +169,7 @@ test("submits once while a submit is in flight", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "Sofie",
+    guard: true,
     onError: vi.fn(),
     onSubmit,
   });
@@ -189,6 +194,7 @@ test("confirm gates a valid submit: no submits nothing, yes submits", async () =
   await using _form = await renderForm({
     confirm,
     defaultName: "Sofie",
+    guard: true,
     onError: vi.fn(),
     onSubmit,
   });
@@ -212,7 +218,13 @@ test("confirm gates a valid submit: no submits nothing, yes submits", async () =
 test("invalid values skip confirm and show their issues", async () => {
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-  await using _form = await renderForm({ confirm, defaultName: "", onError: vi.fn(), onSubmit });
+  await using _form = await renderForm({
+    confirm,
+    defaultName: "",
+    guard: true,
+    onError: vi.fn(),
+    onSubmit,
+  });
   submit();
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Name is required");
   expect(confirm).not.toHaveBeenCalled();
@@ -222,7 +234,13 @@ test("invalid values skip confirm and show their issues", async () => {
 test("a successful submit calls no onError", async () => {
   const onError = vi.fn<(cause: unknown) => void>();
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
-  await using _form = await renderForm({ confirm: null, defaultName: "Sofie", onError, onSubmit });
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "Sofie",
+    guard: true,
+    onError,
+    onSubmit,
+  });
   submit();
   await waitFor(() => {
     expect(onSubmit).toHaveBeenCalledOnce();
@@ -240,7 +258,13 @@ test("an error handleSubmit throws goes to onError, and the next submit goes thr
     .fn<(values: { name: string }) => Promise<void>>()
     .mockRejectedValueOnce(failure)
     .mockResolvedValueOnce();
-  await using _form = await renderForm({ confirm: null, defaultName: "Sofie", onError, onSubmit });
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "Sofie",
+    guard: true,
+    onError,
+    onSubmit,
+  });
   submit();
   await waitFor(() => {
     expect(onError).toHaveBeenCalledWith(failure);
@@ -259,7 +283,13 @@ test("an error handleSubmit handles itself does not reach onError", async () => 
   const onSubmit = vi
     .fn<(values: { name: string }) => Promise<void>>()
     .mockRejectedValue(new RangeError("That name is taken"));
-  await using _form = await renderForm({ confirm: null, defaultName: "Sofie", onError, onSubmit });
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "Sofie",
+    guard: true,
+    onError,
+    onSubmit,
+  });
   submit();
   expect(await screen.findByText("That name is taken")).toBeTruthy();
   expect(onError).not.toHaveBeenCalled();
@@ -270,7 +300,13 @@ test("after a submit that threw, leaving the page still asks before dropping the
   const onSubmit = vi
     .fn<(values: { name: string }) => Promise<void>>()
     .mockRejectedValue(new Error("socket closed"));
-  await using form = await renderForm({ confirm: null, defaultName: "", onError, onSubmit });
+  await using form = await renderForm({
+    confirm: null,
+    defaultName: "",
+    guard: true,
+    onError,
+    onSubmit,
+  });
   fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
     target: { value: "Sofie" },
   });
@@ -293,4 +329,24 @@ test("after a submit that threw, leaving the page still asks before dropping the
   await waitFor(() => {
     expect(form.pathname()).toBe("/other");
   });
+});
+
+test("without guard, leaving the page with edits does not ask", async () => {
+  const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
+  await using form = await renderForm({
+    confirm: null,
+    defaultName: "",
+    guard: false,
+    onError: vi.fn(),
+    onSubmit,
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+    target: { value: "Sofie" },
+  });
+
+  form.navigateAway();
+  await waitFor(() => {
+    expect(form.pathname()).toBe("/other");
+  });
+  expect(leavePrompt()).toBeUndefined();
 });

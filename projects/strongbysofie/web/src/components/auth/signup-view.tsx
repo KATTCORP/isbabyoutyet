@@ -42,6 +42,7 @@ export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<vo
       <Form
         confirm={null}
         form={form}
+        guard={false}
         handleSubmit={async (values) => {
           // A refusal (an email already in use, …) says why; anything else goes to `AppFormProvider`.
           await props.onSignUp(values).catch((error) => {

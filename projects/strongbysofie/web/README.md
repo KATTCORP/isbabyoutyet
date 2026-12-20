@@ -269,7 +269,9 @@ password reset.
   [`@workspace/ui-patterns/form`](../../../packages/ui-patterns/src/form/README.md)
   (react-hook-form + zod schemas), under `AppFormProvider`
   ([`src/components/app-form-provider.tsx`](src/components/app-form-provider.tsx))
-  in the root route. It asks before leaving any page with unsaved edits.
+  in the root route. Only the course editor passes `guard={true}` (asks
+  before its page is left with unsaved edits); every other form passes
+  `false`.
   Each submit handler shows the problems it expects itself (the auth forms
   toast an `AuthError`'s message, the admin forms set a field or form
   error); anything else gets a generic "Något gick fel" toast and goes to

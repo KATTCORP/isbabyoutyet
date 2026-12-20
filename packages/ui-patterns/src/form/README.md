@@ -5,7 +5,7 @@
 The apps' form core: React Hook Form validated by any
 [Standard Schema](https://standardschema.dev) (zod, valibot, arktype, Effect
 Schema's `standardSchemaV1`), one submit at a time, an optional "are you
-sure?" before a valid submit, a leave-page prompt from the
+sure?" before a valid submit, an opt-in leave-page prompt from the
 [form-guard](../form-guard/README.md), and one place for submit errors no
 form expected. **It renders UI:** the submit button and the prompt are
 `@workspace/ui` components (`Button`, `Spinner`, `AlertDialog`). It needs
@@ -27,22 +27,24 @@ copy and error handling in.
 // Each form:
 const form = useStandardForm({ defaultValues: { name: "" }, schema: nameSchema });
 
-<Form confirm={null} form={form} handleSubmit={save}>
+<Form confirm={null} form={form} guard={true} handleSubmit={save}>
   …<SubmitButton>Save</SubmitButton>
 </Form>;
 ```
 
 - `FormProvider({ guard, onError })`: both required. It is the form-guard's
   stack root for the whole app (a page guard, `useFormGuard(null)`): leaving
-  a page (in-app navigation, a reload, closing the tab) while any `Form`
-  has unsaved edits shows an `AlertDialog` with the `guard` copy (`title`,
+  a page (in-app navigation, a reload, closing the tab) while a `Form` with
+  `guard` has unsaved edits shows an `AlertDialog` with the `guard` copy (`title`,
   `description`, `keepEditing`, `discard`). `onError(cause: unknown)` gets
   whatever a `Form`'s `handleSubmit` throws. A `Form` outside it throws.
 - `useStandardForm({ schema, defaultValues, …useFormProps })`: RHF's
   `useForm` with `standardSchemaResolver`, plus the `id` the `<form>` gets
   (`SubmitButton form={form.id}` outside it). Fields hold the schema's
   input; `handleSubmit` gets its output.
-- `Form`: `confirm` is required, `null` or `() => Promise<boolean>`. It runs
+- `Form`: `guard` is required: `true` for an editor whose edits are worth
+  asking about, `false` for a login, a sign-up or a one-field action. An
+  unguarded form never holds a page. `confirm` is required, `null` or `() => Promise<boolean>`. It runs
   once the values are valid and before RHF submits; only `true` submits.
   Invalid values skip it, so their errors show. While it is open, and after
   "no", the form is neither submitting nor submitted, so the guard keeps the

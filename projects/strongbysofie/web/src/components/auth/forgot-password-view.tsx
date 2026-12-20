@@ -55,6 +55,7 @@ export function ForgotPasswordView(props: {
           <Form
             confirm={null}
             form={form}
+            guard={false}
             handleSubmit={async (values) => {
               // A refusal (rate limited, …) says why; anything else goes to `AppFormProvider`.
               await props.onRequestReset(values).catch((error) => {

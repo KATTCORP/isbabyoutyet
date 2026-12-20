@@ -311,6 +311,7 @@ export function SettingsView(props: {
       <Form
         confirm={null}
         form={form}
+        guard={false}
         handleSubmit={async (seller) => {
           await props.onSave(seller).then(
             () => {

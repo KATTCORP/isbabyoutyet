@@ -72,8 +72,8 @@ const SubmitErrorContext = createContext<((cause: unknown) => void) | null>(null
 
 /**
  * The app's forms, set up once at its root. Leaving a page (in-app
- * navigation, a reload, closing the tab) while a form has unsaved edits asks
- * first, in an `AlertDialog` saying `guard`. A submit error a form's
+ * navigation, a reload, closing the tab) while a `Form` with `guard` has
+ * unsaved edits asks first, in an `AlertDialog` saying `guard`. A submit error a form's
  * `handleSubmit` did not handle goes to `onError`, e.g. to show a generic
  * toast and report it.
  */
@@ -137,8 +137,8 @@ function DiscardDialog(props: DiscardPromptProps & { messages: FormGuardMessages
 
 /**
  * A form whose submit runs `handleSubmit` with the parsed values, one submit
- * at a time, inside the app's {@link FormProvider}. It registers its state
- * with the leave-page guard.
+ * at a time, inside the app's {@link FormProvider}. With `guard`, leaving the
+ * page while it has unsaved edits asks first.
  *
  * `handleSubmit` handles the problems it expects itself (a toast, a field or
  * root error). Anything else it throws fails the submit
@@ -154,12 +154,15 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   /** Asked before a valid submit, e.g. "are you sure?"; `null` submits straight away. */
   confirm: (() => Promise<boolean>) | null;
   form: UseStandardForm<TInput, TContext, TOutput>;
+  /** Ask before leaving the page with unsaved edits (an editor), or not (a login). */
+  guard: boolean;
   handleSubmit: (values: TOutput) => Promise<void>;
 }) {
   const onError = useContext(SubmitErrorContext);
   const formState = useFormState({ control: props.form.control });
+  // An unguarded form never reports edits, so it never holds a page.
   useRegisterFormState({
-    isDirty: formState.isDirty,
+    isDirty: props.guard && formState.isDirty,
     isSubmitSuccessful: formState.isSubmitSuccessful,
     isSubmitting: formState.isSubmitting,
   });

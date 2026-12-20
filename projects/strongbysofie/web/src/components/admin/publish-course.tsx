@@ -94,6 +94,7 @@ export function PublishCourseButton(props: {
         <Form
           confirm={null}
           form={form}
+          guard={false}
           handleSubmit={async () => {
             await props.onPublish([props.course._id]).then(
               () => {
@@ -154,6 +155,7 @@ export function PublishDraftsButton(props: {
         <Form
           confirm={null}
           form={form}
+          guard={false}
           handleSubmit={async (values) => {
             const ids = props.drafts
               .filter((draft) => values.ids.includes(draft._id))

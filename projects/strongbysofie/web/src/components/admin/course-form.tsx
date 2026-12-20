@@ -783,6 +783,7 @@ export function CourseFormView(props: {
         <Form
           confirm={live ? () => ask() : null}
           form={form}
+          guard={true}
           handleSubmit={async (course) => {
             await props.onSave(course).catch((error) => {
               form.setError("root", {

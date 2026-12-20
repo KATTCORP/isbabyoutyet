@@ -7,7 +7,7 @@ import { m } from "@/paraglide/messages";
 
 /**
  * Every form's setup, at the app's root: leaving a page with unsaved edits
- * asks first, and a submit error a form did not expect (a lost connection, a
+ * in a guarded form (`guard={true}`, the course editor) asks first, and a submit error a form did not expect (a lost connection, a
  * bug) shows a generic toast and goes to Sentry. Forms handle the errors
  * they expect themselves (an `AuthError`, a refused booking).
  */
