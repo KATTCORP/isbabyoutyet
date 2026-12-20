@@ -3,10 +3,7 @@
  * `configure:vercel`: runs on Vercel once `deploy:vercel` has pushed the
  * backend, while the web app builds. It sets the runtime environment
  * variables in one `convex env set` (stdin, so secrets never reach argv or
- * the build log), then removes the personnummer bookings were once stored
- * with (`personalNumberCleanup:removeFromBookings`, on every deployment,
- * production included; it does nothing once they are gone), then, on
- * previews only, removes the Resend secrets
+ * the build log), then, on previews only, removes the Resend secrets
  * (`PRODUCTION_ONLY_ENV`: a preview never talks to Resend, and one deployed
  * before that may still have them), empties the demo data
  * (`demoReset:resetDemoData`, which keeps accounts) and seeds it again: the
@@ -20,9 +17,8 @@
  * open its `/admin`.
  * Merge-queue builds have no backend, so there is nothing to configure.
  *
- * Is Baby Out Yet?'s version also runs migrations (`@convex-dev/migrations`);
- * this one has only the one-off cleanup above. Add that step here with the
- * first migration.
+ * Is Baby Out Yet?'s version also runs migrations; add that step here with
+ * the first migration.
  */
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
@@ -46,20 +42,6 @@ const resetDemoData = Effect.gen(function* () {
     returns: Schema.Struct({ deleted: Schema.Number }),
   });
   yield* Console.log(`Reset the demo data (${reset.deleted} rows removed)`);
-});
-
-/** `personalNumberCleanup:removeFromBookings`: the personnummer old bookings were stored with goes. */
-const removePersonalNumbers = Effect.gen(function* () {
-  const removed = yield* runFunction({
-    args: {},
-    functionName: "personalNumberCleanup:removeFromBookings",
-    returns: Schema.Struct({ cleared: Schema.Number }),
-  });
-  yield* Console.log(
-    removed.cleared > 0
-      ? `Removed the personnummer from ${removed.cleared} bookings`
-      : "No booking has a personnummer",
-  );
 });
 
 /** `seed:seedPlaceholderCourses`, which only fills an empty table. */
@@ -124,7 +106,6 @@ export const configureVercel = Effect.gen(function* () {
       SITE_URL: deployment.siteUrl,
       VERCEL_ENV: deployment.isPreview ? "preview" : "production",
     });
-    yield* removePersonalNumbers;
     if (deployment.isPreview) {
       yield* removeEnv(PRODUCTION_ONLY_ENV);
       yield* resetDemoData;

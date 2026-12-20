@@ -40,7 +40,6 @@ import type * as mcp from "../mcp.js";
 import type * as mcpTokens from "../mcpTokens.js";
 import type * as mcpValidators from "../mcpValidators.js";
 import type * as personalData from "../personalData.js";
-import type * as personalNumberCleanup from "../personalNumberCleanup.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
 import type * as resendComponent from "../resendComponent.js";
@@ -87,7 +86,6 @@ declare const fullApi: ApiFromModules<{
   mcpTokens: typeof mcpTokens;
   mcpValidators: typeof mcpValidators;
   personalData: typeof personalData;
-  personalNumberCleanup: typeof personalNumberCleanup;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
   resendComponent: typeof resendComponent;
