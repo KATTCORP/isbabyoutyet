@@ -24,8 +24,6 @@ function participant(overrides: Partial<Participant> = {}): Participant {
     email: " Anna@Example.COM ",
     firstName: "  Anna  Maria ",
     lastName: " von   Andersson  ",
-    // From Skatteverket's published test numbers.
-    personalNumber: "18900101-9802",
     ...overrides,
   };
 }
@@ -67,7 +65,6 @@ test("an accepted booking is normalized and priced from the course", () => {
         firstName: "Anna Maria",
         lastName: "von Andersson",
         name: "Anna Maria von Andersson",
-        personalNumber: "189001019802",
       },
       sessionIds: ["thu", "tue"],
       sessionsPerWeek: 2,
@@ -129,23 +126,6 @@ test("an empty Instagram handle and baby age become null", () => {
   });
 });
 
-test("a personnummer that isn't one is refused, whatever else is right", () => {
-  const refused = ["", "18900101-9803", "19850230-9803", "20270101-0007", "not a number"];
-  for (const personalNumber of refused) {
-    expect(problemsOf(MAMMA, { participant: participant({ personalNumber }) })).toEqual([
-      "PERSONAL_NUMBER_INVALID",
-    ]);
-  }
-  for (const personalNumber of ["189001019802", "900101-9802", "9001019802"]) {
-    const result = checkBooking({
-      course: MAMMA,
-      request: request({ participant: participant({ personalNumber }) }),
-      today: TODAY,
-    });
-    expect(result.ok).toBe(true);
-  }
-});
-
 test("each part of the address is checked on its own", () => {
   const cases: Array<[Participant["address"], Array<BookingProblem>]> = [
     [{ city: "Malmö", postalCode: "211 34", street: " " }, ["ADDRESS_STREET_INVALID"]],
@@ -188,7 +168,6 @@ test("every broken rule is reported, in a stable order", () => {
           email: "nope",
           firstName: " ",
           lastName: "x".repeat(61),
-          personalNumber: "1",
         },
         sessionIds: ["tue", "tue", "fri"],
       },
@@ -201,7 +180,6 @@ test("every broken rule is reported, in a stable order", () => {
     "FIRST_NAME_INVALID",
     "LAST_NAME_INVALID",
     "EMAIL_INVALID",
-    "PERSONAL_NUMBER_INVALID",
     "ADDRESS_STREET_INVALID",
     "ADDRESS_POSTAL_CODE_INVALID",
     "ADDRESS_CITY_INVALID",

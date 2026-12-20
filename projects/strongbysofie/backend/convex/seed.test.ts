@@ -126,9 +126,8 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
     Array.from({ length: 12 }, (_unused, index) => `2026-${String(index + 62).padStart(3, "0")}`),
   );
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
-  // Personnummer are sealed here too.
-  expect(JSON.stringify(rows)).not.toContain("19881101");
-  expect(rows.every((row) => row.participant.personalNumberEncrypted.startsWith("v1."))).toBe(true);
+  // No personnummer: the form doesn't ask for one, and the seed stores none.
+  expect(rows.some((row) => "personalNumberEncrypted" in row.participant)).toBe(false);
 });
 
 test("the demo seed run again adds nothing, and an admin can mark a demo booking paid straight away", async () => {
@@ -153,12 +152,6 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
   if (!unpaid) {
     throw new Error("expected an unpaid demo booking");
   }
-  const listed = await admin.query(api.bookings.listForCourse, { courseId: unpaid.courseId });
-  expect(
-    listed?.every((booking) =>
-      /^19(?:88|90|95)\d{8}$/.test(booking.participant.personalNumber ?? ""),
-    ),
-  ).toBe(true);
   expect(
     await admin.mutation(api.bookings.markPaid, {
       bookingId: unpaid._id,

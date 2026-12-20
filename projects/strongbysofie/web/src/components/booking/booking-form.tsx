@@ -8,7 +8,6 @@ import {
 } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingRequest } from "@strongbysofie/backend/src/bookingRules";
 import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/src/courses";
-import { normalizePersonalNumber } from "@strongbysofie/backend/src/personalNumber";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import {
   FormControl,
@@ -56,7 +55,6 @@ export type BookingFormValues = {
   health: string;
   instagramHandle: string;
   lastName: string;
-  personalNumber: string;
   postalCode: string;
   sessionIds: Array<string>;
   street: string;
@@ -80,7 +78,6 @@ function bookingFormValues(course: PublicCourse): BookingFormValues {
     health: "",
     instagramHandle: "",
     lastName: "",
-    personalNumber: "",
     postalCode: "",
     sessionIds: only && !isSessionFull(only) ? [only.id] : [],
     street: "",
@@ -120,7 +117,6 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
       email: values.email.trim(),
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
-      personalNumber: values.personalNumber.trim(),
     },
     sessionIds: pickedSessions(values.sessionIds, course).map((session) => session.id),
   } satisfies BookingRequest;
@@ -178,7 +174,6 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
       health: z.string(),
       instagramHandle: z.string(),
       lastName: z.string(),
-      personalNumber: z.string(),
       postalCode: z.string(),
       sessionIds: z.array(z.string()),
       street: z.string(),
@@ -232,7 +227,7 @@ const DAY_CHOICE = cn(
  */
 const STEP_FIELDS = [
   ["sessionIds"],
-  ["firstName", "lastName", "personalNumber", "street", "postalCode", "city", "email"],
+  ["firstName", "lastName", "street", "postalCode", "city", "email"],
   ["instagramHandle", "health", "babyAge"],
   ["acceptedResponsibility", "acceptedTerms"],
 ] as const satisfies ReadonlyArray<ReadonlyArray<FormIssue["field"]>>;
@@ -248,7 +243,6 @@ const FORM_FIELDS = [
   "health",
   "instagramHandle",
   "lastName",
-  "personalNumber",
   "postalCode",
   "sessionIds",
   "street",
@@ -475,7 +469,6 @@ type TextFieldName =
   | "firstName"
   | "instagramHandle"
   | "lastName"
-  | "personalNumber"
   | "postalCode"
   | "street";
 
@@ -488,28 +481,12 @@ type TextFieldInput = {
   type: "email" | "text";
 };
 
-/**
- * What a field's value becomes when it is left: a valid personnummer in the
- * one way it is written, or `null` to leave what was typed alone (it isn't
- * valid, and the field says so). It is read by the backend's own parser, so
- * the form and the server agree.
- */
-const tidiers = {
-  /** `ÅÅÅÅMMDD-NNNN`. */
-  personalNumber: (typed: string) => {
-    const digits = normalizePersonalNumber({ input: typed, today: stockholmDate(Date.now()) });
-    return digits === null ? null : `${digits.slice(0, 8)}-${digits.slice(8)}`;
-  },
-} as const satisfies Record<string, (typed: string) => string | null>;
-
 function TextField(props: {
   control: BookingFormControl;
   hint: string | null;
   input: TextFieldInput;
   label: string;
   name: TextFieldName;
-  /** Rewrites a valid value when the field is left; never while typing. */
-  tidy: keyof typeof tidiers | null;
 }) {
   return (
     <FormField
@@ -522,18 +499,7 @@ function TextField(props: {
             <FormDescription className={DESCRIPTION}>{props.hint}</FormDescription>
           )}
           <FormControl>
-            <Input
-              className={INPUT}
-              {...props.input}
-              {...field.field}
-              onBlur={(event) => {
-                const tidied = props.tidy === null ? null : tidiers[props.tidy](event.target.value);
-                if (tidied !== null && tidied !== event.target.value) {
-                  field.field.onChange(tidied);
-                }
-                field.field.onBlur();
-              }}
-            />
+            <Input className={INPUT} {...props.input} {...field.field} />
           </FormControl>
           <FormMessage className={MESSAGE} />
         </FormItem>
@@ -680,7 +646,7 @@ const TEXT = {
  * The booking form, asking what Sofie's own form asks: first the session
  * days, with the places left on each (full days can't be picked) and the
  * price for the days picked, so the choice that matters comes before the
- * paperwork; then first and last name, personnummer, address and email;
+ * paperwork; then first and last name, address and email;
  * Instagram (for the group chat), health and injuries, and mammaträning's
  * baby age; then that she listens to her body, and the course kind's terms.
  *
@@ -787,7 +753,6 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "given-name", maxLength: NAME_PART_MAX_LENGTH }}
               label={m.book_first_name_label()}
               name="firstName"
-              tidy={null}
             />
             <TextField
               control={control}
@@ -795,30 +760,15 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "family-name", maxLength: NAME_PART_MAX_LENGTH }}
               label={m.book_last_name_label()}
               name="lastName"
-              tidy={null}
             />
           </div>
           <p className={ASIDE}>{m.book_privacy_note()}</p>
-          <TextField
-            control={control}
-            hint={m.book_personal_number_hint()}
-            input={{
-              ...TEXT,
-              inputMode: "numeric",
-              maxLength: 20,
-              placeholder: m.book_personal_number_placeholder(),
-            }}
-            label={m.book_personal_number_label()}
-            name="personalNumber"
-            tidy="personalNumber"
-          />
           <TextField
             control={control}
             hint={null}
             input={{ ...TEXT, autoComplete: "street-address", maxLength: STREET_MAX_LENGTH }}
             label={m.book_street_label()}
             name="street"
-            tidy={null}
           />
           <div className="grid grid-cols-[9rem_1fr] gap-4">
             <TextField
@@ -827,7 +777,6 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "postal-code", inputMode: "numeric", maxLength: 10 }}
               label={m.book_postal_code_label()}
               name="postalCode"
-              tidy={null}
             />
             <TextField
               control={control}
@@ -835,7 +784,6 @@ export function BookingFormView(props: {
               input={{ ...TEXT, autoComplete: "address-level2", maxLength: CITY_MAX_LENGTH }}
               label={m.book_city_label()}
               name="city"
-              tidy={null}
             />
           </div>
           <TextField
@@ -844,7 +792,6 @@ export function BookingFormView(props: {
             input={{ ...TEXT, autoComplete: "email", inputMode: "email", type: "email" }}
             label={m.book_email_label()}
             name="email"
-            tidy={null}
           />
           {props.testAddresses ? (
             <TestAddressPicker
@@ -863,7 +810,6 @@ export function BookingFormView(props: {
             input={{ ...TEXT, maxLength: 40, placeholder: m.book_instagram_placeholder() }}
             label={m.book_instagram_label()}
             name="instagramHandle"
-            tidy={null}
           />
           <FormField
             control={control}
@@ -897,7 +843,6 @@ export function BookingFormView(props: {
               }}
               label={m.book_baby_age_label()}
               name="babyAge"
-              tidy={null}
             />
           ) : null}
         </Section>

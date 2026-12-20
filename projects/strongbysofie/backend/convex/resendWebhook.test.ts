@@ -88,8 +88,6 @@ async function setup(secret: string | null) {
         email: "anna@example.com",
         firstName: "Anna",
         lastName: "Andersson",
-        // From Skatteverket's published test numbers; nobody's.
-        personalNumber: "18900101-9802",
       },
       sessionIds: ["tue"],
     }),

@@ -204,7 +204,7 @@ export const webhookStatusValidator = v.union(
  */
 export const bookingEmailContentFieldsValidator = v.object({
   emailId: v.id("bookingEmails"),
-  /** The `RenderedEmail` (subject, HTML, text) as JSON, sealed like a personnummer: it links the booking's page. */
+  /** The `RenderedEmail` (subject, HTML, text) as JSON, sealed like the seller's organisation number: it links the booking's page. */
   sealed: v.string(),
 });
 

@@ -21,7 +21,7 @@ export type AdminBooking = NonNullable<
   FunctionReturnType<typeof api.bookings.listForCourse>
 >[number];
 
-/** One booking in a list across courses (`bookings.listAll`): no personnummer, no address. */
+/** One booking in a list across courses (`bookings.listAll`): no address. */
 export type BookingSummary = NonNullable<FunctionReturnType<typeof api.bookings.listAll>>[number];
 
 /** One email of a booking and where it stands (`AdminBooking["emails"]`). */
@@ -68,11 +68,6 @@ export const PAYMENT_METHODS = [
   "swish",
   "other",
 ] as const satisfies ReadonlyArray<PaymentMethod>;
-
-/** A stored personnummer (twelve digits) as it is written: `YYYYMMDD-NNNN`. */
-export function personalNumberLabel(digits: string) {
-  return digits.length === 12 ? `${digits.slice(0, 8)}-${digits.slice(8)}` : digits;
-}
 
 /** When something happened, as Sofie reads it: "12 jan. 2027 10:30", in Swedish time. */
 export function momentLabel(instant: number, locale: Locale) {

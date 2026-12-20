@@ -16,7 +16,6 @@ import {
   emailStatusLabel,
   momentLabel,
   paymentMethodLabel,
-  personalNumberLabel,
   sentEmailLabel,
 } from "@/lib/admin-bookings";
 import type { AdminBooking, BookingEmail } from "@/lib/admin-bookings";
@@ -60,7 +59,6 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
     lastName: booking.participant.lastName,
     name: booking.participant.name,
     paidOn: booking.paidOn,
-    personalNumber: booking.participant.personalNumber,
     postalCode: booking.participant.address.postalCode,
     receiptNumber: booking.receiptNumber,
     reference: booking.reference,
@@ -135,13 +133,6 @@ function BookingCard(props: {
           <a className="underline underline-offset-4" href={`mailto:${participant.email}`}>
             {participant.email}
           </a>
-        </Fact>
-        <Fact label={m.admin_bookings_personal_number()}>
-          {participant.personalNumber === null ? (
-            m.admin_bookings_personal_number_unreadable()
-          ) : (
-            <span className="font-mono">{personalNumberLabel(participant.personalNumber)}</span>
-          )}
         </Fact>
         <Fact label={m.admin_bookings_address()}>
           <span className="block">{participant.address.street}</span>

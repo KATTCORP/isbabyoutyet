@@ -40,7 +40,6 @@ const BEA_PAID = adminBooking({
     ...ANNA.participant,
     email: "bea@example.com",
     name: "Bea Berg",
-    personalNumber: null,
   },
   paymentMethod: "swish",
   receiptNumber: "2027-001",
@@ -116,7 +115,6 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "Anna Andersson",
     m.admin_booking_status_booked(),
     "anna@example.com",
-    "18900101-9802",
     "Exempelgatan 1",
     "211 34 Malmö",
     "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
@@ -134,7 +132,6 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "2027-001",
     "14 januari 2027",
     m.admin_payment_swish(),
-    m.admin_bookings_personal_number_unreadable(),
     "Torsdagar 10:00–11:00",
   ]) {
     expect(bea).toContain(expected);
@@ -409,7 +406,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
   expect(file?.mimeType).toBe("text/csv;charset=utf-8");
   const [, anna, bea, end] = (file?.text ?? "").slice(1).split("\r\n");
   expect(anna).toContain(
-    "Anna Andersson;Anna;Andersson;18900101-9802;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
+    "Anna Andersson;Anna;Andersson;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
   );
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;NA2222");
   expect(bea).toContain("2027-001;2027-01-14;Mammaträning vår");

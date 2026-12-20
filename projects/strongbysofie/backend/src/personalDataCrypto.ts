@@ -1,7 +1,7 @@
 /**
  * Encryption for the few values nobody should be able to read in the Convex
- * dashboard: a participant's personnummer and the seller's organisation
- * number (a sole trader's is her personnummer). The database only ever holds
+ * dashboard: the seller's organisation number (a sole trader's is her
+ * personnummer) and a booking's page token. The database only ever holds
  * the sealed text; see the backend README's "Personal data" section.
  *
  * AES-256-GCM through WebCrypto, which Convex functions, Node and browsers

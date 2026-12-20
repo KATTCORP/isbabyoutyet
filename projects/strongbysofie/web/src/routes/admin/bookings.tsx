@@ -65,8 +65,8 @@ function AllBookingsPage() {
       locale={locale}
       onDownload={(bookings) => {
         startDownload(async () => {
-          // The list has no personnummer and no address; they are fetched
-          // for the export, and only for the bookings in it.
+          // The list has no address; it is fetched for the export, and
+          // only for the bookings in it.
           const personalData = await convexClient
             .query(api.bookings.personalData, { bookingIds: bookings.map((booking) => booking.id) })
             .catch(() => null);

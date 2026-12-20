@@ -10,19 +10,9 @@ import type { CourseFormValues } from "@/lib/course-form";
  * The buttons load this module when they are pressed, so production never
  * fetches it.
  *
- * Nobody here is real: the personnummer is a test number (see
- * `TEST_PERSONAL_NUMBER`) and the email address is at example.com, which
+ * Nobody here is real: the email address is at example.com, which
  * delivers to no one.
  */
-
-/**
- * An adult's personnummer for test bookings (a woman born 1 January 1990),
- * from Skatteverket's published test numbers, so it is never anyone's:
- * the open data set "Testpersonnummer",
- * https://skatteverket.entryscape.net/rowstore/dataset/b4de7df7-63c0-4e7e-bb59-1f156a591763
- * (looked up 2026-12-16). Its check digit holds, so it books like a real one.
- */
-const TEST_PERSONAL_NUMBER = "19900101-2385";
 
 /** What a test booking types into the booking form, apart from its days. */
 export type TestBooking = {
@@ -33,7 +23,6 @@ export type TestBooking = {
   readonly health: string;
   readonly instagramHandle: string;
   readonly lastName: string;
-  readonly personalNumber: string;
   readonly postalCode: string;
   readonly street: string;
 };
@@ -52,7 +41,6 @@ export function testBooking(suffix: number): TestBooking {
     health: "Testbokning. Lite ont i ena axeln sedan förlossningen.",
     instagramHandle: "test.tranar",
     lastName: `Testsson ${suffix}`,
-    personalNumber: TEST_PERSONAL_NUMBER,
     postalCode: "211 00",
     street: `Exempelgatan ${suffix}`,
   };

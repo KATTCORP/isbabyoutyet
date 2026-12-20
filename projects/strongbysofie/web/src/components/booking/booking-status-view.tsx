@@ -266,7 +266,7 @@ function Booking(props: {
  * arrived with a way to fix the address: `BookingConfirmation`), paid with
  * the receipt number and the day, or cancelled. `null`
  * is a link to no booking. It shows the name and the email, and never the
- * personnummer or the address, which it doesn't have.
+ * address, which it doesn't have.
  *
  * @internal Exported for tests.
  */

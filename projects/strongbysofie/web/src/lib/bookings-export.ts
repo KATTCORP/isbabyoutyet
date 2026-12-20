@@ -9,7 +9,7 @@ import { localized } from "@/lib/course-format";
 import type { TextFile } from "@/lib/download-file";
 import type { Locale } from "@/paraglide/runtime";
 
-/** The personnummer and address of some bookings, as `bookings.personalData` answers them. */
+/** The address of some bookings, as `bookings.personalData` answers it. */
 type BookingPersonalData = NonNullable<FunctionReturnType<typeof api.bookings.personalData>>;
 
 /** A list from `bookings.listAll`, and what was fetched to export it. */
@@ -21,8 +21,8 @@ export type BookingsExport = {
 
 /**
  * A list of bookings across courses as a CSV file, in the order given. The
- * list itself has no personnummer and no address, so they come from
- * `personalData`; a booking it doesn't cover gets empty cells for them.
+ * list itself has no address, so it comes from `personalData`; a booking
+ * it doesn't cover gets empty cells for it.
  */
 export function bookingsExportFile(input: BookingsExport): TextFile {
   const rows = input.bookings.map((booking): BookingCsvRow => {
@@ -38,7 +38,6 @@ export function bookingsExportFile(input: BookingsExport): TextFile {
       lastName: booking.participant.lastName,
       name: booking.participant.name,
       paidOn: booking.paidOn,
-      personalNumber: personal?.personalNumber ?? null,
       postalCode: personal?.address.postalCode ?? "",
       receiptNumber: booking.receiptNumber,
       reference: booking.reference,

@@ -3,12 +3,7 @@
  * every feature has something to show: the courses, a seller for receipts,
  * and bookings in every state. Never seeded on production.
  *
- * Everyone here is made up. The personnummer are from Skatteverket's
- * published test numbers, adult women born 1988–1995: the open data set
- * "Testpersonnummer",
- * https://skatteverket.entryscape.net/rowstore/dataset/b4de7df7-63c0-4e7e-bb59-1f156a591763
- * (looked up 2026-12-16). Valid in form, never given to a real person. The
- * email addresses are at example.com.
+ * Everyone here is made up, and the email addresses are at example.com.
  */
 import type { BookingDetails, PaymentMethod } from "./bookings";
 import type { CourseFields } from "./courseRules";
@@ -131,8 +126,6 @@ export type DemoBooking = {
   readonly firstName: string;
   readonly lastName: string;
   readonly locale: SupportedLocale;
-  /** Twelve digits, from Skatteverket's test numbers. */
-  readonly personalNumber: string;
   readonly sessionIds: ReadonlyArray<string>;
   readonly state: DemoBookingState;
 };
@@ -177,7 +170,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Alva",
     lastName: "Testsson",
     locale: "sv",
-    personalNumber: "198811012387",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-20"),
   },
@@ -191,7 +183,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Bianca",
     lastName: "Provberg",
     locale: "sv",
-    personalNumber: "198811052383",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-21"),
   },
@@ -202,7 +193,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Chloe",
     lastName: "Sample",
     locale: "en",
-    personalNumber: "198811092389",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-21", "swish"),
   },
@@ -216,7 +206,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Disa",
     lastName: "Exempelgren",
     locale: "sv",
-    personalNumber: "198811132383",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-23"),
   },
@@ -227,7 +216,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Ebba",
     lastName: "Demolin",
     locale: "sv",
-    personalNumber: "198811172389",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-26"),
   },
@@ -238,7 +226,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Frida",
     lastName: "Låtsasdotter",
     locale: "sv",
-    personalNumber: "198811212383",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-27"),
   },
@@ -249,7 +236,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Greta",
     lastName: "Testlund",
     locale: "sv",
-    personalNumber: "198811252389",
     sessionIds: BOTH_DAYS,
     state: paid("2026-10-30", "swish"),
   },
@@ -260,7 +246,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Hedvig",
     lastName: "Provström",
     locale: "sv",
-    personalNumber: "198811292385",
     sessionIds: BOTH_DAYS,
     state: paid("2026-11-02"),
   },
@@ -271,7 +256,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Ida",
     lastName: "Exempelqvist",
     locale: "sv",
-    personalNumber: "199502012389",
     sessionIds: BOTH_DAYS,
     state: paid("2026-12-04"),
   },
@@ -282,7 +266,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Julia",
     lastName: "Placeholder",
     locale: "en",
-    personalNumber: "199502052385",
     sessionIds: BOTH_DAYS,
     state: paid("2026-12-07", "swish"),
   },
@@ -295,7 +278,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Karin",
     lastName: "Demosson",
     locale: "sv",
-    personalNumber: "199502092381",
     sessionIds: ["sun"],
     state: paid("2026-12-08"),
   },
@@ -306,7 +288,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Lova",
     lastName: "Testberg",
     locale: "sv",
-    personalNumber: "199502132385",
     sessionIds: ["tue"],
     state: paid("2026-12-09"),
   },
@@ -320,7 +301,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Maja",
     lastName: "Provdahl",
     locale: "sv",
-    personalNumber: "199502172381",
     sessionIds: ["tue"],
     state: BOOKED,
   },
@@ -331,7 +311,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Nora",
     lastName: "Exempelholm",
     locale: "sv",
-    personalNumber: "199502212385",
     sessionIds: ["thu"],
     state: { kind: "cancelled" },
   },
@@ -345,7 +324,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Olivia",
     lastName: "Låtsasson",
     locale: "sv",
-    personalNumber: "199502252381",
     sessionIds: BOTH_DAYS,
     state: BOOKED,
   },
@@ -356,7 +334,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Petra",
     lastName: "Demogård",
     locale: "sv",
-    personalNumber: "199001072389",
     sessionIds: ["sun"],
     state: BOOKED,
   },
@@ -370,7 +347,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Rut",
     lastName: "Testander",
     locale: "sv",
-    personalNumber: "199001122382",
     sessionIds: ["tue"],
     state: BOOKED,
   },
@@ -381,7 +357,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Saga",
     lastName: "Provell",
     locale: "sv",
-    personalNumber: "199001172387",
     sessionIds: ["tue"],
     state: BOOKED,
   },
@@ -392,7 +367,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Tilde",
     lastName: "Example",
     locale: "en",
-    personalNumber: "199001212381",
     sessionIds: ["tue"],
     state: BOOKED,
   },
@@ -403,7 +377,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Ulla",
     lastName: "Exempelin",
     locale: "sv",
-    personalNumber: "199001252387",
     sessionIds: ["sun"],
     state: BOOKED,
   },
@@ -414,7 +387,6 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     firstName: "Vera",
     lastName: "Sampleton",
     locale: "en",
-    personalNumber: "199001292383",
     sessionIds: ["tue"],
     state: BOOKED,
   },

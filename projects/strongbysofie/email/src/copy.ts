@@ -218,7 +218,7 @@ type NotificationCopy = {
 /** The admins' notification: always Swedish. */
 export const NOTIFICATION_COPY = {
   adminButton: "Öppna admin",
-  adminIntro: "Personnummer och adress till fakturan hittar du i admin:",
+  adminIntro: "Adressen till fakturan hittar du i admin:",
   confirmation: {
     delivered: (email: string) => `Bekräftelsen är levererad till ${email}.`,
     pending: (email: string) => `Bekräftelsen till ${email} skickas fortfarande.`,

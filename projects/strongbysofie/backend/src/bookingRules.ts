@@ -12,7 +12,6 @@ import type {
 } from "./bookings";
 import { hasEnded } from "./courseRules";
 import type { CourseFields } from "./courseRules";
-import { normalizePersonalNumber } from "./personalNumber";
 
 /**
  * Why a booking can't be made. The booking form shows each as a message.
@@ -33,7 +32,6 @@ export const BOOKING_PROBLEMS = [
   "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",
   "LAST_NAME_INVALID",
-  "PERSONAL_NUMBER_INVALID",
   "PRICE_MISSING",
   "SESSION_DUPLICATE",
   "SESSION_FULL",
@@ -95,7 +93,6 @@ export type AcceptedParticipant = BookingParticipant & {
 export type AcceptedBooking = {
   readonly amountSek: number;
   readonly details: BookingDetails;
-  /** `personalNumber` is twelve digits here, not yet encrypted. */
   readonly participant: AcceptedParticipant;
   readonly sessionIds: ReadonlyArray<string>;
   readonly sessionsPerWeek: number;
@@ -183,7 +180,7 @@ export type BookingCheckInput = {
   /** `null` when the course doesn't exist or was deleted. */
   readonly course: BookableCourse | null;
   readonly request: BookingRequest;
-  /** `YYYY-MM-DD` in Stockholm, for whether the course is over and for reading the personnummer. */
+  /** `YYYY-MM-DD` in Stockholm, for whether the course is over. */
   readonly today: string;
 };
 
@@ -224,13 +221,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (email === null) {
     problems.push("EMAIL_INVALID");
   }
-  const personalNumber = normalizePersonalNumber({
-    input: request.participant.personalNumber,
-    today: input.today,
-  });
-  if (personalNumber === null) {
-    problems.push("PERSONAL_NUMBER_INVALID");
-  }
   const addressCheck = checkAddress(request.participant.address);
   problems.push(...addressCheck.problems);
 
@@ -251,7 +241,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
     problems.length > 0 ||
     price === undefined ||
     email === null ||
-    personalNumber === null ||
     addressCheck.address === null ||
     instagramHandle === undefined
   ) {
@@ -271,7 +260,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
         firstName,
         lastName,
         name: fullName({ firstName, lastName }),
-        personalNumber,
       },
       sessionIds: [...request.sessionIds],
       sessionsPerWeek,

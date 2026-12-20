@@ -75,8 +75,6 @@ async function bookAs(t: TestConvex, email: string) {
         email,
         firstName: "Test",
         lastName: "Testsson",
-        // From Skatteverket's published test numbers; nobody's.
-        personalNumber: "18900101-9802",
       },
       sessionIds: ["tue"],
     }),

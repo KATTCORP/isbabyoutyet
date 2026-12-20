@@ -1,10 +1,7 @@
 import type { AdminBooking, BookingSummary } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 
-/**
- * Made-up bookings for the admin tests. The personnummer is from
- * Skatteverket's published test numbers; nobody's.
- */
+/** Made-up bookings for the admin tests; nobody's. */
 
 /** Ids as Convex types them, for fixtures that never reach a backend. */
 function bookingId(id: string): AdminBooking["id"] {
@@ -38,7 +35,7 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
-      personalNumber: "189001019802",
+      personalNumber: null,
     },
     paymentMethod: null,
     receiptEmailedAt: null,

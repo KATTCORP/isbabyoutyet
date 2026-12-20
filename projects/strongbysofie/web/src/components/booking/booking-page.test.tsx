@@ -31,9 +31,6 @@ const MAMMA = placeholder("mammatraning-var-2027");
 const TJEJ = placeholder("tjejtraning-var-2027");
 const FULL = placeholder("mammatraning-host-2026");
 
-/** From Skatteverket's published test numbers; nobody's. */
-const PERSONAL_NUMBER = "18900101-9802";
-
 /** A `bookings.start` that books whatever it is sent (the route then moves on to the booking's page). */
 function bookingSpy(_course: PublicCourse) {
   return vi.fn<OnBook>().mockResolvedValue(null);
@@ -57,7 +54,6 @@ function day(name: RegExp) {
 function fillRequired() {
   fill(m.book_first_name_label(), "  Anna   Maria ");
   fill(m.book_last_name_label(), " Andersson ");
-  fill(m.book_personal_number_label(), PERSONAL_NUMBER);
   fill(m.book_street_label(), "Exempelgatan 1");
   fill(m.book_postal_code_label(), "21134");
   fill(m.book_city_label(), "Malmö");
@@ -135,7 +131,6 @@ describe("what the form sends", () => {
         email: "Anna@Example.com",
         firstName: "Anna   Maria",
         lastName: "Andersson",
-        personalNumber: PERSONAL_NUMBER,
       },
       sessionIds: ["tue", "thu"],
     } satisfies StartBookingArgs);
@@ -213,7 +208,6 @@ describe("what the form sends", () => {
       expect.stringContaining("Torsdagar"),
       m.book_first_name_label(),
       m.book_last_name_label(),
-      m.book_personal_number_label(),
       m.book_street_label(),
       m.book_postal_code_label(),
       m.book_city_label(),
@@ -550,7 +544,6 @@ describe("checking before sending", () => {
       />,
     );
 
-    fill(m.book_personal_number_label(), "18900101-9803");
     fill(m.book_postal_code_label(), "2113");
     fill(m.book_instagram_label(), "not a handle!");
     submit();
@@ -561,7 +554,6 @@ describe("checking before sending", () => {
       m.book_validation_first_name(),
       m.book_validation_last_name(),
       m.book_validation_email(),
-      m.book_validation_personal_number(),
       m.book_validation_street(),
       m.book_validation_postal_code(),
       m.book_validation_city(),
@@ -570,7 +562,6 @@ describe("checking before sending", () => {
     ]) {
       expect(screen.getByText(message)).toBeTruthy();
     }
-    expect(invalid(m.book_personal_number_label())).toBe(true);
     expect(invalid(m.book_first_name_label())).toBe(true);
     expect(invalid(m.book_last_name_label())).toBe(true);
     expect(onBook).not.toHaveBeenCalled();
@@ -678,76 +669,11 @@ describe("checking before sending", () => {
   });
 });
 
-describe("the personnummer, when the field is left", () => {
-  function typeAndLeave(label: string, value: string) {
-    const input = screen.getByLabelText<HTMLInputElement>(label);
-    fireEvent.change(input, { target: { value } });
-    // Nothing is rewritten while typing.
-    expect(input.value).toBe(value);
-    fireEvent.blur(input);
-    return input;
-  }
-
-  test.each(["18900101-9802", "189001019802", "18900101 9802", "900101+9802"])(
-    "the personnummer %s becomes ÅÅÅÅMMDD-NNNN",
-    async (typed) => {
-      using _view = await renderWithRouter(
-        <BookingPageView
-          course={MAMMA}
-          locale="sv"
-          onBook={bookingSpy(MAMMA)}
-          testAddresses={false}
-          testData={false}
-        />,
-      );
-
-      expect(typeAndLeave(m.book_personal_number_label(), typed).value).toBe("18900101-9802");
-    },
-  );
-
-  test("a ten-digit personnummer gets the latest century, and one earlier with a plus", async () => {
-    using _view = await renderWithRouter(
-      <BookingPageView
-        course={MAMMA}
-        locale="sv"
-        onBook={bookingSpy(MAMMA)}
-        testAddresses={false}
-        testData={false}
-      />,
-    );
-
-    // 850709-9805: a made-up number whose check digit holds.
-    expect(typeAndLeave(m.book_personal_number_label(), "8507099805").value).toBe("19850709-9805");
-    expect(typeAndLeave(m.book_personal_number_label(), "850709-9805").value).toBe("19850709-9805");
-    expect(typeAndLeave(m.book_personal_number_label(), "850709+9805").value).toBe("18850709-9805");
-  });
-
-  test("a personnummer that isn't valid is left as typed, with the field's error on submit", async () => {
-    using _view = await renderWithRouter(
-      <BookingPageView
-        course={MAMMA}
-        locale="sv"
-        onBook={bookingSpy(MAMMA)}
-        testAddresses={false}
-        testData={false}
-      />,
-    );
-
-    expect(typeAndLeave(m.book_personal_number_label(), "850709-98").value).toBe("850709-98");
-    submit();
-    expect(await screen.findByText(m.book_validation_personal_number())).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_personal_number_label()).value).toBe(
-      "850709-98",
-    );
-  });
-});
-
 describe("what bookings.start says no to", () => {
   const fieldProblems: ReadonlyArray<[BookingProblem, () => string]> = [
     ["FIRST_NAME_INVALID", m.book_first_name_label],
     ["LAST_NAME_INVALID", m.book_last_name_label],
     ["EMAIL_INVALID", m.book_email_label],
-    ["PERSONAL_NUMBER_INVALID", m.book_personal_number_label],
     ["ADDRESS_STREET_INVALID", m.book_street_label],
     ["ADDRESS_POSTAL_CODE_INVALID", m.book_postal_code_label],
     ["ADDRESS_CITY_INVALID", m.book_city_label],
@@ -904,8 +830,8 @@ describe("what bookings.start says no to", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe(m.book_failed());
     // Still there to send again.
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_personal_number_label()).value).toBe(
-      PERSONAL_NUMBER,
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_street_label()).value).toBe(
+      "Exempelgatan 1",
     );
   });
 });

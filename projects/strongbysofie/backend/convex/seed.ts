@@ -253,8 +253,8 @@ async function recordDemoBookingHistory(
 
 /**
  * Inserts one demo booking as `start`, `markPaid` and `cancel` would have
- * left it, without sending anything: the price from the course, the
- * personnummer sealed, a receipt from the real number series when paid,
+ * left it, without sending anything: the price from the course, a receipt
+ * from the real number series when paid,
  * and its emails as delivered (or not, `DEMO_CONFIRMATION_TROUBLE`).
  */
 async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
@@ -293,7 +293,6 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       firstName: demo.firstName,
       lastName: demo.lastName,
       name: fullName(demo),
-      personalNumberEncrypted: await sealWithDeploymentKey(demo.personalNumber),
     },
     reference:
       `SBSDEM${DEMO_REFERENCE_LETTERS.charAt(index % DEMO_REFERENCE_LETTERS.length)}${String(index).padStart(2, "2")}`.padEnd(

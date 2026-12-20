@@ -106,7 +106,6 @@ function startArgs(courseId: string, email = "anna@example.com"): StartArgs {
       email,
       firstName: "Anna",
       lastName: "Andersson",
-      personalNumber: "18900101-9802",
     },
     sessionIds: ["tue"],
   };
