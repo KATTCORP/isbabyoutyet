@@ -2,7 +2,7 @@ import { BabyNav } from "@/components/baby/baby-nav";
 import { BabyIcon } from "@phosphor-icons/react";
 import { ProgressIndicator } from "@/components/baby/progress-indicator";
 import { SettingsPanel } from "@/components/baby/settings-panel";
-import { useFormGuard } from "@/components/Form";
+import { useFormGuard } from "@workspace/ui-patterns/form";
 import { StatusDisplay } from "@/components/baby/status-display";
 import { PreviewShareDialog } from "@/components/baby/preview-share-dialog";
 import { getCurrentStatus, MILESTONE_FIELDS } from "@isbabyoutyet/backend/src/types";

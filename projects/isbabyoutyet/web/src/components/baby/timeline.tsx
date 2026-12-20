@@ -63,13 +63,12 @@ import {
 } from "@isbabyoutyet/backend/src/types";
 import {
   Form,
-  FormCancelButton,
-  FormGuardProvider,
-  SubmitButton,
+  FormGuardScope,
   useFormGuard,
-  useZodForm,
-} from "@/components/Form";
-import type { UseZodForm } from "@/components/Form";
+  useStandardForm,
+  type UseStandardForm,
+} from "@workspace/ui-patterns/form";
+import { FormCancelButton, SubmitButton } from "@/components/form-buttons";
 import { FormControl, FormField, FormItem, FormMessage } from "@workspace/ui/components/form";
 import { useFormState, useWatch } from "react-hook-form";
 import { htmlDateTimeNow, optionalHtmlDateTime } from "@/lib/html-date";
@@ -90,6 +89,7 @@ import { keepScrollAnchor } from "@/lib/keep-scroll-anchor";
 import { TIMELINE_PAGE_SIZE, timelineQuery } from "@/lib/timeline-feed";
 import { BABY_FEED_HASH, feedItemDomId } from "@isbabyoutyet/backend/src/babyFeedUrl";
 import { MILESTONE_LABEL_KEYS } from "./translation-keys";
+import { UserFacingError } from "@/lib/user-facing-error";
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const TIMELINE_ITEM_LAYOUT = "position" as const;
@@ -239,7 +239,7 @@ type ComposerState = {
   baby: BabyData;
   babyName: string;
   clearPhoto: () => void;
-  form: UseZodForm<z.input<ComposerSchema>, BabyStatus["type"], z.output<ComposerSchema>>;
+  form: UseStandardForm<z.input<ComposerSchema>, BabyStatus["type"], z.output<ComposerSchema>>;
   futureMilestones: Array<Milestone>;
   photoFile: File | null;
   photoPreviewUrl: string | null;
@@ -267,7 +267,7 @@ function useUpdateComposer(props: UpdateComposerFormProps): ComposerState {
     timeZone: props.baby.timeZone,
   });
 
-  const form = useZodForm({
+  const form = useStandardForm({
     schema,
     // RHF re-runs the resolver when this changes (status advanced in another tab)
     context: currentStatus.type,
@@ -278,6 +278,9 @@ function useUpdateComposer(props: UpdateComposerFormProps): ComposerState {
       occurredAt: "",
       photo: null,
     },
+    // In the post dialog: closing it with a note or photo asks. (Not a
+    // draft: a photo can't be kept.)
+    unsaved: "prompt",
   });
 
   const milestone = useWatch({ control: form.control, name: "milestone" });
@@ -336,7 +339,7 @@ function useUpdateComposer(props: UpdateComposerFormProps): ComposerState {
           method: "POST",
         });
         if (!response.ok) {
-          throw new Error(t("Failed to upload photo"));
+          throw new UserFacingError(t("Failed to upload photo"));
         }
         const uploaded = uploadResponseSchema.parse(await response.json());
         photoId = uploaded.storageId;
@@ -405,7 +408,7 @@ function UpdateComposerForm(props: UpdateComposerFormProps) {
         </div>
       </div>
 
-      <Form form={composer.form} handleSubmit={composer.submit}>
+      <Form confirm={null} form={composer.form} handleSubmit={composer.submit}>
         <input
           accept="image/*"
           className="hidden"
@@ -837,13 +840,16 @@ function PinAsPagePhotoForm(props: {
   updateId: Id<"updates">;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: emptyActionSchema,
+    // A pin button, no fields: nothing to keep or ask about.
+    unsaved: "lose",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async () => {
         await props.onSetAsCurrentPhoto(props.updateId);
@@ -872,21 +878,24 @@ function DeleteUpdateForm(props: {
 }) {
   const { t } = useI18n();
   const overlay = useFormGuard({ defaultOpen: false });
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: emptyActionSchema,
+    // In a dialog, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
 
   return (
     <AlertDialog {...overlay.rootProps}>
       <AlertDialogTrigger render={props.trigger} />
       <AlertDialogContent>
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <AlertDialogHeader>
             <AlertDialogTitle>{props.title}</AlertDialogTitle>
             <AlertDialogDescription>{props.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <Form
+            confirm={null}
             form={form}
             handleSubmit={async () => {
               await props.onDelete(props.updateId);
@@ -906,7 +915,7 @@ function DeleteUpdateForm(props: {
               </SubmitButton>
             </AlertDialogFooter>
           </Form>
-        </FormGuardProvider>
+        </FormGuardScope>
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -920,9 +929,11 @@ function DeleteEncouragementForm(props: {
 }) {
   const { t } = useI18n();
   const overlay = useFormGuard({ defaultOpen: false });
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: emptyActionSchema,
+    // In a dialog, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
 
   return (
@@ -940,7 +951,7 @@ function DeleteEncouragementForm(props: {
         }
       />
       <AlertDialogContent>
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Delete Encouragement?")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -951,6 +962,7 @@ function DeleteEncouragementForm(props: {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Form
+            confirm={null}
             form={form}
             handleSubmit={async () => {
               await props.onDelete(props.encouragementId, props.visitorId);
@@ -970,7 +982,7 @@ function DeleteEncouragementForm(props: {
               </SubmitButton>
             </AlertDialogFooter>
           </Form>
-        </FormGuardProvider>
+        </FormGuardScope>
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -1220,15 +1232,18 @@ function EncouragementEditForm(props: {
   visitorId: string;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { message: props.initialMessage },
     schema: encouragementEditSchema(t, {
       encouragementId: props.encouragementId,
       visitorId: props.visitorId,
     }),
+    // Edits a saved message, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onSave(values);
@@ -1321,7 +1336,7 @@ function EncouragementTimelineItem(props: EncouragementTimelineItemProps) {
                     <PencilSimpleIcon className="w-4 h-4 text-muted-foreground hover:text-foreground" />
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-                    <FormGuardProvider guard={overlay}>
+                    <FormGuardScope guard={overlay}>
                       <EncouragementEditForm
                         encouragementId={encouragement._id}
                         initialMessage={encouragement.message}
@@ -1329,7 +1344,7 @@ function EncouragementTimelineItem(props: EncouragementTimelineItemProps) {
                         onSave={props.onUpdate}
                         visitorId={props.currentVisitorId}
                       />
-                    </FormGuardProvider>
+                    </FormGuardScope>
                   </PopoverContent>
                 </Popover>
               )}
@@ -1560,13 +1575,9 @@ export function TimelineFeedView(props: TimelineFeedViewProps) {
   const handleUpdateEncouragement = async (
     args: FunctionArgs<typeof api.encouragements.update>,
   ) => {
-    try {
-      await props.updateEncouragement(args);
-      toast.success(t("Encouragement updated"));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("Failed to update encouragement"));
-      throw error;
-    }
+    // A failure goes to `AppFormProvider`, which says so once.
+    await props.updateEncouragement(args);
+    toast.success(t("Encouragement updated"));
   };
 
   return (

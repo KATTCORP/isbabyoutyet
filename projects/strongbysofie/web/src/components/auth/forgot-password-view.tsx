@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { z } from "zod";
 import { buttonVariants } from "@workspace/ui/components/button";
 import {
@@ -11,7 +12,8 @@ import {
 import { Input } from "@workspace/ui/components/input";
 
 import { AuthShell, authLinkClassName } from "@/components/auth/auth-shell";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
+import { AuthError } from "@/lib/auth-error";
 import { m } from "@/paraglide/messages";
 
 function forgotPasswordSchema() {
@@ -28,9 +30,10 @@ export function ForgotPasswordView(props: {
   onRequestReset: (values: { email: string }) => Promise<void>;
   sent: boolean;
 }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { email: "" },
     schema: forgotPasswordSchema(),
+    unsaved: "lose",
   });
 
   return (
@@ -50,7 +53,19 @@ export function ForgotPasswordView(props: {
         </div>
       ) : (
         <>
-          <Form confirm={null} form={form} handleSubmit={props.onRequestReset}>
+          <Form
+            confirm={null}
+            form={form}
+            handleSubmit={async (values) => {
+              // A refusal (rate limited, …) says why; anything else goes to `AppFormProvider`.
+              await props.onRequestReset(values).catch((error) => {
+                if (!(error instanceof AuthError)) {
+                  throw error;
+                }
+                toast.error(error.message);
+              });
+            }}
+          >
             <div className="space-y-5">
               <FormField
                 control={form.control}

@@ -34,7 +34,8 @@ import { Ask } from "@workspace/ui-patterns/ask";
 import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CoursePreview } from "@/components/admin/course-preview";
 import { courseStatusAdminLabel } from "@/components/admin/course-status-badge";
-import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
+import { DraftNote } from "@/components/draft-note";
 import { TestDataButton } from "@/components/test-data-button";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
@@ -716,8 +717,10 @@ function hasEnglish(values: CourseFormValues) {
  *
  * Every problem shows on its own input and the first one gets the focus;
  * what the backend refuses shows above the button, and nothing typed is
- * lost. Leaving with unsaved edits asks first, and so does saving a course
- * that is live (see `live` below). Takes the save flow as a prop so tests
+ * lost. A new course's unsaved edits are kept as a draft under `draftKey`
+ * and filled back in next time, with a note and "Börja om"; leaving an
+ * existing course with unsaved edits asks first, and so does saving a
+ * course that is live (see `live` below). Takes the save flow as a prop so tests
  * render it without Convex.
  *
  * @internal Exported for tests.
@@ -726,6 +729,8 @@ export function CourseFormView(props: {
   /** How many bookings (unpaid and paid) the course has; `0` for a new one. */
   bookingCount: number;
   defaultValues: CourseFormValues;
+  /** A new course's draft key (`newCourseDraftKey`); `null` for an existing course, which asks before leaving instead. */
+  draftKey: string | null;
   locale: Locale;
   onSave: (course: CourseInput) => Promise<void>;
   /** The seller's VAT setting, which the price labels follow; `null` until the details are saved. */
@@ -734,8 +739,13 @@ export function CourseFormView(props: {
   /** Offer the "fill in test data" button: a new course on local dev and previews only. */
   testData: boolean;
 }) {
-  const guard = useFormGuard(null);
-  const form = useZodForm({ defaultValues: props.defaultValues, schema: courseFormSchema() });
+  const form = useStandardForm({
+    defaultValues: props.defaultValues,
+    schema: courseFormSchema(),
+    // A new course keeps a draft; an existing one asks before its edits
+    // are left, since a draft filled in over newer saved data would be wrong.
+    unsaved: props.draftKey === null ? "prompt" : { draft: props.draftKey, omit: [] },
+  });
   const handle: CourseFormHandle = {
     control: form.control,
     getValues: form.getValues,
@@ -750,162 +760,168 @@ export function CourseFormView(props: {
   const live = props.defaultValues.status === "open" || props.defaultValues.status === "full";
 
   return (
-    <FormGuardProvider guard={guard}>
-      <Ask
-        renderModal={(question) => (
-          <AlertDialog
-            onOpenChange={(open) => {
-              if (!open) {
-                question.answer(false);
-              }
-            }}
-            open={question.open}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{m.admin_live_save_title()}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {m.admin_live_save_description()}
-                  {props.bookingCount > 0
-                    ? ` ${m.admin_live_save_booked({ count: props.bookingCount })}`
-                    : null}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{m.admin_live_save_cancel()}</AlertDialogCancel>
-                <AlertDialogAction onClick={() => question.answer(true)}>
-                  {m.admin_live_save_confirm()}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
-      >
-        {(ask) => (
-          <Form
-            confirm={live ? () => ask() : null}
-            form={form}
-            handleSubmit={async (course) => {
-              await props.onSave(course).catch((error) => {
-                form.setError("root", {
-                  message: error instanceof Error ? error.message : m.admin_save_failed(),
-                  type: "server",
-                });
+    <Ask
+      renderModal={(question) => (
+        <AlertDialog
+          onOpenChange={(open) => {
+            if (!open) {
+              question.answer(false);
+            }
+          }}
+          open={question.open}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{m.admin_live_save_title()}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {m.admin_live_save_description()}
+                {props.bookingCount > 0
+                  ? ` ${m.admin_live_save_booked({ count: props.bookingCount })}`
+                  : null}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{m.admin_live_save_cancel()}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => question.answer(true)}>
+                {m.admin_live_save_confirm()}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    >
+      {(ask) => (
+        <Form
+          confirm={live ? () => ask() : null}
+          form={form}
+          handleSubmit={async (course) => {
+            await props.onSave(course).catch((error) => {
+              form.setError("root", {
+                message: error instanceof Error ? error.message : m.admin_save_failed(),
+                type: "server",
               });
-            }}
-          >
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
-              <div className="space-y-6">
-                {props.testData ? (
-                  <TestDataButton
-                    hint={m.test_data_hint()}
-                    onFill={() => {
-                      // Loaded on the press, so production never fetches the test data.
-                      void loadTestData().then((testData) => {
-                        form.reset(testData.testCourseFormValues(Date.now()), {
-                          keepDefaultValues: true,
-                        });
+            });
+          }}
+        >
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
+            <div className="space-y-6">
+              {form.draft?.restored ? <DraftNote onStartOver={form.draft.clear} /> : null}
+              {props.testData ? (
+                <TestDataButton
+                  hint={m.test_data_hint()}
+                  onFill={() => {
+                    // Loaded on the press, so production never fetches the test data.
+                    void loadTestData().then((testData) => {
+                      form.reset(testData.testCourseFormValues(Date.now()), {
+                        keepDefaultValues: true,
                       });
-                    }}
-                  />
-                ) : null}
-                <FormatChoice control={control} />
-                <Fieldset legend={m.admin_course_basics()}>
-                  <TextField
-                    control={control}
-                    hint={m.admin_course_title_hint()}
-                    label={m.admin_course_title()}
-                    multiline={false}
-                    name="titleSv"
-                  />
-                  <TextField
-                    control={control}
-                    hint={m.admin_course_summary_hint()}
-                    label={m.admin_course_summary()}
-                    multiline
-                    name="summarySv"
-                  />
-                  <FormField
-                    control={control}
-                    name="kind"
-                    render={(field) => (
-                      <FormItem>
-                        <FormLabel>{m.admin_course_kind()}</FormLabel>
-                        <FormControl>
-                          <NativeSelect className={SELECT} {...field.field}>
-                            {COURSE_KINDS.map((kind) => (
-                              <NativeSelectOption key={kind} value={kind}>
-                                {courseKindLabel(kind)}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                        </FormControl>
-                        <FormDescription>{m.admin_course_kind_hint()}</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </Fieldset>
-                <WhenFields form={handle} locale={props.locale} />
-                <SpotsAndPrices
-                  bookingCount={props.bookingCount}
-                  control={control}
-                  locale={props.locale}
-                  priceVat={props.priceVat}
+                    });
+                  }}
                 />
-                <Fieldset legend={m.admin_course_venue()}>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <TextField
-                      control={control}
-                      hint={null}
-                      label={m.admin_course_venue_name()}
-                      multiline={false}
-                      name="venueName"
-                    />
-                    <TextField
-                      control={control}
-                      hint={null}
-                      label={m.admin_course_venue_address()}
-                      multiline={false}
-                      name="venueAddress"
-                    />
-                    <TextField
-                      control={control}
-                      hint={null}
-                      label={m.admin_course_venue_city()}
-                      multiline={false}
-                      name="venueCity"
-                    />
-                  </div>
-                </Fieldset>
-                <EnglishFields control={control} startsOpen={hasEnglish(props.defaultValues)} />
-                <Fieldset legend={m.admin_course_status()}>
-                  <StatusChoice control={control} />
-                </Fieldset>
-              </div>
-              <aside className="space-y-3 lg:sticky lg:top-6">
-                <h2 className="font-display text-xl uppercase">{m.admin_course_preview()}</h2>
-                <p className="text-sm text-muted-foreground">{m.admin_course_preview_hint()}</p>
-                <CoursePreview control={control} locale={props.locale} />
-              </aside>
+              ) : null}
+              <FormatChoice control={control} />
+              <Fieldset legend={m.admin_course_basics()}>
+                <TextField
+                  control={control}
+                  hint={m.admin_course_title_hint()}
+                  label={m.admin_course_title()}
+                  multiline={false}
+                  name="titleSv"
+                />
+                <TextField
+                  control={control}
+                  hint={m.admin_course_summary_hint()}
+                  label={m.admin_course_summary()}
+                  multiline
+                  name="summarySv"
+                />
+                <FormField
+                  control={control}
+                  name="kind"
+                  render={(field) => (
+                    <FormItem>
+                      <FormLabel>{m.admin_course_kind()}</FormLabel>
+                      <FormControl>
+                        <NativeSelect className={SELECT} {...field.field}>
+                          {COURSE_KINDS.map((kind) => (
+                            <NativeSelectOption key={kind} value={kind}>
+                              {courseKindLabel(kind)}
+                            </NativeSelectOption>
+                          ))}
+                        </NativeSelect>
+                      </FormControl>
+                      <FormDescription>{m.admin_course_kind_hint()}</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </Fieldset>
+              <WhenFields form={handle} locale={props.locale} />
+              <SpotsAndPrices
+                bookingCount={props.bookingCount}
+                control={control}
+                locale={props.locale}
+                priceVat={props.priceVat}
+              />
+              <Fieldset legend={m.admin_course_venue()}>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <TextField
+                    control={control}
+                    hint={null}
+                    label={m.admin_course_venue_name()}
+                    multiline={false}
+                    name="venueName"
+                  />
+                  <TextField
+                    control={control}
+                    hint={null}
+                    label={m.admin_course_venue_address()}
+                    multiline={false}
+                    name="venueAddress"
+                  />
+                  <TextField
+                    control={control}
+                    hint={null}
+                    label={m.admin_course_venue_city()}
+                    multiline={false}
+                    name="venueCity"
+                  />
+                </div>
+              </Fieldset>
+              <EnglishFields
+                control={control}
+                // Open when there is English to see: saved, or in a restored draft.
+                startsOpen={
+                  hasEnglish(props.defaultValues) ||
+                  (form.draft?.restored === true && hasEnglish(form.getValues()))
+                }
+              />
+              <Fieldset legend={m.admin_course_status()}>
+                <StatusChoice control={control} />
+              </Fieldset>
             </div>
-            <div className="mt-6 space-y-4">
-              <SaveProblem control={control} />
-              <div className="flex flex-wrap items-center gap-3">
-                <SubmitButton className="h-12 px-8 text-base" size="lg">
-                  {props.submitLabel}
-                </SubmitButton>
-                <Link
-                  className={buttonVariants({ className: "h-12", size: "lg", variant: "ghost" })}
-                  to="/admin/courses"
-                >
-                  {m.admin_cancel()}
-                </Link>
-              </div>
+            <aside className="space-y-3 lg:sticky lg:top-6">
+              <h2 className="font-display text-xl uppercase">{m.admin_course_preview()}</h2>
+              <p className="text-sm text-muted-foreground">{m.admin_course_preview_hint()}</p>
+              <CoursePreview control={control} locale={props.locale} />
+            </aside>
+          </div>
+          <div className="mt-6 space-y-4">
+            <SaveProblem control={control} />
+            <div className="flex flex-wrap items-center gap-3">
+              <SubmitButton className="h-12 px-8 text-base" size="lg">
+                {props.submitLabel}
+              </SubmitButton>
+              <Link
+                className={buttonVariants({ className: "h-12", size: "lg", variant: "ghost" })}
+                to="/admin/courses"
+              >
+                {m.admin_cancel()}
+              </Link>
             </div>
-          </Form>
-        )}
-      </Ask>
-    </FormGuardProvider>
+          </div>
+        </Form>
+      )}
+    </Ask>
   );
 }

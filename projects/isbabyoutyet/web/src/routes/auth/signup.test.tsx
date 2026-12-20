@@ -18,7 +18,7 @@ const NEW_ACCOUNT: NewAccount = {
 function renderSignup(onSignUp: (values: NewAccount) => Promise<void>) {
   return renderWithTestRouter(
     <LocaleProvider locale="en-GB">
-      <SignupCard onSignUp={onSignUp} signInLink={{ to: "/auth/login" }} />
+      <SignupCard onSignUp={onSignUp} signInLink={{ to: "/auth/login" }} unsaved="lose" />
     </LocaleProvider>,
     { path: "/auth/signup" },
   );

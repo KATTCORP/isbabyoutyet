@@ -510,3 +510,25 @@ test("iOS Safari add-baby omits message notifications and does not subscribe", a
   });
   expect(subscribeOwnerMessages).not.toHaveBeenCalled();
 });
+
+test("a baby page created and opened leaves no draft behind", async () => {
+  // The real `navigate` resolves once the baby page rendered: the form has
+  // unmounted (writing its draft) before the submit returns.
+  const navigate = vi.fn<NavigateFn>();
+  await using view = await renderAddBaby({
+    createBaby: undefined,
+    navigate,
+    subscribeOwnerMessages: null,
+  });
+  navigate.mockImplementation(() => view.leave());
+
+  fireEvent.change(view.getByLabelText("Baby name"), { target: { value: "Baby Fern" } });
+  fireEvent.change(view.getByLabelText("Due date"), { target: { value: "2026-09-09" } });
+  fireEvent.click(view.getByRole("button", { name: "Add Baby" }));
+
+  await vi.waitFor(() => {
+    expect(view.queryByRole("button", { name: "Add Baby" })).toBeNull();
+  });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(sessionStorage.getItem("form-draft:add-baby")).toBeNull();
+});

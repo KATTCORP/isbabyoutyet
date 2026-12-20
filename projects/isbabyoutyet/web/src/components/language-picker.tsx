@@ -11,7 +11,7 @@ import {
 } from "@workspace/ui/components/select";
 import { z } from "zod";
 import { useWatch } from "react-hook-form";
-import { Form, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
 import { getLanguageName } from "@/lib/i18n";
 import { shouldApplyLocaleChange } from "@/lib/should-apply-locale-change";
 
@@ -32,14 +32,17 @@ const localeSchema = z.object({
 });
 
 export function LanguagePicker(props: LanguagePickerProps) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { locale: props.value },
     schema: localeSchema,
+    // One select that saves as it changes: nothing to keep or ask about.
+    unsaved: "lose",
   });
   const selectedLocale = useWatch({ control: form.control, name: "locale" });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         try {
@@ -58,7 +61,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
             return;
           }
           form.setValue("locale", value, { shouldDirty: true });
-          form.formRef.current?.requestSubmit();
+          document.forms.namedItem(form.id)?.requestSubmit();
         }}
         value={selectedLocale}
       >

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useFormGuard } from "@/components/Form";
+import { useFormGuard } from "@workspace/ui-patterns/form";
 import { closeOverlayLink, overlayCloseLinkProps } from "@/lib/overlay-nav";
 import type { OverlayControl } from "@/lib/overlay-nav";
 

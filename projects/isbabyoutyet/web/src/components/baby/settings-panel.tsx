@@ -64,14 +64,8 @@ import {
   type SupportedLocale,
 } from "@isbabyoutyet/backend/src/i18n";
 import { isString } from "@workspace/runtime/guards";
-import {
-  Form,
-  FormCancelButton,
-  FormGuardProvider,
-  SubmitButton,
-  useFormGuard,
-  useZodForm,
-} from "@/components/Form";
+import { Form, FormGuardScope, useFormGuard, useStandardForm } from "@workspace/ui-patterns/form";
+import { FormCancelButton, SubmitButton } from "@/components/form-buttons";
 import { getLanguageName, useI18n } from "@/lib/i18n";
 import type { OverlayControl } from "@/lib/overlay-nav";
 import { useNow } from "@/lib/use-now";
@@ -139,7 +133,7 @@ function BabyLanguageSelect(props: {
       value: supportedLocale,
     })),
   ];
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { locale: props.value ?? "inherit" },
     schema: z
       .object({
@@ -148,11 +142,14 @@ function BabyLanguageSelect(props: {
       .transform((values) => ({
         locale: values.locale === "inherit" ? null : values.locale,
       })),
+    // One select that saves as it changes: nothing to keep or ask about.
+    unsaved: "lose",
   });
   const selectedLocale = useWatch({ control: form.control, name: "locale" });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         try {
@@ -170,7 +167,7 @@ function BabyLanguageSelect(props: {
             return;
           }
           form.setValue("locale", value, { shouldDirty: true });
-          form.formRef.current?.requestSubmit();
+          document.forms.namedItem(form.id)?.requestSubmit();
         }}
         value={selectedLocale}
       >
@@ -195,9 +192,11 @@ function BabyLanguageSelect(props: {
 function DeleteBabyPageForm(props: { babyName: string; onDelete: () => void | Promise<void> }) {
   const { t } = useI18n();
   const overlay = useFormGuard({ defaultOpen: false });
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: emptyActionSchema,
+    // In a dialog, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
 
   return (
@@ -210,7 +209,7 @@ function DeleteBabyPageForm(props: { babyName: string; onDelete: () => void | Pr
         }
       />
       <AlertDialogContent>
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("Delete {{name}}'s page?", { name: props.babyName })}
@@ -222,6 +221,7 @@ function DeleteBabyPageForm(props: { babyName: string; onDelete: () => void | Pr
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Form
+            confirm={null}
             form={form}
             handleSubmit={async () => {
               await props.onDelete();
@@ -241,7 +241,7 @@ function DeleteBabyPageForm(props: { babyName: string; onDelete: () => void | Pr
               </SubmitButton>
             </AlertDialogFooter>
           </Form>
-        </FormGuardProvider>
+        </FormGuardScope>
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -263,7 +263,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const journeyOption = JOURNEY_OPTION_BY_VALUE[props.birthJourney];
   return (
     <Dialog {...props.overlay.rootProps}>
-      <FormGuardProvider guard={props.overlay.guard}>
+      <FormGuardScope guard={props.overlay.guard}>
         <DialogContent className="sm:max-w-lg max-h-[min(90vh,40rem)] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("Settings")}</DialogTitle>
@@ -523,7 +523,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
             )}
           </div>
         </DialogContent>
-      </FormGuardProvider>
+      </FormGuardScope>
     </Dialog>
   );
 }

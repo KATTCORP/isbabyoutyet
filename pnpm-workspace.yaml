@@ -32,6 +32,7 @@ catalog:
   '@rrazvan.dev/oxlint-plugin-i18n-literal': ^1.0.2
   '@sentry/tanstackstart-react': 11.27.0
   '@shadcn/react': ^0.3.1
+  '@standard-schema/spec': ^1.1.0
   '@tailwindcss/vite': ^4.3.5
   '@tanstack/devtools-vite': ^0.8.7
   '@tanstack/history': 1.162.5

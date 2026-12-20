@@ -27,7 +27,8 @@ import {
 import { z } from "zod";
 import { convexPaginatedQuery } from "@workspace/convex-query";
 import { ADMIN_PAGE_SIZE, AdminTableCard, formatWhen } from "@/components/admin/admin-table-card";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import type { TranslationFunction } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n";
 
@@ -78,13 +79,15 @@ export function TransferPublicIdForm(props: {
   onTransfer: (values: TransferPublicIdValues) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       fromPublicId: "",
       motivation: "",
       toPublicId: "",
     },
     schema: transferPublicIdSchema(t),
+    // Makes a new permalink transfer: what was typed is kept as a draft.
+    unsaved: { draft: "transfer-permalink", omit: [] },
   });
 
   return (
@@ -96,6 +99,7 @@ export function TransferPublicIdForm(props: {
         </p>
       </div>
       <Form
+        confirm={null}
         form={form}
         handleSubmit={async (values) => {
           await props.onTransfer(values);

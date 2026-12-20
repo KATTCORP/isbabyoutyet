@@ -35,7 +35,8 @@ Browsers send errors and traces, never their `console`.
    adds its secrets (Strong by Sofie). `null` leaves logs in the host's own
    log.
 5. In `src/router.tsx`, call `addRouterTracing(router)` and set
-   `defaultOnCatch: reportRouterError`.
+   `defaultOnCatch: reportRouterError`. An error the app catches itself (a
+   form's unexpected submit error) goes to `captureError(cause)`.
 6. Spread `sentryVitePlugins({ appName })` last in the Vite plugin list.
    `appName` is the directory name, without the `personal-` prefix.
 

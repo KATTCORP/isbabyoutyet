@@ -10,7 +10,8 @@ import { toast } from "sonner";
 import { UserMinusIcon, UserPlusIcon, XIcon } from "@phosphor-icons/react";
 import { z } from "zod";
 import { FORBIDDEN } from "@isbabyoutyet/backend/src/types";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import type { TranslationFunction } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n";
 import { useMutation } from "convex/react";
@@ -42,13 +43,16 @@ function InviteCoParentForm(props: {
   onInvite: (args: InviteArgs) => Promise<{ status: "added" | "invited" }>;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { email: "" },
     schema: inviteCoParentSchema(t, props.babyId),
+    // In the baby's settings sheet: closing it with an address typed asks.
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         const result = await props.onInvite(values);
@@ -87,13 +91,16 @@ function RemoveCoParentForm(props: {
   onRemove: (args: { coParentId: Id<"babyCoParents"> }) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: z.object({}),
+    // In the baby's settings sheet, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async () => {
         await props.onRemove({ coParentId: props.coParentId });
@@ -118,13 +125,16 @@ function CancelInviteForm(props: {
   onCancel: (args: { inviteId: Id<"babyCoParentInvites"> }) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: z.object({}),
+    // In the baby's settings sheet, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async () => {
         await props.onCancel({ inviteId: props.inviteId });

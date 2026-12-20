@@ -30,7 +30,8 @@ import {
 } from "@workspace/ui/components/sheet";
 import { AccountSettings } from "@/components/account-settings";
 import { IosPwaInstallPrompt } from "@/components/baby/notification-subscribe";
-import { Form, FormGuardProvider, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, FormGuardScope, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { LanguageSettings } from "@/components/language-settings";
 import { signOutThenGo } from "@/lib/auth-client";
 import { adminBrowserPushCapabilityQuery } from "@/lib/browser-push-capability";
@@ -170,7 +171,7 @@ export function DashboardSettingsSheetView(props: {
         ref={contentRef}
         side="right"
       >
-        <FormGuardProvider guard={props.overlay.guard}>
+        <FormGuardScope guard={props.overlay.guard}>
           <SheetHeader>
             <SheetTitle>{t("Settings")}</SheetTitle>
             <SheetDescription>{t("Manage your profile and app preferences.")}</SheetDescription>
@@ -200,7 +201,7 @@ export function DashboardSettingsSheetView(props: {
           <SheetFooter>
             <SignOutForm onSignOut={props.onSignOut} />
           </SheetFooter>
-        </FormGuardProvider>
+        </FormGuardScope>
       </SheetContent>
     </Sheet>
   );
@@ -208,13 +209,16 @@ export function DashboardSettingsSheetView(props: {
 
 function SignOutForm(props: { onSignOut: () => void | Promise<void> }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: z.object({}),
+    // In the settings sheet, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async () => {
         await props.onSignOut();

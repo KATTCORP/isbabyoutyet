@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { z } from "zod";
 import { buttonVariants } from "@workspace/ui/components/button";
 import {
@@ -12,7 +13,8 @@ import { Input } from "@workspace/ui/components/input";
 
 import { MIN_PASSWORD_LENGTH } from "@/components/auth/signup-view";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
+import { AuthError } from "@/lib/auth-error";
 import { m } from "@/paraglide/messages";
 
 function resetPasswordSchema() {
@@ -34,18 +36,32 @@ function resetPasswordSchema() {
 export function ResetPasswordView(props: {
   onResetPassword: ((values: { password: string }) => Promise<void>) | null;
 }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { confirmPassword: "", password: "" },
     schema: resetPasswordSchema(),
+    unsaved: "lose",
   });
+  const { onResetPassword } = props;
 
   return (
     <AuthShell
-      description={props.onResetPassword ? m.auth_reset_description() : m.auth_reset_link_invalid()}
+      description={onResetPassword ? m.auth_reset_description() : m.auth_reset_link_invalid()}
       title={m.auth_reset_title()}
     >
-      {props.onResetPassword ? (
-        <Form confirm={null} form={form} handleSubmit={props.onResetPassword}>
+      {onResetPassword ? (
+        <Form
+          confirm={null}
+          form={form}
+          handleSubmit={async (values) => {
+            // A refusal (an expired link, …) says why; anything else goes to `AppFormProvider`.
+            await onResetPassword(values).catch((error) => {
+              if (!(error instanceof AuthError)) {
+                throw error;
+              }
+              toast.error(error.message);
+            });
+          }}
+        >
           <div className="space-y-5">
             <FormField
               control={form.control}

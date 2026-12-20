@@ -14,7 +14,8 @@ import { z } from "zod";
 import { makeResource } from "@isbabyoutyet/backend/convex/test.resource";
 import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Dialog, DialogTitle } from "@workspace/ui/components/dialog";
-import { Form, FormGuardProvider, useZodForm } from "@/components/Form";
+import { Form, FormGuardScope, useStandardForm } from "@workspace/ui-patterns/form";
+import { AppFormProvider } from "@/components/app-form-provider";
 import { LocaleProvider } from "@/lib/i18n";
 import { renderResource } from "@/test/renderResource";
 import {
@@ -192,7 +193,9 @@ function createPostOverlayRouter(history: RouterHistory) {
   const rootRoute = createRootRoute({
     component: () => (
       <LocaleProvider locale="en-GB">
-        <Outlet />
+        <AppFormProvider>
+          <Outlet />
+        </AppFormProvider>
       </LocaleProvider>
     ),
   });
@@ -214,19 +217,20 @@ function createPostOverlayRouter(history: RouterHistory) {
   const postRoute = createRoute({
     component: function PostOverlay() {
       const post = useBabyPostOverlay("baby-smith");
-      const form = useZodForm({
+      const form = useStandardForm({
         defaultValues: { note: "" },
         schema: z.object({ note: z.string() }),
+        unsaved: "prompt",
       });
       return (
         <Dialog {...post.rootProps}>
           <DialogContent>
             <DialogTitle>Post</DialogTitle>
-            <FormGuardProvider guard={post.guard}>
-              <Form form={form} handleSubmit={async () => undefined}>
+            <FormGuardScope guard={post.guard}>
+              <Form confirm={null} form={form} handleSubmit={async () => undefined}>
                 <input aria-label="Note" {...form.register("note")} />
               </Form>
-            </FormGuardProvider>
+            </FormGuardScope>
           </DialogContent>
         </Dialog>
       );

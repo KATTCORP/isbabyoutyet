@@ -17,7 +17,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { BabyIcon, SignInIcon } from "@phosphor-icons/react";
 import { DEMO_USER } from "@isbabyoutyet/backend/src/seedCredentials";
 import { DemoAccountPicker } from "@/components/demo-account-picker";
@@ -109,7 +110,7 @@ export function LoginCard(props: {
 }) {
   const { t } = useI18n();
 
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: props.demoLoginEnabled
       ? {
           email: DEMO_USER.email,
@@ -120,6 +121,8 @@ export function LoginCard(props: {
           password: "",
         },
     schema: loginSchema(t),
+    // A login: no draft, no prompt.
+    unsaved: "lose",
   });
 
   return (
@@ -139,10 +142,10 @@ export function LoginCard(props: {
           onPrefill={(account) => {
             form.setValue("email", account.email);
             form.setValue("password", account.password);
-            form.formRef.current?.requestSubmit();
+            document.forms.namedItem(form.id)?.requestSubmit();
           }}
         />
-        <Form form={form} handleSubmit={(values) => props.onSignIn(values)}>
+        <Form confirm={null} form={form} handleSubmit={(values) => props.onSignIn(values)}>
           <div className="space-y-5">
             <FormField
               control={form.control}

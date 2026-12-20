@@ -22,6 +22,8 @@ import type { TranslationFunction } from "@/lib/i18n";
 import { convexQuery, watchConvexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { peekVisitorId } from "@/lib/use-visitor-id";
+import { UserFacingError } from "@/lib/user-facing-error";
+import { clearFormDrafts } from "@workspace/ui-patterns/form";
 
 function browserTimeZone() {
   try {
@@ -64,7 +66,7 @@ export const authClient = createAuthClient({
  *
  * @internal exported for tests
  */
-export class SessionExpiredError extends Error {
+export class SessionExpiredError extends UserFacingError {
   override name = "SessionExpiredError";
 
   constructor() {
@@ -313,7 +315,7 @@ export async function signInThenGo(
     { headers: getBrowserAuthHeaders() },
   );
   if (result.error) {
-    throw new Error(result.error.message || opts.t("Failed to sign in"));
+    throw new UserFacingError(result.error.message || opts.t("Failed to sign in"));
   }
   setClientToken(opts.convexClient, parseConvexTokenFromAuthResponse(result.data));
   await settled;
@@ -338,7 +340,7 @@ export async function signUpThenGo(
     { headers: getBrowserAuthHeaders() },
   );
   if (result.error) {
-    throw new Error(result.error.message || opts.t("Failed to sign up"));
+    throw new UserFacingError(result.error.message || opts.t("Failed to sign up"));
   }
   setClientToken(opts.convexClient, parseConvexTokenFromAuthResponse(result.data));
   await settled;
@@ -360,7 +362,7 @@ export async function requestPasswordResetThenGo(values: { email: string }, opts
     redirectTo: `${import.meta.env.VITE_SITE_URL}/auth/reset-password`,
   });
   if (result.error) {
-    throw new Error(result.error.message || opts.t("Unable to request a password reset"));
+    throw new UserFacingError(result.error.message || opts.t("Unable to request a password reset"));
   }
   await opts.navigate();
 }
@@ -379,7 +381,7 @@ export async function resetPasswordThenGo(
     token: values.token,
   });
   if (result.error) {
-    throw new Error(result.error.message || opts.t("Unable to reset your password"));
+    throw new UserFacingError(result.error.message || opts.t("Unable to reset your password"));
   }
   await opts.navigate();
 }
@@ -395,8 +397,11 @@ export async function signOutThenGo(opts: AuthThenGoOpts & { t: TranslationFunct
   });
   const result = await authClient.signOut();
   if (result.error) {
-    throw new Error(result.error.message || opts.t("Failed to sign out"));
+    throw new UserFacingError(result.error.message || opts.t("Failed to sign out"));
   }
+  // What this person typed into a form stays theirs: the next one to sign
+  // in on this browser starts from nothing.
+  clearFormDrafts();
   clearClientToken(opts.convexClient);
   await settled;
   await opts.navigate();

@@ -89,6 +89,18 @@ function emptyPrices() {
 }
 
 /**
+ * Where a new course's unsaved edits are kept (a form draft): one key per
+ * starting point, so a copy never fills in a blank course's draft, or the
+ * other way round, and a single class never gets a round's.
+ */
+export function newCourseDraftKey(start: { copiedId: string | null; format: CourseFormat }) {
+  if (start.copiedId !== null) {
+    return ["course", "copy", start.copiedId].join(":");
+  }
+  return start.format === "single" ? "course:new:single" : "course:new";
+}
+
+/**
  * A new course to fill in: a draft at `venue` (where the course that starts
  * last is, closed ones skipped: `courses.newCourseVenue`), six weeks of
  * Tuesdays at ten, or a single class. Nothing is on the site until its
@@ -102,7 +114,9 @@ export function blankCourseFormValues(opts: {
     format: opts.format,
     kind: "mammatraning",
     prices: emptyPrices(),
-    sessions: [newSessionRow(2)],
+    // A fixed id, so a draft put back to the blank form matches it again and
+    // is dropped (ids only need to differ within one course).
+    sessions: [{ ...newSessionRow(2), id: "first" }],
     spotsPerSession: "",
     startDate: "",
     status: "draft",

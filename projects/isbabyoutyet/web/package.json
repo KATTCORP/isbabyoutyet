@@ -27,7 +27,6 @@
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
     "@fontsource-variable/nunito": "catalog:",
-    "@hookform/resolvers": "catalog:",
     "@isbabyoutyet/backend": "workspace:*",
     "@phosphor-icons/react": "catalog:",
     "@raf-query/react": "catalog:",

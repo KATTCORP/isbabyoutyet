@@ -32,7 +32,7 @@ import { isNativeDatePickerDismiss, overlayDismissDecision } from "./dismiss.js"
 import type { OverlayDismissDecision } from "./dismiss.js";
 
 /** Structural subset of Base UI Root ChangeEventDetails (popover / dialog / alert-dialog). */
-export type OverlayDismissEventDetails = {
+type OverlayDismissEventDetails = {
   cancel: () => void;
   reason: string;
 };

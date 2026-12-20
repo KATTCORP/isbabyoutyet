@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import {
   blankCourseFormValues,
   copiedCourseFormValues,
+  newCourseDraftKey,
   courseFormIssues,
   courseFormValues,
   courseInput,
@@ -246,4 +247,11 @@ test("the test data is a course, a booking and a seller that are made up and val
   expect(courseProblems({ ...courseInput(course), slug: "x" })).toEqual([]);
   expect(testBooking(7).email).toBe("test.testsson.7@example.com");
   expect(TEST_SELLER.organisationNumber).toBe("000000-0000");
+});
+
+test("a new course's draft key follows where it started: blank, a single class, or a copy of one course", () => {
+  expect(newCourseDraftKey({ copiedId: null, format: "round" })).toBe("course:new");
+  expect(newCourseDraftKey({ copiedId: null, format: "single" })).toBe("course:new:single");
+  expect(newCourseDraftKey({ copiedId: "abc123", format: "round" })).toBe("course:copy:abc123");
+  expect(newCourseDraftKey({ copiedId: "abc123", format: "single" })).toBe("course:copy:abc123");
 });

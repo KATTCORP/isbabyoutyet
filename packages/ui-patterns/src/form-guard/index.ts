@@ -1,16 +1,10 @@
+// Internal: the public API is `@workspace/ui-patterns/form`, which re-exports
+// what apps need from here.
 export { shouldBlockOverlayDismiss } from "./dismiss.js";
-export { REQUEST_CLOSE_REASON } from "./guard-store.js";
-export type {
-  FormGuardStore,
-  FormStateFlags,
-  OverlayDismissEventDetails,
-  OverlayOpenChangeHandler,
-} from "./guard-store.js";
 export {
   FormGuardProvider,
   useFormGuard,
   useRegisterFormState,
   type DiscardPromptProps,
   type FormGuardHandle,
-  type FormGuardOverlay,
 } from "./use-form-guard.js";

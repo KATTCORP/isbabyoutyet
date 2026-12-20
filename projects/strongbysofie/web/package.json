@@ -28,7 +28,6 @@
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/jost": "catalog:",
     "@fontsource/mr-dafoe": "catalog:",
-    "@hookform/resolvers": "catalog:",
     "@raf-query/react": "catalog:",
     "@resvg/resvg-js": "catalog:",
     "@strongbysofie/backend": "workspace:*",

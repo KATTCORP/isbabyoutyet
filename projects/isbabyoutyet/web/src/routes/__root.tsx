@@ -28,6 +28,7 @@ import { BabyIcon, IconContext } from "@phosphor-icons/react";
 import type { SupportedLocale } from "@isbabyoutyet/backend/src/i18n";
 import { LocaleProvider, getDetectedLocale, translator, useI18n } from "@/lib/i18n";
 import { DevBar } from "@/components/dev-bar";
+import { AppFormProvider } from "@/components/app-form-provider";
 import { TanStackAppDevtools } from "@/components/tanstack-devtools";
 import { m } from "@/paraglide/messages";
 import "@/lib/register-service-worker";
@@ -186,7 +187,9 @@ function RootComponent() {
         <LocaleProvider locale={locale}>
           <RenderedAtProvider renderedAt={context.renderedAt}>
             <RootDocument locale={locale}>
-              <Outlet />
+              <AppFormProvider>
+                <Outlet />
+              </AppFormProvider>
             </RootDocument>
           </RenderedAtProvider>
         </LocaleProvider>

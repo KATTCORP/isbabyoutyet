@@ -13,6 +13,7 @@ import type {
 } from "@isbabyoutyet/backend/src/types";
 import { LocaleProvider } from "@/lib/i18n";
 import { htmlButton, htmlInput } from "@/test/htmlElement";
+import { UserFacingError } from "@/lib/user-facing-error";
 
 function spyOnToastErrorResource() {
   const toastError = vi.spyOn(toast, "error").mockReturnValue("toast-id");
@@ -374,7 +375,7 @@ test("journey editor reports a failed save and remains open", async () => {
   await using toastError = spyOnToastErrorResource();
   const onUpdate = vi
     .fn<BabyUpdateHandler>()
-    .mockRejectedValue(new Error("Could not save journey"));
+    .mockRejectedValue(new UserFacingError("Could not save journey"));
   await using view = await renderWithTestRouter(
     <GuardedSettingsPanel
       baby={baby}

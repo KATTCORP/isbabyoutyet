@@ -4,6 +4,7 @@
  */
 
 import type { TranslationFunction } from "@/lib/i18n";
+import { UserFacingError } from "@/lib/user-facing-error";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -53,10 +54,10 @@ export async function ensureWebPushSubscription(
   if (Notification.permission === "default") {
     const permissionResult = await Notification.requestPermission();
     if (permissionResult !== "granted") {
-      throw new Error(opts.t("Notification permission denied"));
+      throw new UserFacingError(opts.t("Notification permission denied"));
     }
   } else if (Notification.permission !== "granted") {
-    throw new Error(opts.t("Notification permission is required"));
+    throw new UserFacingError(opts.t("Notification permission is required"));
   }
 
   const registration = await navigator.serviceWorker.ready;
@@ -74,7 +75,7 @@ export async function ensureWebPushSubscription(
   });
   const keys = keysFromPushSubscription(pushSubscription);
   if (!keys) {
-    throw new Error(opts.t("Failed to get subscription data"));
+    throw new UserFacingError(opts.t("Failed to get subscription data"));
   }
   return keys;
 }

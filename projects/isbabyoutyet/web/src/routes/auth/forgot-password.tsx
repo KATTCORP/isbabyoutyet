@@ -16,7 +16,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { BabyIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import type { TranslationFunction } from "@/lib/i18n";
 import { translator, useI18n } from "@/lib/i18n";
@@ -87,11 +88,13 @@ export function ForgotPasswordCard(props: {
   sent: boolean;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       email: "",
     },
     schema: forgotPasswordSchema(t),
+    // One field: nothing worth keeping.
+    unsaved: "lose",
   });
 
   return (
@@ -135,7 +138,11 @@ export function ForgotPasswordCard(props: {
               </div>
             ) : (
               <>
-                <Form form={form} handleSubmit={(values) => props.onRequestReset(values)}>
+                <Form
+                  confirm={null}
+                  form={form}
+                  handleSubmit={(values) => props.onRequestReset(values)}
+                >
                   <div className="space-y-5">
                     <FormField
                       control={form.control}

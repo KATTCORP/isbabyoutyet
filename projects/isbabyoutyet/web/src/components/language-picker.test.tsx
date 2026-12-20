@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { LanguagePicker } from "./language-picker";
 import { shouldApplyLocaleChange } from "@/lib/should-apply-locale-change";
-import { renderResource } from "@/test/renderResource";
+import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 
 test("shouldApplyLocaleChange rejects empty, unsupported, and unchanged values", () => {
   expect(shouldApplyLocaleChange(null, "en-GB")).toBe(false);
@@ -12,11 +12,11 @@ test("shouldApplyLocaleChange rejects empty, unsupported, and unchanged values",
   expect(shouldApplyLocaleChange("sv", "en-GB")).toBe(true);
 });
 
-function renderPicker(opts: {
+async function renderPicker(opts: {
   onValueChange: (locale: "en-GB" | "sv" | "en-US" | "es" | "pt-BR") => Promise<void>;
   value: "en-GB" | "sv";
 }) {
-  return renderResource(
+  return await renderWithTestRouter(
     <LanguagePicker
       disabled={false}
       label="Language"
@@ -31,7 +31,7 @@ test("ignores selecting the already-active locale", async () => {
     async () => {},
   );
 
-  await using _view = renderPicker({ onValueChange, value: "en-GB" });
+  await using _view = await renderPicker({ onValueChange, value: "en-GB" });
 
   fireEvent.click(screen.getByRole("combobox", { name: "Language" }));
   // British English is listed with a region qualifier; avoid matching en-US.
@@ -47,7 +47,7 @@ test("calls onValueChange when picking a different locale", async () => {
     async () => {},
   );
 
-  await using _view = renderPicker({ onValueChange, value: "en-GB" });
+  await using _view = await renderPicker({ onValueChange, value: "en-GB" });
 
   fireEvent.click(screen.getByRole("combobox", { name: "Language" }));
   const swedish = screen.getByRole("option", { name: /^svenska$/i });

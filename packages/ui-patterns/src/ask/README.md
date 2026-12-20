@@ -45,7 +45,7 @@ async function onSubmit(event: FormEvent) {
 **Don't `await ask()` inside the submit handler** (React Hook Form's
 `handleSubmit(...)`). While the question is open the form counts as submitting,
 and after "no" as submitted successfully, so the
-[form-guard](../form-guard/README.md) stops protecting the unsaved edits:
+[form's leave guard](../form/README.md) stops protecting the unsaved edits:
 leaving the page drops them without a prompt.
 
 ## Behaviour

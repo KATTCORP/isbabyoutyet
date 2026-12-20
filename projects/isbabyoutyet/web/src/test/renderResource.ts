@@ -8,7 +8,8 @@ import { stubJsdomWindow } from "@/test/stubJsdomWindow";
  *
  * Feature tests that do not go through `renderWithTestRouter` /
  * `renderWithConvexTest` / `renderMountedFileRoute` should use this instead of
- * calling `render()` directly.
+ * calling `render()` directly. Disposing it also empties `sessionStorage`
+ * (form drafts).
  */
 export function renderResource(ui: ReactElement, options: RenderOptions | undefined = undefined) {
   const jsdomWindow = stubJsdomWindow();
@@ -17,6 +18,8 @@ export function renderResource(ui: ReactElement, options: RenderOptions | undefi
     return makeResource(view, () => {
       view.unmount();
       jsdomWindow.restore();
+      // Forms that keep a draft wrote it here.
+      sessionStorage.clear();
     });
   } catch (error) {
     jsdomWindow.restore();

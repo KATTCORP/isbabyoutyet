@@ -1,12 +1,19 @@
 # form-guard
 
-`@workspace/ui-patterns/form-guard`, part of [`ui-patterns`](../../README.md).
+Internal module of [`form`](../form/README.md), part of
+[`ui-patterns`](../../README.md). Not a package export: apps import
+`useFormGuard`, `FormGuardHandle`, `FormGuardScope` and
+`shouldBlockOverlayDismiss` from `@workspace/ui-patterns/form`, whose
+README shows how to use them.
 
 Headless answer to one question — **"may we leave this unsaved form?"** — asked
 by two different systems: overlay dismissal (Base UI `onOpenChange`) and in-app
 navigation (TanStack Router `useBlocker` / `beforeunload`). The guard owns a
-submit lock, a dirty registry, and a single discard prompt per overlay stack;
-the app renders the prompt UI.
+submit lock, a dirty registry, and a single discard prompt per overlay stack.
+`form`'s `FormProvider` is the stack root and renders the prompt; its
+`FormGuardScope` is a nested `FormGuardProvider` for an overlay, and its
+`Form` registers a `"prompt"` form's state (`useRegisterFormState`). Drafts
+are a separate module, [`form-draft`](../form-draft/README.md).
 
 ## Layers
 
@@ -22,56 +29,12 @@ React layer never mutates during render: stacking is wired in effects, dirty
 flags register in effects, and the only reactive output (prompt open) flows
 through `useSyncExternalStore`.
 
-## Usage
-
-The guard owns the overlay's open state (no `actionsRef`), so `rootProps`
-carries `open` plus a guarded `onOpenChange`:
-
-```tsx
-function Editor() {
-  const guard = useFormGuard({ defaultOpen: false });
-  return (
-    <Popover {...guard.rootProps}>
-      <PopoverTrigger … />
-      <PopoverContent>
-        <FormGuardProvider guard={guard} renderDiscardPrompt={renderMyDiscardDialog}>
-          <MyForm onClose={guard.close} />
-        </FormGuardProvider>
-      </PopoverContent>
-    </Popover>
-  );
-}
-```
-
-Three overlay modes:
-
-- `useFormGuard({ defaultOpen })` — **uncontrolled**: editors that open from a
-  trigger; the guard owns `open`.
-- `useFormGuard({ open, onOpenChange })` — **controlled**: open state lives
-  elsewhere (a route-backed overlay, a URL search param). Every allowed close
-  — user dismissal, Discard, `close()` — arrives as `onOpenChange(false)`.
-- `useFormGuard(null)` — no overlay; a full-page form that only needs the
-  navigation guard.
-
-Two ways to close from code: `guard.close()` is unconditional (success paths,
-Cancel buttons), while `guard.requestClose()` behaves like a user dismissal —
-blocked while a form submits, confirmed while one is dirty — for close
-controls rendered outside the overlay (nav toggles).
+## Stacking
 
 `FormGuardProvider` figures out stacking by itself: the outermost provider is
 the stack root, which mounts the navigation blocker and renders the single
-`DiscardPrompt` for the whole stack. The app supplies only the localized
-prompt UI:
-
-```tsx
-<FormGuardProvider guard={guard} renderDiscardPrompt={(props) => <MyDiscardDialog {...props} />}>
-  …
-</FormGuardProvider>;
-
-function MyDiscardDialog(props: DiscardPromptProps) {
-  // props.open / props.onOpenChange(false) = keep editing / props.onDiscard()
-}
-```
+discard prompt for the whole stack (`renderDiscardPrompt`); nested providers
+only relay to it.
 
 Forms register reactive state with
 `useRegisterFormState({ isDirty, isSubmitting, isSubmitSuccessful })` — plain
@@ -113,4 +76,5 @@ stack; "Keep editing" cancels both closes.
 - `dismiss.ts` — `overlayDismissDecision(...)`, `shouldBlockOverlayDismiss(...)`, native date-picker sniffing
 - `guard-store.ts` — `createFormGuardStore()` and the `FormGuardStore` interface
 - `use-form-guard.ts` — `useFormGuard(...)`, `FormGuardProvider`, `useRegisterFormState(...)`
+- `index.ts` — what `form` uses and re-exports
 - `router.ts` — the internal TanStack Router blocker the root provider mounts

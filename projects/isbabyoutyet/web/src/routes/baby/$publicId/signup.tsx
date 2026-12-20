@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { createFileRoute } from "@tanstack/react-router";
-import { FormGuardProvider } from "@/components/Form";
+import { FormGuardScope } from "@workspace/ui-patterns/form";
 import { useI18n } from "@/lib/i18n";
 import { openOverlayLink, useBabySignupOverlay } from "@/lib/overlay-nav";
 import { signUpThenGo } from "@/lib/auth-client";
@@ -31,7 +31,7 @@ export function BabySignupOverlay() {
             {t("Create an account to share your baby's arrival")}
           </DialogDescription>
         </DialogHeader>
-        <FormGuardProvider guard={signup.guard}>
+        <FormGuardScope guard={signup.guard}>
           <SignupCard
             onSignUp={(values) =>
               signUpThenGo(values, {
@@ -48,8 +48,9 @@ export function BabySignupOverlay() {
               }),
               replace: true,
             }}
+            unsaved="prompt"
           />
-        </FormGuardProvider>
+        </FormGuardScope>
       </DialogContent>
     </Dialog>
   );

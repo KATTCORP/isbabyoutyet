@@ -29,17 +29,12 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { useFormState } from "react-hook-form";
-import {
-  Form,
-  FormCancelButton,
-  FormGuardProvider,
-  SubmitButton,
-  useFormGuard,
-  useZodForm,
-} from "@/components/Form";
+import { Form, FormGuardScope, useFormGuard, useStandardForm } from "@workspace/ui-patterns/form";
+import { FormCancelButton, SubmitButton } from "@/components/form-buttons";
 import { authClient } from "@/lib/auth-client";
 import type { TranslationFunction } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n";
+import { UserFacingError } from "@/lib/user-facing-error";
 
 export type AccountUser = {
   email: string;
@@ -62,7 +57,7 @@ export async function completeAccountAuthAction(
   opts: { failedMessage: string; onSuccess: () => Promise<void> },
 ) {
   if (result.errorMessage !== null) {
-    throw new Error(result.errorMessage || opts.failedMessage);
+    throw new UserFacingError(result.errorMessage || opts.failedMessage);
   }
   await opts.onSuccess();
 }
@@ -372,9 +367,9 @@ function NameEditor(props: {
         }
       />
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <NameForm name={props.name} onClose={overlay.close} onUpdateName={props.onUpdateName} />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -386,13 +381,16 @@ function NameForm(props: {
   onUpdateName: AccountSettingsHandlers["onUpdateName"];
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { name: props.name },
     schema: nameSchema(t),
+    // Edits the saved name, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onUpdateName(values);
@@ -433,13 +431,13 @@ function EmailEditor(props: {
         }
       />
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <EmailForm
             email={props.email}
             onChangeEmail={props.onChangeEmail}
             onClose={overlay.close}
           />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -451,13 +449,16 @@ function EmailForm(props: {
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { newEmail: props.email },
     schema: changeEmailSchema(t, props.email),
+    // Edits the saved email, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onChangeEmail(values);
@@ -496,9 +497,9 @@ function PasswordEditor(props: { onChangePassword: AccountSettingsHandlers["onCh
         }
       />
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <PasswordForm onChangePassword={props.onChangePassword} onClose={overlay.close} />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -509,17 +510,21 @@ function PasswordForm(props: {
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       confirmPassword: "",
       currentPassword: "",
       newPassword: "",
     },
     schema: passwordSchema(t),
+    // A password form, but in a popover a stray click closes: closing it with
+    // edits asks (nothing is ever kept).
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onChangePassword(values);
