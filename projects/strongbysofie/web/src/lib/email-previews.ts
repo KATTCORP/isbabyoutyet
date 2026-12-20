@@ -48,11 +48,11 @@ export const emailNames = {
 
 const variantNames = {
   course: m.admin_email_variant_course,
-  "course-invoice": m.admin_email_variant_course_invoice,
+  "course-pay-later": m.admin_email_variant_course_pay_later,
   "course-payment": m.admin_email_variant_course_payment,
   default: m.admin_email_variant_default,
   single: m.admin_email_variant_single,
-  "single-invoice": m.admin_email_variant_single_invoice,
+  "single-pay-later": m.admin_email_variant_single_pay_later,
   "single-payment": m.admin_email_variant_single_payment,
 } as const satisfies Record<EmailPreviewVariant, () => string>;
 

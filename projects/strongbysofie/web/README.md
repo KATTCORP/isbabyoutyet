@@ -287,24 +287,29 @@ over (closed, or its last class before today in Stockholm, whatever its
 status says) says so, with how to reach Sofie, instead of the form. The page is
 `noindex`.
 
-- **Sofie's questions, days first.** The form asks exactly what her own
-  Google Form asks, labels and help texts in her words (English
-  translated), but starts with the choice that matters: the days, with the
-  places left on each and the price for the days picked. Then first and
-  last name ("Förnamn" and "Efternamn", side by side from `sm` up, stacked
-  on a phone; Fortnox needs both), street, postal code and
-  city, email; Instagram username (with her text about
-  the round's group chat: a username given means she adds them), health and
-  injuries (a help text per course kind), and for mammaträning the baby's
-  age at the start; then "Jag är redo ✨" under her statement about
-  listening to your body, and "Jag godkänner" under the course kind's
-  terms. Both boxes must be ticked. No phone number, no experience
-  question, no separate group chat box.
+- **Three steps, days first.** Labels and help texts are in Sofie's words
+  (English translated), from her own Google Form.
+  1. "Vilken eller vilka dagar vill du träna?": the days, with the places
+     left on each and the price for the days picked.
+  2. "Om dig 💕": "Förnamn" and "Efternamn" (side by side, also on a
+     phone), "E-post (för bokningsbekräftelse och kvitto)"; then, all
+     optional, Instagram username (with her text about the round's group
+     chat: a username given means she adds them), health and injuries (a
+     help text per course kind), and for mammaträning the baby's age at
+     the start.
+  3. "Redo att köra? 🥊": "Jag är redo ✨" under her statement about
+     listening to your body, and "Jag godkänner" under the course kind's
+     terms. Both boxes must be ticked.
+
+  Under the button: "Du betalar ingenting nu. Hur du betalar får du på
+  mejl från mig. 💌" No address, personnummer or phone number: a receipt
+  needs only the name. No experience question, no separate group chat box.
+
 - **Made for a phone.** The days are big cards that ink in with the
-  site's offset ink edge when ticked and sink when pressed. The four
-  sections are numbered steps whose badges turn into ticks from the top as
-  each is filled in (the optional "before we train" counts as done once the
-  steps above it are); nothing is marked wrong until the button is
+  site's offset ink edge when ticked and sink when pressed. The three
+  steps have numbered badges that turn into ticks from the top as each is
+  filled in (the optional questions only hold "Om dig" back when one is
+  too long or not a handle); nothing is marked wrong until the button is
   pressed. The button sits on a bar with the days picked and their price,
   sticky along the bottom from the moment the form comes into view and
   settling at its end (`BookingBar` in
@@ -346,7 +351,7 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   [`BookingStatusView`](src/components/booking/booking-status-view.tsx)):
   what was booked and where it stands, live from `bookings.byToken`:
   booked (with how to pay, by when, when Sofie has a bankgiro or Swish
-  number saved; otherwise that the invoice comes by email), paid (receipt
+  number saved; otherwise that Sofie emails how to pay), paid (receipt
   number and day) or cancelled. While booked it follows the confirmation
   ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
   on its way, "Din plats är reserverad 💕" with a progress block (the
@@ -398,7 +403,7 @@ Seven sections, in the header of every admin page:
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                                         |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                                                                                                      |
-| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full (address included), "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                                                                                                                            |
+| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full, "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                                                                                                                                               |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                                                                                                        |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                                                                                                        |
 | `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?lang=`, `?width=`, `?view=`)                 | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                            |
@@ -471,11 +476,8 @@ Seven sections, in the header of every admin page:
   red with Resend's reason. Every such problem is also the first to-do on
   `/admin` ("Mejl som inte kom fram"), with a link to the booking's card
   and "Markera som klart" once Sofie has reached the person another way.
-- **Addresses** are shown on a booking's own card and written to CSV
-  files, nowhere else. The lists across courses come from
-  `bookings.listAll`, which has none; exporting such a list fetches them
-  with `bookings.personalData` when the button is pressed. No personnummer
-  is asked for or shown.
+- **No address or personnummer** is asked for or shown: a receipt needs
+  only the name.
 - **Email preview** ([`emails-view.tsx`](src/components/admin/emails-view.tsx),
   [`email-previews.ts`](src/lib/email-previews.ts)): a list of every email;
   opening one renders it in its loader with the backend's own made-up cases
@@ -494,9 +496,8 @@ Seven sections, in the header of every admin page:
   backend's fake sender only logs it.
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
   name, last name (empty for a booking made before the form asked for
-  them apart), street, postal code, city and email first (Fortnox's
-  customer import), then days, amount, reference, status, dates, receipt
-  number and course. Health and injuries stay on the booking's card. Semicolons, a
+  them apart) and email first, then days, amount, reference, status,
+  dates, receipt number and course. Health and injuries stay on the booking's card. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.

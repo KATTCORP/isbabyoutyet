@@ -288,7 +288,6 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     },
     locale: demo.locale,
     participant: {
-      address: { city: "Malmö", postalCode: "211 00", street: `Exempelgatan ${index + 2}` },
       email: `${asciiSlug(fullName(demo))}@example.com`,
       firstName: demo.firstName,
       lastName: demo.lastName,

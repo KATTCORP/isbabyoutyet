@@ -4,12 +4,7 @@
  * The price always comes from the course, never from the request.
  */
 import { fullName } from "./bookings";
-import type {
-  BookingConfirmation,
-  BookingDetails,
-  BookingParticipant,
-  PostalAddress,
-} from "./bookings";
+import type { BookingConfirmation, BookingDetails, BookingParticipant } from "./bookings";
 import { hasEnded } from "./courseRules";
 import type { CourseFields } from "./courseRules";
 
@@ -19,9 +14,6 @@ import type { CourseFields } from "./courseRules";
  * `TOO_MANY_ATTEMPTS` and `BUSY`.
  */
 export const BOOKING_PROBLEMS = [
-  "ADDRESS_CITY_INVALID",
-  "ADDRESS_POSTAL_CODE_INVALID",
-  "ADDRESS_STREET_INVALID",
   "BABY_AGE_TOO_LONG",
   "BUSY",
   "COURSE_ENDED",
@@ -66,8 +58,6 @@ export type BookingRejected = { outcome: "rejected"; rejection: BookingRejection
 export const NAME_PART_MAX_LENGTH = 60;
 export const HEALTH_MAX_LENGTH = 2000;
 export const BABY_AGE_MAX_LENGTH = 60;
-export const STREET_MAX_LENGTH = 100;
-export const CITY_MAX_LENGTH = 60;
 const EMAIL_MAX_LENGTH = 254;
 
 /** The part of a course a booking is checked against. */
@@ -121,43 +111,12 @@ export function normalizeInstagramHandle(input: string | null) {
   return INSTAGRAM_PATTERN.test(handle) ? handle : undefined;
 }
 
-const POSTAL_CODE = /^([1-9]\d{2})(\d{2})$/;
-
-/** A Swedish postal code as `NNN NN`, or `null`. Accepts `21134` and `211 34`. */
-export function normalizePostalCode(input: string) {
-  const match = POSTAL_CODE.exec(input.replaceAll(/\s/g, ""));
-  return match ? `${match[1]} ${match[2]}` : null;
-}
-
 function collapseWhitespace(value: string) {
   return value.trim().replaceAll(/\s+/g, " ");
 }
 
 function isNamePart(value: string) {
   return value.length > 0 && value.length <= NAME_PART_MAX_LENGTH;
-}
-
-type AddressCheck = {
-  readonly address: PostalAddress | null;
-  readonly problems: ReadonlyArray<BookingProblem>;
-};
-
-function checkAddress(input: PostalAddress): AddressCheck {
-  const problems: Array<BookingProblem> = [];
-  const street = collapseWhitespace(input.street);
-  if (street.length < 2 || street.length > STREET_MAX_LENGTH) {
-    problems.push("ADDRESS_STREET_INVALID");
-  }
-  const postalCode = normalizePostalCode(input.postalCode);
-  if (postalCode === null) {
-    problems.push("ADDRESS_POSTAL_CODE_INVALID");
-  }
-  const city = collapseWhitespace(input.city);
-  if (city.length === 0 || city.length > CITY_MAX_LENGTH) {
-    problems.push("ADDRESS_CITY_INVALID");
-  }
-  const address = postalCode === null ? null : { city, postalCode, street };
-  return { address: problems.length === 0 ? address : null, problems };
 }
 
 function sessionProblems(course: BookableCourse, sessionIds: ReadonlyArray<string>) {
@@ -221,8 +180,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (email === null) {
     problems.push("EMAIL_INVALID");
   }
-  const addressCheck = checkAddress(request.participant.address);
-  problems.push(...addressCheck.problems);
 
   const health = request.details.health.trim();
   if (health.length > HEALTH_MAX_LENGTH) {
@@ -241,7 +198,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
     problems.length > 0 ||
     price === undefined ||
     email === null ||
-    addressCheck.address === null ||
     instagramHandle === undefined
   ) {
     return { ok: false, problems };
@@ -255,7 +211,6 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
         instagramHandle,
       },
       participant: {
-        address: addressCheck.address,
         email,
         firstName,
         lastName,

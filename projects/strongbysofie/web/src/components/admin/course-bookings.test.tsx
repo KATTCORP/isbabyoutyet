@@ -115,8 +115,6 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "Anna Andersson",
     m.admin_booking_status_booked(),
     "anna@example.com",
-    "Exempelgatan 1",
-    "211 34 Malmö",
     "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
     "NA2222",
     "4 månader",
@@ -405,9 +403,7 @@ test("the list downloads as a CSV file named after the course, one row per booki
   expect(file?.filename).toBe("bokningar-mammatraning-var-2027.csv");
   expect(file?.mimeType).toBe("text/csv;charset=utf-8");
   const [, anna, bea, end] = (file?.text ?? "").slice(1).split("\r\n");
-  expect(anna).toContain(
-    "Anna Andersson;Anna;Andersson;Exempelgatan 1;211 34;Malmö;anna@example.com;Tisdagar",
-  );
+  expect(anna).toContain("Anna Andersson;Anna;Andersson;anna@example.com;Tisdagar");
   expect(anna).toContain("Tisdagar 10:00–11:00, Torsdagar 10:00–11:00;1650;NA2222");
   expect(bea).toContain("2027-001;2027-01-14;Mammaträning vår");
   expect(end).toBe("");

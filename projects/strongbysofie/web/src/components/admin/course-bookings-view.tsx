@@ -50,7 +50,6 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
   const course = localized(opts.course.title, opts.locale);
   const rows = bookings.map((booking): BookingCsvRow => ({
     amountSek: booking.amountSek,
-    city: booking.participant.address.city,
     course,
     createdAt: booking.createdAt,
     days: bookedDays(booking, opts),
@@ -59,11 +58,9 @@ function csvFile(bookings: ReadonlyArray<AdminBooking>, opts: CourseAndLocale): 
     lastName: booking.participant.lastName,
     name: booking.participant.name,
     paidOn: booking.paidOn,
-    postalCode: booking.participant.address.postalCode,
     receiptNumber: booking.receiptNumber,
     reference: booking.reference,
     status: booking.status,
-    street: booking.participant.address.street,
   }));
   return {
     filename: bookingsCsvFilename(opts.course.slug),
@@ -133,15 +130,6 @@ function BookingCard(props: {
           <a className="underline underline-offset-4" href={`mailto:${participant.email}`}>
             {participant.email}
           </a>
-        </Fact>
-        <Fact label={m.admin_bookings_address()}>
-          <span className="block">{participant.address.street}</span>
-          <span className="block">
-            {m.admin_bookings_postal_line({
-              city: participant.address.city,
-              postalCode: participant.address.postalCode,
-            })}
-          </span>
         </Fact>
         <Fact label={m.admin_bookings_sessions()}>
           {bookedDays(booking, { course: props.course, locale: props.locale })}

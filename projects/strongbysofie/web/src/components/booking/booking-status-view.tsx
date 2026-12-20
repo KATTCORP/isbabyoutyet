@@ -150,7 +150,7 @@ function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
       <ul className="mt-3 grid gap-3">
         <li>
           {booking.payment === null
-            ? m.book_done_invoice()
+            ? m.book_done_pay_later()
             : m.booking_pay_next({ date: dayLabel(booking.payment.dueDate, props.locale) })}
         </li>
         <li>{m.book_done_group_chat()}</li>
@@ -261,12 +261,11 @@ function Booking(props: {
  * A booking's own page, `/booking/$token`, which whoever has the link can
  * come back to: what was booked (a single class by its date), what it
  * costs, the reference, the booked days for a calendar (unless cancelled),
- * and where it stands, live: booked with the invoice
- * to come (and its confirmation email on its way, delivered, or not
- * arrived with a way to fix the address: `BookingConfirmation`), paid with
- * the receipt number and the day, or cancelled. `null`
- * is a link to no booking. It shows the name and the email, and never the
- * address, which it doesn't have.
+ * and where it stands, live: booked with how to pay (and its confirmation
+ * email on its way, delivered, or not arrived with a way to fix the email
+ * address: `BookingConfirmation`), paid with the receipt number and the
+ * day, or cancelled. `null` is a link to no booking. It shows the name and
+ * the email.
  *
  * @internal Exported for tests.
  */

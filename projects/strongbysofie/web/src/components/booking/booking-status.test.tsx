@@ -52,7 +52,7 @@ function page() {
   return found;
 }
 
-test("a booking's page says what was booked, what it costs and that the invoice comes by email", async () => {
+test("a booking's page says what was booked, what it costs and that how to pay comes by email", async () => {
   using _view = await renderWithRouter(
     <BookingStatusView
       booking={booking({})}
@@ -72,7 +72,7 @@ test("a booking's page says what was booked, what it costs and that the invoice 
     "Malmö Muay Thai",
     priceLabel(1650, "sv"),
     m.booking_status_booked(),
-    m.book_done_invoice(),
+    m.book_done_pay_later(),
     m.booking_confirmation_delivered({ email: "anna@example.com" }),
     m.booking_keep_link(),
   ]) {
@@ -291,7 +291,7 @@ test("with a bankgiro and Swish to pay to, it says what to pay, where, marked wi
   });
   expect(payment?.textContent).toContain(said);
   expect(page().textContent).toContain(m.booking_status_booked_pay({ date: "22 januari 2027" }));
-  expect(page().textContent).not.toContain(m.book_done_invoice());
+  expect(page().textContent).not.toContain(m.book_done_pay_later());
   expect(page().textContent).toContain(m.booking_pay_next({ date: "22 januari 2027" }));
 });
 
@@ -320,7 +320,7 @@ test("with only Swish, it names only Swish", async () => {
   expect(text).not.toContain(m.booking_pay_bankgiro());
 });
 
-test("once paid, it says when, with the receipt number, and no longer talks about the invoice", async () => {
+test("once paid, it says when, with the receipt number, and no longer talks about paying", async () => {
   using _view = await renderWithRouter(
     <BookingStatusView
       booking={booking({ paidOn: "2027-01-14", receiptNumber: "2027-001", status: "paid" })}
@@ -336,7 +336,7 @@ test("once paid, it says when, with the receipt number, and no longer talks abou
   const text = page().textContent ?? "";
   expect(text).toContain(m.booking_status_paid({ date: "14 januari 2027" }));
   expect(text).toContain("2027-001");
-  expect(text).not.toContain(m.book_done_invoice());
+  expect(text).not.toContain(m.book_done_pay_later());
   expect(text).not.toContain(m.booking_status_booked());
 });
 
@@ -354,7 +354,7 @@ test("a cancelled booking says so, with how to reach Sofie", async () => {
   const text = page().textContent ?? "";
   expect(text).toContain(m.booking_status_cancelled());
   expect(text).toContain(CONTACT_EMAIL);
-  expect(text).not.toContain(m.book_done_invoice());
+  expect(text).not.toContain(m.book_done_pay_later());
   expect(text).not.toContain(m.booking_keep_link());
 });
 

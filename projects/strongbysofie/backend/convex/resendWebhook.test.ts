@@ -84,7 +84,6 @@ async function setup(secret: string | null) {
       details: { babyAge: null, health: "", instagramHandle: null },
       locale: "sv",
       participant: {
-        address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
         email: "anna@example.com",
         firstName: "Anna",
         lastName: "Andersson",

@@ -133,7 +133,6 @@ function startArgs(courseId: string, email = "anna@example.com"): StartArgs {
     details: { babyAge: null, health: "", instagramHandle: null },
     locale: "sv",
     participant: {
-      address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
       email,
       firstName: "Anna",
       lastName: "Andersson",

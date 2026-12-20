@@ -264,7 +264,6 @@ test("list_courses answers every live course, drafts included, with its places, 
     const personal = [
       booking.participant.email,
       booking.participant.name,
-      booking.participant.address.street,
       booking.reference,
       booking.accessTokenHash,
     ];
@@ -438,7 +437,6 @@ test("a recorded past round is never shown to the public as bookable and takes n
     details: { babyAge: null, health: "", instagramHandle: null },
     locale: "sv",
     participant: {
-      address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
       email: "anna@example.com",
       firstName: "Anna",
       lastName: "Andersson",
@@ -559,7 +557,6 @@ async function bookedCourse(t: TestConvex, token: string) {
       details: { babyAge: null, health: "", instagramHandle: null },
       locale: "sv",
       participant: {
-        address: { city: "Malmö", postalCode: "21134", street: "Gatan 1" },
         email: "anna@example.com",
         firstName: "Anna",
         lastName: "Andersson",

@@ -16,16 +16,13 @@ import type { Locale } from "@/paraglide/runtime";
 /** The booking form field a problem belongs to, or `root` for the booking as a whole. */
 export type BookingErrorField =
   | "babyAge"
-  | "city"
   | "email"
   | "firstName"
   | "health"
   | "instagramHandle"
   | "lastName"
-  | "postalCode"
   | "root"
-  | "sessionIds"
-  | "street";
+  | "sessionIds";
 
 /** One message to show on the booking form. */
 export type BookingFieldError = {
@@ -50,12 +47,6 @@ function fullDays(context: BookingProblemContext) {
 }
 
 const problemErrors = {
-  ADDRESS_CITY_INVALID: () => ({ field: "city", message: m.book_validation_city() }),
-  ADDRESS_POSTAL_CODE_INVALID: () => ({
-    field: "postalCode",
-    message: m.book_validation_postal_code(),
-  }),
-  ADDRESS_STREET_INVALID: () => ({ field: "street", message: m.book_validation_street() }),
   BABY_AGE_TOO_LONG: () => ({
     field: "babyAge",
     message: m.book_validation_too_long({ max: BABY_AGE_MAX_LENGTH }),

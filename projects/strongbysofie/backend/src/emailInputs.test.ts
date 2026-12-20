@@ -97,12 +97,13 @@ test("the confirmation links exactly the days booked to a calendar, in the order
   );
 });
 
-test("with no bankgiro or Swish saved, the confirmation says the invoice comes by email", async () => {
+test("with no bankgiro or Swish saved, the confirmation says how to pay comes by email", async () => {
   const nowhere: SellerPayment = { bankgiro: null, swish: null, termsDays: 10 };
   for (const payment of [null, nowhere]) {
     const email = await confirmation({ ...context(), payment });
-    expect(email.text).toContain("Fakturan kommer från mig i ett separat mejl");
-    expect(email.text).not.toMatch(/betala|bankgiro|swish/i);
+    expect(email.text).toContain("Jag mejlar dig separat om hur du betalar");
+    // No instructions: "Betala 1 650 kr till …".
+    expect(email.text).not.toMatch(/betala |bankgiro|swish/i);
   }
 });
 
@@ -117,7 +118,7 @@ test("with a bankgiro and Swish saved, the confirmation says what to pay, where,
   expect(email.text).toContain(said);
   expect(email.html).toContain("5050-1055");
   expect(email.html).toContain("22 januari 2027");
-  expect(email.text).not.toContain("Fakturan kommer");
+  expect(email.text).not.toContain("Jag mejlar dig separat om hur du betalar");
 
   const english = await confirmation({
     ...context({ locale: "en" }),

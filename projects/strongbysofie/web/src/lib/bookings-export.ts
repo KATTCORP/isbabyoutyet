@@ -1,6 +1,3 @@
-import type { api } from "@strongbysofie/backend/convex/_generated/api";
-import type { FunctionReturnType } from "convex/server";
-
 import { summaryDays } from "@/lib/admin-bookings";
 import type { BookingSummary } from "@/lib/admin-bookings";
 import { bookingsCsv, bookingsCsvFilename } from "@/lib/bookings-csv";
@@ -9,42 +6,28 @@ import { localized } from "@/lib/course-format";
 import type { TextFile } from "@/lib/download-file";
 import type { Locale } from "@/paraglide/runtime";
 
-/** The address of some bookings, as `bookings.personalData` answers it. */
-type BookingPersonalData = NonNullable<FunctionReturnType<typeof api.bookings.personalData>>;
-
-/** A list from `bookings.listAll`, and what was fetched to export it. */
+/** A list from `bookings.listAll`, to export. */
 export type BookingsExport = {
   readonly bookings: ReadonlyArray<BookingSummary>;
   readonly locale: Locale;
-  readonly personalData: BookingPersonalData;
 };
 
-/**
- * A list of bookings across courses as a CSV file, in the order given. The
- * list itself has no address, so it comes from `personalData`; a booking
- * it doesn't cover gets empty cells for it.
- */
+/** A list of bookings across courses as a CSV file, in the order given. */
 export function bookingsExportFile(input: BookingsExport): TextFile {
-  const rows = input.bookings.map((booking): BookingCsvRow => {
-    const personal = input.personalData.find((candidate) => candidate.id === booking.id);
-    return {
-      amountSek: booking.amountSek,
-      city: personal?.address.city ?? "",
-      course: localized(booking.course.title, input.locale),
-      createdAt: booking.createdAt,
-      days: summaryDays(booking, input.locale),
-      email: booking.participant.email,
-      firstName: booking.participant.firstName,
-      lastName: booking.participant.lastName,
-      name: booking.participant.name,
-      paidOn: booking.paidOn,
-      postalCode: personal?.address.postalCode ?? "",
-      receiptNumber: booking.receiptNumber,
-      reference: booking.reference,
-      status: booking.status,
-      street: personal?.address.street ?? "",
-    };
-  });
+  const rows = input.bookings.map((booking): BookingCsvRow => ({
+    amountSek: booking.amountSek,
+    course: localized(booking.course.title, input.locale),
+    createdAt: booking.createdAt,
+    days: summaryDays(booking, input.locale),
+    email: booking.participant.email,
+    firstName: booking.participant.firstName,
+    lastName: booking.participant.lastName,
+    name: booking.participant.name,
+    paidOn: booking.paidOn,
+    receiptNumber: booking.receiptNumber,
+    reference: booking.reference,
+    status: booking.status,
+  }));
   return {
     filename: bookingsCsvFilename(""),
     mimeType: "text/csv;charset=utf-8",

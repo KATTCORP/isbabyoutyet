@@ -22,7 +22,11 @@ export const paymentMethodValidator = v.union(
   v.literal("other"),
 );
 
-/** `PostalAddress`. Stored with the postal code as `NNN NN`. */
+/**
+ * The postal address the booking form asked for when Sofie invoiced each
+ * participant. Nothing asks for it now; see `participantInputValidator`
+ * and `storedParticipantValidator`.
+ */
 export const postalAddressValidator = v.object({
   city: v.string(),
   postalCode: v.string(),
@@ -31,7 +35,13 @@ export const postalAddressValidator = v.object({
 
 /** `BookingParticipant` as the booking form sends it. */
 export const participantInputValidator = v.object({
-  address: postalAddressValidator,
+  /**
+   * What a page loaded before the form stopped asking for an address still
+   * sends. Taken so its booking goes through; never checked or stored.
+   *
+   * @todo Remove once no page from before can be open (README, Schema changes).
+   */
+  address: v.optional(postalAddressValidator),
   email: v.string(),
   firstName: v.string(),
   lastName: v.string(),
@@ -49,7 +59,13 @@ export const participantInputValidator = v.object({
  * ("First Last") next to its parts.
  */
 const storedParticipantValidator = v.object({
-  address: postalAddressValidator,
+  /**
+   * The postal address, from when the form asked for one (to invoice). Nothing
+   * writes or reads it.
+   *
+   * @todo Remove after production has no rows with it (README, Schema changes).
+   */
+  address: v.optional(postalAddressValidator),
   email: v.string(),
   /**
    * "Förnamn". Every new booking has it; rows made when the form asked for

@@ -9,12 +9,12 @@ import type { PaymentInstructions } from "./payment";
 
 /**
  * Where a booking is, as the admin pages show it (payment first). Nothing
- * is paid online: Sofie invoices each participant and marks the booking
- * paid when the money has arrived. The booking machine's states
+ * is paid online: the participant pays by Swish or bankgiro, and Sofie
+ * marks the booking paid when the money has arrived. The booking machine's states
  * (`convex/bookingMachine.ts`) read as these: `reserved`, `announced` and
  * `confirmed` are all `booked`.
  *
- * - `booked`: the place is held, the invoice is to come or unpaid.
+ * - `booked`: the place is held, not paid yet.
  * - `paid`: Sofie marked it paid (`bookings.markPaid`); it has a receipt and
  *   keeps its place. Final.
  * - `cancelled`: Sofie cancelled it (`bookings.cancel`); its places are free again. Final.
@@ -24,17 +24,8 @@ export type BookingStatus = "booked" | "paid" | "cancelled";
 /** How the money reached Sofie, as she picks it when marking a booking paid. */
 export type PaymentMethod = "bankgiro" | "swish" | "other";
 
-/** Where the invoice goes. Admin-only once stored. */
-export type PostalAddress = {
-  readonly city: string;
-  /** As typed (`21134`, `211 34`); stored as `NNN NN`. */
-  readonly postalCode: string;
-  readonly street: string;
-};
-
 /** Who is booking, as the form sends it. */
 export type BookingParticipant = {
-  readonly address: PostalAddress;
   readonly email: string;
   /** "Förnamn": 1–60 characters once trimmed; stored with single spaces. */
   readonly firstName: string;
@@ -113,7 +104,6 @@ export function bookingDetailsFromStored(stored: StoredBookingDetails): BookingD
  * What `bookings.start` answers, once: everything the confirmation view
  * shows. Nothing public can read a booking afterwards, so the browser keeps
  * this until the page is left; the confirmation email says the same.
- * Never the address.
  */
 export type BookingConfirmation = {
   /**
@@ -166,7 +156,7 @@ export function bookingReferenceFromBytes(bytes: Uint8Array) {
 
 /**
  * A booking as its own page shows it (`bookings.byToken`): what was booked
- * and where it stands. Name and email, but never the address.
+ * and where it stands.
  */
 export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & {
   /**
@@ -186,7 +176,7 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
   readonly paidOn: string | null;
   /**
    * How to pay, while `booked` and only when Sofie has saved a bankgiro or
-   * Swish number; `null` otherwise (then the invoice comes by email).
+   * Swish number; `null` otherwise (then Sofie sends how to pay by email).
    */
   readonly payment: PaymentInstructions | null;
   /** For example `2027-001`; `null` unless `paid`. */

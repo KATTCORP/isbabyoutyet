@@ -52,7 +52,7 @@ export type BookingConfirmationEmailInput = EmailEnvelope & {
   /** Without `@`: given means Sofie adds them to the Instagram group chat. `null` when not given. */
   readonly instagramHandle: string | null;
   readonly locale: EmailLocale;
-  /** How to pay; `null` when Sofie has no bankgiro or Swish saved, and the invoice comes by email. */
+  /** How to pay; `null` when Sofie has no bankgiro or Swish saved, and says how by email. */
   readonly payment: PaymentDetails | null;
   /** `Malmö Muay Thai, Barkgatan 9, Malmö`. */
   readonly place: string;
@@ -92,7 +92,7 @@ function paymentBlock(locale: EmailLocale, payment: PaymentDetails): EmailBlock 
 
 /**
  * The participant's confirmation, in the language they booked in: what
- * they booked in full, how to pay (or that the invoice comes by email), the
+ * they booked in full, how to pay (or that Sofie emails how), the
  * link to the booking's own page, the booked days for a calendar, what to bring (for tjejträning also that
  * the class is without babies) and the Instagram group chat if they gave
  * their handle.
@@ -124,7 +124,7 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
       ],
     },
     input.payment === null
-      ? { kind: "paragraph", text: copy.invoice }
+      ? { kind: "paragraph", text: copy.payLater }
       : paymentBlock(input.locale, input.payment),
     {
       intro: copy.bookingIntro,
@@ -153,14 +153,14 @@ export function bookingConfirmationContent(input: BookingConfirmationEmailInput)
  * Where the participant's confirmation is when the admins' notification
  * goes (when it settles, or 15 minutes after booking at the latest):
  * delivered, sent (no delivery report), still on its way, or didn't arrive
- * (the invoice won't reach them there either).
+ * (so they may not know how to pay).
  */
 export type NotificationConfirmation = "delivered" | "pending" | "sent" | "undelivered";
 
 /** A new booking, as the admins' notification says it: who, what, and how to reach them. */
 export type BookingNotificationEmailInput = EmailEnvelope & {
   /**
-   * The admin pages, `<site>/admin`, where the address is; the last line links to its settings, where an admin turns these
+   * The admin pages, `<site>/admin`, where the booking is marked paid; the last line links to its settings, where an admin turns these
    * emails off.
    */
   readonly adminUrl: string;
@@ -193,8 +193,8 @@ function orDash(value: string | null) {
 
 /**
  * The notification to the admins, always in Swedish: who booked what, how
- * to reach them and what they answered, in the order of the form. Never the
- * address: that is only at `/admin`, which it links to.
+ * to reach them and what they answered, in the order of the form, and a
+ * link to `/admin`, where it is marked paid.
  */
 export function bookingNotificationContent(input: BookingNotificationEmailInput): EmailContent {
   const copy = NOTIFICATION_COPY;

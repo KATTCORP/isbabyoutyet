@@ -4,8 +4,8 @@ import {
   bookingReferenceFromBytes,
   participantNamePartsFromStored,
 } from "./bookings";
-import type { BookableCourse, BookingProblem, BookingRequest } from "./bookingRules";
-import { checkBooking, normalizeEmail, normalizePostalCode } from "./bookingRules";
+import type { BookableCourse, BookingRequest } from "./bookingRules";
+import { checkBooking, normalizeEmail } from "./bookingRules";
 import { PLACEHOLDER_COURSES } from "./courses";
 
 const MAMMA = PLACEHOLDER_COURSES[0];
@@ -20,7 +20,6 @@ type Participant = BookingRequest["participant"];
 
 function participant(overrides: Partial<Participant> = {}): Participant {
   return {
-    address: { city: "  Malmö ", postalCode: "21134", street: " Storgatan   1 " },
     email: " Anna@Example.COM ",
     firstName: "  Anna  Maria ",
     lastName: " von   Andersson  ",
@@ -60,7 +59,6 @@ test("an accepted booking is normalized and priced from the course", () => {
         instagramHandle: "anna.tranar",
       },
       participant: {
-        address: { city: "Malmö", postalCode: "211 34", street: "Storgatan 1" },
         email: "anna@example.com",
         firstName: "Anna Maria",
         lastName: "von Andersson",
@@ -126,31 +124,6 @@ test("an empty Instagram handle and baby age become null", () => {
   });
 });
 
-test("each part of the address is checked on its own", () => {
-  const cases: Array<[Participant["address"], Array<BookingProblem>]> = [
-    [{ city: "Malmö", postalCode: "211 34", street: " " }, ["ADDRESS_STREET_INVALID"]],
-    [{ city: "Malmö", postalCode: "2113", street: "Storgatan 1" }, ["ADDRESS_POSTAL_CODE_INVALID"]],
-    [{ city: "", postalCode: "211 34", street: "Storgatan 1" }, ["ADDRESS_CITY_INVALID"]],
-    [
-      { city: "x".repeat(61), postalCode: "abcde", street: "x".repeat(101) },
-      ["ADDRESS_STREET_INVALID", "ADDRESS_POSTAL_CODE_INVALID", "ADDRESS_CITY_INVALID"],
-    ],
-  ];
-  for (const [address, expected] of cases) {
-    expect(problemsOf(MAMMA, { participant: participant({ address }) })).toEqual(expected);
-  }
-});
-
-test("postal codes are five digits, stored as NNN NN", () => {
-  expect(normalizePostalCode("21134")).toBe("211 34");
-  expect(normalizePostalCode(" 211 34 ")).toBe("211 34");
-  expect(normalizePostalCode("2 1 1 3 4")).toBe("211 34");
-  expect(normalizePostalCode("01134")).toBeNull();
-  expect(normalizePostalCode("211-34")).toBeNull();
-  expect(normalizePostalCode("211345")).toBeNull();
-  expect(normalizePostalCode("")).toBeNull();
-});
-
 test("every broken rule is reported, in a stable order", () => {
   const base = request();
   expect(
@@ -164,7 +137,6 @@ test("every broken rule is reported, in a stable order", () => {
           instagramHandle: "not a handle!",
         },
         participant: {
-          address: { city: "", postalCode: "", street: "" },
           email: "nope",
           firstName: " ",
           lastName: "x".repeat(61),
@@ -180,9 +152,6 @@ test("every broken rule is reported, in a stable order", () => {
     "FIRST_NAME_INVALID",
     "LAST_NAME_INVALID",
     "EMAIL_INVALID",
-    "ADDRESS_STREET_INVALID",
-    "ADDRESS_POSTAL_CODE_INVALID",
-    "ADDRESS_CITY_INVALID",
     "HEALTH_TOO_LONG",
     "BABY_AGE_TOO_LONG",
     "INSTAGRAM_INVALID",
