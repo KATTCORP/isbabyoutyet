@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { FunctionReturnType } from "convex/server";
 import { isRedirect } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
@@ -69,4 +70,15 @@ test("signed out, the admin pages send the visitor to login with a return path",
     search: { redirect: "/admin/courses/new" },
     to: "/auth/login",
   });
+});
+
+test("turned away, the browser forgets what was typed into forms", async () => {
+  await using guard = guardWith(null);
+  sessionStorage.setItem("form-draft:course:new", "{}");
+
+  await redirectOf(() =>
+    loader({ context: { queryClient: guard.queryClient }, location: { href: "/admin" } }),
+  );
+
+  expect(sessionStorage.getItem("form-draft:course:new")).toBeNull();
 });

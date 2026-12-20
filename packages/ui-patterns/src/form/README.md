@@ -75,7 +75,8 @@ const form = useStandardForm({
   registers its unsaved edits from `Form`, so it counts for the
   `FormGuardScope` the `Form` sits in, even when the hook is called
   outside it. After a successful submit, a `"prompt"` form resets to the
-  values it saved, so edits made after it ask again.
+  values it sent, so edits made after it ask again; a field edited while
+  it saved keeps that edit, still unsaved.
 - `SubmitButton`: the app's `Button`, disabled with a spinner while the
   nearest `Form` submits.
 
@@ -173,8 +174,9 @@ form never prompts, not on navigation and not on closing the tab.
   cleared or submitted; `clear()` removes it and resets the form to its
   defaults. The app writes the note and its copy.
 - Stored under `form-draft:<key>`. `clearFormDrafts()` removes every
-  draft in the tab: call it on sign-out, so the next person on the
-  browser never sees what the last one typed.
+  draft in the tab: call it on sign-out, and where a signed-in page turns
+  away a visitor whose session ended, so the next person on the browser
+  never sees what the last one typed.
 - A successful submit deletes the draft even when the handler navigated
   away first (TanStack's `navigate` resolves after the next page
   rendered, so the form unmounted, and wrote its waiting draft, before the

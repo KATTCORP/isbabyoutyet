@@ -51,8 +51,8 @@ export interface UseStandardForm<
   TOutput,
 > extends UseFormReturn<TInput, TContext, TOutput> {
   draft: FormDraftHandle | null;
-  /** @internal What `Form` calls once a submit ended successful. */
-  formSubmitted: () => void;
+  /** @internal What `Form` calls once a submit ended successful, with the values it sent. */
+  formSubmitted: (submitted: TInput) => void;
   id: string;
   unsaved: "lose" | "prompt" | "draft";
 }
@@ -83,14 +83,17 @@ export function useStandardForm<TInput extends FieldValues, TContext, TOutput>(
   return {
     ...form,
     draft: draft.handle,
-    formSubmitted: () => {
+    formSubmitted: (submitted) => {
       // A handler that navigated away unmounted the form, whose last
       // pending draft was written then: delete it now.
       draft.submitted();
       // A form that stays on the page counts its later edits as unsaved
-      // again: the saved values become its new defaults.
+      // again: the values it sent become its new defaults, and a field
+      // edited while it saved keeps its edit, still unsaved.
       if (mode === "prompt") {
-        form.reset(form.getValues());
+        const now = form.getValues();
+        form.reset(submitted);
+        form.reset(now, { keepDefaultValues: true });
       }
     },
     id,
@@ -250,6 +253,8 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
           // the control, which keeps going after a handler that navigated
           // away unmounted the form.
           let handled = false;
+          // What was sent, to compare with what is in the fields once it saved.
+          let sent: TInput | null = null;
           let successful = false;
           const stopFollowing = rest.subscribe({
             callback: (state) => {
@@ -259,6 +264,7 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
             formState: { submitCount: true },
           });
           const submit = rest.handleSubmit(async (values) => {
+            sent = structuredClone(rest.getValues());
             await props.handleSubmit(values);
             handled = true;
           });
@@ -284,8 +290,8 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
             () => {
               submittingRef.current = false;
               stopFollowing();
-              if (handled && successful) {
-                formSubmitted();
+              if (handled && successful && sent !== null) {
+                formSubmitted(sent);
               }
             },
             (error) => {

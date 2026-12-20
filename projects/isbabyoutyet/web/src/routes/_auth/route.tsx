@@ -1,6 +1,7 @@
 import { load, swr } from "@raf-query/react";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { convexQuery } from "@workspace/convex-query";
+import { clearFormDrafts } from "@workspace/ui-patterns/form";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { noIndexHeaders } from "@/lib/robots";
 
@@ -24,6 +25,9 @@ export const Route = createFileRoute("/_auth")({
       me: swr(convexQuery(api.profile.get), {}),
     });
     if (!data.me) {
+      // Signed out, or the session expired: what was typed into a form
+      // before stays with that session, never the next person's.
+      clearFormDrafts();
       throw redirect({
         replace: true,
         search: { redirect: opts.location.pathname },

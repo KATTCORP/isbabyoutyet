@@ -2,6 +2,7 @@ import { load, swr, useQuery } from "@raf-query/react";
 import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { convexQuery } from "@workspace/convex-query";
+import { clearFormDrafts } from "@workspace/ui-patterns/form";
 import { use, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -33,6 +34,9 @@ export const Route = createFileRoute("/admin")({
       me: swr(convexQuery(api.profile.get), {}),
     });
     if (!data.me) {
+      // Signed out, or the session expired: what was typed into a form
+      // before stays with that session, never the next person's.
+      clearFormDrafts();
       throw redirect({
         replace: true,
         search: { redirect: opts.location.href },

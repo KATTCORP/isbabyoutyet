@@ -385,6 +385,38 @@ test("after a save that stays on the page, leaving asks only about later edits",
   expect(leavePrompt()).toBeUndefined();
 });
 
+test("an edit made while the form saved stays, and still counts as unsaved", async () => {
+  const saved = Promise.withResolvers<void>();
+  const onSubmit = vi
+    .fn<(values: { name: string }) => Promise<void>>()
+    .mockReturnValue(saved.promise);
+  await using form = await renderForm({
+    confirm: null,
+    defaultName: "",
+    onError: vi.fn(),
+    onSubmit,
+    unsaved: "prompt",
+  });
+  typeName("Sofie");
+  submit();
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledWith({ name: "Sofie" });
+  });
+  typeName("Sofie K");
+  await act(async () => {
+    saved.resolve();
+    await saved.promise;
+  });
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Save" }).getAttribute("aria-busy")).toBe("false");
+  });
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe("Sofie K");
+
+  form.navigate("/other");
+  await answerLeavePrompt("Keep editing");
+  expect(form.pathname()).toBe("/");
+});
+
 test("without guard, leaving the page with edits does not ask", async () => {
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
   await using form = await renderForm({
