@@ -9,6 +9,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { isPlainObject, isString } from "@workspace/runtime/guards";
+import type { ReactElement } from "react";
+import { useFormState } from "react-hook-form";
 import { expect, test, vi } from "vitest";
 
 import { DRAFT_MAX_AGE_MS, useFormDraft, type FormGuard } from "./draft.js";
@@ -89,7 +91,7 @@ function DraftForm(props: DraftFormProps) {
  * handles `beforeunload`), with `/other` to leave for and come back from,
  * which unmounts and mounts the form again.
  */
-async function renderDraftForm(props: DraftFormProps): Promise<
+async function renderDraftForm(ui: ReactElement): Promise<
   AsyncDisposable & {
     goBack: () => Promise<void>;
     leave: () => Promise<void>;
@@ -113,7 +115,7 @@ async function renderDraftForm(props: DraftFormProps): Promise<
     ),
   });
   const index = createRoute({
-    component: () => <DraftForm {...props} />,
+    component: () => ui,
     getParentRoute: () => root,
     path: "/",
   });
@@ -177,7 +179,7 @@ function beforeUnloadBlocks() {
 }
 
 test("writes the draft once typing pauses, and fills it back in on the next mount", async () => {
-  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   type("Name", "Sofie");
   expect(stored()).toBeNull();
   await waitFor(() => {
@@ -194,14 +196,14 @@ test("writes the draft once typing pauses, and fills it back in on the next moun
 });
 
 test("a draft still waiting for the delay is written when the form unmounts", async () => {
-  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   type("Name", "Sofie");
   await form.leave();
   expect(stored()?.values.name).toBe("Sofie");
 });
 
 test("omitted fields are never written or filled back in", async () => {
-  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   type("Name", "Sofie");
   type("Password", "hunter2");
   await form.leave();
@@ -216,7 +218,7 @@ test("omitted fields are never written or filled back in", async () => {
 });
 
 test("a form back at its defaults removes the draft", async () => {
-  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using _form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   type("Name", "Sofie");
   await waitFor(() => {
     expect(stored()).not.toBeNull();
@@ -229,7 +231,7 @@ test("a form back at its defaults removes the draft", async () => {
 
 test("a successful submit deletes the draft", async () => {
   const onSubmit = vi.fn<(values: Fields) => Promise<void>>().mockResolvedValue();
-  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit });
+  await using _form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={onSubmit} />);
   type("Name", "Sofie");
   await waitFor(() => {
     expect(stored()).not.toBeNull();
@@ -248,7 +250,7 @@ test("a submit that failed keeps the draft", async () => {
   const onSubmit = vi
     .fn<(values: Fields) => Promise<void>>()
     .mockRejectedValue(new Error("socket closed"));
-  await using form = await renderDraftForm({ guard: draftGuard, onSubmit });
+  await using form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={onSubmit} />);
   type("Name", "Sofie");
   submit();
   await waitFor(() => {
@@ -260,7 +262,7 @@ test("a submit that failed keeps the draft", async () => {
 
 test("a refusal the handler handles (it sets an error) keeps the draft", async () => {
   const onSubmit = vi.fn<(values: Fields) => Promise<void>>().mockResolvedValue();
-  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit });
+  await using _form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={onSubmit} />);
   type("Name", "Taken");
   await waitFor(() => {
     expect(stored()?.values.name).toBe("Taken");
@@ -282,7 +284,7 @@ test.each([
   ["a field of the wrong kind", JSON.stringify({ savedAt: Date.now(), values: { name: ["Old"] } })],
 ])("a draft %s is ignored and removed", async (_label, raw) => {
   sessionStorage.setItem(KEY, raw);
-  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using _form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   await waitFor(() => {
     expect(sessionStorage.getItem(KEY)).toBeNull();
   });
@@ -292,7 +294,7 @@ test.each([
 
 test("Start over drops the draft and puts the defaults back", async () => {
   sessionStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), values: { name: "Sofie" } }));
-  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using _form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   await waitFor(() => {
     expect(nameValue()).toBe("Sofie");
   });
@@ -305,7 +307,7 @@ test("Start over drops the draft and puts the defaults back", async () => {
 });
 
 test("a draft form never asks: not when navigating, not when the tab closes", async () => {
-  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await using form = await renderDraftForm(<DraftForm guard={draftGuard} onSubmit={vi.fn()} />);
   type("Name", "Sofie");
   expect(beforeUnloadBlocks()).toBe(false);
   await form.leave();
@@ -314,7 +316,7 @@ test("a draft form never asks: not when navigating, not when the tab closes", as
 });
 
 test('"prompt" asks before the tab closes with edits, and keeps no draft', async () => {
-  await using _form = await renderDraftForm({ guard: "prompt", onSubmit: vi.fn() });
+  await using _form = await renderDraftForm(<DraftForm guard={"prompt"} onSubmit={vi.fn()} />);
   expect(beforeUnloadBlocks()).toBe(false);
   type("Name", "Sofie");
   await waitFor(() => {
@@ -325,10 +327,135 @@ test('"prompt" asks before the tab closes with edits, and keeps no draft', async
 });
 
 test('"off" neither asks nor keeps a draft', async () => {
-  await using form = await renderDraftForm({ guard: "off", onSubmit: vi.fn() });
+  await using form = await renderDraftForm(<DraftForm guard={"off"} onSubmit={vi.fn()} />);
   type("Name", "Sofie");
   expect(beforeUnloadBlocks()).toBe(false);
   await form.leave();
   expect(form.pathname()).toBe("/other");
   expect(sessionStorage.length).toBe(0);
+});
+
+/** Every kind of field a draft checks: a box, a number, a nullable, a list of rows. */
+type RichFields = {
+  agreed: boolean;
+  count: number;
+  note: string | null;
+  rows: Array<{ label: string }>;
+};
+
+const RICH_KEY = "rich:1";
+
+const richSchema: StandardSchemaV1<RichFields, RichFields> = {
+  "~standard": {
+    validate: () => ({ issues: [{ message: "Never submitted", path: ["count"] }] }),
+    vendor: "test",
+    version: 1,
+  },
+};
+
+function RichDirty() {
+  const { isDirty } = useFormState<RichFields>();
+  return <p>{isDirty ? "dirty" : "clean"}</p>;
+}
+
+function RichForm() {
+  const form = useStandardForm({
+    defaultValues: { agreed: false, count: 1, note: null, rows: [{ label: "" }] },
+    schema: richSchema,
+  });
+  return (
+    <Form confirm={null} form={form} guard={{ draft: RICH_KEY, omit: [] }} handleSubmit={vi.fn()}>
+      <DraftNote />
+      <input aria-label="Agreed" type="checkbox" {...form.register("agreed")} />
+      <input
+        aria-label="Count"
+        type="number"
+        {...form.register("count", { valueAsNumber: true })}
+      />
+      <input aria-label="Row" {...form.register("rows.0.label")} />
+      <RichDirty />
+      <SubmitButton>Save</SubmitButton>
+    </Form>
+  );
+}
+
+function richStored() {
+  const raw = sessionStorage.getItem(RICH_KEY);
+  return raw === null ? null : JSON.parse(raw);
+}
+
+test("a draft fills in every kind of field, and the defaults stay the defaults", async () => {
+  sessionStorage.setItem(
+    RICH_KEY,
+    JSON.stringify({
+      savedAt: Date.now(),
+      values: { agreed: true, count: 3, note: "Hi", rows: [{ label: "First" }] },
+    }),
+  );
+  await using _form = await renderDraftForm(<RichForm />);
+  await waitFor(() => {
+    expect(screen.getByLabelText<HTMLInputElement>("Row").value).toBe("First");
+  });
+  expect(screen.getByLabelText<HTMLInputElement>("Agreed").checked).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>("Count").value).toBe("3");
+  expect(screen.getByText("dirty")).toBeTruthy();
+});
+
+test.each([
+  ["a list as a row object", { rows: { label: "First" } }],
+  ["null for a box", { agreed: null }],
+  ["text for a number", { count: "3" }],
+  ["a number for a box", { agreed: 1 }],
+])("a draft with %s is ignored and removed", async (_label, values) => {
+  sessionStorage.setItem(RICH_KEY, JSON.stringify({ savedAt: Date.now(), values }));
+  await using _form = await renderDraftForm(<RichForm />);
+  await waitFor(() => {
+    expect(sessionStorage.getItem(RICH_KEY)).toBeNull();
+  });
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test.each([
+  ["a list, not an object", "[1, 2]"],
+  ["saved in the future", JSON.stringify({ savedAt: Date.now() + 60_000, values: { count: 3 } })],
+  ["with values that aren't an object", JSON.stringify({ savedAt: Date.now(), values: [3] })],
+])("a stored draft %s is ignored and removed", async (_label, raw) => {
+  sessionStorage.setItem(RICH_KEY, raw);
+  await using _form = await renderDraftForm(<RichForm />);
+  await waitFor(() => {
+    expect(sessionStorage.getItem(RICH_KEY)).toBeNull();
+  });
+});
+
+test("editing a row or a box writes a draft, and undoing it removes the draft", async () => {
+  await using _form = await renderDraftForm(<RichForm />);
+  fireEvent.click(screen.getByLabelText("Agreed"));
+  await waitFor(() => {
+    expect(richStored()?.values.agreed).toBe(true);
+  });
+  fireEvent.click(screen.getByLabelText("Agreed"));
+  await waitFor(() => {
+    expect(richStored()).toBeNull();
+  });
+  type("Row", "First");
+  await waitFor(() => {
+    expect(richStored()?.values.rows).toEqual([{ label: "First" }]);
+  });
+  type("Row", "");
+  await waitFor(() => {
+    expect(richStored()).toBeNull();
+  });
+});
+
+test("storage that refuses to write keeps no draft and breaks nothing", async () => {
+  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  });
+  await using _form = await renderDraftForm(<RichForm />);
+  type("Row", "First");
+  await waitFor(() => {
+    expect(setItem).toHaveBeenCalled();
+  });
+  expect(screen.getByLabelText<HTMLInputElement>("Row").value).toBe("First");
+  setItem.mockRestore();
 });

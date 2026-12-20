@@ -63,10 +63,10 @@ function toJson<V>(value: V): JsonValue {
   return JSON.parse(JSON.stringify(value) ?? "null");
 }
 
-/** `null` without storage: on the server, or where the browser refuses it. */
+/** `null` without storage: on the server (no `window`), or where the browser refuses it. */
 function draftStorage(): Storage | null {
   try {
-    return globalThis.window === undefined ? null : window.sessionStorage;
+    return window.sessionStorage;
   } catch {
     return null;
   }
