@@ -53,34 +53,6 @@
         "src/test/stubJsdomWindow.ts!"
       ]
     },
-    "projects/marvetta/web": {
-      "tanstack-router": {
-        "entry": ["src/routes/**/*.{ts,tsx}!", "src/router.tsx!"]
-      },
-      "entry": [
-        "src/client.tsx!",
-        "src/instrument.client.ts!",
-        "src/instrument.server.ts!",
-        "src/server.ts!",
-        "src/start.ts!",
-        "src/test/fakeConvexSession.ts!",
-        "src/test/renderApp.tsx!",
-        "src/test/renderWithRouter.tsx!",
-        "src/test/stubAuthServer.ts!",
-        "src/test/stubBetterAuthHost.ts!",
-        "src/test/stubQueryClient.ts!",
-        "src/test/studioFixtures.ts!",
-        "src/test/publicFixtures.ts!",
-        "vite.config.ts!"
-      ]
-    },
-    "projects/marvetta/backend": {
-      "entry": [
-        "scripts/configureVercel.ts!",
-        "scripts/deployVercel.ts!",
-        "scripts/ensureLocalEnv.ts!"
-      ]
-    },
     "projects/strongbysofie/web": {
       "tanstack-router": {
         "entry": ["src/routes/**/*.{ts,tsx}!", "src/router.tsx!"]

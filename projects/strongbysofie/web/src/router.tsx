@@ -28,10 +28,9 @@ type DehydratedRequest = {
 };
 
 /**
- * Convex and auth wiring copied from Marvetta's (and Is Baby Out Yet?'s)
- * router: one raf-query client per server request reading through the
- * request's token, and in the browser a live client over the Convex
- * websocket.
+ * Convex and auth wiring copied from Is Baby Out Yet?'s router: one
+ * raf-query client per server request reading through the request's token,
+ * and in the browser a live client over the Convex websocket.
  */
 export function getRouter() {
   const convexUrl = import.meta.env.VITE_CONVEX_URL;

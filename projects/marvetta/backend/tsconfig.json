@@ -1,4 +1,0 @@
-{
-  "extends": "@workspace/tsconfig/node.json",
-  "include": ["scripts/**/*.ts", "src/**/*.ts"]
-}
