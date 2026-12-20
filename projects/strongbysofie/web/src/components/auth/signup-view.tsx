@@ -52,6 +52,8 @@ export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<vo
               throw error;
             }
             toast.error(error.message);
+            // A refused sign-up is not a successful submit: the draft stays.
+            form.setError("root", { message: error.message, type: "server" });
           });
         }}
       >

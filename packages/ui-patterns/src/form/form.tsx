@@ -29,12 +29,7 @@ import {
   type DiscardPromptProps,
 } from "../form-guard/index.js";
 import { AlertDialogContent } from "../overlays/index.js";
-import {
-  FormDraftContext,
-  useFormDraftStorage,
-  type FormDraftState,
-  type FormGuard,
-} from "./draft.js";
+import { FormDraftContext, useFormDraftStorage, type FormGuard } from "./draft.js";
 
 /** A React Hook Form form plus the `id` its {@link Form} element gets. */
 export interface UseStandardForm<
@@ -173,7 +168,6 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
     draft: props.guard === "off" || props.guard === "prompt" ? null : props.guard,
     form: props.form,
   });
-  const draftState: FormDraftState = { clear: draft.clear, restored: draft.restored };
   const { id, ...rest } = props.form;
   // `isSubmitting` only disables the button on the next render. A second
   // submit event before that (a double tap) would send the form twice.
@@ -183,7 +177,7 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   }
   return (
     <HookFormProvider {...rest}>
-      <FormDraftContext value={draftState}>
+      <FormDraftContext value={draft}>
         <form
           id={id}
           // A submit before hydration posts natively instead of a GET that
@@ -200,10 +194,6 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
             // after marking the submit unsuccessful; caught below.
             const submit = rest.handleSubmit(async (values) => {
               await props.handleSubmit(values);
-              // Saved, unless the handler set an error (a refused save).
-              if (Object.keys(rest.formState.errors).length === 0) {
-                draft.submitted();
-              }
             });
             const { confirm } = props;
             // `trigger()` drops a failed save's server error; keep it until a

@@ -729,7 +729,7 @@ export function CourseFormView(props: {
   /** How many bookings (unpaid and paid) the course has; `0` for a new one. */
   bookingCount: number;
   defaultValues: CourseFormValues;
-  /** A new course's draft key (`course:new`); `null` for an existing course, which asks before leaving instead. */
+  /** A new course's draft key (`newCourseDraftKey`); `null` for an existing course, which asks before leaving instead. */
   draftKey: string | null;
   locale: Locale;
   onSave: (course: CourseInput) => Promise<void>;

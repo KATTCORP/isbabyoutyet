@@ -275,7 +275,9 @@ password reset.
     day, with "Vi fyllde i det du skrev senast." and "Börja om" from
     [`draft-note.tsx`](src/components/draft-note.tsx)): the booking form
     (`booking:<courseId>`, without the two boxes to tick), a new course
-    (`course:new`) and sign-up (`signup`, never the password).
+    (`course:new`, `course:new:single`, or `course:copy:<id>` when copied:
+    `newCourseDraftKey`) and sign-up (`signup`, never the password; a
+    refusal sets a form error so the draft stays).
   - `"prompt"`: editing a saved course, the seller details, "Markera som
     betald", and the forms in dialogs (cancel a booking, publish one or
     several courses).

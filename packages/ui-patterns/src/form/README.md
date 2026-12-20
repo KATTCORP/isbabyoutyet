@@ -115,8 +115,10 @@ function DraftNote() {
 - Written `DRAFT_SAVE_DELAY_MS` (500 ms) after the last change, and at
   unmount if a write is waiting. Stored as `{ savedAt, values }`.
 - Values back at the defaults, or blank (empty text, unticked, empty
-  lists), remove the draft. So does a successful submit (one that threw or
-  set an error keeps it).
+  lists), remove the draft. So does a successful submit, as RHF decides
+  it (`isSubmitSuccessful`). A handler that throws keeps it; a handler that
+  handles a refusal itself must also `setError` (a field or `"root"`), not
+  only toast, or the draft is deleted with the refused values.
 - Read back after mount, never during render: the server and the first
   client render show the defaults, so hydration matches, then the draft
   fills in (`reset(…, { keepDefaultValues: true })`, so the defaults stay

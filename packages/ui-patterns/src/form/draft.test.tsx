@@ -63,7 +63,19 @@ function DraftForm(props: DraftFormProps) {
     schema,
   });
   return (
-    <Form confirm={null} form={form} guard={props.guard} handleSubmit={props.onSubmit}>
+    <Form
+      confirm={null}
+      form={form}
+      guard={props.guard}
+      handleSubmit={async (values) => {
+        // A refusal the handler expects and handles itself, as an app's would.
+        if (values.name === "Taken") {
+          form.setError("root", { message: "That name is taken" });
+          return;
+        }
+        await props.onSubmit(values);
+      }}
+    >
       <DraftNote />
       <input aria-label="Name" {...form.register("name")} />
       <input aria-label="Password" type="password" {...form.register("password")} />
@@ -244,6 +256,20 @@ test("a submit that failed keeps the draft", async () => {
   });
   await form.leave();
   expect(stored()?.values.name).toBe("Sofie");
+});
+
+test("a refusal the handler handles (it sets an error) keeps the draft", async () => {
+  const onSubmit = vi.fn<(values: Fields) => Promise<void>>().mockResolvedValue();
+  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit });
+  type("Name", "Taken");
+  await waitFor(() => {
+    expect(stored()?.values.name).toBe("Taken");
+  });
+  submit();
+  // Past the delay: the refused submit removed nothing.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(stored()?.values.name).toBe("Taken");
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 test.each([

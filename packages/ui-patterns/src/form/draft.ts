@@ -253,9 +253,6 @@ function createDraftStore(): DraftStore {
   };
 }
 
-/** What `Form` needs from its draft: the note's state, and what a successful submit calls. */
-export type DraftHandle = FormDraftState & { submitted: () => void };
-
 /**
  * A `Form`'s draft: with `draft` `null` (`"off"`, `"prompt"`), nothing.
  * Otherwise fills a stored draft back in after mount and writes the values
@@ -264,7 +261,7 @@ export type DraftHandle = FormDraftState & { submitted: () => void };
 export function useFormDraftStorage<TInput extends FieldValues, TContext, TOutput>(props: {
   draft: FormDraft<TInput> | null;
   form: UseFormReturn<TInput, TContext, TOutput>;
-}): DraftHandle {
+}): FormDraftState {
   const [store] = useState(createDraftStore);
   const restored = useSyncExternalStore(store.subscribe, store.isRestored, () => false);
   const key = props.draft?.draft ?? null;
@@ -297,7 +294,7 @@ export function useFormDraftStorage<TInput extends FieldValues, TContext, TOutpu
       return;
     }
     restore(key);
-    const unsubscribe = subscribe({
+    const stopWriting = subscribe({
       callback: () => {
         store.schedule(() => {
           write(key);
@@ -305,8 +302,26 @@ export function useFormDraftStorage<TInput extends FieldValues, TContext, TOutpu
       },
       formState: { values: true },
     });
+    // A submit that ends successful, as RHF decides it (no error thrown, none
+    // set by the handler: a refused save sets one), deletes the draft.
+    // RHF counts a submit once it ends (0 at mount); a reset puts it back to 0.
+    let submits = 0;
+    const stopWatchingSubmits = subscribe({
+      callback: (state) => {
+        const count = state.submitCount ?? 0;
+        const ended = count > submits;
+        submits = count;
+        if (ended && state.isSubmitSuccessful === true) {
+          store.cancel();
+          removeDraft(key);
+          store.setRestored(false);
+        }
+      },
+      formState: { submitCount: true },
+    });
     return () => {
-      unsubscribe();
+      stopWriting();
+      stopWatchingSubmits();
       store.flush();
     };
   }, [key, store, subscribe]);
@@ -321,13 +336,6 @@ export function useFormDraftStorage<TInput extends FieldValues, TContext, TOutpu
       store.setRestored(false);
     },
     restored,
-    submitted: () => {
-      store.cancel();
-      if (key !== null) {
-        removeDraft(key);
-      }
-      store.setRestored(false);
-    },
   };
 }
 
