@@ -53,6 +53,10 @@ const form = useStandardForm({
   input; `handleSubmit` gets its output. It also returns:
   - `id`, which the `<form>` gets (a plain `<button form={form.id}>` can
     submit it from outside; `SubmitButton` only works inside `Form`);
+  - `requestSubmit()`, which submits the form as its submit button would
+    (validation, `confirm`, the guard), e.g. from a select that saves as it
+    changes. Call it from an event handler: it reads the `<form>` that
+    `Form` attached, never during render, and does nothing before that;
   - `draft`: `FormDraftHandle` (`{ restored, clear }`) for a draft form,
     else `null`;
   - `unsaved`: `"lose"`, `"prompt"` or `"draft"`, which `Form` reads.

@@ -70,6 +70,14 @@ function NameForm(props: NameFormProps) {
       <NameError />
       <RootError />
       <SubmitButton>Save</SubmitButton>
+      <button
+        onClick={() => {
+          form.requestSubmit();
+        }}
+        type="button"
+      >
+        Save from code
+      </button>
     </Form>
   );
 }
@@ -161,6 +169,26 @@ test("submits the schema's output", async () => {
     unsaved: "prompt",
   });
   submit();
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledWith({ name: "Sofie" });
+  });
+});
+
+test("requestSubmit submits like the submit button: valid values go, invalid ones show", async () => {
+  const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "",
+    onError: vi.fn(),
+    onSubmit,
+    unsaved: "prompt",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save from code" }));
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Name is required");
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  typeName("Sofie");
+  fireEvent.click(screen.getByRole("button", { name: "Save from code" }));
   await waitFor(() => {
     expect(onSubmit).toHaveBeenCalledWith({ name: "Sofie" });
   });

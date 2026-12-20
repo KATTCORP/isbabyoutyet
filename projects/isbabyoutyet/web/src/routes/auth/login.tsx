@@ -142,7 +142,7 @@ export function LoginCard(props: {
           onPrefill={(account) => {
             form.setValue("email", account.email);
             form.setValue("password", account.password);
-            document.forms.namedItem(form.id)?.requestSubmit();
+            form.requestSubmit();
           }}
         />
         <Form confirm={null} form={form} handleSubmit={(values) => props.onSignIn(values)}>

@@ -18,6 +18,7 @@ import {
   useRef,
   type ComponentProps,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { DefaultValues, FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
 import { FormProvider as HookFormProvider, useForm, useFormState } from "react-hook-form";
@@ -51,9 +52,18 @@ export interface UseStandardForm<
   TOutput,
 > extends UseFormReturn<TInput, TContext, TOutput> {
   draft: FormDraftHandle | null;
+  /** @internal The `<form>` element, which `Form` attaches. */
+  formElement: RefObject<HTMLFormElement | null>;
   /** @internal What `Form` calls once a submit ended successful, with the values it sent. */
   formSubmitted: (submitted: TInput) => void;
+  /** The `<form>`'s `id`, for a `<button form={form.id}>` outside it. */
   id: string;
+  /**
+   * Submits the form as its submit button would (validation, `confirm`,
+   * the guard), e.g. from a select that saves as it changes. Call it from an
+   * event handler; before the `Form` mounted it does nothing.
+   */
+  requestSubmit: () => void;
   unsaved: "lose" | "prompt" | "draft";
 }
 
@@ -72,6 +82,7 @@ export function useStandardForm<TInput extends FieldValues, TContext, TOutput>(
   },
 ): UseStandardForm<TInput, TContext, TOutput> {
   const id = useId();
+  const formElement = useRef<HTMLFormElement | null>(null);
   const { schema, unsaved, ...formProps } = props;
   const form = useForm<TInput, TContext, TOutput>({
     ...formProps,
@@ -83,6 +94,7 @@ export function useStandardForm<TInput extends FieldValues, TContext, TOutput>(
   return {
     ...form,
     draft: draft.handle,
+    formElement,
     formSubmitted: (submitted) => {
       // A handler that navigated away unmounted the form, whose last
       // pending draft was written then: delete it now.
@@ -97,6 +109,9 @@ export function useStandardForm<TInput extends FieldValues, TContext, TOutput>(
       }
     },
     id,
+    requestSubmit: () => {
+      formElement.current?.requestSubmit();
+    },
     unsaved: mode,
   };
 }
@@ -225,7 +240,15 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
     isSubmitSuccessful: formState.isSubmitSuccessful,
     isSubmitting: formState.isSubmitting,
   });
-  const { draft: _draft, formSubmitted, id, unsaved: _unsaved, ...rest } = props.form;
+  const {
+    draft: _draft,
+    formElement,
+    formSubmitted,
+    id,
+    requestSubmit: _requestSubmit,
+    unsaved: _unsaved,
+    ...rest
+  } = props.form;
   // `isSubmitting` only disables the button on the next render. A second
   // submit event before that (a double tap) would send the form twice.
   const submittingRef = useRef(false);
@@ -301,6 +324,7 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
             },
           );
         }}
+        ref={formElement}
       >
         {props.children}
       </form>

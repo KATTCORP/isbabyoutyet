@@ -167,7 +167,7 @@ function BabyLanguageSelect(props: {
             return;
           }
           form.setValue("locale", value, { shouldDirty: true });
-          document.forms.namedItem(form.id)?.requestSubmit();
+          form.requestSubmit();
         }}
         value={selectedLocale}
       >
