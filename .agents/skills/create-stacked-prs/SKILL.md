@@ -219,7 +219,13 @@ Read the first PR's body back with `gh pr view <first-n> --json title,body` and 
 
 ## Link the stack on GitHub
 
-The [`link-stack`](../../../.github/workflows/link-stack.yml) workflow links every PR whose base is another open PR's branch into a native GitHub stack. Nothing to run. Verify with `gh api repos/KATTCORP/isbabyoutyet/pulls/<n> --jq .stack` (empty means unlinked); if a PR stays unlinked, check the `link-stack` run and give the user `gh stack link <bottom> … <top>` to run.
+After opening every PR, link them bottom → top:
+
+```bash
+gh stack link <bottom> … <top>
+```
+
+To grow a linked stack, pass its stack number first: `gh stack link <stack> <new-pr>`. Verify with `gh api repos/KATTCORP/isbabyoutyet/pulls/<n> --jq .stack` (empty means unlinked).
 
 ## Detect an existing stack
 
