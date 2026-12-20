@@ -182,7 +182,6 @@ describe("what the form sends", () => {
     expect(screen.getByText(m.terms_binding())).toBeTruthy();
     expect(screen.queryByText(m.terms_tjej_refund())).toBeNull();
     expect(screen.queryByText(m.book_no_babies())).toBeNull();
-    expect(screen.getByText(m.book_privacy_note())).toBeTruthy();
     expect(screen.getByText(m.book_health_hint_mamma())).toBeTruthy();
   });
 

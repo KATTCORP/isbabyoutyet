@@ -762,7 +762,6 @@ export function BookingFormView(props: {
               name="lastName"
             />
           </div>
-          <p className={ASIDE}>{m.book_privacy_note()}</p>
           <TextField
             control={control}
             hint={null}
