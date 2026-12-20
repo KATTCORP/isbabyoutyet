@@ -10,6 +10,8 @@ import {
 } from "@tanstack/react-router";
 import { isPlainObject, isString } from "@workspace/runtime/guards";
 import type { ReactElement } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { useFormState } from "react-hook-form";
 import { expect, test, vi } from "vitest";
 
@@ -517,4 +519,74 @@ test("storage that refuses to write keeps no draft and breaks nothing", async ()
   });
   expect(screen.getByLabelText<HTMLInputElement>("Row").value).toBe("First");
   setItem.mockRestore();
+});
+
+/** What a form showed on each of its renders. */
+type Seen = { defaultName: string; name: string; restored: boolean };
+
+/** A draft form's fields, outside `Form`: what each render saw goes to `onRender`. */
+function DraftFields(props: { onRender: (seen: Seen) => void }) {
+  const form = useStandardForm({
+    defaultValues: { name: "", password: "", tags: [] },
+    schema,
+    unsaved: draftGuard,
+  });
+  props.onRender({
+    defaultName: form.formState.defaultValues?.name ?? "",
+    name: form.getValues("name"),
+    restored: form.draft?.restored === true,
+  });
+  return (
+    <>
+      <input aria-label="Name" {...form.register("name")} />
+      <p>{form.draft?.restored ? "Restored" : "Fresh"}</p>
+    </>
+  );
+}
+
+/** A stored draft of `name`, until disposed (which also unmounts what was rendered). */
+function storedDraftOf(name: string): Disposable {
+  sessionStorage.setItem(STORED_KEY, JSON.stringify({ savedAt: Date.now(), values: { name } }));
+  return {
+    [Symbol.dispose]() {
+      cleanup();
+      sessionStorage.clear();
+    },
+  };
+}
+
+test("mounted on the client (not hydrating), the first render already shows the draft", () => {
+  using _draft = storedDraftOf("Sofie");
+  const seen: Array<Seen> = [];
+  render(<DraftFields onRender={(next) => seen.push(next)} />);
+
+  expect(seen[0]).toEqual({ defaultName: "", name: "Sofie", restored: true });
+  expect(nameValue()).toBe("Sofie");
+});
+
+test("hydrating, the page matches the server's and the draft fills in after", async () => {
+  using _draft = storedDraftOf("Sofie");
+  const seen: Array<Seen> = [];
+  const ui = <DraftFields onRender={(next) => seen.push(next)} />;
+  // The server has no draft: it renders the defaults.
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(ui);
+  document.body.append(container);
+  const recoverable = vi.fn();
+  const root = await act(() => hydrateRoot(container, ui, { onRecoverableError: recoverable }));
+  using _root = {
+    [Symbol.dispose]() {
+      act(() => {
+        root.unmount();
+      });
+      container.remove();
+    },
+  } satisfies Disposable;
+
+  expect(seen[0]).toEqual({ defaultName: "", name: "", restored: false });
+  await waitFor(() => {
+    expect(screen.getByText("Restored")).toBeTruthy();
+  });
+  expect(nameValue()).toBe("Sofie");
+  expect(recoverable).not.toHaveBeenCalled();
 });

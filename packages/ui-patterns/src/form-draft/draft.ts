@@ -5,9 +5,11 @@
  *
  * Audited seam: it owns a debounce timer and the tab's `sessionStorage`.
  * The timer and the "restored" flag live in a store made once per form
- * (`useState`), read with `useSyncExternalStore`; one effect restores the
- * draft after mount (never during render, so server and client render the
- * same defaults) and subscribes to the form's values.
+ * (`useState`), read with `useSyncExternalStore`. A client render that
+ * isn't hydrating fills the draft in as the form is made, so the fields
+ * never show the defaults first; while hydrating (the server has no
+ * `sessionStorage`), one effect fills it in after mount instead. That
+ * effect also subscribes to the form's values.
  */
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
@@ -192,20 +194,34 @@ function parseDraft(raw: string, fields: DraftFields): JsonObject | null {
 }
 
 /** The draft under `key`; a draft that can't be used is removed. */
-function readDraft(key: string, fields: DraftFields) {
+/** The stored draft under `key` as written, or `null`: a string, so a stable snapshot. */
+function storedDraft(key: string) {
   try {
-    const raw = draftStorage()?.getItem(key) ?? null;
-    if (raw === null) {
-      return null;
-    }
-    const values = parseDraft(raw, fields);
-    if (values === null) {
-      removeDraft(key);
-    }
-    return values;
+    return draftStorage()?.getItem(key) ?? null;
   } catch {
     return null;
   }
+}
+
+/** The draft `raw` over the defaults; a draft that can't be used is removed. */
+function usableDraft(key: string, draft: DraftFields & { raw: string | null }) {
+  if (draft.raw === null) {
+    return null;
+  }
+  const values = parseDraft(draft.raw, draft);
+  if (values === null) {
+    removeDraft(key);
+  }
+  return values;
+}
+
+function readDraft(key: string, fields: DraftFields) {
+  return usableDraft(key, { ...fields, raw: storedDraft(key) });
+}
+
+/** Storage has no events for this tab's own writes; the snapshot is read on each render. */
+function noSubscription() {
+  return () => {};
 }
 
 /** Writes the values as the draft, or removes it when they are blank or the defaults. */
@@ -277,7 +293,8 @@ function createDraftStore(): DraftStore {
 
 /**
  * Keeps what `form` holds as a draft in `sessionStorage` under
- * `options.draft`: fills it back in after mount, writes it
+ * `options.draft`: fills it back in (on the first render, or after mount
+ * when hydrating), writes it
  * {@link DRAFT_SAVE_DELAY_MS} after the values last changed (and at
  * unmount), and deletes it after a successful submit (no error thrown, none
  * set with `setError`). With `options` `null`, keeps nothing and returns
@@ -287,8 +304,6 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
   form: UseFormReturn<TInput, TContext, TOutput>,
   options: FormDraftOptions<TInput> | null,
 ): FormDraftStorage {
-  const [store] = useState(createDraftStore);
-  const restored = useSyncExternalStore(store.subscribe, store.isRestored, () => false);
   const key = options === null ? null : KEY_PREFIX + options.draft;
   const { subscribe } = form;
 
@@ -299,6 +314,28 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
       omit: options?.omit ?? [],
     };
   };
+  // The stored draft, read during render, except while hydrating: React
+  // takes the server's snapshot then (the server has no `sessionStorage`),
+  // so the HTML matches and the effect below fills the draft in instead.
+  const stored = useSyncExternalStore(
+    noSubscription,
+    () => (key === null ? null : storedDraft(key)),
+    () => null,
+  );
+  // On a client render that isn't hydrating (in-app navigation to the
+  // form), the draft goes into the values before the first render of the
+  // fields, so they never show the defaults first. The defaults stay the
+  // defaults. Once, when the form is made: nothing subscribes to it yet.
+  const [store] = useState(() => {
+    const created = createDraftStore();
+    const draft = key === null ? null : usableDraft(key, { ...fields(), raw: stored });
+    if (draft !== null) {
+      form.reset((current) => ({ ...current, ...draft }), { keepDefaultValues: true });
+      created.setRestored(true);
+    }
+    return created;
+  });
+  const restored = useSyncExternalStore(store.subscribe, store.isRestored, () => false);
   const restore = useEffectEvent((draftKey: string) => {
     const draft = readDraft(draftKey, fields());
     if (draft === null) {
@@ -317,7 +354,10 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
     if (key === null) {
       return;
     }
-    restore(key);
+    // After hydration; a non-hydrating render filled it in already.
+    if (!store.isRestored()) {
+      restore(key);
+    }
     const stopWriting = subscribe({
       callback: () => {
         store.schedule(() => {

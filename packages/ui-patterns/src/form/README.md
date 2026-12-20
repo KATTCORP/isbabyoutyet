@@ -166,10 +166,15 @@ form never prompts, not on navigation and not on closing the tab.
   it (`isSubmitSuccessful`). A handler that throws keeps it; a handler that
   handles a refusal itself must also `setError` (a field or `"root"`), not
   only toast, or the draft is deleted with the refused values.
-- Read back after mount, never during render: the server and the first
-  client render show the defaults, so hydration matches, then the draft
-  fills in (`reset(…, { keepDefaultValues: true })`, so the defaults stay
-  the defaults). Anything malformed is ignored and removed: not JSON, not
+- Filled in as the form is made on a client render that isn't hydrating
+  (in-app navigation to the form), so its first render already shows the
+  draft and the note. While hydrating (a first load or a reload), the
+  server can't see `sessionStorage`: the page renders the defaults so
+  hydration matches, and the draft fills in just after. That brief flash
+  of the defaults is the one limit. Either way it is
+  `reset(…, { keepDefaultValues: true })`, so the defaults stay the
+  defaults (for "back to defaults" and `clear()`). Hydration is told apart
+  by `useSyncExternalStore`, whose server snapshot React uses only then. Anything malformed is ignored and removed: not JSON, not
   `{ savedAt, values }`, older than 24 h, or a field
   whose kind (text, list, object, …) differs from its default's. Unknown
   and omitted fields are skipped.

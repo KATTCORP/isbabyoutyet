@@ -7,7 +7,8 @@ with `useStandardForm({ unsaved: { draft, omit } })` and read
 behave.
 
 `useFormDraft(form, options | null)` works on any React Hook Form form:
-it fills a stored draft back in after mount, writes the values to
+it fills a stored draft back in (in the first render, or after mount
+when hydrating, since the server has no `sessionStorage`), writes the values to
 `sessionStorage` 500 ms after they last changed (and at unmount), and
 deletes the draft once a submit ends successful (it watches `submitCount`,
 then reads `isSubmitSuccessful`), when the values are blank or back at the
