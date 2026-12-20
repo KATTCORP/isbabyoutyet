@@ -20,7 +20,8 @@ import { CheckIcon, XIcon } from "@phosphor-icons/react";
 import type { NotifiableStatus } from "@isbabyoutyet/backend/src/types";
 import { FORBIDDEN } from "@isbabyoutyet/backend/src/types";
 import type { TranslationFunction } from "@/lib/i18n";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { useI18n } from "@/lib/i18n";
 import { useTimedTransition } from "@/lib/use-delayed-action";
 import { useCurrentSecond } from "@/lib/use-current-second";
@@ -141,9 +142,11 @@ function NotificationToastContent(props: NotificationToastContentProps) {
   const seconds = Math.max(0, Math.ceil((props.scheduledFor - props.currentTime) / 1000));
 
   const cancelNotification = useMutation(api.baby.cancelScheduledNotification);
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {},
     schema: emptyActionSchema,
+    // A cancel button in a toast, no fields: nothing to keep or ask about.
+    unsaved: "lose",
   });
 
   if (form.formState.isSubmitSuccessful) {
@@ -164,6 +167,7 @@ function NotificationToastContent(props: NotificationToastContentProps) {
       </ItemContent>
       <ItemActions className="shrink-0">
         <Form
+          confirm={null}
           form={form}
           handleSubmit={async () => {
             await cancelNotification({ notificationId: props.notificationId });

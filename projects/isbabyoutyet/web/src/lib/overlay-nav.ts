@@ -8,7 +8,7 @@
  *   state (deferred one frame so Base UI plays its enter transition), the
  *   form guard, and the close navigation that runs once the exit transition
  *   ends. Spread `rootProps` onto the Base UI Root and wrap forms in
- *   `FormGuardProvider guard={overlay.guard}`.
+ *   `FormGuardScope guard={overlay.guard}` (from `@workspace/ui-patterns/form`).
  * - `use…OverlayLinks` — for layouts and nav docks. `openLink` pushes the
  *   overlay route; `dismiss()` asks the mounted overlay to close through its
  *   guard (exit animation, discard prompt) and only falls back to a raw
@@ -26,8 +26,7 @@ import { useRouter } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
-import { useFormGuard } from "@workspace/ui-patterns/form-guard";
-import type { FormGuardHandle } from "@workspace/ui-patterns/form-guard";
+import { useFormGuard, type FormGuardHandle } from "@workspace/ui-patterns/form";
 
 function isOverlayHistoryState(state: { overlay: true | undefined }) {
   return state.overlay === true;
@@ -155,7 +154,7 @@ type RouteOverlay = {
    * closes through the overlay so the exit transition runs first.
    */
   closeLinkProps: OverlayCloseLinkProps;
-  /** Wrap the overlay's forms: `<FormGuardProvider guard={overlay.guard}>`. */
+  /** Wrap the overlay's forms: `<FormGuardScope guard={overlay.guard}>`. */
   guard: FormGuardHandle;
   /** Whether the overlay should currently be visible. */
   open: boolean;

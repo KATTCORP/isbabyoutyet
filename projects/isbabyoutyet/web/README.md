@@ -16,7 +16,7 @@ open with a pushed history entry and close by going back, using
 
 - **`use…Overlay(params)`** in the route component owns the open state and the
   form guard. Spread `overlay.rootProps` onto the Base UI Root and wrap forms
-  in `<FormGuardProvider guard={overlay.guard}>`. `overlay.close()` closes
+  in `<FormGuardScope guard={overlay.guard}>`. `overlay.close()` closes
   unconditionally (after a save). `overlay.requestClose()` behaves like a user
   dismissal. Spread `overlay.closeLinkProps` onto in-overlay close CTAs.
   Presentational components take `OverlayControl`; tests build one with
@@ -31,22 +31,41 @@ Close navigation runs from `onOpenChangeComplete(false)` with
 blocked navigation would leave the URL on an invisible overlay. Keep
 `replace: true` for slug canonicalization and auth redirects.
 
-## Forms (`@workspace/ui-patterns/form-guard`)
+## Forms (`@workspace/ui-patterns/form`)
 
-Dialog, popover, sheet, and route-overlay forms use `useFormGuard` +
-`FormGuardProvider` + `useZodForm` + `Form` from `@/components/Form`.
+Every form is `useStandardForm` + `Form` from
+[`@workspace/ui-patterns/form`](../../../packages/ui-patterns/src/form/README.md),
+under `AppFormProvider` (`@/components/app-form-provider`), which the root
+route mounts. It shows the "Discard unsaved changes?" prompt and handles
+submit errors a form didn't: a `UserFacingError` (`@/lib/user-facing-error`:
+a refused sign-in, an expired session, a denied notification permission)
+toasts its own message; anything else toasts "Failed to submit form" and goes
+to Sentry. Throw a `UserFacingError` for a message written for the person.
+
+Each `useStandardForm` picks an `unsaved` mode, by the rule in the form README:
+
+- A draft (`{ draft, omit }`) for a page form that makes something: adding a
+  baby, an encouragement message (`encouragement-message:<babyId>`, filled
+  back in silently), a permalink transfer.
+- `"prompt"` for every form in a dialog, popover or sheet, and for edits of
+  saved data.
+- `"lose"` for login, sign-up and password-reset pages, selects that save as
+  they change, and one-button forms outside an overlay.
+
+Overlays guard their own dismissal: `useFormGuard(...)`, its `rootProps` on
+the Base UI Root, and the forms inside `<FormGuardScope guard={guard}>`.
 
 - Editors opened from a trigger: `useFormGuard({ defaultOpen: false })`, then
   `<Popover {...guard.rootProps}>`.
 - When something else owns the open state: `useFormGuard({ open, onOpenChange })`.
   Route overlays get this from `use…Overlay`.
-- Full-page forms that only need the navigation guard: `useFormGuard(null)`.
 
 After a successful save, close with `guard.close()`. Never save from
 `DialogClose` / `PopoverClose`: they unmount the overlay before the mutation
-finishes and skip the guard. Controls that persist immediately (language
-select, notification switches) are not forms. Library internals are in
-[`packages/ui-patterns/src/form-guard`](../../../packages/ui-patterns/src/form-guard/README.md).
+finishes and skip the guard. Controls that persist immediately
+(notification switches) are not forms. Is Baby Out Yet?'s own `SubmitButton`
+(an icon that turns into a spinner) and `FormCancelButton` are in
+`@/components/form-buttons`.
 
 ## i18n
 

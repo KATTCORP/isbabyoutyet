@@ -616,13 +616,20 @@
     },
     {
       // Audited seams: these headless patterns own local state and effects by
-      // design, so the app components using them don't. form-guard keeps a
-      // lazy useState store, useSyncExternalStore for prompt state, and effects
-      // for store wiring. `Ask` keeps the open question in a lazy useState slot
+      // design, so the app components using them don't. The form's leave guard
+      // (src/form-guard) keeps a lazy useState store, useSyncExternalStore for
+      // prompt state, and effects for store wiring. `Ask` keeps the open question in a lazy useState slot
       // (not a ref: `ask` is handed to children during render, so react/refs
       // would flag it), ended `undefined` by a newer `ask()` or the effect
       // cleanup so `ask()` never hangs, and mirrors it in state to render the modal.
-      "files": ["packages/ui-patterns/src/form-guard/**", "packages/ui-patterns/src/ask/ask.tsx"],
+      // form-draft keeps its debounce timer and "restored" flag in a lazy
+      // useState store read with useSyncExternalStore, and one effect restores
+      // the draft after mount and subscribes to the form's values.
+      "files": [
+        "packages/ui-patterns/src/form-guard/**",
+        "packages/ui-patterns/src/ask/ask.tsx",
+        "packages/ui-patterns/src/form-draft/draft.ts"
+      ],
       "rules": {
         "workspace/no-use-effect": "off",
         "workspace/no-use-state": "off"

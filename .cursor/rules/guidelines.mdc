@@ -306,10 +306,11 @@ const method = options!.method;
 - Follow React Hooks rules (`react-hooks/react-compiler`)
 - Use React Compiler compatible patterns
 
-#### Overlay forms (`@workspace/ui-patterns/form-guard`)
+#### Overlay forms (`@workspace/ui-patterns/form`)
 
 Dialog, popover, sheet, and route-overlay forms must use `useFormGuard` +
-`FormGuardProvider` + `useZodForm` + `Form` from `@/components/Form`. Close
+`FormGuardScope` + `useStandardForm` (with `unsaved: "prompt"`) + `Form` from
+`@workspace/ui-patterns/form`. Close
 after a successful save with `guard.close()`. Do not save from `DialogClose`
 or `PopoverClose` (that unmounts before the mutation finishes and skips the
 leave-guard). Live switches that persist immediately are not overlay forms.

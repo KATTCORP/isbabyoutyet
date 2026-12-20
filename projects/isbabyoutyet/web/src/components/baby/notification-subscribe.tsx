@@ -16,7 +16,8 @@ import { usePendingAction } from "@/lib/use-pending-action";
 import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
+import { Form, FormGuardScope, useFormGuard, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -40,6 +41,7 @@ import {
 import { FormControl, FormField, FormItem } from "@workspace/ui/components/form";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
+import { UserFacingError } from "@/lib/user-facing-error";
 
 type NotificationSubscribeProps = {
   audience: "visitor" | "manager";
@@ -76,7 +78,7 @@ export function NotificationSubscribe(props: NotificationSubscribeProps) {
       capability.kind === "needsIosInstall" ||
       !vapidPublicKey
     ) {
-      throw new Error(t("Push notifications are not supported in this browser."));
+      throw new UserFacingError(t("Push notifications are not supported in this browser."));
     }
 
     const familyOn = capability.kind === "subscribed" && capability.family;
@@ -130,7 +132,7 @@ export function NotificationSubscribe(props: NotificationSubscribeProps) {
   const subscribeFamily = () =>
     runAction(async () => {
       if (!vapidPublicKey) {
-        throw new Error(t("Push notifications are not supported in this browser."));
+        throw new UserFacingError(t("Push notifications are not supported in this browser."));
       }
       const keys = await ensureWebPushSubscription(vapidPublicKey, { t });
       await subscribeMutationFn({
@@ -147,7 +149,7 @@ export function NotificationSubscribe(props: NotificationSubscribeProps) {
     runAction(async () => {
       const keys = await readWebPushSubscription();
       if (!keys) {
-        throw new Error(t("Failed to get subscription data"));
+        throw new UserFacingError(t("Failed to get subscription data"));
       }
       await unsubscribeMutationFn({
         auth: keys.auth,
@@ -373,7 +375,7 @@ export function ManagerNotificationChooserView(props: {
         </TooltipContent>
       </Tooltip>
       <DialogContent>
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <ManagerNotificationChooserForm
             familyDefault={props.familyDefault}
             isPending={props.isPending}
@@ -382,7 +384,7 @@ export function ManagerNotificationChooserView(props: {
             onClose={overlay.close}
             onSubmit={props.onSubmit}
           />
-        </FormGuardProvider>
+        </FormGuardScope>
       </DialogContent>
     </Dialog>
   );
@@ -396,16 +398,19 @@ function ManagerNotificationChooserForm(props: {
   onSubmit: (selection: NotificationSelection) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       family: props.familyDefault,
       messages: props.messagesDefault,
     },
     schema: chooserSchema,
+    // Edits this device's saved choice, in a dialog: closing it with edits asks.
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onSubmit(values);

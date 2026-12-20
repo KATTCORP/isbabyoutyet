@@ -9,7 +9,11 @@ import { z } from "zod";
 
 import { CourseFormView } from "@/components/admin/course-form";
 import { courseErrorMessage } from "@/lib/course-errors";
-import { blankCourseFormValues, copiedCourseFormValues } from "@/lib/course-form";
+import {
+  blankCourseFormValues,
+  copiedCourseFormValues,
+  newCourseDraftKey,
+} from "@/lib/course-form";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { localized } from "@/lib/course-format";
 import { useLocale } from "@/lib/use-locale";
@@ -73,6 +77,7 @@ function NewCoursePage() {
         defaultValues={
           copied ? copiedCourseFormValues(copied) : blankCourseFormValues({ format, venue })
         }
+        draftKey={newCourseDraftKey({ copiedId: copied?._id ?? null, format })}
         // A fresh form for each starting point, so nothing carries over.
         key={`${copied?._id ?? NO_COURSE}-${format}`}
         locale={locale}

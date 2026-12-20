@@ -1,12 +1,11 @@
 import {
   Form,
-  FormCancelButton,
-  FormGuardProvider,
+  FormGuardScope,
   shouldBlockOverlayDismiss,
-  SubmitButton,
   useFormGuard,
-  useZodForm,
-} from "@/components/Form";
+  useStandardForm,
+} from "@workspace/ui-patterns/form";
+import { FormCancelButton, SubmitButton } from "@/components/form-buttons";
 import { AlertDialogContent, PopoverClose } from "@workspace/ui-patterns/overlays";
 import {
   AlertDialog,
@@ -130,9 +129,9 @@ export function DueDateEditor(props: DueDateEditorProps) {
         }
       />
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <DueDateForm baby={props.baby} onClose={overlay.close} onUpdate={props.onUpdate} />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -141,16 +140,19 @@ export function DueDateEditor(props: DueDateEditorProps) {
 function DueDateForm(props: EditorFormProps) {
   const { t } = useI18n();
   const dateCodec = htmlDate(t);
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       date: dateCodec.encode(props.baby.dueDate),
       publicDueDateText: props.baby.publicDueDateText ?? "",
       showExactDueDate: props.baby.dueDateDisplayMode === "exact",
     },
     schema: dueDateSchema(t),
+    // Edits a saved baby detail, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onUpdate(values);
@@ -198,7 +200,7 @@ export function StatusDateEditor(props: StatusDateEditorProps) {
         }
       />
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <StatusDateForm
             baby={props.baby}
             currentDate={props.currentDate}
@@ -207,7 +209,7 @@ export function StatusDateEditor(props: StatusDateEditorProps) {
             onRemove={props.onRemove}
             status={props.status}
           />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -223,13 +225,17 @@ function StatusDateForm(props: {
 }) {
   const { t } = useI18n();
   const dateTimeCodec = htmlDateTime(t, props.baby.timeZone);
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { dateTime: dateTimeCodec.encode(props.currentDate) },
     schema: statusDateSchema(t, props.baby.timeZone),
+    // Edits a saved baby detail, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
-  const deleteForm = useZodForm({
+  const deleteForm = useStandardForm({
     defaultValues: {},
     schema: emptyActionSchema,
+    // In the status popover, like every overlay form (no fields, so it never asks).
+    unsaved: "prompt",
   });
   const { isSubmitting: isDeleting } = useFormState({ control: deleteForm.control });
   const blocker = getBlockingLaterMilestone(props.baby, props.status);
@@ -245,6 +251,7 @@ function StatusDateForm(props: {
   return (
     <>
       <Form
+        confirm={null}
         form={deleteForm}
         handleSubmit={async () => {
           await props.onRemove(props.status);
@@ -254,6 +261,7 @@ function StatusDateForm(props: {
         {null}
       </Form>
       <Form
+        confirm={null}
         form={form}
         handleSubmit={async (values) => {
           await props.onRedate(props.status, values.dateTime);
@@ -372,9 +380,9 @@ export function NameEditor(props: NameEditorProps) {
         }
       />
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <NameForm baby={props.baby} onClose={overlay.close} onUpdate={props.onUpdate} />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -382,13 +390,16 @@ export function NameEditor(props: NameEditorProps) {
 
 function NameForm(props: EditorFormProps) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { name: props.baby.name },
     schema: nameSchema(t),
+    // Edits a saved baby detail, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onUpdate(values);
@@ -444,13 +455,13 @@ export function JourneyEditor(props: JourneyEditorProps) {
         }
       />
       <PopoverContent align="end" className="w-96 max-w-[calc(100vw-1rem)]">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <JourneyForm
             birthJourney={props.birthJourney}
             onClose={overlay.close}
             onUpdate={props.onUpdate}
           />
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );
@@ -461,14 +472,17 @@ function JourneyForm(props: {
   onClose: () => void;
   onUpdate: BabyUpdateHandler;
 }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { birthJourney: props.birthJourney },
     schema: journeySchema(),
+    // Edits a saved baby detail, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
   const birthJourney = useWatch({ control: form.control, name: "birthJourney" });
 
   return (
     <Form
+      confirm={null}
       form={form}
       handleSubmit={async (values) => {
         await props.onUpdate(values);
@@ -552,13 +566,15 @@ export function ThemeSelector(props: ThemeSelectorProps) {
   const { t } = useI18n();
   const overlay = useFormGuard({ defaultOpen: false });
   const selectedTheme = getThemeOption(props.baby.theme);
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: { theme: props.baby.theme ?? null },
     schema: z
       .object({
         theme: z.union([z.string(), z.null()]),
       })
       .transform((values): Pick<BabyPatch, "theme"> => values),
+    // Edits a saved baby detail, in a popover: closing it with edits asks.
+    unsaved: "prompt",
   });
 
   return (
@@ -578,8 +594,9 @@ export function ThemeSelector(props: ThemeSelectorProps) {
         }
       />
       <PopoverContent align="end" className="w-56">
-        <FormGuardProvider guard={overlay}>
+        <FormGuardScope guard={overlay}>
           <Form
+            confirm={null}
             form={form}
             handleSubmit={async (values) => {
               await props.onUpdate(values);
@@ -593,7 +610,7 @@ export function ThemeSelector(props: ThemeSelectorProps) {
               selectedValue={selectedTheme?.value}
             />
           </Form>
-        </FormGuardProvider>
+        </FormGuardScope>
       </PopoverContent>
     </Popover>
   );

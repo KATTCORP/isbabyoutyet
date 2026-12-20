@@ -26,8 +26,9 @@ import type { Control } from "react-hook-form";
 import { z } from "zod";
 
 import { BookingTerms } from "@/components/booking/booking-terms";
+import { DraftNote } from "@/components/draft-note";
 import { SessionAside } from "@/components/course-card";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui";
 import { TestAddressPicker } from "@/components/test-address-picker";
 import { TestDataButton } from "@/components/test-data-button";
@@ -641,9 +642,15 @@ export function BookingFormView(props: {
   testData: boolean;
 }) {
   const target: BookingTarget = { course: props.course, locale: props.locale };
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: bookingFormValues(props.course),
     schema: bookingFormSchema(target),
+    // What is typed comes back after a reload or a look at another page;
+    // the two boxes are ticked again on purpose, never filled in.
+    unsaved: {
+      draft: ["booking", props.course.id].join(":"),
+      omit: ["acceptedResponsibility", "acceptedTerms"],
+    },
   });
   const control = form.control;
   const isMamma = props.course.kind === "mammatraning";
@@ -684,6 +691,7 @@ export function BookingFormView(props: {
       }}
     >
       <div className="grid gap-10" data-booking-form="">
+        {form.draft?.restored ? <DraftNote onStartOver={form.draft.clear} /> : null}
         {props.testData ? (
           <TestDataButton
             hint={m.test_data_booking_hint()}

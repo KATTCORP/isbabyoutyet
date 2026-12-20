@@ -16,7 +16,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { BabyIcon, KeyIcon } from "@phosphor-icons/react";
 import type { TranslationFunction } from "@/lib/i18n";
 import { translator, useI18n } from "@/lib/i18n";
@@ -91,12 +92,14 @@ export function ResetPasswordCard(props: {
   onResetPassword: ((values: NewPassword) => Promise<void>) | null;
 }) {
   const { t } = useI18n();
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       confirmPassword: "",
       password: "",
     },
     schema: resetPasswordSchema(t),
+    // A password form: never kept, never asks.
+    unsaved: "lose",
   });
 
   return (
@@ -132,7 +135,7 @@ export function ResetPasswordCard(props: {
                 {t("Request another link")}
               </Link>
             ) : (
-              <Form form={form} handleSubmit={props.onResetPassword}>
+              <Form confirm={null} form={form} handleSubmit={props.onResetPassword}>
                 <div className="space-y-5">
                   <FormField
                     control={form.control}

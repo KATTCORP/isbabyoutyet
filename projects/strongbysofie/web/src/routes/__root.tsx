@@ -8,6 +8,7 @@ import { ThemeProvider } from "next-themes";
 import type { AppQueryClient } from "@/lib/query-client";
 import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
+import { AppFormProvider } from "@/components/app-form-provider";
 import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
 import { Logo } from "@/components/site-ui";
 import { m } from "@/paraglide/messages";
@@ -93,7 +94,9 @@ function RootComponent() {
           enableColorScheme={false}
           enableSystem
         >
-          <Outlet />
+          <AppFormProvider>
+            <Outlet />
+          </AppFormProvider>
           <Toaster theme="dark" />
           <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
         </ThemeProvider>

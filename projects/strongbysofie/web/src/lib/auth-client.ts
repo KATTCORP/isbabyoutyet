@@ -18,7 +18,9 @@ import { parseConvexTokenFromAuthResponse } from "@strongbysofie/backend/src/con
 import { isValidTimeZone, TIME_ZONE_HINT_HEADER } from "@strongbysofie/backend/src/timeZone";
 import { convexQuery, watchConvexQuery } from "@workspace/convex-query";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
+import { AuthError } from "@/lib/auth-error";
 import { m } from "@/paraglide/messages";
+import { clearFormDrafts } from "@workspace/ui-patterns/form";
 
 function browserTimeZone() {
   try {
@@ -330,7 +332,9 @@ export async function signInThenGo(
     { headers: getBrowserAuthHeaders() },
   );
   if (result.error) {
-    throw new Error(authErrorMessage({ error: result.error, fallback: m.auth_sign_in_failed() }));
+    throw new AuthError(
+      authErrorMessage({ error: result.error, fallback: m.auth_sign_in_failed() }),
+    );
   }
   setClientToken(opts.convexClient, parseConvexTokenFromAuthResponse(result.data));
   await settled;
@@ -359,7 +363,9 @@ export async function signUpThenGo(values: NewAccount, opts: AuthThenGoOpts) {
     { headers: getBrowserAuthHeaders() },
   );
   if (result.error) {
-    throw new Error(authErrorMessage({ error: result.error, fallback: m.auth_sign_up_failed() }));
+    throw new AuthError(
+      authErrorMessage({ error: result.error, fallback: m.auth_sign_up_failed() }),
+    );
   }
   setClientToken(opts.convexClient, parseConvexTokenFromAuthResponse(result.data));
   await settled;
@@ -380,7 +386,7 @@ export async function requestPasswordResetThenGo(values: { email: string }, opts
     redirectTo: `${import.meta.env.VITE_SITE_URL}/auth/reset-password`,
   });
   if (result.error) {
-    throw new Error(
+    throw new AuthError(
       authErrorMessage({ error: result.error, fallback: m.auth_reset_request_failed() }),
     );
   }
@@ -401,7 +407,7 @@ export async function resetPasswordThenGo(
     token: values.token,
   });
   if (result.error) {
-    throw new Error(authErrorMessage({ error: result.error, fallback: m.auth_reset_failed() }));
+    throw new AuthError(authErrorMessage({ error: result.error, fallback: m.auth_reset_failed() }));
   }
   await opts.navigate();
 }
@@ -415,8 +421,13 @@ export async function signOutThenGo(opts: AuthThenGoOpts) {
   });
   const result = await authClient.signOut();
   if (result.error) {
-    throw new Error(authErrorMessage({ error: result.error, fallback: m.auth_sign_out_failed() }));
+    throw new AuthError(
+      authErrorMessage({ error: result.error, fallback: m.auth_sign_out_failed() }),
+    );
   }
+  // What this person typed into a form stays theirs: the next one to sign
+  // in on this browser starts from nothing.
+  clearFormDrafts();
   clearClientToken(opts.convexClient);
   await settled;
   await opts.navigate();

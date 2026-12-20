@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from "@testing-library/react";
+import { toast } from "sonner";
 import { expect, test, vi } from "vitest";
 
 import { DEMO_ADMIN } from "@strongbysofie/backend/src/seedCredentials";
 
 import { LoginView, type Credentials } from "@/components/auth/login-view";
+import { AuthError } from "@/lib/auth-error";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
@@ -88,4 +90,32 @@ test("an invalid email is caught before the request", async () => {
 
   expect(await screen.findByText(m.auth_validation_email_invalid())).toBeTruthy();
   expect(onSignIn).not.toHaveBeenCalled();
+});
+
+test("a refused sign-in shows why as a toast", async () => {
+  using failed = vi.spyOn(toast, "error").mockImplementation(() => "");
+  const onSignIn = vi
+    .fn<(values: Credentials) => Promise<void>>()
+    .mockRejectedValue(new AuthError(m.auth_error_credentials()));
+  using _view = await renderWithRouter(<LoginView demoLoginEnabled onSignIn={onSignIn} />);
+
+  fireEvent.click(screen.getByRole("button", { name: m.auth_sign_in_button() }));
+
+  await vi.waitFor(() => {
+    expect(failed).toHaveBeenCalledWith(m.auth_error_credentials());
+  });
+});
+
+test("a sign-in that fails for another reason shows the generic toast", async () => {
+  using failed = vi.spyOn(toast, "error").mockImplementation(() => "");
+  const onSignIn = vi
+    .fn<(values: Credentials) => Promise<void>>()
+    .mockRejectedValue(new TypeError("Failed to fetch"));
+  using _view = await renderWithRouter(<LoginView demoLoginEnabled onSignIn={onSignIn} />);
+
+  fireEvent.click(screen.getByRole("button", { name: m.auth_sign_in_button() }));
+
+  await vi.waitFor(() => {
+    expect(failed).toHaveBeenCalledWith(m.form_submit_failed());
+  });
 });

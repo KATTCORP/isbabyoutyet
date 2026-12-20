@@ -1219,3 +1219,50 @@ describe("problems with the days, for every way of reaching them", () => {
     expect(appCss).toContain("[data-booking-form] :is(a, button, summary, input, textarea) {");
   });
 });
+
+describe("the draft", () => {
+  test("what was typed comes back after a remount with a note, without the ticked boxes, and every step's badge follows it", async () => {
+    const key = `form-draft:booking:${MAMMA.id}`;
+    using first = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testAddresses={false}
+        testData={false}
+      />,
+    );
+    fireEvent.click(day(/Torsdagar/));
+    fillRequired();
+    await vi.waitFor(() => {
+      expect(sessionStorage.getItem(key)).not.toBeNull();
+    });
+    const raw = sessionStorage.getItem(key) ?? "";
+    expect(raw).not.toContain("acceptedTerms");
+    expect(raw).not.toContain("acceptedResponsibility");
+    // Unmount as leaving the page would, keeping the stored draft.
+    first.unmount();
+
+    using view = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testAddresses={false}
+        testData={false}
+      />,
+    );
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>(m.book_first_name_label()).value).toBe(
+        "  Anna   Maria ",
+      );
+    });
+    expect(screen.getByText(m.form_draft_restored())).toBeTruthy();
+    expect(day(/Torsdagar/).checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_accept_terms_label()).checked).toBe(
+      false,
+    );
+    // The days and who you are are done; the boxes are ticked again.
+    expect(stepsDone(view)).toBe(2);
+  });
+});

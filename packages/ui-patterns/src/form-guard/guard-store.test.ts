@@ -1,7 +1,9 @@
 import type { Mock } from "vitest";
 import { expect, test, vi } from "vitest";
 import { createFormGuardStore, REQUEST_CLOSE_REASON } from "./guard-store.js";
-import type { FormGuardStore, FormStateFlags, OverlayDismissEventDetails } from "./guard-store.js";
+import type { FormGuardStore, FormStateFlags, OverlayOpenChangeHandler } from "./guard-store.js";
+
+type OverlayDismissEventDetails = Parameters<OverlayOpenChangeHandler>[1];
 
 /** A dismiss event for the store, and the spy that tells whether it was cancelled. */
 interface DismissEvent {

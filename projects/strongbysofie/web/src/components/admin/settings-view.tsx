@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { PageHeader } from "@/components/admin/admin-ui";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { TestDataButton } from "@/components/test-data-button";
 import { sellerProblems } from "@/lib/admin-errors";
 import { loadTestData } from "@/lib/load-test-data";
@@ -287,9 +287,11 @@ export function SettingsView(props: {
   /** Offer the "fill in test data" button: local dev and previews only (`hasDemoLogin`). */
   testData: boolean;
 }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: sellerFormValues(props.seller),
     schema: sellerFormSchema(),
+    // Edits the saved seller details: leaving with edits asks.
+    unsaved: "prompt",
   });
   const control = form.control;
   return (

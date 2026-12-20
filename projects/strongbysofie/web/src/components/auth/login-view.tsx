@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { z } from "zod";
 import {
   FormControl,
@@ -11,7 +12,8 @@ import { Input } from "@workspace/ui/components/input";
 import { DEMO_ADMIN } from "@strongbysofie/backend/src/seedCredentials";
 
 import { AuthShell, authLinkClassName } from "@/components/auth/auth-shell";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
+import { AuthError } from "@/lib/auth-error";
 import { m } from "@/paraglide/messages";
 
 function loginSchema() {
@@ -34,11 +36,12 @@ export function LoginView(props: {
   demoLoginEnabled: boolean;
   onSignIn: (values: Credentials) => Promise<void>;
 }) {
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: props.demoLoginEnabled
       ? { email: DEMO_ADMIN.email, password: DEMO_ADMIN.password }
       : { email: "", password: "" },
     schema: loginSchema(),
+    unsaved: "lose",
   });
 
   return (
@@ -48,7 +51,19 @@ export function LoginView(props: {
           {m.auth_demo_login_hint({ email: DEMO_ADMIN.email })}
         </p>
       ) : null}
-      <Form confirm={null} form={form} handleSubmit={props.onSignIn}>
+      <Form
+        confirm={null}
+        form={form}
+        handleSubmit={async (values) => {
+          // A refusal (wrong password, …) says why; anything else goes to `AppFormProvider`.
+          await props.onSignIn(values).catch((error) => {
+            if (!(error instanceof AuthError)) {
+              throw error;
+            }
+            toast.error(error.message);
+          });
+        }}
+      >
         <div className="space-y-5">
           <FormField
             control={form.control}

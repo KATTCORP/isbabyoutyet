@@ -17,7 +17,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { BabyIcon, UserPlusIcon } from "@phosphor-icons/react";
 import type { TranslationFunction } from "@/lib/i18n";
 import { translator, useI18n } from "@/lib/i18n";
@@ -78,6 +79,7 @@ function SignupPage() {
               })
             }
             signInLink={{ to: "/auth/login" }}
+            unsaved="lose"
           />
         </Card>
       </div>
@@ -94,16 +96,22 @@ function SignupPage() {
 export function SignupCard(props: {
   onSignUp: (values: NewAccount) => Promise<void>;
   signInLink: LinkProps;
+  /**
+   * `"lose"` on its own page (a sign-up with a password: no draft, no prompt);
+   * `"prompt"` in a dialog, where a stray click would close it.
+   */
+  unsaved: "lose" | "prompt";
 }) {
   const { t } = useI18n();
 
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       email: "",
       name: "",
       password: "",
     },
     schema: signupSchema(t),
+    unsaved: props.unsaved,
   });
 
   return (
@@ -118,7 +126,7 @@ export function SignupCard(props: {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Form form={form} handleSubmit={(values) => props.onSignUp(values)}>
+        <Form confirm={null} form={form} handleSubmit={(values) => props.onSignUp(values)}>
           <div className="space-y-5">
             <FormField
               control={form.control}

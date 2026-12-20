@@ -15,6 +15,7 @@ import { ThemeProvider } from "next-themes";
 import { vi } from "vitest";
 import { makeAsyncResource, makeResource } from "@isbabyoutyet/backend/convex/test.resource";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
+import { AppFormProvider } from "@/components/app-form-provider";
 import { LocaleProvider } from "@/lib/i18n";
 import type { ConvexTestHarness } from "@/test/convexTestHarness";
 import { routeContextFromHarness } from "@/test/routeTestContext";
@@ -127,7 +128,9 @@ async function mountFileRoute(
             <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
               <TooltipProvider>
                 <LocaleProvider locale="en-GB">
-                  <Outlet />
+                  <AppFormProvider>
+                    <Outlet />
+                  </AppFormProvider>
                 </LocaleProvider>
               </TooltipProvider>
             </ThemeProvider>
@@ -172,6 +175,8 @@ async function mountFileRoute(
     back.mockRestore();
     view.unmount();
     jsdomWindow.restore();
+    // Forms that keep a draft wrote it here.
+    sessionStorage.clear();
     if (opts.overlayHistory?.engine === "browser") {
       history.destroy?.();
       window.history.replaceState(null, "", "/");

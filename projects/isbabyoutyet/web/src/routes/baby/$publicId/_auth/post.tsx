@@ -3,7 +3,7 @@ import { Dialog, DialogTitle } from "@workspace/ui/components/dialog";
 import { load, swr, useQuery } from "@raf-query/react";
 import { convexQuery } from "@workspace/convex-query";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
-import { FormGuardProvider } from "@/components/Form";
+import { FormGuardScope } from "@workspace/ui-patterns/form";
 import { UpdateComposer } from "@/components/baby/timeline";
 import { useCompleteOnboardingStep } from "@/components/onboarding/onboarding-host";
 import { FORBIDDEN } from "@isbabyoutyet/backend/src/types";
@@ -55,7 +55,7 @@ export function BabyPostUpdateOverlay() {
     <Dialog {...post.rootProps}>
       <DialogContent className="sm:max-w-lg" initialFocus={contentRef} ref={contentRef}>
         <DialogTitle className="sr-only">{t("Post an update")}</DialogTitle>
-        <FormGuardProvider guard={post.guard}>
+        <FormGuardScope guard={post.guard}>
           <UpdateComposer
             baby={baby}
             babyId={managerBabyDoc._id}
@@ -66,7 +66,7 @@ export function BabyPostUpdateOverlay() {
             }}
             subscriptionCount={subscriptionCountData === FORBIDDEN ? 0 : subscriptionCountData}
           />
-        </FormGuardProvider>
+        </FormGuardScope>
       </DialogContent>
     </Dialog>
   );

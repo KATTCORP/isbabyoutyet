@@ -1,4 +1,5 @@
-import { Form, SubmitButton, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import {
   FormControl,
   FormField,
@@ -19,15 +20,9 @@ import type { Id } from "@isbabyoutyet/backend/convex/_generated/dataModel";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import type { TranslationFunction } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n";
-import {
-  readEncouragementFormDraft,
-  clearEncouragementMessageDraft,
-} from "@/lib/encouragement-message-draft";
-import { useEncouragementMessageDraft } from "@/lib/use-encouragement-message-draft";
 import { useClientHydration } from "@/lib/use-client-hydration";
 import { getVisitorId } from "@/lib/use-visitor-id";
 import { visitorTagQuery } from "@/lib/visitor-tag";
-import { useWatch } from "react-hook-form";
 
 type EncouragementFormProps = {
   accountName: string | null;
@@ -72,44 +67,38 @@ function encouragementSchema(t: TranslationFunction, babyId: Id<"baby">) {
 
 export function EncouragementForm(props: EncouragementFormProps) {
   const hydrated = useClientHydration();
-  const sessionDraft = hydrated ? readEncouragementFormDraft(props.babyId) : null;
   const storedAuthorName = hydrated ? getStoredAuthorName() : "";
   return (
     <EncouragementFormFields
       babyId={props.babyId}
       babyName={props.babyName}
-      initialAuthorName={
-        sessionDraft?.hasDraft
-          ? sessionDraft.authorName
-          : storedAuthorName || props.accountName || ""
-      }
-      initialMessage={sessionDraft?.message ?? ""}
+      initialAuthorName={storedAuthorName || props.accountName || ""}
       key={hydrated ? "hydrated" : "server"}
     />
   );
 }
 
-function EncouragementFormFields(
-  props: { babyId: Id<"baby">; babyName: string } & {
-    initialAuthorName: string;
-    initialMessage: string;
-  },
-) {
+function EncouragementFormFields(props: {
+  babyId: Id<"baby">;
+  babyName: string;
+  initialAuthorName: string;
+}) {
   const { t } = useI18n();
   const createEncouragement = useMutation(api.encouragements.create);
   const queryClient = useQueryClient();
   const schema = encouragementSchema(t, props.babyId);
+  const draftKey = ["encouragement-message", props.babyId].join(":");
 
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       authorName: props.initialAuthorName,
-      message: props.initialMessage,
+      message: "",
     },
     schema,
+    // Makes a new message: what was typed comes back after a reload or
+    // leaving the page (same tab), until it is sent.
+    unsaved: { draft: draftKey, omit: [] },
   });
-  const message = useWatch({ control: form.control, name: "message" }) ?? "";
-  const authorName = useWatch({ control: form.control, name: "authorName" }) ?? "";
-  useEncouragementMessageDraft({ authorName, babyId: props.babyId, message });
 
   return (
     <div className="space-y-4">
@@ -124,6 +113,7 @@ function EncouragementFormFields(
       </div>
 
       <Form
+        confirm={null}
         form={form}
         handleSubmit={async (values) => {
           // Save name to localStorage for next time
@@ -137,16 +127,15 @@ function EncouragementFormFields(
             return it;
           });
 
+          // A failure drops the "Sending…" toast and goes to `AppFormProvider`,
+          // which says so once.
           toast.promise(promise, {
-            error: (err) =>
-              err instanceof Error ? err.message : t("Failed to send encouragement"),
             loading: t("Sending your encouragement..."),
             success: t("Your kind words have been sent! 💕"),
           });
           await promise;
           // A first post creates the visitor id, so no page's tag is `null` any more.
           void invalidateMany(queryClient, visitorTagQuery);
-          clearEncouragementMessageDraft(props.babyId);
           form.reset({ authorName: values.authorName, message: "" });
         }}
       >

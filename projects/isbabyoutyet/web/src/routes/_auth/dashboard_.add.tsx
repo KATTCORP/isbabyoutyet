@@ -23,7 +23,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@workspace/ui/components/form";
-import { Form, FormGuardProvider, SubmitButton, useFormGuard, useZodForm } from "@/components/Form";
+import { Form, useStandardForm } from "@workspace/ui-patterns/form";
+import { SubmitButton } from "@/components/form-buttons";
 import { htmlDate } from "@/lib/html-date";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import type { TranslationFunction } from "@/lib/i18n";
@@ -114,9 +115,7 @@ export function AddBabyPageView(props: {
   subscribeOwnerMessages: ((babyId: Id<"baby">) => Promise<void>) | null;
 }) {
   const { t } = useI18n();
-  const guard = useFormGuard(null);
-
-  const form = useZodForm({
+  const form = useStandardForm({
     defaultValues: {
       birthJourney: "labor" as const,
       dueDate: "",
@@ -127,115 +126,117 @@ export function AddBabyPageView(props: {
       theme: null,
     },
     schema: addBabySchema(t),
+    // Makes a new baby page: kept as a draft. The notification
+    // switch asks for permission, so it is chosen again.
+    unsaved: { draft: "add-baby", omit: ["notifyOnMessages"] },
   });
 
   return (
-    <FormGuardProvider guard={guard}>
-      <div className="min-h-screen bg-background bg-dots">
-        <div className="mx-auto max-w-xl px-6 py-10">
-          <Button
-            className="mb-8 rounded-full border-2 font-bold"
-            nativeButton={false}
-            render={<Link to="/dashboard" />}
-            size="sm"
-            variant="outline"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            {t("Back to Dashboard")}
-          </Button>
+    <div className="min-h-screen bg-background bg-dots">
+      <div className="mx-auto max-w-xl px-6 py-10">
+        <Button
+          className="mb-8 rounded-full border-2 font-bold"
+          nativeButton={false}
+          render={<Link to="/dashboard" />}
+          size="sm"
+          variant="outline"
+        >
+          <ArrowLeftIcon className="w-4 h-4" />
+          {t("Back to Dashboard")}
+        </Button>
 
-          <div className="mb-8 text-center">
-            <p aria-hidden="true" className="text-5xl">
-              🎉
-            </p>
-            <h1 className="mt-4 text-4xl font-black tracking-tight text-foreground md:text-5xl">
-              {t("Add a")}{" "}
-              <span className="inline-block -rotate-1 rounded-2xl bg-primary/15 px-3 text-primary">
-                {t("baby")}
-              </span>
-            </h1>
-            <p className="mt-2 font-semibold text-muted-foreground">
-              {t("A name and a due date. That's all it takes!")}
-            </p>
-          </div>
-
-          <Card className="rounded-[2rem] border-2 pop-shadow-strong">
-            <CardContent className="pt-6">
-              <Form
-                form={form}
-                handleSubmit={async (values) => {
-                  const result = await props.createBaby(values.create);
-                  if (values.notifyOnMessages && props.subscribeOwnerMessages) {
-                    try {
-                      await props.subscribeOwnerMessages(result.babyId);
-                    } catch (error) {
-                      toast.error(
-                        error instanceof Error
-                          ? error.message
-                          : t("Failed to subscribe to notifications"),
-                      );
-                    }
-                  }
-
-                  await props.navigate({
-                    params: { publicId: result.publicId },
-                    to: "/baby/$publicId",
-                  });
-                }}
-              >
-                <div className="flex flex-col gap-5">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={(renderProps) => (
-                      <FormItem>
-                        <FormLabel className="font-bold">{t("Baby Name")}</FormLabel>
-                        <FormControl>
-                          <Input placeholder={t("Enter baby's name")} {...renderProps.field} />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            "Optional. Leave blank for now. You can change the time later in settings.",
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <DueDateDisplayFields
-                    className={undefined}
-                    control={form.control}
-                    dateFieldName="dueDate"
-                    publicDueDateTextFieldName="publicDueDateText"
-                    sectionLabelClassName="font-bold"
-                    showExactDueDateFieldName="showExactDueDate"
-                    stopPopoverPropagation={false}
-                  />
-
-                  <OwnerMessageNotifyFormField control={form.control} name="notifyOnMessages" />
-
-                  <AddBabyOptionalSettings
-                    birthJourneyFieldName="birthJourney"
-                    control={form.control}
-                    themeFieldName="theme"
-                  />
-
-                  <SubmitButton
-                    className="w-full rounded-full font-extrabold pop-shadow"
-                    form="context"
-                    IconComponent="🍼"
-                    iconPosition="end"
-                    size="lg"
-                  >
-                    {t("Add Baby")}
-                  </SubmitButton>
-                </div>
-              </Form>
-            </CardContent>
-          </Card>
+        <div className="mb-8 text-center">
+          <p aria-hidden="true" className="text-5xl">
+            🎉
+          </p>
+          <h1 className="mt-4 text-4xl font-black tracking-tight text-foreground md:text-5xl">
+            {t("Add a")}{" "}
+            <span className="inline-block -rotate-1 rounded-2xl bg-primary/15 px-3 text-primary">
+              {t("baby")}
+            </span>
+          </h1>
+          <p className="mt-2 font-semibold text-muted-foreground">
+            {t("A name and a due date. That's all it takes!")}
+          </p>
         </div>
+
+        <Card className="rounded-[2rem] border-2 pop-shadow-strong">
+          <CardContent className="pt-6">
+            <Form
+              confirm={null}
+              form={form}
+              handleSubmit={async (values) => {
+                const result = await props.createBaby(values.create);
+                if (values.notifyOnMessages && props.subscribeOwnerMessages) {
+                  try {
+                    await props.subscribeOwnerMessages(result.babyId);
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error
+                        ? error.message
+                        : t("Failed to subscribe to notifications"),
+                    );
+                  }
+                }
+
+                await props.navigate({
+                  params: { publicId: result.publicId },
+                  to: "/baby/$publicId",
+                });
+              }}
+            >
+              <div className="flex flex-col gap-5">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={(renderProps) => (
+                    <FormItem>
+                      <FormLabel className="font-bold">{t("Baby Name")}</FormLabel>
+                      <FormControl>
+                        <Input placeholder={t("Enter baby's name")} {...renderProps.field} />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          "Optional. Leave blank for now. You can change the time later in settings.",
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <DueDateDisplayFields
+                  className={undefined}
+                  control={form.control}
+                  dateFieldName="dueDate"
+                  publicDueDateTextFieldName="publicDueDateText"
+                  sectionLabelClassName="font-bold"
+                  showExactDueDateFieldName="showExactDueDate"
+                  stopPopoverPropagation={false}
+                />
+
+                <OwnerMessageNotifyFormField control={form.control} name="notifyOnMessages" />
+
+                <AddBabyOptionalSettings
+                  birthJourneyFieldName="birthJourney"
+                  control={form.control}
+                  themeFieldName="theme"
+                />
+
+                <SubmitButton
+                  className="w-full rounded-full font-extrabold pop-shadow"
+                  form="context"
+                  IconComponent="🍼"
+                  iconPosition="end"
+                  size="lg"
+                >
+                  {t("Add Baby")}
+                </SubmitButton>
+              </div>
+            </Form>
+          </CardContent>
+        </Card>
       </div>
-    </FormGuardProvider>
+    </div>
   );
 }

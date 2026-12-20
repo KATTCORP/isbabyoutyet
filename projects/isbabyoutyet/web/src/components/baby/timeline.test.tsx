@@ -99,11 +99,7 @@ function renderComposerTree(
   );
 }
 
-type ComposerControls = {
-  setBaby: (nextBaby: BabyData) => void;
-  view: ReturnType<typeof render>;
-};
-
+/** The composer under a real router and the app's `AppFormProvider`, as the post dialog renders it. */
 async function renderComposer(
   harness: ConvexTestHarness,
   opts: {
@@ -112,20 +108,23 @@ async function renderComposer(
     locale: SupportedLocale | undefined;
   },
 ) {
-  let baby: BabyData = opts.baby;
   const locale = opts.locale ?? "en-GB";
-  const view = render(renderComposerTree(harness, { baby, babyId: opts.babyId, locale }));
+  const view = await renderWithTestRouter(
+    renderComposerTree(harness, { baby: opts.baby, babyId: opts.babyId, locale }),
+  );
   const controls: ComposerControls = {
     setBaby(nextBaby) {
-      baby = nextBaby;
-      view.rerender(renderComposerTree(harness, { baby, babyId: opts.babyId, locale }));
+      view.rerender(renderComposerTree(harness, { baby: nextBaby, babyId: opts.babyId, locale }));
     },
     view,
   };
-  return makeResource(controls, () => {
-    view.unmount();
-  });
+  return Object.assign(view, controls);
 }
+
+type ComposerControls = {
+  setBaby: (nextBaby: BabyData) => void;
+  view: Awaited<ReturnType<typeof renderWithTestRouter>>;
+};
 
 type RenderTimelineFeedOpts = {
   baby: BabyData;
@@ -871,11 +870,10 @@ test("EncouragementForm restores a session draft silently", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
   const baby = await seedOwnerBaby(harness);
   sessionStorage.setItem(
-    `encouragement-message-draft:${baby.babyId}`,
+    `form-draft:encouragement-message:${baby.babyId}`,
     JSON.stringify({
-      authorName: "Auntie Jo",
-      message: "Saved draft text",
       savedAt: Date.now(),
+      values: { authorName: "Auntie Jo", message: "Saved draft text" },
     }),
   );
 
@@ -885,8 +883,41 @@ test("EncouragementForm restores a session draft silently", async () => {
     wrap: null,
   });
 
-  expect(htmlInput(view.getByLabelText("Your name")).value).toBe("Auntie Jo");
+  await vi.waitFor(() => {
+    expect(htmlInput(view.getByLabelText("Your name")).value).toBe("Auntie Jo");
+  });
   expect(htmlTextArea(view.getByLabelText("Message")).value).toBe("Saved draft text");
+});
+
+test("EncouragementForm keeps what was typed as a draft that comes back after a remount", async () => {
+  await using harness = await createConvexTestHarness({ identity: null });
+  const baby = await seedOwnerBaby(harness);
+  const draftKey = `form-draft:encouragement-message:${baby.babyId}`;
+
+  let stored: string | null = null;
+  {
+    await using view = await renderWithConvexTest({
+      harness,
+      ui: <EncouragementForm accountName={null} babyId={baby.babyId} babyName={notYetBaby.name} />,
+      wrap: null,
+    });
+    fireEvent.change(view.getByLabelText("Message"), { target: { value: "Half a thought" } });
+    await vi.waitFor(() => {
+      expect(sessionStorage.getItem(draftKey)).toContain("Half a thought");
+    });
+    stored = sessionStorage.getItem(draftKey);
+  }
+  // Disposing the view emptied `sessionStorage`; the tab keeps it across a reload.
+  sessionStorage.setItem(draftKey, stored ?? "");
+
+  await using view = await renderWithConvexTest({
+    harness,
+    ui: <EncouragementForm accountName={null} babyId={baby.babyId} babyName={notYetBaby.name} />,
+    wrap: null,
+  });
+  await vi.waitFor(() => {
+    expect(htmlTextArea(view.getByLabelText("Message")).value).toBe("Half a thought");
+  });
 });
 
 test("EncouragementForm prefers a session name draft over committed localStorage", async () => {
@@ -894,11 +925,10 @@ test("EncouragementForm prefers a session name draft over committed localStorage
   const baby = await seedOwnerBaby(harness);
   localStorage.setItem("encouragement-author-name", "Committed Name");
   sessionStorage.setItem(
-    `encouragement-message-draft:${baby.babyId}`,
+    `form-draft:encouragement-message:${baby.babyId}`,
     JSON.stringify({
-      authorName: "Draft Name",
-      message: "Saved draft text",
       savedAt: Date.now(),
+      values: { authorName: "Draft Name", message: "Saved draft text" },
     }),
   );
 
@@ -908,7 +938,9 @@ test("EncouragementForm prefers a session name draft over committed localStorage
     wrap: null,
   });
 
-  expect(htmlInput(view.getByLabelText("Your name")).value).toBe("Draft Name");
+  await vi.waitFor(() => {
+    expect(htmlInput(view.getByLabelText("Your name")).value).toBe("Draft Name");
+  });
 });
 
 test("EncouragementForm prefills the account name when localStorage is empty", async () => {
@@ -995,7 +1027,7 @@ test("EncouragementForm submit reaches the Convex mutation", async () => {
       (item) => item.kind === "encouragement" && item.encouragement?.message === "Thinking of you!",
     ),
   ).toBe(true);
-  expect(sessionStorage.getItem(`encouragement-message-draft:${baby.babyId}`)).toBeNull();
+  expect(sessionStorage.getItem(`form-draft:encouragement-message:${baby.babyId}`)).toBeNull();
 });
 
 // --- Infinite scroll: the skeleton is the sentinel ---

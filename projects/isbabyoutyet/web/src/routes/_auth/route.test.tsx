@@ -107,3 +107,17 @@ test("an expired session, which flips the cached profile to null, goes to login"
   expect(redirect).toMatchObject({ search: { redirect: "/dashboard/admin" }, to: "/auth/login" });
   expect(guard.queryFn).not.toHaveBeenCalled();
 });
+
+test("an expired session also forgets what was typed into forms", async () => {
+  await using guard = makeGuard();
+  sessionStorage.setItem("form-draft:add-baby", "{}");
+
+  await redirectOf(() =>
+    loader({
+      context: { queryClient: guard.queryClient },
+      location: { pathname: "/dashboard/add" },
+    }),
+  );
+
+  expect(sessionStorage.getItem("form-draft:add-baby")).toBeNull();
+});

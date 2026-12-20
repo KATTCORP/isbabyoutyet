@@ -20,6 +20,7 @@ import type {
 } from "@isbabyoutyet/backend/src/types";
 import { LocaleProvider } from "@/lib/i18n";
 import { htmlButton, htmlInput } from "@/test/htmlElement";
+import { UserFacingError } from "@/lib/user-facing-error";
 
 function spyOnToastErrorResource() {
   const toastError = vi.spyOn(toast, "error").mockReturnValue("toast-id");
@@ -375,7 +376,7 @@ test("theme selector leaves canonical options unselected for an unknown theme", 
   expect(view.getByRole("button", { name: "Mango" }).getAttribute("aria-pressed")).toBe("false");
 });
 
-test("theme selector reports a failed update and remains open", async () => {
+test("theme selector reports an unexpected failed update generically and remains open", async () => {
   await using toastError = spyOnToastErrorResource();
   const onUpdate = vi.fn<BabyUpdateHandler>().mockRejectedValue(new Error("Theme update failed"));
   await using view = await renderWithTestRouter(
@@ -385,7 +386,9 @@ test("theme selector reports a failed update and remains open", async () => {
   fireEvent.click(view.getByRole("button", { name: "Change theme" }));
   fireEvent.click(view.getByRole("button", { name: "Bubblegum" }));
 
-  await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith("Theme update failed"));
+  await vi.waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith("Something went wrong. Try again."),
+  );
   await vi.waitFor(() => {
     expect(view.getByRole("button", { name: "Bubblegum" })).toBeTruthy();
   });
@@ -432,7 +435,7 @@ test("journey editor reports a failed save and remains open", async () => {
   await using toastError = spyOnToastErrorResource();
   const onUpdate = vi
     .fn<BabyUpdateHandler>()
-    .mockRejectedValue(new Error("Could not save journey"));
+    .mockRejectedValue(new UserFacingError("Could not save journey"));
   await using view = await renderWithTestRouter(
     <JourneyEditor birthJourney="labor" onUpdate={onUpdate} />,
   );
