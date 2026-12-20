@@ -27,7 +27,7 @@ test("every email renders in every case and both languages, with the site's link
   }
 });
 
-test("the confirmation's cases: a course or a single class, with payment details or the invoice", async () => {
+test("the confirmation's cases: a course or a single class, with payment details or without", async () => {
   const text = async (variant: string) =>
     (
       await renderEmailPreview(
@@ -40,10 +40,10 @@ test("the confirmation's cases: a course or a single class, with payment details
     "Betala 1 650 kr till bankgiro 000-0000 eller Swish 070-174 06 99 senast 22 januari 2027",
   );
   expect(await text("course-payment")).toContain("6 veckor");
-  expect(await text("course-invoice")).toContain("Fakturan kommer från mig");
+  expect(await text("course-pay-later")).toContain("Jag mejlar dig separat om hur du betalar");
   expect(await text("single-payment")).toContain("Tisdag 29 december 2026 18:00–19:15");
   expect(await text("single-payment")).toContain("senast 26 december 2026");
-  expect(await text("single-invoice")).not.toContain("bankgiro");
+  expect(await text("single-pay-later")).not.toContain("bankgiro");
 });
 
 test("the notification is Swedish whatever the language, which then says how the participant booked", async () => {

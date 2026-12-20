@@ -72,7 +72,7 @@ test("with a bankgiro and Swish, the confirmation says what to pay, where, marke
     expect(body).toContain(sentence);
     // Prominent: pay as soon as you can; the date is the latest.
     expect(body).toMatch(/betala så snart du kan för att säkra din plats/i);
-    expect(body).not.toContain("Fakturan kommer");
+    expect(body).not.toContain("Jag mejlar dig separat om hur du betalar");
   }
   expect(email.text).toContain("Bankgiro: 000-0000");
   expect(email.text).toContain("Swish: 070-174 06 99");
@@ -101,11 +101,11 @@ test("with only one way to pay, it names only that one", async () => {
   expect(bankgiroOnly.text).not.toContain("Swish");
 });
 
-test("without payment details, the confirmation says the invoice comes by email", async () => {
+test("without payment details, the confirmation says how to pay comes by email", async () => {
   const email = await renderBookingConfirmationEmail({ ...SAMPLE_CONFIRMATION, payment: null });
 
   for (const body of [email.text, visibleText(email.html)]) {
-    expect(body).toContain("Fakturan kommer från mig i ett separat mejl");
+    expect(body).toContain("Jag mejlar dig separat om hur du betalar");
     expect(body).not.toMatch(/betala så snart du kan/i);
     expect(body).not.toContain("bankgiro");
   }
@@ -191,7 +191,7 @@ test("the admins' notification says who booked what, escaped, and links to admin
       expect(body).toContain(expected);
     }
   }
-  expect(email.text).toContain(`hittar du i admin: ${SAMPLE_NOTIFICATION.adminUrl}`);
+  expect(email.text).toContain(`som betald i admin: ${SAMPLE_NOTIFICATION.adminUrl}`);
   expect(links(email.html)).toContain(SAMPLE_NOTIFICATION.adminUrl);
 });
 

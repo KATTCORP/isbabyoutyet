@@ -4,7 +4,7 @@ Sofie's muay thai-based mammaträning and tjejträning in Malmö. The home page
 presents her training and, once she has opened a course for booking, lists
 the courses with the places left; each course is booked through a form at
 `/book/<slug>` (the slug follows the course's title and year; old ones
-and the course's id redirect to it). Nothing is paid online: she invoices by hand and marks
+and the course's id redirect to it). Nothing is paid online: participants pay by Swish or bankgiro, and she marks
 bookings paid at `/admin`, which sends the receipt. Live at
 [strongbysofie.se](https://strongbysofie.se)
 ([`backend/src/site.ts`](backend/src/site.ts) names that address; the old
@@ -75,7 +75,7 @@ details, so receipts can be issued straight away.
   minus its booked and paid bookings.
 - **Booking:** one participant's place on a course, on the session days
   they chose. Nothing is paid online. It is **booked** (the place is held;
-  Sofie invoices the participant herself), then **paid** (she marked it so
+  the participant pays by Swish or bankgiro), then **paid** (she marked it so
   at `/admin` when the money arrived) or **cancelled** (she cancelled it,
   which frees its spots). The person who booked has no account: the booking has its
   own page, `/booking/<token>`, which the confirmation and receipt emails
@@ -85,15 +85,15 @@ details, so receipts can be issued straight away.
   year's series (`2027-001`; the site's first ones were `SBS-2027-0001`)
   and a fixed copy of who sold what to whom, emailed to the participant,
   also for friskvårdsbidrag. "Markera som betald" suggests the series' next
-  number, which Sofie may change to carry on from receipts she wrote by hand. Not the invoice,
-  which Sofie sends from Fortnox.
+  number, which Sofie may change to carry on from receipts she wrote by hand. There
+  is no invoice.
 - **Seller details:** Sofie's business as receipts print it (name,
   organisation number, address, F-skatt, VAT), and the **payment details**
   saved with them: her bankgiro and Swish numbers and how many days a
   booking has to pay in. She saves them at `/admin`; they are not in this
   repo. With a bankgiro or Swish number saved, the confirmation email and
   the booking's page say what to pay, where, marked with the booking
-  reference, by when; without, they say the invoice comes by email. Her
+  reference, by when; without, they say Sofie emails how to pay. Her
   VAT setting also puts a line under the prices on each course's booking
   page and under its total, and under the price in the confirmation and
   the admins' notification: "Inkl. 6 % moms" (her rate) when registered,
@@ -103,8 +103,8 @@ details, so receipts can be issued straight away.
   the admin course form's price labels follow the same setting: "Pris (kr,
   inkl. 6 % moms)", "Pris (kr)" with a note that no VAT is added, or "Pris
   (kr, inkl. eventuell moms)" with a link to the settings until they are saved.
-- **Personnummer:** not asked for. An invoice needs only the buyer's name
-  and address, and a receipt for friskvårdsbidrag none. The only one
+- **Personnummer and address:** not asked for. A receipt, for
+  friskvårdsbidrag too, needs only the buyer's name. The only personnummer
   stored is the seller's organisation number (a sole trader's is her
   personnummer), encrypted. See
   [Personal data](backend/README.md#personal-data).

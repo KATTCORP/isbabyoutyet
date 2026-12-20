@@ -5,16 +5,15 @@ import { bookingStatusLabel } from "@/lib/admin-bookings";
 import { m } from "@/paraglide/messages";
 
 /**
- * The admin's bookings as a CSV file, for Sofie's Fortnox customer import
- * (name, then first and last name apart, street, postal code,
- * city and email first, in the order her booking form asks them) and her own overview: semicolon-separated with a byte order mark, which is
- * what Excel in Swedish opens as columns with å, ä and ö intact.
+ * The admin's bookings as a CSV file, for Sofie's own overview: who first
+ * (name, then first and last name apart, and email, in the order her
+ * booking form asks them), semicolon-separated with a byte order mark,
+ * which is what Excel in Swedish opens as columns with å, ä and ö intact.
  */
 
 /** One booking, as a row of the file. */
 export type BookingCsvRow = {
   readonly amountSek: number;
-  readonly city: string;
   /** The course's name, for a file that mixes courses. */
   readonly course: string;
   /** When it was booked, in ms. */
@@ -30,11 +29,9 @@ export type BookingCsvRow = {
   readonly name: string;
   /** `YYYY-MM-DD`; `null` unless paid. */
   readonly paidOn: string | null;
-  readonly postalCode: string;
   readonly receiptNumber: string | null;
   readonly reference: string;
   readonly status: BookingStatus;
-  readonly street: string;
 };
 
 const SEPARATOR = ";";
@@ -67,9 +64,6 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
     m.admin_csv_name(),
     m.admin_csv_first_name(),
     m.admin_csv_last_name(),
-    m.admin_csv_street(),
-    m.admin_csv_postal_code(),
-    m.admin_csv_city(),
     m.admin_csv_email(),
     m.admin_csv_days(),
     m.admin_csv_amount(),
@@ -85,9 +79,6 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
       row.name,
       row.firstName ?? "",
       row.lastName ?? "",
-      row.street,
-      row.postalCode,
-      row.city,
       row.email,
       row.days,
       String(row.amountSek),

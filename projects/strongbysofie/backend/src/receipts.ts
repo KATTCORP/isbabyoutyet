@@ -1,5 +1,5 @@
 /**
- * Receipts for paid bookings. Sofie invoices each participant herself; when
+ * Receipts for paid bookings. Participants pay by Swish or bankgiro; when
  * the money has arrived she marks the booking paid (`bookings.markPaid`),
  * and that issues the receipt: the next number of the year's series and a
  * fixed copy of who sold what to whom and how it was paid, saved on the

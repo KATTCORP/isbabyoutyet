@@ -7,12 +7,12 @@ Instagram and the site. The footer names no venue: courses aren't all held
 in one place, so a course's place is in its email's facts. Built with
 [React Email](https://react.email), modelled on [`@isbabyoutyet/email`](../../isbabyoutyet/email/).
 
-| Email                                                                                          | `render*`                        | Language    |
-| ---------------------------------------------------------------------------------------------- | -------------------------------- | ----------- |
-| Booking confirmation, to the participant (with how to pay, or that the invoice comes by email) | `renderBookingConfirmationEmail` | `sv` / `en` |
-| New booking, to the admins                                                                     | `renderBookingNotificationEmail` | always `sv` |
-| Receipt, to the participant                                                                    | `renderReceiptEmail`             | `sv` / `en` |
-| Password reset                                                                                 | `renderPasswordResetEmail`       | `sv` / `en` |
+| Email                                                                                | `render*`                        | Language    |
+| ------------------------------------------------------------------------------------ | -------------------------------- | ----------- |
+| Booking confirmation, to the participant (with how to pay, or that Sofie emails how) | `renderBookingConfirmationEmail` | `sv` / `en` |
+| New booking, to the admins                                                           | `renderBookingNotificationEmail` | always `sv` |
+| Receipt, to the participant                                                          | `renderReceiptEmail`             | `sv` / `en` |
+| Password reset                                                                       | `renderPasswordResetEmail`       | `sv` / `en` |
 
 Each takes one input with the facts already formatted (the backend's
 [`emailInputs.ts`](../backend/src/emailInputs.ts) makes them: days, dates,

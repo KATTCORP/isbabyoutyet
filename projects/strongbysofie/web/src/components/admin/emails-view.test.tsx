@@ -83,11 +83,11 @@ test("every choice is a link that changes only its own part of the address", asy
 
   const href = (name: string) =>
     new URL(screen.getByRole("link", { name }).getAttribute("href") ?? "", "http://x");
-  const single = href(m.admin_email_variant_single_invoice());
+  const single = href(m.admin_email_variant_single_pay_later());
   expect(single.pathname).toBe("/admin/emails/booking-confirmation");
   expect(Object.fromEntries(single.searchParams)).toEqual({
     lang: "sv",
-    variant: "single-invoice",
+    variant: "single-pay-later",
     vat: "registered",
     view: "html",
     width: "desktop",

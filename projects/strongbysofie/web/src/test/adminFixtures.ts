@@ -30,7 +30,7 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
     locale: "sv",
     paidOn: null,
     participant: {
-      address: { city: "Malmö", postalCode: "211 34", street: "Exempelgatan 1" },
+      address: { city: "", postalCode: "", street: "" },
       email: "anna@example.com",
       firstName: "Anna",
       lastName: "Andersson",

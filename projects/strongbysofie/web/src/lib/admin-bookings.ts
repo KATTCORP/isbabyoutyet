@@ -21,7 +21,7 @@ export type AdminBooking = NonNullable<
   FunctionReturnType<typeof api.bookings.listForCourse>
 >[number];
 
-/** One booking in a list across courses (`bookings.listAll`): no address. */
+/** One booking in a list across courses (`bookings.listAll`). */
 export type BookingSummary = NonNullable<FunctionReturnType<typeof api.bookings.listAll>>[number];
 
 /** One email of a booking and where it stands (`AdminBooking["emails"]`). */
@@ -62,7 +62,7 @@ export function paymentMethodLabel(method: PaymentMethod) {
   return methodLabels[method]();
 }
 
-/** In the order Sofie picks from: an invoice is usually paid by bankgiro. */
+/** In the order Sofie picks from: bankgiro first, then Swish. */
 export const PAYMENT_METHODS = [
   "bankgiro",
   "swish",

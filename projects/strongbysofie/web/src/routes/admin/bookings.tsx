@@ -3,8 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { convexQuery } from "@workspace/convex-query";
-import { use, useTransition } from "react";
-import { toast } from "sonner";
+import { use } from "react";
 import { z } from "zod";
 
 import { AllBookingsView } from "@/components/admin/all-bookings-view";
@@ -38,7 +37,6 @@ export const Route = createFileRoute("/admin/bookings")({
 
 function AllBookingsPage() {
   const locale = useLocale();
-  const convexClient = Route.useRouteContext({ select: (context) => context.convexClient });
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const loaded = Route.useLoaderData();
@@ -52,7 +50,6 @@ function AllBookingsPage() {
     spots,
     today: loaded.today,
   }).map((course) => course._id);
-  const [downloading, startDownload] = useTransition();
   const filter: BookingFilter = { course: search.course ?? null, status: search.status ?? null };
 
   return (
@@ -60,22 +57,10 @@ function AllBookingsPage() {
       // `null` only for non-admins, whom the layout never shows this page.
       bookings={use(bookingsThenable) ?? []}
       courseOrder={courseOrder}
-      downloading={downloading}
       filter={filter}
       locale={locale}
       onDownload={(bookings) => {
-        startDownload(async () => {
-          // The list has no address; it is fetched for the export, and
-          // only for the bookings in it.
-          const personalData = await convexClient
-            .query(api.bookings.personalData, { bookingIds: bookings.map((booking) => booking.id) })
-            .catch(() => null);
-          if (personalData === null) {
-            toast.error(m.admin_bookings_download_failed());
-            return;
-          }
-          downloadTextFile(bookingsExportFile({ bookings, locale, personalData }));
-        });
+        downloadTextFile(bookingsExportFile({ bookings, locale }));
       }}
       onFilter={(next) => {
         void navigate({

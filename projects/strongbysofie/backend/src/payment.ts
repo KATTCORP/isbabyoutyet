@@ -3,8 +3,8 @@
  * with her seller details (`settings.saveSeller`), and how many days a
  * booking has to pay in. When at least one of the numbers is set, the
  * confirmation email and the booking's own page say exactly what to pay,
- * where, marked with what and by when; when neither is, they say the
- * invoice comes by email.
+ * where, marked with what and by when; when neither is, they say Sofie
+ * emails how to pay.
  *
  * Pure: shared by `settings.ts`, `bookings.byToken`, the emails and the
  * admin settings form.
@@ -108,7 +108,7 @@ export function addDays(isoDate: string, days: number) {
 
 /**
  * How to pay for a booking, or `null` when there is nowhere to pay yet (no
- * bankgiro and no Swish number saved): then the invoice comes by email.
+ * bankgiro and no Swish number saved): then Sofie emails how to pay.
  */
 export function paymentInstructions(input: PaymentInstructionsInput): PaymentInstructions | null {
   const payment = input.payment;

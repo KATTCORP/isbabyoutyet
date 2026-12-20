@@ -419,7 +419,6 @@ async function renderBookings(props: BookingsProps) {
     <AllBookingsView
       bookings={props.bookings}
       courseOrder={props.courseOrder}
-      downloading={false}
       filter={props.filter}
       locale="sv"
       onDownload={onDownload}

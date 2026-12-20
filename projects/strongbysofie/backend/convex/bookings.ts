@@ -1,6 +1,6 @@
 /**
  * Bookings: the public `start` and `byToken`, the admin reads (`listForCourse`, `listAll`,
- * `personalData`, `counts`) and writes (`markPaid`, `cancel`), and the
+ * `counts`, and `personalData` for pages from before) and writes (`markPaid`, `cancel`), and the
  * internal steps the emails (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
  * a booking back. The backend README's Bookings section describes the flow.
  */
@@ -278,7 +278,8 @@ const startArgsValidator = {
  * confirmation's progress live until it is delivered, or offers to fix the
  * address if it isn't (`changeConfirmationEmail`).
  *
- * Nothing is paid here: the invoice comes from Sofie. Answers
+ * Nothing is paid here: the participant pays Sofie by Swish or bankgiro
+ * afterwards, and she marks it paid. Answers
  * `BookingStartResult`: the confirmation the browser shows
  * (`BookingConfirmation`, with the token: the only handle the browser
  * gets), once (nothing public reads a booking afterwards but by its
@@ -322,7 +323,6 @@ export const start = machineMutation({
         emails: { confirmationSentAt: null, receiptSentAt: null },
         locale: args.locale,
         participant: {
-          address: accepted.participant.address,
           email: accepted.participant.email,
           firstName: accepted.participant.firstName,
           lastName: accepted.participant.lastName,
@@ -516,7 +516,7 @@ const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "s
  * receipt number and the day) or cancelled, and while it is booked how to
  * pay for it when Sofie has saved a bankgiro or Swish number. No sign-in:
  * the token is the key. It is hashed and looked up by the hash; `null` for anything that
- * isn't a booking's token. Never the address.
+ * isn't a booking's token.
  */
 export const byToken = query({
   args: { token: v.string() },
@@ -597,6 +597,13 @@ const adminBookingValidator = v.object({
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   paidOn: v.union(v.string(), v.null()),
   participant: v.object({
+    /**
+     * Always empty: no address is asked for any more. An admin page loaded
+     * before that reads `address.street`, `.postalCode` and `.city`, and
+     * throws without them.
+     *
+     * @todo Remove once no admin page from before can be open (README, Schema changes).
+     */
     address: postalAddressValidator,
     email: v.string(),
     ...namePartsValidator.fields,
@@ -624,9 +631,8 @@ const adminBookingValidator = v.object({
 });
 
 /**
- * Admins: every booking of a course, any status, newest first, with the
- * address. `null` for anyone else, and `[]` for
- * an unknown course id.
+ * Admins: every booking of a course, any status, newest first. `null` for
+ * anyone else, and `[]` for an unknown course id.
  */
 export const listForCourse = query({
   args: { courseId: v.string() },
@@ -660,7 +666,7 @@ export const listForCourse = query({
         locale: booking.locale,
         paidOn: receipt?.payment.paidOn ?? null,
         participant: {
-          address: booking.participant.address,
+          address: { city: "", postalCode: "", street: "" },
           email: booking.participant.email,
           ...participantNamePartsFromStored(booking.participant),
           name: booking.participant.name,
@@ -685,7 +691,7 @@ const MAX_LISTED_BOOKINGS = 1000;
 
 /**
  * A booking in the lists across courses (`listAll`): who booked what, and
- * where the payment stands. Never the address.
+ * where the payment stands.
  */
 const bookingSummaryValidator = v.object({
   amountSek: v.number(),
@@ -721,9 +727,7 @@ const bookingSummaryValidator = v.object({
 /**
  * Admins: every booking of every course, any status, newest first, each
  * with its course and the days booked: what the bookings and customers
- * pages and the overview list. It carries no address (`personalData`
- * answers that for an export). `null` for anyone
- * else.
+ * pages and the overview list. `null` for anyone else.
  */
 export const listAll = query({
   args: {},
@@ -780,38 +784,25 @@ export const listAll = query({
 });
 
 /**
- * Admins: the address of the bookings named, for exporting a list that
- * `listAll` answered without it. Ids of no
- * booking are left out. `null` for anyone else.
+ * Admins: always `[]`, and `null` for anyone else. It answered the
+ * addresses an export of `listAll` needed; no address is kept any more. An
+ * admin page loaded before that still calls it for a CSV, which gives a
+ * booking it doesn't cover empty cells.
+ *
+ * @todo Remove once no admin page from before can be open (README, Schema changes).
  */
 export const personalData = query({
   args: { bookingIds: v.array(v.id("bookings")) },
-  handler: async (ctx, args) => {
-    if (!(await isAdminCaller(ctx))) {
-      return null;
-    }
-    const ids = [...new Set(args.bookingIds)].slice(0, MAX_LISTED_BOOKINGS);
-    const found = await Promise.all(ids.map(async (id) => await ctx.db.get("bookings", id)));
-    const bookings = found.flatMap((booking) => booking ?? []);
-    return bookings.map((booking) => ({
-      address: booking.participant.address,
-      id: booking._id,
-    }));
-  },
+  handler: async (ctx) => ((await isAdminCaller(ctx)) ? [] : null),
   returns: v.union(
-    v.array(
-      v.object({
-        address: postalAddressValidator,
-        id: v.id("bookings"),
-      }),
-    ),
+    v.array(v.object({ address: postalAddressValidator, id: v.id("bookings") })),
     v.null(),
   ),
 });
 
 /**
- * Admins: for every live course, how many bookings are `booked` (invoice
- * unpaid) and how many are `paid`, and the places left on each of its
+ * Admins: for every live course, how many bookings are `booked` (not
+ * paid yet) and how many are `paid`, and the places left on each of its
  * session days (`null` for no limit), as `courses.listPublic` counts them
  * but for drafts too. `null` for anyone else.
  */
@@ -1183,7 +1174,7 @@ export const cancel = machineMutation({
 
 // ---------------------------------------------------------------------------
 // Internal steps for `bookingEmail.ts`. They hand the actions only what an
-// email prints: never the address.
+// email prints.
 
 const emailParticipantValidator = v.object({ email: v.string(), name: v.string() });
 

@@ -2,8 +2,9 @@
 
 Convex backend for [Strong by Sofie](../README.md): Better Auth (email +
 password, password reset by email), user profiles with an admin flag, the
-courses the site shows, bookings of them (no online payment: Sofie invoices
-by hand), and the receipts she issues from `/admin` when an invoice is paid.
+courses the site shows, bookings of them (no online payment: participants
+pay by Swish or bankgiro), and the receipts she issues from `/admin` when
+the money has arrived.
 
 The auth layout is ported from [Marvetta](../../marvetta/README.md), which
 copied it from [Is Baby Out Yet?](../../isbabyoutyet/backend/README.md).
@@ -344,12 +345,12 @@ that deployment's address.
 ## Bookings
 
 A booking is one participant's place on a course. Nothing is paid online:
-the booking form asks what Sofie's own (Google) booking form asks, in its
-order: first and last name, address and email (what the invoice needs), the
-days, an Instagram username for the round's group chat, health and
-injuries, and for mammaträning the baby's age; then two boxes to tick. She
-invoices from Fortnox, and marks the booking paid at `/admin` when the
-money has arrived. Rows live in the `bookings` table and are never
+the booking form asks the days, first and last name and email, then what
+Sofie's own (Google) booking form asks: an Instagram username for the
+round's group chat, health and injuries, and for mammaträning the baby's
+age; then two boxes to tick. The participant pays by Swish or bankgiro
+with the details in the confirmation, and Sofie marks the booking paid at
+`/admin` when the money has arrived, which sends the receipt. Rows live in the `bookings` table and are never
 deleted: a confirmation that doesn't arrive leaves the booking standing,
 its places held, and the participant is asked to fix the address (below).
 Each booking is two small **state machines** on its row ([The booking's machines](#the-bookings-machines)).
@@ -416,11 +417,7 @@ reports the confirmation delivered; the place is held throughout.
     lastName: string; // "Efternamn", 1–60 characters once trimmed
     personalNumber?: string; // sent by a page from before; ignored, never stored (Schema changes)
     email: string;
-    address: {
-      street: string;
-      postalCode: string;
-      city: string;
-    } // postal code: 5 digits
+    address?: { street: string; postalCode: string; city: string }; // sent by a page from before; ignored, never stored (Schema changes)
   }
   details: {
     instagramHandle: string | null; // with or without "@"; given means Sofie adds them to the group chat
@@ -435,7 +432,7 @@ reports the confirmation delivered; the place is held throughout.
 // returns BookingStartResult (src/bookingRules.ts):
 //   { outcome: "booked"; booking: BookingConfirmation }
 // | { outcome: "rejected"; rejection: BookingRejection } (below)
-// BookingConfirmation (src/bookings.ts): never the address
+// BookingConfirmation (src/bookings.ts)
 {
   accessToken: string; // the key to /booking/<accessToken>: 22 base64url characters
   reference: string; // six characters, e.g. "K7QXMP"
@@ -554,8 +551,8 @@ a refused request never counts.
 Stored normalized: the first and last name with single spaces, and the
 full name (`participant.name`, "First Last") next to them, which is what
 the emails, the receipt's buyer, the booking's page and admin show; the
-email lowercased, the postal code as `NNN NN`, the
-Instagram handle without `@`, and the health text trimmed.
+email lowercased, the Instagram handle without `@`, and the health text
+trimmed.
 
 The two boxes are only required, never stored: `bookings.start` refuses a
 request without both set to `true` (Convex's argument validation, before
@@ -568,7 +565,7 @@ A request that can't be booked is answered, not thrown:
 `BookingRejection` ([`bookingRules.ts`](src/bookingRules.ts)). Convex
 reports every function that throws to Sentry, a `ConvexError` too (it
 arrives as "Uncaught ConvexError: …"), and a full day or a mistyped
-address is the person's to fix, not an error. It answers before it has
+email is the person's to fix, not an error. It answers before it has
 written anything. Only a request
 the argument validator refuses (say, a box not ticked) still throws.
 
@@ -580,27 +577,24 @@ the argument validator refuses (say, a box not ticked) still throws.
 }
 ```
 
-| `BookingProblem`              | When                                                                                         |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `COURSE_NOT_FOUND`            | `courseId` isn't a live course (reported alone)                                              |
-| `COURSE_NOT_OPEN`             | The course's status isn't `open` (draft, full or closed)                                     |
-| `COURSE_ENDED`                | The course is `open`, but its last class was before today in Stockholm                       |
-| `SESSIONS_EMPTY`              | No session day chosen                                                                        |
-| `SESSION_DUPLICATE`           | The same session id twice                                                                    |
-| `SESSION_UNKNOWN`             | A session id the course doesn't have                                                         |
-| `PRICE_MISSING`               | The course has no price for that number of days                                              |
-| `FIRST_NAME_INVALID`          | First name empty or longer than 60 characters (once trimmed)                                 |
-| `LAST_NAME_INVALID`           | Last name empty or longer than 60 characters (once trimmed)                                  |
-| `EMAIL_INVALID`               | Not an email address                                                                         |
-| `ADDRESS_STREET_INVALID`      | Street shorter than 2 or longer than 100 characters                                          |
-| `ADDRESS_POSTAL_CODE_INVALID` | Not five digits (spaces allowed), or starting with 0                                         |
-| `ADDRESS_CITY_INVALID`        | City empty or longer than 60 characters                                                      |
-| `HEALTH_TOO_LONG`             | Health and injuries over 2000 characters                                                     |
-| `BABY_AGE_TOO_LONG`           | Baby age over 60 characters (mammaträning)                                                   |
-| `INSTAGRAM_INVALID`           | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                           |
-| `TOO_MANY_ATTEMPTS`           | This email address has used its three bookings per ten minutes ([Rate limits](#rate-limits)) |
-| `BUSY`                        | 30 bookings site-wide in the last minute                                                     |
-| `SESSION_FULL`                | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused    |
+| `BookingProblem`     | When                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `COURSE_NOT_FOUND`   | `courseId` isn't a live course (reported alone)                                              |
+| `COURSE_NOT_OPEN`    | The course's status isn't `open` (draft, full or closed)                                     |
+| `COURSE_ENDED`       | The course is `open`, but its last class was before today in Stockholm                       |
+| `SESSIONS_EMPTY`     | No session day chosen                                                                        |
+| `SESSION_DUPLICATE`  | The same session id twice                                                                    |
+| `SESSION_UNKNOWN`    | A session id the course doesn't have                                                         |
+| `PRICE_MISSING`      | The course has no price for that number of days                                              |
+| `FIRST_NAME_INVALID` | First name empty or longer than 60 characters (once trimmed)                                 |
+| `LAST_NAME_INVALID`  | Last name empty or longer than 60 characters (once trimmed)                                  |
+| `EMAIL_INVALID`      | Not an email address                                                                         |
+| `HEALTH_TOO_LONG`    | Health and injuries over 2000 characters                                                     |
+| `BABY_AGE_TOO_LONG`  | Baby age over 60 characters (mammaträning)                                                   |
+| `INSTAGRAM_INVALID`  | Not an Instagram handle (letters, digits, `.` and `_`, at most 30)                           |
+| `TOO_MANY_ATTEMPTS`  | This email address has used its three bookings per ten minutes ([Rate limits](#rate-limits)) |
+| `BUSY`               | 30 bookings site-wide in the last minute                                                     |
+| `SESSION_FULL`       | A chosen day has no place left; `fullSessionIds` says which. The whole booking is refused    |
 
 The first sixteen come together from `checkBooking`, which the form can run
 itself before sending (`checkBooking({ course, request, today })`, with
@@ -863,7 +857,7 @@ it.
 It answers `null` for anything that isn't a booking's token: a wrong one,
 the reference, or text that doesn't have a token's shape (which is never
 hashed or looked up). The token is hashed with SHA-256 and the booking
-found through the `by_accessTokenHash` index. **Never the address.**
+found through the `by_accessTokenHash` index.
 
 The token ([`accessToken.ts`](src/accessToken.ts)) lives in three places
 only: the URL of the page, the two emails to the participant, and the
@@ -875,7 +869,7 @@ Sentry. The admin API never answers it.
 
 ### Admin API
 
-`bookings.listForCourse`, `bookings.listAll`, `bookings.personalData` and
+`bookings.listForCourse`, `bookings.listAll`, `bookings.personalData`,
 `bookings.counts` and `bookings.emailProblems` answer `null` to anyone who
 isn't an admin, like `courses.listAll`. `bookings.markPaid` and `bookings.cancel` throw `Not
 authenticated` / `Not authorized`, like `courses.create`.
@@ -900,7 +894,7 @@ authenticated` / `Not authorized`, like `courses.create`.
       lastName: string | null;
       email: string;
       personalNumber: null; // always; an admin page from before needs it (Schema changes)
-      address: { street: string; postalCode: string; city: string }; // postal code "NNN NN"
+      address: { street: ""; postalCode: ""; city: "" }; // always; an admin page from before needs it (Schema changes)
     };
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
     receiptNumber: string | null; // "2027-001"; null unless paid
@@ -923,7 +917,7 @@ authenticated` / `Not authorized`, like `courses.create`.
 
 - `bookings.listAll({})` → every booking of every course, any status, newest
   first (at most 1000): what the admin's bookings and customers pages and
-  its overview list. **It carries no address**:
+  its overview list:
 
   ```ts
   Array<{
@@ -956,10 +950,9 @@ authenticated` / `Not authorized`, like `courses.create`.
   The web app groups these by email address into its customers; there is
   no customers table.
 
-- `bookings.personalData({ bookingIds: Array<Id<"bookings">> })` →
-  `Array<{ id: Id<"bookings">; address: { street; postalCode; city } }>`:
-  the address of the bookings named, each once, ids of no booking left out.
-  The admin asks for it when it exports a list from `listAll` as CSV.
+- `bookings.personalData({ bookingIds: Array<Id<"bookings">> })` → `[]`,
+  always: an admin page from before asks it for the addresses of a CSV
+  export, and leaves their cells empty (Schema changes).
 - `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
   paid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
   for every live course, drafts included: how many bookings are unpaid and
@@ -1055,14 +1048,14 @@ fared ([Delivery status](#delivery-status)).
   "Betala 1 650 kr till bankgiro … eller Swish … senast 22 januari 2027,
   och märk betalningen med SBS…" (the due date, the day of booking plus
   the payment term, is the latest; paying sooner is what secures the
-  place, and the booking's page says the same), with the same as rows; with neither, that the invoice
-  comes separately from Sofie, as before.
+  place, and the booking's page says the same), with the same as rows; with neither, that Sofie
+  emails how to pay separately.
 - **Then:** once, when the confirmation settles or 15 minutes after
   booking ([The booking's machines](#the-bookings-machines)), a notification in Swedish, to every admin account's email
   address ([`adminNotificationEmails`](convex/admins.ts)): course, days,
   name, email, Instagram, health and injuries, baby age (mammaträning),
-  language, amount and reference, and a link to `/admin` for the
-  address. The demo admin is skipped
+  language, amount and reference, and a link to `/admin`, where she marks
+  it paid when the money arrives. The demo admin is skipped
   (`test@example.com` receives nothing), so a preview whose only admin is
   the demo one sends no notification.
 - **When a booking is marked paid:** the [receipt](#receipts) to the
@@ -1075,8 +1068,6 @@ fared ([Delivery status](#delivery-status)).
   ([`calendarLinks.ts`](src/calendarLinks.ts)), so it follows the course
   as it is when opened. A receipt for a course that
   is deleted or back to draft (or no longer has the booked days) has none.
-
-**No email carries the participant's address.**
 
 #### Sending and retrying
 
@@ -1782,10 +1773,11 @@ feed; the reset keeps `calendarFeedVisits` along with the tokens.
 The seller's **organisation number** (a sole trader's is her personnummer)
 and each booking's page token are encrypted before they are stored, so
 nobody can read them in the Convex dashboard, in an export or in a backup.
-A participant's personnummer is no longer asked for: an invoice needs only
-the buyer's name and address, and a receipt for friskvårdsbidrag none.
-Older bookings still hold theirs, sealed and read by nothing, until a
-cleanup removes them ([Schema changes](#schema-changes)). The address, name, email and health text are stored as they are.
+A participant's personnummer and postal address are no longer asked for:
+a receipt, for friskvårdsbidrag too, needs only the buyer's name. Older
+bookings still hold them, read by nothing, until a cleanup removes them
+([Schema changes](#schema-changes)). The name, email and health text are
+stored as they are.
 
 | Value                        | Stored as                                                              | Read by                                                         |
 | ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -1809,8 +1801,7 @@ booking already has.
 The plaintext exists only inside the function that needs it. It is never an
 argument of a scheduled function (those show in the dashboard), never in an
 email other than the organisation number on a receipt, never logged, and
-never in an error. The address is admin-only too: `bookings.start` doesn't
-echo it and no email carries it.
+never in an error.
 
 **The key** is the Convex environment variable `PERSONAL_DATA_KEY`: 32
 random bytes as base64.
@@ -2062,23 +2053,31 @@ exception is sparse-patch RPCs named `update` / `patch*` that take
 
 Five transients exist.
 
-**The participant's personnummer.** The booking form no longer asks for a
-personnummer, and nothing writes or reads one: not `bookings.start`, not
-the demo seed (`seed.ts`). Bookings made while it did still hold it sealed
-as `participant.personalNumberEncrypted`, and so may local and preview
-backends seeded before; those values stay as they are until a cleanup
-removes them. Convex refuses a deploy whose schema stored rows don't fit,
-so the field is optional in the table (`storedParticipantValidator` in
-[`bookingValidators.ts`](convex/bookingValidators.ts)) until no row has it.
+**The participant's personnummer and address.** The booking form no longer
+asks for a personnummer or a postal address, and nothing writes or reads
+them: not `bookings.start`, not the demo seed (`seed.ts`). Bookings made
+while it did still hold them, as `participant.personalNumberEncrypted`
+(sealed) and `participant.address`, and so may local and preview backends
+seeded before; those values stay as they are until a cleanup removes
+them. Convex refuses a deploy whose schema stored rows don't fit, so both
+fields are optional in the table (`storedParticipantValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) until no row has
+them.
 
 Pages loaded before the change keep working while they are open:
-`bookings.start` still takes a `participant.personalNumber` (optional,
-ignored, never stored), and `listForCourse` answers `personalNumber: null`,
-which an old admin card shows as "can't be read" (without it, it throws).
 
-**To finish it:** a cleanup that removes the field from every booking,
-shipped and run on production on its own, then a PR that drops the field,
-these two compat fields and the cleanup.
+- `bookings.start` still takes a `participant.personalNumber` and a
+  `participant.address` (optional, ignored, never stored).
+- `listForCourse` answers `personalNumber: null`, which an old admin card
+  shows as "can't be read", and an empty `address` (`""` for each part),
+  which it shows as blank lines and puts in its CSV as empty cells.
+  Without them, it throws.
+- `bookings.personalData` answers `[]`, so an old bookings page's CSV
+  export gives every booking empty address cells.
+
+**To finish it:** a cleanup that removes both fields from every booking,
+shipped and run on production on its own, then a PR that drops the
+fields, these compat fields, `personalData` and the cleanup.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-

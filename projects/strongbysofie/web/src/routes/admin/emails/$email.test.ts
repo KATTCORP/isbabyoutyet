@@ -31,7 +31,7 @@ test("an email's preview is rendered in the loader, in the page's language unles
   expect(sv.rendered.text).toContain("Inkl. 6\u00A0% moms");
 
   const en = await loader({
-    deps: { lang: "en", variant: "single-invoice", vat: "unregistered" },
+    deps: { lang: "en", variant: "single-pay-later", vat: "unregistered" },
     params: { email: "booking-confirmation" },
   });
   expect(en.rendered.subject).toBe("You're booked: Between-the-holidays class 🥊");

@@ -58,7 +58,7 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
  * Everyone who has booked, one row per email address, the latest first:
  * name, email, how many bookings and which courses, and when they
  * last booked. Opening one shows their bookings, each leading to its card
- * on the course's page. No address here.
+ * on the course's page.
  *
  * @internal Exported for tests.
  */

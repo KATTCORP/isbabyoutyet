@@ -71,7 +71,6 @@ async function bookAs(t: TestConvex, email: string) {
       details: { babyAge: null, health: "", instagramHandle: null },
       locale: "sv",
       participant: {
-        address: { city: "Malmö", postalCode: "21134", street: "Exempelgatan 1" },
         email,
         firstName: "Test",
         lastName: "Testsson",

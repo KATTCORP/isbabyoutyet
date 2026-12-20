@@ -54,9 +54,6 @@ function day(name: RegExp) {
 function fillRequired() {
   fill(m.book_first_name_label(), "  Anna   Maria ");
   fill(m.book_last_name_label(), " Andersson ");
-  fill(m.book_street_label(), "Exempelgatan 1");
-  fill(m.book_postal_code_label(), "21134");
-  fill(m.book_city_label(), "Malmö");
   fill(m.book_email_label(), " Anna@Example.com ");
   fireEvent.click(screen.getByLabelText(m.book_ready_label()));
   fireEvent.click(screen.getByLabelText(m.book_accept_terms_label()));
@@ -127,7 +124,6 @@ describe("what the form sends", () => {
       },
       locale: "en",
       participant: {
-        address: { city: "Malmö", postalCode: "21134", street: "Exempelgatan 1" },
         email: "Anna@Example.com",
         firstName: "Anna   Maria",
         lastName: "Andersson",
@@ -207,9 +203,6 @@ describe("what the form sends", () => {
       expect.stringContaining("Torsdagar"),
       m.book_first_name_label(),
       m.book_last_name_label(),
-      m.book_street_label(),
-      m.book_postal_code_label(),
-      m.book_city_label(),
       m.book_email_label(),
       m.book_instagram_label(),
       m.book_health_label(),
@@ -506,10 +499,11 @@ describe("the bar and the steps", () => {
     fireEvent.click(day(/Torsdagar/));
     expect(stepsDone(view)).toBe(1);
     fillRequired();
-    // Days, about you, and the optional "before we train", then the terms.
-    expect(stepsDone(view)).toBe(4);
+    // Days, about you (its questions about training are optional), then the terms.
+    expect(stepsDone(view)).toBe(3);
+    // A step holds every step under it back.
     fill(m.book_instagram_label(), "not a handle!");
-    expect(stepsDone(view)).toBe(2);
+    expect(stepsDone(view)).toBe(1);
     expect(screen.queryByText(m.book_validation_instagram())).toBeNull();
   });
 
@@ -543,7 +537,6 @@ describe("checking before sending", () => {
       />,
     );
 
-    fill(m.book_postal_code_label(), "2113");
     fill(m.book_instagram_label(), "not a handle!");
     submit();
 
@@ -553,9 +546,6 @@ describe("checking before sending", () => {
       m.book_validation_first_name(),
       m.book_validation_last_name(),
       m.book_validation_email(),
-      m.book_validation_street(),
-      m.book_validation_postal_code(),
-      m.book_validation_city(),
       m.book_validation_instagram(),
       m.book_validation_ready(),
     ]) {
@@ -673,9 +663,6 @@ describe("what bookings.start says no to", () => {
     ["FIRST_NAME_INVALID", m.book_first_name_label],
     ["LAST_NAME_INVALID", m.book_last_name_label],
     ["EMAIL_INVALID", m.book_email_label],
-    ["ADDRESS_STREET_INVALID", m.book_street_label],
-    ["ADDRESS_POSTAL_CODE_INVALID", m.book_postal_code_label],
-    ["ADDRESS_CITY_INVALID", m.book_city_label],
     ["BABY_AGE_TOO_LONG", m.book_baby_age_label],
     ["INSTAGRAM_INVALID", m.book_instagram_label],
     ["HEALTH_TOO_LONG", m.book_health_label],
@@ -756,8 +743,8 @@ describe("what bookings.start says no to", () => {
     expect(await screen.findByText(m.book_problem_session_full({ days: "tisdagar" }))).toBeTruthy();
     expect(day(/Tisdagar/).checked).toBe(false);
     expect(day(/Torsdagar/).checked).toBe(true);
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_street_label()).value).toBe(
-      "Exempelgatan 1",
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_last_name_label()).value).toBe(
+      " Andersson ",
     );
   });
 
@@ -829,8 +816,8 @@ describe("what bookings.start says no to", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe(m.book_failed());
     // Still there to send again.
-    expect(screen.getByLabelText<HTMLInputElement>(m.book_street_label()).value).toBe(
-      "Exempelgatan 1",
+    expect(screen.getByLabelText<HTMLInputElement>(m.book_last_name_label()).value).toBe(
+      " Andersson ",
     );
   });
 });

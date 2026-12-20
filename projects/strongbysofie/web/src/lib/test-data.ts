@@ -17,32 +17,26 @@ import type { CourseFormValues } from "@/lib/course-form";
 /** What a test booking types into the booking form, apart from its days. */
 export type TestBooking = {
   readonly babyAge: string;
-  readonly city: string;
   readonly email: string;
   readonly firstName: string;
   readonly health: string;
   readonly instagramHandle: string;
   readonly lastName: string;
-  readonly postalCode: string;
-  readonly street: string;
 };
 
 /**
  * A participant numbered `suffix`, so one test booking after another has
- * its own name and address and stays under the limit of three bookings per
+ * its own name and email address and stays under the limit of three bookings per
  * email address in ten minutes.
  */
 export function testBooking(suffix: number): TestBooking {
   return {
     babyAge: "5 månader",
-    city: "Malmö",
     email: `test.testsson.${suffix}@example.com`,
     firstName: "Test",
     health: "Testbokning. Lite ont i ena axeln sedan förlossningen.",
     instagramHandle: "test.tranar",
     lastName: `Testsson ${suffix}`,
-    postalCode: "211 00",
-    street: `Exempelgatan ${suffix}`,
   };
 }
 

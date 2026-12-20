@@ -1,9 +1,7 @@
 import {
   BABY_AGE_MAX_LENGTH,
-  CITY_MAX_LENGTH,
   HEALTH_MAX_LENGTH,
   NAME_PART_MAX_LENGTH,
-  STREET_MAX_LENGTH,
   checkBooking,
 } from "@strongbysofie/backend/src/bookingRules";
 import type { BookingRequest } from "@strongbysofie/backend/src/bookingRules";
@@ -49,15 +47,12 @@ export type BookingFormValues = {
   acceptedResponsibility: boolean;
   acceptedTerms: boolean;
   babyAge: string;
-  city: string;
   email: string;
   firstName: string;
   health: string;
   instagramHandle: string;
   lastName: string;
-  postalCode: string;
   sessionIds: Array<string>;
-  street: string;
 };
 
 type BookingFormControl = Control<BookingFormValues, unknown, StartBookingArgs>;
@@ -72,15 +67,12 @@ function bookingFormValues(course: PublicCourse): BookingFormValues {
     acceptedResponsibility: false,
     acceptedTerms: false,
     babyAge: "",
-    city: "",
     email: "",
     firstName: "",
     health: "",
     instagramHandle: "",
     lastName: "",
-    postalCode: "",
     sessionIds: only && !isSessionFull(only) ? [only.id] : [],
-    street: "",
   };
 }
 
@@ -109,11 +101,6 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
       instagramHandle: optionalText(values.instagramHandle),
     },
     participant: {
-      address: {
-        city: values.city.trim(),
-        postalCode: values.postalCode.trim(),
-        street: values.street.trim(),
-      },
       email: values.email.trim(),
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
@@ -168,15 +155,12 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
       acceptedResponsibility: z.boolean(),
       acceptedTerms: z.boolean(),
       babyAge: z.string(),
-      city: z.string(),
       email: z.string(),
       firstName: z.string(),
       health: z.string(),
       instagramHandle: z.string(),
       lastName: z.string(),
-      postalCode: z.string(),
       sessionIds: z.array(z.string()),
-      street: z.string(),
     })
     .transform((values, ctx): StartBookingArgs => {
       const issues = formIssues(values, target);
@@ -221,14 +205,14 @@ const DAY_CHOICE = cn(
 );
 
 /**
- * The form's four steps, top to bottom, and the fields each is done with.
- * "Before we train" asks nothing that is required, so it is done as soon as
- * the steps above it are.
+ * The form's three steps, top to bottom, and the fields each is done with:
+ * the days, who you are (name and email required; Instagram, health and the
+ * baby's age optional, so they only hold a step back when too long or not a
+ * handle), and the two boxes to tick.
  */
 const STEP_FIELDS = [
   ["sessionIds"],
-  ["firstName", "lastName", "street", "postalCode", "city", "email"],
-  ["instagramHandle", "health", "babyAge"],
+  ["firstName", "lastName", "email", "instagramHandle", "health", "babyAge"],
   ["acceptedResponsibility", "acceptedTerms"],
 ] as const satisfies ReadonlyArray<ReadonlyArray<FormIssue["field"]>>;
 
@@ -237,15 +221,12 @@ const FORM_FIELDS = [
   "acceptedResponsibility",
   "acceptedTerms",
   "babyAge",
-  "city",
   "email",
   "firstName",
   "health",
   "instagramHandle",
   "lastName",
-  "postalCode",
   "sessionIds",
-  "street",
 ] as const satisfies ReadonlyArray<keyof BookingFormValues>;
 
 /** Which step a section is, for its badge. */
@@ -462,20 +443,12 @@ function DayCards(props: {
   );
 }
 
-type TextFieldName =
-  | "babyAge"
-  | "city"
-  | "email"
-  | "firstName"
-  | "instagramHandle"
-  | "lastName"
-  | "postalCode"
-  | "street";
+type TextFieldName = "babyAge" | "email" | "firstName" | "instagramHandle" | "lastName";
 
 /** How an input helps the keyboard and the browser's autofill. */
 type TextFieldInput = {
   autoComplete: string;
-  inputMode: "email" | "numeric" | "text";
+  inputMode: "email" | "text";
   maxLength: number;
   placeholder: string | undefined;
   type: "email" | "text";
@@ -643,12 +616,12 @@ const TEXT = {
 } as const satisfies TextFieldInput;
 
 /**
- * The booking form, asking what Sofie's own form asks: first the session
- * days, with the places left on each (full days can't be picked) and the
- * price for the days picked, so the choice that matters comes before the
- * paperwork; then first and last name, address and email;
- * Instagram (for the group chat), health and injuries, and mammaträning's
- * baby age; then that she listens to her body, and the course kind's terms.
+ * The booking form, in three steps: first the session days, with the
+ * places left on each (full days can't be picked) and the price for the
+ * days picked, so the choice that matters comes first; then who you are:
+ * first and last name, email, and Sofie's own questions (Instagram for the
+ * group chat, health and injuries, and mammaträning's baby age), all
+ * optional; then that you listen to your body, and the course kind's terms.
  *
  * It checks itself with the backend's `checkBooking`, then hands
  * `bookings.start` args to `onBook`. A
@@ -746,7 +719,8 @@ export function BookingFormView(props: {
         </Section>
 
         <Section legend={m.book_about_you()} step={{ control, index: 1, target }}>
-          <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+          {/* Side by side even on a phone: two short words, and one row less to scroll. */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <TextField
               control={control}
               hint={null}
@@ -765,29 +739,6 @@ export function BookingFormView(props: {
           <TextField
             control={control}
             hint={null}
-            input={{ ...TEXT, autoComplete: "street-address", maxLength: STREET_MAX_LENGTH }}
-            label={m.book_street_label()}
-            name="street"
-          />
-          <div className="grid grid-cols-[9rem_1fr] gap-4">
-            <TextField
-              control={control}
-              hint={null}
-              input={{ ...TEXT, autoComplete: "postal-code", inputMode: "numeric", maxLength: 10 }}
-              label={m.book_postal_code_label()}
-              name="postalCode"
-            />
-            <TextField
-              control={control}
-              hint={null}
-              input={{ ...TEXT, autoComplete: "address-level2", maxLength: CITY_MAX_LENGTH }}
-              label={m.book_city_label()}
-              name="city"
-            />
-          </div>
-          <TextField
-            control={control}
-            hint={null}
             input={{ ...TEXT, autoComplete: "email", inputMode: "email", type: "email" }}
             label={m.book_email_label()}
             name="email"
@@ -800,9 +751,6 @@ export function BookingFormView(props: {
               }}
             />
           ) : null}
-        </Section>
-
-        <Section legend={m.book_training_legend()} step={{ control, index: 2, target }}>
           <TextField
             control={control}
             hint={m.book_instagram_hint()}
@@ -846,7 +794,7 @@ export function BookingFormView(props: {
           ) : null}
         </Section>
 
-        <Section legend={m.book_terms_legend()} step={{ control, index: 3, target }}>
+        <Section legend={m.book_terms_legend()} step={{ control, index: 2, target }}>
           <CheckboxField
             control={control}
             label={m.book_ready_label()}
@@ -863,7 +811,9 @@ export function BookingFormView(props: {
         </Section>
 
         <BookingBar control={control} target={target} />
-        <p className="-mt-7 text-center text-base text-muted-foreground">{m.book_invoice_note()}</p>
+        <p className="-mt-7 text-center text-base text-muted-foreground">
+          {m.book_pay_later_note()}
+        </p>
       </div>
     </Form>
   );

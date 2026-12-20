@@ -47,11 +47,12 @@ type ConfirmationCopy = {
   readonly groupChatWithHandle: (handle: string) => string;
   readonly heading: string;
   readonly intro: string;
-  readonly invoice: string;
   readonly labels: Record<
     "amount" | "course" | "day" | "days" | "place" | "reference" | "start" | "weeks",
     string
   >;
+  /** When Sofie has no bankgiro or Swish saved: how to pay comes in an email of its own. */
+  readonly payLater: string;
   readonly payment: {
     readonly intro: (words: PaymentWords) => string;
     readonly labels: Record<"amount" | "bankgiro" | "dueDate" | "reference" | "swish", string>;
@@ -88,8 +89,6 @@ export const CONFIRMATION_COPY = {
       `I'll add you (@${handle}) to the Instagram group chat before we start.`,
     heading: "You're booked! 🥊",
     intro: "I'm so happy you're joining me! Your place is booked. 💛",
-    invoice:
-      "The invoice comes from me in a separate email. Once it's paid I'll send you a receipt, which also works for a wellness allowance (friskvårdsbidrag).",
     labels: {
       amount: "Price",
       course: "Course",
@@ -100,6 +99,8 @@ export const CONFIRMATION_COPY = {
       start: "Starts",
       weeks: "Length",
     },
+    payLater:
+      "I'll email you separately about how to pay. Once you've paid I'll send you a receipt, which also works for a wellness allowance (friskvårdsbidrag).",
     payment: {
       intro: (words: PaymentWords) =>
         `Pay ${words.amount} to ${payTo(words, "or")} by ${words.dueDate}, and mark the payment with ${words.reference} so I know it's yours. The date is the latest; the sooner, the surer your spot.`,
@@ -134,8 +135,6 @@ export const CONFIRMATION_COPY = {
       `Jag lägger till dig (@${handle}) i gruppchatten på Instagram innan vi börjar.`,
     heading: "Du är bokad! 🥊",
     intro: "Vad roligt att du vill träna med mig! Din plats är bokad. 💛",
-    invoice:
-      "Fakturan kommer från mig i ett separat mejl. När den är betald skickar jag ett kvitto, som också funkar för friskvårdsbidrag.",
     labels: {
       amount: "Pris",
       course: "Kurs",
@@ -146,6 +145,8 @@ export const CONFIRMATION_COPY = {
       start: "Start",
       weeks: "Längd",
     },
+    payLater:
+      "Jag mejlar dig separat om hur du betalar. När du har betalat skickar jag ett kvitto, som också funkar för friskvårdsbidrag.",
     payment: {
       intro: (words: PaymentWords) =>
         `Betala ${words.amount} till ${payTo(words, "eller")} senast ${words.dueDate}, och märk betalningen med ${words.reference} så att jag vet att den är din. Datumet är det senaste – ju förr, desto säkrare är din plats.`,
@@ -218,13 +219,13 @@ type NotificationCopy = {
 /** The admins' notification: always Swedish. */
 export const NOTIFICATION_COPY = {
   adminButton: "Öppna admin",
-  adminIntro: "Adressen till fakturan hittar du i admin:",
+  adminIntro: "När pengarna har kommit markerar du bokningen som betald i admin:",
   confirmation: {
     delivered: (email: string) => `Bekräftelsen är levererad till ${email}.`,
     pending: (email: string) => `Bekräftelsen till ${email} skickas fortfarande.`,
     sent: (email: string) => `Bekräftelsen är skickad till ${email} (ingen leveransrapport än).`,
     undelivered: (email: string) =>
-      `Bekräftelsen kom inte fram till ${email}. Hör av dig till hen på annat sätt, så att fakturan också når fram.`,
+      `Bekräftelsen kom inte fram till ${email}. Hör av dig till hen på annat sätt, så att hen vet hur hen betalar.`,
   },
   heading: "Ny bokning! 🎉",
   intro: (title: string) => `Ny bokning till ${title}! 🎉`,

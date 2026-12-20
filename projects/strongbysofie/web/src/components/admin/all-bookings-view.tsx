@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Label } from "@workspace/ui/components/label";
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select";
-import { Spinner } from "@workspace/ui/components/spinner";
 
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
@@ -60,8 +59,7 @@ function status(value: string) {
 /**
  * Every booking across the courses, newest first, to filter by course and
  * by status. Each row leads to the booking's card on its course's page;
- * "Ladda ner CSV" exports what the filter shows (the page fetches the
- * addresses for it then, and not before).
+ * "Ladda ner CSV" exports what the filter shows.
  *
  * @internal Exported for tests.
  */
@@ -69,8 +67,6 @@ export function AllBookingsView(props: {
   bookings: ReadonlyArray<BookingSummary>;
   /** Course ids in the admin's order (`orderedCourses`), for the course filter. */
   courseOrder: ReadonlyArray<string>;
-  /** A CSV is being fetched and built. */
-  downloading: boolean;
   filter: BookingFilter;
   locale: Locale;
   onDownload: (bookings: ReadonlyArray<BookingSummary>) => void;
@@ -100,16 +96,14 @@ export function AllBookingsView(props: {
       <PageHeader
         actions={
           <Button
-            aria-busy={props.downloading}
             className="h-11"
-            disabled={props.downloading || shown.length === 0}
+            disabled={shown.length === 0}
             onClick={() => {
               props.onDownload(shown);
             }}
             type="button"
             variant="secondary"
           >
-            {props.downloading ? <Spinner className="size-4" /> : null}
             {m.admin_bookings_download_csv()}
           </Button>
         }

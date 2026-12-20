@@ -20,8 +20,6 @@ import {
   signedInUser,
 } from "./test.setup";
 
-const STREET = "Hemliga gatan 7";
-
 /**
  * A backend on 12 January 2027 with fake timers (scheduled emails run only
  * when a test lets them) and `console.log` captured, which is where local
@@ -97,7 +95,6 @@ async function sofie(t: TestConvex) {
 function participant(name: string): StartArgs["participant"] {
   const [firstName = "", ...rest] = name.split(" ");
   return {
-    address: { city: "Malmö", postalCode: "21134", street: STREET },
     email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
     firstName,
     lastName: rest.join(" "),
@@ -251,9 +248,6 @@ test("a booking is priced from the course and answered once, without the address
     lastName: "Andersson",
     name: "Anna Maria Andersson",
   });
-  const answered = JSON.stringify(confirmation);
-  expect(answered).not.toContain(STREET);
-  expect(answered).not.toContain("211 34");
 
   // One day costs the course's price for one day, whatever the browser says.
   const oneDay = await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
@@ -286,7 +280,6 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
     instagramHandle: "anna.tranar",
   });
   expect(Object.keys(row.participant).toSorted()).toEqual([
-    "address",
     "email",
     "firstName",
     "lastName",
@@ -338,7 +331,7 @@ test("a booking made before the form changed still lists, its note shown as heal
   });
 });
 
-test("an admin lists a course's bookings, newest first, with the address", async () => {
+test("an admin lists a course's bookings, newest first", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -380,7 +373,8 @@ test("an admin lists a course's bookings, newest first, with the address", async
     locale: "sv",
     paidOn: null,
     participant: {
-      address: { city: "Malmö", postalCode: "211 34", street: STREET },
+      // Always empty: an admin page from before reads it (Schema changes).
+      address: { city: "", postalCode: "", street: "" },
       email: "anna.andersson@example.com",
       firstName: "Anna",
       lastName: "Andersson",
@@ -439,9 +433,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
     status: "confirmed",
   });
   const everything = JSON.stringify(page);
-  for (const hidden of [STREET, "211 34", "Lite ont i axeln"]) {
-    expect(everything).not.toContain(hidden);
-  }
+  expect(everything).not.toContain("Lite ont i axeln");
   expect((await t.query(api.bookings.byToken, { token: bea.accessToken }))?.reference).toBe(
     bea.reference,
   );
@@ -709,35 +701,41 @@ test("admins list every booking across courses, newest first, without the addres
       status: "paid",
     }),
   ]);
-  const everything = JSON.stringify(listed);
-  expect(everything).not.toContain(STREET);
-  expect(everything).not.toContain("v1.");
+  expect(JSON.stringify(listed)).not.toContain("v1.");
 });
 
-test("admins get the address of the bookings an export names", async () => {
+test("an admin page from before asking for addresses for an export gets none", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
-  await book(t, { courseId, name: "Bea Berg", sessionIds: ["thu"] });
-  const gone = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
   const annaId = (await bookingRow(t, anna.reference))._id;
-  const goneId = (await bookingRow(t, gone.reference))._id;
-  await t.run(async (ctx) => {
-    await ctx.db.delete("bookings", goneId);
-  });
 
-  // Only the ones asked for, each once; an id of no booking is left out.
-  expect(
-    await admin.query(api.bookings.personalData, { bookingIds: [annaId, goneId, annaId] }),
-  ).toEqual([
-    {
-      address: { city: "Malmö", postalCode: "211 34", street: STREET },
-      id: annaId,
-    },
-  ]);
-  expect(await admin.query(api.bookings.personalData, { bookingIds: [] })).toEqual([]);
+  // `[]`: its export gives every booking empty address cells.
+  expect(await admin.query(api.bookings.personalData, { bookingIds: [annaId] })).toEqual([]);
+});
+
+test("a booking page from before the form stopped asking for an address still books, and the address isn't kept", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const args = startArgs(courseId);
+
+  const booked = await bookedOf(
+    t.mutation(api.bookings.start, {
+      ...args,
+      participant: {
+        ...args.participant,
+        address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
+      },
+    }),
+  );
+
+  const row = await bookingRow(t, booked.reference);
+  expect(row.participant).not.toHaveProperty("address");
+  expect(JSON.stringify(row)).not.toContain("Hemliga");
 });
 
 test("a booking page from before the form stopped asking still books, and its personnummer isn't kept", async () => {
@@ -759,7 +757,7 @@ test("a booking page from before the form stopped asking still books, and its pe
   expect(JSON.stringify(row)).not.toContain("9802");
 });
 
-test("a booking stored with a personnummer, from before the form stopped asking, still lists without it", async () => {
+test("a booking stored with a personnummer and an address, from before the form stopped asking, still lists without them", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -770,6 +768,7 @@ test("a booking stored with a personnummer, from before the form stopped asking,
     await ctx.db.patch("bookings", row._id, {
       participant: {
         ...row.participant,
+        address: { city: "Malmö", postalCode: "211 34", street: "Hemliga gatan 7" },
         personalNumberEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
       },
     });
@@ -779,9 +778,9 @@ test("a booking stored with a personnummer, from before the form stopped asking,
   expect(listed?.reference).toBe(booked.reference);
   // `null`, which an admin page from before shows as "can't be read".
   expect(listed?.participant.personalNumber).toBeNull();
-  expect(await admin.query(api.bookings.personalData, { bookingIds: [row._id] })).toEqual([
-    { address: row.participant.address, id: row._id },
-  ]);
+  // Empty, which an admin page from before shows as blank lines.
+  expect(listed?.participant.address).toEqual({ city: "", postalCode: "", street: "" });
+  expect(await admin.query(api.bookings.personalData, { bookingIds: [row._id] })).toEqual([]);
 });
 
 /** How many times a purge of the course pages was asked for (`cdnPurge.ts`'s mark version). */
@@ -929,7 +928,7 @@ test("a course without a limit takes any number, and lowering a limit never show
   ).toMatchObject({ fullSessionIds: ["tue"] });
 });
 
-test("start refuses a bad address, with every reason, and stores nothing", async () => {
+test("start refuses a bad name and email, with every reason, and stores nothing", async () => {
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
@@ -941,17 +940,14 @@ test("start refuses a bad address, with every reason, and stores nothing", async
       t.mutation(
         api.bookings.start,
         startArgs(courseId, {
-          participant: {
-            ...base,
-            address: { city: " ", postalCode: "2113", street: "" },
-          },
+          participant: { ...base, email: "nope", firstName: " " },
         }),
       ),
     ),
   ).toEqual({
     code: "BOOKING_REJECTED",
     fullSessionIds: [],
-    problems: ["ADDRESS_STREET_INVALID", "ADDRESS_POSTAL_CODE_INVALID", "ADDRESS_CITY_INVALID"],
+    problems: ["FIRST_NAME_INVALID", "EMAIL_INVALID"],
   });
   expect(
     await rejectionOf(
@@ -1101,11 +1097,9 @@ test("a booking sends one confirmation and tells the admins, with no address", a
   ]) {
     expect(notification?.text).toContain(expected);
   }
-  // No seller details saved: the invoice comes by email.
-  expect(confirmation?.text).toContain("Fakturan kommer från mig i ett separat mejl");
+  // No seller details saved: how to pay comes by email.
+  expect(confirmation?.text).toContain("Jag mejlar dig separat om hur du betalar");
   const everything = JSON.stringify(sent);
-  expect(everything).not.toContain(STREET);
-  expect(everything).not.toContain("211 34");
   expect(everything).not.toContain("v1.");
 
   // Each is delivered, as the fake sender's webhook events say: nothing reached Resend.
@@ -1497,8 +1491,6 @@ test("each receipt is emailed once, with the seller's number readable and no add
   ]) {
     expect(sent[0]?.text).toContain(expected);
   }
-  const everything = JSON.stringify(sent);
-  expect(everything).not.toContain(STREET);
   expect((await bookingRow(t, anna.reference)).emails.receiptSentAt).not.toBeNull();
 });
 
