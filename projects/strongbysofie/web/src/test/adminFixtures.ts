@@ -30,12 +30,10 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
     locale: "sv",
     paidOn: null,
     participant: {
-      address: { city: "", postalCode: "", street: "" },
       email: "anna@example.com",
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
-      personalNumber: null,
     },
     paymentMethod: null,
     receiptEmailedAt: null,
