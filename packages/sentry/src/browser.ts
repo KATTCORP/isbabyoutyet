@@ -27,6 +27,15 @@ export function addRouterTracing(
 
 /** Router `defaultOnCatch`. Errors caught by the router's own boundary are not automatic. */
 export function reportRouterError(cause: unknown, _errorInfo: ErrorInfo) {
+  reportError(cause);
+}
+
+/**
+ * Report an error the app caught itself, so it never reaches Sentry's global
+ * handlers: for example a form's unexpected submit error, which the app
+ * shows as a toast.
+ */
+export function reportError(cause: unknown) {
   if (getClient() === undefined) {
     return;
   }

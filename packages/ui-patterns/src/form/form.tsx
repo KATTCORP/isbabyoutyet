@@ -4,7 +4,6 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -12,16 +11,24 @@ import {
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { useId, useRef, type ComponentProps, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useRef,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import type { DefaultValues, FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
-import { FormProvider, useForm, useFormState } from "react-hook-form";
+import { FormProvider as HookFormProvider, useForm, useFormState } from "react-hook-form";
 
 import {
-  FormGuardProvider as GuardProvider,
+  FormGuardProvider,
+  useFormGuard,
   useRegisterFormState,
   type DiscardPromptProps,
-  type FormGuardHandle,
 } from "../form-guard/index.js";
+import { AlertDialogContent } from "../overlays/index.js";
 
 /** A React Hook Form form plus the `id` its {@link Form} element gets. */
 export interface UseStandardForm<
@@ -52,38 +59,48 @@ export function useStandardForm<TInput extends FieldValues, TContext, TOutput>(
   return { ...form, id };
 }
 
-/** The discard prompt's copy, in the app's language. */
-export interface DiscardMessages {
+/** The leave-page prompt's copy, in the app's language. */
+export interface FormGuardMessages {
   description: string;
   discard: string;
   keepEditing: string;
   title: string;
 }
 
+/** What `Form` calls with a submit error its `handleSubmit` did not handle. */
+const SubmitErrorContext = createContext<((cause: unknown) => void) | null>(null);
+
 /**
- * Wrap an overlay's or a page's forms so leaving with unsaved edits asks
- * first. The outermost provider shows the discard prompt, an `AlertDialog`
- * saying `messages`.
+ * The app's forms, set up once at its root. Leaving a page (in-app
+ * navigation, a reload, closing the tab) while a form has unsaved edits asks
+ * first, in an `AlertDialog` saying `guard`. A submit error a form's
+ * `handleSubmit` did not handle goes to `onError`, e.g. to show a generic
+ * toast and report it.
  */
-export function FormGuardProvider(props: {
+export function FormProvider(props: {
   children: ReactNode;
-  guard: FormGuardHandle;
-  messages: DiscardMessages;
+  /** The leave-page prompt's copy. */
+  guard: FormGuardMessages;
+  /** Called with whatever a `Form`'s `handleSubmit` throws. */
+  onError: (cause: unknown) => void;
 }) {
+  const guard = useFormGuard(null);
   return (
-    <GuardProvider
-      guard={props.guard}
-      renderDiscardPrompt={(promptProps) => (
-        <DiscardDialog {...promptProps} messages={props.messages} />
-      )}
-    >
-      {props.children}
-    </GuardProvider>
+    <SubmitErrorContext value={props.onError}>
+      <FormGuardProvider
+        guard={guard}
+        renderDiscardPrompt={(promptProps) => (
+          <DiscardDialog {...promptProps} messages={props.guard} />
+        )}
+      >
+        {props.children}
+      </FormGuardProvider>
+    </SubmitErrorContext>
   );
 }
 
-/** The discard prompt; the guard mounts it once at the stack root. */
-function DiscardDialog(props: DiscardPromptProps & { messages: DiscardMessages }) {
+/** The leave-page prompt; the guard mounts it once at the stack root. */
+function DiscardDialog(props: DiscardPromptProps & { messages: FormGuardMessages }) {
   // The dialog closing after "Discard" is not "keep editing".
   const discardingRef = useRef(false);
   return (
@@ -120,13 +137,13 @@ function DiscardDialog(props: DiscardPromptProps & { messages: DiscardMessages }
 
 /**
  * A form whose submit runs `handleSubmit` with the parsed values, one submit
- * at a time. It registers its state with the nearest form-guard provider, if
- * any.
+ * at a time, inside the app's {@link FormProvider}. It registers its state
+ * with the leave-page guard.
  *
  * `handleSubmit` handles the problems it expects itself (a toast, a field or
- * root error). Anything else it throws is not caught: the submit fails
- * (`isSubmitSuccessful` stays false, so the guard re-arms) and the error
- * surfaces as an unhandled promise rejection, which Sentry reports.
+ * root error). Anything else it throws fails the submit
+ * (`isSubmitSuccessful` stays false, so the guard keeps the edits) and goes
+ * to the provider's `onError`.
  *
  * `confirm`, unless `null`, runs once the values are valid and before anything
  * submits; "no" (`false`) submits nothing and leaves the form as it was,
@@ -139,6 +156,7 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   form: UseStandardForm<TInput, TContext, TOutput>;
   handleSubmit: (values: TOutput) => Promise<void>;
 }) {
+  const onError = useContext(SubmitErrorContext);
   const formState = useFormState({ control: props.form.control });
   useRegisterFormState({
     isDirty: formState.isDirty,
@@ -149,8 +167,11 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   // `isSubmitting` only disables the button on the next render. A second
   // submit event before that (a double tap) would send the form twice.
   const submittingRef = useRef(false);
+  if (onError === null) {
+    throw new Error("Form needs a FormProvider above it");
+  }
   return (
-    <FormProvider {...rest}>
+    <HookFormProvider {...rest}>
       <form
         id={id}
         // A submit before hydration posts natively instead of a GET that
@@ -164,7 +185,7 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
           }
           submittingRef.current = true;
           // RHF's handleSubmit rethrows what `props.handleSubmit` throws,
-          // after marking the submit unsuccessful.
+          // after marking the submit unsuccessful; caught below.
           const submit = rest.handleSubmit(async (values) => {
             await props.handleSubmit(values);
           });
@@ -186,15 +207,20 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
                 await submit(event);
               })
             : submit(event);
-          // Not caught: an unexpected error stays an unhandled rejection.
-          void submitted.finally(() => {
-            submittingRef.current = false;
-          });
+          void submitted.then(
+            () => {
+              submittingRef.current = false;
+            },
+            (error: unknown) => {
+              submittingRef.current = false;
+              onError(error);
+            },
+          );
         }}
       >
         {props.children}
       </form>
-    </FormProvider>
+    </HookFormProvider>
   );
 }
 

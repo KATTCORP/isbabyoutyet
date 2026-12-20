@@ -13,7 +13,7 @@ here, not in `@workspace/ui`. No root export: import a pattern by its subpath.
 | `@workspace/ui-patterns/system-browser` | A link's `onClick` that leaves Instagram's (and other apps') in-app browser for the system browser                              | [`src/system-browser/`](src/system-browser/README.md) |
 | `@workspace/ui-patterns/mode-toggle`    | `ModeToggle`: the light / dark / system menu under a sun/moon button                                                            | [`src/mode-toggle/`](src/mode-toggle/README.md)       |
 | `@workspace/ui-patterns/overlays`       | shadcn's `DialogContent` / `AlertDialogContent` with backdrops that render when nested, translated close labels, `PopoverClose` | [`src/overlays/`](src/overlays/README.md)             |
-| `@workspace/ui-patterns/form`           | React Hook Form + Standard Schema: `Form`, `SubmitButton`, and the app-root `FormProvider` (leave-page prompt, submit errors) | [`src/form/`](src/form/README.md)                     |
+| `@workspace/ui-patterns/form`           | React Hook Form + Standard Schema: `Form`, `SubmitButton`, and the app-root `FormProvider` (leave-page prompt, submit errors)   | [`src/form/`](src/form/README.md)                     |
 
 **Adding a pattern:** put it in `src/<name>/` with its tests and a `README.md`
 (plus an `AGENTS.md` symlink), and export it as `./<name>` in `package.json`.

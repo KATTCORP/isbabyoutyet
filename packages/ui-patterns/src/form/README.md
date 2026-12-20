@@ -5,13 +5,26 @@
 The apps' form core: React Hook Form validated by any
 [Standard Schema](https://standardschema.dev) (zod, valibot, arktype, Effect
 Schema's `standardSchemaV1`), one submit at a time, an optional "are you
-sure?" before a valid submit, and wired to the
-[form-guard](../form-guard/README.md). **The one export with UI:** the submit
-button and the discard prompt are `@workspace/ui` components (`Button`,
-`Spinner`, `AlertDialog`). It needs no validation library, toast library or
-i18n: the app passes its copy in.
+sure?" before a valid submit, a leave-page prompt from the
+[form-guard](../form-guard/README.md), and one place for submit errors no
+form expected. **It renders UI:** the submit button and the prompt are
+`@workspace/ui` components (`Button`, `Spinner`, `AlertDialog`). It needs
+no validation library, toast library, Sentry or i18n: the app passes its
+copy and error handling in.
 
 ```tsx
+// Once, at the app's root (inside the router):
+<FormProvider
+  guard={{ title, description, keepEditing, discard }}
+  onError={(error) => {
+    toast.error(m.form_submit_failed());
+    reportError(error);
+  }}
+>
+  <Outlet />
+</FormProvider>;
+
+// Each form:
 const form = useStandardForm({ defaultValues: { name: "" }, schema: nameSchema });
 
 <Form confirm={null} form={form} handleSubmit={save}>
@@ -19,6 +32,12 @@ const form = useStandardForm({ defaultValues: { name: "" }, schema: nameSchema }
 </Form>;
 ```
 
+- `FormProvider({ guard, onError })`: both required. It is the form-guard's
+  stack root for the whole app (a page guard, `useFormGuard(null)`): leaving
+  a page (in-app navigation, a reload, closing the tab) while any `Form`
+  has unsaved edits shows an `AlertDialog` with the `guard` copy (`title`,
+  `description`, `keepEditing`, `discard`). `onError(cause: unknown)` gets
+  whatever a `Form`'s `handleSubmit` throws. A `Form` outside it throws.
 - `useStandardForm({ schema, defaultValues, …useFormProps })`: RHF's
   `useForm` with `standardSchemaResolver`, plus the `id` the `<form>` gets
   (`SubmitButton form={form.id}` outside it). Fields hold the schema's
@@ -32,30 +51,38 @@ const form = useStandardForm({ defaultValues: { name: "" }, schema: nameSchema }
   the address bar.
 - `SubmitButton`: the app's `Button`, disabled with a spinner while the
   nearest `Form` submits.
-- `FormGuardProvider({ guard, messages })`: form-guard's provider with an
-  `AlertDialog` as the discard prompt; `messages` is its copy
-  (`title`, `description`, `keepEditing`, `discard`). `useFormGuard` is
-  re-exported.
+
+An overlay that should also guard its own dismissal nests form-guard's
+`FormGuardProvider` with its own `useFormGuard(...)` handle inside the
+overlay. The `FormProvider` above stays the stack root, so its prompt
+answers for the overlay too (a nested provider's `renderDiscardPrompt` is
+never rendered).
 
 ## Errors
 
-`Form` catches nothing. Each `handleSubmit` handles the problems it
-expects itself: a toast, `form.setError(field, …)`, or a form-level
-`form.setError("root", …)`. Anything else it throws fails the submit
-(`isSubmitSuccessful` stays false, so the guard re-arms) and surfaces as an
-unhandled promise rejection, which the browser Sentry SDK reports (its
-default `GlobalHandlers` integration). Don't catch everything to show a
-generic message: that hides bugs from Sentry.
+Each `handleSubmit` handles the problems it expects itself: a toast,
+`form.setError(field, …)`, or a form-level `form.setError("root", …)`.
+Anything else it throws (a lost connection, a bug) fails the submit and goes
+to the provider's `onError`, which shows a generic message and reports it.
+`Form` never imports a toast or Sentry itself.
 
 ```tsx
 handleSubmit={async (values) => {
   await signIn(values).catch((error) => {
-    if (!(error instanceof AuthError)) throw error; // unexpected: Sentry
+    if (!(error instanceof AuthError)) throw error; // unexpected: onError
     toast.error(error.message);
   });
 }}
 ```
 
+RHF's `handleSubmit` marks a throwing handler's submit unsuccessful
+(`isSubmitSuccessful: false`) before it rethrows, and `Form` catches the
+rethrow, so after an error the guard still keeps the edits. A handler that
+handles an error and returns normally counts as a successful submit unless
+it set an error (`setError`), which keeps `isSubmitSuccessful` false.
+
 ## Source files
 
-- `form.tsx` — `useStandardForm`, `Form`, `SubmitButton`, `FormGuardProvider`
+- `form.tsx` — `FormProvider`, `useStandardForm`, `Form`, `SubmitButton`
+- `form.test.tsx` — submit, confirm, `onError` and the leave prompt, on a
+  real memory router

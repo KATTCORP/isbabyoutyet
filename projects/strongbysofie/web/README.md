@@ -265,12 +265,15 @@ password reset.
   without `isAdmin` → a friendly "not an admin" page. See [Admin](#admin).
   How someone becomes an admin is in
   [the backend README](../backend/README.md#admins).
-- Forms use `useStandardForm` / `Form` / `FormGuardProvider` from
+- Forms use `useStandardForm` / `Form` from
   [`@workspace/ui-patterns/form`](../../../packages/ui-patterns/src/form/README.md)
-  (react-hook-form + zod schemas). Each submit handler shows the problems
-  it expects itself (the auth forms toast an `AuthError`'s message, the
-  admin forms set a field or form error); anything else is left unhandled
-  for Sentry.
+  (react-hook-form + zod schemas), under `AppFormProvider`
+  ([`src/components/app-form-provider.tsx`](src/components/app-form-provider.tsx))
+  in the root route. It asks before leaving any page with unsaved edits.
+  Each submit handler shows the problems it expects itself (the auth forms
+  toast an `AuthError`'s message, the admin forms set a field or form
+  error); anything else gets a generic "Något gick fel" toast and goes to
+  Sentry. Tests get the provider from `renderWithRouter`.
 - **CDN cache:** never for a render made with a session cookie (its HTML
   carries the visitor's Convex token), `/admin`, `/auth` or a booking's
   page. See [Caching](#caching).

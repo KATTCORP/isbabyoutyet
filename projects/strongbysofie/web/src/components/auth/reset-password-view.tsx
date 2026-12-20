@@ -52,7 +52,7 @@ export function ResetPasswordView(props: {
           confirm={null}
           form={form}
           handleSubmit={async (values) => {
-            // A refusal (an expired link, …) says why; anything else is for Sentry.
+            // A refusal (an expired link, …) says why; anything else goes to `AppFormProvider`.
             await onResetPassword(values).catch((error) => {
               if (!(error instanceof AuthError)) {
                 throw error;

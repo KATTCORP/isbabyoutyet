@@ -6,7 +6,8 @@ Headless answer to one question — **"may we leave this unsaved form?"** — as
 by two different systems: overlay dismissal (Base UI `onOpenChange`) and in-app
 navigation (TanStack Router `useBlocker` / `beforeunload`). The guard owns a
 submit lock, a dirty registry, and a single discard prompt per overlay stack;
-the app renders the prompt UI.
+the app renders the prompt UI. Apps on [`form`](../form/README.md) get it
+through `FormProvider`, which is the stack root with an `AlertDialog` prompt.
 
 ## Layers
 

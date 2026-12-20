@@ -1,9 +1,8 @@
 export {
   Form,
-  FormGuardProvider,
+  FormProvider,
   SubmitButton,
   useStandardForm,
-  type DiscardMessages,
+  type FormGuardMessages,
   type UseStandardForm,
 } from "./form.js";
-export { useFormGuard, type FormGuardHandle } from "../form-guard/index.js";

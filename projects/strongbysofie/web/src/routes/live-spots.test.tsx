@@ -15,6 +15,7 @@ import { makeTestConvexClient } from "@workspace/convex-query/testing";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { expect, test, vi } from "vitest";
 
+import { AppFormProvider } from "@/components/app-form-provider";
 import { publicCourseQuery } from "@/lib/bookings";
 import { publicCoursesQuery } from "@/lib/public-courses";
 import { makeQueryClient } from "@/lib/query-client";
@@ -65,8 +66,8 @@ const BEFORE_THE_START = "2027-01-12T09:30:00.000Z";
 
 /**
  * The browser at `now` (ISO):
- * hydrates `cached`, then renders `path` with the real route while Convex
- * answers `live`.
+ * hydrates `cached`, then renders `path` with the real route (inside the
+ * root route's `AppFormProvider`) while Convex answers `live`.
  */
 async function hydratedPage(opts: {
   cached: Awaited<ReturnType<typeof cachedRender>>;
@@ -97,7 +98,9 @@ async function hydratedPage(opts: {
     component: () => (
       <ConvexProvider client={convexClient}>
         <QueryClientProvider client={queryClient}>
-          <Outlet />
+          <AppFormProvider>
+            <Outlet />
+          </AppFormProvider>
         </QueryClientProvider>
       </ConvexProvider>
     ),

@@ -56,7 +56,7 @@ export function ForgotPasswordView(props: {
             confirm={null}
             form={form}
             handleSubmit={async (values) => {
-              // A refusal (rate limited, …) says why; anything else is for Sentry.
+              // A refusal (rate limited, …) says why; anything else goes to `AppFormProvider`.
               await props.onRequestReset(values).catch((error) => {
                 if (!(error instanceof AuthError)) {
                   throw error;

@@ -509,7 +509,7 @@ async function askToSaveLiveEdit() {
 function discardPrompt() {
   return screen
     .queryAllByRole("alertdialog")
-    .find((dialog) => dialog.textContent?.includes(m.admin_discard_title()));
+    .find((dialog) => dialog.textContent?.includes(m.form_discard_title()));
 }
 
 test("after cancelling the question, leaving the page still asks before dropping the edits", async () => {

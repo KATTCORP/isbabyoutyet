@@ -7,11 +7,13 @@ import {
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 
+import { AppFormProvider } from "@/components/app-form-provider";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 
 /**
  * Renders `ui` as the only route of a real TanStack memory router, so `Link`
- * builds its `href` without stubbing the router. Await it (the router
+ * builds its `href` without stubbing the router, inside the app's
+ * `AppFormProvider` as the root route renders it. Await it (the router
  * resolves its first match asynchronously), then dispose it with `using`.
  */
 export async function renderWithRouter(ui: ReactElement) {
@@ -19,7 +21,7 @@ export async function renderWithRouter(ui: ReactElement) {
   const jsdomWindow = stubJsdomWindow();
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
-    routeTree: createRootRoute({ component: () => ui }),
+    routeTree: createRootRoute({ component: () => <AppFormProvider>{ui}</AppFormProvider> }),
   });
   await router.load();
   const view = render(<RouterProvider router={router} />);

@@ -105,3 +105,17 @@ test("a refused sign-in shows why as a toast", async () => {
     expect(failed).toHaveBeenCalledWith(m.auth_error_credentials());
   });
 });
+
+test("a sign-in that fails for another reason shows the generic toast", async () => {
+  using failed = vi.spyOn(toast, "error").mockImplementation(() => "");
+  const onSignIn = vi
+    .fn<(values: Credentials) => Promise<void>>()
+    .mockRejectedValue(new TypeError("Failed to fetch"));
+  using _view = await renderWithRouter(<LoginView demoLoginEnabled onSignIn={onSignIn} />);
+
+  fireEvent.click(screen.getByRole("button", { name: m.auth_sign_in_button() }));
+
+  await vi.waitFor(() => {
+    expect(failed).toHaveBeenCalledWith(m.form_submit_failed());
+  });
+});

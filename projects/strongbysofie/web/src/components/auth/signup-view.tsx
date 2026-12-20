@@ -43,7 +43,7 @@ export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<vo
         confirm={null}
         form={form}
         handleSubmit={async (values) => {
-          // A refusal (an email already in use, …) says why; anything else is for Sentry.
+          // A refusal (an email already in use, …) says why; anything else goes to `AppFormProvider`.
           await props.onSignUp(values).catch((error) => {
             if (!(error instanceof AuthError)) {
               throw error;

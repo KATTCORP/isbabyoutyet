@@ -54,7 +54,7 @@ export function LoginView(props: {
         confirm={null}
         form={form}
         handleSubmit={async (values) => {
-          // A refusal (wrong password, …) says why; anything else is for Sentry.
+          // A refusal (wrong password, …) says why; anything else goes to `AppFormProvider`.
           await props.onSignIn(values).catch((error) => {
             if (!(error instanceof AuthError)) {
               throw error;

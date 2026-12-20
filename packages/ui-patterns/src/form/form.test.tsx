@@ -1,12 +1,17 @@
-/// <reference types="node" />
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { ProcessEventMap } from "node:process";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { isPlainObject, isString } from "@workspace/runtime/guards";
 import { useFormState } from "react-hook-form";
 import { expect, test, vi } from "vitest";
 
-import { Form, SubmitButton, useStandardForm } from "./form.js";
+import { Form, FormProvider, SubmitButton, useStandardForm } from "./form.js";
 
 type Fields = { name: string };
 
@@ -29,25 +34,85 @@ function NameError() {
   return errors.name ? <p role="alert">{errors.name.message}</p> : null;
 }
 
-function NameForm(props: {
+function RootError() {
+  const { errors } = useFormState<Fields>();
+  return errors.root ? <p>{errors.root.message}</p> : null;
+}
+
+type NameFormProps = {
   confirm: (() => Promise<boolean>) | null;
   defaultName: string;
   onSubmit: (values: { name: string }) => Promise<void>;
-}) {
+};
+
+function NameForm(props: NameFormProps) {
   const form = useStandardForm({ defaultValues: { name: props.defaultName }, schema: nameSchema });
   return (
-    <Form confirm={props.confirm} form={form} handleSubmit={props.onSubmit}>
+    <Form
+      confirm={props.confirm}
+      form={form}
+      handleSubmit={async (values) => {
+        // What a handler expects it handles itself: a form-level error.
+        await props.onSubmit(values).catch((error: unknown) => {
+          if (!(error instanceof RangeError)) {
+            throw error;
+          }
+          form.setError("root", { message: error.message });
+        });
+      }}
+    >
       <input aria-label="Name" {...form.register("name")} />
       <NameError />
+      <RootError />
       <SubmitButton>Save</SubmitButton>
     </Form>
   );
 }
 
-function renderForm(props: Parameters<typeof NameForm>[0]): Disposable {
-  render(<NameForm {...props} />);
+/**
+ * Renders the form under a `FormProvider` in the root of a real memory
+ * router (the leave-page guard blocks its navigations), on `/`, with a
+ * second page, `/other`, to leave for. The blocker only guards a page that
+ * matches a route, so `/` is one too.
+ */
+async function renderForm(
+  props: NameFormProps & { onError: (cause: unknown) => void },
+): Promise<AsyncDisposable & { navigateAway: () => void; pathname: () => string }> {
+  const root = createRootRoute({
+    component: () => (
+      <FormProvider
+        guard={{
+          description: "What you typed is lost.",
+          discard: "Discard",
+          keepEditing: "Keep editing",
+          title: "Discard your edits?",
+        }}
+        onError={props.onError}
+      >
+        <NameForm {...props} />
+      </FormProvider>
+    ),
+  });
+  const index = createRoute({ getParentRoute: () => root, path: "/" });
+  const other = createRoute({ getParentRoute: () => root, path: "/other" });
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+    routeTree: root.addChildren([index, other]),
+  });
+  // Router scroll restoration calls it; jsdom only logs "not implemented".
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  await router.load();
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("button", { name: "Save" });
   return {
-    [Symbol.dispose]: cleanup,
+    navigateAway: () => {
+      void router.navigate({ to: "/other" });
+    },
+    pathname: () => router.state.location.pathname,
+    [Symbol.asyncDispose]: async () => {
+      cleanup();
+      scrollTo.mockRestore();
+    },
   };
 }
 
@@ -59,34 +124,20 @@ function submit() {
   fireEvent.submit(form);
 }
 
-/**
- * Collects unhandled promise rejections while it lives. In the browser they
- * reach `window`'s `unhandledrejection` (where Sentry listens); under Vitest
- * they reach Node's `process`, whose listeners (Vitest's own, which would fail
- * the run) are set aside until it is disposed.
- */
-function captureUnhandledRejections(): Disposable & { reasons: Array<unknown> } {
-  const reasons: Array<unknown> = [];
-  const previous = process.listeners("unhandledRejection");
-  process.removeAllListeners("unhandledRejection");
-  const listener = (...[reason]: ProcessEventMap["unhandledRejection"]) => {
-    reasons.push(reason);
-  };
-  process.on("unhandledRejection", listener);
-  return {
-    reasons,
-    [Symbol.dispose]: () => {
-      process.off("unhandledRejection", listener);
-      for (const previousListener of previous) {
-        process.on("unhandledRejection", previousListener);
-      }
-    },
-  };
+function leavePrompt() {
+  return screen
+    .queryAllByRole("alertdialog")
+    .find((dialog) => dialog.textContent?.includes("Discard your edits?"));
 }
 
 test("submits the schema's output", async () => {
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
-  using _form = renderForm({ confirm: null, defaultName: "  Sofie ", onSubmit });
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "  Sofie ",
+    onError: vi.fn(),
+    onSubmit,
+  });
   submit();
   await waitFor(() => {
     expect(onSubmit).toHaveBeenCalledWith({ name: "Sofie" });
@@ -95,7 +146,12 @@ test("submits the schema's output", async () => {
 
 test("shows the schema's issues and submits nothing", async () => {
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
-  using _form = renderForm({ confirm: null, defaultName: "", onSubmit });
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "",
+    onError: vi.fn(),
+    onSubmit,
+  });
   submit();
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Name is required");
   expect(onSubmit).not.toHaveBeenCalled();
@@ -106,7 +162,12 @@ test("submits once while a submit is in flight", async () => {
   const onSubmit = vi
     .fn<(values: { name: string }) => Promise<void>>()
     .mockReturnValue(saved.promise);
-  using _form = renderForm({ confirm: null, defaultName: "Sofie", onSubmit });
+  await using _form = await renderForm({
+    confirm: null,
+    defaultName: "Sofie",
+    onError: vi.fn(),
+    onSubmit,
+  });
   submit();
   submit();
   await waitFor(() => {
@@ -125,7 +186,12 @@ test("submits once while a submit is in flight", async () => {
 test("confirm gates a valid submit: no submits nothing, yes submits", async () => {
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false);
-  using _form = renderForm({ confirm, defaultName: "Sofie", onSubmit });
+  await using _form = await renderForm({
+    confirm,
+    defaultName: "Sofie",
+    onError: vi.fn(),
+    onSubmit,
+  });
   submit();
   await waitFor(() => {
     expect(confirm).toHaveBeenCalledOnce();
@@ -146,29 +212,85 @@ test("confirm gates a valid submit: no submits nothing, yes submits", async () =
 test("invalid values skip confirm and show their issues", async () => {
   const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-  using _form = renderForm({ confirm, defaultName: "", onSubmit });
+  await using _form = await renderForm({ confirm, defaultName: "", onError: vi.fn(), onSubmit });
   submit();
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Name is required");
   expect(confirm).not.toHaveBeenCalled();
   expect(onSubmit).not.toHaveBeenCalled();
 });
 
-test("an unexpected error is not swallowed: it is an unhandled rejection", async () => {
-  using rejections = captureUnhandledRejections();
+test("a successful submit calls no onError", async () => {
+  const onError = vi.fn<(cause: unknown) => void>();
+  const onSubmit = vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue();
+  await using _form = await renderForm({ confirm: null, defaultName: "Sofie", onError, onSubmit });
+  submit();
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(onError).not.toHaveBeenCalled();
+});
+
+test("an error handleSubmit throws goes to onError, and the next submit goes through", async () => {
+  const onError = vi.fn<(cause: unknown) => void>();
   const failure = new Error("socket closed");
   const onSubmit = vi
     .fn<(values: { name: string }) => Promise<void>>()
     .mockRejectedValueOnce(failure)
     .mockResolvedValueOnce();
-  using _form = renderForm({ confirm: null, defaultName: "Sofie", onSubmit });
+  await using _form = await renderForm({ confirm: null, defaultName: "Sofie", onError, onSubmit });
   submit();
   await waitFor(() => {
-    expect(rejections.reasons).toEqual([failure]);
+    expect(onError).toHaveBeenCalledWith(failure);
   });
-  // The button is back, and the next submit goes through.
+  expect(onError).toHaveBeenCalledOnce();
   expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
   submit();
   await waitFor(() => {
     expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+  expect(onError).toHaveBeenCalledOnce();
+});
+
+test("an error handleSubmit handles itself does not reach onError", async () => {
+  const onError = vi.fn<(cause: unknown) => void>();
+  const onSubmit = vi
+    .fn<(values: { name: string }) => Promise<void>>()
+    .mockRejectedValue(new RangeError("That name is taken"));
+  await using _form = await renderForm({ confirm: null, defaultName: "Sofie", onError, onSubmit });
+  submit();
+  expect(await screen.findByText("That name is taken")).toBeTruthy();
+  expect(onError).not.toHaveBeenCalled();
+});
+
+test("after a submit that threw, leaving the page still asks before dropping the edits", async () => {
+  const onError = vi.fn<(cause: unknown) => void>();
+  const onSubmit = vi
+    .fn<(values: { name: string }) => Promise<void>>()
+    .mockRejectedValue(new Error("socket closed"));
+  await using form = await renderForm({ confirm: null, defaultName: "", onError, onSubmit });
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+    target: { value: "Sofie" },
+  });
+  submit();
+  await waitFor(() => {
+    expect(onError).toHaveBeenCalledOnce();
+  });
+
+  form.navigateAway();
+  await waitFor(() => {
+    expect(leavePrompt()).toBeTruthy();
+  });
+  expect(form.pathname()).toBe("/");
+
+  const prompt = leavePrompt();
+  if (prompt === undefined) {
+    throw new Error("expected the leave prompt");
+  }
+  fireEvent.click(within(prompt).getByRole("button", { name: "Discard" }));
+  await waitFor(() => {
+    expect(form.pathname()).toBe("/other");
   });
 });
