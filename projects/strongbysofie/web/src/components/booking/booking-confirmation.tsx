@@ -171,7 +171,7 @@ function FixEmailForm(props: {
       <Form
         confirm={null}
         form={form}
-        guard={false}
+        guard="off"
         handleSubmit={async (values) => {
           const answer = await props.onChangeEmail(values.email);
           if (answer.outcome === "rejected") {

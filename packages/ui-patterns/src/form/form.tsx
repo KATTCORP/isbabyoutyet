@@ -29,6 +29,12 @@ import {
   type DiscardPromptProps,
 } from "../form-guard/index.js";
 import { AlertDialogContent } from "../overlays/index.js";
+import {
+  FormDraftContext,
+  useFormDraftStorage,
+  type FormDraftState,
+  type FormGuard,
+} from "./draft.js";
 
 /** A React Hook Form form plus the `id` its {@link Form} element gets. */
 export interface UseStandardForm<
@@ -72,8 +78,8 @@ const SubmitErrorContext = createContext<((cause: unknown) => void) | null>(null
 
 /**
  * The app's forms, set up once at its root. Leaving a page (in-app
- * navigation, a reload, closing the tab) while a `Form` with `guard` has
- * unsaved edits asks first, in an `AlertDialog` saying `guard`. A submit error a form's
+ * navigation, a reload, closing the tab) while a `Form` with
+ * `guard="prompt"` has unsaved edits asks first, in an `AlertDialog` saying `guard`. A submit error a form's
  * `handleSubmit` did not handle goes to `onError`, e.g. to show a generic
  * toast and report it.
  */
@@ -132,8 +138,10 @@ function DiscardDialog(props: DiscardPromptProps & { messages: FormGuardMessages
 
 /**
  * A form whose submit runs `handleSubmit` with the parsed values, one submit
- * at a time, inside the app's {@link FormProvider}. With `guard`, leaving the
- * page while it has unsaved edits asks first.
+ * at a time, inside the app's {@link FormProvider}. `guard` says what
+ * happens to unsaved edits: nothing (`"off"`), leaving the page asks first
+ * (`"prompt"`), or they are kept as a draft in `sessionStorage` and filled
+ * back in next time (`{ draft, omit }`, never asking; see `useFormDraft`).
  *
  * `handleSubmit` handles the problems it expects itself (a toast, a field or
  * root error). Anything else it throws fails the submit
@@ -149,18 +157,23 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   /** Asked before a valid submit, e.g. "are you sure?"; `null` submits straight away. */
   confirm: (() => Promise<boolean>) | null;
   form: UseStandardForm<TInput, TContext, TOutput>;
-  /** Ask before leaving the page with unsaved edits (an editor), or not (a login). */
-  guard: boolean;
+  /** `"prompt"`: ask before leaving with unsaved edits; `{ draft, omit }`: keep them; `"off"`: neither. */
+  guard: FormGuard<TInput>;
   handleSubmit: (values: TOutput) => Promise<void>;
 }) {
   const onError = useContext(SubmitErrorContext);
   const formState = useFormState({ control: props.form.control });
-  // An unguarded form never reports edits, so it never holds a page.
+  // Only a prompting form reports edits; the others never hold a page.
   useRegisterFormState({
-    isDirty: props.guard && formState.isDirty,
+    isDirty: props.guard === "prompt" && formState.isDirty,
     isSubmitSuccessful: formState.isSubmitSuccessful,
     isSubmitting: formState.isSubmitting,
   });
+  const draft = useFormDraftStorage({
+    draft: props.guard === "off" || props.guard === "prompt" ? null : props.guard,
+    form: props.form,
+  });
+  const draftState: FormDraftState = { clear: draft.clear, restored: draft.restored };
   const { id, ...rest } = props.form;
   // `isSubmitting` only disables the button on the next render. A second
   // submit event before that (a double tap) would send the form twice.
@@ -170,54 +183,60 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
   }
   return (
     <HookFormProvider {...rest}>
-      <form
-        id={id}
-        // A submit before hydration posts natively instead of a GET that
-        // would put the fields (a password) in the address bar and history.
-        method="post"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (submittingRef.current) {
-            return;
-          }
-          submittingRef.current = true;
-          // RHF's handleSubmit rethrows what `props.handleSubmit` throws,
-          // after marking the submit unsuccessful; caught below.
-          const submit = rest.handleSubmit(async (values) => {
-            await props.handleSubmit(values);
-          });
-          const { confirm } = props;
-          // `trigger()` drops a failed save's server error; keep it until a
-          // submit replaces it, so "no" leaves the form as it was.
-          const serverError = rest.formState.errors.root;
-          // Asked outside RHF's submit: while it is open, and after "no", the
-          // form is neither submitting nor submitted, so the guard keeps
-          // protecting the edits. Invalid values go to `submit`, which shows them.
-          const submitted = confirm
-            ? rest.trigger().then(async (valid) => {
-                if (serverError) {
-                  rest.setError("root", { message: serverError.message });
-                }
-                if (valid && !(await confirm())) {
-                  return;
-                }
-                await submit(event);
-              })
-            : submit(event);
-          void submitted.then(
-            () => {
-              submittingRef.current = false;
-            },
-            (error) => {
-              submittingRef.current = false;
-              onError(error);
-            },
-          );
-        }}
-      >
-        {props.children}
-      </form>
+      <FormDraftContext value={draftState}>
+        <form
+          id={id}
+          // A submit before hydration posts natively instead of a GET that
+          // would put the fields (a password) in the address bar and history.
+          method="post"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (submittingRef.current) {
+              return;
+            }
+            submittingRef.current = true;
+            // RHF's handleSubmit rethrows what `props.handleSubmit` throws,
+            // after marking the submit unsuccessful; caught below.
+            const submit = rest.handleSubmit(async (values) => {
+              await props.handleSubmit(values);
+              // Saved, unless the handler set an error (a refused save).
+              if (Object.keys(rest.formState.errors).length === 0) {
+                draft.submitted();
+              }
+            });
+            const { confirm } = props;
+            // `trigger()` drops a failed save's server error; keep it until a
+            // submit replaces it, so "no" leaves the form as it was.
+            const serverError = rest.formState.errors.root;
+            // Asked outside RHF's submit: while it is open, and after "no", the
+            // form is neither submitting nor submitted, so the guard keeps
+            // protecting the edits. Invalid values go to `submit`, which shows them.
+            const submitted = confirm
+              ? rest.trigger().then(async (valid) => {
+                  if (serverError) {
+                    rest.setError("root", { message: serverError.message });
+                  }
+                  if (valid && !(await confirm())) {
+                    return;
+                  }
+                  await submit(event);
+                })
+              : submit(event);
+            void submitted.then(
+              () => {
+                submittingRef.current = false;
+              },
+              (error) => {
+                submittingRef.current = false;
+                onError(error);
+              },
+            );
+          }}
+        >
+          {props.children}
+        </form>
+      </FormDraftContext>
     </HookFormProvider>
   );
 }

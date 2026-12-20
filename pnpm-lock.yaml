@@ -951,6 +951,9 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
+      '@workspace/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@workspace/ui':
         specifier: workspace:*
         version: link:../ui
@@ -982,9 +985,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.4)
-      '@workspace/runtime':
-        specifier: workspace:*
-        version: link:../runtime
       '@workspace/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript

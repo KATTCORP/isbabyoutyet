@@ -51,7 +51,7 @@ export function ResetPasswordView(props: {
         <Form
           confirm={null}
           form={form}
-          guard={false}
+          guard="off"
           handleSubmit={async (values) => {
             // A refusal (an expired link, …) says why; anything else goes to `AppFormProvider`.
             await onResetPassword(values).catch((error) => {

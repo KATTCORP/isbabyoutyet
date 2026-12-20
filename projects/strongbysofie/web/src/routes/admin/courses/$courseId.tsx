@@ -103,6 +103,8 @@ function EditCoursePage() {
       <CourseFormView
         bookingCount={bookingCount}
         defaultValues={courseFormValues(course)}
+        // Edits to a saved course ask before leaving instead of keeping a draft.
+        draftKey={null}
         // A fresh form for each course, so its values never carry over.
         key={id}
         locale={locale}

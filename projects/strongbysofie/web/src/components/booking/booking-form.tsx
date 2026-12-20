@@ -26,6 +26,7 @@ import type { Control } from "react-hook-form";
 import { z } from "zod";
 
 import { BookingTerms } from "@/components/booking/booking-terms";
+import { DraftNote } from "@/components/draft-note";
 import { SessionAside } from "@/components/course-card";
 import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { ASIDE, BUTTON, CAPS, HEADING, SECTION_RULE } from "@/components/site-ui";
@@ -652,7 +653,12 @@ export function BookingFormView(props: {
     <Form
       confirm={null}
       form={form}
-      guard={false}
+      // What is typed comes back after a reload or a look at another page;
+      // the two boxes are ticked again on purpose, never filled in.
+      guard={{
+        draft: ["booking", props.course.id].join(":"),
+        omit: ["acceptedResponsibility", "acceptedTerms"],
+      }}
       handleSubmit={async (args) => {
         // `null` once it is booked (the route has moved on), or why not; `failed` if the call failed.
         const rejection = await props.onBook(args).catch(() => "failed" as const);
@@ -685,6 +691,7 @@ export function BookingFormView(props: {
       }}
     >
       <div className="grid gap-10" data-booking-form="">
+        <DraftNote />
         {props.testData ? (
           <TestDataButton
             hint={m.test_data_booking_hint()}

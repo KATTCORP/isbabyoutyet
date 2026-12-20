@@ -200,6 +200,8 @@
   "form_discard_description": "If you leave now, it's lost.",
   "form_discard_keep_editing": "Stay",
   "form_discard_confirm": "Discard",
+  "form_draft_restored": "We filled in what you wrote last time.",
+  "form_draft_start_over": "Start over",
   "admin_title": "Admin",
   "admin_view_site": "To the site",
   "admin_sign_out": "Log out",

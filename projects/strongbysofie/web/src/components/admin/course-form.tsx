@@ -35,6 +35,7 @@ import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CoursePreview } from "@/components/admin/course-preview";
 import { courseStatusAdminLabel } from "@/components/admin/course-status-badge";
 import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
+import { DraftNote } from "@/components/draft-note";
 import { TestDataButton } from "@/components/test-data-button";
 import { dayLabel } from "@/lib/admin-bookings";
 import {
@@ -716,8 +717,10 @@ function hasEnglish(values: CourseFormValues) {
  *
  * Every problem shows on its own input and the first one gets the focus;
  * what the backend refuses shows above the button, and nothing typed is
- * lost. Leaving with unsaved edits asks first, and so does saving a course
- * that is live (see `live` below). Takes the save flow as a prop so tests
+ * lost. A new course's unsaved edits are kept as a draft under `draftKey`
+ * and filled back in next time, with a note and "Börja om"; leaving an
+ * existing course with unsaved edits asks first, and so does saving a
+ * course that is live (see `live` below). Takes the save flow as a prop so tests
  * render it without Convex.
  *
  * @internal Exported for tests.
@@ -726,6 +729,8 @@ export function CourseFormView(props: {
   /** How many bookings (unpaid and paid) the course has; `0` for a new one. */
   bookingCount: number;
   defaultValues: CourseFormValues;
+  /** A new course's draft key (`course:new`); `null` for an existing course, which asks before leaving instead. */
+  draftKey: string | null;
   locale: Locale;
   onSave: (course: CourseInput) => Promise<void>;
   /** The seller's VAT setting, which the price labels follow; `null` until the details are saved. */
@@ -783,7 +788,9 @@ export function CourseFormView(props: {
         <Form
           confirm={live ? () => ask() : null}
           form={form}
-          guard={true}
+          // A new course keeps a draft; an existing one asks before its edits
+          // are left, since a draft filled in over newer saved data would be wrong.
+          guard={props.draftKey === null ? "prompt" : { draft: props.draftKey, omit: [] }}
           handleSubmit={async (course) => {
             await props.onSave(course).catch((error) => {
               form.setError("root", {
@@ -795,6 +802,7 @@ export function CourseFormView(props: {
         >
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
             <div className="space-y-6">
+              <DraftNote />
               {props.testData ? (
                 <TestDataButton
                   hint={m.test_data_hint()}

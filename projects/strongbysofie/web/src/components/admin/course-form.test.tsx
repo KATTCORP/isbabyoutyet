@@ -33,6 +33,7 @@ async function renderForm(opts: {
     <CourseFormView
       bookingCount={opts.bookingCount}
       defaultValues={opts.defaultValues}
+      draftKey={null}
       locale="sv"
       onSave={opts.onSave}
       priceVat={null}
@@ -543,11 +544,47 @@ test("while the question is open nothing is saving yet, and leaving asks before 
   expect(view.onSave).not.toHaveBeenCalled();
 });
 
+test("a new course keeps a draft: filled back in with a note, and Börja om empties the form", async () => {
+  const blank = blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI });
+  sessionStorage.setItem(
+    "course:new",
+    JSON.stringify({ savedAt: Date.now(), values: { titleSv: "Mammaträning hösten 2027" } }),
+  );
+  using view = await renderWithRouter(
+    <CourseFormView
+      bookingCount={0}
+      defaultValues={blank}
+      draftKey="course:new"
+      locale="sv"
+      onSave={saving()}
+      priceVat={null}
+      submitLabel={m.admin_create_course()}
+      testData={false}
+    />,
+  );
+  const title = () => screen.getByLabelText<HTMLInputElement>(m.admin_course_title()).value;
+  await vi.waitFor(() => {
+    expect(title()).toBe("Mammaträning hösten 2027");
+  });
+  expect(screen.getByRole("status").textContent).toContain(m.form_draft_restored());
+  // A draft never asks before the page is left.
+  await view.router.navigate({ to: "/admin/courses" });
+  expect(discardPrompt()).toBeUndefined();
+
+  fireEvent.click(screen.getByRole("button", { name: m.form_draft_start_over() }));
+  await vi.waitFor(() => {
+    expect(title()).toBe(blank.titleSv);
+  });
+  expect(screen.queryByText(m.form_draft_restored())).toBeNull();
+  expect(sessionStorage.getItem("course:new")).toBeNull();
+});
+
 async function renderWithVat(priceVat: SellerVat | null) {
   return await renderWithRouter(
     <CourseFormView
       bookingCount={0}
       defaultValues={SPRING_LIVE}
+      draftKey={null}
       locale="sv"
       onSave={saving()}
       priceVat={priceVat}

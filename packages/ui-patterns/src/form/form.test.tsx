@@ -11,6 +11,7 @@ import { isPlainObject, isString } from "@workspace/runtime/guards";
 import { useFormState } from "react-hook-form";
 import { expect, test, vi } from "vitest";
 
+import type { FormGuard } from "./draft.js";
 import { Form, FormProvider, SubmitButton, useStandardForm } from "./form.js";
 
 type Fields = { name: string };
@@ -42,7 +43,7 @@ function RootError() {
 type NameFormProps = {
   confirm: (() => Promise<boolean>) | null;
   defaultName: string;
-  guard: boolean;
+  guard: FormGuard<Fields>;
   onSubmit: (values: { name: string }) => Promise<void>;
 };
 
@@ -153,7 +154,7 @@ test("submits the schema's output", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "  Sofie ",
-    guard: true,
+    guard: "prompt",
     onError: vi.fn(),
     onSubmit,
   });
@@ -168,7 +169,7 @@ test("shows the schema's issues and submits nothing", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "",
-    guard: true,
+    guard: "prompt",
     onError: vi.fn(),
     onSubmit,
   });
@@ -185,7 +186,7 @@ test("submits once while a submit is in flight", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "Sofie",
-    guard: true,
+    guard: "prompt",
     onError: vi.fn(),
     onSubmit,
   });
@@ -210,7 +211,7 @@ test("confirm gates a valid submit: no submits nothing, yes submits", async () =
   await using _form = await renderForm({
     confirm,
     defaultName: "Sofie",
-    guard: true,
+    guard: "prompt",
     onError: vi.fn(),
     onSubmit,
   });
@@ -237,7 +238,7 @@ test("invalid values skip confirm and show their issues", async () => {
   await using _form = await renderForm({
     confirm,
     defaultName: "",
-    guard: true,
+    guard: "prompt",
     onError: vi.fn(),
     onSubmit,
   });
@@ -253,7 +254,7 @@ test("a successful submit calls no onError", async () => {
   await using _form = await renderForm({
     confirm: null,
     defaultName: "Sofie",
-    guard: true,
+    guard: "prompt",
     onError,
     onSubmit,
   });
@@ -277,7 +278,7 @@ test("an error handleSubmit throws goes to onError, and the next submit goes thr
   await using _form = await renderForm({
     confirm: null,
     defaultName: "Sofie",
-    guard: true,
+    guard: "prompt",
     onError,
     onSubmit,
   });
@@ -302,7 +303,7 @@ test("an error handleSubmit handles itself does not reach onError", async () => 
   await using _form = await renderForm({
     confirm: null,
     defaultName: "Sofie",
-    guard: true,
+    guard: "prompt",
     onError,
     onSubmit,
   });
@@ -319,7 +320,7 @@ test("after a submit that threw, leaving the page still asks before dropping the
   await using form = await renderForm({
     confirm: null,
     defaultName: "",
-    guard: true,
+    guard: "prompt",
     onError,
     onSubmit,
   });
@@ -352,7 +353,7 @@ test("without guard, leaving the page with edits does not ask", async () => {
   await using form = await renderForm({
     confirm: null,
     defaultName: "",
-    guard: false,
+    guard: "off",
     onError: vi.fn(),
     onSubmit,
   });
@@ -371,7 +372,7 @@ test("after one Discard, the next leave prompt still closes on Keep editing", as
   await using form = await renderForm({
     confirm: null,
     defaultName: "",
-    guard: true,
+    guard: "prompt",
     onError: vi.fn(),
     onSubmit: vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue(),
   });

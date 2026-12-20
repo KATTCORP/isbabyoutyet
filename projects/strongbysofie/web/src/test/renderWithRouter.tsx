@@ -14,7 +14,8 @@ import { stubJsdomWindow } from "@/test/stubJsdomWindow";
  * Renders `ui` as the only route of a real TanStack memory router, so `Link`
  * builds its `href` without stubbing the router, inside the app's
  * `AppFormProvider` as the root route renders it. Await it (the router
- * resolves its first match asynchronously), then dispose it with `using`.
+ * resolves its first match asynchronously), then dispose it with `using`,
+ * which also empties `sessionStorage` (form drafts).
  */
 export async function renderWithRouter(ui: ReactElement) {
   // The router scrolls on load, which jsdom only logs as not implemented.
@@ -30,6 +31,8 @@ export async function renderWithRouter(ui: ReactElement) {
     [Symbol.dispose]() {
       cleanup();
       jsdomWindow[Symbol.dispose]();
+      // Forms that keep a draft wrote it here.
+      sessionStorage.clear();
     },
   });
 }

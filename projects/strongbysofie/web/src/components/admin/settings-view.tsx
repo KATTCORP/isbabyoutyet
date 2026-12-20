@@ -311,7 +311,8 @@ export function SettingsView(props: {
       <Form
         confirm={null}
         form={form}
-        guard={false}
+        // Edits the saved seller details: leaving with edits asks.
+        guard="prompt"
         handleSubmit={async (seller) => {
           await props.onSave(seller).then(
             () => {

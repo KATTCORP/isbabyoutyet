@@ -11,6 +11,7 @@ import {
 import { Input } from "@workspace/ui/components/input";
 
 import { AuthShell, authLinkClassName } from "@/components/auth/auth-shell";
+import { DraftNote } from "@/components/draft-note";
 import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import type { NewAccount } from "@/lib/auth-client";
 import { AuthError } from "@/lib/auth-error";
@@ -42,7 +43,8 @@ export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<vo
       <Form
         confirm={null}
         form={form}
-        guard={false}
+        // A new account keeps a draft, never the password.
+        guard={{ draft: "signup", omit: ["password"] }}
         handleSubmit={async (values) => {
           // A refusal (an email already in use, …) says why; anything else goes to `AppFormProvider`.
           await props.onSignUp(values).catch((error) => {
@@ -54,6 +56,7 @@ export function SignupView(props: { onSignUp: (values: NewAccount) => Promise<vo
         }}
       >
         <div className="space-y-5">
+          <DraftNote />
           <FormField
             control={form.control}
             name="name"

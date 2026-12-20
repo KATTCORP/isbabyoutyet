@@ -18,6 +18,9 @@ import { m } from "@/paraglide/messages";
 /** No course has this id, so `courses.get` answers `null` for it: a new course from nothing. */
 const NO_COURSE = "";
 
+/** Where a new course's unsaved edits are kept, whatever it started from. */
+const NEW_COURSE_DRAFT = "course:new";
+
 export const Route = createFileRoute("/admin/courses/new")({
   validateSearch: z.object({
     /** The id of a course to start from: the next round of the same thing. */
@@ -73,6 +76,7 @@ function NewCoursePage() {
         defaultValues={
           copied ? copiedCourseFormValues(copied) : blankCourseFormValues({ format, venue })
         }
+        draftKey={NEW_COURSE_DRAFT}
         // A fresh form for each starting point, so nothing carries over.
         key={`${copied?._id ?? NO_COURSE}-${format}`}
         locale={locale}

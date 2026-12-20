@@ -269,13 +269,22 @@ password reset.
   [`@workspace/ui-patterns/form`](../../../packages/ui-patterns/src/form/README.md)
   (react-hook-form + zod schemas), under `AppFormProvider`
   ([`src/components/app-form-provider.tsx`](src/components/app-form-provider.tsx))
-  in the root route. Only the course editor passes `guard={true}` (asks
-  before its page is left with unsaved edits); every other form passes
-  `false`.
-  Each submit handler shows the problems it expects itself (the auth forms
-  toast an `AuthError`'s message, the admin forms set a field or form
-  error); anything else gets a generic "Något gick fel" toast and goes to
-  Sentry. Tests get the provider from `renderWithRouter`.
+  in the root route. Each form's `guard` follows the rule of thumb in
+  [the form README](../../../packages/ui-patterns/src/form/README.md#choosing-a-guard):
+  - Draft (filled back in after a reload or a look at another page, for a
+    day, with "Vi fyllde i det du skrev senast." and "Börja om" from
+    [`draft-note.tsx`](src/components/draft-note.tsx)): the booking form
+    (`booking:<courseId>`, without the two boxes to tick), a new course
+    (`course:new`) and sign-up (`signup`, never the password).
+  - `"prompt"`: editing a saved course, the seller details, "Markera som
+    betald", and the forms in dialogs (cancel a booking, publish one or
+    several courses).
+  - `"off"`: login, forgot and reset password, a new API key's name, and
+    the booking page's "Rätta e-postadressen".
+    Each submit handler shows the problems it expects itself (the auth forms
+    toast an `AuthError`'s message, the admin forms set a field or form
+    error); anything else gets a generic "Något gick fel" toast and goes to
+    Sentry. Tests get the provider from `renderWithRouter`.
 - **CDN cache:** never for a render made with a session cookie (its HTML
   carries the visitor's Convex token), `/admin`, `/auth` or a booking's
   page. See [Caching](#caching).

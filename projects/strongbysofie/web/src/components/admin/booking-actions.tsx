@@ -174,7 +174,8 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
         <Form
           confirm={null}
           form={form}
-          guard={false}
+          // Marks a saved booking paid: edits server data, so leaving asks.
+          guard="prompt"
           handleSubmit={async (values) => {
             await props.actions.onMarkPaid({ bookingId: props.booking.id, ...values }).then(
               (answer) => {
@@ -322,7 +323,8 @@ export function CancelBookingButton(props: { actions: BookingActions; booking: A
         <Form
           confirm={null}
           form={form}
-          guard={false}
+          // In a dialog.
+          guard="prompt"
           handleSubmit={async () => {
             await props.actions.onCancel(props.booking.id).catch((error) => {
               form.setError("root", failure(error));

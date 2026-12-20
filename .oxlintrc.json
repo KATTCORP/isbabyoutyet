@@ -622,7 +622,14 @@
       // (not a ref: `ask` is handed to children during render, so react/refs
       // would flag it), ended `undefined` by a newer `ask()` or the effect
       // cleanup so `ask()` never hangs, and mirrors it in state to render the modal.
-      "files": ["packages/ui-patterns/src/form-guard/**", "packages/ui-patterns/src/ask/ask.tsx"],
+      // The form's draft keeps its debounce timer and "restored" flag in a lazy
+      // useState store read with useSyncExternalStore, and one effect restores
+      // the draft after mount and subscribes to the form's values.
+      "files": [
+        "packages/ui-patterns/src/form-guard/**",
+        "packages/ui-patterns/src/ask/ask.tsx",
+        "packages/ui-patterns/src/form/draft.ts"
+      ],
       "rules": {
         "workspace/no-use-effect": "off",
         "workspace/no-use-state": "off"

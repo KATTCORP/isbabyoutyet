@@ -53,7 +53,7 @@ export function LoginView(props: {
       <Form
         confirm={null}
         form={form}
-        guard={false}
+        guard="off"
         handleSubmit={async (values) => {
           // A refusal (wrong password, …) says why; anything else goes to `AppFormProvider`.
           await props.onSignIn(values).catch((error) => {

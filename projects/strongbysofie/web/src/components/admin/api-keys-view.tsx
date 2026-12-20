@@ -213,7 +213,7 @@ function CreateKeyForm(props: { endpoint: string; onCreate: ApiKeyActions["onCre
       <Form
         confirm={null}
         form={form}
-        guard={false}
+        guard="off"
         handleSubmit={async (input) => {
           await props.onCreate(input).then(
             (created) => {

@@ -200,6 +200,8 @@
   "form_discard_description": "Om du går härifrån nu försvinner det.",
   "form_discard_keep_editing": "Stanna kvar",
   "form_discard_confirm": "Släng",
+  "form_draft_restored": "Vi fyllde i det du skrev senast.",
+  "form_draft_start_over": "Börja om",
   "admin_title": "Admin",
   "admin_view_site": "Till sajten",
   "admin_sign_out": "Logga ut",

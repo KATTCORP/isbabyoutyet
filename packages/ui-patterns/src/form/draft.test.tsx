@@ -1,0 +1,308 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  createBrowserHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { isPlainObject, isString } from "@workspace/runtime/guards";
+import { expect, test, vi } from "vitest";
+
+import { DRAFT_MAX_AGE_MS, useFormDraft, type FormGuard } from "./draft.js";
+import { Form, FormProvider, SubmitButton, useStandardForm } from "./form.js";
+
+type Fields = { name: string; password: string; tags: Array<string> };
+
+const KEY = "signup:1";
+
+/** A Standard Schema without a validation library: a required name. */
+const schema: StandardSchemaV1<Fields, Fields> = {
+  "~standard": {
+    validate: (value) =>
+      isPlainObject(value) && isString(value.name) && value.name.trim() !== ""
+        ? {
+            value: {
+              name: value.name,
+              password: isString(value.password) ? value.password : "",
+              tags: [],
+            },
+          }
+        : { issues: [{ message: "Name is required", path: ["name"] }] },
+    vendor: "test",
+    version: 1,
+  },
+};
+
+/** The note a draft form shows, as an app would write it. */
+function DraftNote() {
+  const draft = useFormDraft();
+  if (!draft.restored) {
+    return null;
+  }
+  return (
+    <p role="status">
+      We filled in what you wrote last time.
+      <button onClick={draft.clear} type="button">
+        Start over
+      </button>
+    </p>
+  );
+}
+
+type DraftFormProps = {
+  guard: FormGuard<Fields>;
+  onSubmit: (values: Fields) => Promise<void>;
+};
+
+function DraftForm(props: DraftFormProps) {
+  const form = useStandardForm({
+    defaultValues: { name: "", password: "", tags: [] },
+    schema,
+  });
+  return (
+    <Form confirm={null} form={form} guard={props.guard} handleSubmit={props.onSubmit}>
+      <DraftNote />
+      <input aria-label="Name" {...form.register("name")} />
+      <input aria-label="Password" type="password" {...form.register("password")} />
+      <SubmitButton>Save</SubmitButton>
+    </Form>
+  );
+}
+
+/**
+ * The form on `/` of a real router on the browser history (which is what
+ * handles `beforeunload`), with `/other` to leave for and come back from,
+ * which unmounts and mounts the form again.
+ */
+async function renderDraftForm(props: DraftFormProps): Promise<
+  AsyncDisposable & {
+    goBack: () => Promise<void>;
+    leave: () => Promise<void>;
+    pathname: () => string;
+  }
+> {
+  window.history.replaceState(null, "", "/");
+  const root = createRootRoute({
+    component: () => (
+      <FormProvider
+        guard={{
+          description: "What you typed is lost.",
+          discard: "Discard",
+          keepEditing: "Keep editing",
+          title: "Discard your edits?",
+        }}
+        onError={vi.fn()}
+      >
+        <Outlet />
+      </FormProvider>
+    ),
+  });
+  const index = createRoute({
+    component: () => <DraftForm {...props} />,
+    getParentRoute: () => root,
+    path: "/",
+  });
+  const other = createRoute({
+    component: () => <p>Elsewhere</p>,
+    getParentRoute: () => root,
+    path: "/other",
+  });
+  const history = createBrowserHistory();
+  const router = createRouter({ history, routeTree: root.addChildren([index, other]) });
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  await router.load();
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("button", { name: "Save" });
+  return {
+    goBack: async () => {
+      await act(() => router.navigate({ to: "/" }));
+      await screen.findByRole("button", { name: "Save" });
+    },
+    leave: async () => {
+      await act(() => router.navigate({ to: "/other" }));
+    },
+    pathname: () => router.state.location.pathname,
+    [Symbol.asyncDispose]: async () => {
+      cleanup();
+      history.destroy();
+      scrollTo.mockRestore();
+      sessionStorage.clear();
+    },
+  };
+}
+
+const draftGuard: FormGuard<Fields> = { draft: KEY, omit: ["password"] };
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function nameValue() {
+  return screen.getByLabelText<HTMLInputElement>("Name").value;
+}
+
+function stored() {
+  const raw = sessionStorage.getItem(KEY);
+  return raw === null ? null : JSON.parse(raw);
+}
+
+function submit() {
+  const form = document.querySelector("form");
+  if (form === null) {
+    throw new Error("expected the form");
+  }
+  fireEvent.submit(form);
+}
+
+/** Whether closing the tab now would ask first. */
+function beforeUnloadBlocks() {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+test("writes the draft once typing pauses, and fills it back in on the next mount", async () => {
+  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  type("Name", "Sofie");
+  expect(stored()).toBeNull();
+  await waitFor(() => {
+    expect(stored()?.values).toEqual({ name: "Sofie", tags: [] });
+  });
+  expect(screen.queryByRole("status")).toBeNull();
+
+  await form.leave();
+  await form.goBack();
+  await waitFor(() => {
+    expect(nameValue()).toBe("Sofie");
+  });
+  expect(screen.getByRole("status").textContent).toContain("We filled in what you wrote");
+});
+
+test("a draft still waiting for the delay is written when the form unmounts", async () => {
+  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  type("Name", "Sofie");
+  await form.leave();
+  expect(stored()?.values.name).toBe("Sofie");
+});
+
+test("omitted fields are never written or filled back in", async () => {
+  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  type("Name", "Sofie");
+  type("Password", "hunter2");
+  await form.leave();
+  expect(sessionStorage.getItem(KEY)).not.toContain("hunter2");
+  expect(stored()?.values).not.toHaveProperty("password");
+
+  await form.goBack();
+  await waitFor(() => {
+    expect(nameValue()).toBe("Sofie");
+  });
+  expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
+});
+
+test("a form back at its defaults removes the draft", async () => {
+  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  type("Name", "Sofie");
+  await waitFor(() => {
+    expect(stored()).not.toBeNull();
+  });
+  type("Name", "  ");
+  await waitFor(() => {
+    expect(stored()).toBeNull();
+  });
+});
+
+test("a successful submit deletes the draft", async () => {
+  const onSubmit = vi.fn<(values: Fields) => Promise<void>>().mockResolvedValue();
+  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit });
+  type("Name", "Sofie");
+  await waitFor(() => {
+    expect(stored()).not.toBeNull();
+  });
+  type("Name", "Sofie K");
+  submit();
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+  // Past the delay: the edit just before the submit is not written after it.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(stored()).toBeNull();
+});
+
+test("a submit that failed keeps the draft", async () => {
+  const onSubmit = vi
+    .fn<(values: Fields) => Promise<void>>()
+    .mockRejectedValue(new Error("socket closed"));
+  await using form = await renderDraftForm({ guard: draftGuard, onSubmit });
+  type("Name", "Sofie");
+  submit();
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+  await form.leave();
+  expect(stored()?.values.name).toBe("Sofie");
+});
+
+test.each([
+  [
+    "older than a day",
+    JSON.stringify({ savedAt: Date.now() - DRAFT_MAX_AGE_MS - 1, values: { name: "Old" } }),
+  ],
+  ["not JSON", "{name: Old"],
+  ["without savedAt", JSON.stringify({ values: { name: "Old" } })],
+  ["a field of the wrong kind", JSON.stringify({ savedAt: Date.now(), values: { name: ["Old"] } })],
+])("a draft %s is ignored and removed", async (_label, raw) => {
+  sessionStorage.setItem(KEY, raw);
+  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await waitFor(() => {
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+  expect(nameValue()).toBe("");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("Start over drops the draft and puts the defaults back", async () => {
+  sessionStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), values: { name: "Sofie" } }));
+  await using _form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  await waitFor(() => {
+    expect(nameValue()).toBe("Sofie");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+  await waitFor(() => {
+    expect(nameValue()).toBe("");
+  });
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(stored()).toBeNull();
+});
+
+test("a draft form never asks: not when navigating, not when the tab closes", async () => {
+  await using form = await renderDraftForm({ guard: draftGuard, onSubmit: vi.fn() });
+  type("Name", "Sofie");
+  expect(beforeUnloadBlocks()).toBe(false);
+  await form.leave();
+  expect(form.pathname()).toBe("/other");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test('"prompt" asks before the tab closes with edits, and keeps no draft', async () => {
+  await using _form = await renderDraftForm({ guard: "prompt", onSubmit: vi.fn() });
+  expect(beforeUnloadBlocks()).toBe(false);
+  type("Name", "Sofie");
+  await waitFor(() => {
+    expect(beforeUnloadBlocks()).toBe(true);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(sessionStorage.length).toBe(0);
+});
+
+test('"off" neither asks nor keeps a draft', async () => {
+  await using form = await renderDraftForm({ guard: "off", onSubmit: vi.fn() });
+  type("Name", "Sofie");
+  expect(beforeUnloadBlocks()).toBe(false);
+  await form.leave();
+  expect(form.pathname()).toBe("/other");
+  expect(sessionStorage.length).toBe(0);
+});
