@@ -18,7 +18,7 @@ copy and error handling in.
   guard={{ title, description, keepEditing, discard }}
   onError={(error) => {
     toast.error(m.form_submit_failed());
-    reportError(error);
+    captureError(error);
   }}
 >
   <Outlet />
@@ -40,7 +40,8 @@ const form = useStandardForm({ defaultValues: { name: "" }, schema: nameSchema }
   whatever a `Form`'s `handleSubmit` throws. A `Form` outside it throws.
 - `useStandardForm({ schema, defaultValues, …useFormProps })`: RHF's
   `useForm` with `standardSchemaResolver`, plus the `id` the `<form>` gets
-  (`SubmitButton form={form.id}` outside it). Fields hold the schema's
+  (a plain `<button form={form.id}>` can submit it from outside;
+  `SubmitButton` only works inside `Form`). Fields hold the schema's
   input; `handleSubmit` gets its output.
 - `Form`: `guard` is required: `true` for an editor whose edits are worth
   asking about, `false` for a login, a sign-up or a one-field action. An

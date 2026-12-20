@@ -55,7 +55,7 @@ function NameForm(props: NameFormProps) {
       guard={props.guard}
       handleSubmit={async (values) => {
         // What a handler expects it handles itself: a form-level error.
-        await props.onSubmit(values).catch((error: unknown) => {
+        await props.onSubmit(values).catch((error) => {
           if (!(error instanceof RangeError)) {
             throw error;
           }
@@ -79,7 +79,7 @@ function NameForm(props: NameFormProps) {
  */
 async function renderForm(
   props: NameFormProps & { onError: (cause: unknown) => void },
-): Promise<AsyncDisposable & { navigateAway: () => void; pathname: () => string }> {
+): Promise<AsyncDisposable & { navigate: (to: "/" | "/other") => void; pathname: () => string }> {
   const root = createRootRoute({
     component: () => (
       <FormProvider
@@ -107,8 +107,8 @@ async function renderForm(
   render(<RouterProvider router={router} />);
   await screen.findByRole("button", { name: "Save" });
   return {
-    navigateAway: () => {
-      void router.navigate({ to: "/other" });
+    navigate: (to) => {
+      void router.navigate({ to });
     },
     pathname: () => router.state.location.pathname,
     [Symbol.asyncDispose]: async () => {
@@ -130,6 +130,22 @@ function leavePrompt() {
   return screen
     .queryAllByRole("alertdialog")
     .find((dialog) => dialog.textContent?.includes("Discard your edits?"));
+}
+
+function typeName(value: string) {
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value } });
+}
+
+/** Waits for the leave prompt, then presses its `button`. */
+async function answerLeavePrompt(button: "Discard" | "Keep editing") {
+  const prompt = await waitFor(() => {
+    const found = leavePrompt();
+    if (found === undefined) {
+      throw new Error("expected the leave prompt");
+    }
+    return found;
+  });
+  fireEvent.click(within(prompt).getByRole("button", { name: button }));
 }
 
 test("submits the schema's output", async () => {
@@ -315,7 +331,7 @@ test("after a submit that threw, leaving the page still asks before dropping the
     expect(onError).toHaveBeenCalledOnce();
   });
 
-  form.navigateAway();
+  form.navigate("/other");
   await waitFor(() => {
     expect(leavePrompt()).toBeTruthy();
   });
@@ -344,9 +360,35 @@ test("without guard, leaving the page with edits does not ask", async () => {
     target: { value: "Sofie" },
   });
 
-  form.navigateAway();
+  form.navigate("/other");
   await waitFor(() => {
     expect(form.pathname()).toBe("/other");
   });
   expect(leavePrompt()).toBeUndefined();
+});
+
+test("after one Discard, the next leave prompt still closes on Keep editing", async () => {
+  await using form = await renderForm({
+    confirm: null,
+    defaultName: "",
+    guard: true,
+    onError: vi.fn(),
+    onSubmit: vi.fn<(values: { name: string }) => Promise<void>>().mockResolvedValue(),
+  });
+  typeName("Sofie");
+  form.navigate("/other");
+  await answerLeavePrompt("Discard");
+  await waitFor(() => {
+    expect(form.pathname()).toBe("/other");
+  });
+
+  // A fresh edit session (clean, then dirty) guards again.
+  typeName("");
+  typeName("Ada");
+  form.navigate("/");
+  await answerLeavePrompt("Keep editing");
+  await waitFor(() => {
+    expect(leavePrompt()).toBeUndefined();
+  });
+  expect(form.pathname()).toBe("/other");
 });

@@ -101,12 +101,13 @@ export function FormProvider(props: {
 
 /** The leave-page prompt; the guard mounts it once at the stack root. */
 function DiscardDialog(props: DiscardPromptProps & { messages: FormGuardMessages }) {
-  // The dialog closing after "Discard" is not "keep editing".
-  const discardingRef = useRef(false);
   return (
     <AlertDialog
       onOpenChange={(nextOpen) => {
-        if (nextOpen || discardingRef.current) {
+        // A close event while the prompt is already closed (after "Discard",
+        // during the exit animation) is not "keep editing". Read from props,
+        // not a flag: the dialog stays mounted across pages and openings.
+        if (nextOpen || !props.open) {
           return;
         }
         props.onOpenChange(false);
@@ -120,13 +121,7 @@ function DiscardDialog(props: DiscardPromptProps & { messages: FormGuardMessages
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{props.messages.keepEditing}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              discardingRef.current = true;
-              props.onDiscard();
-            }}
-            variant="destructive"
-          >
+          <AlertDialogAction onClick={props.onDiscard} variant="destructive">
             {props.messages.discard}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -214,7 +209,7 @@ export function Form<TInput extends FieldValues, TContext, TOutput>(props: {
             () => {
               submittingRef.current = false;
             },
-            (error: unknown) => {
+            (error) => {
               submittingRef.current = false;
               onError(error);
             },

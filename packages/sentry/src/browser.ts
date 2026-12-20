@@ -27,7 +27,7 @@ export function addRouterTracing(
 
 /** Router `defaultOnCatch`. Errors caught by the router's own boundary are not automatic. */
 export function reportRouterError(cause: unknown, _errorInfo: ErrorInfo) {
-  reportError(cause);
+  captureError(cause);
 }
 
 /**
@@ -35,7 +35,7 @@ export function reportRouterError(cause: unknown, _errorInfo: ErrorInfo) {
  * handlers: for example a form's unexpected submit error, which the app
  * shows as a toast.
  */
-export function reportError(cause: unknown) {
+export function captureError(cause: unknown) {
   if (getClient() === undefined) {
     return;
   }

@@ -1,4 +1,4 @@
-import { reportError } from "@workspace/sentry/browser";
+import { captureError } from "@workspace/sentry/browser";
 import { FormProvider } from "@workspace/ui-patterns/form";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -22,7 +22,9 @@ export function AppFormProvider(props: { children: ReactNode }) {
       }}
       onError={(error) => {
         toast.error(m.form_submit_failed());
-        reportError(error);
+        captureError(error);
+        // oxlint-disable-next-line no-console -- the stack, in dev where Sentry is off
+        console.error(error);
       }}
     >
       {props.children}

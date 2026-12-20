@@ -36,7 +36,7 @@ Browsers send errors and traces, never their `console`.
    log.
 5. In `src/router.tsx`, call `addRouterTracing(router)` and set
    `defaultOnCatch: reportRouterError`. An error the app catches itself (a
-   form's unexpected submit error) goes to `reportError(cause)`.
+   form's unexpected submit error) goes to `captureError(cause)`.
 6. Spread `sentryVitePlugins({ appName })` last in the Vite plugin list.
    `appName` is the directory name, without the `personal-` prefix.
 
