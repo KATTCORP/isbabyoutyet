@@ -157,6 +157,17 @@ step in [`src/server.ts`](src/server.ts)); static files in
   [`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)), which
   deletes the tag with Vercel's own purge API. No token to set up: the
   request is signed with a token both derive from `BETTER_AUTH_SECRET`.
+- **Form drafts are cookies, and never reach a shared page.** Drafts live
+  in session cookies (`form-draft%3A…`,
+  [`@workspace/ui-patterns/session`](../../../packages/ui-patterns/src/session/README.md)),
+  so the server renders them on `/admin` and `/auth` (the new-course and
+  sign-up forms show the draft with no flash on a reload).
+  [`src/lib/form-drafts.ts`](src/lib/form-drafts.ts) names those pages;
+  `server.ts` strips draft cookies from every other request
+  (`keepDraftCookiesWhereRead`), so the booking page renders the empty form
+  and its draft fills in after hydration, and the shared copy never holds
+  anyone's draft. `finishCaching` never shares a response whose request
+  still had one, as a last guard.
 - **No shared Sentry trace.** Sentry writes the request's trace into each
   page's `<head>`; `server.ts` takes it out of a page the CDN shares
   (`withoutSharedTraceMeta`, [`@workspace/cdn-purge/trace-meta`](../../../packages/cdn-purge/README.md#shared-pages-and-sentry-traces)),

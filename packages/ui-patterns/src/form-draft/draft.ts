@@ -1,17 +1,27 @@
 /**
- * Form drafts: what a react-hook-form form with `useFormDraft` holds is kept in
- * `sessionStorage` as it is typed and filled back in when the form mounts
- * again (after in-app navigation or a reload; closing the tab drops it).
+ * Form drafts: what a react-hook-form form with `useFormDraft` holds is kept
+ * as it is typed and filled back in when the form mounts again (after in-app
+ * navigation or a reload). Kept in `sessionStorage`, or, under a
+ * `FormDraftCookies` context, in cookies the server can read too (and in
+ * `sessionStorage` when a draft is too big for one).
  *
- * Audited seam: it owns a debounce timer and the tab's `sessionStorage`.
- * The timer and the "restored" flag live in a store made once per form
- * (`useState`), read with `useSyncExternalStore`. A client render that
- * isn't hydrating fills the draft in as the form is made, so the fields
- * never show the defaults first; while hydrating (the server has no
- * `sessionStorage`), one effect fills it in after mount instead. That
- * effect also subscribes to the form's values.
+ * Audited seam: it owns a debounce timer, the tab's `sessionStorage` and
+ * the draft cookies. The timer and the "restored" flag live in a store made
+ * once per form (`useState`), read with `useSyncExternalStore`. A render
+ * fills the draft in as the form is made, so the fields never show the
+ * defaults first: a client render that isn't hydrating from what is stored,
+ * a server render (and its hydration) from the draft cookie, where the page
+ * reads them. Otherwise, while hydrating, one effect fills it in after
+ * mount. That effect also subscribes to the form's values.
  */
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 import {
   isJsonObjectValue,
@@ -22,10 +32,16 @@ import {
   type JsonValue,
 } from "@workspace/runtime/json";
 
+import { documentSession, parseCookieHeader, type SessionStore } from "../session/index.js";
+
 /** How long after the last change a draft is written. */
 const DRAFT_SAVE_DELAY_MS = 500;
 
-/** A draft older than this is dropped instead of filled in. */
+/**
+ * A draft older than this is dropped instead of filled in; so is one saved
+ * more than this ahead of now (a browser clock ahead of the server's is
+ * fine: both sides must agree while hydrating).
+ */
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Which draft `useFormDraft` keeps. */
@@ -55,6 +71,25 @@ export type FormDraftStorage = {
   submitted: () => void;
 };
 
+/**
+ * Drafts in cookies, so the server renders them: `FormProvider`'s
+ * `drafts`. Without it, drafts live in `sessionStorage` only.
+ */
+export type FormDraftCookies = {
+  /**
+   * Whether this page's server render read the draft cookies. Called while
+   * the server renders and while the browser hydrates, so it must give the
+   * same answer for the same page on both sides (an app decides it from the
+   * path, and its server entry strips draft cookies from every other request).
+   */
+  readOnServer: () => boolean;
+  /** The cookie store: `session` from `@workspace/ui-patterns/session`. */
+  session: SessionStore;
+};
+
+/** `FormProvider`'s `drafts`, `null` without. */
+export const FormDraftCookiesContext = createContext<FormDraftCookies | null>(null);
+
 /** What is written: when, and the values less the omitted fields. */
 type StoredDraft = { savedAt: number; values: JsonObject };
 
@@ -76,32 +111,71 @@ function draftStorage(): Storage | null {
 const KEY_PREFIX = "form-draft:";
 
 /**
- * Removes every form draft in this tab: on sign-out, so the next person
- * signing in on this browser never sees what the last one typed.
+ * Removes every form draft in this browser: this tab's `sessionStorage`
+ * and the draft cookies. On sign-out, so the next person signing in on
+ * this browser never sees what the last one typed.
  */
 export function clearFormDrafts() {
   try {
     const storage = draftStorage();
-    if (storage === null) {
-      return;
-    }
-    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+    const keys =
+      storage === null
+        ? []
+        : Array.from({ length: storage.length }, (_, index) => storage.key(index));
     for (const key of keys) {
       if (key?.startsWith(KEY_PREFIX)) {
-        storage.removeItem(key);
+        storage?.removeItem(key);
       }
     }
   } catch {
     // Storage that throws keeps no drafts.
   }
+  try {
+    for (const key of documentSession.keys()) {
+      if (key.startsWith(KEY_PREFIX)) {
+        documentSession.removeItem(key);
+      }
+    }
+  } catch {
+    // No `document` (the server): no cookies to remove.
+  }
 }
 
-function removeDraft(key: string) {
+/** Whether a `Cookie` header carries a form draft. */
+export function hasFormDraftCookie(cookie: string | null) {
+  return parseCookieHeader(cookie ?? "").some(([name]) => name.startsWith(KEY_PREFIX));
+}
+
+/**
+ * `request` without its form-draft cookies: what a server entry hands the
+ * app for every page that must not read them (one the CDN may share, an
+ * API call), so they can't end up in a shared response or a log.
+ */
+export function withoutFormDraftCookies(request: Request) {
+  const cookie = request.headers.get("cookie");
+  if (!hasFormDraftCookie(cookie)) {
+    return request;
+  }
+  const kept = (cookie ?? "")
+    .split(";")
+    .map((pair) => pair.trim())
+    .filter((pair) => !hasFormDraftCookie(pair));
+  const headers = new Headers(request.headers);
+  if (kept.length === 0) {
+    headers.delete("cookie");
+  } else {
+    headers.set("cookie", kept.join("; "));
+  }
+  return new Request(request, { headers });
+}
+
+function removeDraft(key: string, cookies: FormDraftCookies | null) {
   try {
     draftStorage()?.removeItem(key);
   } catch {
     // Storage that throws keeps nothing to remove.
   }
+  cookies?.session.removeItem(key);
 }
 
 function kindOf(value: JsonValue) {
@@ -163,7 +237,7 @@ function keptFields(values: JsonObject, fields: DraftFields): JsonObject {
 /**
  * The stored draft's values over the defaults, or `null` when there is none
  * or it can't be trusted: not JSON, not `{ savedAt, values }`, older than
- * {@link DRAFT_MAX_AGE_MS} (or from the future), or a field whose kind (text,
+ * {@link DRAFT_MAX_AGE_MS} (either way: clocks differ), or a field whose kind (text,
  * list, …) differs from its default's. Omitted and unknown fields are ignored.
  */
 function parseDraft(raw: string, fields: DraftFields): JsonObject | null {
@@ -182,7 +256,7 @@ function parseDraft(raw: string, fields: DraftFields): JsonObject | null {
     return null;
   }
   const age = Date.now() - savedAt;
-  if (!(age >= 0 && age <= DRAFT_MAX_AGE_MS)) {
+  if (!(Math.abs(age) <= DRAFT_MAX_AGE_MS)) {
     return null;
   }
   const kept = keptFields(values, fields);
@@ -193,9 +267,16 @@ function parseDraft(raw: string, fields: DraftFields): JsonObject | null {
   return mismatched ? null : { ...fields.defaults, ...kept };
 }
 
-/** The draft under `key`; a draft that can't be used is removed. */
-/** The stored draft under `key` as written, or `null`: a string, so a stable snapshot. */
-function storedDraft(key: string) {
+/**
+ * The stored draft under `key` as written, or `null`: a string, so a stable
+ * snapshot. The cookie first, then `sessionStorage` (a draft too big for a
+ * cookie, or one kept before drafts moved to cookies).
+ */
+function storedDraft(key: string, cookies: FormDraftCookies | null) {
+  const cookie = cookies?.session.getItem(key) ?? null;
+  if (cookie !== null) {
+    return cookie;
+  }
   try {
     return draftStorage()?.getItem(key) ?? null;
   } catch {
@@ -203,20 +284,28 @@ function storedDraft(key: string) {
   }
 }
 
+/** The draft the server rendered: its cookie, where the page reads them; else `null`. */
+function serverDraft(key: string, cookies: FormDraftCookies | null) {
+  return cookies !== null && cookies.readOnServer() ? cookies.session.getItem(key) : null;
+}
+
+/** Where a draft is, besides its key. */
+type DraftStorageOptions = DraftFields & { cookies: FormDraftCookies | null };
+
 /** The draft `raw` over the defaults; a draft that can't be used is removed. */
-function usableDraft(key: string, draft: DraftFields & { raw: string | null }) {
+function usableDraft(key: string, draft: DraftStorageOptions & { raw: string | null }) {
   if (draft.raw === null) {
     return null;
   }
   const values = parseDraft(draft.raw, draft);
   if (values === null) {
-    removeDraft(key);
+    removeDraft(key, draft.cookies);
   }
   return values;
 }
 
-function readDraft(key: string, fields: DraftFields) {
-  return usableDraft(key, { ...fields, raw: storedDraft(key) });
+function readDraft(key: string, draft: DraftStorageOptions) {
+  return usableDraft(key, { ...draft, raw: storedDraft(key, draft.cookies) });
 }
 
 /** Storage has no events for this tab's own writes; the snapshot is read on each render. */
@@ -224,16 +313,43 @@ function noSubscription() {
   return () => {};
 }
 
-/** Writes the values as the draft, or removes it when they are blank or the defaults. */
-function writeDraft(key: string, draft: DraftFields & { values: JsonObject }) {
+/**
+ * Writes `raw` into its cookie, or removes the cookie and says no when it
+ * is too big for one: then the server can't render it.
+ */
+function fitsCookie(cookies: FormDraftCookies, draft: { key: string; raw: string }) {
+  try {
+    cookies.session.setItem(draft.key, draft.raw);
+    return true;
+  } catch {
+    cookies.session.removeItem(draft.key);
+    return false;
+  }
+}
+
+/**
+ * Writes the values as the draft, or removes it when they are blank or the
+ * defaults. Into its cookie when there is one and it fits, else into
+ * `sessionStorage`; the other copy goes.
+ */
+function writeDraft(key: string, draft: DraftStorageOptions & { values: JsonObject }) {
   const kept = keptFields(draft.values, draft);
   if (isBlank(kept) || sameValue(kept, keptFields(draft.defaults, draft))) {
-    removeDraft(key);
+    removeDraft(key, draft.cookies);
     return;
   }
   const stored: StoredDraft = { savedAt: Date.now(), values: kept };
+  const raw = JSON.stringify(stored);
+  if (draft.cookies !== null && fitsCookie(draft.cookies, { key, raw })) {
+    try {
+      draftStorage()?.removeItem(key);
+    } catch {
+      // Storage that throws keeps no older copy.
+    }
+    return;
+  }
   try {
-    draftStorage()?.setItem(key, JSON.stringify(stored));
+    draftStorage()?.setItem(key, raw);
   } catch {
     // Best effort: a full or refused storage keeps no draft.
   }
@@ -292,9 +408,10 @@ function createDraftStore(): DraftStore {
 }
 
 /**
- * Keeps what `form` holds as a draft in `sessionStorage` under
- * `options.draft`: fills it back in (on the first render, or after mount
- * when hydrating), writes it
+ * Keeps what `form` holds as a draft under `options.draft` (in
+ * `sessionStorage`, or a cookie under {@link FormDraftCookiesContext}):
+ * fills it back in (on the first render, or after mount when hydrating a
+ * page whose server could not read it), writes it
  * {@link DRAFT_SAVE_DELAY_MS} after the values last changed (and at
  * unmount), and deletes it after a successful submit (no error thrown, none
  * set with `setError`). With `options` `null`, keeps nothing and returns
@@ -306,25 +423,30 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
 ): FormDraftStorage {
   const key = options === null ? null : KEY_PREFIX + options.draft;
   const { subscribe } = form;
+  const cookies = useContext(FormDraftCookiesContext);
 
-  const fields = (): DraftFields => {
+  const fields = (): DraftStorageOptions => {
     const defaults = toJson(form.formState.defaultValues);
     return {
+      cookies,
       defaults: isJsonObjectValue(defaults) ? defaults : {},
       omit: options?.omit ?? [],
     };
   };
-  // The stored draft, read during render, except while hydrating: React
-  // takes the server's snapshot then (the server has no `sessionStorage`),
-  // so the HTML matches and the effect below fills the draft in instead.
+  // The stored draft, read during render. While the server renders and
+  // while hydrating, React takes the server's snapshot: the draft cookie on
+  // a page whose server reads them, else nothing (the server has no
+  // `sessionStorage`), so the HTML matches and the effect below fills the
+  // draft in instead.
   const stored = useSyncExternalStore(
     noSubscription,
-    () => (key === null ? null : storedDraft(key)),
-    () => null,
+    () => (key === null ? null : storedDraft(key, cookies)),
+    () => (key === null ? null : serverDraft(key, cookies)),
   );
-  // On a client render that isn't hydrating (in-app navigation to the
-  // form), the draft goes into the values before the first render of the
-  // fields, so they never show the defaults first. The defaults stay the
+  // The draft goes into the values before the first render of the fields,
+  // so they never show the defaults first: on a client render that isn't
+  // hydrating (in-app navigation to the form), and on a server render that
+  // read the draft cookie (and the hydration of it). The defaults stay the
   // defaults. Once, when the form is made: nothing subscribes to it yet.
   const [store] = useState(() => {
     const created = createDraftStore();
@@ -335,7 +457,8 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
     }
     return created;
   });
-  const restored = useSyncExternalStore(store.subscribe, store.isRestored, () => false);
+  // The server's render filled it in too when it read the cookie.
+  const restored = useSyncExternalStore(store.subscribe, store.isRestored, store.isRestored);
   const restore = useEffectEvent((draftKey: string) => {
     const draft = readDraft(draftKey, fields());
     if (draft === null) {
@@ -377,7 +500,7 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
         submits = count;
         if (ended && state.isSubmitSuccessful === true) {
           store.cancel();
-          removeDraft(key);
+          removeDraft(key, cookies);
           store.setRestored(false);
         }
       },
@@ -388,7 +511,7 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
       stopWatchingSubmits();
       store.flush();
     };
-  }, [key, store, subscribe]);
+  }, [cookies, key, store, subscribe]);
 
   if (key === null) {
     return { handle: null, submitted: () => {} };
@@ -397,7 +520,7 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
     handle: {
       clear: () => {
         store.cancel();
-        removeDraft(key);
+        removeDraft(key, cookies);
         form.reset();
         store.setRestored(false);
       },
@@ -407,7 +530,7 @@ export function useFormDraft<TInput extends FieldValues, TContext, TOutput>(
     // after the unmount wrote a waiting draft back: this removes it last.
     submitted: () => {
       store.cancel();
-      removeDraft(key);
+      removeDraft(key, cookies);
       store.setRestored(false);
     },
   };

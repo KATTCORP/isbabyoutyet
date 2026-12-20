@@ -1,4 +1,6 @@
 import { act, fireEvent, render, within } from "@testing-library/react";
+import { clearFormDrafts } from "@workspace/ui-patterns/form";
+import { documentSession } from "@workspace/ui-patterns/session";
 import { QueryClientProvider, load, prefetch, swr } from "@raf-query/react";
 import {
   createMemoryHistory,
@@ -869,7 +871,7 @@ test("EncouragementForm mounts through the Convex provider", async () => {
 test("EncouragementForm restores a session draft silently", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
   const baby = await seedOwnerBaby(harness);
-  sessionStorage.setItem(
+  documentSession.setItem(
     `form-draft:encouragement-message:${baby.babyId}`,
     JSON.stringify({
       savedAt: Date.now(),
@@ -903,12 +905,12 @@ test("EncouragementForm keeps what was typed as a draft that comes back after a 
     });
     fireEvent.change(view.getByLabelText("Message"), { target: { value: "Half a thought" } });
     await vi.waitFor(() => {
-      expect(sessionStorage.getItem(draftKey)).toContain("Half a thought");
+      expect(documentSession.getItem(draftKey)).toContain("Half a thought");
     });
-    stored = sessionStorage.getItem(draftKey);
+    stored = documentSession.getItem(draftKey);
   }
-  // Disposing the view emptied `sessionStorage`; the tab keeps it across a reload.
-  sessionStorage.setItem(draftKey, stored ?? "");
+  // Disposing the view removed the draft cookie; the browser keeps it across a reload.
+  documentSession.setItem(draftKey, stored ?? "");
 
   await using view = await renderWithConvexTest({
     harness,
@@ -924,7 +926,7 @@ test("EncouragementForm prefers a session name draft over committed localStorage
   await using harness = await createConvexTestHarness({ identity: null });
   const baby = await seedOwnerBaby(harness);
   localStorage.setItem("encouragement-author-name", "Committed Name");
-  sessionStorage.setItem(
+  documentSession.setItem(
     `form-draft:encouragement-message:${baby.babyId}`,
     JSON.stringify({
       savedAt: Date.now(),
@@ -945,7 +947,7 @@ test("EncouragementForm prefers a session name draft over committed localStorage
 
 test("EncouragementForm prefills the account name when localStorage is empty", async () => {
   localStorage.removeItem("encouragement-author-name");
-  sessionStorage.clear();
+  clearFormDrafts();
   await using harness = await createConvexTestHarness({ identity: null });
   const baby = await seedOwnerBaby(harness);
 
@@ -1027,7 +1029,7 @@ test("EncouragementForm submit reaches the Convex mutation", async () => {
       (item) => item.kind === "encouragement" && item.encouragement?.message === "Thinking of you!",
     ),
   ).toBe(true);
-  expect(sessionStorage.getItem(`form-draft:encouragement-message:${baby.babyId}`)).toBeNull();
+  expect(documentSession.getItem(`form-draft:encouragement-message:${baby.babyId}`)).toBeNull();
 });
 
 // --- Infinite scroll: the skeleton is the sentinel ---

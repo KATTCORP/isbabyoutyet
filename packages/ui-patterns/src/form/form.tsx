@@ -31,7 +31,13 @@ import {
   type FormGuardHandle,
 } from "../form-guard/index.js";
 import { AlertDialogContent } from "../overlays/index.js";
-import { useFormDraft, type FormDraftHandle, type FormDraftOptions } from "../form-draft/index.js";
+import {
+  FormDraftCookiesContext,
+  useFormDraft,
+  type FormDraftCookies,
+  type FormDraftHandle,
+  type FormDraftOptions,
+} from "../form-draft/index.js";
 
 /**
  * What happens to a form's unsaved edits when its page or overlay is left:
@@ -132,10 +138,14 @@ const SubmitErrorContext = createContext<((cause: unknown) => void) | null>(null
  * navigation, a reload, closing the tab) while a `Form` with
  * `unsaved: "prompt"` has unsaved edits asks first, in an `AlertDialog` saying `guard`. A submit error a form's
  * `handleSubmit` did not handle goes to `onError`, e.g. to show a generic
- * toast and report it.
+ * toast and report it. `drafts` keeps drafts in cookies, so a page whose
+ * server reads them renders the draft; `null` keeps them in
+ * `sessionStorage`.
  */
 export function FormProvider(props: {
   children: ReactNode;
+  /** Drafts in cookies the server can read; `null` for `sessionStorage` only. */
+  drafts: FormDraftCookies | null;
   /** The leave-page prompt's copy. */
   guard: FormGuardMessages;
   /** Called with whatever a `Form`'s `handleSubmit` throws. */
@@ -144,14 +154,16 @@ export function FormProvider(props: {
   const guard = useFormGuard(null);
   return (
     <SubmitErrorContext value={props.onError}>
-      <FormGuardProvider
-        guard={guard}
-        renderDiscardPrompt={(promptProps) => (
-          <DiscardDialog {...promptProps} messages={props.guard} />
-        )}
-      >
-        {props.children}
-      </FormGuardProvider>
+      <FormDraftCookiesContext value={props.drafts}>
+        <FormGuardProvider
+          guard={guard}
+          renderDiscardPrompt={(promptProps) => (
+            <DiscardDialog {...promptProps} messages={props.guard} />
+          )}
+        >
+          {props.children}
+        </FormGuardProvider>
+      </FormDraftCookiesContext>
     </SubmitErrorContext>
   );
 }

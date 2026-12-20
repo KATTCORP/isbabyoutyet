@@ -9,6 +9,7 @@ import type { AppQueryClient } from "@/lib/query-client";
 import { useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { AppFormProvider } from "@/components/app-form-provider";
+import { formDraftCookies } from "@/lib/form-drafts";
 import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
 import { Logo } from "@/components/site-ui";
 import { m } from "@/paraglide/messages";
@@ -94,7 +95,7 @@ function RootComponent() {
           enableColorScheme={false}
           enableSystem
         >
-          <AppFormProvider>
+          <AppFormProvider drafts={formDraftCookies}>
             <Outlet />
           </AppFormProvider>
           <Toaster theme="dark" />

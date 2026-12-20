@@ -1,4 +1,5 @@
 import path from "node:path";
+import { documentSession } from "@workspace/ui-patterns/session";
 import { readFileSync } from "node:fs";
 // @vitest-environment jsdom
 import { checkBooking } from "@strongbysofie/backend/src/bookingRules";
@@ -1235,9 +1236,10 @@ describe("the draft", () => {
     fireEvent.click(day(/Torsdagar/));
     fillRequired();
     await vi.waitFor(() => {
-      expect(sessionStorage.getItem(key)).not.toBeNull();
+      expect(documentSession.getItem(key)).not.toBeNull();
     });
-    const raw = sessionStorage.getItem(key) ?? "";
+    // A cookie, so the server could render it (not on this page: the CDN shares it).
+    const raw = documentSession.getItem(key) ?? "";
     expect(raw).not.toContain("acceptedTerms");
     expect(raw).not.toContain("acceptedResponsibility");
     // Unmount as leaving the page would, keeping the stored draft.

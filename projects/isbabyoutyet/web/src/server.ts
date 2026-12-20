@@ -5,11 +5,15 @@ import { withoutSharedTraceMeta } from "@workspace/cdn-purge/trace-meta";
 import { wrapFetchWithSentry } from "@workspace/sentry/server";
 import { paraglideMiddleware } from "./paraglide/server.js";
 import { finishCaching } from "./lib/cache";
+import { keepDraftCookiesWhereRead } from "./lib/form-drafts";
 import { takePersonalCacheKey } from "./lib/personal-cache-key";
 
 const app = wrapFetchWithSentry({
   async fetch(incoming) {
-    const { personal, request } = takePersonalCacheKey(incoming);
+    const personalKey = takePersonalCacheKey(incoming);
+    const personal = personalKey.personal;
+    // Form-draft cookies reach only pages the CDN never shares.
+    const request = keepDraftCookiesWhereRead(personalKey.request);
     const response = await paraglideMiddleware(request, () => handler.fetch(request));
     return finishCaching(response, { personal, request });
   },

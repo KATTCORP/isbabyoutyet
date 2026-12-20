@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { documentSession } from "@workspace/ui-patterns/session";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
@@ -68,19 +69,19 @@ test("a refused sign-up keeps the draft, without the password; a successful one 
     expect(onSignUp).toHaveBeenCalledOnce();
   });
   await vi.waitFor(() => {
-    expect(sessionStorage.getItem("form-draft:signup")).toContain("sofie@example.com");
+    expect(documentSession.getItem("form-draft:signup")).toContain("sofie@example.com");
   });
   // Past the save delay, the refused submit has not removed it.
   await new Promise((resolve) => setTimeout(resolve, 600));
-  expect(sessionStorage.getItem("form-draft:signup")).toContain("sofie@example.com");
-  expect(sessionStorage.getItem("form-draft:signup")).not.toContain("password123");
+  expect(documentSession.getItem("form-draft:signup")).toContain("sofie@example.com");
+  expect(documentSession.getItem("form-draft:signup")).not.toContain("password123");
 
   fireEvent.click(screen.getByRole("button", { name: m.auth_sign_up_button() }));
   await vi.waitFor(() => {
     expect(onSignUp).toHaveBeenCalledTimes(2);
   });
   await vi.waitFor(() => {
-    expect(sessionStorage.getItem("form-draft:signup")).toBeNull();
+    expect(documentSession.getItem("form-draft:signup")).toBeNull();
   });
 });
 
@@ -99,5 +100,5 @@ test("a sign-up that goes on to another page leaves no draft behind", async () =
     expect(screen.queryByRole("button", { name: m.auth_sign_up_button() })).toBeNull();
   });
   await new Promise((resolve) => setTimeout(resolve, 600));
-  expect(sessionStorage.getItem("form-draft:signup")).toBeNull();
+  expect(documentSession.getItem("form-draft:signup")).toBeNull();
 });

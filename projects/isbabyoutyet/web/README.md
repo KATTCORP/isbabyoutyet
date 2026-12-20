@@ -133,6 +133,18 @@ that ages ("5 minutes ago", the countdown) reads the clock from
 [`useNow`](src/lib/use-now.tsx): the browser hydrates at the moment the
 server rendered, whenever that was, and then moves to its own clock.
 
+**Form drafts are cookies, and never reach a shared page.** Drafts live in
+session cookies (`form-draft%3A…`,
+[`@workspace/ui-patterns/session`](../../../packages/ui-patterns/src/session/README.md)),
+so the server renders them under `/dashboard` (adding a baby, the admin's
+transfer form show the draft with no flash on a reload).
+[`src/lib/form-drafts.ts`](src/lib/form-drafts.ts) names those pages;
+`server.ts` strips draft cookies from every other request
+(`keepDraftCookiesWhereRead`), so a baby page renders the empty
+encouragement form and its draft fills in after hydration, and the shared
+copy never holds anyone's draft. `finishCaching` never shares a response
+whose request still had one, as a last guard.
+
 **No shared Sentry trace.** Sentry writes the request's trace into each
 page's `<head>`; `server.ts` takes it out of a page the CDN shares
 (`withoutSharedTraceMeta`, [`@workspace/cdn-purge/trace-meta`](../../../packages/cdn-purge/README.md#shared-pages-and-sentry-traces)),

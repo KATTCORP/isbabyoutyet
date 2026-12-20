@@ -16,6 +16,7 @@ import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Dialog, DialogTitle } from "@workspace/ui/components/dialog";
 import { Form, FormGuardScope, useStandardForm } from "@workspace/ui-patterns/form";
 import { AppFormProvider } from "@/components/app-form-provider";
+import { browserFormDrafts } from "@/test/formDrafts";
 import { LocaleProvider } from "@/lib/i18n";
 import { renderResource } from "@/test/renderResource";
 import {
@@ -193,7 +194,7 @@ function createPostOverlayRouter(history: RouterHistory) {
   const rootRoute = createRootRoute({
     component: () => (
       <LocaleProvider locale="en-GB">
-        <AppFormProvider>
+        <AppFormProvider drafts={browserFormDrafts}>
           <Outlet />
         </AppFormProvider>
       </LocaleProvider>

@@ -94,6 +94,7 @@ async function renderForm(
   const root = createRootRoute({
     component: () => (
       <FormProvider
+        drafts={null}
         guard={{
           description: "What you typed is lost.",
           discard: "Discard",

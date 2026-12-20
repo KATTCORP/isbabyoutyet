@@ -1,4 +1,10 @@
-export { clearFormDrafts, type FormDraftHandle } from "../form-draft/index.js";
+export {
+  clearFormDrafts,
+  hasFormDraftCookie,
+  withoutFormDraftCookies,
+  type FormDraftCookies,
+  type FormDraftHandle,
+} from "../form-draft/index.js";
 export {
   Form,
   FormGuardScope,

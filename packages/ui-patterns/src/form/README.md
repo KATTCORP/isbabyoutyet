@@ -19,6 +19,7 @@ overlay dismissal) and [`form-draft`](../form-draft/README.md) (drafts).
 ```tsx
 // Once, at the app's root (inside the router):
 <FormProvider
+  drafts={formDraftCookies} // or null: drafts in sessionStorage
   guard={{ title, description, keepEditing, discard }}
   onError={(error) => {
     toast.error(m.form_submit_failed());
@@ -42,7 +43,8 @@ const form = useStandardForm({
 </Form>;
 ```
 
-- `FormProvider({ guard, onError })`: both required. It is the leave
+- `FormProvider({ drafts, guard, onError })`: all required. `drafts` is
+  where drafts live ([Drafts](#drafts)). It is the leave
   guard's stack root for the whole app: leaving a page (in-app navigation,
   a reload, closing the tab) while a `"prompt"` form has unsaved edits
   shows an `AlertDialog` with the `guard` copy (`title`, `description`,
@@ -150,10 +152,23 @@ function NoteForm(props: { onSaved: () => void }) {
 
 ## Drafts
 
-`unsaved: { draft: key, omit }` keeps what is typed in `sessionStorage`
-under `key` and fills it back in when the form mounts again: after in-app
-navigation or a reload, in the same tab. Closing the tab drops it. A draft
-form never prompts, not on navigation and not on closing the tab.
+`unsaved: { draft: key, omit }` keeps what is typed under `key` and fills
+it back in when the form mounts again: after in-app navigation or a
+reload. A draft form never prompts, not on navigation and not on closing
+the tab.
+
+Where it is kept depends on `FormProvider`'s `drafts`:
+
+- `null`: `sessionStorage`, in this tab only. Closing the tab drops it.
+- `FormDraftCookies` (`{ session, readOnServer }`, what both web apps
+  pass): a session cookie per draft, shared by every tab of the browser
+  and dropped when the browser closes (unless it restores its session).
+  On a page whose server reads them (`readOnServer()`), the server renders
+  the draft, so a reload shows it at once. A draft over 4000 bytes as a
+  cookie, or one that would take every cookie over 8000, is kept in
+  `sessionStorage` instead, and fills in after hydration. The app keeps
+  draft cookies from pages the CDN may share: see
+  [`form-draft`](../form-draft/README.md) and the apps' `lib/form-drafts.ts`.
 
 - `key`: one per thing made (`booking:<courseId>`, `course:new`).
 - `omit`: top-level fields never written, always given (`[]` for none).
@@ -167,15 +182,16 @@ form never prompts, not on navigation and not on closing the tab.
   handles a refusal itself must also `setError` (a field or `"root"`), not
   only toast, or the draft is deleted with the refused values.
 - Filled in as the form is made on a client render that isn't hydrating
-  (in-app navigation to the form), so its first render already shows the
-  draft and the note. While hydrating (a first load or a reload), the
-  server can't see `sessionStorage`: the page renders the defaults so
-  hydration matches, and the draft fills in just after. That brief flash
-  of the defaults is the one limit. Either way it is
+  (in-app navigation to the form), and on a server render that read the
+  draft cookie (and its hydration), so its first render already shows the
+  draft and the note. Otherwise, while hydrating (a first load or a
+  reload), the server can't see the draft: the page renders the defaults
+  so hydration matches, and the draft fills in just after. That brief
+  flash of the defaults is the one limit. Either way it is
   `reset(…, { keepDefaultValues: true })`, so the defaults stay the
   defaults (for "back to defaults" and `clear()`). Hydration is told apart
   by `useSyncExternalStore`, whose server snapshot React uses only then. Anything malformed is ignored and removed: not JSON, not
-  `{ savedAt, values }`, older than 24 h, or a field
+  `{ savedAt, values }`, older than 24 h (or more than 24 h ahead), or a field
   whose kind (text, list, object, …) differs from its default's. Unknown
   and omitted fields are skipped.
 - `form.draft`: `{ restored, clear }` for a draft form, `null`
@@ -183,7 +199,7 @@ form never prompts, not on navigation and not on closing the tab.
   cleared or submitted; `clear()` removes it and resets the form to its
   defaults. The app writes the note and its copy.
 - Stored under `form-draft:<key>`. `clearFormDrafts()` removes every
-  draft in the tab: call it on sign-out, and where a signed-in page turns
+  draft in the tab and every draft cookie: call it on sign-out, and where a signed-in page turns
   away a visitor whose session ended, so the next person on the browser
   never sees what the last one typed.
 - A successful submit deletes the draft even when the handler navigated

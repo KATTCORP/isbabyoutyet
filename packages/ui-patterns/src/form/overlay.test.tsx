@@ -76,6 +76,7 @@ async function renderInProvider(ui: () => ReactNode): Promise<AsyncDisposable> {
   const root = createRootRoute({
     component: () => (
       <FormProvider
+        drafts={null}
         guard={{
           description: "If you close now, your edits will be lost.",
           discard: "Discard",

@@ -9,6 +9,7 @@ import { createContext, useContext, type ReactElement, type ReactNode } from "re
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
 import { AppFormProvider } from "@/components/app-form-provider";
+import { browserFormDrafts } from "@/test/formDrafts";
 import { renderResource } from "@/test/renderResource";
 
 /**
@@ -43,7 +44,7 @@ export async function renderWithTestRouter(ui: ReactElement, opts = { path: "/" 
       return (
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <TooltipProvider>
-            <AppFormProvider>{away ? null : page}</AppFormProvider>
+            <AppFormProvider drafts={browserFormDrafts}>{away ? null : page}</AppFormProvider>
           </TooltipProvider>
         </ThemeProvider>
       );

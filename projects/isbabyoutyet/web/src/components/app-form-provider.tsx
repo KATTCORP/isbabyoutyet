@@ -1,5 +1,5 @@
 import { captureError } from "@workspace/sentry/browser";
-import { FormProvider } from "@workspace/ui-patterns/form";
+import { FormProvider, type FormDraftCookies } from "@workspace/ui-patterns/form";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -14,10 +14,15 @@ import { UserFacingError } from "@/lib/user-facing-error";
  * sign-in, a denied notification permission, an expired session) shows its
  * own message instead, from whichever form it reaches.
  */
-export function AppFormProvider(props: { children: ReactNode }) {
+export function AppFormProvider(props: {
+  children: ReactNode;
+  /** `formDraftCookies` (`lib/form-drafts.ts`); tests pass the browser's side. */
+  drafts: FormDraftCookies;
+}) {
   const { t } = useI18n();
   return (
     <FormProvider
+      drafts={props.drafts}
       guard={{
         description: t("If you close now, your edits will be lost."),
         discard: t("Discard"),

@@ -108,6 +108,7 @@ async function renderDraftForm(ui: ReactElement): Promise<
   const root = createRootRoute({
     component: () => (
       <FormProvider
+        drafts={null}
         guard={{
           description: "What you typed is lost.",
           discard: "Discard",
@@ -478,7 +479,10 @@ test.each([
 
 test.each([
   ["a list, not an object", "[1, 2]"],
-  ["saved in the future", JSON.stringify({ savedAt: Date.now() + 60_000, values: { count: 3 } })],
+  [
+    "saved more than a day ahead (a clock ahead of the server's by less is fine)",
+    JSON.stringify({ savedAt: Date.now() + DRAFT_MAX_AGE_MS + 60_000, values: { count: 3 } }),
+  ],
   ["with values that aren't an object", JSON.stringify({ savedAt: Date.now(), values: [3] })],
 ])("a stored draft %s is ignored and removed", async (_label, raw) => {
   sessionStorage.setItem(STORED_RICH_KEY, raw);

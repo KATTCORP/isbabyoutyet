@@ -16,6 +16,7 @@ import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { expect, test, vi } from "vitest";
 
 import { AppFormProvider } from "@/components/app-form-provider";
+import { browserFormDrafts } from "@/test/formDrafts";
 import { publicCourseQuery } from "@/lib/bookings";
 import { publicCoursesQuery } from "@/lib/public-courses";
 import { makeQueryClient } from "@/lib/query-client";
@@ -98,7 +99,7 @@ async function hydratedPage(opts: {
     component: () => (
       <ConvexProvider client={convexClient}>
         <QueryClientProvider client={queryClient}>
-          <AppFormProvider>
+          <AppFormProvider drafts={browserFormDrafts}>
             <Outlet />
           </AppFormProvider>
         </QueryClientProvider>

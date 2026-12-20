@@ -10,7 +10,8 @@
  *    language, so Vercel's CDN keeps one copy per locale: keyed by the
  *    locale cookie (`locale-cache-key.ts`) or, without one, by
  *    `Accept-Language`. A signed-in render is never shared (its HTML carries
- *    the visitor's Convex token).
+ *    the visitor's Convex token), nor one whose request carried a form-draft
+ *    cookie (`form-drafts.ts` keeps those for pages that are never shared).
  * 3. **Until it changes.** Course pages are tagged `courses`, which a write
  *    to a public course, or a booking that fills a day or frees a full
  *    one's place, purges (`backend/convex/cdnPurge.ts`); other counts of
@@ -24,6 +25,7 @@
  * them, with the headers `vite.config.ts` gives them.
  */
 import { COURSES_CACHE_TAG } from "@strongbysofie/backend/src/cacheTags";
+import { hasFormDraftCookie } from "@workspace/ui-patterns/form";
 
 import { LOCALE_KEYED_PATHS } from "@/lib/locale-cache-key";
 import { mapAcceptLanguage } from "@/lib/map-language-tag";
@@ -188,7 +190,9 @@ function isShareable(response: Response, opts: CdnCacheOptions & { cache: Shared
     !answer ||
     response.headers.has("set-cookie") ||
     asksToStayPrivate(response) ||
-    hasSessionCookie(request.headers.get("cookie"))
+    hasSessionCookie(request.headers.get("cookie")) ||
+    // `server.ts` strips them from every page that could be shared; this is the last guard.
+    hasFormDraftCookie(request.headers.get("cookie"))
   ) {
     return false;
   }

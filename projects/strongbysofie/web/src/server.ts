@@ -5,6 +5,7 @@ import { withoutSharedTraceMeta } from "@workspace/cdn-purge/trace-meta";
 import { wrapFetchWithSentry } from "@workspace/sentry/server";
 
 import { finishCaching } from "@/lib/cdn-cache";
+import { keepDraftCookiesWhereRead } from "@/lib/form-drafts";
 import { takeLocaleCacheKey } from "@/lib/locale-cache-key";
 import { registerAcceptLanguageStrategy } from "@/lib/locale-strategy";
 import { baseLocale } from "@/paraglide/runtime";
@@ -16,8 +17,10 @@ registerAcceptLanguageStrategy();
 const app = wrapFetchWithSentry({
   async fetch(request) {
     const cacheKey = takeLocaleCacheKey(request);
+    // Form-draft cookies reach only pages the CDN never shares.
+    const forApp = keepDraftCookiesWhereRead(cacheKey.request);
     let rendered: Locale = baseLocale;
-    const response = await paraglideMiddleware(cacheKey.request, (context) => {
+    const response = await paraglideMiddleware(forApp, (context) => {
       rendered = context.locale;
       return handler.fetch(context.request);
     });
@@ -25,7 +28,7 @@ const app = wrapFetchWithSentry({
     return finishCaching(response, {
       keyedLocale: cacheKey.locale,
       locale: rendered,
-      request: cacheKey.request,
+      request: forApp,
     });
   },
 });

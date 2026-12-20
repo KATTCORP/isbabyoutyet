@@ -6,9 +6,11 @@ import {
   RouterProvider,
   useRouterState,
 } from "@tanstack/react-router";
+import { clearFormDrafts } from "@workspace/ui-patterns/form";
 import type { ReactElement } from "react";
 
 import { AppFormProvider } from "@/components/app-form-provider";
+import { browserFormDrafts } from "@/test/formDrafts";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 
 /**
@@ -16,7 +18,7 @@ import { stubJsdomWindow } from "@/test/stubJsdomWindow";
  * builds its `href` without stubbing the router, inside the app's
  * `AppFormProvider` as the root route renders it. Await it (the router
  * resolves its first match asynchronously), then dispose it with `using`,
- * which also empties `sessionStorage` (form drafts).
+ * which also removes form drafts.
  */
 const ELSEWHERE = "/elsewhere";
 
@@ -29,7 +31,7 @@ export async function renderWithRouter(ui: ReactElement) {
       component: function TestRoot() {
         // `/elsewhere` is an empty page to leave for: the form unmounts there.
         const away = useRouterState({ select: (state) => state.location.pathname === ELSEWHERE });
-        return <AppFormProvider>{away ? null : ui}</AppFormProvider>;
+        return <AppFormProvider drafts={browserFormDrafts}>{away ? null : ui}</AppFormProvider>;
       },
     }),
   });
@@ -42,8 +44,8 @@ export async function renderWithRouter(ui: ReactElement) {
     [Symbol.dispose]() {
       cleanup();
       jsdomWindow[Symbol.dispose]();
-      // Forms that keep a draft wrote it here.
-      sessionStorage.clear();
+      // Forms that keep a draft wrote it here (a cookie, or this tab when too big).
+      clearFormDrafts();
     },
   });
 }

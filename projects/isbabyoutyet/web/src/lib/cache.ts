@@ -8,11 +8,13 @@
  * 2. Vercel's CDN keeps a shared response for the visitors it is the same
  *    for ({@link SharedCache.sameFor}), by default those without a session or
  *    language cookie. {@link finishCaching} makes everything else private: a
- *    personal request, a redirect, an error, a write.
+ *    personal request, a redirect, an error, a write, a request with a
+ *    form-draft cookie.
  * 3. A shared response lives until it expires or one of its tags is purged
  *    (`backend/convex/triggers.ts`). A deploy starts an empty cache.
  */
 import { babyCacheTag } from "@isbabyoutyet/backend/src/cacheTags";
+import { hasFormDraftCookie } from "@workspace/ui-patterns/form";
 
 const ONE_DAY_SECONDS = 86_400;
 /** The longest Vercel's CDN keeps anything. */
@@ -189,7 +191,10 @@ export function finishCaching(response: Response, opts: { personal: boolean; req
     isRead &&
     (forEveryone || !opts.personal) &&
     finished.status === 200 &&
-    !finished.headers.has("Set-Cookie")
+    !finished.headers.has("Set-Cookie") &&
+    // `server.ts` strips them from every page that could be shared
+    // (`form-drafts.ts`); this is the last guard.
+    !hasFormDraftCookie(opts.request.headers.get("cookie"))
   ) {
     const vary = varyWithoutCookie(finished.headers.get("Vary") ?? "");
     if (vary === "") {

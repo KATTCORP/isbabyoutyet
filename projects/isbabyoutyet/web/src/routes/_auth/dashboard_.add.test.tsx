@@ -1,4 +1,5 @@
 import { fireEvent } from "@testing-library/react";
+import { documentSession } from "@workspace/ui-patterns/session";
 import type { NavigateOptions } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
 import type { Id } from "@isbabyoutyet/backend/convex/_generated/dataModel";
@@ -530,5 +531,5 @@ test("a baby page created and opened leaves no draft behind", async () => {
     expect(view.queryByRole("button", { name: "Add Baby" })).toBeNull();
   });
   await new Promise((resolve) => setTimeout(resolve, 600));
-  expect(sessionStorage.getItem("form-draft:add-baby")).toBeNull();
+  expect(documentSession.getItem("form-draft:add-baby")).toBeNull();
 });

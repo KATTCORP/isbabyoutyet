@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { documentSession } from "@workspace/ui-patterns/session";
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { SellerVat } from "@strongbysofie/backend/src/seller";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -546,7 +547,7 @@ test("while the question is open nothing is saving yet, and leaving asks before 
 
 test("a new course keeps a draft: filled back in with a note, and Börja om empties the form", async () => {
   const blank = blankCourseFormValues({ format: "round", venue: MALMO_MUAY_THAI });
-  sessionStorage.setItem(
+  documentSession.setItem(
     "form-draft:course:new",
     JSON.stringify({
       savedAt: Date.now(),
@@ -581,7 +582,7 @@ test("a new course keeps a draft: filled back in with a note, and Börja om empt
     expect(title()).toBe(blank.titleSv);
   });
   expect(screen.queryByText(m.form_draft_restored())).toBeNull();
-  expect(sessionStorage.getItem("form-draft:course:new")).toBeNull();
+  expect(documentSession.getItem("form-draft:course:new")).toBeNull();
 });
 
 async function renderWithVat(priceVat: SellerVat | null) {
