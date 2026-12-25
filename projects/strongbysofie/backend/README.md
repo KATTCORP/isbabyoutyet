@@ -1048,7 +1048,9 @@ fared ([Delivery status](#delivery-status)).
   "Betala 1 650 kr till bankgiro … eller Swish … senast 22 januari 2027,
   och märk betalningen med SBS…" (the due date, the day of booking plus
   the payment term, is the latest; paying sooner is what secures the
-  place, and the booking's page says the same), with the same as rows; with neither, that Sofie
+  place, and the booking's page says the same), with the same as rows, and with a Swish
+  number that the booking's page (linked right below) opens Swish with
+  everything filled in; with neither, that Sofie
   emails how to pay separately.
 - **Then:** once, when the confirmation settles or 15 minutes after
   booking ([The booking's machines](#the-bookings-machines)), a notification in Swedish, to every admin account's email

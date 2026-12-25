@@ -386,6 +386,17 @@ status says) says so, with how to reach Sofie, instead of the form. The page is
   arrive, "Vi kunde inte skicka till …" with a form to fix the address
   (`bookings.changeConfirmationEmail`) or Sofie's email. Only "Du är
   bokad" once Resend reports it delivered.
+  With a Swish number, how to pay also has a "Betala med Swish" button (a
+  touch screen) and a QR code (a mouse, or `md` and up; a tablet gets
+  both), chosen by CSS alone
+  ([`swish-pay.tsx`](src/components/booking/swish-pay.tsx)). Both are the
+  same link, `swishLink` in the backend's
+  [`payment.ts`](../backend/src/payment.ts), which opens Swish with the
+  number, amount and reference filled in and locked. We draw the code
+  ourselves (`uqr`), so no other service sees the payment. The logos in
+  [`src/assets/`](src/assets/) are
+  [Swish's own files](https://www.swish.nu/marketing-toolbox/logotype):
+  never edit them, and keep them on white.
   The emails link to it. The address is the key to the booking, so the page is `noindex`,
   `Cache-Control: private, no-store`, sends no referrer, and its token is
   cut out of everything sent to Sentry
