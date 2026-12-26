@@ -137,7 +137,9 @@ function ActivityItem(props: { readonly locale: Locale; readonly row: ActivityRo
       data-activity-row=""
       data-problem={row.problem ? "" : undefined}
     >
-      <span className="text-muted-foreground">{momentLabel(row.at, props.locale)}</span>
+      <span className="whitespace-nowrap text-muted-foreground">
+        {momentLabel(row.at, props.locale)}
+      </span>
       <span>
         <Link
           className={TEXT_LINK}

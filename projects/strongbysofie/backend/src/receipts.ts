@@ -14,7 +14,6 @@ import type { PaymentMethod } from "./bookings";
 import { firstSessionDate, weekdayPlural } from "./courses";
 import type { CourseKind, Localized, PublicCourse, Weekday } from "./courses";
 import type { SupportedLocale } from "./i18n";
-import { noBreak } from "./noBreak";
 import { vatNumber } from "./seller";
 import type { SellerVat, StoredSeller } from "./seller";
 import { stockholmDate } from "./timeZone";
@@ -161,7 +160,7 @@ function exactRate(ratePercent: number) {
 /**
  * The VAT in `amountSek`. Prices include VAT, so it is
  * `amount × rate / (100 + rate)`, rounded half up to the öre: 93,40 kr of
- * 1 650 kr at 6 %. Worked in whole öre with exact integers, so a half öre
+ * 1 650 kr at 6%. Worked in whole öre with exact integers, so a half öre
  * always rounds up and the VAT and the net always add up to the amount.
  */
 export function receiptVat(opts: { amountSek: number; vat: SellerVat }): ReceiptVat {
@@ -243,7 +242,7 @@ export function formatSek(locale: SupportedLocale, amountSek: number) {
   const whole = String(Math.trunc(ore / 100));
   const fraction = String(ore % 100).padStart(2, "0");
   const grouped = whole.replaceAll(/\B(?=(?:\d{3})+$)/g, locale === "sv" ? " " : ",");
-  return noBreak(locale === "sv" ? `${grouped},${fraction} kr` : `SEK ${grouped}.${fraction}`);
+  return locale === "sv" ? `${grouped},${fraction} kr` : `SEK ${grouped}.${fraction}`;
 }
 
 /**
@@ -256,34 +255,30 @@ export function formatPrice(locale: SupportedLocale, amountSek: number) {
     return formatSek(locale, amountSek);
   }
   const grouped = String(amountSek).replaceAll(/\B(?=(?:\d{3})+$)/g, locale === "sv" ? " " : ",");
-  return noBreak(locale === "sv" ? `${grouped} kr` : `SEK ${grouped}`);
+  return locale === "sv" ? `${grouped} kr` : `SEK ${grouped}`;
 }
 
 const LOCALE_TAGS = { en: "en-GB", sv: "sv-SE" } as const satisfies Record<SupportedLocale, string>;
 
 /** `19 januari 2027` / `19 January 2027`, from `YYYY-MM-DD`. */
 export function formatDay(locale: SupportedLocale, isoDate: string) {
-  return noBreak(
-    new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-      year: "numeric",
-    }).format(new Date(`${isoDate}T00:00:00Z`)),
-  );
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    year: "numeric",
+  }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 /** `Tisdag 29 december 2026` / `Tuesday 29 December 2026`, from `YYYY-MM-DD`. */
 function formatWeekdayAndDay(locale: SupportedLocale, isoDate: string) {
-  const day = noBreak(
-    new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-      weekday: "long",
-      year: "numeric",
-    }).format(new Date(`${isoDate}T00:00:00Z`)),
-  );
+  const day = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    weekday: "long",
+    year: "numeric",
+  }).format(new Date(`${isoDate}T00:00:00Z`));
   return `${day.charAt(0).toUpperCase()}${day.slice(1)}`;
 }
 
@@ -367,7 +362,7 @@ const RECEIPT_COPY = {
     noVat: "No VAT charged",
     sessionCount: (opts: { count: number; perWeek: number }) =>
       `${opts.count} sessions (${opts.perWeek} per week)`,
-    start: (opts: { day: string; weeks: number }) => `Starts ${opts.day}, ${opts.weeks}\u00A0weeks`,
+    start: (opts: { day: string; weeks: number }) => `Starts ${opts.day}, ${opts.weeks} weeks`,
     vatIncluded: (ratePercent: number) => `of which VAT (${ratePercent}%)`,
   },
   sv: {
@@ -395,9 +390,8 @@ const RECEIPT_COPY = {
     noVat: "Ingen moms debiteras",
     sessionCount: (opts: { count: number; perWeek: number }) =>
       `${opts.count} pass (${opts.perWeek} per vecka)`,
-    start: (opts: { day: string; weeks: number }) => `Start ${opts.day}, ${opts.weeks}\u00A0veckor`,
-    vatIncluded: (ratePercent: number) =>
-      `varav moms (${String(ratePercent).replace(".", ",")}\u00A0%)`,
+    start: (opts: { day: string; weeks: number }) => `Start ${opts.day}, ${opts.weeks} veckor`,
+    vatIncluded: (ratePercent: number) => `varav moms (${String(ratePercent).replace(".", ",")}%)`,
   },
 } as const satisfies Record<SupportedLocale, ReceiptCopy>;
 

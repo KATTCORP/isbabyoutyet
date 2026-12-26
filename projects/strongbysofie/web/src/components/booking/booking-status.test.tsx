@@ -67,8 +67,8 @@ test("a booking's page says what was booked, what it costs and that how to pay c
   for (const expected of [
     "Q2MXHP",
     "Mammaträning vår",
-    "Tisdagar 10:00–\u206011:00",
-    "Torsdagar 10:00–\u206011:00",
+    "Tisdagar 10:00–11:00",
+    "Torsdagar 10:00–11:00",
     "Malmö Muay Thai",
     priceLabel(1650, "sv"),
     m.booking_status_booked(),
@@ -285,16 +285,14 @@ test("with a bankgiro and Swish to pay to, it says what to pay, where, marked wi
   const payment = document.querySelector<HTMLElement>("[data-booking-payment]");
   const said = m.booking_pay_body({
     amount: priceLabel(1650, "sv"),
-    date: "22\u00A0januari\u00A02027",
+    date: "22 januari 2027",
     reference: "Q2MXHP",
-    to: "bankgiro 5050-1055 eller Swish\u00A0123\u00A0123\u00A045\u00A067",
+    to: "bankgiro 5050-1055 eller Swish 123 123 45 67",
   });
   expect(payment?.textContent).toContain(said);
-  expect(page().textContent).toContain(
-    m.booking_status_booked_pay({ date: "22\u00A0januari\u00A02027" }),
-  );
+  expect(page().textContent).toContain(m.booking_status_booked_pay({ date: "22 januari 2027" }));
   expect(page().textContent).not.toContain(m.book_done_pay_later());
-  expect(page().textContent).toContain(m.booking_pay_next({ date: "22\u00A0januari\u00A02027" }));
+  expect(page().textContent).toContain(m.booking_pay_next({ date: "22 januari 2027" }));
 });
 
 test("with only Swish, it names only Swish", async () => {
@@ -316,9 +314,7 @@ test("with only Swish, it names only Swish", async () => {
   );
 
   const text = document.querySelector("[data-booking-payment]")?.textContent ?? "";
-  expect(text).toContain(
-    "till Swish\u00A0070-174\u00A006\u00A099 så snart du kan, senast 22\u00A0januari\u00A02027",
-  );
+  expect(text).toContain("till Swish 070-174 06 99 så snart du kan, senast 22 januari 2027");
   // Paying secures the spot: said first, in the heading.
   expect(document.querySelector("#booking-pay")?.textContent).toBe(m.booking_pay_title());
   expect(text).not.toContain(m.booking_pay_bankgiro());
@@ -338,7 +334,7 @@ test("once paid, it says when, with the receipt number, and no longer talks abou
   // Paid is what secures the spot.
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_paid_title());
   const text = page().textContent ?? "";
-  expect(text).toContain(m.booking_status_paid({ date: "14\u00A0januari\u00A02027" }));
+  expect(text).toContain(m.booking_status_paid({ date: "14 januari 2027" }));
   expect(text).toContain("2027-001");
   expect(text).not.toContain(m.book_done_pay_later());
   expect(text).not.toContain(m.booking_status_booked());
@@ -379,9 +375,9 @@ test("a single class is shown by its date, and a women's class says it is withou
   );
 
   const text = page().textContent ?? "";
-  expect(text).toContain("Tisdag\u00A029\u00A0december 18:00–\u206019:15");
+  expect(text).toContain("Tisdag 29 december 18:00–19:15");
   expect(text).not.toContain("Tisdagar");
-  expect(text).not.toContain(m.book_done_starts({ date: "29\u00A0december\u00A02026", weeks: 1 }));
+  expect(text).not.toContain(m.book_done_starts({ date: "29 december 2026", weeks: 1 }));
   expect(text).toContain(m.book_no_babies());
 });
 

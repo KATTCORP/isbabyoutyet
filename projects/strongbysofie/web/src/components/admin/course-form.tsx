@@ -538,7 +538,7 @@ function WhenFields(props: { form: CourseFormHandle; locale: Locale }) {
 }
 
 /**
- * What a price is in, after the seller's VAT setting: "kr, inkl. 6 % moms"
+ * What a price is in, after the seller's VAT setting: "kr, inkl. 6% moms"
  * when registered, "kr" when not, "kr, inkl. eventuell moms" until the
  * seller details are saved. Prices are stored with VAT included.
  */

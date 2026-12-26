@@ -165,7 +165,7 @@ test("a start date that isn't a class day is said plainly, with the fix one pres
 
   fireEvent.click(
     screen.getByRole("button", {
-      name: m.admin_course_start_day_move({ date: "21\u00A0januari\u00A02027" }),
+      name: m.admin_course_start_day_move({ date: "21 januari 2027" }),
     }),
   );
   expect(valueOf(m.admin_course_start_date())).toBe("2027-01-21");
@@ -202,7 +202,7 @@ test("with several class days the start must be one of them, and saving says so 
 
   fireEvent.click(
     screen.getByRole("button", {
-      name: m.admin_course_start_day_move({ date: "21\u00A0januari\u00A02027" }),
+      name: m.admin_course_start_day_move({ date: "21 januari 2027" }),
     }),
   );
   save();
@@ -257,7 +257,7 @@ test("a single class asks for a date, a time and one price, and is saved as one 
   fill(m.admin_course_start_time(), "18:00");
   fill(m.admin_course_end_time(), "19:15");
   fill(m.admin_course_price_single({ unit: UNIT }), "150");
-  expect(preview()).toContain("Tisdag\u00A029\u00A0december 18:00–\u206019:15");
+  expect(preview()).toContain("Tisdag 29 december 18:00–19:15");
   save();
 
   await vi.waitFor(() => {
@@ -290,9 +290,9 @@ test("the preview shows the course as visitors will see it, as it is typed", asy
   fill(m.admin_course_price_one_day({ unit: UNIT }), "960");
   for (const expected of [
     "Mammaträning vår",
-    "Tisdagar 10:00–\u206011:00",
+    "Tisdagar 10:00–11:00",
     m.course_spots_left({ left: 8, total: 8 }),
-    "19\u00A0januari\u00A02027",
+    "19 januari 2027",
   ]) {
     expect(preview()).toContain(expected);
   }
@@ -606,9 +606,8 @@ function vatHint() {
 test("VAT-registered: every price says it includes VAT at the seller's rate", async () => {
   using _view = await renderWithVat({ ratePercent: 6, registered: true });
 
-  // Testing Library reads the label's non-breaking space ("6\u00A0%") as a plain one.
-  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr, inkl. 6 % moms)")).toBeTruthy();
-  expect(screen.getByLabelText("Pris för 2 dagar i veckan (kr, inkl. 6 % moms)")).toBeTruthy();
+  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr, inkl. 6% moms)")).toBeTruthy();
+  expect(screen.getByLabelText("Pris för 2 dagar i veckan (kr, inkl. 6% moms)")).toBeTruthy();
   expect(vatHint()).toBeNull();
 });
 

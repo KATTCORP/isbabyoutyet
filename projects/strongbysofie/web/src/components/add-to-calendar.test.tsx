@@ -64,7 +64,7 @@ test("a single class's icon names its date, not a weekday", async () => {
   );
 
   expect(calendarPopovers(view.container)[0]?.button.getAttribute("aria-label")).toBe(
-    m.calendar_add_day({ day: "tisdag\u00A029\u00A0december" }),
+    m.calendar_add_day({ day: "tisdag 29 december" }),
   );
 });
 

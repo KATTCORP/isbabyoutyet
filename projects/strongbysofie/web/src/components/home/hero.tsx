@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@workspace/ui/lib/utils";
 
+import { OneLine } from "@/components/one-line";
 import { BookLink } from "@/components/book-link";
 import { ReelVideo } from "@/components/reel-video";
 import { BUTTON, CAPS, LineIcon, Logo, PendingArrow, TEXT_LINK } from "@/components/site-ui";
@@ -30,20 +31,18 @@ type QuickRowProps = {
   readonly locale: Locale;
 };
 
-/** When it runs and what it costs, on one line: a round by its days and start, a single class by its date. */
-function quickRowMeta(course: PublicCourse, locale: Locale) {
+/** When it runs and what it costs: a round by its days and start, a single class by its date. */
+function quickRowFacts(course: PublicCourse, locale: Locale) {
   const price = lowestPrice(course);
   const from = price === null ? null : priceLabel(price, locale);
   if (isSingleClass(course)) {
-    return [singleClassDaysShort(course, locale), from].filter((part) => part !== null).join(" · ");
+    return [singleClassDaysShort(course, locale), from].filter((part) => part !== null);
   }
   return [
     courseDaysShort(course, locale),
     m.course_starts({ date: courseStartShort(course, locale) }),
     from === null ? null : m.quick_book_from_price({ price: from }),
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
+  ].filter((part) => part !== null);
 }
 
 /**
@@ -65,6 +64,7 @@ const GO =
  * loads it stays pressed and its arrow turns into a spinner.
  */
 function QuickRow(props: QuickRowProps) {
+  const facts = quickRowFacts(props.course, props.locale);
   return (
     <BookLink
       ariaLabel={null}
@@ -78,7 +78,7 @@ function QuickRow(props: QuickRowProps) {
           {localized(props.course.title, props.locale)}
         </span>
         <span className="mt-[0.1rem] block text-[0.9375rem] leading-[1.35] text-muted-foreground max-sm:text-[0.875rem]">
-          {quickRowMeta(props.course, props.locale)}
+          <OneLine keep={facts} text={facts.join(" · ")} />
         </span>
       </span>
       <span className={GO}>

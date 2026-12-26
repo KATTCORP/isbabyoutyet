@@ -11,7 +11,6 @@
  * the current one, uncached.
  */
 import type { CourseKind, PublicCourse } from "@strongbysofie/backend/src/courses";
-import { noBreak } from "@strongbysofie/backend/src/noBreak";
 
 import {
   courseDaysShort,
@@ -169,7 +168,7 @@ export function courseShareCard(course: PublicCourse, opts: ShareCardOptions): C
         : m.quick_book_from_price(
             // Non-breaking: "kr" never ends up alone on a line.
             {
-              price: noBreak(m.course_price({ amount }, { locale: opts.locale })),
+              price: m.course_price({ amount }, { locale: opts.locale }).replaceAll(" ", "\u00A0"),
             },
             { locale: opts.locale },
           ),

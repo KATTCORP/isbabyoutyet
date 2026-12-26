@@ -69,7 +69,7 @@ type ConfirmationCopy = {
 function payTo(words: PaymentWords, or: string) {
   const ways = [
     ...(words.bankgiro === null ? [] : [`bankgiro ${words.bankgiro}`]),
-    ...(words.swish === null ? [] : [`Swish ${words.swish}`.replaceAll(" ", "\u00A0")]),
+    ...(words.swish === null ? [] : [`Swish ${words.swish}`]),
   ];
   return ways.join(` ${or} `);
 }

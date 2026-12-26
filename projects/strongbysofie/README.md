@@ -95,12 +95,12 @@ details, so receipts can be issued straight away.
   reference, by when; without, they say Sofie emails how to pay. Her
   VAT setting also puts a line under the prices on each course's booking
   page and under its total, and under the price in the confirmation and
-  the admins' notification: "Inkl. 6 % moms" (her rate) when registered,
+  the admins' notification: "Inkl. 6% moms" (her rate) when registered,
   "Ingen moms tillkommer" when not, nothing until the details are saved.
   A registered seller's receipts add her VAT number (momsreg.nr).
   The home page's cards leave it out. Prices are stored VAT included, and
   the admin course form's price labels follow the same setting: "Pris (kr,
-  inkl. 6 % moms)", "Pris (kr)" with a note that no VAT is added, or "Pris
+  inkl. 6% moms)", "Pris (kr)" with a note that no VAT is added, or "Pris
   (kr, inkl. eventuell moms)" with a link to the settings until they are saved.
 - **Personnummer and address:** not asked for. A receipt, for
   friskvårdsbidrag too, needs only the buyer's name. The only personnummer

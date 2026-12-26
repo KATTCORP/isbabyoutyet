@@ -1,22 +1,16 @@
 import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
-import { noBreak } from "@strongbysofie/backend/src/noBreak";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@workspace/ui/lib/utils";
 
+import { OneLine, SessionDay } from "@/components/one-line";
 import { BookingCalendarLink } from "@/components/add-to-calendar";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
 import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/components/site-ui";
 import { dayLabel } from "@/lib/admin-bookings";
-import {
-  courseStartDate,
-  isSingleClass,
-  localized,
-  priceLabel,
-  sessionDayLabel,
-} from "@/lib/course-format";
+import { courseStartDate, isSingleClass, localized, priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -73,30 +67,34 @@ function intro(booking: BookingView) {
 }
 
 /** Where the booking stands, in a few words. */
-function statusLine(booking: BookingView, locale: Locale) {
+function StatusLine(props: { booking: BookingView; locale: Locale }) {
+  const booking = props.booking;
   if (booking.status === "paid") {
-    return booking.paidOn === null
-      ? m.admin_booking_status_paid()
-      : m.booking_status_paid({ date: dayLabel(booking.paidOn, locale) });
+    if (booking.paidOn === null) {
+      return m.admin_booking_status_paid();
+    }
+    const date = dayLabel(booking.paidOn, props.locale);
+    return <OneLine keep={[date]} text={m.booking_status_paid({ date })} />;
   }
   if (booking.status === "cancelled") {
     return m.booking_status_cancelled();
   }
-  if (booking.status === "reserved") {
-    return booking.payment === null
-      ? m.booking_status_reserved()
-      : m.booking_status_reserved_pay({ date: dayLabel(booking.payment.dueDate, locale) });
+  const reserved = booking.status === "reserved";
+  if (booking.payment === null) {
+    return reserved ? m.booking_status_reserved() : m.booking_status_booked();
   }
-  return booking.payment === null
-    ? m.booking_status_booked()
-    : m.booking_status_booked_pay({ date: dayLabel(booking.payment.dueDate, locale) });
+  const date = dayLabel(booking.payment.dueDate, props.locale);
+  const text = reserved
+    ? m.booking_status_reserved_pay({ date })
+    : m.booking_status_booked_pay({ date });
+  return <OneLine keep={[date]} text={text} />;
 }
 
 /** "bankgiro 123-4567 eller Swish 123 456 78 90", or just the one there is. */
 function payTo(payment: PaymentInstructions) {
   const ways = [
     ...(payment.bankgiro === null ? [] : [m.booking_pay_to_bankgiro({ number: payment.bankgiro })]),
-    ...(payment.swish === null ? [] : [noBreak(m.booking_pay_to_swish({ number: payment.swish }))]),
+    ...(payment.swish === null ? [] : [m.booking_pay_to_swish({ number: payment.swish })]),
   ];
   return ways.join(` ${m.booking_pay_or()} `);
 }
@@ -115,7 +113,15 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
         {m.booking_pay_title()}
       </h2>
       <p className="mt-3">
-        {m.booking_pay_body({ amount, date, reference: payment.reference, to: payTo(payment) })}
+        <OneLine
+          keep={[date, ...(payment.swish === null ? [] : [payment.swish])]}
+          text={m.booking_pay_body({
+            amount,
+            date,
+            reference: payment.reference,
+            to: payTo(payment),
+          })}
+        />
       </p>
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-5")}>
         <dt>{m.booking_pay_amount()}</dt>
@@ -135,7 +141,7 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
         <dt>{m.booking_pay_reference()}</dt>
         <dd className="font-semibold tracking-wider">{payment.reference}</dd>
         <dt>{m.booking_pay_due()}</dt>
-        <dd className="font-semibold">{date}</dd>
+        <dd className="font-semibold whitespace-nowrap">{date}</dd>
       </dl>
       <p className={cn(ASIDE, "mt-4")}>{m.booking_pay_receipt()}</p>
     </section>
@@ -145,14 +151,17 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
 /** What happens between booking and the first class; said only while the booking is waiting to be paid. */
 function WhatHappensNext(props: { booking: BookingView; locale: Locale }) {
   const booking = props.booking;
+  const dueDate = booking.payment === null ? null : dayLabel(booking.payment.dueDate, props.locale);
   return (
     <>
       <h2 className={`${HEADING} mt-10 text-[1.75rem]`}>{m.book_done_next()}</h2>
       <ul className="mt-3 grid gap-3">
         <li>
-          {booking.payment === null
-            ? m.book_done_pay_later()
-            : m.booking_pay_next({ date: dayLabel(booking.payment.dueDate, props.locale) })}
+          {dueDate === null ? (
+            m.book_done_pay_later()
+          ) : (
+            <OneLine keep={[dueDate]} text={m.booking_pay_next({ date: dueDate })} />
+          )}
         </li>
         <li>{m.book_done_group_chat()}</li>
         {booking.course.kind === "tjejtraning" ? <li>{m.book_no_babies()}</li> : null}
@@ -196,7 +205,9 @@ function Booking(props: {
 
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-8")}>
         <dt>{m.booking_status_label()}</dt>
-        <dd className="font-semibold">{statusLine(booking, props.locale)}</dd>
+        <dd className="font-semibold">
+          <StatusLine booking={booking} locale={props.locale} />
+        </dd>
         {booking.receiptNumber === null ? null : (
           <>
             <dt>{m.booking_receipt_label()}</dt>
@@ -209,7 +220,7 @@ function Booking(props: {
         <dd>
           <span className="block font-semibold">{localized(course.title, props.locale)}</span>
           {isSingleClass(course) ? null : (
-            <span className="block text-muted-foreground">
+            <span className="inline-block text-muted-foreground">
               {m.book_done_starts({
                 date: courseStartDate(course, props.locale),
                 weeks: course.weeks,
@@ -221,7 +232,9 @@ function Booking(props: {
         <dd>
           <ul>
             {booking.sessions.map((session) => (
-              <li key={session.id}>{sessionDayLabel(course, { locale: props.locale, session })}</li>
+              <li key={session.id}>
+                <SessionDay course={course} locale={props.locale} session={session} />
+              </li>
             ))}
           </ul>
         </dd>

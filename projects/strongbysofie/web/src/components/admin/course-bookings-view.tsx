@@ -9,6 +9,7 @@ import {
   PageHeader,
   TEXT_LINK,
 } from "@/components/admin/admin-ui";
+import { OneLine } from "@/components/one-line";
 import { CancelBookingButton, MarkPaidForm } from "@/components/admin/booking-actions";
 import type { BookingActions } from "@/components/admin/booking-actions";
 import {
@@ -93,7 +94,7 @@ function BookingEmails(props: { emails: ReadonlyArray<BookingEmail>; locale: Loc
               email: sentEmailLabel(email),
               status: emailStatusLabel(email),
             })}
-            <span className="block text-xs font-normal text-muted-foreground">
+            <span className="block text-xs font-normal whitespace-nowrap text-muted-foreground">
               {momentLabel(email.statusAt, props.locale)}
             </span>
             {(problem || email.status === "retrying") && email.problem !== null ? (
@@ -115,6 +116,7 @@ function BookingCard(props: {
   const booking = props.booking;
   const participant = booking.participant;
   const none = m.admin_bookings_none();
+  const days = bookedDays(booking, { course: props.course, locale: props.locale });
   return (
     <li
       className="scroll-mt-4 space-y-4 rounded-lg border border-border bg-card p-4 target:border-primary target:ring-2 target:ring-primary/40 sm:p-5"
@@ -132,7 +134,7 @@ function BookingCard(props: {
           </a>
         </Fact>
         <Fact label={m.admin_bookings_sessions()}>
-          {bookedDays(booking, { course: props.course, locale: props.locale })}
+          <OneLine keep={days.split(", ")} text={days} />
         </Fact>
         <Fact label={m.admin_bookings_amount()}>{priceLabel(booking.amountSek, props.locale)}</Fact>
         <Fact label={m.admin_bookings_reference()}>
@@ -148,7 +150,7 @@ function BookingCard(props: {
           </Link>
         </Fact>
         <Fact label={m.admin_bookings_created_at()}>
-          {momentLabel(booking.createdAt, props.locale)}
+          <span className="whitespace-nowrap">{momentLabel(booking.createdAt, props.locale)}</span>
         </Fact>
         {booking.receiptNumber === null ? null : (
           <Fact label={m.admin_bookings_receipt()}>
@@ -157,7 +159,7 @@ function BookingCard(props: {
         )}
         {booking.paidOn === null ? null : (
           <Fact label={m.admin_bookings_paid_at()}>
-            {dayLabel(booking.paidOn, props.locale)}
+            <span className="whitespace-nowrap">{dayLabel(booking.paidOn, props.locale)}</span>
             {booking.paymentMethod === null
               ? null
               : m.admin_bookings_paid_by({ method: paymentMethodLabel(booking.paymentMethod) })}

@@ -59,7 +59,7 @@ export type BookingConfirmationEmailInput = EmailEnvelope & {
   readonly reference: string;
   /** When a course that runs for weeks starts and for how long; `null` for a single class, named by its date. */
   readonly schedule: { readonly start: string; readonly weeks: number } | null;
-  /** Under the price, as on the course pages: `Inkl. 6 % moms` / `Ingen moms tillkommer`; `null` says nothing. */
+  /** Under the price, as on the course pages: `Inkl. 6% moms` / `Ingen moms tillkommer`; `null` says nothing. */
   readonly vatNote: string | null;
 };
 

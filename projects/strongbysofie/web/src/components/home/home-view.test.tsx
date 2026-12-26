@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { plainSpaces } from "@strongbysofie/backend/src/noBreak";
 import { MALMO_MUAY_THAI, PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -294,8 +293,8 @@ describe("home page with courses", () => {
     using _view = await renderHome([SPRING]);
 
     const spring = within(card(SPRING));
-    expect(spring.getByText(plainSpaces(m.course_spots_left({ left: 1, total: 8 })))).toBeTruthy();
-    expect(spring.getByText(plainSpaces(m.course_spots_left({ left: 5, total: 8 })))).toBeTruthy();
+    expect(spring.getByText(m.course_spots_left({ left: 1, total: 8 }))).toBeTruthy();
+    expect(spring.getByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
   });
 
   it("leaves VAT to the booking page: consumer prices include it, so the cards don't say", async () => {
@@ -349,14 +348,14 @@ describe("home page with courses", () => {
     using _view = await renderHome([SINGLE_CLASS]);
 
     const text = card(SINGLE_CLASS).textContent ?? "";
-    expect(text).toContain("Tisdag\u00A029\u00A0december 18:00–\u206019:15");
+    expect(text).toContain("Tisdag 29 december 18:00–19:15");
     expect(text).not.toContain(m.course_weeks({ weeks: 1 }));
     expect(text).not.toContain("Tisdagar");
     // The price of a class, not of "once a week".
     expect(text).toContain("1\u00A0299\u00A0kr");
     expect(text).not.toContain(m.course_sessions_per_week_1());
     const quick = screen.getByRole("navigation", { name: m.quick_book_label() });
-    expect(quick.textContent).toContain("29\u00A0dec");
+    expect(quick.textContent).toContain("29 dec");
     expect(quick.textContent).not.toContain(m.course_starts({ date: "" }).trim());
   });
 });

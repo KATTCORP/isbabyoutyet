@@ -402,13 +402,19 @@ function ApiKeyItem(props: {
         </p>
         <p className="font-mono text-sm text-muted-foreground">{`${apiKey.prefix}…`}</p>
         <p className="text-sm text-muted-foreground">
-          {m.admin_api_created({ when: momentLabel(apiKey.createdAt, props.locale) })}
+          <span className="whitespace-nowrap">
+            {m.admin_api_created({ when: momentLabel(apiKey.createdAt, props.locale) })}
+          </span>
           {" · "}
-          {apiKey.lastUsedAt === null
-            ? m.admin_api_never_used()
-            : m.admin_api_last_used({ when: momentLabel(apiKey.lastUsedAt, props.locale) })}
+          <span className="whitespace-nowrap">
+            {apiKey.lastUsedAt === null
+              ? m.admin_api_never_used()
+              : m.admin_api_last_used({ when: momentLabel(apiKey.lastUsedAt, props.locale) })}
+          </span>
           {" · "}
-          {expiryLine({ apiKey, locale: props.locale, state })}
+          <span className="whitespace-nowrap">
+            {expiryLine({ apiKey, locale: props.locale, state })}
+          </span>
         </p>
       </div>
       {state === "active" ? (
@@ -472,7 +478,9 @@ function CallItem(props: { call: ApiCall; locale: Locale }) {
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm font-semibold">{call.tool}</span>
         <Badge variant={outcomeVariants[call.outcome]}>{outcomeLabels[call.outcome]()}</Badge>
-        <span className="text-sm text-muted-foreground">{momentLabel(call.at, props.locale)}</span>
+        <span className="text-sm whitespace-nowrap text-muted-foreground">
+          {momentLabel(call.at, props.locale)}
+        </span>
         <span className="text-sm text-muted-foreground">
           {m.admin_api_call_token({ name: call.token.name })}
         </span>

@@ -55,10 +55,9 @@ function DraftFacts(props: { course: AdminCourseSummary; locale: Locale }) {
     <>
       <span className="block font-semibold">{localized(props.course.title, props.locale)}</span>
       <span className="block text-sm text-muted-foreground">
-        {[
-          courseWhenLabel(props.course, props.locale),
-          coursePricesLabel(props.course, props.locale),
-        ].join(" · ")}
+        <span className="inline-block">{courseWhenLabel(props.course, props.locale)}</span>
+        {" · "}
+        {coursePricesLabel(props.course, props.locale)}
       </span>
     </>
   );

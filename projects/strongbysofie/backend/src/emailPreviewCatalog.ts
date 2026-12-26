@@ -34,7 +34,7 @@ export const EMAIL_PREVIEWS = {
 export type EmailPreviewVariant = (typeof EMAIL_PREVIEWS)[EmailPreviewId][number];
 
 /**
- * Whether the made-up seller is VAT-registered (at 6 %) or not: every
+ * Whether the made-up seller is VAT-registered (at 6%) or not: every
  * email that prints a price can be previewed both ways. The first is the
  * default.
  */

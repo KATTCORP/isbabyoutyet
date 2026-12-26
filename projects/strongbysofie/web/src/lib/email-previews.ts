@@ -61,7 +61,7 @@ export function variantName(variant: EmailPreviewVariant) {
   return variantNames[variant]();
 }
 
-/** The made-up seller's VAT, as the choice names it: "Momsregistrerad (6 %)" or "Ingen moms". */
+/** The made-up seller's VAT, as the choice names it: "Momsregistrerad (6%)" or "Ingen moms". */
 export const vatNames = {
   registered: m.admin_email_vat_registered,
   unregistered: m.admin_email_vat_unregistered,

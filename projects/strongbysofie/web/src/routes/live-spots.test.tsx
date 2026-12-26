@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { plainSpaces } from "@strongbysofie/backend/src/noBreak";
 import { QueryClientProvider, dehydrate, hydrate, load, swr } from "@raf-query/react";
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
@@ -139,18 +138,14 @@ test("the home page shows the cached places left, then the live ones", async () 
   });
   const courses = () => within(document.querySelector<HTMLElement>("#courses") ?? document.body);
 
-  expect(
-    await courses().findByText(plainSpaces(m.course_spots_left({ left: 5, total: 8 }))),
-  ).toBeTruthy();
-  expect(courses().getByText(plainSpaces(m.course_spots_left({ left: 1, total: 8 })))).toBeTruthy();
+  expect(await courses().findByText(m.course_spots_left({ left: 5, total: 8 }))).toBeTruthy();
+  expect(courses().getByText(m.course_spots_left({ left: 1, total: 8 }))).toBeTruthy();
 
   page.connect();
 
-  expect(
-    await courses().findByText(plainSpaces(m.course_spots_left({ left: 3, total: 8 }))),
-  ).toBeTruthy();
-  expect(courses().queryByText(plainSpaces(m.course_spots_left({ left: 5, total: 8 })))).toBeNull();
-  expect(courses().queryByText(plainSpaces(m.course_spots_left({ left: 1, total: 8 })))).toBeNull();
+  expect(await courses().findByText(m.course_spots_left({ left: 3, total: 8 }))).toBeTruthy();
+  expect(courses().queryByText(m.course_spots_left({ left: 5, total: 8 }))).toBeNull();
+  expect(courses().queryByText(m.course_spots_left({ left: 1, total: 8 }))).toBeNull();
 });
 
 test("the booking page turns full as soon as the live course says so", async () => {
@@ -195,5 +190,5 @@ test("the home page no longer lists a round whose last class has passed", async 
 
   // The page without courses: booking is an email to Sofie.
   expect(await screen.findByText(m.home_hero_book())).toBeTruthy();
-  expect(screen.queryByText(plainSpaces(m.course_spots_left({ left: 5, total: 8 })))).toBeNull();
+  expect(screen.queryByText(m.course_spots_left({ left: 5, total: 8 }))).toBeNull();
 });

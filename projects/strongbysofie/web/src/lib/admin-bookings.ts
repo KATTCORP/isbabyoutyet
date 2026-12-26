@@ -5,7 +5,6 @@ import type {
   BookingEmailKind,
   EmailDeliveryStatus,
 } from "@strongbysofie/backend/src/emailDeliveries";
-import { noBreak } from "@strongbysofie/backend/src/noBreak";
 import type { FunctionReturnType } from "convex/server";
 
 import { sessionDayLabel } from "@/lib/course-format";
@@ -72,25 +71,21 @@ export const PAYMENT_METHODS = [
 
 /** When something happened, as Sofie reads it: "12 jan. 2027 10:30", in Swedish time. */
 export function momentLabel(instant: number, locale: Locale) {
-  return noBreak(
-    new Intl.DateTimeFormat(intlLocale[locale], {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Europe/Stockholm",
-    }).format(new Date(instant)),
-  );
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Stockholm",
+  }).format(new Date(instant));
 }
 
 /** A `YYYY-MM-DD` day as "12 januari 2027". */
 export function dayLabel(isoDate: string, locale: Locale) {
-  return noBreak(
-    new Intl.DateTimeFormat(intlLocale[locale], {
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-      year: "numeric",
-    }).format(new Date(`${isoDate}T00:00:00Z`)),
-  );
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    year: "numeric",
+  }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 /** "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00": the days of a booking in a list across courses. */

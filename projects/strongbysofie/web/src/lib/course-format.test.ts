@@ -20,8 +20,8 @@ describe("course-format", () => {
     if (!mamma) {
       throw new Error("missing placeholder course");
     }
-    expect(courseStartDate(mamma, "sv")).toBe("19\u00A0januari\u00A02027");
-    expect(courseStartDate(mamma, "en")).toBe("19\u00A0January\u00A02027");
+    expect(courseStartDate(mamma, "sv")).toBe("19 januari 2027");
+    expect(courseStartDate(mamma, "en")).toBe("19 January 2027");
     overwriteGetLocale(() => "sv");
     // No-break spaces throughout, so a price never breaks across lines.
     expect(priceLabel(1650, "sv")).toBe("1\u00A0650\u00A0kr");
@@ -32,12 +32,8 @@ describe("course-format", () => {
 
   it("says whether prices include VAT, as the seller details do", () => {
     overwriteGetLocale(() => "sv");
-    expect(priceVatNote({ ratePercent: 6, registered: true }, "sv")).toBe(
-      "Inkl.\u00A06\u00A0% moms",
-    );
-    expect(priceVatNote({ ratePercent: 6.5, registered: true }, "sv")).toBe(
-      "Inkl.\u00A06,5\u00A0% moms",
-    );
+    expect(priceVatNote({ ratePercent: 6, registered: true }, "sv")).toBe("Inkl. 6% moms");
+    expect(priceVatNote({ ratePercent: 6.5, registered: true }, "sv")).toBe("Inkl. 6,5% moms");
     expect(priceVatNote({ registered: false }, "sv")).toBe("Ingen moms tillkommer");
     expect(priceVatNote(null, "sv")).toBeNull();
     overwriteGetLocale(() => "en");
@@ -50,16 +46,16 @@ describe("course-format", () => {
     if (!mamma) {
       throw new Error("missing placeholder course");
     }
-    expect(courseStartShort(mamma, "sv")).toBe("19\u00A0jan.");
-    expect(courseStartShort(mamma, "en")).toBe("19\u00A0Jan");
-    expect(courseDaysShort(mamma, "sv")).toBe("tis\u00A0& tors");
-    expect(courseDaysShort(mamma, "en")).toBe("Tue\u00A0& Thu");
+    expect(courseStartShort(mamma, "sv")).toBe("19 jan.");
+    expect(courseStartShort(mamma, "en")).toBe("19 Jan");
+    expect(courseDaysShort(mamma, "sv")).toBe("tis & tors");
+    expect(courseDaysShort(mamma, "en")).toBe("Tue & Thu");
   });
 
   it("names weekdays and session counts", () => {
     overwriteGetLocale(() => "sv");
     expect(weekdayPlural(2)).toBe("tisdagar");
-    expect(sessionsPerWeekLabel(1)).toBe("1\u00A0gång i veckan");
-    expect(sessionsPerWeekLabel(3)).toBe("3\u00A0gånger i veckan");
+    expect(sessionsPerWeekLabel(1)).toBe("1 gång i veckan");
+    expect(sessionsPerWeekLabel(3)).toBe("3 gånger i veckan");
   });
 });

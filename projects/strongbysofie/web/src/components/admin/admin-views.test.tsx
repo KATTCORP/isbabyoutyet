@@ -145,7 +145,7 @@ test("a single class is listed by its date, not as a start and a number of weeks
   );
 
   const text = document.querySelector("[data-course]")?.textContent ?? "";
-  expect(text).toContain("Tisdag\u00A029\u00A0december 10:00–\u206011:00");
+  expect(text).toContain("Tisdag 29 december 10:00–11:00");
   expect(text).not.toContain("veckor");
 });
 
@@ -442,7 +442,7 @@ test("every booking is listed with its course, days, amount and reference, linki
   for (const expected of [
     "Anna Andersson",
     "Mammaträning vår",
-    "Tisdagar 10:00–\u206011:00, Torsdagar 10:00–\u206011:00",
+    "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
     "NA2222",
     m.admin_booking_status_booked(),
   ]) {
