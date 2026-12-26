@@ -50,6 +50,7 @@
     "react-hook-form": "catalog:",
     "satori": "catalog:",
     "sonner": "catalog:",
+    "uqr": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

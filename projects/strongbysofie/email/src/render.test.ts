@@ -73,6 +73,7 @@ test("with a bankgiro and Swish, the confirmation says what to pay, where, marke
     // Prominent: pay as soon as you can; the date is the latest.
     expect(body).toMatch(/betala så snart du kan för att säkra din plats/i);
     expect(body).not.toContain("Jag mejlar dig separat om hur du betalar");
+    expect(body).toContain("därifrån öppnar du Swish med allt ifyllt");
   }
   expect(email.text).toContain("Bankgiro: 000-0000");
   expect(email.text).toContain("Swish: 070-174 06 99");
@@ -92,6 +93,7 @@ test("with only one way to pay, it names only that one", async () => {
     "Pay 1 650,00 kr to Swish 070-174 06 99 by 22 January 2027, and mark the payment with Q2MXHP",
   );
   expect(swishOnly.text).not.toContain("Bankgiro");
+  expect(swishOnly.text).toContain("it opens Swish for you with everything filled in");
 
   const bankgiroOnly = await renderBookingConfirmationEmail({
     ...SAMPLE_CONFIRMATION,

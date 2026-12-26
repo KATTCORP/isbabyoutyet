@@ -1,4 +1,5 @@
 import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
+import { swishLink } from "@strongbysofie/backend/src/payment";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@workspace/ui/lib/utils";
@@ -7,6 +8,7 @@ import { OneLine, SessionDay } from "@/components/one-line";
 import { BookingCalendarLink } from "@/components/add-to-calendar";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
+import { SwishPay } from "@/components/booking/swish-pay";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
 import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/components/site-ui";
 import { dayLabel } from "@/lib/admin-bookings";
@@ -101,7 +103,8 @@ function payTo(payment: PaymentInstructions) {
 
 /**
  * How to pay, while the booking waits for it and Sofie has a bankgiro or
- * Swish number saved: the same as the confirmation email says.
+ * Swish number saved: the same as the confirmation email says, and with a
+ * Swish number a way to open Swish with it all filled in.
  */
 function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
   const payment = props.payment;
@@ -123,6 +126,9 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
           })}
         />
       </p>
+      {payment.swish === null ? null : (
+        <SwishPay link={swishLink({ ...payment, swish: payment.swish })} />
+      )}
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-5")}>
         <dt>{m.booking_pay_amount()}</dt>
         <dd className="font-semibold tabular-nums">{amount}</dd>

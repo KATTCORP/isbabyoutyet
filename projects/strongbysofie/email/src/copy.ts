@@ -57,6 +57,8 @@ type ConfirmationCopy = {
     readonly intro: (words: PaymentWords) => string;
     readonly labels: Record<"amount" | "bankgiro" | "dueDate" | "reference" | "swish", string>;
     readonly outro: string;
+    /** Only with a Swish number; the link to the booking's page comes right after the payment block. */
+    readonly swishOnBookingPage: string;
     readonly title: string;
   };
   readonly previewText: (title: string) => string;
@@ -113,6 +115,8 @@ export const CONFIRMATION_COPY = {
       },
       outro:
         "Once it's in I'll send you a receipt, which also works for a wellness allowance (friskvårdsbidrag).",
+      swishOnBookingPage:
+        "Easiest is to open your booking just below: it opens Swish for you with everything filled in.",
       // Prominent: paying is what secures the spot; the date is only the latest.
       title: "Pay as soon as you can to secure your spot 💕",
     },
@@ -159,6 +163,8 @@ export const CONFIRMATION_COPY = {
       },
       outro:
         "När pengarna har kommit in skickar jag ett kvitto, som också funkar för friskvårdsbidrag.",
+      swishOnBookingPage:
+        "Enklast är att öppna din bokning här nedanför: därifrån öppnar du Swish med allt ifyllt.",
       // Prominent: paying is what secures the spot; the date is only the latest.
       title: "Betala så snart du kan för att säkra din plats 💕",
     },

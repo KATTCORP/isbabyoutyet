@@ -84,7 +84,7 @@ function paymentBlock(locale: EmailLocale, payment: PaymentDetails): EmailBlock 
   return {
     intro: copy.intro(payment),
     kind: "callout",
-    outro: copy.outro,
+    outro: payment.swish === null ? copy.outro : `${copy.swishOnBookingPage} ${copy.outro}`,
     rows,
     title: copy.title,
   };
