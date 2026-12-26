@@ -39,6 +39,7 @@ import type * as machines from "../machines.js";
 import type * as mcp from "../mcp.js";
 import type * as mcpTokens from "../mcpTokens.js";
 import type * as mcpValidators from "../mcpValidators.js";
+import type * as participantCleanup from "../participantCleanup.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   mcp: typeof mcp;
   mcpTokens: typeof mcpTokens;
   mcpValidators: typeof mcpValidators;
+  participantCleanup: typeof participantCleanup;
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
