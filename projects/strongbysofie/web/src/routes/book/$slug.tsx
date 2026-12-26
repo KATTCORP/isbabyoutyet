@@ -7,12 +7,12 @@ import { BookingPageView } from "@/components/booking/booking-page-view";
 import { book, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { courseShare } from "@/lib/og/share-courses";
+import { closedOnceEnded } from "@/lib/public-courses";
 import { noIndexMeta } from "@/lib/robots";
-import { courseShareMeta } from "@/lib/seo";
-import { siteOrigin } from "@/lib/site-url";
+import { courseHead } from "@/lib/seo";
+import { bookPath, siteOrigin } from "@/lib/site-url";
 import { showTestAddresses } from "@/lib/test-addresses";
 import { useLocale } from "@/lib/use-locale";
-import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/book/$slug")({
@@ -30,26 +30,31 @@ export const Route = createFileRoute("/book/$slug")({
     if (data.course.slug !== opts.params.slug) {
       // Cached as `cdn-cache.ts` says: on the CDN until the course changes, never by browsers.
       throw redirect({
-        href: `/book/${encodeURIComponent(data.course.slug)}${opts.location.searchStr}`,
+        href: `${bookPath(data.course.slug)}${opts.location.searchStr}`,
         statusCode: 308,
       });
     }
     // A course whose last class has passed says the round is over: today, in Stockholm.
     const today = stockholmDate(Date.now());
+    const headCourse = closedOnceEnded(data.course, today);
     return {
       ...handles,
-      // A shared link shows the course's own image, at an address that changes with it.
-      share: courseShare(data.course, { locale: getLocale(), today }),
+      headCourse,
+      // Its title, words and image in search results and shared links. Made
+      // here, so the browser doesn't format its dates and prices again.
+      share: courseShare(headCourse, { locale: getLocale(), today }),
       today,
     };
   },
-  head: (opts) => ({
-    meta: [
-      { title: `${m.book_meta_title()} · ${m.app_name()}` },
-      ...noIndexMeta(),
-      ...(opts.loaderData ? courseShareMeta(siteOrigin(), opts.loaderData.share) : []),
-    ],
-  }),
+  // Not found, or not loaded: nothing for a search engine to list.
+  head: (opts) =>
+    opts.loaderData
+      ? courseHead(siteOrigin(), {
+          course: opts.loaderData.headCourse,
+          locale: getLocale(),
+          share: opts.loaderData.share,
+        })
+      : { meta: noIndexMeta() },
   component: BookingPage,
 });
 

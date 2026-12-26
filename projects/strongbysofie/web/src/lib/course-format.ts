@@ -80,7 +80,8 @@ export function isSingleClass(course: Pick<PublicCourse, "weeks">) {
   return course.weeks === 1;
 }
 
-function capitalized(text: string) {
+/** "tis & tors" → "Tis & tors". */
+export function capitalized(text: string) {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 

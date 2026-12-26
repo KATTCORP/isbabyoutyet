@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 import type { AppQueryClient } from "@/lib/query-client";
-import { robotsTxt, sitemapXml } from "@/lib/robots";
+import { robotsTxt } from "@/lib/robots";
 import { Route } from "@/routes/booking/$token";
 import { stubQueryClientResource } from "@/test/stubQueryClient";
 
@@ -39,5 +39,4 @@ test("the page is nobody else's to keep: not cached, not indexed, not sent on as
   expect(head().meta).toContainEqual({ content: "noindex, nofollow", name: "robots" });
   expect(head().meta).toContainEqual({ content: "no-referrer", name: "referrer" });
   expect(robotsTxt("https://strongbysofie.se")).not.toContain("booking");
-  expect(sitemapXml("https://strongbysofie.se")).not.toContain("booking");
 });

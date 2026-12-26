@@ -1,9 +1,13 @@
+import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
-import { robotsTxt, sitemapXml } from "@/lib/robots";
-import { courseShareMeta, homeLinks, homeMeta, homeScripts } from "@/lib/seo";
-import type { HeadMetaTag, ShareImage } from "@/lib/seo";
+import { courseShare } from "@/lib/og/share-courses";
+import type { ShareCardOptions } from "@/lib/og/share-courses";
+import { closedOnceEnded } from "@/lib/public-courses";
+import { robotsTxt } from "@/lib/robots";
+import { courseHead, homeHead } from "@/lib/seo";
+import type { PageHead, ShareImage } from "@/lib/seo";
 
 const ORIGIN = "https://example.test";
 
@@ -12,111 +16,117 @@ const HOME_IMAGE = {
   path: "/og/home/sv-abc123",
 } as const satisfies ShareImage;
 
-function contentIn(tags: ReadonlyArray<HeadMetaTag>, key: string) {
-  for (const tag of tags) {
+const HOME = homeHead(ORIGIN, HOME_IMAGE);
+
+function placeholder(slug: string): PublicCourse {
+  const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
+  if (!course) {
+    throw new Error(`no placeholder ${slug}`);
+  }
+  return course;
+}
+
+function contentOf(head: PageHead, key: string) {
+  for (const tag of head.meta) {
     if (("property" in tag && tag.property === key) || ("name" in tag && tag.name === key)) {
       return tag.content;
     }
   }
   return null;
-}
-
-function contentOf(key: string) {
-  for (const tag of homeMeta(ORIGIN, HOME_IMAGE)) {
-    if (("property" in tag && tag.property === key) || ("name" in tag && tag.name === key)) {
-      return tag.content;
-    }
-  }
-  return null;
-}
-
-const structuredDataSchema = z.object({
-  "@context": z.string(),
-  "@graph": z.array(z.object({ url: z.string() })),
-});
-
-/** The JSON-LD script's contents, read back the way a crawler would. */
-function structuredData() {
-  return structuredDataSchema.parse(JSON.parse(homeScripts(ORIGIN)[0]?.children ?? ""));
 }
 
 describe("home page head", () => {
   it("files the page under this deployment's own address", () => {
-    expect(homeLinks(ORIGIN)).toEqual([{ href: `${ORIGIN}/`, rel: "canonical" }]);
-    expect(contentOf("og:url")).toBe(`${ORIGIN}/`);
+    expect(HOME.links).toEqual([{ href: `${ORIGIN}/`, rel: "canonical" }]);
+    expect(contentOf(HOME, "og:url")).toBe(`${ORIGIN}/`);
+    expect(contentOf(HOME, "robots")).toBe("max-image-preview:large");
   });
 
   it("gives shared links the courses' share image as a whole URL, with its size and words", () => {
-    expect(contentOf("og:image")).toBe(`${ORIGIN}/og/home/sv-abc123`);
-    expect(contentOf("twitter:image")).toBe(contentOf("og:image"));
-    expect(contentOf("og:image:type")).toBe("image/png");
-    expect(contentOf("og:image:width")).toBe("1200");
-    expect(contentOf("og:image:height")).toBe("630");
-    expect(contentOf("og:image:alt")).toBe(HOME_IMAGE.alt);
-    expect(contentOf("twitter:card")).toBe("summary_large_image");
-  });
-
-  it("keeps the fixed photo for search engines' picture of the business", () => {
-    expect(homeScripts(ORIGIN)[0]?.children).toContain(`${ORIGIN}/photos/og.jpg`);
-  });
-
-  it("writes the structured data as JSON a crawler can parse, on this address", () => {
-    const script = homeScripts(ORIGIN)[0];
-
-    expect(script?.type).toBe("application/ld+json");
-    expect(structuredData()["@context"]).toBe("https://schema.org");
-    expect(structuredData()["@graph"].map((node) => node.url)).toEqual([
-      `${ORIGIN}/`,
-      `${ORIGIN}/`,
-    ]);
+    expect(contentOf(HOME, "og:image")).toBe(`${ORIGIN}/og/home/sv-abc123`);
+    expect(contentOf(HOME, "twitter:image")).toBe(contentOf(HOME, "og:image"));
+    expect(contentOf(HOME, "og:image:type")).toBe("image/png");
+    expect(contentOf(HOME, "og:image:width")).toBe("1200");
+    expect(contentOf(HOME, "og:image:height")).toBe("630");
+    expect(contentOf(HOME, "og:image:alt")).toBe(HOME_IMAGE.alt);
   });
 });
 
-describe("booking page sharing", () => {
-  const tags = courseShareMeta(ORIGIN, {
-    description: "Sex veckor med grunderna i thaiboxning.",
-    image: { alt: "Mammaträning vår", path: "/og/course/mammatraning-var-2027/sv-abc123" },
-    slug: "mammatraning-var-2027",
-    title: "Mammaträning vår",
+/** A course's head as its page's loader makes it on `today`. */
+function headOf(shown: PublicCourse, opts: ShareCardOptions) {
+  const course = closedOnceEnded(shown, opts.today);
+  return courseHead(ORIGIN, { course, locale: opts.locale, share: courseShare(course, opts) });
+}
+
+describe("course page head", () => {
+  const course = placeholder("mammatraning-var-2027");
+  const head = headOf(course, { locale: "sv", today: "2026-12-26" });
+
+  it("says the same in search results and shared links, under the course's own address", () => {
+    const title = "Mammaträning vår i Malmö · Strong by Sofie";
+    const address = `${ORIGIN}/book/mammatraning-var-2027`;
+
+    expect(head.links).toEqual([{ href: address, rel: "canonical" }]);
+    expect(contentOf(head, "og:url")).toBe(address);
+    expect(head.meta).toContainEqual({ title });
+    expect(contentOf(head, "og:title")).toBe(title);
+    expect(contentOf(head, "description")).toMatch(/^Tis & tors 10:00 · Start 19 jan\./);
+    expect(contentOf(head, "og:description")).toBe(contentOf(head, "description"));
+    expect(contentOf(head, "og:image")).toMatch(
+      /^https:\/\/example\.test\/og\/course\/mammatraning-var-2027\/sv-/,
+    );
+    expect(contentOf(head, "twitter:image")).toBe(contentOf(head, "og:image"));
   });
 
-  it("shows the course's own name, words and image", () => {
-    expect(contentIn(tags, "og:url")).toBe(`${ORIGIN}/book/mammatraning-var-2027`);
-    expect(contentIn(tags, "og:title")).toBe("Mammaträning vår · Strong by Sofie");
-    expect(contentIn(tags, "og:description")).toBe("Sex veckor med grunderna i thaiboxning.");
-    expect(contentIn(tags, "og:image")).toBe(`${ORIGIN}/og/course/mammatraning-var-2027/sv-abc123`);
-    expect(contentIn(tags, "twitter:image")).toBe(contentIn(tags, "og:image"));
+  it("is in English for the English page", () => {
+    const english = headOf(course, { locale: "en", today: "2026-12-26" });
+
+    expect(english.meta).toContainEqual({
+      title: "Postnatal training, spring in Malmö · Strong by Sofie",
+    });
+    expect(contentOf(english, "description")).toMatch(
+      /^Tue & Thu 10:00 · Starts 19 Jan · 6 weeks · from SEK\u00A0960\. Six weeks/,
+    );
+    expect(contentOf(english, "og:image")).toMatch(/\/og\/course\/mammatraning-var-2027\/en-/);
   });
 
-  it("leaves the page's title and noindex to the page", () => {
-    expect(tags.some((tag) => "title" in tag)).toBe(false);
+  it("lets search engines list a course, full or not, until it is over", () => {
+    const full = placeholder("mammatraning-host-2026");
+    const robotsOf = (shown: PublicCourse, today: string) =>
+      contentOf(headOf(shown, { locale: "sv", today }), "robots");
+
+    expect(contentOf(head, "robots")).toBe("max-image-preview:large");
+    // Its last class is on 17 December.
+    expect(robotsOf(full, "2026-12-17")).toBe("max-image-preview:large");
+    expect(robotsOf(full, "2026-12-18")).toBe("noindex, follow");
+    expect(robotsOf({ ...course, status: "closed" }, "2026-12-01")).toBe("noindex, follow");
   });
 });
 
-describe("robots.txt and sitemap.xml", () => {
-  it("opens only the home page, the sitemap and the files the page is drawn with", () => {
+describe("robots.txt", () => {
+  it("opens only the home page, the courses, the sitemap and the files they are drawn with", () => {
     const lines = robotsTxt(ORIGIN).split("\n");
 
     expect(lines).toContain("Disallow: /");
-    expect(lines).toContain("Allow: /$");
-    expect(lines).toContain("Allow: /sitemap.xml");
     expect(lines).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
-    const allowed = lines.filter((line) => line.startsWith("Allow: ")).map((line) => line.slice(7));
-    expect(
-      allowed.filter(
-        (path) =>
-          !/^\/(\$|sitemap\.xml|assets\/|photos\/|og\/|book\/|_vercel\/image|[\w-]+\.(svg|png))$/.test(
-            path,
-          ),
-      ),
-    ).toEqual([]);
+    expect(lines.filter((line) => line.startsWith("Allow: ")).map((line) => line.slice(7))).toEqual(
+      [
+        "/$",
+        // A tagged link to the home page (`/?utm_source=…`).
+        "/?",
+        "/sitemap.xml",
+        "/assets/",
+        "/photos/",
+        "/og/",
+        "/book/",
+        "/_vercel/image",
+        "/favicon.svg",
+        "/apple-touch-icon.png",
+      ],
+    );
   });
 
-  it("names no page but the home page and the booking pages a link is shared to", () => {
-    expect(robotsTxt(ORIGIN)).not.toMatch(/admin|auth|designs|api|calendar|booking/);
-  });
-
-  it("lists the home page in the sitemap", () => {
-    expect(sitemapXml(ORIGIN)).toContain(`<loc>${ORIGIN}/</loc>`);
+  it("names no private page", () => {
+    expect(robotsTxt(ORIGIN)).not.toMatch(/admin|auth|api|calendar|booking/);
   });
 });

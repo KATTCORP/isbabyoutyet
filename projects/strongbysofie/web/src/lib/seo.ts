@@ -1,15 +1,12 @@
-import { MALMO_MUAY_THAI } from "@strongbysofie/backend/src/courses";
+import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "@/lib/og/share-courses";
-import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
-import { absoluteUrl } from "@/lib/site-url";
+import type { CourseShare } from "@/lib/og/share-courses";
+import { absoluteUrl, bookPath } from "@/lib/site-url";
+import { courseStructuredData, homeStructuredData } from "@/lib/structured-data";
+import type { HeadScript } from "@/lib/structured-data";
 import { m } from "@/paraglide/messages";
-
-/**
- * Strong by Sofie's picture for search engines (schema.org's `image`): the
- * logo, the line and the group cheering. Fixed, unlike the share images.
- */
-const BUSINESS_IMAGE_PATH = "/photos/og.jpg";
+import type { Locale } from "@/paraglide/runtime";
 
 /** The picture a shared link shows: a drawn share image (`/og/...`) and what it shows, in words. */
 export type ShareImage = {
@@ -18,95 +15,34 @@ export type ShareImage = {
   readonly path: string;
 };
 
-export type HeadMetaTag =
+type HeadMetaTag =
   | { readonly content: string; readonly name: string }
   | { readonly content: string; readonly property: string }
   | { readonly title: string };
-
-type HeadScript = {
-  readonly children: string;
-  readonly type: string;
-};
-
-/** schema.org's `WebSite`: the site's name and address. */
-type WebSiteNode = {
-  readonly "@id": string;
-  readonly "@type": "WebSite";
-  readonly name: string;
-  readonly url: string;
-};
-
-/** schema.org's `SportsActivityLocation`: Strong by Sofie as a place to train. */
-type BusinessNode = {
-  readonly "@id": string;
-  readonly "@type": "SportsActivityLocation";
-  readonly address: {
-    readonly "@type": "PostalAddress";
-    readonly addressCountry: "SE";
-    readonly addressLocality: string;
-    readonly streetAddress: string;
-  };
-  /** The gym whose floor the classes use. */
-  readonly containedInPlace: {
-    readonly "@type": "SportsActivityLocation";
-    readonly name: string;
-  };
-  readonly description: string;
-  readonly email: string;
-  readonly image: string;
-  readonly name: string;
-  readonly sameAs: ReadonlyArray<string>;
-  readonly url: string;
-};
-
-type StructuredData = {
-  readonly "@context": "https://schema.org";
-  readonly "@graph": readonly [WebSiteNode, BusinessNode];
-};
 
 type HeadLink = {
   readonly href: string;
   readonly rel: string;
 };
 
-/**
- * The home page as search engines read it (schema.org): the site, and
- * Strong by Sofie as a place to train, where it is and how to reach Sofie.
- */
-function homeStructuredData(origin: string): StructuredData {
-  const home = absoluteUrl("/", origin);
-  return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@id": `${home}#website`,
-        "@type": "WebSite",
-        name: m.app_name(),
-        url: home,
-      },
-      {
-        "@id": `${home}#business`,
-        "@type": "SportsActivityLocation",
-        address: {
-          "@type": "PostalAddress",
-          addressCountry: "SE",
-          addressLocality: MALMO_MUAY_THAI.city,
-          streetAddress: MALMO_MUAY_THAI.address,
-        },
-        containedInPlace: { "@type": "SportsActivityLocation", name: MALMO_MUAY_THAI.name },
-        description: m.home_meta_description(),
-        email: CONTACT_EMAIL,
-        image: absoluteUrl(BUSINESS_IMAGE_PATH, origin),
-        name: m.app_name(),
-        sameAs: [INSTAGRAM_URL],
-        url: home,
-      },
-    ],
-  };
-}
+/** What a page puts in `<head>`. */
+export type PageHead = {
+  links: Array<HeadLink>;
+  meta: Array<HeadMetaTag>;
+  scripts: Array<HeadScript>;
+};
 
-/** What a shared link to one page shows. */
-type SharedPage = {
+/** Indexable, and a result may show the page's picture large. */
+const INDEX_META: HeadMetaTag = { content: "max-image-preview:large", name: "robots" };
+
+/**
+ * A course that is over stays out of search results, so a search finds one
+ * that can still be booked. Its links still count.
+ */
+const OVER_META: HeadMetaTag = { content: "noindex, follow", name: "robots" };
+
+/** What search results and a shared link to one page show. */
+type PageText = {
   readonly description: string;
   readonly image: ShareImage;
   /** The page's own path. */
@@ -114,10 +50,15 @@ type SharedPage = {
   readonly title: string;
 };
 
-/** How a shared link looks: Open Graph, which most apps read, and Twitter's card. */
-function shareMeta(origin: string, page: SharedPage): ReadonlyArray<HeadMetaTag> {
+/**
+ * A page's title and description, and how a shared link to it looks: Open
+ * Graph, which most apps read, and Twitter's card.
+ */
+function pageMeta(origin: string, page: PageText): ReadonlyArray<HeadMetaTag> {
   const image = absoluteUrl(page.image.path, origin);
   return [
+    { title: page.title },
+    { content: page.description, name: "description" },
     { content: "website", property: "og:type" },
     { content: absoluteUrl(page.path, origin), property: "og:url" },
     { content: page.title, property: "og:title" },
@@ -135,53 +76,52 @@ function shareMeta(origin: string, page: SharedPage): ReadonlyArray<HeadMetaTag>
   ];
 }
 
-/**
- * The home page's `<meta>` tags: its own title and description, and how a
- * shared link looks, with the courses coming up in its image.
- */
-export function homeMeta(origin: string, image: ShareImage): ReadonlyArray<HeadMetaTag> {
-  return [
-    { title: m.home_meta_title() },
-    { content: m.home_meta_description(), name: "description" },
-    ...shareMeta(origin, {
-      description: m.home_meta_description(),
-      image,
-      path: "/",
-      title: m.home_meta_title(),
-    }),
-  ];
+/** The home page's `<head>`, with the courses coming up in its image. */
+export function homeHead(origin: string, image: ShareImage): PageHead {
+  return {
+    links: [{ href: absoluteUrl("/", origin), rel: "canonical" }],
+    meta: [
+      INDEX_META,
+      ...pageMeta(origin, {
+        description: m.home_meta_description(),
+        image,
+        path: "/",
+        title: m.home_meta_title(),
+      }),
+    ],
+    scripts: [homeStructuredData(origin)],
+  };
 }
 
-/** A course's booking page as a shared link shows it: its name, its words and its own image. */
-export type CourseShare = {
-  readonly description: string;
-  readonly image: ShareImage;
-  readonly slug: string;
-  readonly title: string;
+/** What a course's page puts in its head. */
+export type CourseHeadInput = {
+  /** As it stands today (`closedOnceEnded`). */
+  readonly course: PublicCourse;
+  readonly locale: Locale;
+  /** `courseShare`, from the loader. */
+  readonly share: CourseShare;
 };
 
-/** A booking page's sharing tags (the page's title and `noindex` are its own). */
-export function courseShareMeta(origin: string, course: CourseShare): ReadonlyArray<HeadMetaTag> {
-  return shareMeta(origin, {
-    description: course.description,
-    image: course.image,
-    path: `/book/${encodeURIComponent(course.slug)}`,
-    title: m.og_course_title({ course: course.title }),
-  });
-}
-
-/** The structured data as the JSON-LD script tag search engines look for. */
-export function homeScripts(origin: string): ReadonlyArray<HeadScript> {
-  return [
-    {
-      // "<" is escaped so no text in the data can ever close the script tag.
-      children: JSON.stringify(homeStructuredData(origin)).replaceAll("<", String.raw`\u003c`),
-      type: "application/ld+json",
-    },
-  ];
-}
-
-/** The address search engines should file the home page under. */
-export function homeLinks(origin: string): ReadonlyArray<HeadLink> {
-  return [{ href: absoluteUrl("/", origin), rel: "canonical" }];
+/**
+ * A course's page: its name and city, when it is and what it costs, and its
+ * own image. The address is its current slug's, whatever the query.
+ */
+export function courseHead(origin: string, input: CourseHeadInput): PageHead {
+  const course = input.course;
+  const path = bookPath(course.slug);
+  return {
+    links: [{ href: absoluteUrl(path, origin), rel: "canonical" }],
+    meta: [
+      course.status === "closed" ? OVER_META : INDEX_META,
+      ...pageMeta(origin, { ...input.share, path }),
+    ],
+    scripts: [
+      courseStructuredData({
+        course,
+        imagePath: input.share.image.path,
+        locale: input.locale,
+        origin,
+      }),
+    ],
+  };
 }

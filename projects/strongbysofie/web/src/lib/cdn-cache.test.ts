@@ -77,9 +77,15 @@ describe("sharedCacheFor", () => {
         tags: [],
       });
     }
-    for (const path of ["/robots.txt", "/sitemap.xml"]) {
-      expect(sharedCacheFor(path)).toMatchObject({ sameFor: "everyone", tags: [] });
-    }
+    // The sitemap lists the courses: as fresh as their pages, one copy for everyone.
+    expect(sharedCacheFor("/sitemap.xml")).toEqual({
+      immutable: false,
+      maxAgeSeconds: 300,
+      sameFor: "everyone",
+      staleSeconds: 600,
+      tags: ["courses"],
+    });
+    expect(sharedCacheFor("/robots.txt")).toMatchObject({ sameFor: "everyone", tags: [] });
     for (const path of [
       "/admin",
       "/admin/courses",
