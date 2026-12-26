@@ -92,7 +92,8 @@ details, so receipts can be issued straight away.
   booking has to pay in. She saves them at `/admin`; they are not in this
   repo. With a bankgiro or Swish number saved, the confirmation email and
   the booking's page say what to pay, where, marked with the booking
-  reference, by when; without, they say Sofie emails how to pay. Her
+  reference, by when (and, with a Swish number, the booking's page opens
+  Swish with it all filled in); without, they say Sofie emails how to pay. Her
   VAT setting also puts a line under the prices on each course's booking
   page and under its total, and under the price in the confirmation and
   the admins' notification: "Inkl. 6 % moms" (her rate) when registered,

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
+import { swishLink } from "@strongbysofie/backend/src/payment";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { encode } from "uqr";
 import { expect, test, vi } from "vitest";
 
 import { confirmationStep, playfulOrder } from "@/components/booking/booking-confirmation";
@@ -318,6 +320,62 @@ test("with only Swish, it names only Swish", async () => {
   // Paying secures the spot: said first, in the heading.
   expect(document.querySelector("#booking-pay")?.textContent).toBe(m.booking_pay_title());
   expect(text).not.toContain(m.booking_pay_bankgiro());
+});
+
+test("with a Swish number, the button and the QR code open Swish with everything filled in", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({
+        payment: {
+          amountSek: 1650,
+          bankgiro: "5050-1055",
+          dueDate: "2027-01-22",
+          reference: "Q2MXHP",
+          swish: "070-174 06 99",
+        },
+      })}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
+  );
+
+  const link = swishLink({ amountSek: 1650, reference: "Q2MXHP", swish: "070-174 06 99" });
+  const button = screen.getByRole("link", { name: m.booking_pay_swish_button() });
+  expect(button.getAttribute("href")).toBe(link);
+
+  // The code drawn is this link's: every dark square, and no other.
+  const drawn = screen
+    .getByRole("img", { name: m.booking_pay_swish_qr() })
+    .querySelector("path")
+    ?.getAttribute("d");
+  const dark = encode(link, { border: 4, ecc: "H" }).data.flatMap((row, y) =>
+    row.flatMap((isDark, x) => (isDark ? [`${x} ${y}`] : [])),
+  );
+  expect([...(drawn ?? "").matchAll(/M(\d+ \d+)/g)].map((match) => match[1])).toEqual(dark);
+});
+
+test("without a Swish number there is no Swish button and no QR code", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({
+        payment: {
+          amountSek: 1650,
+          bankgiro: "5050-1055",
+          dueDate: "2027-01-22",
+          reference: "Q2MXHP",
+          swish: null,
+        },
+      })}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
+  );
+
+  expect(document.querySelector("[data-booking-payment]")).not.toBeNull();
+  expect(screen.queryByRole("link", { name: m.booking_pay_swish_button() })).toBeNull();
+  expect(screen.queryByRole("img", { name: m.booking_pay_swish_qr() })).toBeNull();
 });
 
 test("once paid, it says when, with the receipt number, and no longer talks about paying", async () => {

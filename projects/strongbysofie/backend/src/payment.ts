@@ -123,3 +123,16 @@ export function paymentInstructions(input: PaymentInstructionsInput): PaymentIns
     swish: payment.swish,
   };
 }
+
+/**
+ * Opens Swish with the number, the amount and the message filled in and
+ * locked (`edit` left out), as a link or as a QR code. Swish's format:
+ * https://atdeveloper.swish.nu/documentation/guides/generate-qr-codes
+ */
+export function swishLink(
+  payment: Pick<PaymentInstructions, "amountSek" | "reference"> & { readonly swish: string },
+) {
+  // Digits only, a mobile with its country code: `070-123 45 67` is `46701234567`.
+  const number = payment.swish.replaceAll(/\D/g, "").replace(/^0/, "46");
+  return `https://app.swish.nu/1/p/sw/?sw=${number}&amt=${payment.amountSek.toFixed(2)}&msg=${encodeURIComponent(payment.reference)}`;
+}

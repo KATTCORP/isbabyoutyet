@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, paymentInstructions } from "./payment";
+import { addDays, paymentInstructions, swishLink } from "./payment";
 import type { PaymentInstructionsInput } from "./payment";
 
 test("the due date counts calendar days from the day of booking, across months and years", () => {
@@ -30,4 +30,13 @@ test("instructions only when there is a bankgiro or a Swish number to pay to", (
     reference: "Q2MXHP",
     swish: null,
   });
+});
+
+test("the Swish link has the number as digits, a mobile with its country code, the amount and the reference", () => {
+  expect(swishLink({ amountSek: 1650, reference: "Q2MXHP", swish: "070-174 06 99" })).toBe(
+    "https://app.swish.nu/1/p/sw/?sw=46701740699&amt=1650.00&msg=Q2MXHP",
+  );
+  expect(swishLink({ amountSek: 99.5, reference: "A&B 1", swish: "123 123 45 67" })).toBe(
+    "https://app.swish.nu/1/p/sw/?sw=1231234567&amt=99.50&msg=A%26B%201",
+  );
 });
