@@ -11,7 +11,7 @@
  *    locale cookie (`locale-cache-key.ts`) or, without one, by
  *    `Accept-Language`. A signed-in render is never shared (its HTML carries
  *    the visitor's Convex token).
- * 3. **Until it changes.** Course pages are tagged `courses`, which a write
+ * 3. **Until it changes.** Course pages and the sitemap are tagged `courses`, which a write
  *    to a public course, or a booking that fills a day or frees a full
  *    one's place, purges (`backend/convex/cdnPurge.ts`); other counts of
  *    places left purge nothing, so the pages read them live after the first
@@ -88,6 +88,9 @@ const COURSE_PAGES = {
   tags: [COURSES_CACHE_TAG],
 } as const satisfies SharedCache;
 
+/** The sitemap lists the courses, the same for everyone: as fresh as their pages. */
+const COURSE_SITEMAP = { ...COURSE_PAGES, sameFor: "everyone" } as const satisfies SharedCache;
+
 /**
  * The share images, `/og/home/<version>` and `/og/course/<slug>/<version>`:
  * the version is a checksum of what the image shows and the build that drew
@@ -134,7 +137,10 @@ export function sharedCacheFor(pathname: string): SharedCache | null {
   if (SHARE_IMAGE_PATH.test(pathname)) {
     return SHARE_IMAGES;
   }
-  if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+  if (pathname === "/sitemap.xml") {
+    return COURSE_SITEMAP;
+  }
+  if (pathname === "/robots.txt") {
     return UNTIL_DEPLOY;
   }
   return null;

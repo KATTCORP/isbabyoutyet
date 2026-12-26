@@ -11,3 +11,8 @@ export function siteOrigin() {
 export function absoluteUrl(path: string, origin: string) {
   return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
 }
+
+/** A course's page, where it is booked. */
+export function bookPath(slug: string) {
+  return `/book/${encodeURIComponent(slug)}`;
+}

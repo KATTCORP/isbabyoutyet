@@ -51,20 +51,32 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 - The booking form, `/book/$slug` ([`src/routes/book/$slug.tsx`](src/routes/book/$slug.tsx),
   [`BookingPageView`](src/components/booking/booking-page-view.tsx)). See
   [Booking](#booking).
-- **Search and sharing** for the home page are in
-  [`src/lib/seo.ts`](src/lib/seo.ts): title and description per language,
-  a canonical link, Open Graph and Twitter tags with the
-  [share image](#share-images) of the courses coming up, and schema.org
-  JSON-LD with the address and contact details (its picture is the fixed
-  `public/photos/og.jpg`: the logo, the line and the group photo). A
-  booking page's tags give the course's name, its words and its own share
-  image. `/robots.txt` and `/sitemap.xml` are routes built
-  from `VITE_SITE_URL` ([`src/lib/robots.ts`](src/lib/robots.ts)).
-  `robots.txt` opens only the home page, the sitemap, the files the page
-  is drawn with, and what a shared link shows: the booking pages' share tags
-  (`/book/`) and the share images (`/og/`), which Twitter's and LinkedIn's
-  crawlers only fetch when allowed. It names no other page; every page but
-  the home page also says `noindex` itself.
+- **Search and sharing:** search engines may list the home page and every
+  public course's page (`/book/<slug>`) until the course is over; then the
+  page says `noindex, follow`, so a search finds one that can be booked.
+  Every other page says `noindex` itself.
+  - [`src/lib/seo.ts`](src/lib/seo.ts) makes both pages' `<head>`: title and
+    description (a course's leads with when, how long and the price), a
+    canonical link without the query, and Open Graph and Twitter tags with
+    the page's own [share image](#share-images).
+  - [`src/lib/structured-data.ts`](src/lib/structured-data.ts) makes their
+    schema.org JSON-LD. Home: the site, Strong by Sofie (address, contact,
+    the fixed picture `public/photos/og.jpg`) and the courses coming up. A
+    course: an `Event` with its times, place and prices, which is also a
+    `CourseInstance` of a `Course` when it is more than one class, and
+    breadcrumbs. It holds only what the site knows, and never the places
+    left, which change with every booking.
+  - `/sitemap.xml` ([`src/lib/sitemap.ts`](src/lib/sitemap.ts)) lists the
+    home page and the courses that aren't over, read from Convex. If that
+    read fails so does the request: a sitemap without its courses would say
+    they are gone.
+  - `/robots.txt` ([`src/lib/robots.ts`](src/lib/robots.ts)) opens only
+    those pages, the sitemap, the files they are drawn with and the share
+    images (`/og/`). It names no other page.
+
+  Check a page with Google's
+  [Rich Results Test](https://search.google.com/test/rich-results).
+
 - **Theme:** one look for the whole site, in
   [`src/styles/app.css`](src/styles/app.css): the palette is registered as
   Tailwind colours (`bg-blush`, `text-ink`, `bg-paper`, …) and mapped onto
@@ -135,7 +147,8 @@ step in [`src/server.ts`](src/server.ts)); static files in
 | `/`, `/book/<slug>`, `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>` (Google Calendar's `302`)                      | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=600`, tag `courses` | anonymous visitors with the same locale | a public course is written or a day of one fills up or gets a place back, or five minutes pass (then the next visitor within ten minutes gets the old copy while a new one renders): a quarter of an hour old at most |
 | Their old-address redirects (`308`)                                                                                         | `no-store`                                             | as above                                                  | as above                                | as above                                                                                                                                                                                                              |
 | `/og/home/<version>`, `/og/course/<slug>/<version>` ([Share images](#share-images): the version is a checksum of the image) | `public, max-age=31536000, immutable`                  | `s-maxage=31536000`                                       | everyone                                | never: a changed course or a new build is a new address                                                                                                                                                               |
-| `/robots.txt`, `/sitemap.xml`                                                                                               | `public, max-age=0, must-revalidate`                   | `s-maxage=86400, stale-while-revalidate=31536000`         | everyone                                | the next deploy                                                                                                                                                                                                       |
+| `/sitemap.xml`                                                                                                              | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=600`, tag `courses` | everyone                                | as the course pages                                                                                                                                                                                                   |
+| `/robots.txt`                                                                                                               | `public, max-age=0, must-revalidate`                   | `s-maxage=86400, stale-while-revalidate=31536000`         | everyone                                | the next deploy                                                                                                                                                                                                       |
 | `/assets/*` (hashed by the build)                                                                                           | `public, max-age=31536000, immutable` (Vercel's own)   | the deployment                                            | everyone                                | never: a new build has new names                                                                                                                                                                                      |
 | `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                            | `public, max-age=86400, stale-while-revalidate=604800` | `max-age=31536000`                                        | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                                                                                                                   |
 | `/calendar/admin/<token>.ics` ([The admins' calendar](#the-admins-calendar-of-every-class))                                 | `private, max-age=300` (the route's own)               | not kept                                                  | nobody                                  | five minutes pass                                                                                                                                                                                                     |
@@ -309,8 +322,7 @@ renamed back can't loop) to `/book/<current slug>` with the query kept, so the a
 always shows the readable slug. A draft, deleted or unknown course is not
 found by any of them; a course that is full (or whose every day is) or
 over (closed, or its last class before today in Stockholm, whatever its
-status says) says so, with how to reach Sofie, instead of the form. The page is
-`noindex`.
+status says) says so, with how to reach Sofie, instead of the form.
 
 - **Three steps, days first.** Labels and help texts are in Sofie's words
   (English translated), from her own Google Form.

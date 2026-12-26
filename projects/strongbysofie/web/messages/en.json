@@ -313,7 +313,7 @@
   "home_cta_email": "Email Sofie",
   "home_cta_instagram": "Message on Instagram",
   "home_step_book_body": "Email me or message me on Instagram.",
-  "home_meta_description": "Postnatal training with your baby and muay thai for women at Malmö Muay Thai. Strength, conditioning and technique with Sofie. Book by email or Instagram.",
+  "home_meta_description": "Postnatal training with your baby and muay thai for women at Malmö Muay Thai. Strength, conditioning and technique with Sofie. Book your spot right here!",
   "home_share_image_alt": "Strong by Sofie: a group of mums with babies cheering on the mat at Malmö Muay Thai.",
   "home_way_cta": "Read more",
   "home_babies_body": "Babies are of course welcome to come along to the postnatal classes. It's also fine to come without. The women's class is your own time, so you come to that one without your baby. 💛",
@@ -321,7 +321,6 @@
   "course_spots_left": "{left} of {total} spots left",
   "course_faq_link": "Questions & answers",
   "course_session_dated": "{day} {start}–{end}",
-  "book_meta_title": "Book your spot",
   "book_kicker": "Book your spot 🥊",
   "book_home_label": "Strong by Sofie, to the home page",
   "book_faq_link": "Wondering about something? Read the questions & answers",
@@ -929,5 +928,5 @@
   "og_home_alt_courses": "Strong by Sofie: upcoming courses in Malmö, {courses}.",
   "og_course_alt": "{course} with Strong by Sofie: {when}, {start}.",
   "og_single_class": "Single class",
-  "og_course_title": "{course} · Strong by Sofie"
+  "course_meta_title": "{course} in {city} · Strong by Sofie"
 }

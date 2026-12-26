@@ -130,6 +130,8 @@ describe("a course as an image says it", () => {
 
   it("gives a course's own image its lowest price, and says a round is over once it is", () => {
     expect(courseShareCard(MAMMA, BEFORE_AUTUMN_ENDS).price).toBe("från 960\u00A0kr");
+    // Only one price: nothing to go up from.
+    expect(courseShareCard(WOMEN, BEFORE_AUTUMN_ENDS).price).toBe("1\u00A0299\u00A0kr");
     expect(courseShareCard(AUTUMN, { locale: "sv", today: "2026-12-18" }).course.full).toBe(
       "Avslutad",
     );
@@ -178,7 +180,33 @@ describe("the image's address", () => {
     expect(share.image.alt).toBe(
       "Mammaträning vår med Strong by Sofie: tis & tors 10:00, Start 19 jan. · 6 veckor.",
     );
-    expect(share.title).toBe("Mammaträning vår");
-    expect(share.description).toBe(MAMMA.summary.sv);
+  });
+
+  it("comes with a title and a description that leads with the facts", () => {
+    expect(courseShare(MAMMA, BEFORE_AUTUMN_ENDS)).toMatchObject({
+      description: `Tis & tors 10:00 · Start 19 jan. · 6 veckor · från 960\u00A0kr. ${MAMMA.summary.sv}`,
+      title: "Mammaträning vår i Malmö · Strong by Sofie",
+    });
+    // Sofie's line breaks don't belong in a search result.
+    const party = {
+      ...SINGLE,
+      summary: { en: "Come!", sv: "Sparka ut året! 🎉\nAlla välkomna, \n kom som du är." },
+    } as const satisfies PublicCourse;
+    expect(courseShare(party, BEFORE_AUTUMN_ENDS).description).toBe(
+      "Tis 29 dec. 18:00–19:15 · Enstaka pass · 1\u00A0299\u00A0kr. Sparka ut året! 🎉 Alla välkomna, kom som du är.",
+    );
+    expect(courseShare(party, { locale: "en", today: "2026-12-01" })).toMatchObject({
+      description: "Tue 29 Dec 18:00–19:15 · Single class · SEK\u00A01,299. Come!",
+      title: "Between-the-holidays class 🎄 in Malmö · Strong by Sofie",
+    });
+  });
+
+  it("says a course is full, or over, instead of its price", () => {
+    expect(courseShare(AUTUMN, BEFORE_AUTUMN_ENDS).description).toContain(
+      "Start 10 nov. · 6 veckor · Fullbokad. Årets",
+    );
+    expect(courseShare(AUTUMN, { locale: "sv", today: "2026-12-18" }).description).toContain(
+      " · Avslutad. Årets",
+    );
   });
 });

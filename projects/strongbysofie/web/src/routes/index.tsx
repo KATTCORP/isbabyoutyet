@@ -3,9 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 
 import { HomeView } from "@/components/home/home-view";
-import { homeShareImage } from "@/lib/og/share-courses";
+import { homeShareImage, upcomingCourses } from "@/lib/og/share-courses";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
-import { homeLinks, homeMeta, homeScripts } from "@/lib/seo";
+import { homeHead } from "@/lib/seo";
 import { siteOrigin } from "@/lib/site-url";
 import { useLocale } from "@/lib/use-locale";
 import { getLocale } from "@/paraglide/runtime";
@@ -24,13 +24,16 @@ export const Route = createFileRoute("/")({
       // that changes with them (`share-courses.ts`).
       shareImage: homeShareImage(data.courses, { locale: getLocale(), today }),
       today,
+      upcomingSlugs: upcomingCourses(data.courses, today).map((course) => course.slug),
     };
   },
-  head: (opts) => ({
-    links: [...homeLinks(siteOrigin())],
-    meta: opts.loaderData ? [...homeMeta(siteOrigin(), opts.loaderData.shareImage)] : [],
-    scripts: [...homeScripts(siteOrigin())],
-  }),
+  head: (opts) =>
+    opts.loaderData
+      ? homeHead(siteOrigin(), {
+          image: opts.loaderData.shareImage,
+          upcomingSlugs: opts.loaderData.upcomingSlugs,
+        })
+      : {},
 });
 
 function HomePage() {

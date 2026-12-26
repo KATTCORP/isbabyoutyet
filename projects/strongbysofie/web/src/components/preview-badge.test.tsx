@@ -29,7 +29,12 @@ async function renderHead(deployment: string | undefined): Promise<Disposable> {
   const pageRoute = createRoute({
     component: () => null,
     getParentRoute: () => rootRoute,
-    head: () => ({ meta: [{ title: "Boka · Strong by Sofie" }] }),
+    head: () => ({
+      meta: [
+        { title: "Boka · Strong by Sofie" },
+        { content: "max-image-preview:large", name: "robots" },
+      ],
+    }),
     path: "/",
   });
   const router = createRouter({
@@ -77,14 +82,20 @@ describe("PreviewHeadContent", () => {
 
   it("keeps every page of a preview out of search results", async () => {
     using _view = await renderHead("preview/strongbysofie · 0123456");
-    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
-      "noindex, nofollow",
-    );
+    // Beside the page's own tag, which allows nothing `noindex` forbids:
+    // crawlers follow the strictest of them.
+    expect(
+      [...document.querySelectorAll('meta[name="robots"]')].map((tag) =>
+        tag.getAttribute("content"),
+      ),
+    ).toEqual(["max-image-preview:large", "noindex, nofollow"]);
   });
 
   it("keeps the title as it is anywhere else", async () => {
     using _view = await renderHead(undefined);
     expect(document.title).toBe("Boka · Strong by Sofie");
-    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "max-image-preview:large",
+    );
   });
 });

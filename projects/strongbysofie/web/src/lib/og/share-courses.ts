@@ -13,6 +13,7 @@
 import type { CourseKind, PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import {
+  capitalized,
   courseDaysShort,
   courseStartShort,
   isSingleClass,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/course-format";
 import { isBookable, isListed } from "@/lib/course-spots";
 import { closedOnceEnded } from "@/lib/public-courses";
-import type { CourseShare, ShareImage } from "@/lib/seo";
+import type { ShareImage } from "@/lib/seo";
 import { m } from "@/paraglide/messages";
 import { isLocale } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
@@ -72,7 +73,7 @@ export type HomeShareCard = {
 export type CourseShareCard = {
   readonly course: ShareCourse;
   readonly locale: Locale;
-  /** "från 960 kr", or `null` for a course without a price. */
+  /** "från 960 kr", "150 kr" when it is the only one, or `null` for a course without a price. */
   readonly price: string | null;
 };
 
@@ -120,8 +121,6 @@ export function shareCourse(course: PublicCourse, locale: Locale): ShareCourse {
  * The courses coming up on `today`: open or full, and not over (a course
  * whose last class has passed is over whatever its status says). In the
  * order `courses.listPublic` gives them: earliest start first.
- *
- * @internal Exported for tests.
  */
 export function upcomingCourses(courses: ReadonlyArray<PublicCourse>, today: string) {
   return courses.filter((course) => isListed(closedOnceEnded(course, today)));
@@ -150,8 +149,16 @@ export function courseShareCard(course: PublicCourse, opts: ShareCardOptions): C
   );
   const shown = closedOnceEnded(course, opts.today);
   const drawn = shareCourse(shown, opts.locale);
-  const amount =
-    lowest === null ? null : new Intl.NumberFormat(INTL_LOCALE[opts.locale]).format(lowest);
+  const price =
+    lowest === null
+      ? null
+      : m
+          .course_price(
+            { amount: new Intl.NumberFormat(INTL_LOCALE[opts.locale]).format(lowest) },
+            { locale: opts.locale },
+          )
+          // Non-breaking: "kr" never ends up alone on a line.
+          .replaceAll(" ", "\u00A0");
   return {
     course: {
       ...drawn,
@@ -163,15 +170,9 @@ export function courseShareCard(course: PublicCourse, opts: ShareCardOptions): C
     },
     locale: opts.locale,
     price:
-      amount === null
-        ? null
-        : m.quick_book_from_price(
-            // Non-breaking: "kr" never ends up alone on a line.
-            {
-              price: m.course_price({ amount }, { locale: opts.locale }).replaceAll(" ", "\u00A0"),
-            },
-            { locale: opts.locale },
-          ),
+      price === null || course.prices.length === 1
+        ? price
+        : m.quick_book_from_price({ price }, { locale: opts.locale }),
   };
 }
 
@@ -223,11 +224,25 @@ export function homeShareImage(
   };
 }
 
-/** A course's booking page as a shared link shows it, in `opts.locale`. */
+/** A course's page as search results and shared links show it. */
+export type CourseShare = {
+  readonly description: string;
+  readonly image: ShareImage;
+  readonly title: string;
+};
+
+/**
+ * A course's page as search results and shared links show it, in
+ * `opts.locale`. The description leads with the facts, since a result cuts
+ * it short: when, how long and the price (or that it is full or over).
+ */
 export function courseShare(course: PublicCourse, opts: ShareCardOptions): CourseShare {
   const card = courseShareCard(course, opts);
+  const facts = [card.course.when, card.course.start, card.course.full ?? card.price]
+    .filter((fact) => fact !== null)
+    .join(" · ");
   return {
-    description: course.summary[opts.locale],
+    description: `${capitalized(facts)}. ${course.summary[opts.locale].replaceAll(/\s+/g, " ").trim()}`,
     image: {
       alt: m.og_course_alt(
         { course: card.course.title, start: card.course.start, when: card.course.when },
@@ -235,7 +250,9 @@ export function courseShare(course: PublicCourse, opts: ShareCardOptions): Cours
       ),
       path: courseShareImagePath(course.slug, card),
     },
-    slug: course.slug,
-    title: course.title[opts.locale],
+    title: m.course_meta_title(
+      { city: course.venue.city, course: course.title[opts.locale] },
+      { locale: opts.locale },
+    ),
   };
 }
