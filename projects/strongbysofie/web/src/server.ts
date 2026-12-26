@@ -6,12 +6,12 @@ import { wrapFetchWithSentry } from "@workspace/sentry/server";
 
 import { finishCaching } from "@/lib/cdn-cache";
 import { takeLocaleCacheKey } from "@/lib/locale-cache-key";
-import { registerLocaleStrategies } from "@/lib/locale-strategy";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
 import { baseLocale } from "@/paraglide/runtime";
 import type { Locale } from "@/paraglide/runtime";
 import { paraglideMiddleware } from "./paraglide/server.js";
 
-registerLocaleStrategies();
+registerLocaleStrategy();
 
 const app = wrapFetchWithSentry({
   async fetch(request) {

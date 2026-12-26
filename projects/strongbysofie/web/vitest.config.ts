@@ -18,6 +18,10 @@ export default defineConfig({
     },
     include: ["src/**/*.test.{ts,tsx}"],
     name: "strongbysofie-web",
-    setupFiles: ["./src/test/stubBetterAuthHost.ts", "./src/test/stubIntersectionObserver.ts"],
+    setupFiles: [
+      "./src/test/stubBetterAuthHost.ts",
+      "./src/test/stubBrowserLanguage.ts",
+      "./src/test/stubIntersectionObserver.ts",
+    ],
   },
 });

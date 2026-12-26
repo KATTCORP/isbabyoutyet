@@ -29,9 +29,8 @@ import { COURSES_CACHE_TAG } from "@strongbysofie/backend/src/cacheTags";
 
 import { addressLocale } from "@/lib/address-locale";
 import { LOCALE_KEYED_PATHS } from "@/lib/locale-cache-key";
-import { mapAcceptLanguage } from "@/lib/map-language-tag";
 import { hasSessionCookie } from "@/lib/session-cookie";
-import { baseLocale, isLocale } from "@/paraglide/runtime";
+import { baseLocale, extractLocaleFromHeader, isLocale } from "@/paraglide/runtime";
 
 const FIVE_MINUTES_SECONDS = 300;
 const TEN_MINUTES_SECONDS = 600;
@@ -211,31 +210,34 @@ function isShareable(response: Response, opts: CdnCacheOptions & { cache: Shared
     return asked === opts.locale && (opts.keyedLocale === null || isLocale(opts.keyedLocale));
   }
   // Keyed by the locale cookie, it must have rendered that locale; keyed on
-  // `Accept-Language`, what that header alone picks, so a cookie the CDN
-  // routes did not see can never leak into the shared copy.
-  const keyLocale =
-    opts.keyedLocale ?? mapAcceptLanguage(request.headers.get("accept-language")) ?? baseLocale;
+  // `Accept-Language`, what that header alone picks (Paraglide's own reading,
+  // the one the page renders by), so a cookie the CDN routes did not see can
+  // never leak into the shared copy.
+  const keyLocale = opts.keyedLocale ?? extractLocaleFromHeader(request) ?? baseLocale;
   return keyLocale === opts.locale;
 }
 
-/** `vary` without `Cookie`: the cache key already covers the cookies that matter. */
-function varyWithoutCookie(vary: string | null, add: ReadonlyArray<string>) {
+/** What Paraglide's middleware makes every response vary on, whatever decided its language. */
+const PARAGLIDE_VARY: ReadonlySet<string> = new Set(["cookie", "accept-language"]);
+
+/**
+ * A shared response's `vary`, with {@link PARAGLIDE_VARY} replaced by what
+ * its copy depends on: never `Cookie` (the cache key already covers the
+ * cookies that matter), and `Accept-Language` only when the copy is keyed on
+ * it, or the CDN would keep one per header for the same page.
+ */
+function sharedVary(vary: string | null, opts: { keyedOnLanguageHeader: boolean }) {
   const fields = (vary ?? "")
     .split(",")
     .map((field) => field.trim())
-    .filter((field) => field !== "" && field.toLowerCase() !== "cookie");
-  for (const field of add) {
-    if (!fields.some((existing) => existing.toLowerCase() === field.toLowerCase())) {
-      fields.push(field);
-    }
-  }
-  return fields.join(", ");
+    .filter((field) => field !== "" && !PARAGLIDE_VARY.has(field.toLowerCase()));
+  return [...fields, ...(opts.keyedOnLanguageHeader ? ["Accept-Language"] : [])].join(", ");
 }
 
 /**
  * The last word on every server response (`server.ts`, after Paraglide,
- * which adds `Vary: Cookie`: Vercel's CDN caches nothing that varies on
- * `Cookie`). A shared response gets the browser's and the CDN's headers and
+ * which adds `Vary: Cookie, Accept-Language`: Vercel's CDN caches nothing
+ * that varies on `Cookie`). A shared response gets the browser's and the CDN's headers and
  * its tags; everything else `private, no-store`.
  */
 export function finishCaching(response: Response, opts: CdnCacheOptions) {
@@ -260,14 +262,12 @@ export function finishCaching(response: Response, opts: CdnCacheOptions) {
   if (cache.tags.length > 0) {
     finished.headers.set("Vercel-Cache-Tag", cache.tags.join(","));
   }
-  const vary = varyWithoutCookie(
-    finished.headers.get("vary"),
-    cache.sameFor === "language" &&
+  const vary = sharedVary(finished.headers.get("vary"), {
+    keyedOnLanguageHeader:
+      cache.sameFor === "language" &&
       opts.keyedLocale === null &&
-      addressLocale(new URL(opts.request.url)) === null
-      ? ["Accept-Language"]
-      : [],
-  );
+      addressLocale(new URL(opts.request.url)) === null,
+  });
   if (vary === "") {
     finished.headers.delete("Vary");
   } else {

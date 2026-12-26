@@ -6,9 +6,9 @@ export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: SupportedLocale = "sv";
 
 /**
- * Resolve a browser language tag to an app locale, like the web app does
- * (`web/src/lib/map-language-tag.ts`): English tags map to `en`; everything
- * else, Swedish included, falls back to Swedish.
+ * Resolve a browser language tag to an app locale, like the web app's
+ * Paraglide does (its `preferredLanguage` strategy): English tags map to
+ * `en`; everything else, Swedish included, falls back to Swedish.
  */
 export function resolveSupportedLocale(locale: string | null | undefined): SupportedLocale {
   const normalized = locale?.replace("_", "-").toLowerCase() ?? "";

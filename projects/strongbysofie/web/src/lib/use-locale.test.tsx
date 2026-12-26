@@ -23,7 +23,7 @@ import { keepAddressLocale } from "@/lib/address-locale";
 import { book } from "@/lib/bookings";
 import type { BookingClient } from "@/lib/bookings";
 import type { AppQueryClient } from "@/lib/query-client";
-import { registerLocaleStrategies } from "@/lib/locale-strategy";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
 import { useFollowAddressLocale, useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 import { cookieName } from "@/paraglide/runtime";
@@ -32,7 +32,7 @@ import { Route as BookRoute } from "@/routes/book/$slug";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 import { stubQueryClientResource } from "@/test/stubQueryClient";
 
-registerLocaleStrategies();
+registerLocaleStrategy();
 
 /** Starts Tuesday 19 January 2027; two days a week cost 1650 kr. */
 const MAMMA = PLACEHOLDER_COURSES[0] ?? expect.unreachable("expected a placeholder course");

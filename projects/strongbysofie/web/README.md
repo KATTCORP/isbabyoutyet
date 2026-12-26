@@ -122,7 +122,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   `?lang=sv`, on every page:
   [`src/lib/address-locale.ts`](src/lib/address-locale.ts)), then the
   `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
-  (any `en-*` → `en`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
+  (Paraglide's `preferredLanguage`: any `en-*` → `en`, `sv-*` → `sv`), then
   `sv`.
   - The header's language toggle
     ([`locale-switcher.tsx`](src/components/locale-switcher.tsx)) is a link
@@ -178,11 +178,12 @@ step in [`src/server.ts`](src/server.ts)); static files in
 
 - **Per locale.** The course pages render in the visitor's language: the
   locale cookie, else `Accept-Language`. Vercel won't key its cache on
-  `Cookie` (and caches nothing that varies on it, which Paraglide's
-  `Vary: Cookie` asks, so `finishCaching` drops it). The routes in
+  `Cookie` (and caches nothing that varies on it). Paraglide puts
+  `Vary: Cookie, Accept-Language` on every response, so `finishCaching`
+  drops both from a shared one. The routes in
   [`src/lib/locale-cache-key.ts`](src/lib/locale-cache-key.ts) copy the
   cookie into a `?__locale=` key instead, which `server.ts` strips; without
-  the cookie the copy varies on `Accept-Language`. A render is only shared
+  the cookie `finishCaching` makes the copy vary on `Accept-Language`. A render is only shared
   under the key of the locale it was rendered in.
 - **A page's address with a language** (`/?lang=en`,
   `/book/<slug>?lang=en`) renders the same for every anonymous visitor, so
