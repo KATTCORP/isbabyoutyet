@@ -845,7 +845,7 @@ describe("a single class", () => {
     using _view = view;
 
     const brief = screen.getByRole("heading", { level: 1 }).closest("section")?.textContent ?? "";
-    expect(brief).toContain("Tisdag 29 december 18:00–19:15");
+    expect(brief).toContain("Tisdag\u00A029\u00A0december 18:00–\u206019:15");
     expect(brief).toContain(priceLabel(1299, "sv"));
     expect(brief).not.toContain(m.course_sessions_per_week_1());
     expect(brief).not.toContain("Tisdagar");
@@ -853,7 +853,7 @@ describe("a single class", () => {
     // One class is nothing to choose between: it is shown, with its places, not ticked.
     expect(screen.queryByRole("checkbox", { name: /Tisdag/ })).toBeNull();
     const fixed = view.container.querySelector("[data-fixed-day]")?.textContent ?? "";
-    expect(fixed).toContain("Tisdag 29 december 18:00–19:15");
+    expect(fixed).toContain("Tisdag\u00A029\u00A0december 18:00–\u206019:15");
     expect(fixed).toContain(m.course_spots_left({ left: 9, total: 14 }));
     expect(view.container.querySelector("[data-booking-total]")?.textContent).toBe(
       m.book_total({ price: priceLabel(1299, "sv") }),

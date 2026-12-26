@@ -149,15 +149,17 @@ test("each row shows when, the days with places left, and the bookings", async (
   });
 
   const spring = row("mammatraning-var-2027").textContent;
-  expect(spring).toContain(m.admin_course_round_when({ start: "19 januari 2027", weeks: 6 }));
-  expect(spring).toContain("Tisdagar 10:00–11:00");
+  expect(spring).toContain(
+    m.admin_course_round_when({ start: "19\u00A0januari\u00A02027", weeks: 6 }),
+  );
+  expect(spring).toContain("Tisdagar 10:00–\u206011:00");
   expect(spring).toContain(m.course_spots_left({ left: 3, total: 8 }));
   expect(spring).toContain(m.admin_course_booking_counts({ booked: 5, paid: 3 }));
   expect(row("tjejpasset-var-2027").textContent).toContain(m.course_status_full());
   // A draft has nothing booked: every place is free. A single class by its date.
   const christmas = row("julpass-2026").textContent;
-  expect(christmas).toContain("29 december 2026");
-  expect(christmas).toContain("Tisdag 29 december 10:00–11:00");
+  expect(christmas).toContain("29\u00A0december\u00A02026");
+  expect(christmas).toContain("Tisdag\u00A029\u00A0december 10:00–\u206011:00");
   expect(christmas).toContain(m.course_spots_left({ left: 8, total: 8 }));
   expect(christmas).not.toContain("veckor");
 });
@@ -170,7 +172,7 @@ test("publishing a draft asks first, saying what it does, then publishes that co
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toContain(m.admin_publish_title({ title: "Julpass" }));
   expect(dialog.textContent).toContain(m.admin_publish_description());
-  expect(dialog.textContent).toContain("29 december 2026 · 100\u00A0kr");
+  expect(dialog.textContent).toContain("29\u00A0december\u00A02026 · 100\u00A0kr");
   expect(onPublish).not.toHaveBeenCalled();
 
   fireEvent.click(within(dialog).getByRole("button", { name: m.admin_publish_confirm() }));

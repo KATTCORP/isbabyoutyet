@@ -140,9 +140,9 @@ test("the overview's drafts are soonest first", () => {
 });
 
 test("a single class is named by its date, a round by its start and weeks; prices cheapest first", () => {
-  expect(courseWhenLabel(COURSES.draftSoon, "sv")).toBe("29 december 2026");
+  expect(courseWhenLabel(COURSES.draftSoon, "sv")).toBe("29\u00A0december\u00A02026");
   expect(courseWhenLabel(COURSES.openLater, "sv")).toBe(
-    m.admin_course_round_when({ start: "19 januari 2027", weeks: 6 }),
+    m.admin_course_round_when({ start: "19\u00A0januari\u00A02027", weeks: 6 }),
   );
   expect(coursePricesLabel(COURSES.openLater, "sv")).toBe(
     `${priceLabel(960, "sv")} · ${priceLabel(1650, "sv")}`,

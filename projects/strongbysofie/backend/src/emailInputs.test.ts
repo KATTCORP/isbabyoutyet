@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
 import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
 import type { SellerPayment } from "./payment";
+import { plainSpaces } from "./noBreak";
 import { buildReceipt, openedReceipt, receiptView } from "./receipts";
 
 /** The course's id: the emails' calendar links name it, not the slug, so they outlive a rename. */
@@ -65,7 +66,7 @@ test("the confirmation says the same in HTML and in plain text, days in the orde
   const email = await confirmation(context(), PREVIEW);
 
   expect(email.subject).toMatch(/^\[Preview\] .*Mammaträning vår/);
-  for (const body of [email.text, email.html]) {
+  for (const body of [email.text, plainSpaces(email.html)]) {
     expect(body.indexOf("Torsdagar 10:00–11:00")).toBeGreaterThan(-1);
     expect(body.indexOf("Tisdagar 10:00–11:00 (Bara mammor)")).toBeGreaterThan(
       body.indexOf("Torsdagar 10:00–11:00"),
@@ -117,7 +118,7 @@ test("with a bankgiro and Swish saved, the confirmation says what to pay, where,
     "Betala 1 650 kr till bankgiro 5050-1055 eller Swish 123 123 45 67 senast 22 januari 2027, och märk betalningen med Q2MXHP";
   expect(email.text).toContain(said);
   expect(email.html).toContain("5050-1055");
-  expect(email.html).toContain("22 januari 2027");
+  expect(email.html).toContain("22\u00A0januari\u00A02027");
   expect(email.text).not.toContain("Jag mejlar dig separat om hur du betalar");
 
   const english = await confirmation({
@@ -145,7 +146,7 @@ test("the price says whether it includes VAT, as the course pages do, and nothin
   const registered: BookingEmailContext["vat"] = { ratePercent: 6, registered: true };
 
   const sv = await confirmation({ ...context(), vat: registered });
-  expect(sv.text).toContain("Pris: 1 650 kr\n      Inkl. 6\u00A0% moms\n");
+  expect(sv.text).toContain("Pris: 1 650 kr\n      Inkl. 6 % moms\n");
   expect(sv.html).toContain("Inkl. 6\u00A0% moms");
   const en = await confirmation({ ...context({ locale: "en" }), vat: registered });
   expect(en.text).toContain("Price: SEK 1,650\n       Incl. 6% VAT\n");
@@ -153,7 +154,7 @@ test("the price says whether it includes VAT, as the course pages do, and nothin
     ...context(),
     vat: { ratePercent: 6.5, registered: true },
   });
-  expect(halfRate.text).toContain("Inkl. 6,5\u00A0% moms");
+  expect(halfRate.text).toContain("Inkl. 6,5 % moms");
 
   const none = await confirmation({ ...context(), vat: { registered: false } });
   expect(none.text).toContain("Pris: 1 650 kr\n      Ingen moms tillkommer\n");
@@ -166,7 +167,7 @@ test("the price says whether it includes VAT, as the course pages do, and nothin
 
   // The admins' notification says the same, in Swedish.
   expect((await notification(registered)).text).toContain(
-    "Belopp: 1 650 kr\n        Inkl. 6\u00A0% moms",
+    "Belopp: 1 650 kr\n        Inkl. 6 % moms",
   );
   expect((await notification({ registered: false })).text).toContain("Ingen moms tillkommer");
   expect((await notification(null)).text).not.toContain("moms");
@@ -256,7 +257,7 @@ test("the receipt email prints the receipt in the participant's language", async
 
   expect(sv.subject).toContain("2027-001");
   expect(en.subject).toMatch(/^\[Preview\] .*2027-001/);
-  for (const body of [sv.text, sv.html]) {
+  for (const body of [sv.text, plainSpaces(sv.html)]) {
     for (const expected of [
       "Kvitto",
       "2027-001",
@@ -271,7 +272,7 @@ test("the receipt email prints the receipt in the participant's language", async
   expect(sv.html).toContain("<table");
   // Every row of the receipt, as `receiptView` makes it, is in both versions: nothing dropped.
   for (const [label, value] of receiptView(receipt, "sv").rows) {
-    expect(sv.text).toContain(`${label}: ${value.split("\n")[0] ?? ""}`);
+    expect(sv.text).toContain(plainSpaces(`${label}: ${value.split("\n")[0] ?? ""}`));
     for (const line of value.split("\n")) {
       expect(sv.html).toContain(line);
     }

@@ -7,11 +7,16 @@ import type {
   PublicCourseStatus,
   Weekday,
 } from "@strongbysofie/backend/src/courses";
+import { noBreak } from "@strongbysofie/backend/src/noBreak";
 
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
-/** Shared course wording for every design, so they all say the same thing. */
+/**
+ * Shared course wording for every design, so they all say the same thing.
+ * Dates and prices never split across lines (`noBreak`); in the messages,
+ * `\u00a0` and `\u2060` do the same for "6 veckor" and "10:00–11:00".
+ */
 
 const intlLocale = {
   en: "en-GB",
@@ -39,21 +44,25 @@ export function weekdayPlural(weekday: Weekday) {
 
 /** "19 januari 2027" / "19 January 2027". */
 export function courseStartDate(course: Pick<PublicCourse, "startDate">, locale: Locale) {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${course.startDate}T00:00:00Z`));
+  return noBreak(
+    new Intl.DateTimeFormat(intlLocale[locale], {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+      year: "numeric",
+    }).format(new Date(`${course.startDate}T00:00:00Z`)),
+  );
 }
 
 /** "19 jan." / "19 Jan": the start date where space is tight. */
 export function courseStartShort(course: PublicCourse, locale: Locale) {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${course.startDate}T00:00:00Z`));
+  return noBreak(
+    new Intl.DateTimeFormat(intlLocale[locale], {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(`${course.startDate}T00:00:00Z`)),
+  );
 }
 
 /** 1 January 2024 was a Monday, so day `n` of that month is weekday `n`. */
@@ -65,7 +74,7 @@ function weekdayShort(weekday: Weekday, locale: Locale) {
 
 /** "tis & tors" / "Tue & Thu": the days a course runs, where space is tight. */
 export function courseDaysShort(course: PublicCourse, locale: Locale) {
-  return course.sessions.map((session) => weekdayShort(session.weekday, locale)).join(" & ");
+  return course.sessions.map((session) => weekdayShort(session.weekday, locale)).join("\u00A0& ");
 }
 
 /** When a course meets: enough to tell a single class from a round of weeks. */
@@ -99,12 +108,14 @@ export function sessionDayName(course: CourseSchedule, opts: SessionDayInput) {
     return weekdayPlural(opts.session.weekday);
   }
   const date = firstSessionDate({ startDate: course.startDate, weekday: opts.session.weekday });
-  return new Intl.DateTimeFormat(intlLocale[opts.locale], {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(`${date}T00:00:00Z`));
+  return noBreak(
+    new Intl.DateTimeFormat(intlLocale[opts.locale], {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+      weekday: "long",
+    }).format(new Date(`${date}T00:00:00Z`)),
+  );
 }
 
 /**
@@ -124,22 +135,24 @@ export function singleClassDaysShort(course: PublicCourse, locale: Locale) {
   return course.sessions
     .map((session) => {
       const date = firstSessionDate({ startDate: course.startDate, weekday: session.weekday });
-      return new Intl.DateTimeFormat(intlLocale[locale], {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-        weekday: "short",
-      }).format(new Date(`${date}T00:00:00Z`));
+      return noBreak(
+        new Intl.DateTimeFormat(intlLocale[locale], {
+          day: "numeric",
+          month: "short",
+          timeZone: "UTC",
+          weekday: "short",
+        }).format(new Date(`${date}T00:00:00Z`)),
+      );
     })
-    .join(" & ");
+    .join("\u00A0& ");
 }
 
 /** "1 650 kr" / "SEK 1,650". */
 export function priceLabel(amountSek: number, locale: Locale) {
   // Non-breaking spaces: a narrow line never leaves "kr" or "SEK" alone.
-  return m
-    .course_price({ amount: new Intl.NumberFormat(intlLocale[locale]).format(amountSek) })
-    .replaceAll(" ", "\u00A0");
+  return noBreak(
+    m.course_price({ amount: new Intl.NumberFormat(intlLocale[locale]).format(amountSek) }),
+  );
 }
 
 /**

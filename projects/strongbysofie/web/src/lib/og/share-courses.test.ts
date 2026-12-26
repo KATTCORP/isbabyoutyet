@@ -93,16 +93,16 @@ describe("a course as an image says it", () => {
       full: null,
       kind: "mammatraning",
       kindLabel: "Mammaträning",
-      start: "Start 19 jan. · 6 veckor",
+      start: "Start 19\u00A0jan. · 6\u00A0veckor",
       title: "Mammaträning vår",
-      when: "tis & tors 10:00",
+      when: "tis\u00A0& tors 10:00",
     });
   });
 
   it("in English", () => {
     expect(shareCourse(WOMEN, "en")).toMatchObject({
       kindLabel: "Women's class",
-      start: "Starts 17 Jan · 12 weeks",
+      start: "Starts 17\u00A0Jan · 12\u00A0weeks",
       title: "Women's muay thai, spring",
       when: "Sun 10:30",
     });
@@ -124,7 +124,7 @@ describe("a course as an image says it", () => {
     expect(shareCourse(SINGLE, "sv")).toMatchObject({
       start: "Enstaka pass",
       title: "Mellandagspass",
-      when: "tis 29 dec. 18:00–19:15",
+      when: "tis\u00A029\u00A0dec. 18:00–19:15",
     });
   });
 
@@ -176,7 +176,7 @@ describe("the image's address", () => {
       `/og/course/mammatraning-var-2027/${shareImageVersion(courseShareCard(MAMMA, BEFORE_AUTUMN_ENDS))}`,
     );
     expect(share.image.alt).toBe(
-      "Mammaträning vår med Strong by Sofie: tis & tors 10:00, Start 19 jan. · 6 veckor.",
+      "Mammaträning vår med Strong by Sofie: tis\u00A0& tors 10:00, Start 19\u00A0jan. · 6\u00A0veckor.",
     );
     expect(share.title).toBe("Mammaträning vår");
     expect(share.description).toBe(MAMMA.summary.sv);

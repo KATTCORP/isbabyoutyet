@@ -1,4 +1,5 @@
 import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
+import { noBreak } from "@strongbysofie/backend/src/noBreak";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@workspace/ui/lib/utils";
@@ -95,7 +96,7 @@ function statusLine(booking: BookingView, locale: Locale) {
 function payTo(payment: PaymentInstructions) {
   const ways = [
     ...(payment.bankgiro === null ? [] : [m.booking_pay_to_bankgiro({ number: payment.bankgiro })]),
-    ...(payment.swish === null ? [] : [m.booking_pay_to_swish({ number: payment.swish })]),
+    ...(payment.swish === null ? [] : [noBreak(m.booking_pay_to_swish({ number: payment.swish }))]),
   ];
   return ways.join(` ${m.booking_pay_or()} `);
 }
@@ -128,7 +129,7 @@ function HowToPay(props: { locale: Locale; payment: PaymentInstructions }) {
         {payment.swish === null ? null : (
           <>
             <dt>{m.booking_pay_swish()}</dt>
-            <dd className="font-semibold tracking-wider">{payment.swish}</dd>
+            <dd className="font-semibold tracking-wider whitespace-nowrap">{payment.swish}</dd>
           </>
         )}
         <dt>{m.booking_pay_reference()}</dt>

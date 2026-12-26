@@ -1,4 +1,5 @@
 import type { BookingStatus } from "@strongbysofie/backend/src/bookings";
+import { plainSpaces } from "@strongbysofie/backend/src/noBreak";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 
 import { bookingStatusLabel } from "@/lib/admin-bookings";
@@ -80,7 +81,7 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
       row.firstName ?? "",
       row.lastName ?? "",
       row.email,
-      row.days,
+      plainSpaces(row.days),
       String(row.amountSek),
       row.reference,
       bookingStatusLabel(row.status),

@@ -126,13 +126,13 @@ test("VAT is the nearest öre, half up, and VAT plus net is the amount", () => {
 });
 
 test("amounts read as Swedish kronor in each language", () => {
-  expect(formatSek("sv", 1650)).toBe("1 650,00 kr");
-  expect(formatSek("en", 1650)).toBe("SEK 1,650.00");
-  expect(formatSek("sv", 93.4)).toBe("93,40 kr");
-  expect(formatSek("en", 1_234_567.5)).toBe("SEK 1,234,567.50");
-  expect(formatSek("sv", 960)).toBe("960,00 kr");
-  expect(formatSek("sv", 0.07)).toBe("0,07 kr");
-  expect(formatSek("sv", 1556.6)).toBe("1 556,60 kr");
+  expect(formatSek("sv", 1650)).toBe("1\u00A0650,00\u00A0kr");
+  expect(formatSek("en", 1650)).toBe("SEK\u00A01,650.00");
+  expect(formatSek("sv", 93.4)).toBe("93,40\u00A0kr");
+  expect(formatSek("en", 1_234_567.5)).toBe("SEK\u00A01,234,567.50");
+  expect(formatSek("sv", 960)).toBe("960,00\u00A0kr");
+  expect(formatSek("sv", 0.07)).toBe("0,07\u00A0kr");
+  expect(formatSek("sv", 1556.6)).toBe("1\u00A0556,60\u00A0kr");
 });
 
 test("a receipt copies the seller, the buyer, the course and the payment", () => {
@@ -181,7 +181,7 @@ test("the Swedish receipt names every field", () => {
     note: expect.stringContaining("friskvårdsbidrag"),
     rows: [
       ["Kvittonummer", "2027-001"],
-      ["Kvittodatum", "14 januari 2027"],
+      ["Kvittodatum", "14\u00A0januari\u00A02027"],
       ["Säljare", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
       ["Organisationsnummer", "900101-9802"],
       ["Momsreg.nr", "SE900101980201"],
@@ -191,15 +191,15 @@ test("the Swedish receipt names every field", () => {
         "Avser",
         [
           "Mammaträning: Mammaträning vår",
-          "Start 19 januari 2027, 6 veckor",
+          "Start 19\u00A0januari\u00A02027, 6\u00A0veckor",
           "Tisdagar 10:00–11:00",
           "Torsdagar 10:00–11:00",
           "12 pass (2 per vecka)",
         ].join("\n"),
       ],
-      ["Belopp", "1 650,00 kr"],
-      ["varav moms (6 %)", "93,40 kr (1 556,60 kr exkl. moms)"],
-      ["Betalningsdatum", "12 januari 2027"],
+      ["Belopp", "1\u00A0650,00\u00A0kr"],
+      ["varav moms (6\u00A0%)", "93,40\u00A0kr (1\u00A0556,60\u00A0kr exkl. moms)"],
+      ["Betalningsdatum", "12\u00A0januari\u00A02027"],
       ["Betalsätt", "Bankgiro"],
       ["Bokningsnummer", "Q2MXHP"],
     ],
@@ -214,7 +214,7 @@ test("the English receipt names every field", () => {
     note: expect.stringContaining("receipt"),
     rows: [
       ["Receipt number", "2027-001"],
-      ["Receipt date", "14 January 2027"],
+      ["Receipt date", "14\u00A0January\u00A02027"],
       ["Seller", "Sofie Exempelsson\nExempelgatan 1\n211 00 Malmö"],
       ["Organisation number", "900101-9802"],
       ["VAT number", "SE900101980201"],
@@ -224,15 +224,15 @@ test("the English receipt names every field", () => {
         "For",
         [
           "Postnatal training: Postnatal training, spring",
-          "Starts 19 January 2027, 6 weeks",
+          "Starts 19\u00A0January\u00A02027, 6\u00A0weeks",
           "Tuesdays 10:00–11:00",
           "Thursdays 10:00–11:00",
           "12 sessions (2 per week)",
         ].join("\n"),
       ],
-      ["Amount", "SEK 1,650.00"],
-      ["of which VAT (6%)", "SEK 93.40 (SEK 1,556.60 excl. VAT)"],
-      ["Payment date", "12 January 2027"],
+      ["Amount", "SEK\u00A01,650.00"],
+      ["of which VAT (6%)", "SEK\u00A093.40 (SEK\u00A01,556.60 excl. VAT)"],
+      ["Payment date", "12\u00A0January\u00A02027"],
       ["Payment method", "Swish"],
       ["Booking reference", "Q2MXHP"],
     ],
@@ -280,14 +280,14 @@ test("a single class is named by its date, never as a course of one week", () =>
 
   expect(item("sv")).toEqual([
     "Avser",
-    "Tjejträning: Mellandagspass\nTisdag 29 december 2026 18:00–19:15",
+    "Tjejträning: Mellandagspass\nTisdag\u00A029\u00A0december\u00A02026 18:00–19:15",
   ]);
   expect(item("en")?.[1]).toMatch(
-    /^Women's training: Between-the-holidays class\nTuesday,? 29 December 2026 18:00–19:15$/,
+    /^Women's training: Between-the-holidays class\nTuesday,?\u00A029\u00A0December\u00A02026 18:00–19:15$/,
   );
   for (const locale of ["sv", "en"] as const) {
     const text = JSON.stringify(receiptView(receipt, locale));
-    expect(text).not.toMatch(/1 veckor|1 weeks|Tisdagar|Tuesdays/);
+    expect(text).not.toMatch(/1\u00A0veckor|1\u00A0weeks|Tisdagar|Tuesdays/);
   }
 });
 
@@ -299,7 +299,7 @@ test("a single class whose day comes after its start date gets that day's date",
       startDate: "2026-12-29",
       weeks: 1,
     }),
-  ).toEqual(["Torsdag 31 december 2026 10:00–11:00"]);
+  ).toEqual(["Torsdag\u00A031\u00A0december\u00A02026 10:00–11:00"]);
   // Sunday, from a Monday start, is six days on.
   expect(
     sessionLines("sv", {
@@ -307,12 +307,12 @@ test("a single class whose day comes after its start date gets that day's date",
       startDate: "2026-12-28",
       weeks: 1,
     }),
-  ).toEqual(["Söndag 3 januari 2027 10:00–11:00"]);
+  ).toEqual(["Söndag\u00A03\u00A0januari\u00A02027 10:00–11:00"]);
 });
 
 test("a price in an email reads like the site's: no öre on whole kronor", () => {
-  expect(formatPrice("sv", 1650)).toBe("1 650 kr");
-  expect(formatPrice("en", 1650)).toBe("SEK 1,650");
-  expect(formatPrice("sv", 150)).toBe("150 kr");
-  expect(formatPrice("sv", 1320.5)).toBe("1 320,50 kr");
+  expect(formatPrice("sv", 1650)).toBe("1\u00A0650\u00A0kr");
+  expect(formatPrice("en", 1650)).toBe("SEK\u00A01,650");
+  expect(formatPrice("sv", 150)).toBe("150\u00A0kr");
+  expect(formatPrice("sv", 1320.5)).toBe("1\u00A0320,50\u00A0kr");
 });

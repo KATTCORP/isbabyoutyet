@@ -75,7 +75,8 @@ function footerText(content: EmailContent) {
 
 export function emailText(content: EmailContent) {
   const banner = content.subjectPrefix === "" ? [] : [BRAND_COPY[content.locale].previewBanner];
-  return [...banner, ...content.blocks.map((block) => blockText(block)), footerText(content)].join(
-    "\n\n",
-  );
+  // Ordinary spaces: the no-break ones are for the HTML's narrow columns.
+  return [...banner, ...content.blocks.map((block) => blockText(block)), footerText(content)]
+    .join("\n\n")
+    .replaceAll("\u00A0", " ");
 }

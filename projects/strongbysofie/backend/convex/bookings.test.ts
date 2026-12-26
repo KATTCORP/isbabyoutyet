@@ -1553,8 +1553,8 @@ test("the confirmation and the notification say whether the price includes VAT, 
     seller: { ...DEMO_SELLER, vat: { ratePercent: 6, registered: true } },
   });
   const [registered, registeredNotice] = await bookAndRead("Bea Berg");
-  expect(registered).toContain("Pris: 1 650 kr\n      Inkl. 6\u00A0% moms");
-  expect(registeredNotice).toContain("Belopp: 1 650 kr\n        Inkl. 6\u00A0% moms");
+  expect(registered).toContain("Pris: 1 650 kr\n      Inkl. 6 % moms");
+  expect(registeredNotice).toContain("Belopp: 1 650 kr\n        Inkl. 6 % moms");
   await admin.mutation(api.settings.saveSeller, {
     seller: { ...DEMO_SELLER, vat: { registered: false } },
   });

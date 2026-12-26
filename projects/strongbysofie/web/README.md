@@ -105,6 +105,11 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   (any `en-*` → `en`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
   `sv`. The header button flips language without a reload
   (`setLocaleInPlace`).
+- **No breaks inside dates, times and prices:** they stay on one line.
+  Formatters wrap their result in
+  [`noBreak`](../backend/src/noBreak.ts); messages write `\u00a0` between a
+  number and its unit ("6\u00a0veckor") and `\u2060` after the dash in a
+  range ("8–\u206012"). Plain-text emails and CSV files get ordinary spaces.
 - **Formatting in the page's language:** a route reads the locale it formats
   dates, prices, weekdays and counts with (and sends with a booking) from
   `useLocale()` ([`src/lib/use-locale.ts`](src/lib/use-locale.ts)) and

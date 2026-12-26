@@ -115,7 +115,7 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
     "Anna Andersson",
     m.admin_booking_status_booked(),
     "anna@example.com",
-    "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
+    "Tisdagar 10:00–\u206011:00, Torsdagar 10:00–\u206011:00",
     "NA2222",
     "4 månader",
     "@anna.tranar",
@@ -128,9 +128,9 @@ test("a booking shows everything Sofie needs, and can be linked to by its refere
   for (const expected of [
     m.admin_booking_status_paid(),
     "2027-001",
-    "14 januari 2027",
+    "14\u00A0januari\u00A02027",
     m.admin_payment_swish(),
-    "Torsdagar 10:00–11:00",
+    "Torsdagar 10:00–\u206011:00",
   ]) {
     expect(bea).toContain(expected);
   }

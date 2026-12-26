@@ -119,7 +119,7 @@ test("the price says whether it includes VAT, on the line under it, or nothing w
   });
   const unknown = await renderBookingConfirmationEmail({ ...SAMPLE_CONFIRMATION, vatNote: null });
 
-  expect(registered.text).toContain("Pris: 1 650,00 kr\n      Inkl. 6\u00A0% moms\n");
+  expect(registered.text).toContain("Pris: 1 650,00 kr\n      Inkl. 6 % moms\n");
   expect(visibleText(registered.html)).toContain("Pris 1 650,00 kr\nInkl. 6 % moms Bokningsnummer");
   expect(unregistered.text).toContain("Pris: 1 650,00 kr\n      Ingen moms tillkommer\n");
   expect(visibleText(unregistered.html)).toContain("Ingen moms tillkommer");
@@ -127,7 +127,7 @@ test("the price says whether it includes VAT, on the line under it, or nothing w
   expect(unknown.text).not.toContain("moms");
 
   const notification = await renderBookingNotificationEmail(SAMPLE_NOTIFICATION);
-  expect(notification.text).toContain("Belopp: 1 650,00 kr\n        Inkl. 6\u00A0% moms\n");
+  expect(notification.text).toContain("Belopp: 1 650,00 kr\n        Inkl. 6 % moms\n");
   const notificationWithout = await renderBookingNotificationEmail({
     ...SAMPLE_NOTIFICATION,
     vatNote: null,
