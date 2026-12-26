@@ -519,7 +519,8 @@ test("the confirmation and the receipt email link to the booking's page, and not
   await runAll(t);
 
   const [confirmation, notification, receipt] = emailsSent(env.log);
-  const link = `/booking/${anna.accessToken}`;
+  // In the language it was booked in, whatever the browser that opens it says.
+  const link = `/booking/${anna.accessToken}?lang=sv`;
   expect(confirmation?.text).toContain(link);
   expect(receipt?.text).toContain(link);
   // The seller has a bankgiro and Swish saved, so the confirmation says how to pay by when.

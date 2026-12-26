@@ -37,7 +37,7 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   // Live in the browser: a course Sofie opens, or a day that fills up, shows
   // without a reload. `useLocale` re-renders the page on an in-place
-  // language switch, even when the URL is unchanged.
+  // language switch.
   const loaded = Route.useLoaderData();
   const courses = usePublicCourses(loaded.courses, loaded.today);
   const locale = useLocale();

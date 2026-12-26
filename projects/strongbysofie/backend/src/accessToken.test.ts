@@ -38,11 +38,11 @@ test("the hash is SHA-256 in hex, the same for the same token", async () => {
   expect(await hashAccessToken(token)).not.toBe(await hashAccessToken(newAccessToken()));
 });
 
-test("the page's address is the site's, with or without a trailing slash", () => {
-  expect(bookingPageUrl({ siteUrl: "https://strongbysofie.se", token: "t" })).toBe(
-    "https://strongbysofie.se/booking/t",
+test("the page's address is the site's, in the booking's language", () => {
+  expect(bookingPageUrl({ locale: "sv", siteUrl: "https://strongbysofie.se", token: "t" })).toBe(
+    "https://strongbysofie.se/booking/t?lang=sv",
   );
-  expect(bookingPageUrl({ siteUrl: "https://strongbysofie.se/", token: "t" })).toBe(
-    "https://strongbysofie.se/booking/t",
+  expect(bookingPageUrl({ locale: "en", siteUrl: "https://strongbysofie.se/", token: "t" })).toBe(
+    "https://strongbysofie.se/booking/t?lang=en",
   );
 });

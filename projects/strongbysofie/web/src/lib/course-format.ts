@@ -22,7 +22,7 @@ export function localized(text: Localized, locale: Locale) {
   return text[locale];
 }
 
-/** Whether a course has English texts: left out, they repeat the Swedish. */
+/** Whether a course's title or summary is in English: left out, they repeat the Swedish. */
 export function isTranslated(course: Pick<PublicCourse, "summary" | "title">) {
   return course.title.en !== course.title.sv || course.summary.en !== course.summary.sv;
 }

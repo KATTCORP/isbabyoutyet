@@ -40,7 +40,7 @@ export type PaymentDetails = PaymentWords;
 export type BookingConfirmationEmailInput = EmailEnvelope & {
   /** `1 650 kr` / `SEK 1,650`. */
   readonly amount: string;
-  /** The booking's own page, `<site>/booking/<token>`. */
+  /** The booking's own page, `<site>/booking/<token>?lang=<its language>`. */
   readonly bookingUrl: string;
   /** The booked days in a calendar. */
   readonly calendar: CalendarLinks;

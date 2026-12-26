@@ -5,9 +5,11 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { CourseFormView } from "@/components/admin/course-form";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { blankCourseFormValues, copiedCourseFormValues, courseFormValues } from "@/lib/course-form";
 import type { CourseFormValues, CourseInput } from "@/lib/course-form";
 import { m } from "@/paraglide/messages";
+import { cookieName } from "@/paraglide/runtime";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
 type Save = (course: CourseInput) => Promise<void>;
@@ -542,6 +544,43 @@ test("while the question is open nothing is saving yet, and leaving asks before 
   });
   expect(view.router.state.location.pathname).toBe("/");
   expect(view.onSave).not.toHaveBeenCalled();
+});
+
+test("switching language keeps an edited course's fields and asks nothing", async () => {
+  using _cookie = {
+    [Symbol.dispose]: () => {
+      document.cookie = `${cookieName}=; path=/; max-age=0`;
+    },
+  } satisfies Disposable;
+  using view = await renderWithRouter(
+    <>
+      <LocaleSwitcher />
+      <CourseFormView
+        bookingCount={0}
+        defaultValues={SPRING_LIVE}
+        draftKey={null}
+        locale="sv"
+        onSave={saving()}
+        priceVat={null}
+        submitLabel={m.admin_save_course()}
+        testData={false}
+      />
+    </>,
+  );
+  const title = screen.getByLabelText<HTMLInputElement>(m.admin_course_title());
+  fireEvent.change(title, { target: { value: "Mammaträning våren 2027" } });
+
+  fireEvent.click(screen.getByRole("link", { name: "Byt språk till English" }));
+
+  await vi.waitFor(() => {
+    expect(view.router.state.location.search).toEqual({ lang: "en" });
+  });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(title.isConnected).toBe(true);
+  expect(title.value).toBe("Mammaträning våren 2027");
+  // Leaving the page would still drop them, so that asks.
+  void view.router.navigate({ to: "/admin/courses" });
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
 });
 
 test("a new course keeps a draft: filled back in with a note, and Börja om empties the form", async () => {

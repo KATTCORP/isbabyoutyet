@@ -42,7 +42,7 @@ export type BookingEmailContext = {
     readonly reference: string;
     readonly sessionIds: ReadonlyArray<string>;
   };
-  /** The booking's own page, `<site>/booking/<token>`; the notification to admins never has it. */
+  /** The booking's own page (`bookingPageUrl`); the notification to admins never has it. */
   readonly bookingUrl: string;
   readonly course: {
     /** Its calendar links are `/calendar/<id>…`: by id, so they outlive renames. */

@@ -66,8 +66,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
     English texts repeat the Swedish (`isTranslated`) has only the bare one.
   - [`src/lib/structured-data.ts`](src/lib/structured-data.ts) makes their
     schema.org JSON-LD. Home: the site and Strong by Sofie (address, contact,
-    the fixed picture `public/photos/og.jpg`). A
-    course: an `Event` with its times, place and prices, which is also a
+    the fixed picture `public/photos/og.jpg`). A course: an `Event` with its times, place and prices, which is also a
     `CourseInstance` of a `Course` when it is more than one class, and
     breadcrumbs. It holds only what the site knows, and never the places
     left, which change with every booking.
@@ -102,7 +101,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   the things you press on them go blush: the surface utilities re-ink the
   palette under the `theme-dark:` variant, so `text-ink`, `border-ink`,
   `bg-blush` and `bg-field` follow without classes of their own. The header has the shared
-  `ModeToggle` from `@workspace/ui-patterns/mode-toggle` beside the language button: a sun or
+  `ModeToggle` from `@workspace/ui-patterns/mode-toggle` beside the language link: a sun or
   moon (the theme shown now) that opens a menu of Ljust, Mörkt and
   Enhetens inställning, the current one checked, in Sofie's words through
   its `labels` prop. The theme is `next-themes`, as in the other apps: the
@@ -140,7 +139,6 @@ Run `pnpm dev-sofie` from the repo root to serve it at
     runs it again: the home and course pages' titles and share images.
   - The calendar links name the page's language, since `/calendar` and
     `/og` read their own `?lang=` and never a page's.
-
 - **Dates, times, prices and counts stay on one line.** Do it in the markup,
   never with special characters in the messages: `whitespace-nowrap` on a
   short text, or [`OneLine`](src/components/one-line.tsx) for a date inside

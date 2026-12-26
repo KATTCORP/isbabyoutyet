@@ -13,8 +13,8 @@
  *    is the same for all of them, though the CDN still keeps a copy per
  *    cookie key. A signed-in render is never shared (its HTML carries the
  *    visitor's Convex token).
- * 3. **Until it changes.** Course pages and the sitemap are tagged `courses`, which a write
- *    to a public course, or a booking that fills a day or frees a full
+ * 3. **Until it changes.** Course pages and the sitemap are tagged
+ *    `courses`, which a write to a public course, or a booking that fills a day or frees a full
  *    one's place, purges (`backend/convex/cdnPurge.ts`); other counts of
  *    places left purge nothing, so the pages read them live after the first
  *    load. A stale copy is served for ten minutes at most. The
