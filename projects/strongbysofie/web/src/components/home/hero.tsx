@@ -78,7 +78,8 @@ function QuickRow(props: QuickRowProps) {
           {localized(props.course.title, props.locale)}
         </span>
         <span className="mt-[0.1rem] block text-[0.9375rem] leading-[1.35] text-muted-foreground max-sm:text-[0.875rem]">
-          <OneLine keep={facts} text={facts.join(" · ")} />
+          {/* A line may break between two days, so a long list of them still fits. */}
+          <OneLine keep={facts.flatMap((fact) => fact.split(" & "))} text={facts.join(" · ")} />
         </span>
       </span>
       <span className={GO}>

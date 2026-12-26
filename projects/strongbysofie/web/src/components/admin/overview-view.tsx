@@ -2,6 +2,7 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 
+import { CourseWhen } from "@/components/admin/course-when";
 import { SessionDay } from "@/components/one-line";
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
@@ -9,7 +10,6 @@ import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/pub
 import type { PublishCourses } from "@/components/admin/publish-course";
 import { emailStatusLabel, momentLabel, sentEmailLabel } from "@/lib/admin-bookings";
 import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
-import { courseWhenLabel } from "@/lib/admin-courses";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { localized } from "@/lib/course-format";
 import { spotsLabel } from "@/lib/course-spots";
@@ -60,7 +60,7 @@ function DraftsAttention(props: { todo: DraftsTodo }) {
                   {localized(draft.title, props.todo.locale)}
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {courseWhenLabel(draft, props.todo.locale)}
+                  <CourseWhen course={draft} locale={props.todo.locale} />
                 </span>
               </span>
               <span className="flex flex-wrap items-center gap-x-4 gap-y-2">

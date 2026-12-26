@@ -16,7 +16,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
-import { courseWhenLabel, coursePricesLabel } from "@/lib/admin-courses";
+import { CourseWhen } from "@/components/admin/course-when";
+import { coursePricesLabel } from "@/lib/admin-courses";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import { localized } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
@@ -55,7 +56,7 @@ function DraftFacts(props: { course: AdminCourseSummary; locale: Locale }) {
     <>
       <span className="block font-semibold">{localized(props.course.title, props.locale)}</span>
       <span className="block text-sm text-muted-foreground">
-        <span className="inline-block">{courseWhenLabel(props.course, props.locale)}</span>
+        <CourseWhen course={props.course} locale={props.locale} />
         {" · "}
         {coursePricesLabel(props.course, props.locale)}
       </span>

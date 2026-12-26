@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 
+import { CourseWhen } from "@/components/admin/course-when";
 import { SessionDay } from "@/components/one-line";
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { CourseGroupBadge } from "@/components/admin/course-status-badge";
@@ -11,7 +12,6 @@ import {
   COURSE_FILTERS,
   courseFilterLabel,
   courseGroupHeading,
-  courseWhenLabel,
   filterShows,
   groupedCourses,
   isQuietGroup,
@@ -120,7 +120,7 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
           <span className="block text-sm text-muted-foreground">
             {courseKindLabel(course.kind)}
             {" · "}
-            <span className="inline-block">{courseWhenLabel(course, context.locale)}</span>
+            <CourseWhen course={course} locale={context.locale} />
           </span>
         </Link>
         <CourseGroupBadge group={context.group} />

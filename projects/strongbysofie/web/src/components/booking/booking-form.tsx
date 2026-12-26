@@ -25,7 +25,7 @@ import type { ControllerRenderProps } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import { z } from "zod";
 
-import { OneLine, SessionDay } from "@/components/one-line";
+import { OneLine, SessionDay, withoutWeekday } from "@/components/one-line";
 import { BookingTerms } from "@/components/booking/booking-terms";
 import { DraftNote } from "@/components/draft-note";
 import { SessionAside } from "@/components/course-card";
@@ -37,7 +37,12 @@ import { bookingFieldErrors } from "@/lib/booking-errors";
 import type { BookingErrorField, BookingProblemContext } from "@/lib/booking-errors";
 import { bookableCountsLabel, priceForSessions } from "@/lib/bookings";
 import type { OnBook, StartBookingArgs } from "@/lib/bookings";
-import { priceLabel, priceVatNote, sessionDayName } from "@/lib/course-format";
+import {
+  priceLabel,
+  priceVatNote,
+  sessionDayName,
+  sessionsPerWeekLabel,
+} from "@/lib/course-format";
 import { isSessionFull } from "@/lib/course-spots";
 import { loadTestData } from "@/lib/load-test-data";
 import { m } from "@/paraglide/messages";
@@ -320,7 +325,12 @@ function BookingTotal(props: { control: BookingFormControl; target: BookingTarge
         className={price === null ? "text-base text-muted-foreground" : `${HEADING} text-[2rem]`}
         data-booking-total=""
       >
-        {text}
+        <OneLine
+          keep={props.target.course.prices.map((each) =>
+            sessionsPerWeekLabel(each.sessionsPerWeek),
+          )}
+          text={text}
+        />
       </p>
       {vatNote === null ? null : (
         <p className="mt-1 text-sm text-muted-foreground" data-price-vat="">
@@ -600,7 +610,7 @@ function BookingBar(props: { control: BookingFormControl; target: BookingTarget 
               "block tracking-[0.08em] text-muted-foreground sm:tracking-[0.16em]",
             )}
           >
-            <OneLine keep={dayNames} text={days} />
+            <OneLine keep={dayNames.map((day) => withoutWeekday(day))} text={days} />
           </span>
           {priceText}
         </p>

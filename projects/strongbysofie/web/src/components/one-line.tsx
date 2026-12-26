@@ -32,6 +32,15 @@ export function OneLine(props: OneLineProps): ReactNode {
   );
 }
 
+/**
+ * "29 december" of "tisdag 29 december"; "tisdagar" as it is. With the
+ * weekday the date is too long for one line where a small phone has a button
+ * beside it, so a line may break after the weekday.
+ */
+export function withoutWeekday(day: string) {
+  return day.slice(day.indexOf(" ") + 1);
+}
+
 type SessionDayProps = {
   readonly course: CourseSchedule;
   readonly locale: Locale;
@@ -40,14 +49,14 @@ type SessionDayProps = {
 
 /**
  * "Tisdag 29 december 18:00–19:15" (`sessionDayLabel`): too long for one line
- * on a small phone, so it may break between the day and the time, only there.
+ * on a small phone, so it may break, but never inside the date or the time.
  */
 export function SessionDay(props: SessionDayProps) {
   const label = sessionDayLabel(props.course, { locale: props.locale, session: props.session });
   const time = `${props.session.startTime}–${props.session.endTime}`;
   return (
     <span>
-      <OneLine keep={[label.replace(time, "").trim(), time]} text={label} />
+      <OneLine keep={[withoutWeekday(label.replace(time, "").trim()), time]} text={label} />
     </span>
   );
 }

@@ -17,7 +17,7 @@ test("a sentence keeps its dates and numbers whole, in the order they come", () 
   expect(keptTogether(container)).toEqual(["Swish 123 456 78 90", "5 januari 2027"]);
 });
 
-test("a session day may break between the day and the time only", () => {
+test("a session day never breaks inside the date or the time", () => {
   const { container } = render(
     <SessionDay
       course={{ startDate: "2026-12-29", weeks: 1 }}
@@ -30,5 +30,5 @@ test("a session day may break between the day and the time only", () => {
     />,
   );
   expect(container.textContent).toBe("Tisdag 29 december 18:00–19:15");
-  expect(keptTogether(container)).toEqual(["Tisdag 29 december", "18:00–19:15"]);
+  expect(keptTogether(container)).toEqual(["29 december", "18:00–19:15"]);
 });

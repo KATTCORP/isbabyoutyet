@@ -188,6 +188,10 @@ function Booking(props: {
 }) {
   const booking = props.booking;
   const course = booking.course;
+  const starts = m.book_done_starts({
+    date: courseStartDate(course, props.locale),
+    weeks: course.weeks,
+  });
   return (
     <section
       aria-labelledby="booking-title"
@@ -226,11 +230,8 @@ function Booking(props: {
         <dd>
           <span className="block font-semibold">{localized(course.title, props.locale)}</span>
           {isSingleClass(course) ? null : (
-            <span className="inline-block text-muted-foreground">
-              {m.book_done_starts({
-                date: courseStartDate(course, props.locale),
-                weeks: course.weeks,
-              })}
+            <span className="block text-muted-foreground">
+              <OneLine keep={starts.split(" · ")} text={starts} />
             </span>
           )}
         </dd>
