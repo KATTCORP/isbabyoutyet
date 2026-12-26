@@ -12,7 +12,8 @@ describe("paraglide cookie stamp guard", () => {
   it("does not persist a cookie when getLocale resolves the browser language", () => {
     clearLocaleCookie();
     expect(document.cookie.includes(`${cookieName}=`)).toBe(false);
-    getLocale();
+    using _languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US", "en"]);
+    expect(getLocale()).toBe("en");
     expect(document.cookie.includes(`${cookieName}=`)).toBe(false);
     clearLocaleCookie();
   });

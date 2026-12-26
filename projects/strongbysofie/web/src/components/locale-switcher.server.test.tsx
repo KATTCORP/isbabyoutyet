@@ -11,11 +11,11 @@ import { expect, test } from "vitest";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { keepAddressLocale } from "@/lib/address-locale";
-import { registerLocaleStrategies } from "@/lib/locale-strategy";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
 import { paraglideMiddleware } from "@/paraglide/server";
 import { Route as LoginRoute } from "@/routes/auth/login";
 
-registerLocaleStrategies();
+registerLocaleStrategy();
 
 type PageRequest = {
   readonly address: string;

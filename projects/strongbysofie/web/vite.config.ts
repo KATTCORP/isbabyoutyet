@@ -195,7 +195,7 @@ const config = defineConfig({
       outdir: "./src/paraglide",
       outputStructure: "message-modules",
       project: "./project.inlang",
-      strategy: ["custom-addressLocale", "cookie", "custom-acceptLanguage", "baseLocale"],
+      strategy: ["custom-addressLocale", "cookie", "preferredLanguage", "baseLocale"],
     }),
     // Keep the SSR service graph in one chunk; still split real node_modules
     // into `_libs`. Avoid `inlineDynamicImports` — it worsens the leaked

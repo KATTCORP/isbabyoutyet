@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { registerLocaleStrategies } from "@/lib/locale-strategy";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
 import { extractLocaleFromRequestAsync } from "@/paraglide/runtime";
 
-registerLocaleStrategies();
+registerLocaleStrategy();
 
 function request(headers: Record<string, string>) {
   return new Request("https://sofie.test/", { headers });
@@ -36,16 +36,8 @@ describe("custom-addressLocale server strategy", () => {
   });
 });
 
-describe("custom-acceptLanguage server strategy", () => {
-  it("maps Accept-Language onto an app locale", async () => {
-    expect(await extractLocaleFromRequestAsync(request({ "accept-language": "sv" }))).toBe("sv");
-    expect(
-      await extractLocaleFromRequestAsync(request({ "accept-language": "en-US,en;q=0.8" })),
-    ).toBe("en");
-    expect(await extractLocaleFromRequestAsync(request({ "accept-language": "en-AU" }))).toBe("en");
-  });
-
-  it("lets an explicit cookie choice win over Accept-Language", async () => {
+describe("without a language in the address", () => {
+  it("takes the visitor's cookie, ahead of the browser's language", async () => {
     expect(
       await extractLocaleFromRequestAsync(
         request({ "accept-language": "en", cookie: "other=1; PARAGLIDE_LOCALE=sv" }),
@@ -53,7 +45,16 @@ describe("custom-acceptLanguage server strategy", () => {
     ).toBe("sv");
   });
 
-  it("ignores an unknown cookie value and falls back to the header", async () => {
+  it("takes the browser's language when no cookie names one the site has", async () => {
+    for (const [header, locale] of [
+      ["en-US,en;q=0.9", "en"],
+      ["sv-SE", "sv"],
+      ["da,en;q=0.8", "en"],
+    ] as const) {
+      expect(await extractLocaleFromRequestAsync(request({ "accept-language": header }))).toBe(
+        locale,
+      );
+    }
     expect(
       await extractLocaleFromRequestAsync(
         request({ "accept-language": "en", cookie: "PARAGLIDE_LOCALE=xx" }),
@@ -61,8 +62,8 @@ describe("custom-acceptLanguage server strategy", () => {
     ).toBe("en");
   });
 
-  it("falls back to the base locale for unsupported languages", async () => {
-    expect(await extractLocaleFromRequestAsync(request({ "accept-language": "fr" }))).toBe("sv");
+  it("is Swedish when the browser wants neither language", async () => {
+    expect(await extractLocaleFromRequestAsync(request({ "accept-language": "de" }))).toBe("sv");
     expect(await extractLocaleFromRequestAsync(request({}))).toBe("sv");
   });
 });

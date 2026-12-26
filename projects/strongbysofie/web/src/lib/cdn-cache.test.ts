@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { finishCaching, sharedCacheFor } from "@/lib/cdn-cache";
 import type { CdnCacheOptions } from "@/lib/cdn-cache";
+import { takeLocaleCacheKey } from "@/lib/locale-cache-key";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
+import { baseLocale } from "@/paraglide/runtime";
+import type { Locale } from "@/paraglide/runtime";
+import { paraglideMiddleware } from "@/paraglide/server";
+
+registerLocaleStrategy();
 
 function html(init: ResponseInit = {}) {
   return new Response("<!doctype html>", {
@@ -454,6 +461,68 @@ describe("finishCaching", () => {
       cdnCacheControl: "public, s-maxage=86400, stale-while-revalidate=31536000",
       tags: null,
       vary: null,
+    });
+  });
+});
+
+type Served = {
+  rendered: Locale;
+  /** Whether the CDN may keep it. */
+  shared: boolean;
+  vary: string | null;
+};
+
+describe("finishCaching after Paraglide's middleware", () => {
+  /** Renders and finishes a request as `server.ts` does. */
+  async function serve(incoming: Request): Promise<Served> {
+    const cacheKey = takeLocaleCacheKey(incoming);
+    let rendered: Locale = baseLocale;
+    const response = await paraglideMiddleware(cacheKey.request, (context) => {
+      rendered = context.locale;
+      return new Response("page");
+    });
+    // What the CDN must not see on every response.
+    expect(response.headers.get("vary")).toBe("Cookie, Accept-Language");
+    const finished = finishCaching(response, {
+      keyedLocale: cacheKey.locale,
+      locale: rendered,
+      request: cacheKey.request,
+    });
+    const headers = cacheHeaders(finished);
+    return { rendered, shared: headers.cdnCacheControl !== null, vary: headers.vary };
+  }
+
+  it("varies on Accept-Language only where that header picks the copy", async () => {
+    const english = { "accept-language": "en" } as const satisfies Record<string, string>;
+
+    expect(await serve(request("/", { headers: english }))).toEqual({
+      rendered: "en",
+      shared: true,
+      vary: "Accept-Language",
+    });
+    expect(await serve(request("/?lang=en", { headers: sv }))).toEqual({
+      rendered: "en",
+      shared: true,
+      vary: null,
+    });
+    expect(
+      await serve(
+        request("/?__locale=sv", { headers: { ...english, cookie: "PARAGLIDE_LOCALE=sv" } }),
+      ),
+    ).toEqual({ rendered: "sv", shared: true, vary: null });
+    for (const path of ["/sitemap.xml", "/robots.txt", "/og/home/sv-abc123"]) {
+      expect(await serve(request(path, { headers: english }))).toMatchObject({
+        shared: true,
+        vary: null,
+      });
+    }
+  });
+
+  it("shares what a header with a refused language renders", async () => {
+    expect(await serve(request("/", { headers: { "accept-language": "en;q=0,de" } }))).toEqual({
+      rendered: "sv",
+      shared: true,
+      vary: "Accept-Language",
     });
   });
 });

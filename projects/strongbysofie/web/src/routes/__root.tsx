@@ -28,7 +28,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   // Every link on a page at `?lang=en` leads on in English.
   search: { middlewares: [keepAddressLocale] },
   // Runs again on the in-place switch's navigation. On the server the locale
-  // is ALS-scoped by paraglideMiddleware + custom Accept-Language strategy.
+  // is ALS-scoped by paraglideMiddleware.
   head: () => {
     return {
       links: [

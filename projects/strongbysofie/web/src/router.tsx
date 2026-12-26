@@ -8,13 +8,13 @@ import { ConvexProvider } from "convex/react";
 
 import "@/lib/paraglide-setup";
 import { SessionConvexReactClient, setClientAnonymous, setClientToken } from "@/lib/auth-client";
-import { registerLocaleStrategies } from "@/lib/locale-strategy";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
 import { makeQueryClient } from "@/lib/query-client";
 import { getAuth, requestConvex, requestHasSessionCookie } from "@/lib/request-convex";
 import { routeTree } from "./routeTree.gen";
 import type { RouterContext } from "./routes/__root";
 
-registerLocaleStrategies();
+registerLocaleStrategy();
 
 /** What the server render hands the browser's router. */
 type DehydratedRequest = {
