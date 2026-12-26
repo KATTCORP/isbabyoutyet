@@ -373,13 +373,10 @@ test("an admin lists a course's bookings, newest first", async () => {
     locale: "sv",
     paidOn: null,
     participant: {
-      // Always empty: an admin page from before reads it (Schema changes).
-      address: { city: "", postalCode: "", street: "" },
       email: "anna.andersson@example.com",
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
-      personalNumber: null,
     },
     paymentMethod: null,
     receiptEmailedAt: null,
@@ -702,85 +699,6 @@ test("admins list every booking across courses, newest first, without the addres
     }),
   ]);
   expect(JSON.stringify(listed)).not.toContain("v1.");
-});
-
-test("an admin page from before asking for addresses for an export gets none", async () => {
-  await using env = await setup();
-  const t = env.t;
-  const admin = await sofie(t);
-  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
-  const annaId = (await bookingRow(t, anna.reference))._id;
-
-  // `[]`: its export gives every booking empty address cells.
-  expect(await admin.query(api.bookings.personalData, { bookingIds: [annaId] })).toEqual([]);
-});
-
-test("a booking page from before the form stopped asking for an address still books, and the address isn't kept", async () => {
-  await using env = await setup();
-  const t = env.t;
-  const admin = await sofie(t);
-  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const args = startArgs(courseId);
-
-  const booked = await bookedOf(
-    t.mutation(api.bookings.start, {
-      ...args,
-      participant: {
-        ...args.participant,
-        address: { city: "Malmö", postalCode: "21134", street: "Hemliga gatan 7" },
-      },
-    }),
-  );
-
-  const row = await bookingRow(t, booked.reference);
-  expect(row.participant).not.toHaveProperty("address");
-  expect(JSON.stringify(row)).not.toContain("Hemliga");
-});
-
-test("a booking page from before the form stopped asking still books, and its personnummer isn't kept", async () => {
-  await using env = await setup();
-  const t = env.t;
-  const admin = await sofie(t);
-  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const args = startArgs(courseId);
-
-  const booked = await bookedOf(
-    t.mutation(api.bookings.start, {
-      ...args,
-      participant: { ...args.participant, personalNumber: "18900101-9802" },
-    }),
-  );
-
-  const row = await bookingRow(t, booked.reference);
-  expect(row.participant).not.toHaveProperty("personalNumberEncrypted");
-  expect(JSON.stringify(row)).not.toContain("9802");
-});
-
-test("a booking stored with a personnummer and an address, from before the form stopped asking, still lists without them", async () => {
-  await using env = await setup();
-  const t = env.t;
-  const admin = await sofie(t);
-  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  const booked = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
-  const row = await bookingRow(t, booked.reference);
-  await t.run(async (ctx) => {
-    await ctx.db.patch("bookings", row._id, {
-      participant: {
-        ...row.participant,
-        address: { city: "Malmö", postalCode: "211 34", street: "Hemliga gatan 7" },
-        personalNumberEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAA",
-      },
-    });
-  });
-
-  const [listed] = (await admin.query(api.bookings.listForCourse, { courseId })) ?? [];
-  expect(listed?.reference).toBe(booked.reference);
-  // `null`, which an admin page from before shows as "can't be read".
-  expect(listed?.participant.personalNumber).toBeNull();
-  // Empty, which an admin page from before shows as blank lines.
-  expect(listed?.participant.address).toEqual({ city: "", postalCode: "", street: "" });
-  expect(await admin.query(api.bookings.personalData, { bookingIds: [row._id] })).toEqual([]);
 });
 
 /** How many times a purge of the course pages was asked for (`cdnPurge.ts`'s mark version). */
@@ -1657,7 +1575,6 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
     expect(await caller.query(api.bookings.listForCourse, { courseId })).toBeNull();
     expect(await caller.query(api.bookings.counts, {})).toBeNull();
     expect(await caller.query(api.bookings.listAll, {})).toBeNull();
-    expect(await caller.query(api.bookings.personalData, { bookingIds: [bookingId] })).toBeNull();
   }
   await expect(t.mutation(api.bookings.markPaid, paid)).rejects.toThrow("Not authenticated");
   await expect(t.mutation(api.bookings.cancel, { bookingId })).rejects.toThrow("Not authenticated");

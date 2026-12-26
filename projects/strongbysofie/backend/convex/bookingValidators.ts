@@ -22,36 +22,11 @@ export const paymentMethodValidator = v.union(
   v.literal("other"),
 );
 
-/**
- * The postal address the booking form asked for when Sofie invoiced each
- * participant. Nothing asks for it now; see `participantInputValidator`
- * and `storedParticipantValidator`.
- */
-export const postalAddressValidator = v.object({
-  city: v.string(),
-  postalCode: v.string(),
-  street: v.string(),
-});
-
 /** `BookingParticipant` as the booking form sends it. */
 export const participantInputValidator = v.object({
-  /**
-   * What a page loaded before the form stopped asking for an address still
-   * sends. Taken so its booking goes through; never checked or stored.
-   *
-   * @todo Remove once no page from before can be open (README, Schema changes).
-   */
-  address: v.optional(postalAddressValidator),
   email: v.string(),
   firstName: v.string(),
   lastName: v.string(),
-  /**
-   * What a page loaded before the form stopped asking for a personnummer
-   * still sends. Taken so its booking goes through; never checked or stored.
-   *
-   * @todo Remove once no page from before can be open (README, Schema changes).
-   */
-  personalNumber: v.optional(v.string()),
 });
 
 /**
@@ -59,13 +34,6 @@ export const participantInputValidator = v.object({
  * ("First Last") next to its parts.
  */
 const storedParticipantValidator = v.object({
-  /**
-   * The postal address, from when the form asked for one (to invoice). Nothing
-   * writes or reads it.
-   *
-   * @todo Remove after production has no rows with it (README, Schema changes).
-   */
-  address: v.optional(postalAddressValidator),
   email: v.string(),
   /**
    * "Förnamn". Every new booking has it; rows made when the form asked for
@@ -83,13 +51,6 @@ const storedParticipantValidator = v.object({
   lastName: v.optional(v.string()),
   /** The full name, "First Last": what emails, receipts and admin show. */
   name: v.string(),
-  /**
-   * The personnummer, sealed (`src/personalDataCrypto.ts`), from when the
-   * form asked for one. Nothing writes or reads it.
-   *
-   * @todo Remove after production has no rows with it (README, Schema changes).
-   */
-  personalNumberEncrypted: v.optional(v.string()),
   /**
    * E.164. The form no longer asks for a phone number; nothing writes or
    * reads this.

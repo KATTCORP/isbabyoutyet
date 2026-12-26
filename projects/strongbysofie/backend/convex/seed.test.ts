@@ -126,10 +126,6 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
     Array.from({ length: 12 }, (_unused, index) => `2026-${String(index + 62).padStart(3, "0")}`),
   );
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
-  // No personnummer: the form doesn't ask for one, and the seed stores none.
-  expect(rows.some((row) => "personalNumberEncrypted" in row.participant)).toBe(false);
-  // No address either.
-  expect(rows.some((row) => "address" in row.participant)).toBe(false);
 });
 
 test("the demo seed run again adds nothing, and an admin can mark a demo booking paid straight away", async () => {

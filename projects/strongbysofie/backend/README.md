@@ -19,7 +19,7 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/profile.ts`](convex/profile.ts), [`convex/profileBootstrap.ts`](convex/profileBootstrap.ts)                                                                                                                                                                                                                                                                                                               | `profile.get` (with `isAdmin`), and the `userProfiles` row made on first auth                                                                                                                                     |
 | [`convex/adminAccess.ts`](convex/adminAccess.ts), [`convex/admins.ts`](convex/admins.ts)                                                                                                                                                                                                                                                                                                                           | `requireAdmin` / `isAdminCaller` (an admin with a live session), `admins:setAdmin` for the CLI, and the addresses booking notifications go to                                                                     |
 | [`convex/courses.ts`](convex/courses.ts), [`convex/courseSpots.ts`](convex/courseSpots.ts), [`convex/courseSlugs.ts`](convex/courseSlugs.ts)                                                                                                                                                                                                                                                                       | `courses.listPublic`, `courses.getPublicByRef`, the admin course functions, the count of places left per session day, and course slugs and their history                                                          |
-| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start` and `bookings.byToken` (public), the admin functions `listForCourse`, `listAll`, `personalData`, `counts`, `markPaid`, `cancel`, and the `booking` state machine                                 |
+| [`convex/bookings.ts`](convex/bookings.ts), [`convex/bookingValidators.ts`](convex/bookingValidators.ts), [`convex/bookingMachine.ts`](convex/bookingMachine.ts)                                                                                                                                                                                                                                                   | `bookings.start` and `bookings.byToken` (public), the admin functions `listForCourse`, `listAll`, `counts`, `markPaid`, `cancel`, and the `booking` state machine                                                 |
 | [`convex/bookingEmail.ts`](convex/bookingEmail.ts), [`src/emailInputs.ts`](src/emailInputs.ts)                                                                                                                                                                                                                                                                                                                     | The confirmation and the admins' notification when a booking is made, and the receipt email when it is marked paid (`sv` / `en`), and their facts                                                                 |
 | [`convex/bookingEmailMachine.ts`](convex/bookingEmailMachine.ts), [`convex/machines.ts`](convex/machines.ts), [`convex/emailDeliveries.ts`](convex/emailDeliveries.ts), [`convex/bookingEmailValidators.ts`](convex/bookingEmailValidators.ts), [`convex/resendComponent.ts`](convex/resendComponent.ts), [`convex/resendWebhook.ts`](convex/resendWebhook.ts), [`src/emailDeliveries.ts`](src/emailDeliveries.ts) | Where each booking email stands ([Delivery status](#delivery-status)): the `bookingEmail` state machine, its attempts and timed retries, the Resend component, then Resend's signed webhook events                |
 | [`convex/fakeEmailSender.ts`](convex/fakeEmailSender.ts), [`src/testAddresses.ts`](src/testAddresses.ts)                                                                                                                                                                                                                                                                                                           | The [fake sender](#the-fake-sender) previews and local backends send through, and the test addresses it (and the web app's picker) reads                                                                          |
@@ -30,7 +30,6 @@ Before writing Convex code, read `node_modules/convex/docs/what-to-use-when.md`
 | [`convex/personalData.ts`](convex/personalData.ts), [`src/personalDataCrypto.ts`](src/personalDataCrypto.ts)                                                                                                                                                                                                                                                                                                       | Sealing and opening personal data (the seller's organisation number, a booking's page token) with the deployment's `PERSONAL_DATA_KEY` (AES-256-GCM)                                                              |
 | [`convex/cdnPurge.ts`](convex/cdnPurge.ts), [`src/cacheTags.ts`](src/cacheTags.ts)                                                                                                                                                                                                                                                                                                                                 | Purging the web app's CDN when a public course changes, or a day of one fills or frees up ([CDN purge](#cdn-purge))                                                                                               |
 | [`convex/seed.ts`](convex/seed.ts), [`src/demoData.ts`](src/demoData.ts), [`src/seedCredentials.ts`](src/seedCredentials.ts)                                                                                                                                                                                                                                                                                       | The demo courses, seller, bookings and admin (`DEMO_ADMIN`) for local backends and previews                                                                                                                       |
-| [`convex/participantCleanup.ts`](convex/participantCleanup.ts)                                                                                                                                                                                                                                                                                                                                                     | Removes the personnummer and address old bookings were stored with, on every deploy ([Schema changes](#schema-changes))                                                                                           |
 | [`src/courses.ts`](src/courses.ts), [`src/courseRules.ts`](src/courseRules.ts)                                                                                                                                                                                                                                                                                                                                     | The public course contract (`PublicCourse`, placeholders) and the rules a course must follow, shared with the web app                                                                                             |
 | [`src/bookings.ts`](src/bookings.ts), [`src/bookingRules.ts`](src/bookingRules.ts), [`src/personalNumber.ts`](src/personalNumber.ts)                                                                                                                                                                                                                                                                               | The booking contract (statuses, participant, `BookingConfirmation`), the rules a booking request must follow, and reading an organisation number                                                                  |
 | [`src/receipts.ts`](src/receipts.ts), [`src/seller.ts`](src/seller.ts)                                                                                                                                                                                                                                                                                                                                             | The receipt a paid booking gets (number, fixed copy, VAT, wording), and the seller details and their rules                                                                                                        |
@@ -416,9 +415,7 @@ reports the confirmation delivered; the place is held throughout.
   participant: {
     firstName: string; // "Förnamn", 1–60 characters once trimmed
     lastName: string; // "Efternamn", 1–60 characters once trimmed
-    personalNumber?: string; // sent by a page from before; ignored, never stored (Schema changes)
     email: string;
-    address?: { street: string; postalCode: string; city: string }; // sent by a page from before; ignored, never stored (Schema changes)
   }
   details: {
     instagramHandle: string | null; // with or without "@"; given means Sofie adds them to the group chat
@@ -870,8 +867,7 @@ Sentry. The admin API never answers it.
 
 ### Admin API
 
-`bookings.listForCourse`, `bookings.listAll`, `bookings.personalData`,
-`bookings.counts` and `bookings.emailProblems` answer `null` to anyone who
+`bookings.listForCourse`, `bookings.listAll`, `bookings.counts` and `bookings.emailProblems` answer `null` to anyone who
 isn't an admin, like `courses.listAll`. `bookings.markPaid` and `bookings.cancel` throw `Not
 authenticated` / `Not authorized`, like `courses.create`.
 
@@ -894,8 +890,6 @@ authenticated` / `Not authorized`, like `courses.create`.
       firstName: string | null; // null for a booking made before the form asked for it apart (Schema changes)
       lastName: string | null;
       email: string;
-      personalNumber: null; // always; an admin page from before needs it (Schema changes)
-      address: { street: ""; postalCode: ""; city: "" }; // always; an admin page from before needs it (Schema changes)
     };
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
     receiptNumber: string | null; // "2027-001"; null unless paid
@@ -951,9 +945,6 @@ authenticated` / `Not authorized`, like `courses.create`.
   The web app groups these by email address into its customers; there is
   no customers table.
 
-- `bookings.personalData({ bookingIds: Array<Id<"bookings">> })` → `[]`,
-  always: an admin page from before asks it for the addresses of a CSV
-  export, and leaves their cells empty (Schema changes).
 - `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
   paid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
   for every live course, drafts included: how many bookings are unpaid and
@@ -1942,9 +1933,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
   (and the web build's `VITE_SITE_URL`) is `PRODUCTION_SITE_URL` on
   production, `LIVE_PREVIEW_SITE_URL` on the
   [live preview](../README.md#live-preview) and the branch URL on any other
-  preview ([`src/site.ts`](src/site.ts)). On every deployment, production
-  included, it then runs `participantCleanup:removeFromBookings`
-  ([Schema changes](#schema-changes)). On
+  preview ([`src/site.ts`](src/site.ts)). On
   previews it then removes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`
   from the deployment (`convex env remove`, a no-op when absent), for a
   preview deployed before the fake sender, and empties
@@ -2054,49 +2043,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Five transients exist.
-
-**The participant's personnummer and address.** The booking form no longer
-asks for a personnummer or a postal address, and nothing writes or reads
-them, but bookings made while it did hold them, as
-`participant.personalNumberEncrypted` (sealed) and `participant.address`.
-Convex refuses a deploy whose schema stored rows don't fit, so both fields
-are optional in the table (`storedParticipantValidator` in
-[`bookingValidators.ts`](convex/bookingValidators.ts)) until no row has
-them. [`participantCleanup.ts`](convex/participantCleanup.ts)
-(`removeFromBookings`, one transaction, safe to run again) deletes both
-from every booking. `configure:vercel` runs it on every deploy, production
-included, right after setting the env, and the build log says how many
-bookings it cleared ("Removed the personnummer and address from 3
-bookings", or "No booking has a personnummer or address").
-
-Pages loaded before the change keep working while they are open:
-
-- `bookings.start` still takes a `participant.personalNumber` and a
-  `participant.address` (optional, ignored, never stored).
-- `listForCourse` answers `personalNumber: null`, which an old admin card
-  shows as "can't be read", and an empty `address` (`""` for each part),
-  which it shows as blank lines and puts in its CSV as empty cells.
-  Without them, it throws.
-- `bookings.personalData` answers `[]`, so an old bookings page's CSV
-  export gives every booking empty address cells.
-
-**Then a PR drops both fields from the schema**, the compat above,
-`personalData`, and the cleanup with its test and its `configure:vercel`
-step. Merge it only once a production deploy of the cleanup has
-succeeded, never in the same merge-queue batch. Every other backend must
-be clean too: a preview runs the cleanup on its next deploy, and a local
-backend seeded before this change needs `pnpm reset-dev` (then
-`pnpm dev`), or
-`CONVEX_AGENT_MODE=anonymous pnpm exec convex run participantCleanup:removeFromBookings`
-while `pnpm dev` runs. A deploy that still finds either field is refused
-by Convex: production keeps running the code it had, but a preview is
-recreated, which wipes its accounts, API keys and calendar tokens.
-
-Once the cleanup has run, reverting the change that stopped asking for
-them needs a fix forward: the old schema requires
-`personalNumberEncrypted` and `address`, which no row has any more, so
-Convex refuses it.
+Four transients exist.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-
