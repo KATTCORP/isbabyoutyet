@@ -4,9 +4,7 @@
  * every node it refers to (`@id`).
  *
  * Google shows events from `Event`
- * (https://developers.google.com/search/docs/appearance/structured-data/event)
- * and course lists from `Course` and `ItemList`
- * (https://developers.google.com/search/docs/appearance/structured-data/course).
+ * (https://developers.google.com/search/docs/appearance/structured-data/event).
  * Only facts the site has: nothing here is guessed, and nothing goes stale
  * on its own (places left change with every booking, so they are left out).
  */
@@ -65,21 +63,11 @@ type BusinessNode = NodeRef & {
   readonly url: string;
 };
 
-/** The courses coming up, as addresses of their own pages. */
-type ItemListNode = {
-  readonly "@type": "ItemList";
-  readonly itemListElement: ReadonlyArray<{
-    readonly "@type": "ListItem";
-    readonly position: number;
-    readonly url: string;
-  }>;
-};
-
 type OfferNode = {
   readonly "@type": "Offer";
   readonly availability: "https://schema.org/InStock" | "https://schema.org/SoldOut";
   readonly category: "Paid";
-  /** "2 gånger i veckan", when a round has more than one price to choose from. */
+  /** "2 gånger i veckan", or "2 dagar" in a single week, when there is more than one price to choose from. */
   readonly name: string | undefined;
   readonly price: number;
   readonly priceCurrency: "SEK";
@@ -150,7 +138,7 @@ type BreadcrumbListNode = {
 type StructuredData = {
   readonly "@context": "https://schema.org";
   readonly "@graph": ReadonlyArray<
-    BreadcrumbListNode | BusinessNode | CourseNode | EventNode | ItemListNode | WebSiteNode
+    BreadcrumbListNode | BusinessNode | CourseNode | EventNode | WebSiteNode
   >;
 };
 
@@ -195,29 +183,12 @@ function businessNode(origin: string): BusinessNode {
   };
 }
 
-/** The home page: the site, Strong by Sofie as a place to train, and the courses coming up. */
-export function homeStructuredData(
-  origin: string,
-  /** The courses coming up, in the order they start. */
-  upcomingSlugs: ReadonlyArray<string>,
-): HeadScript {
+/** The home page: the site, and Strong by Sofie as a place to train. */
+export function homeStructuredData(origin: string): HeadScript {
   const home = absoluteUrl("/", origin);
   return jsonLdScript([
     { "@id": `${home}#website`, "@type": "WebSite", name: m.app_name(), url: home },
     businessNode(origin),
-    // An empty list says nothing.
-    ...(upcomingSlugs.length === 0
-      ? []
-      : [
-          {
-            "@type": "ItemList",
-            itemListElement: upcomingSlugs.map((slug, index) => ({
-              "@type": "ListItem" as const,
-              position: index + 1,
-              url: absoluteUrl(bookPath(slug), origin),
-            })),
-          } satisfies ItemListNode,
-        ]),
   ]);
 }
 
@@ -293,9 +264,13 @@ export function courseStructuredData(input: CourseDataInput): HeadScript {
         : "https://schema.org/SoldOut",
     category: "Paid",
     name:
-      course.weeks > 1 && course.prices.length > 1
-        ? sessionsPerWeekLabel(price.sessionsPerWeek)
-        : undefined,
+      course.prices.length === 1
+        ? undefined
+        : course.weeks > 1
+          ? sessionsPerWeekLabel(price.sessionsPerWeek)
+          : price.sessionsPerWeek === 1
+            ? m.course_days_1()
+            : m.course_days_n({ count: price.sessionsPerWeek }),
     price: price.amountSek,
     priceCurrency: "SEK",
     url,

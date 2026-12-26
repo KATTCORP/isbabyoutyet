@@ -201,6 +201,17 @@ describe("the image's address", () => {
     });
   });
 
+  it("doesn't name the city again when the course's own name has it", () => {
+    const named = {
+      ...MAMMA,
+      title: { en: "Postnatal training Malmö", sv: "Mammaträning i malmö" },
+    } as const satisfies PublicCourse;
+
+    expect(courseShare(named, BEFORE_AUTUMN_ENDS).title).toBe(
+      "Mammaträning i malmö · Strong by Sofie",
+    );
+  });
+
   it("says a course is full, or over, instead of its price", () => {
     expect(courseShare(AUTUMN, BEFORE_AUTUMN_ENDS).description).toContain(
       "Start 10 nov. · 6 veckor · Fullbokad. Årets",

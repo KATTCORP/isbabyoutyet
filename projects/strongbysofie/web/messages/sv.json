@@ -31,6 +31,8 @@
   "course_sessions_per_week_1": "1 gång i veckan",
   "course_sessions_per_week_2": "2 gånger i veckan",
   "course_sessions_per_week_n": "{count} gånger i veckan",
+  "course_days_1": "1 dag",
+  "course_days_n": "{count} dagar",
   "course_book": "Boka",
   "course_join_waitlist": "Hör av dig om plats",
   "course_where": "Plats",
@@ -313,7 +315,7 @@
   "home_cta_email": "Maila Sofie",
   "home_cta_instagram": "Skriv på Instagram",
   "home_step_book_body": "Maila mig eller skriv på Instagram.",
-  "home_meta_description": "Mammaträning med bebis och thaiboxning för tjejer på Malmö Muay Thai. Styrka, kondition och teknik tillsammans med Sofie. Boka din plats direkt här på sidan!",
+  "home_meta_description": "Mammaträning med bebis och thaiboxning för tjejer på Malmö Muay Thai. Styrka, kondition och teknik tillsammans med Sofie. Kom som du är!",
   "home_share_image_alt": "Strong by Sofie: en grupp mammor med bebisar jublar på mattan på Malmö Muay Thai.",
   "home_way_cta": "Läs mer",
   "home_babies_body": "Bebisar är självklart välkomna att följa med på mammaträningen. Det går också fint att komma utan barn. Tjejpasset är din egen stund, så dit kommer du utan bebis. 💛",
@@ -928,5 +930,6 @@
   "og_home_alt_courses": "Strong by Sofie: kommande kurser i Malmö, {courses}.",
   "og_course_alt": "{course} med Strong by Sofie: {when}, {start}.",
   "og_single_class": "Enstaka pass",
-  "course_meta_title": "{course} i {city} · Strong by Sofie"
+  "course_meta_title": "{course} · Strong by Sofie",
+  "course_meta_title_city": "{course} i {city} · Strong by Sofie"
 }

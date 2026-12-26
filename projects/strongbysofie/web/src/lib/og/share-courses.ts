@@ -238,6 +238,8 @@ export type CourseShare = {
  */
 export function courseShare(course: PublicCourse, opts: ShareCardOptions): CourseShare {
   const card = courseShareCard(course, opts);
+  const title = course.title[opts.locale];
+  const city = course.venue.city;
   const facts = [card.course.when, card.course.start, card.course.full ?? card.price]
     .filter((fact) => fact !== null)
     .join(" · ");
@@ -250,9 +252,8 @@ export function courseShare(course: PublicCourse, opts: ShareCardOptions): Cours
       ),
       path: courseShareImagePath(course.slug, card),
     },
-    title: m.course_meta_title(
-      { city: course.venue.city, course: course.title[opts.locale] },
-      { locale: opts.locale },
-    ),
+    title: title.toLowerCase().includes(city.toLowerCase())
+      ? m.course_meta_title({ course: title }, { locale: opts.locale })
+      : m.course_meta_title_city({ city, course: title }, { locale: opts.locale }),
   };
 }

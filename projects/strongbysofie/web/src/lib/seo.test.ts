@@ -2,6 +2,9 @@ import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { describe, expect, it } from "vitest";
 
+import { courseShare } from "@/lib/og/share-courses";
+import type { ShareCardOptions } from "@/lib/og/share-courses";
+import { closedOnceEnded } from "@/lib/public-courses";
 import { robotsTxt } from "@/lib/robots";
 import { courseHead, homeHead } from "@/lib/seo";
 import type { PageHead, ShareImage } from "@/lib/seo";
@@ -13,7 +16,7 @@ const HOME_IMAGE = {
   path: "/og/home/sv-abc123",
 } as const satisfies ShareImage;
 
-const HOME = homeHead(ORIGIN, { image: HOME_IMAGE, upcomingSlugs: [] });
+const HOME = homeHead(ORIGIN, HOME_IMAGE);
 
 function placeholder(slug: string): PublicCourse {
   const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
@@ -49,9 +52,15 @@ describe("home page head", () => {
   });
 });
 
+/** A course's head as its page's loader makes it on `today`. */
+function headOf(shown: PublicCourse, opts: ShareCardOptions) {
+  const course = closedOnceEnded(shown, opts.today);
+  return courseHead(ORIGIN, { course, locale: opts.locale, share: courseShare(course, opts) });
+}
+
 describe("course page head", () => {
   const course = placeholder("mammatraning-var-2027");
-  const head = courseHead(ORIGIN, { course, locale: "sv", today: "2026-12-26" });
+  const head = headOf(course, { locale: "sv", today: "2026-12-26" });
 
   it("says the same in search results and shared links, under the course's own address", () => {
     const title = "Mammaträning vår i Malmö · Strong by Sofie";
@@ -69,10 +78,22 @@ describe("course page head", () => {
     expect(contentOf(head, "twitter:image")).toBe(contentOf(head, "og:image"));
   });
 
+  it("is in English for the English page", () => {
+    const english = headOf(course, { locale: "en", today: "2026-12-26" });
+
+    expect(english.meta).toContainEqual({
+      title: "Postnatal training, spring in Malmö · Strong by Sofie",
+    });
+    expect(contentOf(english, "description")).toMatch(
+      /^Tue & Thu 10:00 · Starts 19 Jan · 6 weeks · from SEK\u00A0960\. Six weeks/,
+    );
+    expect(contentOf(english, "og:image")).toMatch(/\/og\/course\/mammatraning-var-2027\/en-/);
+  });
+
   it("lets search engines list a course, full or not, until it is over", () => {
     const full = placeholder("mammatraning-host-2026");
     const robotsOf = (shown: PublicCourse, today: string) =>
-      contentOf(courseHead(ORIGIN, { course: shown, locale: "sv", today }), "robots");
+      contentOf(headOf(shown, { locale: "sv", today }), "robots");
 
     expect(contentOf(head, "robots")).toBe("max-image-preview:large");
     // Its last class is on 17 December.

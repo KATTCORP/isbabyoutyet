@@ -60,8 +60,8 @@ Run `pnpm dev-sofie` from the repo root to serve it at
     canonical link without the query, and Open Graph and Twitter tags with
     the page's own [share image](#share-images).
   - [`src/lib/structured-data.ts`](src/lib/structured-data.ts) makes their
-    schema.org JSON-LD. Home: the site, Strong by Sofie (address, contact,
-    the fixed picture `public/photos/og.jpg`) and the courses coming up. A
+    schema.org JSON-LD. Home: the site and Strong by Sofie (address, contact,
+    the fixed picture `public/photos/og.jpg`). A
     course: an `Event` with its times, place and prices, which is also a
     `CourseInstance` of a `Course` when it is more than one class, and
     breadcrumbs. It holds only what the site knows, and never the places

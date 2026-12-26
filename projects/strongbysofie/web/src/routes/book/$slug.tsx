@@ -6,6 +6,8 @@ import { useConvex } from "convex/react";
 import { BookingPageView } from "@/components/booking/booking-page-view";
 import { book, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
+import { courseShare } from "@/lib/og/share-courses";
+import { closedOnceEnded } from "@/lib/public-courses";
 import { noIndexMeta } from "@/lib/robots";
 import { courseHead } from "@/lib/seo";
 import { bookPath, siteOrigin } from "@/lib/site-url";
@@ -34,7 +36,15 @@ export const Route = createFileRoute("/book/$slug")({
     }
     // A course whose last class has passed says the round is over: today, in Stockholm.
     const today = stockholmDate(Date.now());
-    return { ...handles, headCourse: data.course, today };
+    const headCourse = closedOnceEnded(data.course, today);
+    return {
+      ...handles,
+      headCourse,
+      // Its title, words and image in search results and shared links. Made
+      // here, so the browser doesn't format its dates and prices again.
+      share: courseShare(headCourse, { locale: getLocale(), today }),
+      today,
+    };
   },
   // Not found, or not loaded: nothing for a search engine to list.
   head: (opts) =>
@@ -42,7 +52,7 @@ export const Route = createFileRoute("/book/$slug")({
       ? courseHead(siteOrigin(), {
           course: opts.loaderData.headCourse,
           locale: getLocale(),
-          today: opts.loaderData.today,
+          share: opts.loaderData.share,
         })
       : { meta: noIndexMeta() },
   component: BookingPage,

@@ -1,12 +1,12 @@
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
-import { courseShare, SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "@/lib/og/share-courses";
-import type { ShareCardOptions } from "@/lib/og/share-courses";
-import { closedOnceEnded } from "@/lib/public-courses";
+import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "@/lib/og/share-courses";
+import type { CourseShare } from "@/lib/og/share-courses";
 import { absoluteUrl, bookPath } from "@/lib/site-url";
 import { courseStructuredData, homeStructuredData } from "@/lib/structured-data";
 import type { HeadScript } from "@/lib/structured-data";
 import { m } from "@/paraglide/messages";
+import type { Locale } from "@/paraglide/runtime";
 
 /** The picture a shared link shows: a drawn share image (`/og/...`) and what it shows, in words. */
 export type ShareImage = {
@@ -76,52 +76,49 @@ function pageMeta(origin: string, page: PageText): ReadonlyArray<HeadMetaTag> {
   ];
 }
 
-/** What the home page's head shows of the courses. */
-export type HomeHeadInput = {
-  /** The courses coming up, in its image. */
-  readonly image: ShareImage;
-  /** The courses coming up, in the order they start. */
-  readonly upcomingSlugs: ReadonlyArray<string>;
-};
-
-/** The home page's `<head>`. */
-export function homeHead(origin: string, input: HomeHeadInput): PageHead {
+/** The home page's `<head>`, with the courses coming up in its image. */
+export function homeHead(origin: string, image: ShareImage): PageHead {
   return {
     links: [{ href: absoluteUrl("/", origin), rel: "canonical" }],
     meta: [
       INDEX_META,
       ...pageMeta(origin, {
         description: m.home_meta_description(),
-        image: input.image,
+        image,
         path: "/",
         title: m.home_meta_title(),
       }),
     ],
-    scripts: [homeStructuredData(origin, input.upcomingSlugs)],
+    scripts: [homeStructuredData(origin)],
   };
 }
+
+/** What a course's page puts in its head. */
+export type CourseHeadInput = {
+  /** As it stands today (`closedOnceEnded`). */
+  readonly course: PublicCourse;
+  readonly locale: Locale;
+  /** `courseShare`, from the loader. */
+  readonly share: CourseShare;
+};
 
 /**
  * A course's page: its name and city, when it is and what it costs, and its
  * own image. The address is its current slug's, whatever the query.
  */
-export function courseHead(
-  origin: string,
-  input: ShareCardOptions & { readonly course: PublicCourse },
-): PageHead {
-  const course = closedOnceEnded(input.course, input.today);
+export function courseHead(origin: string, input: CourseHeadInput): PageHead {
+  const course = input.course;
   const path = bookPath(course.slug);
-  const share = courseShare(course, input);
   return {
     links: [{ href: absoluteUrl(path, origin), rel: "canonical" }],
     meta: [
       course.status === "closed" ? OVER_META : INDEX_META,
-      ...pageMeta(origin, { ...share, path }),
+      ...pageMeta(origin, { ...input.share, path }),
     ],
     scripts: [
       courseStructuredData({
         course,
-        imagePath: share.image.path,
+        imagePath: input.share.image.path,
         locale: input.locale,
         origin,
       }),

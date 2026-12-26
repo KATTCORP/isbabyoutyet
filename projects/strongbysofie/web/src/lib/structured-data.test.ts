@@ -68,24 +68,13 @@ const ROUND_TYPE = "Event,CourseInstance";
 
 describe("the home page's structured data", () => {
   it("is the site and Strong by Sofie, on this address", () => {
-    const found = nodes(homeStructuredData(ORIGIN, []));
+    const found = nodes(homeStructuredData(ORIGIN));
 
     expect([...found.keys()]).toEqual(["WebSite", "SportsActivityLocation"]);
     expect(found.get("SportsActivityLocation")).toMatchObject({
       address: { addressLocality: "Malmö", streetAddress: "Barkgatan 9" },
       image: `${ORIGIN}/photos/og.jpg`,
       url: `${ORIGIN}/`,
-    });
-  });
-
-  it("lists the courses coming up by their own addresses, when there are any", () => {
-    expect(
-      nodes(homeStructuredData(ORIGIN, ["nyarspass-2026", "kickstart-2027"])).get("ItemList"),
-    ).toMatchObject({
-      itemListElement: [
-        { "@type": "ListItem", position: 1, url: `${ORIGIN}/book/nyarspass-2026` },
-        { "@type": "ListItem", position: 2, url: `${ORIGIN}/book/kickstart-2027` },
-      ],
     });
   });
 });
@@ -174,6 +163,24 @@ describe("a course page's structured data", () => {
         { name: "2 gånger i veckan", price: 1650 },
       ],
       startDate: "2027-01-19T10:00:00+01:00",
+    });
+  });
+
+  it("names the prices of a single week by its days, on the one event", () => {
+    const weekend = {
+      ...SINGLE,
+      prices: [
+        { amountSek: 250, sessionsPerWeek: 1 },
+        { amountSek: 395, sessionsPerWeek: 2 },
+      ],
+      sessions: [EVENING, { ...EVENING, id: "wed", weekday: 3 }],
+    } as const satisfies PublicCourse;
+
+    expect(courseNodes(weekend).get(ROUND_TYPE)).toMatchObject({
+      offers: [
+        { name: "1 dag", price: 250 },
+        { name: "2 dagar", price: 395 },
+      ],
     });
   });
 
