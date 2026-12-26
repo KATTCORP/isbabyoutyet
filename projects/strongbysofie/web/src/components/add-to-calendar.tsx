@@ -89,7 +89,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
             className={CALENDAR_LINK}
             href={googleCalendarPath({
               courseRef: props.course.slug,
-              locale: null,
+              locale: props.locale,
               sessionId: props.session.id,
             })}
             onClick={openInSystemBrowser}
@@ -102,7 +102,7 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
             className={CALENDAR_LINK}
             href={calendarFilePath({
               courseRef: props.course.slug,
-              locale: null,
+              locale: props.locale,
               sessionIds: [props.session.id],
             })}
             onClick={openInSystemBrowser}
@@ -118,6 +118,8 @@ export function SessionCalendarButton(props: SessionCalendarButtonProps) {
 type BookingCalendarLinkProps = {
   /** Places the link (its margin). */
   readonly className: string | undefined;
+  /** The page's language, for the events' words. */
+  readonly locale: Locale;
   /** The days booked, in the order chosen. */
   readonly sessionIds: ReadonlyArray<string>;
   readonly slug: string;
@@ -138,7 +140,11 @@ export function BookingCalendarLink(props: BookingCalendarLinkProps) {
     <a
       className={cn(LINE_BUTTON, props.className)}
       data-booking-calendar=""
-      href={calendarFilePath({ courseRef: props.slug, locale: null, sessionIds: props.sessionIds })}
+      href={calendarFilePath({
+        courseRef: props.slug,
+        locale: props.locale,
+        sessionIds: props.sessionIds,
+      })}
       onClick={openInSystemBrowser}
     >
       {m.calendar_booking()}

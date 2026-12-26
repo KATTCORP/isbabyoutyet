@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 
 import { HomeView } from "@/components/home/home-view";
+import { searchLocale } from "@/lib/address-locale";
 import { homeShareImage } from "@/lib/og/share-courses";
 import { publicCoursesQuery, usePublicCourses } from "@/lib/public-courses";
 import { homeHead } from "@/lib/seo";
@@ -12,6 +13,7 @@ import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
+  loaderDeps: (opts) => ({ lang: searchLocale(opts.search) }),
   loader: async (opts) => {
     const [handles, data] = await load(opts.context.queryClient, {
       courses: swr(publicCoursesQuery, {}),
@@ -26,13 +28,16 @@ export const Route = createFileRoute("/")({
       today,
     };
   },
-  head: (opts) => (opts.loaderData ? homeHead(siteOrigin(), opts.loaderData.shareImage) : {}),
+  head: (opts) =>
+    opts.loaderData
+      ? homeHead(siteOrigin(), { image: opts.loaderData.shareImage, locale: getLocale() })
+      : {},
 });
 
 function HomePage() {
   // Live in the browser: a course Sofie opens, or a day that fills up, shows
   // without a reload. `useLocale` re-renders the page on an in-place
-  // language switch, even when the URL is unchanged.
+  // language switch.
   const loaded = Route.useLoaderData();
   const courses = usePublicCourses(loaded.courses, loaded.today);
   const locale = useLocale();

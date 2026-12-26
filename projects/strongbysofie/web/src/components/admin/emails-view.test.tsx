@@ -15,7 +15,7 @@ const ENVELOPE: Parameters<typeof renderEmailPreview>[1] = {
 };
 
 const SEARCH: EmailPreviewSearch = {
-  lang: "sv",
+  emailLang: "sv",
   variant: "course-payment",
   vat: "registered",
   view: "html",
@@ -26,7 +26,7 @@ async function confirmation(search: EmailPreviewSearch) {
   return await renderEmailPreview(
     {
       email: "booking-confirmation",
-      locale: search.lang,
+      locale: search.emailLang,
       variant: search.variant,
       vat: search.vat,
     },
@@ -86,14 +86,14 @@ test("every choice is a link that changes only its own part of the address", asy
   const single = href(m.admin_email_variant_single_pay_later());
   expect(single.pathname).toBe("/admin/emails/booking-confirmation");
   expect(Object.fromEntries(single.searchParams)).toEqual({
-    lang: "sv",
+    emailLang: "sv",
     variant: "single-pay-later",
     vat: "registered",
     view: "html",
     width: "desktop",
   });
   expect(Object.fromEntries(href(m.admin_email_vat_unregistered()).searchParams)).toEqual({
-    lang: "sv",
+    emailLang: "sv",
     variant: "course-payment",
     vat: "unregistered",
     view: "html",
@@ -102,7 +102,7 @@ test("every choice is a link that changes only its own part of the address", asy
   expect(
     screen.getByRole("link", { name: m.admin_email_vat_registered() }).getAttribute("aria-current"),
   ).toBe("true");
-  expect(href(m.locale_en()).searchParams.get("lang")).toBe("en");
+  expect(href(m.locale_en()).searchParams.get("emailLang")).toBe("en");
   expect(href(m.admin_emails_width_phone()).searchParams.get("width")).toBe("phone");
   expect(href(m.admin_emails_view_text()).searchParams.get("view")).toBe("text");
   expect(
@@ -125,7 +125,7 @@ test("as text it shows the plain-text version, and the button sends a test", asy
         onSendTest={onSendTest}
         rendered={rendered}
         search={{
-          lang: "en",
+          emailLang: "en",
           variant: "course",
           vat: "registered",
           view: "text",
@@ -148,7 +148,13 @@ test("as text it shows the plain-text version, and the button sends a test", asy
       email="booking-notification"
       onSendTest={onSendTest}
       rendered={rendered}
-      search={{ lang: "en", variant: "course", vat: "registered", view: "text", width: "desktop" }}
+      search={{
+        emailLang: "en",
+        variant: "course",
+        vat: "registered",
+        view: "text",
+        width: "desktop",
+      }}
       sending
       variants={EMAIL_PREVIEWS["booking-notification"]}
     />,

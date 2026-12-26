@@ -37,6 +37,7 @@ import {
 } from "../src/emailInputs";
 import type { BookingNotificationContext, ReceiptEmailContext } from "../src/emailInputs";
 import type { BookingEmailKind } from "../src/emailDeliveries";
+import type { SupportedLocale } from "../src/i18n";
 import { openedReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -54,12 +55,12 @@ import { componentTracker } from "./resendComponent";
  * the token can't be opened (the deployment's key changed), so the email
  * fails rather than goes without its link.
  */
-async function bookingUrlFrom(sealed: string) {
+async function bookingUrlFrom(sealed: string, locale: SupportedLocale) {
   const [token] = await openWithDeploymentKey([{ sealed, what: "bookings.accessToken" }]);
   if (token === null || token === undefined) {
     throw new Error("A booking's access token is unreadable");
   }
-  return bookingPageUrl({ siteUrl: emailSiteUrl(), token });
+  return bookingPageUrl({ locale, siteUrl: emailSiteUrl(), token });
 }
 
 /** A booking's facts, and its sealed token for the confirmation's link. */
@@ -107,7 +108,7 @@ async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
     throw new Error(`Receipt ${found.receipt.number} can't be printed: its seller is unreadable`);
   }
   const context: ReceiptEmailContext = {
-    bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted),
+    bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted, found.locale),
     calendar: found.calendar,
     locale: found.locale,
     participant: found.participant,
@@ -140,7 +141,10 @@ async function renderer(
   switch (delivery.kind) {
     case "confirmation": {
       const loaded = await bookingFacts(ctx, delivery.bookingId);
-      const bookingUrl = await bookingUrlFrom(loaded.accessTokenEncrypted);
+      const bookingUrl = await bookingUrlFrom(
+        loaded.accessTokenEncrypted,
+        loaded.facts.booking.locale,
+      );
       return async (envelope) =>
         await renderBookingConfirmationEmail(
           confirmationEmailInput({ ...loaded.facts, bookingUrl }, envelope),

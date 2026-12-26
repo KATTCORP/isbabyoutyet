@@ -29,6 +29,7 @@ function courseNodes(course: PublicCourse) {
       imagePath: "/og/course/x/sv-abc",
       locale: "sv",
       origin: ORIGIN,
+      path: `/book/${course.slug}`,
     }),
   );
 }
@@ -235,10 +236,42 @@ describe("a course page's structured data", () => {
     expect(courseNodes(withPlaces(3, 4))).toEqual(courseNodes(withPlaces(4, 3)));
   });
 
+  it("gives the English page its own addresses, about the same things", () => {
+    const english = nodes(
+      courseStructuredData({
+        course: ROUND,
+        imagePath: "/x",
+        locale: "en",
+        origin: ORIGIN,
+        path: "/book/mammatraning-var-2027?lang=en",
+      }),
+    );
+    const swedish = courseNodes(ROUND);
+    const address = `${ORIGIN}/book/mammatraning-var-2027?lang=en`;
+
+    expect(english.get(ROUND_TYPE)).toMatchObject({
+      name: "Postnatal training, spring",
+      offers: [{ url: address }, { url: address }],
+      url: address,
+    });
+    expect(english.get("Course")?.["url"]).toBe(address);
+    expect(english.get("BreadcrumbList")).toMatchObject({
+      itemListElement: [{ item: `${ORIGIN}/?lang=en` }, { item: address }],
+    });
+    for (const type of [ROUND_TYPE, "Course", "SportsActivityLocation"]) {
+      expect(english.get(type)?.["@id"]).toBe(swedish.get(type)?.["@id"]);
+    }
+  });
+
   it("never closes its own script tag", () => {
     expect(
-      courseStructuredData({ course: SINGLE, imagePath: "/x", locale: "sv", origin: ORIGIN })
-        .children,
+      courseStructuredData({
+        course: SINGLE,
+        imagePath: "/x",
+        locale: "sv",
+        origin: ORIGIN,
+        path: "/book/mellandagspass-2026",
+      }).children,
     ).not.toContain("<");
   });
 });

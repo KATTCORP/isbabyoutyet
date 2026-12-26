@@ -72,6 +72,19 @@ test("signed out, the admin pages send the visitor to login with a return path",
   });
 });
 
+test("the way back leaves the language to the login page, where it may be changed", async () => {
+  await using guard = guardWith(null);
+
+  const redirect = await redirectOf(() =>
+    loader({
+      context: { queryClient: guard.queryClient },
+      location: { href: "/admin/courses?lang=en&view=past" },
+    }),
+  );
+
+  expect(redirect.search).toEqual({ redirect: "/admin/courses?view=past" });
+});
+
 test("turned away, the browser forgets what was typed into forms", async () => {
   await using guard = guardWith(null);
   sessionStorage.setItem("form-draft:course:new", "{}");

@@ -6,6 +6,7 @@ import { signInThenGo } from "@/lib/auth-client";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { noIndexMeta } from "@/lib/robots";
 import { loginRedirectTarget } from "@/lib/safe-redirect";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/auth/login")({
@@ -19,6 +20,8 @@ export const Route = createFileRoute("/auth/login")({
 });
 
 function LoginPage() {
+  // Re-render on an in-place language switch.
+  useLocale();
   const router = useRouter();
   const redirect = Route.useSearch({ select: (search) => search.redirect });
   const context = Route.useRouteContext();

@@ -107,9 +107,10 @@ test("search engines may list a course, under its own address, with its own word
     ),
     property: "og:image",
   });
-  expect(page.links).toEqual([
-    { href: "https://example.test/book/mammatraning-var-2027", rel: "canonical" },
-  ]);
+  expect(page.links).toContainEqual({
+    href: "https://example.test/book/mammatraning-var-2027",
+    rel: "canonical",
+  });
   expect(page.scripts).toHaveLength(1);
 });
 

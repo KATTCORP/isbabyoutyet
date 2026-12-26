@@ -8,6 +8,7 @@ import { closedOnceEnded } from "@/lib/public-courses";
 import { robotsTxt } from "@/lib/robots";
 import { courseHead, homeHead } from "@/lib/seo";
 import type { PageHead, ShareImage } from "@/lib/seo";
+import type { Locale } from "@/paraglide/runtime";
 
 const ORIGIN = "https://example.test";
 
@@ -16,7 +17,7 @@ const HOME_IMAGE = {
   path: "/og/home/sv-abc123",
 } as const satisfies ShareImage;
 
-const HOME = homeHead(ORIGIN, HOME_IMAGE);
+const HOME = homeHead(ORIGIN, { image: HOME_IMAGE, locale: "sv" });
 
 function placeholder(slug: string): PublicCourse {
   const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
@@ -37,7 +38,7 @@ function contentOf(head: PageHead, key: string) {
 
 describe("home page head", () => {
   it("files the page under this deployment's own address", () => {
-    expect(HOME.links).toEqual([{ href: `${ORIGIN}/`, rel: "canonical" }]);
+    expect(HOME.links[0]).toEqual({ href: `${ORIGIN}/`, rel: "canonical" });
     expect(contentOf(HOME, "og:url")).toBe(`${ORIGIN}/`);
     expect(contentOf(HOME, "robots")).toBe("max-image-preview:large");
   });
@@ -66,7 +67,7 @@ describe("course page head", () => {
     const title = "Mammaträning vår i Malmö · Strong by Sofie";
     const address = `${ORIGIN}/book/mammatraning-var-2027`;
 
-    expect(head.links).toEqual([{ href: address, rel: "canonical" }]);
+    expect(head.links[0]).toEqual({ href: address, rel: "canonical" });
     expect(contentOf(head, "og:url")).toBe(address);
     expect(head.meta).toContainEqual({ title });
     expect(contentOf(head, "og:title")).toBe(title);
@@ -103,6 +104,60 @@ describe("course page head", () => {
   });
 });
 
+describe("a page's languages", () => {
+  const course = placeholder("mammatraning-var-2027");
+  const pages = {
+    course: (locale: Locale) => headOf(course, { locale, today: "2026-12-26" }),
+    home: (locale: Locale) => homeHead(ORIGIN, { image: HOME_IMAGE, locale }),
+  } as const satisfies Record<string, (locale: Locale) => PageHead>;
+
+  it.each([
+    { address: `${ORIGIN}/`, page: pages.home },
+    { address: `${ORIGIN}/book/mammatraning-var-2027`, page: pages.course },
+  ])("files $address under the language it is in, and names both on both", (each) => {
+    const alternates = [
+      { href: each.address, hrefLang: "sv", rel: "alternate" },
+      { href: `${each.address}?lang=en`, hrefLang: "en", rel: "alternate" },
+      { href: each.address, hrefLang: "x-default", rel: "alternate" },
+    ];
+    const sv = each.page("sv");
+    const en = each.page("en");
+
+    expect(sv.links).toEqual([{ href: each.address, rel: "canonical" }, ...alternates]);
+    expect(en.links).toEqual([
+      { href: `${each.address}?lang=en`, rel: "canonical" },
+      ...alternates,
+    ]);
+    expect(contentOf(sv, "og:url")).toBe(each.address);
+    expect(contentOf(en, "og:url")).toBe(`${each.address}?lang=en`);
+    expect(contentOf(sv, "og:locale:alternate")).toBe("en_GB");
+    expect(contentOf(en, "og:locale:alternate")).toBe("sv_SE");
+  });
+
+  it("names no other language of a course that is over, which isn't listed", () => {
+    expect(headOf(course, { locale: "en", today: "2027-06-01" }).links).toEqual([
+      { href: `${ORIGIN}/book/mammatraning-var-2027?lang=en`, rel: "canonical" },
+    ]);
+  });
+
+  it("files a course nobody translated under its one address, in both languages", () => {
+    const untranslated: PublicCourse = {
+      ...course,
+      summary: { en: course.summary.sv, sv: course.summary.sv },
+      title: { en: course.title.sv, sv: course.title.sv },
+    };
+    const address = `${ORIGIN}/book/mammatraning-var-2027`;
+
+    for (const locale of ["sv", "en"] as const) {
+      const head = headOf(untranslated, { locale, today: "2026-12-26" });
+      expect(head.links).toEqual([{ href: address, rel: "canonical" }]);
+      expect(contentOf(head, "og:url")).toBe(address);
+      expect(contentOf(head, "og:locale:alternate")).toBeNull();
+      expect(head.scripts[0]?.children).not.toContain(`${address}?lang=en`);
+    }
+  });
+});
+
 describe("robots.txt", () => {
   it("opens only the home page, the courses, the sitemap and the files they are drawn with", () => {
     const lines = robotsTxt(ORIGIN).split("\n");
@@ -112,7 +167,7 @@ describe("robots.txt", () => {
     expect(lines.filter((line) => line.startsWith("Allow: ")).map((line) => line.slice(7))).toEqual(
       [
         "/$",
-        // A tagged link to the home page (`/?utm_source=…`).
+        // The home page in English (`/?lang=en`), or by a tagged link.
         "/?",
         "/sitemap.xml",
         "/assets/",

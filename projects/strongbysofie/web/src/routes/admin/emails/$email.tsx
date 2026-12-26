@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { z } from "zod";
 
 import { EmailPreviewView } from "@/components/admin/emails-view";
+import { searchLocale } from "@/lib/address-locale";
 import {
   EMAIL_VIEWS,
   EMAIL_WIDTHS,
@@ -24,14 +25,16 @@ export const Route = createFileRoute("/admin/emails/$email")({
   // Case, VAT, language, width and view live in the address, so a preview can be
   // linked to and the back button undoes a choice.
   validateSearch: z.object({
-    lang: z.enum(["sv", "en"]).optional(),
+    emailLang: z.enum(["sv", "en"]).optional(),
     variant: z.string().optional(),
     vat: z.enum(EMAIL_PREVIEW_VATS).optional(),
     view: z.enum(EMAIL_VIEWS).optional(),
     width: z.enum(EMAIL_WIDTHS).optional(),
   }),
   loaderDeps: (opts) => ({
-    lang: opts.search.lang,
+    emailLang: opts.search.emailLang,
+    // The default for `emailLang`.
+    lang: searchLocale(opts.search),
     variant: opts.search.variant,
     vat: opts.search.vat,
   }),
@@ -45,7 +48,7 @@ export const Route = createFileRoute("/admin/emails/$email")({
     const rendered = await renderPreview(
       {
         email,
-        lang: opts.deps.lang ?? getLocale(),
+        lang: opts.deps.emailLang ?? getLocale(),
         variant: opts.deps.variant ?? "",
         vat: opts.deps.vat ?? "",
       },
@@ -73,7 +76,7 @@ function EmailPreviewPage() {
   const search = emailPreviewSearch(email, {
     locale,
     query: {
-      lang: query.lang,
+      emailLang: query.emailLang,
       variant: query.variant,
       vat: query.vat,
       view: query.view,
@@ -90,7 +93,7 @@ function EmailPreviewPage() {
             async () =>
               await sendTest({
                 email,
-                locale: search.lang,
+                locale: search.emailLang,
                 variant: search.variant,
                 vat: search.vat,
               }),

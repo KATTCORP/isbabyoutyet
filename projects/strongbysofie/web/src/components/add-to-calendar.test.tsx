@@ -47,8 +47,8 @@ test("a day's icon opens a native popover with Google Kalender and the .ics for 
   expect(calendar?.button.getAttribute("title")).toBe(m.calendar_add_day({ day: "torsdagar" }));
   expect(calendar?.labels).toEqual([m.calendar_google(), m.calendar_other()]);
   expect(calendar?.hrefs).toEqual([
-    "/calendar/mamma-2027/google/thu",
-    "/calendar/mamma-2027.ics?sessions=thu",
+    "/calendar/mamma-2027/google/thu?lang=sv",
+    "/calendar/mamma-2027.ics?sessions=thu&lang=sv",
   ]);
   // Google opens in a new tab; the .ics file opens where it is.
   expect(calendar?.popover.querySelectorAll('a[target="_blank"][rel="noopener"]')).toHaveLength(1);
@@ -91,13 +91,18 @@ test("two on one page open their own popovers, each anchored to its own button",
 
 test("a booking's one link puts every booked day in the calendar at once, in the order chosen", async () => {
   using view = await renderWithRouter(
-    <BookingCalendarLink className={undefined} sessionIds={["thu", "tue"]} slug="mamma-2027" />,
+    <BookingCalendarLink
+      className={undefined}
+      locale="sv"
+      sessionIds={["thu", "tue"]}
+      slug="mamma-2027"
+    />,
   );
 
   const links = view.container.querySelectorAll("a");
   expect(links).toHaveLength(1);
   expect(links[0]?.textContent).toBe(m.calendar_booking());
-  expect(links[0]?.getAttribute("href")).toBe("/calendar/mamma-2027.ics?sessions=thu,tue");
+  expect(links[0]?.getAttribute("href")).toBe("/calendar/mamma-2027.ics?sessions=thu,tue&lang=sv");
 });
 
 const IOS_INSTAGRAM =
@@ -141,15 +146,20 @@ function tap(input: { container: HTMLElement; selector: string; userAgent: strin
 test("in an in-app browser, every calendar link goes to the system browser instead", async () => {
   using view = await renderWithRouter(
     <>
-      <BookingCalendarLink className={undefined} sessionIds={["thu", "tue"]} slug="mamma-2027" />
+      <BookingCalendarLink
+        className={undefined}
+        locale="sv"
+        sessionIds={["thu", "tue"]}
+        slug="mamma-2027"
+      />
       <SessionCalendarButton course={COURSE} locale="sv" session={THURSDAY} />
     </>,
   );
 
   for (const selector of [
     "[data-booking-calendar]",
-    'a[href$="/google/thu"]',
-    'a[href$=".ics?sessions=thu"]',
+    'a[href$="/google/thu?lang=sv"]',
+    'a[href$=".ics?sessions=thu&lang=sv"]',
   ]) {
     using tapped = tap({ container: view.container, selector, userAgent: IOS_INSTAGRAM });
     expect(tapped.followed).toBe(false);
@@ -164,7 +174,7 @@ test("in Safari, the calendar links are followed as they are", async () => {
 
   using tapped = tap({
     container: view.container,
-    selector: 'a[href$=".ics?sessions=thu"]',
+    selector: 'a[href$=".ics?sessions=thu&lang=sv"]',
     userAgent: IOS_SAFARI,
   });
   expect(tapped.followed).toBe(true);

@@ -8,6 +8,7 @@
  * up by; the token itself is kept sealed (`personalData.ts`), for the links
  * in the participant's emails. It is never logged.
  */
+import type { SupportedLocale } from "./i18n";
 
 const TOKEN_BYTES = 16;
 
@@ -38,7 +39,11 @@ export async function hashAccessToken(token: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Where a booking's page is: `<site>/booking/<token>`. */
-export function bookingPageUrl(opts: { siteUrl: string; token: string }) {
-  return `${opts.siteUrl.replace(/\/$/, "")}/booking/${opts.token}`;
+/**
+ * Where a booking's page is, in the language it was made in:
+ * `<site>/booking/<token>?lang=en`. Without `?lang=` it would open in the
+ * browser's language, which needn't be the booking's.
+ */
+export function bookingPageUrl(opts: { locale: SupportedLocale; siteUrl: string; token: string }) {
+  return `${opts.siteUrl.replace(/\/$/, "")}/booking/${opts.token}?lang=${opts.locale}`;
 }

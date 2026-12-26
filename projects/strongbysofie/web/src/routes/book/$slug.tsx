@@ -4,6 +4,7 @@ import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { useConvex } from "convex/react";
 
 import { BookingPageView } from "@/components/booking/booking-page-view";
+import { searchLocale } from "@/lib/address-locale";
 import { book, publicCourseQuery, usePublicCourse } from "@/lib/bookings";
 import { hasDemoLogin } from "@/lib/has-demo-login";
 import { courseShare } from "@/lib/og/share-courses";
@@ -16,6 +17,7 @@ import { useLocale } from "@/lib/use-locale";
 import { getLocale } from "@/paraglide/runtime";
 
 export const Route = createFileRoute("/book/$slug")({
+  loaderDeps: (opts) => ({ lang: searchLocale(opts.search) }),
   // `$slug` is the course's id, its slug or an old one (`getPublicByRef`).
   // A draft, deleted or unknown course is a 404, and anything but the
   // current slug a permanent redirect to it with the query kept, both
