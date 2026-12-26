@@ -253,8 +253,8 @@ describe("home page with courses", () => {
       // One per session day, that day only: Google Kalender, then the .ics with just it.
       expect(calendarPopovers(card(course)).map((calendar) => calendar.hrefs)).toEqual(
         course.sessions.map((session) => [
-          `/calendar/${course.slug}/google/${session.id}`,
-          `/calendar/${course.slug}.ics?sessions=${session.id}`,
+          `/calendar/${course.slug}/google/${session.id}?lang=sv`,
+          `/calendar/${course.slug}.ics?sessions=${session.id}&lang=sv`,
         ]),
       );
     }

@@ -1,33 +1,21 @@
 /// <reference types="vite/client" />
-import { Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
+import { Link, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { legacyPolyfillsHeadScripts } from "@workspace/browser-support/head";
 import { Toaster } from "@workspace/ui/components/sonner";
 import type { ConvexReactClient } from "convex/react";
 import { ThemeProvider } from "next-themes";
 
 import type { AppQueryClient } from "@/lib/query-client";
-import { useLocale } from "@/lib/use-locale";
+import { keepAddressLocale } from "@/lib/address-locale";
+import { OG_LOCALES } from "@/lib/seo";
+import { useFollowAddressLocale, useLocale } from "@/lib/use-locale";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { AppFormProvider } from "@/components/app-form-provider";
 import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
 import { Logo } from "@/components/site-ui";
 import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
-import type { Locale } from "@/paraglide/runtime";
 import appCss from "@/styles/app.css?url";
-
-function ogLocale(locale: Locale) {
-  switch (locale) {
-    case "sv":
-      return "sv_SE";
-    case "en":
-      return "en_GB";
-    default: {
-      const _exhaustive: never = locale;
-      return _exhaustive;
-    }
-  }
-}
 
 /** What the router gives every route (`getRouter`). */
 export type RouterContext = {
@@ -37,10 +25,11 @@ export type RouterContext = {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,
+  // Every link on a page at `?lang=en` leads on in English.
+  search: { middlewares: [keepAddressLocale] },
   // Runs again on the in-place switch's navigation. On the server the locale
   // is ALS-scoped by paraglideMiddleware + custom Accept-Language strategy.
   head: () => {
-    const locale = getLocale();
     return {
       links: [
         { href: appCss, rel: "stylesheet" },
@@ -56,7 +45,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         { title: m.app_name() },
         { content: m.site_summary(), name: "description" },
         { content: m.app_name(), property: "og:site_name" },
-        { content: ogLocale(locale), property: "og:locale" },
+        { content: OG_LOCALES[getLocale()], property: "og:locale" },
         { content: "#0d0b0a", name: "theme-color" },
       ],
       scripts: legacyPolyfillsHeadScripts(),
@@ -67,6 +56,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootComponent() {
   const locale = useLocale();
+  useFollowAddressLocale();
   useSmoothScrollAfterMount();
 
   return (
@@ -110,16 +100,16 @@ function RootComponent() {
 function NotFoundComponent() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-start justify-center px-5 py-16 sm:px-8">
-      <a aria-label={m.not_found_home()} href="/">
+      <Link aria-label={m.not_found_home()} to="/">
         <Logo className="w-56 sm:w-72" />
-      </a>
+      </Link>
       <h1 className="mt-12 font-display text-5xl uppercase sm:text-6xl">{m.not_found_title()}</h1>
-      <a
+      <Link
         className="mt-8 inline-flex min-h-12 items-center bg-primary px-7 text-[0.8125rem] font-semibold tracking-[0.16em] text-primary-foreground uppercase hover:opacity-90"
-        href="/"
+        to="/"
       >
         {m.not_found_home()}
-      </a>
+      </Link>
     </main>
   );
 }

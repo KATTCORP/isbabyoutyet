@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { AdminShell, NotAdminView } from "@/components/admin/admin-shell";
 import type { SignOutControl } from "@/components/admin/admin-shell";
+import { withoutAddressLocale } from "@/lib/address-locale";
 import { signOutThenGo } from "@/lib/auth-client";
 import { noIndexHeaders } from "@/lib/robots";
 import { useLocale } from "@/lib/use-locale";
@@ -39,7 +40,9 @@ export const Route = createFileRoute("/admin")({
       clearFormDrafts();
       throw redirect({
         replace: true,
-        search: { redirect: opts.location.href },
+        // Without its language, which goes to the login page's own address
+        // (`keepAddressLocale`): it may be changed there before coming back.
+        search: { redirect: withoutAddressLocale(opts.location.href) },
         to: "/auth/login",
       });
     }

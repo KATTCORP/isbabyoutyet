@@ -978,8 +978,8 @@ describe("the calendar", () => {
       );
       expect(calendarPopovers(view.container).map((calendar) => calendar.hrefs)).toEqual(
         course.sessions.map((session) => [
-          `/calendar/${course.slug}/google/${session.id}`,
-          `/calendar/${course.slug}.ics?sessions=${session.id}`,
+          `/calendar/${course.slug}/google/${session.id}?lang=sv`,
+          `/calendar/${course.slug}.ics?sessions=${session.id}&lang=sv`,
         ]),
       );
     },

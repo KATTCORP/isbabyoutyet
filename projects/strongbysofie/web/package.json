@@ -12,7 +12,7 @@
     "build:vercel": "vite build",
     "preview": "vite preview --port 3004",
     "setup-dev": "cp .env.example .env.local",
-    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy cookie custom-acceptLanguage baseLocale --output-structure message-modules --emit-ts-declarations --silent",
+    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy custom-addressLocale cookie custom-acceptLanguage baseLocale --output-structure message-modules --emit-ts-declarations --silent",
     "pretypecheck": "[ \"${SKIP_I18N_COMPILE:-}\" = 1 ] || pnpm i18n:compile",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

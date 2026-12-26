@@ -4,6 +4,7 @@ import { SignupView } from "@/components/auth/signup-view";
 import { signUpThenGo } from "@/lib/auth-client";
 import { noIndexMeta } from "@/lib/robots";
 import { SIGNED_IN_HOME } from "@/lib/safe-redirect";
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/auth/signup")({
@@ -14,6 +15,8 @@ export const Route = createFileRoute("/auth/signup")({
 });
 
 function SignupPage() {
+  // Re-render on an in-place language switch.
+  useLocale();
   const router = useRouter();
   const context = Route.useRouteContext();
 

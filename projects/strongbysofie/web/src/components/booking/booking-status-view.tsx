@@ -257,6 +257,7 @@ function Booking(props: {
       {booking.status === "cancelled" ? null : (
         <BookingCalendarLink
           className="mt-4"
+          locale={props.locale}
           sessionIds={booking.sessions.map((session) => session.id)}
           slug={course.slug}
         />

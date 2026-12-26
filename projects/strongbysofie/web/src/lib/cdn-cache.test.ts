@@ -288,6 +288,87 @@ describe("finishCaching", () => {
     ).toEqual(privateHeaders);
   });
 
+  it("shares an address that names its language by itself, whatever the visitor's", () => {
+    const english = { keyedLocale: null, locale: "en" } as const satisfies Omit<
+      CdnCacheOptions,
+      "request"
+    >;
+    const anonymous = finishCaching(html(), {
+      ...english,
+      request: request("/?lang=en", { headers: sv }),
+    });
+    // The CDN keys a visitor with a locale cookie under it as well.
+    const withCookie = finishCaching(html(), {
+      ...english,
+      keyedLocale: "sv",
+      request: request("/book/x?lang=en", {
+        headers: { ...sv, cookie: "PARAGLIDE_LOCALE=sv" },
+      }),
+    });
+
+    for (const response of [anonymous, withCookie]) {
+      expect(cacheHeaders(response)).toEqual({
+        cacheControl: "public, max-age=0, must-revalidate",
+        cdnCacheControl: COURSE_PAGE,
+        tags: "courses",
+        vary: null,
+      });
+    }
+  });
+
+  it("never shares such an address in another language, or a signed-in visitor's", () => {
+    const wrongLanguage = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/?lang=en", { headers: sv }),
+    });
+    const signedIn = finishCaching(html(), {
+      keyedLocale: "_",
+      locale: "en",
+      request: request("/?lang=en", {
+        headers: { ...sv, cookie: "__Secure-better-auth.session_token=abc" },
+      }),
+    });
+    // The key signed-in visitors read under, reached with a broken locale
+    // cookie: a copy there would be served to them.
+    const signedInKey = finishCaching(html(), {
+      keyedLocale: "_",
+      locale: "en",
+      request: request("/?lang=en", { headers: { ...sv, cookie: "PARAGLIDE_LOCALE=xx" } }),
+    });
+
+    expect(cacheHeaders(wrongLanguage)).toEqual(privateHeaders);
+    expect(cacheHeaders(signedIn)).toEqual(privateHeaders);
+    expect(cacheHeaders(signedInKey)).toEqual(privateHeaders);
+  });
+
+  it("treats a language the site doesn't have as none", () => {
+    const shared = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/?lang=de", { headers: sv }),
+    });
+    const cookieRendered = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/?lang=de", {
+        headers: { "accept-language": "en", cookie: "PARAGLIDE_LOCALE=sv" },
+      }),
+    });
+
+    expect(cacheHeaders(shared).vary).toBe("Accept-Language");
+    expect(cacheHeaders(cookieRendered)).toEqual(privateHeaders);
+  });
+
+  it("leaves the calendar's own ?lang= to the calendar", () => {
+    const file = finishCaching(html(), {
+      ...anonymousSv,
+      request: request("/calendar/x.ics?lang=en", { headers: sv }),
+    });
+
+    expect(cacheHeaders(file)).toMatchObject({
+      cdnCacheControl: COURSE_PAGE,
+      vary: "Accept-Language",
+    });
+  });
+
   it("never shares a signed-in render or a page that asks to stay private", () => {
     const signedIn = finishCaching(html(), {
       ...anonymousSv,
@@ -318,6 +399,19 @@ describe("finishCaching", () => {
         { ...anonymousSv, request: request(path, { headers: sv }) },
       );
       expect(cacheHeaders(response)).toEqual(privateHeaders);
+    }
+  });
+
+  it("keeps private pages private in the language their address names", () => {
+    for (const path of ["/admin", "/booking/abc123", "/auth/login"]) {
+      for (const keyedLocale of [null, "en"]) {
+        const response = finishCaching(html(), {
+          keyedLocale,
+          locale: "en",
+          request: request(`${path}?lang=en`, { headers: sv }),
+        });
+        expect(cacheHeaders(response)).toEqual(privateHeaders);
+      }
     }
   });
 

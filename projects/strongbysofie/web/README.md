@@ -57,8 +57,13 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   Every other page says `noindex` itself.
   - [`src/lib/seo.ts`](src/lib/seo.ts) makes both pages' `<head>`: title and
     description (a course's leads with when, how long and the price), a
-    canonical link without the query, and Open Graph and Twitter tags with
-    the page's own [share image](#share-images).
+    canonical link, and Open Graph and Twitter tags with the page's own
+    [share image](#share-images).
+  - Each page has an address per language: the bare one is Swedish to a
+    crawler, and `?lang=en` is English. The canonical link follows the
+    language the page is in, and `hreflang` links on both (and in the
+    sitemap) name both. Any other query is left out of it. A course whose
+    English texts repeat the Swedish (`isTranslated`) has only the bare one.
   - [`src/lib/structured-data.ts`](src/lib/structured-data.ts) makes their
     schema.org JSON-LD. Home: the site and Strong by Sofie (address, contact,
     the fixed picture `public/photos/og.jpg`). A
@@ -67,7 +72,8 @@ Run `pnpm dev-sofie` from the repo root to serve it at
     breadcrumbs. It holds only what the site knows, and never the places
     left, which change with every booking.
   - `/sitemap.xml` ([`src/lib/sitemap.ts`](src/lib/sitemap.ts)) lists the
-    home page and the courses that aren't over, read from Convex. If that
+    home page and the courses that aren't over, in both languages, read
+    from Convex. If that
     read fails so does the request: a sitemap without its courses would say
     they are gone.
   - `/robots.txt` ([`src/lib/robots.ts`](src/lib/robots.ts)) opens only
@@ -113,10 +119,28 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 - Copy is in
   `messages/{sv,en}.json` (Paraglide `m.*`), written in Sofie's own voice:
   warm, "du", exclamation marks, emoji as section markers.
-- **Locale** comes from the `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
+- **Locale** comes from the address when it names one (`?lang=en` or
+  `?lang=sv`, on every page:
+  [`src/lib/address-locale.ts`](src/lib/address-locale.ts)), then the
+  `PARAGLIDE_LOCALE` cookie, then `Accept-Language`
   (any `en-*` → `en`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
-  `sv`. The header button flips language without a reload
-  (`setLocaleInPlace`).
+  `sv`.
+  - The header's language toggle
+    ([`locale-switcher.tsx`](src/components/locale-switcher.tsx)) is a link
+    to the page itself with the other language's `?lang=`, so it works in a
+    new tab, for a crawler and without JavaScript. Pressed, it switches in
+    place: a half-filled form, the rest of the query and the `#hash` stay.
+    It also stores the choice in the cookie; nothing else does.
+  - Links and navigations from an address with `?lang=` keep it
+    (`keepAddressLocale`, the root route's search middleware), so English
+    pages lead to English pages whatever the cookie says. Use `Link` for
+    links between pages: a plain `<a href="/">` loses it.
+  - A route whose loader makes text (`getLocale()`) has
+    `searchLocale(opts.search)` in its `loaderDeps`, so a switch in place
+    runs it again: the home and course pages' titles and share images.
+  - The calendar links name the page's language, since `/calendar` and
+    `/og` read their own `?lang=` and never a page's.
+
 - **Dates, times, prices and counts stay on one line.** Do it in the markup,
   never with special characters in the messages: `whitespace-nowrap` on a
   short text, or [`OneLine`](src/components/one-line.tsx) for a date inside
@@ -125,7 +149,7 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   dates, prices, weekdays and counts with (and sends with a booking) from
   `useLocale()` ([`src/lib/use-locale.ts`](src/lib/use-locale.ts)) and
   passes it down as a prop. It reads Paraglide's `getLocale()`, the source
-  `m.*` copy reads, and `setLocaleInPlace` re-renders it. Don't put the
+  `m.*` copy reads, and `useFollowAddressLocale` re-renders it. Don't put the
   locale in route context: that is a snapshot, taken from the server render
   on hydration (a CDN-cached page may have been rendered in another
   language), so the copy switched while dates and prices stayed behind. Server HTML is cached on Vercel's CDN per locale
@@ -142,17 +166,17 @@ server. Server responses are decided in one place,
 step in [`src/server.ts`](src/server.ts)); static files in
 [`vercel.json`](vercel.json).
 
-| What                                                                                                                        | Browser (`Cache-Control`)                              | CDN (`Vercel-CDN-Cache-Control`)                          | Shared by                               | Dropped when                                                                                                                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`, `/book/<slug>`, `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>` (Google Calendar's `302`)                      | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=600`, tag `courses` | anonymous visitors with the same locale | a public course is written or a day of one fills up or gets a place back, or five minutes pass (then the next visitor within ten minutes gets the old copy while a new one renders): a quarter of an hour old at most |
-| Their old-address redirects (`308`)                                                                                         | `no-store`                                             | as above                                                  | as above                                | as above                                                                                                                                                                                                              |
-| `/og/home/<version>`, `/og/course/<slug>/<version>` ([Share images](#share-images): the version is a checksum of the image) | `public, max-age=31536000, immutable`                  | `s-maxage=31536000`                                       | everyone                                | never: a changed course or a new build is a new address                                                                                                                                                               |
-| `/sitemap.xml`                                                                                                              | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=600`, tag `courses` | everyone                                | as the course pages                                                                                                                                                                                                   |
-| `/robots.txt`                                                                                                               | `public, max-age=0, must-revalidate`                   | `s-maxage=86400, stale-while-revalidate=31536000`         | everyone                                | the next deploy                                                                                                                                                                                                       |
-| `/assets/*` (hashed by the build)                                                                                           | `public, max-age=31536000, immutable` (Vercel's own)   | the deployment                                            | everyone                                | never: a new build has new names                                                                                                                                                                                      |
-| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                            | `public, max-age=86400, stale-while-revalidate=604800` | `max-age=31536000`                                        | everyone                                | the next deploy (CDN); a day, or a week in the background (browser)                                                                                                                                                   |
-| `/calendar/admin/<token>.ics` ([The admins' calendar](#the-admins-calendar-of-every-class))                                 | `private, max-age=300` (the route's own)               | not kept                                                  | nobody                                  | five minutes pass                                                                                                                                                                                                     |
-| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes                  | `private, no-store`                                    | not kept                                                  | nobody                                  |                                                                                                                                                                                                                       |
+| What                                                                                                                        | Browser (`Cache-Control`)                              | CDN (`Vercel-CDN-Cache-Control`)                          | Shared by                                                                              | Dropped when                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/book/<slug>`, `/calendar/<slug>.ics`, `/calendar/<slug>/google/<day>` (Google Calendar's `302`)                      | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=600`, tag `courses` | anonymous visitors with the same locale; a page with `?lang=` is the same for them all | a public course is written or a day of one fills up or gets a place back, or five minutes pass (then the next visitor within ten minutes gets the old copy while a new one renders): a quarter of an hour old at most |
+| Their old-address redirects (`308`)                                                                                         | `no-store`                                             | as above                                                  | as above                                                                               | as above                                                                                                                                                                                                              |
+| `/og/home/<version>`, `/og/course/<slug>/<version>` ([Share images](#share-images): the version is a checksum of the image) | `public, max-age=31536000, immutable`                  | `s-maxage=31536000`                                       | everyone                                                                               | never: a changed course or a new build is a new address                                                                                                                                                               |
+| `/sitemap.xml`                                                                                                              | `public, max-age=0, must-revalidate`                   | `s-maxage=300, stale-while-revalidate=600`, tag `courses` | everyone                                                                               | as the course pages                                                                                                                                                                                                   |
+| `/robots.txt`                                                                                                               | `public, max-age=0, must-revalidate`                   | `s-maxage=86400, stale-while-revalidate=31536000`         | everyone                                                                               | the next deploy                                                                                                                                                                                                       |
+| `/assets/*` (hashed by the build)                                                                                           | `public, max-age=31536000, immutable` (Vercel's own)   | the deployment                                            | everyone                                                                               | never: a new build has new names                                                                                                                                                                                      |
+| `/photos/*`, `/email/*`, `/favicon.svg`, `/apple-touch-icon.png`                                                            | `public, max-age=86400, stale-while-revalidate=604800` | `max-age=31536000`                                        | everyone                                                                               | the next deploy (CDN); a day, or a week in the background (browser)                                                                                                                                                   |
+| `/calendar/admin/<token>.ics` ([The admins' calendar](#the-admins-calendar-of-every-class))                                 | `private, max-age=300` (the route's own)               | not kept                                                  | nobody                                                                                 | five minutes pass                                                                                                                                                                                                     |
+| Everything else: `/admin`, `/auth`, `/booking/<token>`, `/api/*`, server functions, `404`s, errors, writes                  | `private, no-store`                                    | not kept                                                  | nobody                                                                                 |                                                                                                                                                                                                                       |
 
 - **Per locale.** The course pages render in the visitor's language: the
   locale cookie, else `Accept-Language`. Vercel won't key its cache on
@@ -162,6 +186,13 @@ step in [`src/server.ts`](src/server.ts)); static files in
   cookie into a `?__locale=` key instead, which `server.ts` strips; without
   the cookie the copy varies on `Accept-Language`. A render is only shared
   under the key of the locale it was rendered in.
+- **A page's address with a language** (`/?lang=en`,
+  `/book/<slug>?lang=en`) renders the same for every anonymous visitor, so
+  it is shared whatever their cookie or `Accept-Language`, and only when it
+  was rendered in that language. Vercel still keeps a copy per locale
+  cookie, since the cookie's `?__locale=` key is part of the address too.
+  The calendar's `?lang=` is not a page's: those answers are shared like
+  the bare addresses.
 - **Signed-in visitors** (a Better Auth cookie) get a key of their own,
   which is never shared, so they never get the anonymous copy and their
   render (which carries their Convex token) is never stored.
@@ -454,7 +485,7 @@ Seven sections, in the header of every admin page:
 | `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full, "mark as paid", "cancel", CSV. Each booking's anchor is its reference                                                                                                                                                                                                                                                                                               |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV of what the filter shows                                                                                                                                                                                                                                                                                        |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                                                                                                        |
-| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?lang=`, `?width=`, `?view=`)                 | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                            |
+| `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?emailLang=`, `?width=`, `?view=`)            | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                            |
 | `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class)); "Mejl om bokningar" (`#notifications`), where each admin turns the new-booking email off for themselves (turning it off asks first, with `Ask` from `@workspace/ui-patterns`) |
 | `/admin/advanced/activity` (`?reference=`, `?machine=`, `?problems=`, `?before=`), `/admin/advanced/api-keys` | Avancerat, a tab each: the log of the bookings' machines (the booking, its admin notice) and their emails', and for one booking their diagrams with the path taken ([backend: Activity](../backend/README.md#activity)); the MCP API keys and their latest calls. `/admin/api-keys` redirects (301) to the second                                                                                  |
 

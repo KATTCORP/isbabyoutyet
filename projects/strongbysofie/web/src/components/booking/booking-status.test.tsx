@@ -462,7 +462,7 @@ test("one calendar link has exactly the days booked, until the booking is cancel
       />,
     );
     expect(calendarLinks(view.container)).toEqual([
-      "/calendar/mammatraning-var-2027.ics?sessions=thu",
+      "/calendar/mammatraning-var-2027.ics?sessions=thu&lang=sv",
     ]);
   }
 
@@ -477,7 +477,7 @@ test("one calendar link has exactly the days booked, until the booking is cancel
     );
     // Two days booked: still one link, both days in one file, and no Google link per day.
     expect(calendarLinks(both.container)).toEqual([
-      "/calendar/mammatraning-var-2027.ics?sessions=tue,thu",
+      "/calendar/mammatraning-var-2027.ics?sessions=tue,thu&lang=sv",
     ]);
     expect(screen.getByRole("link", { name: m.calendar_booking() })).toBeTruthy();
     expect(both.container.querySelector('a[href*="/google/"]')).toBeNull();

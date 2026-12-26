@@ -17,14 +17,14 @@ test("only the emails the site sends have a preview", () => {
 
 test("what the address leaves out is the default: the page's language, the first case, with VAT, as email, desktop", () => {
   const none: Parameters<typeof emailPreviewSearch>[1]["query"] = {
-    lang: undefined,
+    emailLang: undefined,
     variant: undefined,
     vat: undefined,
     view: undefined,
     width: undefined,
   };
   expect(emailPreviewSearch("receipt", { locale: "en", query: none })).toEqual({
-    lang: "en",
+    emailLang: "en",
     variant: "course",
     vat: "registered",
     view: "html",
@@ -33,9 +33,21 @@ test("what the address leaves out is the default: the page's language, the first
   expect(
     emailPreviewSearch("receipt", {
       locale: "en",
-      query: { lang: "sv", variant: "single", vat: "unregistered", view: "text", width: "phone" },
+      query: {
+        emailLang: "sv",
+        variant: "single",
+        vat: "unregistered",
+        view: "text",
+        width: "phone",
+      },
     }),
-  ).toEqual({ lang: "sv", variant: "single", vat: "unregistered", view: "text", width: "phone" });
+  ).toEqual({
+    emailLang: "sv",
+    variant: "single",
+    vat: "unregistered",
+    view: "text",
+    width: "phone",
+  });
   // A case the email doesn't have shows its first.
   expect(
     emailPreviewSearch("receipt", { locale: "sv", query: { ...none, variant: "course-payment" } })

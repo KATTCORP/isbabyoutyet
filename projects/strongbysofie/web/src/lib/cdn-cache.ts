@@ -9,8 +9,10 @@
  * 2. **Shared per locale.** The course pages render in the visitor's
  *    language, so Vercel's CDN keeps one copy per locale: keyed by the
  *    locale cookie (`locale-cache-key.ts`) or, without one, by
- *    `Accept-Language`. A signed-in render is never shared (its HTML carries
- *    the visitor's Convex token).
+ *    `Accept-Language`. A page whose address names a language (`?lang=en`)
+ *    is the same for all of them, though the CDN still keeps a copy per
+ *    cookie key. A signed-in render is never shared (its HTML carries the
+ *    visitor's Convex token).
  * 3. **Until it changes.** Course pages and the sitemap are tagged `courses`, which a write
  *    to a public course, or a booking that fills a day or frees a full
  *    one's place, purges (`backend/convex/cdnPurge.ts`); other counts of
@@ -25,10 +27,11 @@
  */
 import { COURSES_CACHE_TAG } from "@strongbysofie/backend/src/cacheTags";
 
+import { addressLocale } from "@/lib/address-locale";
 import { LOCALE_KEYED_PATHS } from "@/lib/locale-cache-key";
 import { mapAcceptLanguage } from "@/lib/map-language-tag";
 import { hasSessionCookie } from "@/lib/session-cookie";
-import { baseLocale } from "@/paraglide/runtime";
+import { baseLocale, isLocale } from "@/paraglide/runtime";
 
 const FIVE_MINUTES_SECONDS = 300;
 const TEN_MINUTES_SECONDS = 600;
@@ -201,6 +204,12 @@ function isShareable(response: Response, opts: CdnCacheOptions & { cache: Shared
   if (opts.cache.sameFor === "everyone") {
     return true;
   }
+  const asked = addressLocale(new URL(request.url));
+  if (asked !== null) {
+    // Whatever the cookie or header says. Not under the never-shared key
+    // (`UNKNOWN_LOCALE_CACHE_KEY`), which signed-in visitors read too.
+    return asked === opts.locale && (opts.keyedLocale === null || isLocale(opts.keyedLocale));
+  }
   // Keyed by the locale cookie, it must have rendered that locale; keyed on
   // `Accept-Language`, what that header alone picks, so a cookie the CDN
   // routes did not see can never leak into the shared copy.
@@ -253,7 +262,11 @@ export function finishCaching(response: Response, opts: CdnCacheOptions) {
   }
   const vary = varyWithoutCookie(
     finished.headers.get("vary"),
-    cache.sameFor === "language" && opts.keyedLocale === null ? ["Accept-Language"] : [],
+    cache.sameFor === "language" &&
+      opts.keyedLocale === null &&
+      addressLocale(new URL(opts.request.url)) === null
+      ? ["Accept-Language"]
+      : [],
   );
   if (vary === "") {
     finished.headers.delete("Vary");

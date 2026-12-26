@@ -5,6 +5,8 @@
  *
  * Google shows events from `Event`
  * (https://developers.google.com/search/docs/appearance/structured-data/event).
+ * Each page's addresses are the ones in its own language; what a node is
+ * (`@id`) is the same in both.
  * Only facts the site has: nothing here is guessed, and nothing goes stale
  * on its own (places left change with every booking, so they are left out).
  */
@@ -17,6 +19,7 @@ import type {
 } from "@strongbysofie/backend/src/courses";
 import { DEFAULT_TIME_ZONE } from "@strongbysofie/backend/src/timeZone";
 
+import { localizedPath } from "@/lib/address-locale";
 import { localized, sessionsPerWeekLabel } from "@/lib/course-format";
 import { isSessionFull } from "@/lib/course-spots";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
@@ -227,6 +230,8 @@ type CourseDataInput = {
   readonly imagePath: string;
   readonly locale: Locale;
   readonly origin: string;
+  /** The page's canonical path, in its language. */
+  readonly path: string;
 };
 
 /**
@@ -236,7 +241,8 @@ type CourseDataInput = {
  */
 export function courseStructuredData(input: CourseDataInput): HeadScript {
   const { course, origin } = input;
-  const url = absoluteUrl(bookPath(course.slug), origin);
+  const id = absoluteUrl(bookPath(course.slug), origin);
+  const url = absoluteUrl(input.path, origin);
   const business = businessNode(origin);
   const name = localized(course.title, input.locale);
   const description = localized(course.summary, input.locale).replaceAll(/\s+/g, " ").trim();
@@ -277,7 +283,7 @@ export function courseStructuredData(input: CourseDataInput): HeadScript {
   }));
 
   const event: EventNode = {
-    "@id": `${url}#event`,
+    "@id": `${id}#event`,
     "@type": isSeries ? ["Event", "CourseInstance"] : "Event",
     courseMode: isSeries ? "Onsite" : undefined,
     description,
@@ -320,7 +326,7 @@ export function courseStructuredData(input: CourseDataInput): HeadScript {
     ...(isSeries
       ? [
           {
-            "@id": `${url}#course`,
+            "@id": `${id}#course`,
             "@type": "Course",
             description,
             hasCourseInstance: { "@id": event["@id"] },
@@ -335,7 +341,12 @@ export function courseStructuredData(input: CourseDataInput): HeadScript {
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", item: business.url, name: m.app_name(), position: 1 },
+        {
+          "@type": "ListItem",
+          item: absoluteUrl(localizedPath("/", input.locale), origin),
+          name: m.app_name(),
+          position: 1,
+        },
         { "@type": "ListItem", item: url, name, position: 2 },
       ],
     },

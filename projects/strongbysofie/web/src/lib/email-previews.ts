@@ -72,9 +72,9 @@ export function emailPreviewId(param: string): EmailPreviewId | null {
   return EMAIL_PREVIEW_IDS.find((id) => id === param) ?? null;
 }
 
-/** What the preview shows, all of it in the address. */
+/** What the preview shows, all of it in the address (`?lang=` there is the page's own language). */
 export type EmailPreviewSearch = {
-  readonly lang: Locale;
+  readonly emailLang: Locale;
   readonly variant: EmailPreviewVariant;
   readonly vat: EmailPreviewVat;
   readonly view: EmailView;
@@ -83,7 +83,7 @@ export type EmailPreviewSearch = {
 
 /** The address's choices, each left out meaning its default: the page's language, the first case, with VAT, as email, desktop. */
 export type EmailPreviewQuery = {
-  readonly lang: Locale | undefined;
+  readonly emailLang: Locale | undefined;
   readonly variant: string | undefined;
   readonly vat: EmailPreviewVat | undefined;
   readonly view: EmailView | undefined;
@@ -96,7 +96,7 @@ export function emailPreviewSearch(
   opts: { locale: Locale; query: EmailPreviewQuery },
 ): EmailPreviewSearch {
   return {
-    lang: opts.query.lang ?? opts.locale,
+    emailLang: opts.query.emailLang ?? opts.locale,
     variant: previewVariant({ email, variant: opts.query.variant ?? "" }),
     vat: previewVat(opts.query.vat ?? ""),
     view: opts.query.view ?? "html",

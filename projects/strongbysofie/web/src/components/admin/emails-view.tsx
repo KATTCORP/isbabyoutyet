@@ -158,16 +158,16 @@ export function EmailPreviewView(props: {
         ) : null}
         <Choices label={m.admin_emails_language()}>
           <Choice
-            active={search.lang === "sv"}
+            active={search.emailLang === "sv"}
             email={props.email}
             label={m.locale_sv()}
-            search={{ ...search, lang: "sv" }}
+            search={{ ...search, emailLang: "sv" }}
           />
           <Choice
-            active={search.lang === "en"}
+            active={search.emailLang === "en"}
             email={props.email}
             label={m.locale_en()}
-            search={{ ...search, lang: "en" }}
+            search={{ ...search, emailLang: "en" }}
           />
         </Choices>
         <Choices label={m.admin_emails_view()}>

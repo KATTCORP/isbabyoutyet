@@ -1,3 +1,4 @@
+import { addressLocale } from "@/lib/address-locale";
 import { mapAcceptLanguage, mapLanguageTag } from "@/lib/map-language-tag";
 import {
   cookieName,
@@ -6,6 +7,8 @@ import {
   isServer,
 } from "@/paraglide/runtime";
 
+/** `?lang=` in a page's address, ahead of everything the visitor brings. */
+const ADDRESS_STRATEGY = "custom-addressLocale";
 const STRATEGY = "custom-acceptLanguage";
 
 let registered = false;
@@ -18,15 +21,32 @@ function readLocaleCookie(cookieHeader: string | null | undefined) {
 }
 
 /**
- * Register Accept-Language mapping used by both SSR and the browser.
+ * Register the address's `?lang=` and the Accept-Language mapping, used by
+ * both SSR and the browser.
  * Must not import `.server` modules — Vite import-protection mocks those on the client
  * and would otherwise resolve locale to `[import-protection mock]`.
  */
-export function registerAcceptLanguageStrategy() {
+export function registerLocaleStrategies() {
   if (registered) {
     return;
   }
   registered = true;
+
+  defineCustomServerStrategy(ADDRESS_STRATEGY, {
+    getLocale: (request) =>
+      request === undefined ? undefined : (addressLocale(new URL(request.url)) ?? undefined),
+  });
+
+  defineCustomClientStrategy(ADDRESS_STRATEGY, {
+    // `window` is missing while a client component renders on the server.
+    getLocale: () =>
+      isServer || globalThis.window === undefined
+        ? undefined
+        : (addressLocale(globalThis.location) ?? undefined),
+    setLocale: () => {
+      // The address keeps its language until a navigation leaves it.
+    },
+  });
 
   defineCustomServerStrategy(STRATEGY, {
     getLocale: (request) => {
