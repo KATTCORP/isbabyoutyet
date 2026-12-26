@@ -105,6 +105,10 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   (any `en-*` → `en`, `sv*` → `sv`, see `src/lib/map-language-tag.ts`), then
   `sv`. The header button flips language without a reload
   (`setLocaleInPlace`).
+- **Dates, times, prices and counts stay on one line.** Do it in the markup,
+  never with special characters in the messages: `whitespace-nowrap` on a
+  short text, or [`OneLine`](src/components/one-line.tsx) for a date inside
+  a sentence.
 - **Formatting in the page's language:** a route reads the locale it formats
   dates, prices, weekdays and counts with (and sends with a booking) from
   `useLocale()` ([`src/lib/use-locale.ts`](src/lib/use-locale.ts)) and
@@ -517,7 +521,7 @@ Seven sections, in the header of every admin page:
   single class, with and without payment details) through the very
   `render*` functions the backend sends with, loaded on demand so React
   Email stays out of other pages. Every email with a price can be seen
-  from a seller who is VAT-registered at 6 % (the default) or who isn't
+  from a seller who is VAT-registered at 6% (the default) or who isn't
   ("Moms": `?vat=registered|unregistered`), whatever the saved seller
   details say. Case, VAT, language, width (600 / 375 px) and "as email" /
   "as text" are links in the address. The

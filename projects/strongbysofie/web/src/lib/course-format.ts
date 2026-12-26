@@ -143,7 +143,7 @@ export function priceLabel(amountSek: number, locale: Locale) {
 }
 
 /**
- * "Inkl. 6 % moms" / "Ingen moms tillkommer": whether a course's prices
+ * "Inkl. 6% moms" / "Ingen moms tillkommer": whether a course's prices
  * include VAT, as the seller details say. `null` (say nothing) until they
  * are saved.
  */

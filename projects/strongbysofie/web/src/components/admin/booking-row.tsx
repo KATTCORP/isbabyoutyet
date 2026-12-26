@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { OneLine } from "@/components/one-line";
 import { BookingStatusBadge } from "@/components/admin/admin-ui";
 import { momentLabel, summaryDays } from "@/lib/admin-bookings";
 import type { BookingSummary } from "@/lib/admin-bookings";
@@ -9,6 +10,8 @@ import type { Locale } from "@/paraglide/runtime";
 
 function RowBody(props: { booking: BookingSummary; locale: Locale }) {
   const booking = props.booking;
+  const booked = momentLabel(booking.createdAt, props.locale);
+  const days = summaryDays(booking, props.locale);
   return (
     <>
       <span className="flex flex-wrap items-center justify-between gap-2">
@@ -20,14 +23,17 @@ function RowBody(props: { booking: BookingSummary; locale: Locale }) {
         {booking.course.deleted ? m.admin_bookings_course_deleted() : null}
       </span>
       <span className="block text-sm text-muted-foreground">
-        {summaryDays(booking, props.locale)}
+        <OneLine keep={days.split(", ")} text={days} />
       </span>
       <span className="mt-1 block text-sm text-muted-foreground">
-        {m.admin_bookings_row_meta({
-          amount: priceLabel(booking.amountSek, props.locale),
-          booked: momentLabel(booking.createdAt, props.locale),
-          reference: booking.reference,
-        })}
+        <OneLine
+          keep={[booked]}
+          text={m.admin_bookings_row_meta({
+            amount: priceLabel(booking.amountSek, props.locale),
+            booked,
+            reference: booking.reference,
+          })}
+        />
       </span>
     </>
   );

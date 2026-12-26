@@ -1530,7 +1530,7 @@ test("a receipt keeps what it said when the course and the seller change afterwa
   await runAll(t);
   const receipt = emailsSent(env.log).find((email) => email.subject.includes("2027-001"));
   expect(receipt?.text).toContain("Momsreg.nr: SE000000000001");
-  expect(receipt?.text).toContain("varav moms (6 %)");
+  expect(receipt?.text).toContain("varav moms (6%)");
 });
 
 test("the confirmation and the notification say whether the price includes VAT, as the seller details say", async () => {
@@ -1553,8 +1553,8 @@ test("the confirmation and the notification say whether the price includes VAT, 
     seller: { ...DEMO_SELLER, vat: { ratePercent: 6, registered: true } },
   });
   const [registered, registeredNotice] = await bookAndRead("Bea Berg");
-  expect(registered).toContain("Pris: 1 650 kr\n      Inkl. 6\u00A0% moms");
-  expect(registeredNotice).toContain("Belopp: 1 650 kr\n        Inkl. 6\u00A0% moms");
+  expect(registered).toContain("Pris: 1 650 kr\n      Inkl. 6% moms");
+  expect(registeredNotice).toContain("Belopp: 1 650 kr\n        Inkl. 6% moms");
   await admin.mutation(api.settings.saveSeller, {
     seller: { ...DEMO_SELLER, vat: { registered: false } },
   });

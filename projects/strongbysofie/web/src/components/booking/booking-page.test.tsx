@@ -363,11 +363,7 @@ describe("days and price", () => {
     );
     using _view = view;
 
-    expect(
-      day(/Tisdagar/)
-        .closest("label")
-        ?.querySelectorAll("span span"),
-    ).toHaveLength(1);
+    expect(day(/Tisdagar/).closest("label")?.textContent).toBe("Tisdagar 10:00–11:00");
     fireEvent.click(day(/Tisdagar/));
     fireEvent.click(day(/Torsdagar/));
     fireEvent.click(day(/Tisdagar/));

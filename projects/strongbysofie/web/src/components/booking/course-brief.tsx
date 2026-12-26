@@ -2,6 +2,7 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 
 import { cn } from "@workspace/ui/lib/utils";
 
+import { SessionDay } from "@/components/one-line";
 import { SessionCalendarButton } from "@/components/add-to-calendar";
 import { CoursePrices, FACTS } from "@/components/course-card";
 import { CAPS, DOT_BEFORE, HEADING, MapsLink } from "@/components/site-ui";
@@ -11,7 +12,6 @@ import {
   isSingleClass,
   localized,
   priceVatNote,
-  sessionDayLabel,
 } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -41,15 +41,19 @@ export function CourseBrief(props: { course: PublicCourse; locale: Locale }) {
           <ul>
             {course.sessions.map((session) => (
               <li className="flex items-center gap-1 font-semibold" key={session.id}>
-                {sessionDayLabel(course, { locale: props.locale, session })}
+                <SessionDay course={course} locale={props.locale} session={session} />
                 <SessionCalendarButton course={course} locale={props.locale} session={session} />
               </li>
             ))}
           </ul>
           {isSingleClass(course) ? null : (
             <p className="mt-1 text-muted-foreground">
-              <span>{m.course_starts({ date: courseStartDate(course, props.locale) })}</span>
-              <span className={DOT_BEFORE}>{m.course_weeks({ weeks: course.weeks })}</span>
+              <span className="inline-block">
+                {m.course_starts({ date: courseStartDate(course, props.locale) })}
+              </span>
+              <span className={cn(DOT_BEFORE, "inline-block")}>
+                {m.course_weeks({ weeks: course.weeks })}
+              </span>
             </p>
           )}
         </dd>

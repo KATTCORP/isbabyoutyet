@@ -606,9 +606,8 @@ function vatHint() {
 test("VAT-registered: every price says it includes VAT at the seller's rate", async () => {
   using _view = await renderWithVat({ ratePercent: 6, registered: true });
 
-  // Testing Library reads the label's non-breaking space ("6\u00A0%") as a plain one.
-  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr, inkl. 6 % moms)")).toBeTruthy();
-  expect(screen.getByLabelText("Pris för 2 dagar i veckan (kr, inkl. 6 % moms)")).toBeTruthy();
+  expect(screen.getByLabelText("Pris för 1 dag i veckan (kr, inkl. 6% moms)")).toBeTruthy();
+  expect(screen.getByLabelText("Pris för 2 dagar i veckan (kr, inkl. 6% moms)")).toBeTruthy();
   expect(vatHint()).toBeNull();
 });
 

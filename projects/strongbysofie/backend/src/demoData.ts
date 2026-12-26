@@ -97,7 +97,7 @@ export const DEMO_SELLER: Seller = {
   name: "Sofie Exempelsson (demo)",
   organisationNumber: "000000-0000",
   payment: { bankgiro: "000-0000", swish: "070-174 06 99", termsDays: 10 },
-  // VAT-registered at 6 %, as Sofie's training is, so previews show the
+  // VAT-registered at 6%, as Sofie's training is, so previews show the
   // price's VAT note and receipts carry the VAT in their amounts.
   vat: { ratePercent: 6, registered: true },
 };

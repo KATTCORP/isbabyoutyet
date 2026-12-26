@@ -18,7 +18,7 @@ Each takes one input with the facts already formatted (the backend's
 [`emailInputs.ts`](../backend/src/emailInputs.ts) makes them: days, dates,
 amounts, the receipt's rows) plus `siteUrl` and `subjectPrefix`, and
 answers `{ subject, html, text }`. The confirmation and the notification
-take `vatNote` too ("Inkl. 6 % moms", "Ingen moms tillkommer" or `null`),
+take `vatNote` too ("Inkl. 6% moms", "Ingen moms tillkommer" or `null`),
 printed on the line under the price. The notification ends with a small
 `note` block, "Vill du inte få de här mejlen? Stäng av dem under
 Inställningar", linking to `<adminUrl>/settings#notifications`. The copy, in Sofie's voice, is in

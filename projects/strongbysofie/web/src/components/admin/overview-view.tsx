@@ -2,15 +2,16 @@ import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 
+import { CourseWhen } from "@/components/admin/course-when";
+import { SessionDay } from "@/components/one-line";
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
 import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/publish-course";
 import type { PublishCourses } from "@/components/admin/publish-course";
 import { emailStatusLabel, momentLabel, sentEmailLabel } from "@/lib/admin-bookings";
 import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
-import { courseWhenLabel } from "@/lib/admin-courses";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
-import { localized, sessionDayLabel } from "@/lib/course-format";
+import { localized } from "@/lib/course-format";
 import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -59,7 +60,7 @@ function DraftsAttention(props: { todo: DraftsTodo }) {
                   {localized(draft.title, props.todo.locale)}
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {courseWhenLabel(draft, props.todo.locale)}
+                  <CourseWhen course={draft} locale={props.todo.locale} />
                 </span>
               </span>
               <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -130,7 +131,7 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
                   status: emailStatusLabel(problem),
                 })}
               </span>
-              <span className="block text-muted-foreground">
+              <span className="block whitespace-nowrap text-muted-foreground">
                 {momentLabel(problem.statusAt, props.todo.locale)}
               </span>
               {problem.problem === null ? null : (
@@ -275,7 +276,7 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
       <ul className="mt-2 space-y-1 text-sm">
         {course.sessions.map((session) => (
           <li className="flex flex-wrap justify-between gap-x-4" key={session.id}>
-            <span>{sessionDayLabel(course, { locale: props.locale, session })}</span>
+            <SessionDay course={course} locale={props.locale} session={session} />
             <span className="text-muted-foreground">
               {spotsLabel({ session, spotsPerSession: course.spotsPerSession }) ??
                 m.admin_overview_no_limit()}

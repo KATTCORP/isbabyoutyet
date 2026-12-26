@@ -28,7 +28,7 @@ test("an email's preview is rendered in the loader, in the page's language unles
   expect(sv.rendered.subject).toBe("Du är bokad: Mammaträning vår 🥊");
   // The first case: a course, with bankgiro and Swish, from a seller with VAT.
   expect(sv.rendered.text).toContain("bankgiro 000-0000");
-  expect(sv.rendered.text).toContain("Inkl. 6\u00A0% moms");
+  expect(sv.rendered.text).toContain("Inkl. 6% moms");
 
   const en = await loader({
     deps: { lang: "en", variant: "single-pay-later", vat: "unregistered" },

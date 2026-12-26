@@ -39,7 +39,7 @@ function demoCourse(slug: string): CourseFields {
 }
 
 /**
- * The made-up seller's VAT in each case: registered at 6 % (the rate for
+ * The made-up seller's VAT in each case: registered at 6% (the rate for
  * sports and exercise), or not registered. Set here rather than read from
  * `DEMO_SELLER`, so both can always be previewed.
  */

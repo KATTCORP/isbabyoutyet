@@ -62,14 +62,14 @@ test("the receipt's cases: a course or a single class, each from a seller with o
 
   const course = await receipt("course", "registered");
   expect(course.text).toContain("Organisationsnummer: 000000-0000\nMomsreg.nr: SE000000000001");
-  expect(course.text).toContain("varav moms (6 %): 93,40 kr (1 556,60 kr exkl. moms)");
+  expect(course.text).toContain("varav moms (6%): 93,40 kr (1 556,60 kr exkl. moms)");
   expect(course.text).not.toContain("Ingen moms");
   const courseWithout = await receipt("course", "unregistered");
   expect(courseWithout.text).toContain("Moms: Ingen moms debiteras");
   expect(courseWithout.text).not.toMatch(/Momsreg\.nr|varav moms/);
 
   const single = await receipt("single", "registered");
-  expect(single.text).toContain("varav moms (6 %): 8,49 kr");
+  expect(single.text).toContain("varav moms (6%): 8,49 kr");
   expect(single.text).toContain("Momsreg.nr: SE000000000001");
   expect(single.subject).toBe("Ditt kvitto 2026-013");
   expect((await receipt("single", "unregistered")).text).toContain("Ingen moms debiteras");
@@ -88,7 +88,7 @@ test("the confirmation and the notification say whether the price includes VAT, 
   for (const variant of EMAIL_PREVIEWS["booking-confirmation"]) {
     expect(
       await text({ email: "booking-confirmation", locale: "sv", variant, vat: "registered" }),
-    ).toMatch(/Pris: [\d ]+ kr\n {6}Inkl\. 6\u00A0% moms\n/);
+    ).toMatch(/Pris: [\d ]+ kr\n {6}Inkl\. 6% moms\n/);
     expect(
       await text({ email: "booking-confirmation", locale: "en", variant, vat: "unregistered" }),
     ).toMatch(/Price: SEK [\d,]+\n {7}No VAT added\n/);
@@ -96,7 +96,7 @@ test("the confirmation and the notification say whether the price includes VAT, 
   for (const variant of EMAIL_PREVIEWS["booking-notification"]) {
     expect(
       await text({ email: "booking-notification", locale: "sv", variant, vat: "registered" }),
-    ).toContain("Inkl. 6\u00A0% moms");
+    ).toContain("Inkl. 6% moms");
     expect(
       await text({ email: "booking-notification", locale: "sv", variant, vat: "unregistered" }),
     ).toContain("Ingen moms tillkommer");

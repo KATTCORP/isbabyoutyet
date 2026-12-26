@@ -32,9 +32,11 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
             {coursesBooked(customer, props.locale)}
           </span>
           <span className="block text-sm text-muted-foreground">
-            {m.admin_customers_last_booked({
-              when: momentLabel(customer.lastBookedAt, props.locale),
-            })}
+            <span className="whitespace-nowrap">
+              {m.admin_customers_last_booked({
+                when: momentLabel(customer.lastBookedAt, props.locale),
+              })}
+            </span>
           </span>
         </summary>
         <div className="border-t border-border bg-card/40 p-4">

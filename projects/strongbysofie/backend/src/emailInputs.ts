@@ -94,14 +94,14 @@ function chosenDays(context: BookingNotificationContext, locale: SupportedLocale
 
 const VAT_NOTE = {
   en: { included: (rate: string) => `Incl. ${rate}% VAT`, none: "No VAT added" },
-  sv: { included: (rate: string) => `Inkl. ${rate}\u00A0% moms`, none: "Ingen moms tillkommer" },
+  sv: { included: (rate: string) => `Inkl. ${rate}% moms`, none: "Ingen moms tillkommer" },
 } as const satisfies Record<
   SupportedLocale,
   { readonly included: (rate: string) => string; readonly none: string }
 >;
 
 /**
- * "Inkl. 6 % moms" / "Ingen moms tillkommer": the line the course pages put
+ * "Inkl. 6% moms" / "Ingen moms tillkommer": the line the course pages put
  * under a price (`priceVatNote` in the web app), for under the email's.
  * `null` (say nothing) until the seller details are saved.
  */

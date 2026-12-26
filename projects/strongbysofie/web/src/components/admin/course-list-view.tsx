@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 
+import { CourseWhen } from "@/components/admin/course-when";
+import { SessionDay } from "@/components/one-line";
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { CourseGroupBadge } from "@/components/admin/course-status-badge";
 import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/publish-course";
@@ -10,13 +12,12 @@ import {
   COURSE_FILTERS,
   courseFilterLabel,
   courseGroupHeading,
-  courseWhenLabel,
   filterShows,
   groupedCourses,
   isQuietGroup,
 } from "@/lib/admin-courses";
 import type { AdminCourseSummary, CourseFilter, CourseGroup, DaySpots } from "@/lib/admin-courses";
-import { courseKindLabel, localized, sessionDayLabel } from "@/lib/course-format";
+import { courseKindLabel, localized } from "@/lib/course-format";
 import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -117,7 +118,9 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
         >
           <span className="block font-semibold">{localized(course.title, context.locale)}</span>
           <span className="block text-sm text-muted-foreground">
-            {[courseKindLabel(course.kind), courseWhenLabel(course, context.locale)].join(" · ")}
+            {courseKindLabel(course.kind)}
+            {" · "}
+            <CourseWhen course={course} locale={context.locale} />
           </span>
         </Link>
         <CourseGroupBadge group={context.group} />
@@ -125,7 +128,7 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
       <ul className="space-y-1 text-sm">
         {course.sessions.map((session) => (
           <li className="flex flex-wrap justify-between gap-x-4" key={session.id}>
-            <span>{sessionDayLabel(course, { locale: context.locale, session })}</span>
+            <SessionDay course={course} locale={context.locale} session={session} />
             <span className="text-muted-foreground">
               {daySpots(course, { count: context.count, id: session.id })}
             </span>

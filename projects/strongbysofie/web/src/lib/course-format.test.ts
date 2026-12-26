@@ -32,10 +32,8 @@ describe("course-format", () => {
 
   it("says whether prices include VAT, as the seller details do", () => {
     overwriteGetLocale(() => "sv");
-    expect(priceVatNote({ ratePercent: 6, registered: true }, "sv")).toBe("Inkl. 6\u00A0% moms");
-    expect(priceVatNote({ ratePercent: 6.5, registered: true }, "sv")).toBe(
-      "Inkl. 6,5\u00A0% moms",
-    );
+    expect(priceVatNote({ ratePercent: 6, registered: true }, "sv")).toBe("Inkl. 6% moms");
+    expect(priceVatNote({ ratePercent: 6.5, registered: true }, "sv")).toBe("Inkl. 6,5% moms");
     expect(priceVatNote({ registered: false }, "sv")).toBe("Ingen moms tillkommer");
     expect(priceVatNote(null, "sv")).toBeNull();
     overwriteGetLocale(() => "en");

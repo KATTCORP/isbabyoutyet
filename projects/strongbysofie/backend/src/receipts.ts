@@ -160,7 +160,7 @@ function exactRate(ratePercent: number) {
 /**
  * The VAT in `amountSek`. Prices include VAT, so it is
  * `amount × rate / (100 + rate)`, rounded half up to the öre: 93,40 kr of
- * 1 650 kr at 6 %. Worked in whole öre with exact integers, so a half öre
+ * 1 650 kr at 6%. Worked in whole öre with exact integers, so a half öre
  * always rounds up and the VAT and the net always add up to the amount.
  */
 export function receiptVat(opts: { amountSek: number; vat: SellerVat }): ReceiptVat {
@@ -391,7 +391,7 @@ const RECEIPT_COPY = {
     sessionCount: (opts: { count: number; perWeek: number }) =>
       `${opts.count} pass (${opts.perWeek} per vecka)`,
     start: (opts: { day: string; weeks: number }) => `Start ${opts.day}, ${opts.weeks} veckor`,
-    vatIncluded: (ratePercent: number) => `varav moms (${String(ratePercent).replace(".", ",")} %)`,
+    vatIncluded: (ratePercent: number) => `varav moms (${String(ratePercent).replace(".", ",")}%)`,
   },
 } as const satisfies Record<SupportedLocale, ReceiptCopy>;
 

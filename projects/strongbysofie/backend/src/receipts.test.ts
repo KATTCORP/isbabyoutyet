@@ -198,7 +198,7 @@ test("the Swedish receipt names every field", () => {
         ].join("\n"),
       ],
       ["Belopp", "1 650,00 kr"],
-      ["varav moms (6 %)", "93,40 kr (1 556,60 kr exkl. moms)"],
+      ["varav moms (6%)", "93,40 kr (1 556,60 kr exkl. moms)"],
       ["Betalningsdatum", "12 januari 2027"],
       ["Betalsätt", "Bankgiro"],
       ["Bokningsnummer", "Q2MXHP"],

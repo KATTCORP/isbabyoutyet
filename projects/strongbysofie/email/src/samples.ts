@@ -3,7 +3,7 @@
  * and the render tests. Formatted by hand the way the backend formats them;
  * the admin's email preview builds its own through the backend instead.
  * Nobody here is real, and bankgiro `000-0000` is nobody's. The seller is
- * VAT-registered at 6 %; the tests cover one who isn't.
+ * VAT-registered at 6%; the tests cover one who isn't.
  */
 import type {
   BookingConfirmationEmailInput,
@@ -45,7 +45,7 @@ export const SAMPLE_CONFIRMATION: BookingConfirmationEmailInput = {
   schedule: { start: "19 januari 2027", weeks: 6 },
   siteUrl: SITE_URL,
   subjectPrefix: "",
-  vatNote: "Inkl. 6\u00A0% moms",
+  vatNote: "Inkl. 6% moms",
 };
 
 export const SAMPLE_NOTIFICATION: BookingNotificationEmailInput = {
@@ -65,7 +65,7 @@ export const SAMPLE_NOTIFICATION: BookingNotificationEmailInput = {
   singleClass: false,
   siteUrl: SITE_URL,
   subjectPrefix: "",
-  vatNote: "Inkl. 6\u00A0% moms",
+  vatNote: "Inkl. 6% moms",
 };
 
 export const SAMPLE_RECEIPT: ReceiptEmailInput = {
@@ -89,7 +89,7 @@ export const SAMPLE_RECEIPT: ReceiptEmailInput = {
         "Mammaträning: Mammaträning vår\nStart 19 januari 2027, 6 veckor\nTisdagar 10:00–11:00\nTorsdagar 10:00–11:00\n12 pass (2 per vecka)",
       ],
       ["Belopp", "1 650,00 kr"],
-      ["varav moms (6 %)", "93,40 kr (1 556,60 kr exkl. moms)"],
+      ["varav moms (6%)", "93,40 kr (1 556,60 kr exkl. moms)"],
       ["Betalningsdatum", "12 januari 2027"],
       ["Betalsätt", "Bankgiro"],
       ["Bokningsnummer", "Q2MXHP"],

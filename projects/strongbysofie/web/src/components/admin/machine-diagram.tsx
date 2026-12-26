@@ -61,7 +61,9 @@ export function MachineDiagram(props: {
           {diagram.path.map((step, index) => (
             <li key={`${step.at}-${index}`}>
               <span className="font-mono">{step.event}</span>: {step.from} → {step.to}{" "}
-              <span className="text-muted-foreground">({momentLabel(step.at, props.locale)})</span>
+              <span className="whitespace-nowrap text-muted-foreground">
+                ({momentLabel(step.at, props.locale)})
+              </span>
             </li>
           ))}
         </ol>

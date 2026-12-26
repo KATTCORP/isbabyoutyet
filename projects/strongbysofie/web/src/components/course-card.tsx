@@ -2,6 +2,7 @@ import type { PublicCourse, PublicCourseSession } from "@strongbysofie/backend/s
 
 import { cn } from "@workspace/ui/lib/utils";
 
+import { SessionDay } from "@/components/one-line";
 import { SessionCalendarButton } from "@/components/add-to-calendar";
 import { BookLink } from "@/components/book-link";
 import {
@@ -23,7 +24,6 @@ import {
   isSingleClass,
   localized,
   priceLabel,
-  sessionDayLabel,
   sessionsPerWeekLabel,
 } from "@/lib/course-format";
 import { isBookable, spotsLabel } from "@/lib/course-spots";
@@ -58,7 +58,7 @@ export const FACTS =
   "grid grid-cols-[4rem_1fr] gap-x-4 text-base leading-[1.4] *:border-t *:border-border *:py-1.5 sm:grid-cols-[6rem_1fr] sm:text-[1.0625rem] sm:*:py-[0.9rem] [&>dt]:pt-[0.575rem] [&>dt]:text-[0.75rem] [&>dt]:font-semibold [&>dt]:tracking-[0.16em] [&>dt]:text-muted-foreground [&>dt]:uppercase sm:[&>dt]:pt-[1.15rem]";
 
 /** The places left on a session day: in ink, so it reads before the day's note. */
-const SPOTS = "block font-medium text-ink";
+const SPOTS = "block whitespace-nowrap font-medium text-ink";
 
 /** The facts of a booking: each label over its value on a phone, beside it on wider screens. */
 export const RECEIPT_FACTS =
@@ -123,7 +123,7 @@ export function CoursePrices(props: CoursePricesProps) {
     <ul>
       {props.course.prices.map((price) => (
         <li className="flex items-baseline justify-between gap-4" key={price.sessionsPerWeek}>
-          <span>{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
+          <span className="whitespace-nowrap">{sessionsPerWeekLabel(price.sessionsPerWeek)}</span>
           <span className="font-semibold tabular-nums">
             {priceLabel(price.amountSek, props.locale)}
           </span>
@@ -197,7 +197,7 @@ export function CourseCard(props: CourseCardProps) {
             {course.sessions.map((session) => (
               <li key={session.id}>
                 <span className="flex items-center gap-1 font-semibold">
-                  {sessionDayLabel(course, { locale: props.locale, session })}
+                  <SessionDay course={course} locale={props.locale} session={session} />
                   {props.book === "preview" ? null : (
                     <SessionCalendarButton
                       course={course}
@@ -217,8 +217,12 @@ export function CourseCard(props: CourseCardProps) {
           </ul>
           {isSingleClass(course) ? null : (
             <p className="mt-1 text-muted-foreground">
-              <span>{m.course_starts({ date: courseStartDate(course, props.locale) })}</span>
-              <span className={DOT_BEFORE}>{m.course_weeks({ weeks: course.weeks })}</span>
+              <span className="inline-block">
+                {m.course_starts({ date: courseStartDate(course, props.locale) })}
+              </span>
+              <span className={cn(DOT_BEFORE, "inline-block")}>
+                {m.course_weeks({ weeks: course.weeks })}
+              </span>
             </p>
           )}
         </dd>
