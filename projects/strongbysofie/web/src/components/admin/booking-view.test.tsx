@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { PaymentMethod } from "@strongbysofie/backend/src/bookings";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
@@ -87,6 +88,10 @@ function cancelling() {
 
 function pickDay(day: string) {
   fireEvent.change(screen.getByLabelText(m.admin_booking_paid_on()), { target: { value: day } });
+}
+
+function pickMethod(method: PaymentMethod) {
+  fireEvent.change(screen.getByLabelText(m.admin_booking_method()), { target: { value: method } });
 }
 
 function hrefOf(name: string) {
@@ -206,7 +211,7 @@ test("a deleted course's booking says so, links to no course, and can still be p
   expect(screen.getByRole("button", { name: m.admin_booking_cancel() })).toBeTruthy();
 });
 
-test("the payment day starts empty, and saving without one says so and sends nothing", async () => {
+test("the payment day and method start empty, and saving without them says so and sends nothing", async () => {
   const onMarkPaid = paying();
   using _view = await renderBooking({
     booking: ANNA,
@@ -216,6 +221,9 @@ test("the payment day starts empty, and saving without one says so and sends not
   });
 
   expect(screen.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on()).value).toBe("");
+  const method = screen.getByLabelText<HTMLSelectElement>(m.admin_booking_method());
+  expect(method.selectedOptions[0]?.textContent).toBe(m.admin_booking_method_choose());
+  expect(method.selectedOptions[0]?.disabled).toBe(true);
   // No day, no year, no series: no number is suggested.
   const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
   expect(sequence.value).toBe("");
@@ -226,6 +234,7 @@ test("the payment day starts empty, and saving without one says so and sends not
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect(await screen.findByText(m.admin_booking_error_paid_on_missing())).toBeTruthy();
+  expect(screen.getByText(m.admin_booking_error_method_missing())).toBeTruthy();
   expect(screen.queryByText(m.admin_booking_error_paid_on())).toBeNull();
   expect(onMarkPaid).not.toHaveBeenCalled();
 
@@ -233,6 +242,14 @@ test("the payment day starts empty, and saving without one says so and sends not
   expect(sequence.disabled).toBe(false);
   expect(sequence.value).toBe("002");
   expect(screen.queryByText(m.admin_booking_receipt_number_wait())).toBeNull();
+
+  // The day alone isn't enough.
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(screen.queryByText(m.admin_booking_error_paid_on_missing())).toBeNull();
+  });
+  expect(await screen.findByText(m.admin_booking_error_method_missing())).toBeTruthy();
+  expect(onMarkPaid).not.toHaveBeenCalled();
 });
 
 test("a receipt number typed for one year isn't kept for another", async () => {
@@ -252,7 +269,7 @@ test("a receipt number typed for one year isn't kept for another", async () => {
   expect(sequence.value).toBe("002");
 });
 
-test("marking as paid sends the booking, the day picked and bankgiro unless changed, and says the receipt number", async () => {
+test("marking as paid sends the booking, the day and the method picked, and says the receipt number", async () => {
   const onMarkPaid = paying();
   using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
   using _view = await renderBooking({
@@ -262,6 +279,7 @@ test("marking as paid sends the booking, the day picked and bankgiro unless chan
     onMarkPaid,
   });
 
+  pickMethod("bankgiro");
   pickDay("2027-01-15");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   await vi.waitFor(() => {
@@ -301,6 +319,7 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
   });
 
   const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  pickMethod("bankgiro");
   pickDay("2027-01-14");
   expect(screen.getByText("2027-")).toBeTruthy();
   expect(sequence.value).toBe("002");
@@ -351,6 +370,7 @@ test.each([
     onMarkPaid,
   });
 
+  pickMethod("bankgiro");
   pickDay(day);
   expect(document.querySelector("[data-receipt-number]")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
@@ -367,6 +387,7 @@ test("missing seller details stop the receipt, say so and link to the settings",
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("SELLER_MISSING")),
   });
 
+  pickMethod("bankgiro");
   pickDay("2027-01-14");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
@@ -391,6 +412,7 @@ test.each([
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing(code)),
   });
 
+  pickMethod("bankgiro");
   pickDay("2027-01-14");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
@@ -407,6 +429,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
       onCancel: cancelling(),
       onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("PAID_ON_INVALID")),
     });
+    pickMethod("bankgiro");
     pickDay("2027-01-14");
     fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
     await vi.waitFor(() => {
@@ -422,6 +445,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
     onCancel: cancelling(),
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(new Error("socket closed")),
   });
+  pickMethod("bankgiro");
   pickDay("2027-01-14");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect((await screen.findByRole("alert")).textContent).toBe(m.admin_booking_error_unknown());

@@ -130,7 +130,10 @@ function isPaymentDay(day: string, today: string) {
 
 function markPaidSchema(today: string) {
   return z.object({
-    method: z.enum(PAYMENT_METHODS),
+    // Empty until she picks one, like the day: the placeholder is no method.
+    method: z
+      .string()
+      .pipe(z.enum(PAYMENT_METHODS, { error: m.admin_booking_error_method_missing() })),
     // Empty until she picks one, so a date she didn't choose is never saved.
     paidOn: z
       .string()
@@ -149,18 +152,19 @@ function markPaidSchema(today: string) {
 }
 
 /**
- * "Markera som betald": the day the money arrived (empty: she always picks
- * it, as it can't be undone), how it came, and the receipt's number: `<year>-`
- * of that day, then the series' next, which Sofie may change (she numbers
- * receipts by hand too). Its field waits for the day, whose year decides the
- * series, and a number she typed goes when the year does.
+ * "Markera som betald": the day the money arrived and how it came (both
+ * empty: she always picks them, as it can't be undone), and the receipt's
+ * number: `<year>-` of that day, then the series' next, which Sofie may
+ * change (she numbers receipts by hand too). Its field waits for the day,
+ * whose year decides the series, and a number she typed goes when the year
+ * does.
  * Saving issues the receipt and emails it, and says its number; the booking
  * then shows as paid by itself. A number a receipt already has is refused.
  */
 export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnBooking }) {
   const form = useStandardForm({
     defaultValues: {
-      method: "bankgiro",
+      method: "",
       paidOn: "",
       receiptSequence: null,
     },
@@ -258,8 +262,12 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
                   <FormControl>
                     <NativeSelect
                       className="w-full [&_select]:h-11 [&_select]:text-base"
+                      required
                       {...field.field}
                     >
+                      <NativeSelectOption disabled value="">
+                        {m.admin_booking_method_choose()}
+                      </NativeSelectOption>
                       {PAYMENT_METHODS.map((method) => (
                         <NativeSelectOption key={method} value={method}>
                           {paymentMethodLabel(method)}

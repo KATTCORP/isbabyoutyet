@@ -603,9 +603,10 @@ Seven sections, in the header of every admin page:
   no other page and not on the server. The fonts cover Latin (Vietnamese too) and Cyrillic: emoji are left
   out, and any other letter (Greek, Arabic, …) prints as "?", unlike in the email. If anything fails, nothing is
   saved and a toast says so.
-- **Payment date:** "Markera som betald" starts without one, and says so if
-  it is saved without: the receipt can't be undone, so its date is always
-  one Sofie picked. Today at the latest.
+- **Payment date and method:** "Markera som betald" starts without either
+  ("Välj betalsätt" is a placeholder that can't be saved), and says which is
+  missing if it is saved without: the receipt can't be undone, so both are
+  always what Sofie picked. The date is today at the latest.
 - **Receipt number:** "Kvittonummer" waits for the payment date, whose year
   decides the series, then shows the year of
   the payment date, fixed (`2026-`) and flush with the number, then the
