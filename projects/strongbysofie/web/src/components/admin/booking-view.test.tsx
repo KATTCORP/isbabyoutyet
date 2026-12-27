@@ -85,6 +85,10 @@ function cancelling() {
   return vi.fn<Cancel>().mockResolvedValue(undefined);
 }
 
+function pickDay(day: string) {
+  fireEvent.change(screen.getByLabelText(m.admin_booking_paid_on()), { target: { value: day } });
+}
+
 function hrefOf(name: string) {
   return screen.getByRole("link", { name }).getAttribute("href");
 }
@@ -202,7 +206,53 @@ test("a deleted course's booking says so, links to no course, and can still be p
   expect(screen.getByRole("button", { name: m.admin_booking_cancel() })).toBeTruthy();
 });
 
-test("marking as paid sends the booking, today's date and bankgiro unless changed, and says the receipt number", async () => {
+test("the payment day starts empty, and saving without one says so and sends nothing", async () => {
+  const onMarkPaid = paying();
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid,
+  });
+
+  expect(screen.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on()).value).toBe("");
+  // No day, no year, no series: no number is suggested.
+  const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  expect(sequence.value).toBe("");
+  expect(sequence.disabled).toBe(true);
+  expect(screen.getByText(m.admin_booking_receipt_number_wait())).toBeTruthy();
+  expect(document.querySelector("[data-receipt-number]")).toBeNull();
+  expect(screen.queryByText("2027-")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(await screen.findByText(m.admin_booking_error_paid_on_missing())).toBeTruthy();
+  expect(screen.queryByText(m.admin_booking_error_paid_on())).toBeNull();
+  expect(onMarkPaid).not.toHaveBeenCalled();
+
+  pickDay("2027-01-14");
+  expect(sequence.disabled).toBe(false);
+  expect(sequence.value).toBe("002");
+  expect(screen.queryByText(m.admin_booking_receipt_number_wait())).toBeNull();
+});
+
+test("a receipt number typed for one year isn't kept for another", async () => {
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+
+  pickDay("2026-12-30");
+  fireEvent.change(sequence, { target: { value: "079" } });
+  pickDay("2026-12-29");
+  expect(sequence.value).toBe("079");
+  pickDay("2027-01-02");
+  expect(sequence.value).toBe("002");
+});
+
+test("marking as paid sends the booking, the day picked and bankgiro unless changed, and says the receipt number", async () => {
   const onMarkPaid = paying();
   using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
   using _view = await renderBooking({
@@ -212,9 +262,7 @@ test("marking as paid sends the booking, today's date and bankgiro unless change
     onMarkPaid,
   });
 
-  expect(screen.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on()).value).toBe(
-    "2027-01-15",
-  );
+  pickDay("2027-01-15");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   await vi.waitFor(() => {
     expect(onMarkPaid).toHaveBeenCalledOnce();
@@ -253,6 +301,7 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
   });
 
   const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  pickDay("2027-01-14");
   expect(screen.getByText("2027-")).toBeTruthy();
   expect(sequence.value).toBe("002");
   expect(
@@ -290,7 +339,10 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
   expect(onMarkPaid).toHaveBeenCalledOnce();
 });
 
-test("a payment can't be dated in the future, and nothing is sent", async () => {
+test.each([
+  ["in the future", "2027-01-16"],
+  ["with a year typed as 27", "0027-01-14"],
+])("a payment can't be dated %s, and nothing is sent", async (_what, day) => {
   const onMarkPaid = paying();
   using _view = await renderBooking({
     booking: ANNA,
@@ -299,9 +351,8 @@ test("a payment can't be dated in the future, and nothing is sent", async () => 
     onMarkPaid,
   });
 
-  fireEvent.change(screen.getByLabelText(m.admin_booking_paid_on()), {
-    target: { value: "2027-01-16" },
-  });
+  pickDay(day);
+  expect(document.querySelector("[data-receipt-number]")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
   expect(await screen.findByText(m.admin_booking_error_paid_on())).toBeTruthy();
@@ -316,6 +367,7 @@ test("missing seller details stop the receipt, say so and link to the settings",
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("SELLER_MISSING")),
   });
 
+  pickDay("2027-01-14");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
   const alert = await screen.findByRole("alert");
@@ -339,6 +391,7 @@ test.each([
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing(code)),
   });
 
+  pickDay("2027-01-14");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
 
   const alert = await screen.findByRole("alert");
@@ -354,6 +407,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
       onCancel: cancelling(),
       onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("PAID_ON_INVALID")),
     });
+    pickDay("2027-01-14");
     fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
     await vi.waitFor(() => {
       expect(screen.getByLabelText(m.admin_booking_paid_on()).getAttribute("aria-invalid")).toBe(
@@ -368,6 +422,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
     onCancel: cancelling(),
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(new Error("socket closed")),
   });
+  pickDay("2027-01-14");
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect((await screen.findByRole("alert")).textContent).toBe(m.admin_booking_error_unknown());
 });

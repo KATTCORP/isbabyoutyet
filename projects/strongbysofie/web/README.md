@@ -603,11 +603,15 @@ Seven sections, in the header of every admin page:
   no other page and not on the server. The fonts cover Latin (Vietnamese too) and Cyrillic: emoji are left
   out, and any other letter (Greek, Arabic, …) prints as "?", unlike in the email. If anything fails, nothing is
   saved and a toast says so.
-- **Receipt number:** "Markera som betald" has "Kvittonummer": the year of
+- **Payment date:** "Markera som betald" starts without one, and says so if
+  it is saved without: the receipt can't be undone, so its date is always
+  one Sofie picked. Today at the latest.
+- **Receipt number:** "Kvittonummer" waits for the payment date, whose year
+  decides the series, then shows the year of
   the payment date, fixed (`2026-`) and flush with the number, then the
   series' next number padded as issued (`074`), live from
   `bookings.receiptCounters`, and sent as `null` so the backend takes the
-  next. Only a number Sofie typed is sent, padded once she leaves the field;
+  next. Only a number Sofie typed is sent, padded once she leaves the field, and dropped if the date moves to another year;
   under it, "Kvittot får nummer 2026-074 ✨" follows what she types. A number a receipt already
   has is refused ("Kvitto 2026-074 finns redan…").
 
