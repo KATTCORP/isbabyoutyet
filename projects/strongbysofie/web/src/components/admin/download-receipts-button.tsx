@@ -53,7 +53,7 @@ export function DownloadReceiptButton(props: {
   );
 }
 
-/** Saves the receipts of the paid ones among `bookings` as a zip with a PDF each; disabled when none is paid. */
+/** Saves the receipts of the paid ones among `bookings` as a zip with a PDF each. Says how many; disabled when none is paid. */
 export function DownloadReceiptsButton(props: {
   bookings: ReadonlyArray<Pick<AdminBooking, "id" | "receiptNumber">>;
   /** The course they are all of, for the file's name; `null` for bookings across courses. */
@@ -65,7 +65,13 @@ export function DownloadReceiptsButton(props: {
   );
   return (
     <DownloadButton
-      label={m.admin_receipts_download()}
+      label={
+        bookingIds.length === 0
+          ? m.admin_receipts_download_none()
+          : bookingIds.length === 1
+            ? m.admin_receipts_download_one()
+            : m.admin_receipts_download({ count: bookingIds.length })
+      }
       onDownload={props.onDownload}
       request={
         bookingIds.length === 0 ? null : { bookingIds, courseSlug: props.courseSlug, kind: "zip" }

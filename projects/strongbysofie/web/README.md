@@ -583,7 +583,8 @@ Seven sections, in the header of every admin page:
   [`download-receipts.ts`](src/lib/download-receipts.ts)), for the
   bookkeeping: "Ladda ner kvitto (PDF)" on a paid booking's card, and on a
   deleted course's row at `/admin/bookings` (it has no card), saves
-  `kvitto-2027-001.pdf`. "Ladda ner kvitton (PDF)" beside the CSV button
+  `kvitto-2027-001.pdf`. "Ladda ner 12 kvitton (PDF)", beside the CSV
+  button and at `/admin/bookings` under the filters, whose picks it follows,
   saves the receipts of the paid bookings shown as a zip: one PDF per
   receipt, so each can be attached to its own entry in the books, in a
   folder per month paid (`2027-01/kvitto-2027-001.pdf`). No file name says

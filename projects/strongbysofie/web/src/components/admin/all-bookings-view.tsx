@@ -98,30 +98,10 @@ export function AllBookingsView(props: {
   return (
     <section className="space-y-6">
       <PageHeader
-        actions={
-          <>
-            <Button
-              className="h-11"
-              disabled={shown.length === 0}
-              onClick={() => {
-                props.onDownload(shown);
-              }}
-              type="button"
-              variant="secondary"
-            >
-              {m.admin_bookings_download_csv()}
-            </Button>
-            <DownloadReceiptsButton
-              bookings={shown}
-              courseSlug={null}
-              onDownload={props.onDownloadReceipts}
-            />
-          </>
-        }
+        actions={null}
         intro={m.admin_bookings_intro()}
         title={m.admin_bookings_title()}
       />
-      <p className="text-sm text-muted-foreground">{m.admin_receipts_hint()}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="bookings-course">{m.admin_bookings_filter_course()}</Label>
@@ -167,9 +147,31 @@ export function AllBookingsView(props: {
           </NativeSelect>
         </div>
       </div>
-      <p aria-live="polite" className="text-sm text-muted-foreground">
-        {m.admin_bookings_shown({ shown: shown.length, total: props.bookings.length })}
-      </p>
+      {/* Under the filters, as both download what they leave in the list. */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <p aria-live="polite" className="text-sm text-muted-foreground max-sm:w-full sm:mr-auto">
+            {m.admin_bookings_shown({ shown: shown.length, total: props.bookings.length })}
+          </p>
+          <Button
+            className="h-11"
+            disabled={shown.length === 0}
+            onClick={() => {
+              props.onDownload(shown);
+            }}
+            type="button"
+            variant="secondary"
+          >
+            {m.admin_bookings_download_csv()}
+          </Button>
+          <DownloadReceiptsButton
+            bookings={shown}
+            courseSlug={null}
+            onDownload={props.onDownloadReceipts}
+          />
+        </div>
+        <p className="text-sm text-muted-foreground">{m.admin_receipts_hint()}</p>
+      </div>
       {shown.length === 0 ? (
         <EmptyState body={m.admin_bookings_no_match_body()} title={m.admin_bookings_no_match()}>
           <Button

@@ -446,7 +446,7 @@ test("receipts download for the paid bookings the filter shows, a deleted course
   const bookings = [goneAndPaid, BEA_PAID, ANNA];
   using view = await renderBookings({ bookings, courseOrder: [], filter: NO_FILTER });
 
-  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download() }));
+  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download({ count: 2 }) }));
   expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
     bookingIds: [goneAndPaid.id, BEA_PAID.id],
     courseSlug: null,
@@ -466,7 +466,7 @@ test("receipts download for the paid bookings the filter shows, a deleted course
   });
 });
 
-test("the receipts button follows the filter, and is off when none shown is paid", async () => {
+test("the receipts button follows the filter, saying how many, and is off when none shown is paid", async () => {
   const bookings = [BEA_PAID, ANNA];
   {
     using view = await renderBookings({
@@ -474,7 +474,7 @@ test("the receipts button follows the filter, and is off when none shown is paid
       courseOrder: [],
       filter: { course: BEA_PAID.course.id, status: null },
     });
-    fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download() }));
+    fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
     expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
       bookingIds: [BEA_PAID.id],
       courseSlug: null,
@@ -487,7 +487,8 @@ test("the receipts button follows the filter, and is off when none shown is paid
     filter: { course: null, status: "booked" },
   });
   expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: m.admin_receipts_download() }).disabled,
+    screen.getByRole<HTMLButtonElement>("button", { name: m.admin_receipts_download_none() })
+      .disabled,
   ).toBe(true);
 });
 
