@@ -161,18 +161,10 @@ body {
   min-height: 100%;
 }
 
-/*
-  Smooths in-page `#anchor` jumps. Scoped to `.smooth-scroll`, which
-  `useSmoothScrollAfterMount` adds after the first mount, so a `#hash` load
-  snaps instead of animating down.
-*/
-html.smooth-scroll {
-  scroll-behavior: smooth;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.smooth-scroll {
-    scroll-behavior: auto;
+/* Smooths in-page `#anchor` jumps. The router opens other pages at once (`router.tsx`). */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }
 
