@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { bookingsCsv, bookingsCsvFilename } from "@/lib/bookings-csv";
+import { bookingsCsv } from "@/lib/bookings-csv";
 import type { BookingCsvRow } from "@/lib/bookings-csv";
 
 function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
@@ -111,9 +111,3 @@ test.each(["=1+1", "+cmd", "-2+3", "@SUM(A1)", "\tTab", "\rReturn"])(
     expect(cell.startsWith(`'${name}`) || cell.startsWith(`"'${name}`)).toBe(true);
   },
 );
-
-test("the file is named after what it lists", () => {
-  expect(bookingsCsvFilename("mammatraning-var-2027")).toBe("bokningar-mammatraning-var-2027.csv");
-  expect(bookingsCsvFilename("Tjejpasset höst")).toBe("bokningar-tjejpasset-host.csv");
-  expect(bookingsCsvFilename("")).toBe("bokningar.csv");
-});

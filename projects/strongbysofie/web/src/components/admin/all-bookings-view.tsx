@@ -12,6 +12,7 @@ import type { BookingSummary } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import type { BookingFilter } from "@/lib/booking-filter";
 import { localized } from "@/lib/course-format";
+import type { ExportScope } from "@/lib/export-filename";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -72,18 +73,20 @@ export function AllBookingsView(props: {
   courses: ReadonlyArray<FilterCourse>;
   filter: BookingFilter;
   locale: Locale;
-  /** `courseSlug`: the course they are all of, for the file's name, or `null`. */
-  onDownload: (list: {
-    bookings: ReadonlyArray<BookingSummary>;
-    courseSlug: string | null;
-  }) => void;
+  /** `scope`: for the file's name. */
+  onDownload: (list: { bookings: ReadonlyArray<BookingSummary>; scope: ExportScope }) => void;
   onDownloadReceipts: OnDownloadReceipts;
   onFilter: (filter: BookingFilter) => void;
 }) {
   const shown = filteredBookings(props.bookings, props.filter);
   // `null` without a course filter, and for a deleted course.
   const course = props.courses.find((candidate) => candidate._id === props.filter.course) ?? null;
-  const courseSlug = course?.slug ?? null;
+  const scope: ExportScope = {
+    // A deleted course has no slug, but its bookings, all that are shown, still say its title.
+    course:
+      props.filter.course === null ? null : (course?.slug ?? shown[0]?.course.title.sv ?? null),
+    status: props.filter.status,
+  };
   const noneBooked =
     course !== null && !props.bookings.some((booking) => booking.course.id === course._id);
   if (props.bookings.length === 0) {
@@ -178,7 +181,7 @@ export function AllBookingsView(props: {
             className="h-11"
             disabled={shown.length === 0}
             onClick={() => {
-              props.onDownload({ bookings: shown, courseSlug });
+              props.onDownload({ bookings: shown, scope });
             }}
             type="button"
             variant="secondary"
@@ -187,8 +190,8 @@ export function AllBookingsView(props: {
           </Button>
           <DownloadReceiptsButton
             bookings={shown}
-            courseSlug={courseSlug}
             onDownload={props.onDownloadReceipts}
+            scope={scope}
           />
         </div>
         <p className="text-sm text-muted-foreground">{m.admin_receipts_hint()}</p>

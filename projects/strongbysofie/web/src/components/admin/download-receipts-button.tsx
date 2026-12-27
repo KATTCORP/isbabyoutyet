@@ -4,6 +4,7 @@ import { useTransition } from "react";
 
 import type { AdminBooking } from "@/lib/admin-bookings";
 import type { ReceiptsRequest } from "@/lib/download-receipts";
+import type { ExportScope } from "@/lib/export-filename";
 import { m } from "@/paraglide/messages";
 
 /** Saves the receipts asked for. Settles when they are saved, or it has said why not; never rejects. */
@@ -57,9 +58,9 @@ export function DownloadReceiptButton(props: {
 /** Saves the receipts of the paid ones among `bookings` as a zip with a PDF each. Says how many; disabled when none is paid. */
 export function DownloadReceiptsButton(props: {
   bookings: ReadonlyArray<Pick<AdminBooking, "id" | "receiptNumber">>;
-  /** The course they are all of, for the file's name; `null` for bookings across courses. */
-  courseSlug: string | null;
   onDownload: OnDownloadReceipts;
+  /** For the file's name. */
+  scope: ExportScope;
 }) {
   const bookingIds = props.bookings.flatMap((booking) =>
     booking.receiptNumber === null ? [] : [booking.id],
@@ -74,9 +75,7 @@ export function DownloadReceiptsButton(props: {
             : m.admin_receipts_download({ count: bookingIds.length })
       }
       onDownload={props.onDownload}
-      request={
-        bookingIds.length === 0 ? null : { bookingIds, courseSlug: props.courseSlug, kind: "zip" }
-      }
+      request={bookingIds.length === 0 ? null : { bookingIds, kind: "zip", scope: props.scope }}
     />
   );
 }

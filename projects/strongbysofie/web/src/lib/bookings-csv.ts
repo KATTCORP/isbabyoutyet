@@ -92,14 +92,3 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
   );
   return `${BYTE_ORDER_MARK}${[header, ...lines].join("\r\n")}\r\n`;
 }
-
-/** `bokningar-mammatraning-var-2027.csv`: the file's name, from what it lists. */
-export function bookingsCsvFilename(what: string) {
-  const slug = what
-    .normalize("NFKD")
-    .replaceAll(/\p{M}/gu, "")
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-|-$/g, "");
-  return slug === "" ? "bokningar.csv" : `bokningar-${slug}.csv`;
-}
