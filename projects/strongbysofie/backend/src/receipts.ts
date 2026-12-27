@@ -128,33 +128,6 @@ export function formatReceiptNumber(opts: { sequence: number; year: number }) {
   return `${opts.year}-${String(opts.sequence).padStart(3, "0")}`;
 }
 
-/** What a receipt number is sorted by. */
-type ReceiptNumberParts = {
-  readonly place: number;
-  /** 0 for the old `SBS-` series, 1 for today's. */
-  readonly series: number;
-  readonly year: number;
-};
-
-function receiptNumberParts(number: string): ReceiptNumberParts {
-  const match = /^(SBS-)?(\d+)-(\d+)$/.exec(number);
-  if (!match) {
-    throw new Error(`Unexpected receipt number: ${number}`);
-  }
-  return { place: Number(match[3]), series: match[1] ? 0 : 1, year: Number(match[2]) };
-}
-
-/**
- * Orders receipt numbers as the series go, not as text: `2027-999` comes
- * before `2027-1000`, and a year's `SBS-2027-0001`s (a series of their own)
- * before its `2027-001`s.
- */
-export function compareReceiptNumbers(a: string, b: string) {
-  const left = receiptNumberParts(a);
-  const right = receiptNumberParts(b);
-  return left.year - right.year || left.series - right.series || left.place - right.place;
-}
-
 /** The highest place in a year's series an admin may type: a typo's guard. */
 export const MAX_RECEIPT_SEQUENCE = 99_999;
 

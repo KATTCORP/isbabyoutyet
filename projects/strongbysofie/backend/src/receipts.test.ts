@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import { PLACEHOLDER_COURSES } from "./courses";
 import {
   buildReceipt,
-  compareReceiptNumbers,
   formatReceiptNumber,
   formatPrice,
   formatSek,
@@ -61,14 +60,6 @@ test("receipt numbers are the year and a sequence of at least three digits, like
   expect(formatReceiptNumber({ sequence: 74, year: 2026 })).toBe("2026-074");
   expect(formatReceiptNumber({ sequence: 999, year: 2027 })).toBe("2027-999");
   expect(formatReceiptNumber({ sequence: 1000, year: 2028 })).toBe("2028-1000");
-});
-
-test("receipt numbers sort by year and place, not as text, with the old series first", () => {
-  expect(
-    ["2028-001", "2027-1000", "SBS-2027-0002", "2027-999", "2027-074", "SBS-2027-0001"].toSorted(
-      compareReceiptNumbers,
-    ),
-  ).toEqual(["SBS-2027-0001", "SBS-2027-0002", "2027-074", "2027-999", "2027-1000", "2028-001"]);
 });
 
 test("a receipt belongs to the year the money arrived", () => {

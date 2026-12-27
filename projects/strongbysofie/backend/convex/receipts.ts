@@ -5,7 +5,7 @@
  * receipt says.
  */
 import { v } from "convex/values";
-import { compareReceiptNumbers, openedReceipt, receiptView } from "../src/receipts";
+import { openedReceipt, receiptView } from "../src/receipts";
 import type { Receipt, StoredReceipt } from "../src/receipts";
 import type { SupportedLocale } from "../src/i18n";
 import { internal } from "./_generated/api";
@@ -68,8 +68,8 @@ type PrintableReceipt = {
 };
 
 /**
- * Admins: the receipts of these paid bookings, ready to print, in the order
- * of their numbers. Each has the rows of its email (`receiptView`), in that
+ * Admins: the receipts of these paid bookings, ready to print, each once, in
+ * the order asked for. Each has the rows of its email (`receiptView`), in that
  * email's language, whether or not the email arrived and whether or not the
  * course still exists. All or nothing: one booking without a receipt, or one
  * receipt that can't be opened, throws, so what goes to the bookkeeping never
@@ -82,7 +82,7 @@ export const printable = action({
       internal.receipts.issued,
       { bookingIds: args.bookingIds },
     );
-    const receipts = await Promise.all(
+    return await Promise.all(
       found.map(async (stored): Promise<PrintableReceipt> => {
         const view = receiptView(await openReceipt(stored.receipt), stored.locale);
         return {
@@ -94,7 +94,6 @@ export const printable = action({
         };
       }),
     );
-    return receipts.toSorted((a, b) => compareReceiptNumbers(a.number, b.number));
   },
   returns: v.array(
     v.object({

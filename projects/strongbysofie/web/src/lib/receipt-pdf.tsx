@@ -86,12 +86,15 @@ const styles = StyleSheet.create({
   value: { flexBasis: 0, flexGrow: 1 },
 });
 
+/** So many of the fonts' widest letters still fit a line (`receipt-pdf.test.ts`). */
+const LONGEST_WHOLE_WORD = 28;
+
 /**
  * Words are never hyphenated, so a name or an address reads as it was typed.
- * Only one too long for a line of its own is broken, without a hyphen.
+ * Only one that may be too long for a line of its own is broken, without a hyphen.
  */
 function wordParts(word: string) {
-  return word.length > 36
+  return word.length > LONGEST_WHOLE_WORD
     ? Array.from(word, (letter) => ({ hyphen: null, string: letter }))
     : [word];
 }
@@ -116,20 +119,31 @@ function Logo() {
   );
 }
 
+/** A flag, a keycap, or an emoji with all that is joined to it, and the space before it. */
+const EMOJI =
+  / ?(?:\p{Regional_Indicator}{2}|[#*\d]\u20E3|\p{Extended_Pictographic}\p{Emoji_Modifier}?[\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}?)*)/gu;
+
 /**
  * `text` with only letters the fonts have: react-pdf prints any other as
- * junk over its neighbours. Emoji are left out, and any other letter (Greek,
- * Arabic, …) becomes a "?". A letter typed as two (a, then its ring) is made one first.
+ * junk over its neighbours. An emoji no font has is left out, whole; any
+ * other such letter (Greek, Arabic, …) becomes a "?". A letter typed as two
+ * (a, then its ring) is made one first.
  */
 async function printableText(text: string) {
   await Promise.all(SANS.map(async (fontFamily) => await Font.load({ fontFamily })));
   const fonts = SANS.map((fontFamily) => Font.getFont({ fontFamily }).data);
-  return text
-    .normalize("NFC")
-    .replaceAll(/ ?(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F)+/gu, "")
-    .replaceAll(/[^\n]/gu, (letter) =>
-      fonts.some((font) => font?.hasGlyphForCodePoint(letter.codePointAt(0) ?? 0)) ? letter : "?",
-    );
+  const printable = (letter: string) =>
+    fonts.some((font) => font?.hasGlyphForCodePoint(letter.codePointAt(0) ?? 0));
+  return (
+    text
+      .normalize("NFC")
+      // Asks for a symbol as an emoji or as text; it has no look of its own.
+      .replaceAll(/[\uFE0E\uFE0F]/gu, "")
+      // © and ™ count as emoji too, and the fonts have them.
+      .replaceAll(EMOJI, (emoji) => (Array.from(emoji).every(printable) ? emoji : ""))
+      .replaceAll(/^ +/gmu, "")
+      .replaceAll(/[^\n]/gu, (letter) => (printable(letter) ? letter : "?"))
+  );
 }
 
 /** `receipt` as a PDF of one page, named after its number. */

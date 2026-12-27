@@ -40,17 +40,19 @@ function row(receipt: { rows: Array<{ label: string; value: string }> }, label: 
   return receipt.rows.find((candidate) => candidate.label === label)?.value;
 }
 
-test("an admin gets every receipt once, in number order, each in the language it was emailed in", async () => {
+test("an admin gets every receipt once, in the order asked for, each in the language it was emailed in", async () => {
   const { admin, paid } = await setup();
 
   const receipts = await admin.action(api.receipts.printable, {
     bookingIds: [...paid, ...paid].map((booking) => booking.id),
   });
 
+  expect(receipts).toHaveLength(12);
   expect(receipts.map((receipt) => receipt.number)).toEqual(
-    Array.from({ length: 12 }, (_, index) => `2026-0${62 + index}`),
+    paid.map((booking) => booking.receiptNumber),
   );
-  const [alva, , chloe] = receipts;
+  const alva = receipts.find((receipt) => receipt.number === "2026-062");
+  const chloe = receipts.find((receipt) => receipt.number === "2026-064");
   expect(alva).toMatchObject({ heading: "Kvitto", locale: "sv", paidOn: "2026-10-20" });
   expect(chloe).toMatchObject({ heading: "Receipt", locale: "en" });
   expect(chloe && row(chloe, "Buyer")).toBe("Chloe Sample");

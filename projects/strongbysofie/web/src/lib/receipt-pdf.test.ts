@@ -2,7 +2,7 @@ import { buildReceipt, openedReceipt, receiptView } from "@strongbysofie/backend
 import { PLACEHOLDER_COURSES } from "@strongbysofie/backend/src/courses";
 import type { SupportedLocale } from "@strongbysofie/backend/src/i18n";
 import { unzipSync } from "fflate";
-import { extractText } from "unpdf";
+import { extractText, getDocumentProxy } from "unpdf";
 import { expect, test } from "vitest";
 
 import { receiptFile, receiptsZip } from "@/lib/receipt-pdf";
@@ -117,21 +117,55 @@ test("a zip that would lose a receipt to another's name isn't made", async () =>
   await expect(receiptsZip([twice, twice])).rejects.toThrow("Two receipts are numbered 2027-001");
 });
 
-test("a name prints as typed, but for emoji and letters no font has", async () => {
-  const page = await pageOf(
-    receipt({
-      addressLines: ADDRESS,
-      buyerName: "A\u030Asa Nguyễn 💛 Αβ",
-      locale: "sv",
-      number: "2027-001",
-      paidOn: "2027-01-12",
-    }),
-  );
+function named(buyerName: string) {
+  return receipt({
+    addressLines: ADDRESS,
+    buyerName,
+    locale: "sv",
+    number: "2027-001",
+    paidOn: "2027-01-12",
+  });
+}
 
-  expect(page).toContain("Köpare Åsa Nguyễn ?? Avser");
+test.each([
+  ["A\u030Asa Nguyễn", "Åsa Nguyễn"],
+  ["Strong™ © Åsa®", "Strong™ © Åsa®"],
+  // "©\uFE0F" asks for ©'s emoji look; the letter is what prints.
+  ["Åsa ©\uFE0F Berg", "Åsa © Berg"],
+  // A heart, a family, a waving hand with a skin tone, a flag, England's flag and a keycap.
+  [
+    "Åsa 💛 👩\u200D👩\u200D👧 👋🏽 🇸🇪 🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} 1\uFE0F\u20E3 Berg",
+    "Åsa Berg",
+  ],
+  ["💛 Åsa 1 #2", "Åsa 1 #2"],
+  ["Åsa Αβ", "Åsa ??"],
+])("%s prints as %s", async (typed, printed) => {
+  expect(await pageOf(named(typed))).toContain(`Köpare ${printed} Avser`);
 });
 
-test("the longest name and address still fit one page, nothing lost", async () => {
+test.each(["W", "Щ", "Œ", "™", "@", "—"])(
+  "a long word of %s stays inside the page's margin, nothing lost",
+  async (letter) => {
+    for (const length of [27, 28, 29, 36, 100]) {
+      const file = await receiptFile(named(letter.repeat(length)));
+      const pdf = await getDocumentProxy(new Uint8Array(await file.blob.arrayBuffer()));
+      expect(pdf.numPages).toBe(1);
+      const content = await (await pdf.getPage(1)).getTextContent();
+      const texts = content.items.flatMap((item) => ("str" in item ? [item] : []));
+      // A4 is 595 points wide, its margins 56.
+      const right = Math.max(...texts.map((text) => Number(text.transform[4]) + text.width));
+      expect(right).toBeLessThanOrEqual(595 - 56 + 1);
+      expect(
+        texts
+          .map((text) => text.str)
+          .join("")
+          .replaceAll(" ", ""),
+      ).toContain(`Köpare${letter.repeat(length)}Avser`);
+    }
+  },
+);
+
+test("the longest address still fits one page", async () => {
   const page = await pageOf(
     receipt({
       addressLines: Array.from({ length: 4 }, () => "Långa Exempelgatan ".repeat(5).trim()),
@@ -142,5 +176,5 @@ test("the longest name and address still fit one page, nothing lost", async () =
     }),
   );
 
-  expect(page.replaceAll(" ", "")).toContain(`Köpare${"W".repeat(100)}Avser`);
+  expect(page).toContain("Bokningsnummer Q2MXHP");
 });
