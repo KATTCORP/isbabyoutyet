@@ -20,6 +20,7 @@ export const paymentMethodValidator = v.union(
   v.literal("bankgiro"),
   v.literal("swish"),
   v.literal("other"),
+  v.literal("free"),
 );
 
 /**

@@ -901,7 +901,7 @@ authenticated` / `Not authorized`, like `courses.create`.
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
     receiptNumber: string | null; // "2027-001"; null unless paid
     paidOn: string | null; // "YYYY-MM-DD"; null unless paid
-    paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
+    paymentMethod: "bankgiro" | "swish" | "other" | "free" | null; // null unless paid; "free": let in for free
     confirmationEmailedAt: number | null; // null: the confirmation hasn't gone out
     receiptEmailedAt: number | null; // null: the receipt hasn't gone out
     // Each email of the booking and where it stands, in the order written
@@ -950,7 +950,7 @@ authenticated` / `Not authorized`, like `courses.create`.
     };
     receiptNumber: string | null; // null unless paid
     paidOn: string | null;
-    paymentMethod: "bankgiro" | "swish" | "other" | null;
+    paymentMethod: "bankgiro" | "swish" | "other" | "free" | null;
   }>;
   ```
 
@@ -985,7 +985,7 @@ authenticated` / `Not authorized`, like `courses.create`.
   booking's page still shows its status. Throws `Not authenticated` / `Not
   authorized` for anyone else.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
-  "bankgiro" | "swish" | "other", receiptSequence: number | null })` →
+  "bankgiro" | "swish" | "other" | "free", receiptSequence: number | null })` →
   `{ alreadyPaid: boolean; receiptNumber: string }`. `paidOn` is the day
   the money arrived, `YYYY-MM-DD`, today (in Stockholm) at the latest.
   `receiptSequence` is the receipt's place in `paidOn`'s year's series
@@ -994,7 +994,13 @@ authenticated` / `Not authorized`, like `courses.create`.
   its fixed copy in the `paid` state and queues the receipt email, in one
   transaction. Marking a paid
   booking again changes nothing and answers its receipt number with
-  `alreadyPaid: true`.
+  `alreadyPaid: true`. `method: "free"` is "Släpp in gratis": Sofie lets
+  the participant in for free, the web app sending today and `null`. The
+  booking becomes paid like any other, keeps its place and gets a receipt
+  with the series' next number for 0 kr, emailed as usual; the same rules
+  apply (admins only, `BOOKING_CANCELLED`, `SELLER_MISSING`). Its own
+  `amountSek` stays the price booked; the admin queries and the booking's
+  page answer a paid booking's `amountSek` from its receipt, so they say 0.
 - `bookings.receiptCounters({})` → `Array<{ year: number; next: number }> |
   null`: each year's series and the number its next receipt gets (a year
   without a row starts at 1), which "Markera som betald" fills in; `null`
@@ -1658,7 +1664,11 @@ address, organisation number, her VAT number when she charges VAT,
 was bought (course type and title, start date, weeks, the chosen days and
 times, the number of sessions; for a single class its date instead), the
 amount, the VAT in it (rate, VAT and the amount without it) or "Ingen moms
-debiteras", the payment date and method, and the booking reference.
+debiteras", the payment date and method, and the booking reference. A
+booking let in for free (`method: "free"`) has an amount of 0,00 kr (VAT
+0,00 kr when registered) and "Betalsätt: Kostnadsfri" / "Payment method:
+Free of charge"; nothing else differs, so the email, the PDF and the
+downloads need nothing of their own.
 
 **The number** is `<year>-<sequence>`, e.g. `2027-001`: one series per
 year, at least three digits, the way Sofie numbers the receipts she writes
@@ -1875,11 +1885,11 @@ Local backends and previews are seeded so every feature has something to
 show; production never is, and each seed refuses to run there. All of it is
 made up ([`demoData.ts`](src/demoData.ts)), the emails at example.com.
 
-| Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                             | Safe to run again because                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, a single class (`weeks: 1`, one session) and a tjejträning round to come that is already marked full                                                                                                                                                                | It does nothing once any course exists, deleted ones included                                         |
-| `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6%, so course pages show "Inkl. 6% moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid, receipts `2026-062`–`073` (next 74), 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                          | It keeps an existing account                                                                          |
+| Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Safe to run again because                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, a single class (`weeks: 1`, one session) and a tjejträning round to come that is already marked full                                                                                                                                                                                                                   | It does nothing once any course exists, deleted ones included                                         |
+| `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6%, so course pages show "Inkl. 6% moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid (one, Lova's, let in for free with a 0 kr receipt), receipts `2026-062`–`073` (next 74), 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                                                                             | It keeps an existing account                                                                          |
 
 The 2026 receipt series starts at 62 (`DEMO_RECEIPTS_BY_HAND`), as if the
 demo seller had written 61 receipts by hand, as Sofie has.

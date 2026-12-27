@@ -608,6 +608,13 @@ Seven sections, in the header of every admin page:
   missing if it is saved without: the receipt can't be undone, so both are
   always what Sofie picked. The date is today at the latest, by the
   clock when it is picked and saved, not when the page was opened.
+- **Let in for free:** under the form, "Släpp in gratis" asks first ("Släppa
+  in Anna Andersson gratis?": the booking counts as paid at 0 kr, keeps its
+  place, a 0 kr receipt is emailed, and it can't be undone), then calls
+  `bookings.markPaid` with `method: "free"`, today and the series' next
+  number. Its dialog sits outside the form, whose submit its own would
+  otherwise trigger through the portal. "Gratis" is not among the methods
+  to pick; a booking let in shows "· Gratis" and 0 kr.
 - **Receipt number:** "Kvittonummer" waits for the payment date, whose year
   decides the series, then shows the year of
   the payment date, fixed (`2026-`) and flush with the number, then the

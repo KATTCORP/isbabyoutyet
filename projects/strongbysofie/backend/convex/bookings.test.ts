@@ -1628,6 +1628,96 @@ test("no receipt is issued until the seller details are saved", async () => {
   expect(await pay()).toEqual({ alreadyPaid: false, receiptNumber: "2027-001" });
 });
 
+test("letting a booking in for free marks it paid with a 0 kr receipt, emailed, by the same rules", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  await runAll(t);
+  const annaId = (await bookingRow(t, anna.reference))._id;
+  const beaId = (await bookingRow(t, bea.reference))._id;
+  const letIn = (bookingId: typeof annaId) =>
+    admin.mutation(api.bookings.markPaid, {
+      bookingId,
+      method: "free",
+      paidOn: "2027-01-12",
+      receiptSequence: null,
+    });
+
+  // Still a receipt: nothing is issued without the seller details.
+  expect(await errorData(letIn(annaId))).toEqual({ code: "SELLER_MISSING" });
+  await admin.mutation(api.settings.saveSeller, {
+    seller: {
+      ...DEMO_SELLER,
+      organisationNumber: "18900102-9819",
+      vat: { ratePercent: 6, registered: true },
+    },
+  });
+  env.log.mockClear();
+
+  expect(await letIn(annaId)).toEqual({ alreadyPaid: false, receiptNumber: "2027-001" });
+  const row = await bookingRow(t, anna.reference);
+  if (row.state.kind !== "paid") {
+    throw new Error("expected the booking to be paid");
+  }
+  // What she booked stays as it was; the receipt is for nothing, VAT nothing.
+  expect(row.amountSek).toBe(1650);
+  expect(row.state.receipt).toMatchObject({
+    amountSek: 0,
+    payment: { method: "free", paidOn: "2027-01-12" },
+    vat: { netSek: 0, ratePercent: 6, registered: true, vatSek: 0 },
+  });
+  expect(await receiptCounters(t)).toEqual([[2027, 2]]);
+
+  // Every page that says what was paid says 0 kr.
+  expect(await admin.query(api.bookings.byReference, { reference: anna.reference })).toMatchObject({
+    amountSek: 0,
+    paymentMethod: "free",
+    status: "paid",
+  });
+  expect(
+    (await admin.query(api.bookings.listAll, {}))?.find((booking) => booking.id === annaId),
+  ).toMatchObject({ amountSek: 0, paymentMethod: "free", status: "paid" });
+  expect(await t.query(api.bookings.byToken, { token: anna.accessToken })).toMatchObject({
+    amountSek: 0,
+    payment: null,
+    receiptNumber: "2027-001",
+    status: "paid",
+  });
+
+  await runAll(t);
+  const sent = emailsSent(env.log);
+  expect(sent.map((email) => email.to)).toEqual(["anna.andersson@example.com"]);
+  for (const expected of ["2027-001", "Anna Andersson", "0,00 kr", "Kostnadsfri"]) {
+    expect(sent[0]?.text).toContain(expected);
+  }
+  expect(sent[0]?.text).not.toContain("1 650");
+
+  // Asked again, even as a payment, it was already paid.
+  expect(
+    await admin.mutation(api.bookings.markPaid, {
+      bookingId: annaId,
+      method: "swish",
+      paidOn: "2027-01-12",
+      receiptSequence: null,
+    }),
+  ).toEqual({ alreadyPaid: true, receiptNumber: "2027-001" });
+  await admin.mutation(api.bookings.cancel, { bookingId: beaId });
+  expect(await errorData(letIn(beaId))).toEqual({ code: "BOOKING_CANCELLED" });
+  const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
+  await expect(
+    visitor.mutation(api.bookings.markPaid, {
+      bookingId: beaId,
+      method: "free",
+      paidOn: "2027-01-12",
+      receiptSequence: null,
+    }),
+  ).rejects.toThrow("Not authorized");
+  expect(await receiptCounters(t)).toEqual([[2027, 2]]);
+});
+
 test("a paid booking can't be cancelled, and cancelling twice changes nothing", async () => {
   await using env = await setup();
   const t = env.t;

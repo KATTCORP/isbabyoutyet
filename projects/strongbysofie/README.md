@@ -84,8 +84,9 @@ details, so receipts can be issued straight away.
   year's series (`2027-001`; the site's first ones were `SBS-2027-0001`)
   and a fixed copy of who sold what to whom, emailed to the participant,
   also for friskvårdsbidrag. "Markera som betald" suggests the series' next
-  number, which Sofie may change to carry on from receipts she wrote by hand. There
-  is no invoice.
+  number, which Sofie may change to carry on from receipts she wrote by hand. Under
+  it, "Släpp in gratis" lets a participant in for free, after a question: the
+  booking is paid with a receipt for 0 kr ("Kostnadsfri"). There is no invoice.
 - **Seller details:** Sofie's business as receipts print it (name,
   organisation number, address, F-skatt, VAT), and the **payment details**
   saved with them: her bankgiro and Swish numbers and how many days a

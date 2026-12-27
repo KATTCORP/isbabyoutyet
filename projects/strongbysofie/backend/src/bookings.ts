@@ -21,8 +21,12 @@ import type { PaymentInstructions } from "./payment";
  */
 export type BookingStatus = "booked" | "paid" | "cancelled";
 
-/** How the money reached Sofie, as she picks it when marking a booking paid. */
-export type PaymentMethod = "bankgiro" | "swish" | "other";
+/**
+ * How the money reached Sofie, as she picks it when marking a booking paid.
+ * `free`: she let the participant in for free ("Släpp in gratis"); its
+ * receipt is for 0 kr. Never offered in the method she picks from.
+ */
+export type PaymentMethod = "bankgiro" | "swish" | "other" | "free";
 
 /** Who is booking, as the form sends it. */
 export type BookingParticipant = {

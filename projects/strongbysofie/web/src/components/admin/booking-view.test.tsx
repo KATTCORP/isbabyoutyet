@@ -527,6 +527,66 @@ test("cancelling asks first, then cancels that booking", async () => {
   });
 });
 
+test("letting in for free asks first, then marks that booking paid today with method free", async () => {
+  const onMarkPaid = paying();
+  using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid,
+  });
+  const title = m.admin_booking_free_title({ name: "Anna Andersson" });
+
+  // Going back sends nothing.
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free() }));
+  expect(await screen.findByText(title)).toBeTruthy();
+  expect(screen.getByText(m.admin_booking_free_description())).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free_keep() }));
+  await vi.waitFor(() => {
+    expect(screen.queryByText(title)).toBeNull();
+  });
+  expect(onMarkPaid).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free() }));
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_free_confirm() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledOnce();
+  });
+  expect(onMarkPaid.mock.calls[0]?.[0]).toStrictEqual({
+    bookingId: ANNA.id,
+    method: "free",
+    paidOn: "2027-01-15",
+    receiptSequence: null,
+  } satisfies Parameters<MarkPaid>[0]);
+  await vi.waitFor(() => {
+    expect(announced).toHaveBeenCalledWith(m.admin_booking_free_toast({ number: "2027-002" }));
+  });
+  // The payment form around it wasn't sent: it asks for nothing.
+  expect(screen.queryByText(m.admin_booking_error_method_missing())).toBeNull();
+});
+
+test("free is no method to pick when marking paid, and a booking let in free says so", async () => {
+  {
+    using _view = await renderBooking({
+      booking: ANNA,
+      filter: NO_FILTER,
+      onCancel: cancelling(),
+      onMarkPaid: paying(),
+    });
+    const options = within(screen.getByLabelText(m.admin_booking_method())).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).not.toContain(m.admin_payment_free());
+  }
+  using _view = await renderBooking({
+    booking: { ...BEA_PAID, amountSek: 0, paymentMethod: "free" },
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  expect(pageText()).toContain(m.admin_bookings_paid_by({ method: m.admin_payment_free() }));
+  expect(screen.queryByRole("button", { name: m.admin_booking_free() })).toBeNull();
+});
+
 test("a booking paid in the meantime can't be cancelled, and the question says why", async () => {
   using _view = await renderBooking({
     booking: ANNA,

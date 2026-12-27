@@ -156,7 +156,8 @@ const BOTH_DAYS = ["tue", "thu"];
  *
  * - the autumn mammaträning is full and paid on both days (8 of 8);
  * - the spring one has one place left on Tuesdays (7 of 8) and five on
- *   Thursdays, with paid, unpaid and one cancelled booking;
+ *   Thursdays, with paid, unpaid, one let in for free and one cancelled
+ *   booking;
  * - the women's course and the single class have a few each.
  *
  * Fewer than 30 in all: the site-wide limit in `bookings.start` counts rows
@@ -289,7 +290,8 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     lastName: "Testberg",
     locale: "sv",
     sessionIds: ["tue"],
-    state: paid("2026-12-09"),
+    // Let in for free ("Släpp in gratis"): her receipt is for 0 kr.
+    state: paid("2026-12-09", "free"),
   },
   {
     bookedOn: "2026-12-05",

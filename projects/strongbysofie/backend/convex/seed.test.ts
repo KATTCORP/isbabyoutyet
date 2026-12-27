@@ -125,6 +125,14 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   ).toEqual(
     Array.from({ length: 12 }, (_unused, index) => `2026-${String(index + 62).padStart(3, "0")}`),
   );
+  // One was let in for free: her receipt is for 0 kr, the others' for what they booked.
+  const free = rows.flatMap((row) =>
+    row.state.kind === "paid" && row.state.receipt.payment.method === "free" ? [row] : [],
+  );
+  expect(free.map((row) => [row.participant.name, row.amountSek > 0])).toEqual([
+    ["Lova Testberg", true],
+  ]);
+  expect(free[0]?.state.kind === "paid" ? free[0].state.receipt.amountSek : null).toBe(0);
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // No personnummer: the form doesn't ask for one, and the seed stores none.
   expect(rows.some((row) => "personalNumberEncrypted" in row.participant)).toBe(false);

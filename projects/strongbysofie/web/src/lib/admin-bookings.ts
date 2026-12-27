@@ -57,6 +57,7 @@ export const BOOKING_STATUSES = [
 
 const methodLabels = {
   bankgiro: m.admin_payment_bankgiro,
+  free: m.admin_payment_free,
   other: m.admin_payment_other,
   swish: m.admin_payment_swish,
 } as const satisfies Record<PaymentMethod, () => string>;
@@ -65,7 +66,10 @@ export function paymentMethodLabel(method: PaymentMethod) {
   return methodLabels[method]();
 }
 
-/** In the order Sofie picks from: bankgiro first, then Swish. */
+/**
+ * In the order Sofie picks from: bankgiro first, then Swish. Not `free`:
+ * letting someone in for free is its own action ("Släpp in gratis").
+ */
 export const PAYMENT_METHODS = [
   "bankgiro",
   "swish",

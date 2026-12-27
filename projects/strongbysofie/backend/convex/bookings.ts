@@ -541,7 +541,8 @@ export const byToken = query({
           })
         : null;
     return {
-      amountSek: booking.amountSek,
+      // What was paid once it was: 0 kr for a booking let in for free.
+      amountSek: receipt?.amountSek ?? booking.amountSek,
       canChangeEmail: canChangeEmail(state, latest),
       confirmation,
       course: {
@@ -637,7 +638,8 @@ async function adminBooking(
 ): Promise<Infer<typeof adminBookingValidator>> {
   const receipt = receiptOf(booking.state);
   return {
-    amountSek: booking.amountSek,
+    // What was paid once it was: 0 kr for a booking let in for free.
+    amountSek: receipt?.amountSek ?? booking.amountSek,
     confirmationEmailedAt: booking.emails.confirmationSentAt,
     createdAt: booking.createdAt,
     details: bookingDetailsFromStored(booking.details),
@@ -805,7 +807,8 @@ export const listAll = query({
       const receipt = receiptOf(booking.state);
       return [
         {
-          amountSek: booking.amountSek,
+          // What was paid once it was: 0 kr for a booking let in for free.
+          amountSek: receipt?.amountSek ?? booking.amountSek,
           ...bookedCourse(booking, course),
           createdAt: booking.createdAt,
           id: booking._id,
@@ -1125,7 +1128,8 @@ export const issueBookingReceipt = internalMutation({
 
 /**
  * Admins: the money for a booking has arrived. `paidOn` is the day it did
- * (`YYYY-MM-DD`, not after today in Stockholm) and `method` how. Issues the
+ * (`YYYY-MM-DD`, not after today in Stockholm) and `method` how; `free`
+ * lets the participant in for free, with a receipt for 0 kr. Issues the
  * receipt (number `receiptSequence` of the series of `paidOn`'s year, which
  * no receipt may have yet, or the series' next for `null`), stores its
  * fixed copy in the booking's `paid` state (`ADMIN_MARKED_PAID`, whose step
