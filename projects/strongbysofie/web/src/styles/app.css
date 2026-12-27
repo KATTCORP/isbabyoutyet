@@ -164,7 +164,7 @@ body {
 /*
   Smooths in-page `#anchor` jumps. Scoped to `.smooth-scroll`, which
   `useSmoothScrollAfterMount` adds after the first mount, so a `#hash` load
-  snaps instead of animating down.
+  snaps instead of animating down, and takes away while going to another page.
 */
 html.smooth-scroll {
   scroll-behavior: smooth;
