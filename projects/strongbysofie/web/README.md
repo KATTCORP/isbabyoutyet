@@ -480,9 +480,9 @@ Seven sections, in the header of every admin page:
 | Route                                                                                                         | What                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                                         |
-| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course, and the course form                                                                                                                                                                                                                                                                                                                                      |
-| `/admin/courses/$courseId/bookings`                                                                           | One course's bookings in full, "mark as paid", "cancel", CSV, receipts as PDFs. Each booking's anchor is its reference                                                                                                                                                                                                                                                                             |
-| `/admin/bookings` (`?course=`, `?status=`)                                                                    | Every booking, filtered in the address; rows lead to the booking's card above. CSV and receipts (a zip of PDFs) of what the filter shows                                                                                                                                                                                                                                                           |
+| `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course; one course: its bookings in short (below), then its form                                                                                                                                                                                                                                                                                                 |
+| `/admin/bookings` (`?course=`, `?status=`)                                                                    | The one list of bookings, filtered in the address, so every count and link elsewhere leads to it filtered. CSV and receipts (a zip of PDFs) of what the filter shows, named after the course when one is chosen. `/admin/courses/$courseId/bookings` redirects (301) here                                                                                                                          |
+| `/admin/bookings/$reference` (`?course=`, `?status=`: the list to go back to)                                 | One booking in full: payment, "mark as paid", "cancel", its receipt as PDF, health and injuries, emails, history. A deleted course's booking works the same                                                                                                                                                                                                                                        |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                                                                                                        |
 | `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?emailLang=`, `?width=`, `?view=`)            | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                            |
 | `/admin/settings`                                                                                             | The seller details receipts print, and the payment details (bankgiro, Swish, days to pay) the confirmation and booking page give; the "Kalender" card ([The admins' calendar](#the-admins-calendar-of-every-class)); "Mejl om bokningar" (`#notifications`), where each admin turns the new-booking email off for themselves (turning it off asks first, with `Ask` from `@workspace/ui-patterns`) |
@@ -502,6 +502,15 @@ Seven sections, in the header of every admin page:
   page ships it. The
   drawing is hidden from screen readers; the steps are listed in words
   beside it.
+- **A course's bookings in short**
+  ([`course-summary.tsx`](src/components/admin/course-summary.tsx)), above
+  the course form: booked and places left per day; all, unpaid, paid and
+  cancelled as links to `/admin/bookings`; and who is coming (not the
+  cancelled) with days, the baby's age and what they wrote about health and
+  injuries, to read in one place before a class. More than six start folded.
+  That text is only here and on the booking's own page, never in the lists
+  or the CSV; list rows fetch the booking's page only when pointed at or
+  touched, not when in view as other links do.
 - **Course order** ([`admin-courses.ts`](src/lib/admin-courses.ts)): every
   admin list of courses (the course list, the bookings page's course filter)
   goes drafts first (soonest start first), then open courses by start date,
@@ -548,11 +557,11 @@ Seven sections, in the header of every admin page:
   course is published, and redirects the old one when a published course
   is renamed.
 - **Emails** ([backend: Delivery status](../backend/README.md#delivery-status)):
-  each booking's card lists the emails it sent (confirmation, the admins'
+  each booking's page lists the emails it sent (confirmation, the admins'
   notifications, receipt) and where each stands ("Bekräftelse:
   levererad"); one that bounced, was marked as spam or couldn't be sent is
   red with Resend's reason. Every such problem is also the first to-do on
-  `/admin` ("Mejl som inte kom fram"), with a link to the booking's card
+  `/admin` ("Mejl som inte kom fram"), with a link to the booking's page
   and "Markera som klart" once Sofie has reached the person another way.
 - **No address or personnummer** is asked for or shown: a receipt needs
   only the name.
@@ -575,23 +584,21 @@ Seven sections, in the header of every admin page:
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
   name, last name (empty for a booking made before the form asked for
   them apart) and email first, then days, amount, reference, status,
-  dates, receipt number and course. Health and injuries stay on the booking's card. Semicolons, a
+  dates, receipt number and course. Health and injuries stay out of it. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
 - **Receipts as PDF** ([`receipt-pdf.tsx`](src/lib/receipt-pdf.tsx),
   [`download-receipts.ts`](src/lib/download-receipts.ts)), for the
-  bookkeeping: "Ladda ner kvitto (PDF)" on a paid booking's card, and on a
-  deleted course's row at `/admin/bookings` (it has no card), saves
-  `kvitto-2027-001.pdf`. "Ladda ner 12 kvitton (PDF)", beside the CSV
-  button and at `/admin/bookings` under the filters, whose picks it follows,
-  saves the receipts of the paid bookings shown as a zip: one PDF per
+  bookkeeping: "Ladda ner kvitto (PDF)" on a paid booking's page saves
+  `kvitto-2027-001.pdf`. "Ladda ner 12 kvitton (PDF)", at
+  `/admin/bookings` under the filters, whose picks it follows, saves the receipts of the paid bookings shown as a zip: one PDF per
   receipt, so each can be attached to its own entry in the books, in a
   folder per month paid (`2027-01/kvitto-2027-001.pdf`). No file name says
   who bought. The list holds the newest 1000 bookings, so the zip covers no older ones. The rows are the emailed receipt's, in its language, from
   `receipts.printable` ([backend](../backend/README.md#admin-api)). The
   browser makes the files with react-pdf and fflate, loaded with the fonts
-  (about 520 kB gzipped) in the background once either booking page is up and
+  (about 520 kB gzipped) in the background once the list or a booking's page is up and
   the browser idle ([`use-idle-preload.ts`](src/lib/use-idle-preload.ts)), in
   no other page and not on the server. The fonts cover Latin (Vietnamese too) and Cyrillic: emoji are left
   out, and any other letter (Greek, Arabic, …) prints as "?", unlike in the email. If anything fails, nothing is

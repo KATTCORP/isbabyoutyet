@@ -5,6 +5,7 @@ import type { CourseDates, CourseFields } from "@strongbysofie/backend/src/cours
 import { dayLabel } from "@/lib/admin-bookings";
 import { courseErrorMessage } from "@/lib/course-errors";
 import { isSingleClass, priceLabel } from "@/lib/course-format";
+import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -36,6 +37,19 @@ export type CourseGroup = (typeof COURSE_GROUPS)[number];
 
 /** The places left on one session day (`bookings.counts`); `null` is no limit. */
 export type DaySpots = { readonly id: string; readonly spotsLeft: number | null };
+
+/** "3 av 8 platser kvar", "Fullbokad", or no limit: the places of one day of a course. */
+export function daySpotsLabel(
+  course: Pick<AdminCourseSummary, "spotsPerSession">,
+  day: { readonly id: string; readonly spots: ReadonlyArray<DaySpots> },
+) {
+  const counted = day.spots.find((spots) => spots.id === day.id);
+  const spotsLeft = counted === undefined ? course.spotsPerSession : counted.spotsLeft;
+  return (
+    spotsLabel({ session: { spotsLeft }, spotsPerSession: course.spotsPerSession }) ??
+    m.admin_overview_no_limit()
+  );
+}
 
 /** What a course needs for its group: its status, its dates, and its id to find its places. */
 export type GroupedCourseFields = CourseDates &

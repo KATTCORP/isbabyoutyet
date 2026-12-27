@@ -106,7 +106,7 @@ type EmailProblemsTodo = {
 /**
  * "Mejl som inte kom fram": each booking email that bounced, was marked as
  * spam or couldn't be sent, with Resend's reason, a link to the booking's
- * card and "Markera som klart" once Sofie has reached the person another
+ * page and "Markera som klart" once Sofie has reached the person another
  * way.
  */
 function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
@@ -139,16 +139,13 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
               )}
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {problem.course.deleted ? null : (
-                <Link
-                  className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
-                  hash={problem.reference}
-                  params={{ courseId: problem.course.id }}
-                  to="/admin/courses/$courseId/bookings"
-                >
-                  {m.admin_overview_email_problem_open()}
-                </Link>
-              )}
+              <Link
+                className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
+                params={{ reference: problem.reference }}
+                to="/admin/bookings/$reference"
+              >
+                {m.admin_overview_email_problem_open()}
+              </Link>
               {problem.retryable ? (
                 // Never sent for a reason of ours (our key or domain, a bug, Resend down): once fixed.
                 <Button
@@ -249,7 +246,7 @@ function NeedsAttention(props: {
   );
 }
 
-/** An open course: its days with the places left on each, and the way to its bookings. */
+/** An open course: its days with the places left on each, and the ways to its bookings and to the course. */
 function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
   const course = props.course;
   return (
@@ -258,18 +255,18 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
         <h3 className="font-semibold">{localized(course.title, props.locale)}</h3>
         <span className="flex flex-wrap gap-x-4 text-sm">
           <Link
-            className={TEXT_LINK}
-            params={{ courseId: course.id }}
-            to="/admin/courses/$courseId/bookings"
+            className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
+            search={{ course: course.id }}
+            to="/admin/bookings"
           >
             {m.admin_bookings_link()}
           </Link>
           <Link
-            className={TEXT_LINK}
+            className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
             params={{ courseId: course.id }}
             to="/admin/courses/$courseId"
           >
-            {m.admin_course_edit_link()}
+            {m.admin_bookings_to_course()}
           </Link>
         </span>
       </div>
@@ -392,9 +389,9 @@ export function OverviewView(props: {
               {props.bookings.slice(0, RECENT_BOOKINGS).map((booking) => (
                 <BookingRow
                   booking={booking}
+                  filter={null}
                   key={booking.id}
                   locale={props.locale}
-                  onDownloadReceipts={null}
                 />
               ))}
             </ul>

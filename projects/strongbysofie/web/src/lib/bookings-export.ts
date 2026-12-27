@@ -9,6 +9,8 @@ import type { Locale } from "@/paraglide/runtime";
 /** A list from `bookings.listAll`, to export. */
 export type BookingsExport = {
   readonly bookings: ReadonlyArray<BookingSummary>;
+  /** The course they are all of, for the file's name; `null` for bookings across courses. */
+  readonly courseSlug: string | null;
   readonly locale: Locale;
 };
 
@@ -29,7 +31,7 @@ export function bookingsExportFile(input: BookingsExport): TextFile {
     status: booking.status,
   }));
   return {
-    filename: bookingsCsvFilename(""),
+    filename: bookingsCsvFilename(input.courseSlug ?? ""),
     mimeType: "text/csv;charset=utf-8",
     text: bookingsCsv(rows),
   };

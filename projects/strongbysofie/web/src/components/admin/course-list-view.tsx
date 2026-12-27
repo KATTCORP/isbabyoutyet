@@ -12,13 +12,13 @@ import {
   COURSE_FILTERS,
   courseFilterLabel,
   courseGroupHeading,
+  daySpotsLabel,
   filterShows,
   groupedCourses,
   isQuietGroup,
 } from "@/lib/admin-courses";
 import type { AdminCourseSummary, CourseFilter, CourseGroup, DaySpots } from "@/lib/admin-courses";
 import { courseKindLabel, localized } from "@/lib/course-format";
-import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -78,16 +78,6 @@ type CourseRowContext = {
   readonly onPublish: PublishCourses;
 };
 
-/** "3 av 8 platser kvar", "Fullbokad", or no limit: one day's places. */
-function daySpots(course: AdminCourseSummary, opts: { count: CourseBookingCount; id: string }) {
-  const counted = opts.count.sessions.find((session) => session.id === opts.id);
-  const spotsLeft = counted === undefined ? course.spotsPerSession : counted.spotsLeft;
-  return (
-    spotsLabel({ session: { spotsLeft }, spotsPerSession: course.spotsPerSession }) ??
-    m.admin_overview_no_limit()
-  );
-}
-
 /**
  * One course: its name, kind and when (a single class by its date, a round
  * by its start and weeks), each class day with its time and places left,
@@ -130,7 +120,7 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
           <li className="flex flex-wrap justify-between gap-x-4" key={session.id}>
             <SessionDay course={course} locale={context.locale} session={session} />
             <span className="text-muted-foreground">
-              {daySpots(course, { count: context.count, id: session.id })}
+              {daySpotsLabel(course, { id: session.id, spots: context.count.sessions })}
             </span>
           </li>
         ))}
@@ -145,8 +135,8 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
         ) : null}
         <Link
           className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
-          params={{ courseId: course._id }}
-          to="/admin/courses/$courseId/bookings"
+          search={{ course: course._id }}
+          to="/admin/bookings"
         >
           {m.admin_course_booking_counts({
             booked: context.count.booked + context.count.paid,

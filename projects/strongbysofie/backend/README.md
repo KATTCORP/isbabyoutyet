@@ -530,7 +530,7 @@ or delayed is Resend's trouble, not the address's. The new one has
 its own idempotency key, `<bookingId>:confirmation:<emailId>`, so Resend
 never answers it as the old one. The page follows the new one live. Logged
 as `booking.confirmation_email_changed`, by reference, never an address.
-Admin sees both confirmations on the booking's card, each with its
+Admin sees both confirmations on the booking's page, each with its
 address.
 
 #### Rate limits
@@ -788,7 +788,7 @@ else):
   only there; at their own size, scrolled sideways on a phone; only the
   part the row has been in), the current state
   filled and the transitions it took marked, with the steps listed in
-  words beside them. Each booking's card links to its history.
+  words beside them. Each booking's page links to its history.
 
 The demo seed writes the history its bookings' and emails' steps would
 have left, so a preview's log has something to show; it is written when
@@ -870,13 +870,14 @@ Sentry. The admin API never answers it.
 
 ### Admin API
 
-`bookings.listForCourse`, `bookings.listAll`, `bookings.personalData`,
+`bookings.listForCourse`, `bookings.byReference`, `bookings.listAll`, `bookings.personalData`,
 `bookings.counts` and `bookings.emailProblems` answer `null` to anyone who
 isn't an admin, like `courses.listAll`. `bookings.markPaid` and `bookings.cancel` throw `Not
 authenticated` / `Not authorized`, like `courses.create`.
 
 - `bookings.listForCourse({ courseId: string })` → every booking of the
-  course, any status, newest first; `[]` for an unknown course id:
+  course, any status, newest first; `[]` for an unknown course id. The
+  course's page sums them up and lists who is coming:
 
   ```ts
   Array<{
@@ -916,6 +917,11 @@ authenticated` / `Not authorized`, like `courses.create`.
   }>;
   ```
 
+- `bookings.byReference({ reference: string })` → one booking for its page at
+  `/admin/bookings/<reference>`: a `listForCourse` item with `course` and
+  `sessions` as in `listAll`, also when the course is deleted; `null` for an
+  unknown reference. `markPaid`, `cancel` and `receipts.printable` work for a
+  deleted course's booking too.
 - `bookings.listAll({})` → every booking of every course, any status, newest
   first (at most 1000): what the admin's bookings and customers pages and
   its overview list:
@@ -976,7 +982,7 @@ authenticated` / `Not authorized`, like `courses.create`.
   authenticated` / `Not authorized` for anyone else.
 - `bookings.dismissEmailProblem({ id: Id<"bookingEmails"> })` → `null`:
   Sofie has dealt with it, so `emailProblems` no longer lists it; the
-  booking's card still shows its status. Throws `Not authenticated` / `Not
+  booking's page still shows its status. Throws `Not authenticated` / `Not
   authorized` for anyone else.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
   "bankgiro" | "swish" | "other", receiptSequence: number | null })` →
@@ -1305,7 +1311,7 @@ the other machine's row), and a link the other machine ignored, with its
 reason. It is kept 13 months (`machines.pruneOldHistory`, daily), so
 the admin's activity log covers a year.
 
-Admin shows each booking's emails on its card ("Bekräftelse: levererad",
+Admin shows each booking's emails on its page ("Bekräftelse: levererad",
 "Kvitto: försöker igen (3/12)" with the last reason, "Bekräftelse:
 studsade" in red with Resend's reason), and every problem (`rejected`,
 `gave_up`, `bounced`, `complained`, `failed`, `suppressed`) not yet

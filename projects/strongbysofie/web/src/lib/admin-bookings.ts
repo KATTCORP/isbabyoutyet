@@ -21,6 +21,9 @@ export type AdminBooking = NonNullable<
   FunctionReturnType<typeof api.bookings.listForCourse>
 >[number];
 
+/** One booking with everything in it and its course, as its own page reads it (`bookings.byReference`). */
+export type OpenedBooking = NonNullable<FunctionReturnType<typeof api.bookings.byReference>>;
+
 /** One booking in a list across courses (`bookings.listAll`). */
 export type BookingSummary = NonNullable<FunctionReturnType<typeof api.bookings.listAll>>[number];
 
@@ -88,8 +91,8 @@ export function dayLabel(isoDate: string, locale: Locale) {
   }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/** "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00": the days of a booking in a list across courses. */
-export function summaryDays(booking: BookingSummary, locale: Locale) {
+/** "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00": the days of a booking, in the order chosen. */
+export function summaryDays(booking: Pick<BookingSummary, "course" | "sessions">, locale: Locale) {
   return booking.sessions
     .map((session) => sessionDayLabel(booking.course, { locale, session }))
     .join(", ");

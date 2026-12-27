@@ -47,12 +47,7 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
           </p>
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
             {customer.bookings.map((booking) => (
-              <BookingRow
-                booking={booking}
-                key={booking.id}
-                locale={props.locale}
-                onDownloadReceipts={null}
-              />
+              <BookingRow booking={booking} filter={null} key={booking.id} locale={props.locale} />
             ))}
           </ul>
         </div>
@@ -64,8 +59,8 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
 /**
  * Everyone who has booked, one row per email address, the latest first:
  * name, email, how many bookings and which courses, and when they
- * last booked. Opening one shows their bookings, each leading to its card
- * on the course's page.
+ * last booked. Opening one shows their bookings, each leading to its
+ * own page.
  *
  * @internal Exported for tests.
  */

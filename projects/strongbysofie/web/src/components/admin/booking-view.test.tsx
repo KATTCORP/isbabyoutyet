@@ -1,0 +1,472 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, within } from "@testing-library/react";
+import { ConvexError } from "convex/values";
+import { expect, test, vi } from "vitest";
+import { toast } from "sonner";
+
+import type { BookingActions } from "@/components/admin/booking-actions";
+import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
+import { AdminBookingView } from "@/components/admin/booking-view";
+import type { OpenedBooking } from "@/lib/admin-bookings";
+import type { BookingAdminErrorCode } from "@/lib/admin-errors";
+import type { BookingFilter } from "@/lib/booking-filter";
+import { m } from "@/paraglide/messages";
+import { TJEJ_COURSE, bookingId, openedBooking } from "@/test/adminFixtures";
+import { renderWithRouter } from "@/test/renderWithRouter";
+
+const ANNA = openedBooking({});
+const BEA_PAID = openedBooking({
+  details: {
+    babyAge: null,
+    health: "",
+    instagramHandle: null,
+  },
+  id: bookingId("booking-bea"),
+  paidOn: "2027-01-14",
+  participant: {
+    ...ANNA.participant,
+    email: "bea@example.com",
+    name: "Bea Berg",
+  },
+  paymentMethod: "swish",
+  receiptNumber: "2027-001",
+  reference: "AB2222",
+  sessions: ANNA.sessions.slice(1),
+  status: "paid",
+});
+const CIA_CANCELLED = openedBooking({
+  id: bookingId("booking-cia"),
+  participant: { ...ANNA.participant, name: "Cia Ceder" },
+  reference: "SBSCIAC2222",
+  status: "cancelled",
+});
+
+type MarkPaid = BookingActions["onMarkPaid"];
+type Cancel = BookingActions["onCancel"];
+
+const NO_FILTER: BookingFilter = { course: null, status: null };
+
+async function renderBooking(opts: {
+  booking: OpenedBooking;
+  filter: BookingFilter;
+  onCancel: Cancel;
+  onMarkPaid: MarkPaid;
+}) {
+  const onDownloadReceipts = vi.fn<OnDownloadReceipts>().mockResolvedValue(undefined);
+  const view = await renderWithRouter(
+    <AdminBookingView
+      actions={{
+        onCancel: opts.onCancel,
+        onMarkPaid: opts.onMarkPaid,
+        receiptCounters: [
+          { next: 74, year: 2026 },
+          { next: 2, year: 2027 },
+        ],
+        today: "2027-01-15",
+      }}
+      booking={opts.booking}
+      filter={opts.filter}
+      locale="sv"
+      onDownloadReceipts={onDownloadReceipts}
+    />,
+  );
+  return Object.assign(view, { onDownloadReceipts });
+}
+
+function paying() {
+  return vi.fn<MarkPaid>().mockResolvedValue({ alreadyPaid: false, receiptNumber: "2027-002" });
+}
+
+function refusing(code: BookingAdminErrorCode) {
+  return new ConvexError({ code });
+}
+
+function cancelling() {
+  return vi.fn<Cancel>().mockResolvedValue(undefined);
+}
+
+function hrefOf(name: string) {
+  return screen.getByRole("link", { name }).getAttribute("href");
+}
+
+function pageText() {
+  return document.querySelector("[data-booking]")?.textContent ?? "";
+}
+
+test("a booking's page shows everything about it, and leads back to the list as it was", async () => {
+  {
+    using _view = await renderBooking({
+      booking: ANNA,
+      filter: { course: "course-mamma", status: "booked" },
+      onCancel: cancelling(),
+      onMarkPaid: paying(),
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Anna Andersson");
+    for (const expected of [
+      m.admin_booking_status_booked(),
+      "Mammaträning vår",
+      "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
+      "anna@example.com",
+      "NA2222",
+      "4 månader",
+      "@anna.tranar",
+      m.admin_bookings_health(),
+      "Lite ont i axeln",
+      m.admin_bookings_emails_none(),
+    ]) {
+      expect(pageText()).toContain(expected);
+    }
+    expect(hrefOf(m.admin_bookings_back())).toBe(
+      "/admin/bookings?course=course-mamma&status=booked",
+    );
+    expect(hrefOf("Mammaträning vår")).toBe("/admin/courses/course-mamma");
+    expect(hrefOf(m.admin_booking_history())).toBe("/admin/advanced/activity?reference=NA2222");
+    expect(screen.queryByRole("button", { name: m.admin_receipt_download() })).toBeNull();
+  }
+  // Opened from anywhere else: back to every booking.
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  expect(hrefOf(m.admin_bookings_back())).toBe("/admin/bookings");
+});
+
+test("a paid booking has its receipt to download, busy with one text until it is there, and no actions", async () => {
+  using view = await renderBooking({
+    booking: BEA_PAID,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  for (const expected of [
+    m.admin_booking_status_paid(),
+    "2027-001",
+    "14 januari 2027",
+    m.admin_payment_swish(),
+    "Torsdagar 10:00–11:00",
+    m.admin_booking_paid_no_cancel(),
+  ]) {
+    expect(pageText()).toContain(expected);
+  }
+  // Nothing written under health, and no baby age given: neither is shown.
+  expect(pageText()).not.toContain(m.admin_bookings_health());
+  expect(pageText()).not.toContain(m.admin_bookings_baby_age());
+  expect(screen.queryByRole("button", { name: m.admin_booking_cancel() })).toBeNull();
+  expect(screen.queryByRole("button", { name: m.admin_booking_mark_paid_submit() })).toBeNull();
+
+  const saved = Promise.withResolvers<void>();
+  view.onDownloadReceipts.mockReturnValueOnce(saved.promise);
+  const button = screen.getByRole<HTMLButtonElement>("button", {
+    name: m.admin_receipt_download(),
+  });
+  fireEvent.click(button);
+  await vi.waitFor(() => {
+    expect(button.disabled).toBe(true);
+  });
+  expect(button.textContent).toBe(m.admin_receipts_downloading());
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({ bookingId: BEA_PAID.id, kind: "pdf" });
+  saved.resolve();
+  await vi.waitFor(() => {
+    expect(button.disabled).toBe(false);
+  });
+  expect(button.textContent).toBe(m.admin_receipt_download());
+});
+
+test("a cancelled booking offers no actions", async () => {
+  using _view = await renderBooking({
+    booking: CIA_CANCELLED,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+
+  expect(pageText()).toContain(m.admin_booking_status_cancelled());
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(pageText()).not.toContain(m.admin_booking_paid_no_cancel());
+});
+
+test("a deleted course's booking says so, links to no course, and can still be paid or cancelled", async () => {
+  using _view = await renderBooking({
+    booking: openedBooking({ course: { ...TJEJ_COURSE, deleted: true } }),
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+
+  expect(pageText()).toContain(`Tjejpasset vår${m.admin_bookings_course_deleted()}`);
+  expect(pageText()).toContain(m.admin_booking_course_deleted_note());
+  expect(document.querySelector('a[href^="/admin/courses"]')).toBeNull();
+  expect(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() })).toBeTruthy();
+  expect(screen.getByRole("button", { name: m.admin_booking_cancel() })).toBeTruthy();
+});
+
+test("marking as paid sends the booking, today's date and bankgiro unless changed, and says the receipt number", async () => {
+  const onMarkPaid = paying();
+  using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid,
+  });
+
+  expect(screen.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on()).value).toBe(
+    "2027-01-15",
+  );
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledOnce();
+  });
+  expect(onMarkPaid.mock.calls[0]?.[0]).toStrictEqual({
+    bookingId: ANNA.id,
+    method: "bankgiro",
+    paidOn: "2027-01-15",
+    receiptSequence: null,
+  } satisfies Parameters<MarkPaid>[0]);
+  await vi.waitFor(() => {
+    expect(announced).toHaveBeenCalledWith(m.admin_booking_paid_toast({ number: "2027-002" }));
+  });
+
+  fireEvent.change(screen.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2027-01-13" },
+  });
+  fireEvent.change(screen.getByLabelText(m.admin_booking_method()), { target: { value: "swish" } });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledTimes(2);
+  });
+  expect(onMarkPaid.mock.calls[1]?.[0]).toMatchObject({ method: "swish", paidOn: "2027-01-13" });
+});
+
+test("the receipt number follows the payment's year, and Sofie may type her own", async () => {
+  const onMarkPaid = vi
+    .fn<MarkPaid>()
+    .mockRejectedValueOnce(refusing("RECEIPT_NUMBER_TAKEN"))
+    .mockResolvedValue({ alreadyPaid: false, receiptNumber: "2026-080" });
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid,
+  });
+
+  const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
+  expect(screen.getByText("2027-")).toBeTruthy();
+  expect(sequence.value).toBe("002");
+  expect(
+    screen.getByText(m.admin_booking_receipt_number_full({ number: "2027-002" })),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2026-12-30" },
+  });
+  expect(screen.getByText("2026-")).toBeTruthy();
+  expect(sequence.value).toBe("074");
+  expect(
+    screen.getByText(m.admin_booking_receipt_number_full({ number: "2026-074" })),
+  ).toBeTruthy();
+
+  // As typed while she types, with the full number live, padded as issued once she leaves it.
+  fireEvent.change(sequence, { target: { value: "79" } });
+  expect(sequence.value).toBe("79");
+  expect(
+    screen.getByText(m.admin_booking_receipt_number_full({ number: "2026-079" })),
+  ).toBeTruthy();
+  fireEvent.blur(sequence);
+  expect(sequence.value).toBe("079");
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(
+    await screen.findByText(m.admin_booking_error_receipt_taken({ number: "2026-079" })),
+  ).toBeTruthy();
+  expect(onMarkPaid.mock.calls[0]?.[0]).toMatchObject({
+    paidOn: "2026-12-30",
+    receiptSequence: 79,
+  });
+
+  fireEvent.change(sequence, { target: { value: "x" } });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect(await screen.findByText(m.admin_booking_error_receipt_invalid())).toBeTruthy();
+  expect(onMarkPaid).toHaveBeenCalledOnce();
+});
+
+test("a payment can't be dated in the future, and nothing is sent", async () => {
+  const onMarkPaid = paying();
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid,
+  });
+
+  fireEvent.change(screen.getByLabelText(m.admin_booking_paid_on()), {
+    target: { value: "2027-01-16" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+
+  expect(await screen.findByText(m.admin_booking_error_paid_on())).toBeTruthy();
+  expect(onMarkPaid).not.toHaveBeenCalled();
+});
+
+test("missing seller details stop the receipt, say so and link to the settings", async () => {
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("SELLER_MISSING")),
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe("SELLER_MISSING");
+  expect(alert.textContent).toContain(m.admin_booking_error_seller_missing());
+  expect(
+    within(alert)
+      .getByRole("link", { name: m.admin_booking_error_seller_link() })
+      .getAttribute("href"),
+  ).toBe("/admin/settings");
+});
+
+test.each([
+  ["BOOKING_CANCELLED", m.admin_booking_error_cancelled],
+  ["BOOKING_NOT_FOUND", m.admin_booking_error_not_found],
+] as const)("marking as paid says why when the answer is %s", async (code, message) => {
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing(code)),
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe(code);
+  expect(alert.textContent).toBe(message());
+});
+
+test("a date the backend refuses lands on the date, and any other failure says to try again", async () => {
+  {
+    using _view = await renderBooking({
+      booking: ANNA,
+      filter: NO_FILTER,
+      onCancel: cancelling(),
+      onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("PAID_ON_INVALID")),
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText(m.admin_booking_paid_on()).getAttribute("aria-invalid")).toBe(
+        "true",
+      );
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(new Error("socket closed")),
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  expect((await screen.findByRole("alert")).textContent).toBe(m.admin_booking_error_unknown());
+});
+
+test("cancelling asks first, then cancels that booking", async () => {
+  const onCancel = cancelling();
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel,
+    onMarkPaid: paying(),
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_cancel() }));
+  expect(
+    await screen.findByText(m.admin_booking_cancel_title({ name: "Anna Andersson" })),
+  ).toBeTruthy();
+  expect(onCancel).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_cancel_confirm() }));
+  await vi.waitFor(() => {
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(ANNA.id);
+  });
+});
+
+test("a booking paid in the meantime can't be cancelled, and the question says why", async () => {
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: vi.fn<Cancel>().mockRejectedValue(refusing("BOOKING_PAID")),
+    onMarkPaid: paying(),
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_cancel() }));
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_cancel_confirm() }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe("BOOKING_PAID");
+  expect(alert.textContent).toBe(m.admin_booking_error_paid());
+});
+
+test("each email of a booking shows where it stands, and one that bounced stands out with Resend's reason", async () => {
+  const at = Date.parse("2027-01-12T09:30:04.000Z");
+  const reason = "Permanent/General: The email account that you tried to reach does not exist.";
+  using _view = await renderBooking({
+    booking: openedBooking({
+      emails: [
+        {
+          attempts: 1,
+          kind: "confirmation",
+          problem: reason,
+          status: "bounced",
+          statusAt: at,
+          to: "anna@example.com",
+        },
+        {
+          attempts: 1,
+          kind: "notification",
+          problem: null,
+          status: "delivered",
+          statusAt: at,
+          to: "sofie@example.com",
+        },
+        {
+          attempts: 3,
+          kind: "receipt",
+          problem: "Resend rejected the message (503): internal_server_error: Service unavailable",
+          status: "retrying",
+          statusAt: at,
+          to: "anna@example.com",
+        },
+      ],
+    }),
+    filter: NO_FILTER,
+    onCancel: vi.fn<Cancel>(),
+    onMarkPaid: paying(),
+  });
+
+  const bounced = document.querySelector<HTMLElement>('[data-email="confirmation"]');
+  expect(bounced?.getAttribute("data-email-status")).toBe("bounced");
+  expect(bounced?.className).toContain("text-destructive");
+  expect(bounced?.textContent).toContain(
+    m.admin_sent_email_line({
+      email: m.admin_sent_email_confirmation(),
+      status: m.admin_sent_email_status_bounced(),
+    }),
+  );
+  expect(bounced?.textContent).toContain(reason);
+  const delivered = document.querySelector<HTMLElement>('[data-email="notification"]');
+  expect(delivered?.className ?? "").not.toContain("text-destructive");
+  expect(delivered?.textContent).toContain(
+    m.admin_sent_email_line({
+      email: m.admin_sent_email_notification({ to: "sofie@example.com" }),
+      status: m.admin_sent_email_status_delivered(),
+    }),
+  );
+  // One still being tried says how far along, with why, but isn't a problem yet.
+  const retrying = document.querySelector<HTMLElement>('[data-email="receipt"]');
+  expect(retrying?.textContent).toContain("Kvitto: försöker igen (3/12)");
+  expect(retrying?.textContent).toContain("Service unavailable");
+  expect(retrying?.className ?? "").not.toContain("text-destructive");
+});

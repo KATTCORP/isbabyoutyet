@@ -5,12 +5,10 @@ import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { convexQuery } from "@workspace/convex-query";
 import { useAction } from "convex/react";
 import { use } from "react";
-import { z } from "zod";
 
 import { AllBookingsView } from "@/components/admin/all-bookings-view";
-import type { BookingFilter } from "@/components/admin/all-bookings-view";
-import { BOOKING_STATUSES } from "@/lib/admin-bookings";
 import { orderedCourses } from "@/lib/admin-courses";
+import { bookingFilter, bookingFilterSearch, bookingSearch } from "@/lib/booking-filter";
 import { bookingsExportFile } from "@/lib/bookings-export";
 import { downloadTextFile } from "@/lib/download-file";
 import { downloadReceipts, loadReceiptPdf } from "@/lib/download-receipts";
@@ -18,13 +16,8 @@ import { useIdlePreload } from "@/lib/use-idle-preload";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
-export const Route = createFileRoute("/admin/bookings")({
-  // The filter lives in the address, so a filtered list can be bookmarked
-  // and the overview can link straight to "not yet paid".
-  validateSearch: z.object({
-    course: z.string().optional(),
-    status: z.enum(BOOKING_STATUSES).optional(),
-  }),
+export const Route = createFileRoute("/admin/bookings/")({
+  validateSearch: bookingFilterSearch,
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       bookings: swr(convexQuery(api.bookings.listAll), {}),
@@ -49,32 +42,25 @@ function AllBookingsPage() {
   const spots = new Map(
     (use(countsThenable) ?? []).map((count) => [count.courseId, count.sessions] as const),
   );
-  const courseOrder = orderedCourses(use(coursesThenable) ?? [], {
-    spots,
-    today: loaded.today,
-  }).map((course) => course._id);
+  const courses = orderedCourses(use(coursesThenable) ?? [], { spots, today: loaded.today });
   const printable = useAction(api.receipts.printable);
   useIdlePreload(loadReceiptPdf);
-  const filter: BookingFilter = { course: search.course ?? null, status: search.status ?? null };
 
   return (
     <AllBookingsView
       // `null` only for non-admins, whom the layout never shows this page.
       bookings={use(bookingsThenable) ?? []}
-      courseOrder={courseOrder}
-      filter={filter}
+      courses={courses}
+      filter={bookingFilter(search)}
       locale={locale}
-      onDownload={(bookings) => {
-        downloadTextFile(bookingsExportFile({ bookings, locale }));
+      onDownload={(list) => {
+        downloadTextFile(bookingsExportFile({ ...list, locale }));
       }}
       onDownloadReceipts={async (request) => {
         await downloadReceipts(request, printable);
       }}
       onFilter={(next) => {
-        void navigate({
-          replace: true,
-          search: { course: next.course ?? undefined, status: next.status ?? undefined },
-        });
+        void navigate({ replace: true, search: bookingSearch(next) });
       }}
     />
   );

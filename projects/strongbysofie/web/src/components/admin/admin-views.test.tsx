@@ -7,7 +7,6 @@ import { expect, test, vi } from "vitest";
 import { AdminShell, NotAdminView } from "@/components/admin/admin-shell";
 import type { SignOutControl } from "@/components/admin/admin-shell";
 import { AllBookingsView } from "@/components/admin/all-bookings-view";
-import type { BookingFilter } from "@/components/admin/all-bookings-view";
 import { AdminCourseListView } from "@/components/admin/course-list-view";
 import { CustomersView } from "@/components/admin/customers-view";
 import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
@@ -16,6 +15,7 @@ import { OverviewView } from "@/components/admin/overview-view";
 import type { PublishCourses } from "@/components/admin/publish-course";
 import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
+import type { BookingFilter } from "@/lib/booking-filter";
 import { customersFromBookings } from "@/lib/customers";
 import { m } from "@/paraglide/messages";
 import { TJEJ_COURSE, bookingId, bookingSummary, courseId } from "@/test/adminFixtures";
@@ -119,10 +119,10 @@ test("the course list shows every course with its status and bookings, linking t
   );
   // Booked counts everyone holding a place: the unpaid and the paid.
   expect(hrefOf(m.admin_course_booking_counts({ booked: 5, paid: 2 }))).toBe(
-    "/admin/courses/course-1/bookings",
+    "/admin/bookings?course=course-1",
   );
   expect(hrefOf(m.admin_course_booking_counts({ booked: 0, paid: 0 }))).toBe(
-    "/admin/courses/course-2/bookings",
+    "/admin/bookings?course=course-2",
   );
   expect(
     screen
@@ -223,6 +223,9 @@ test("the overview shows what needs Sofie, what is open with the places left, an
   expect(hrefOf(m.admin_overview_unpaid_link())).toBe("/admin/bookings?status=booked");
   const card = document.querySelector<HTMLElement>(`[data-open-course="${spring.slug}"]`);
   expect(card?.textContent).toContain(m.course_spots_left({ left: 1, total: 8 }));
+  expect(
+    Array.from(card?.querySelectorAll("a") ?? [], (link) => link.getAttribute("href")),
+  ).toEqual([`/admin/bookings?course=${spring.id}`, `/admin/courses/${spring.id}`]);
   expect(rows()).toHaveLength(5);
   expect(rows()[0]).toBe("AB2222");
   expect(hrefOf(m.admin_overview_all_bookings({ count: 8 }))).toBe("/admin/bookings");
@@ -374,10 +377,12 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
   );
   expect(todo?.textContent).toContain("does not exist");
   expect(screen.queryByText(m.admin_overview_all_good())).toBeNull();
-  expect(hrefOf(m.admin_overview_email_problem_open())).toBe(
-    "/admin/courses/course-mamma/bookings#NA2222",
-  );
-  // A deleted course has no bookings page to lead to; it can still be marked done.
+  // Each leads to its booking, also when the course is deleted.
+  expect(
+    screen
+      .getAllByRole("link", { name: m.admin_overview_email_problem_open() })
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/admin/bookings/NA2222", "/admin/bookings/GONE22", "/admin/bookings/GAVEUP"]);
   const gone = document.querySelector<HTMLElement>('[data-email-problem="GONE22"]');
   expect(gone?.textContent).toContain(
     m.admin_overview_email_problem_line({
@@ -386,7 +391,6 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
       status: m.admin_sent_email_status_complained(),
     }),
   );
-  expect(gone?.querySelector("a")).toBeNull();
   // Retried for a day and never sent: a to-do like a bounce, saying so.
   expect(document.querySelector('[data-email-problem="GAVEUP"]')?.textContent).toContain(
     "Bekräftelse till Cecilia Carlsson: kom aldrig fram, gav upp efter 12 försök",
@@ -409,18 +413,18 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
 
 type BookingsProps = {
   bookings: ReadonlyArray<BookingSummary>;
-  courseOrder: ReadonlyArray<string>;
+  courses: ReadonlyArray<AdminCourseSummary>;
   filter: BookingFilter;
 };
 
 async function renderBookings(props: BookingsProps) {
   const onFilter = vi.fn<(filter: BookingFilter) => void>();
-  const onDownload = vi.fn<(bookings: ReadonlyArray<BookingSummary>) => void>();
+  const onDownload = vi.fn<Parameters<typeof AllBookingsView>[0]["onDownload"]>();
   const onDownloadReceipts = vi.fn<OnDownloadReceipts>().mockResolvedValue(undefined);
   const view = await renderWithRouter(
     <AllBookingsView
       bookings={props.bookings}
-      courseOrder={props.courseOrder}
+      courses={props.courses}
       filter={props.filter}
       locale="sv"
       onDownload={onDownload}
@@ -433,7 +437,7 @@ async function renderBookings(props: BookingsProps) {
 
 const NO_FILTER: BookingFilter = { course: null, status: null };
 
-test("receipts download for the paid bookings the filter shows, a deleted course's from its row too", async () => {
+test("receipts download for the paid bookings the filter shows, a deleted course's too", async () => {
   const goneAndPaid = bookingSummary({
     course: { ...TJEJ_COURSE, deleted: true, id: courseId("course-gone") },
     id: bookingId("booking-disa"),
@@ -444,25 +448,13 @@ test("receipts download for the paid bookings the filter shows, a deleted course
     status: "paid",
   });
   const bookings = [goneAndPaid, BEA_PAID, ANNA];
-  using view = await renderBookings({ bookings, courseOrder: [], filter: NO_FILTER });
+  using view = await renderBookings({ bookings, courses: [], filter: NO_FILTER });
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download({ count: 2 }) }));
   expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
     bookingIds: [goneAndPaid.id, BEA_PAID.id],
     courseSlug: null,
     kind: "zip",
-  });
-  // Bea's row leads to her card, which has the button; the deleted course has no cards.
-  const [own, ...others] = screen.getAllByRole("button", { name: m.admin_receipt_download() });
-  expect(others).toEqual([]);
-  expect(own?.closest("[data-booking-row]")?.getAttribute("data-booking-row")).toBe("DS2222");
-  expect(own?.closest("a")).toBeNull();
-  if (own) {
-    fireEvent.click(own);
-  }
-  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
-    bookingId: goneAndPaid.id,
-    kind: "pdf",
   });
 });
 
@@ -471,7 +463,7 @@ test("the receipts button follows the filter, saying how many, and is off when n
   {
     using view = await renderBookings({
       bookings,
-      courseOrder: [],
+      courses: [],
       filter: { course: BEA_PAID.course.id, status: null },
     });
     fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
@@ -483,7 +475,7 @@ test("the receipts button follows the filter, saying how many, and is off when n
   }
   using _view = await renderBookings({
     bookings,
-    courseOrder: [],
+    courses: [],
     filter: { course: null, status: "booked" },
   });
   expect(
@@ -492,10 +484,10 @@ test("the receipts button follows the filter, saying how many, and is off when n
   ).toBe(true);
 });
 
-test("every booking is listed with its course, days, amount and reference, linking to its own card", async () => {
+test("every booking is listed with its course, days, amount and reference, linking to its own page", async () => {
   using _view = await renderBookings({
     bookings: [BEA_PAID, ANNA, CIA_GONE],
-    courseOrder: [],
+    courses: [],
     filter: NO_FILTER,
   });
 
@@ -510,12 +502,9 @@ test("every booking is listed with its course, days, amount and reference, linki
   ]) {
     expect(anna?.textContent).toContain(expected);
   }
-  expect(anna?.querySelector("a")?.getAttribute("href")).toBe(
-    "/admin/courses/course-mamma/bookings#NA2222",
-  );
-  // A deleted course has no page to lead to.
+  expect(anna?.querySelector("a")?.getAttribute("href")).toBe("/admin/bookings/NA2222");
   const cia = document.querySelector('[data-booking-row="SBSCIAC2222"]');
-  expect(cia?.querySelector("a")).toBeNull();
+  expect(cia?.querySelector("a")?.getAttribute("href")).toBe("/admin/bookings/SBSCIAC2222");
   expect(cia?.textContent).toContain(m.admin_bookings_course_deleted());
   // No address anywhere in the list.
   expect(document.body.textContent).not.toContain("Exempelgatan");
@@ -524,15 +513,19 @@ test("every booking is listed with its course, days, amount and reference, linki
 test("the list filters by course and by status, and the download is what the filter shows", async () => {
   const view = await renderBookings({
     bookings: [BEA_PAID, ANNA, CIA_GONE],
-    courseOrder: [],
+    courses: [],
     filter: { course: TJEJ_COURSE.id, status: "paid" },
   });
   using _view = view;
 
   expect(rows()).toEqual(["AB2222"]);
+  // The booking's page knows the way back to this very list.
+  expect(document.querySelector("[data-booking-row] a")?.getAttribute("href")).toBe(
+    "/admin/bookings/AB2222?course=course-tjej&status=paid",
+  );
   expect(screen.getByText(m.admin_bookings_shown({ shown: 1, total: 3 }))).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
-  expect(view.onDownload.mock.calls[0]?.[0].map((booking) => booking.reference)).toEqual([
+  expect(view.onDownload.mock.calls[0]?.[0].bookings.map((booking) => booking.reference)).toEqual([
     "AB2222",
   ]);
 
@@ -562,7 +555,7 @@ test("the course filter lists courses in the course list's order, deleted ones l
   });
   using _view = await renderBookings({
     bookings: [gone, BEA_PAID, ANNA],
-    courseOrder: [ANNA.course.id, TJEJ_COURSE.id],
+    courses: [course({ _id: ANNA.course.id }), course({ _id: TJEJ_COURSE.id })],
     filter: NO_FILTER,
   });
 
@@ -575,10 +568,50 @@ test("the course filter lists courses in the course list's order, deleted ones l
   ]);
 });
 
+test("with a course chosen, the files are named after it and the page leads to it", async () => {
+  using view = await renderBookings({
+    bookings: [BEA_PAID, ANNA],
+    courses: [course({ _id: TJEJ_COURSE.id, slug: "tjejpasset-var-2027" })],
+    filter: { course: TJEJ_COURSE.id, status: null },
+  });
+
+  expect(hrefOf(m.admin_bookings_to_course())).toBe("/admin/courses/course-tjej");
+  fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
+  expect(view.onDownload).toHaveBeenLastCalledWith({
+    bookings: [BEA_PAID],
+    courseSlug: "tjejpasset-var-2027",
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
+    bookingIds: [BEA_PAID.id],
+    courseSlug: "tjejpasset-var-2027",
+    kind: "zip",
+  });
+});
+
+test("a course nobody has booked is still the one chosen, and the list says so", async () => {
+  using _view = await renderBookings({
+    bookings: [BEA_PAID],
+    courses: [course({}), course({ _id: courseId("course-2") })],
+    filter: { course: "course-1", status: null },
+  });
+
+  const select = screen.getByLabelText<HTMLSelectElement>(m.admin_bookings_filter_course());
+  expect(select.value).toBe("course-1");
+  expect(Array.from(select.options, (option) => option.value)).toEqual([
+    "",
+    "course-1",
+    "course-tjej",
+  ]);
+  expect(document.querySelector("[data-empty-state]")?.textContent).toContain(
+    m.admin_bookings_course_empty_body(),
+  );
+});
+
 test("a filter that matches nothing says so and offers the way back, with nothing to download", async () => {
   const view = await renderBookings({
     bookings: [ANNA],
-    courseOrder: [],
+    courses: [],
     filter: { course: null, status: "paid" },
   });
   using _view = view;
@@ -593,7 +626,7 @@ test("a filter that matches nothing says so and offers the way back, with nothin
 });
 
 test("with no bookings at all, the page says when they appear and where to go", async () => {
-  using _view = await renderBookings({ bookings: [], courseOrder: [], filter: NO_FILTER });
+  using _view = await renderBookings({ bookings: [], courses: [], filter: NO_FILTER });
 
   expect(document.querySelector("[data-empty-state]")?.textContent).toContain(
     m.admin_bookings_empty_body(),
@@ -632,6 +665,9 @@ test("customers are one row per person, with their bookings inside, and no addre
       row.getAttribute("data-booking-row"),
     ),
   ).toEqual(["NA3333", "NA2222"]);
+  expect(anna.querySelector("[data-booking-row] a")?.getAttribute("href")).toBe(
+    "/admin/bookings/NA3333",
+  );
 });
 
 test("with no customers, the page says who will be listed", async () => {

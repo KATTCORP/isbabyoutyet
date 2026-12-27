@@ -65,8 +65,8 @@ export function getRouter() {
 
   const router = createRouter({
     context,
-    // A new page opens at once at its top, or at the `hash` a `Link` names (a
-    // booking's card). Left at "auto" both inherit the CSS smooth scrolling
+    // A new page opens at once at its top, or at the `hash` a `Link` names (the
+    // settings' calendar card). Left at "auto" both inherit the CSS smooth scrolling
     // meant for links within a page, which are plain `<a href="#…">`.
     defaultHashScrollIntoView: { behavior: "instant", block: "start" },
     defaultOnCatch: reportRouterError,

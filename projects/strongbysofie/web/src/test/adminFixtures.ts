@@ -1,4 +1,4 @@
-import type { AdminBooking, BookingSummary } from "@/lib/admin-bookings";
+import type { AdminBooking, BookingSummary, OpenedBooking } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 
 /** Made-up bookings for the admin tests; nobody's. */
@@ -78,6 +78,17 @@ export function bookingSummary(overrides: Partial<BookingSummary>): BookingSumma
       { endTime: "11:00", id: "thu", note: null, startTime: "10:00", weekday: 4 },
     ],
     status: "booked",
+    ...overrides,
+  };
+}
+
+/** The same booking on its own page (`bookings.byReference`). */
+export function openedBooking(overrides: Partial<OpenedBooking>): OpenedBooking {
+  const summary = bookingSummary({});
+  return {
+    ...adminBooking({}),
+    course: summary.course,
+    sessions: summary.sessions,
     ...overrides,
   };
 }

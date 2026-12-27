@@ -20,7 +20,7 @@ export type ReceiptsRequest =
       readonly kind: "zip";
     };
 
-/** The PDF and zip maker: the booking pages fetch it when idle (`useIdlePreload`), a click if they haven't. Left out of the server's build. */
+/** The PDF and zip maker: the pages with a receipt to download fetch it when idle (`useIdlePreload`), a click if they haven't. Left out of the server's build. */
 export const loadReceiptPdf = createClientOnlyFn(async () => await import("@/lib/receipt-pdf"));
 
 /**
