@@ -520,7 +520,7 @@ test("a paid booking's card downloads its receipt, busy until it is there; the p
     expect(button.disabled).toBe(false);
   });
 
-  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download() }));
+  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
   expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
     bookingIds: [BEA_PAID.id],
     courseSlug: "mammatraning-var-2027",
