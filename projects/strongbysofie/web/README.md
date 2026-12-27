@@ -42,8 +42,15 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 - **One header** on every public page,
   [`SiteHeader`](src/components/site-header.tsx): the logo at the bar's
   left end, the home page's sections and "Boka nu" (from `lg` and `sm` up),
-  and the language. Elsewhere it is home's docked header from the start,
-  kept at the top as you scroll, with the logo and sections leading to the
+  and the language. Below `lg` a menu button at the bar's right end opens
+  the same sections and "Boka nu" in a sheet from the right (shadcn's
+  `Sheet`, scrolling when it doesn't fit). Escape or the close button
+  closes it and puts the focus back on the button; so does a press
+  outside, where the browser can focus without scrolling. Picking a
+  section closes it and leaves the focus where the jump put it. It keeps
+  the focus in but doesn't lock the page (`modal="trap-focus"`), so the
+  jump isn't undone as the menu closes. Elsewhere it is home's docked
+  header from the start, kept at the top as you scroll, with the logo and sections leading to the
   home page (`/#faq`, …). Its height, padding, background, rule and the
   logo's size and place are one set of variables in
   [`site-header.css`](src/components/site-header.css), which the docking
