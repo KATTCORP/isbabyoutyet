@@ -687,7 +687,7 @@ export const listForCourse = query({
 });
 
 /** More bookings than Sofie will have for years; the lists across courses stop here. */
-const MAX_LISTED_BOOKINGS = 1000;
+export const MAX_LISTED_BOOKINGS = 1000;
 
 /**
  * A booking in the lists across courses (`listAll`): who booked what, and

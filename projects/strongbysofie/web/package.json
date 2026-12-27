@@ -29,6 +29,7 @@
     "@fontsource/jost": "catalog:",
     "@fontsource/mr-dafoe": "catalog:",
     "@raf-query/react": "catalog:",
+    "@react-pdf/renderer": "catalog:",
     "@resvg/resvg-js": "catalog:",
     "@strongbysofie/backend": "workspace:*",
     "@tanstack/react-router": "catalog:",
@@ -42,6 +43,7 @@
     "@workspace/ui-patterns": "workspace:*",
     "better-auth": "catalog:",
     "convex": "catalog:",
+    "fflate": "catalog:",
     "lucide-react": "catalog:",
     "next-themes": "catalog:",
     "pele": "catalog:",
@@ -70,6 +72,7 @@
     "oxlint": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
+    "unpdf": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

@@ -42,6 +42,7 @@ import type * as mcpValidators from "../mcpValidators.js";
 import type * as personalData from "../personalData.js";
 import type * as profile from "../profile.js";
 import type * as profileBootstrap from "../profileBootstrap.js";
+import type * as receipts from "../receipts.js";
 import type * as resendComponent from "../resendComponent.js";
 import type * as resendWebhook from "../resendWebhook.js";
 import type * as seed from "../seed.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   personalData: typeof personalData;
   profile: typeof profile;
   profileBootstrap: typeof profileBootstrap;
+  receipts: typeof receipts;
   resendComponent: typeof resendComponent;
   resendWebhook: typeof resendWebhook;
   seed: typeof seed;

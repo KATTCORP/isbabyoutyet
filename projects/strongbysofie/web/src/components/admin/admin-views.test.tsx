@@ -10,6 +10,7 @@ import { AllBookingsView } from "@/components/admin/all-bookings-view";
 import type { BookingFilter } from "@/components/admin/all-bookings-view";
 import { AdminCourseListView } from "@/components/admin/course-list-view";
 import { CustomersView } from "@/components/admin/customers-view";
+import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
 import { OverviewView } from "@/components/admin/overview-view";
 import type { PublishCourses } from "@/components/admin/publish-course";
@@ -415,6 +416,7 @@ type BookingsProps = {
 async function renderBookings(props: BookingsProps) {
   const onFilter = vi.fn<(filter: BookingFilter) => void>();
   const onDownload = vi.fn<(bookings: ReadonlyArray<BookingSummary>) => void>();
+  const onDownloadReceipts = vi.fn<OnDownloadReceipts>().mockResolvedValue(undefined);
   const view = await renderWithRouter(
     <AllBookingsView
       bookings={props.bookings}
@@ -422,13 +424,72 @@ async function renderBookings(props: BookingsProps) {
       filter={props.filter}
       locale="sv"
       onDownload={onDownload}
+      onDownloadReceipts={onDownloadReceipts}
       onFilter={onFilter}
     />,
   );
-  return Object.assign(view, { onDownload, onFilter });
+  return Object.assign(view, { onDownload, onDownloadReceipts, onFilter });
 }
 
 const NO_FILTER: BookingFilter = { course: null, status: null };
+
+test("receipts download for the paid bookings the filter shows, a deleted course's from its row too", async () => {
+  const goneAndPaid = bookingSummary({
+    course: { ...TJEJ_COURSE, deleted: true, id: courseId("course-gone") },
+    id: bookingId("booking-disa"),
+    paidOn: "2027-01-15",
+    paymentMethod: "swish",
+    receiptNumber: "2027-002",
+    reference: "DS2222",
+    status: "paid",
+  });
+  const bookings = [goneAndPaid, BEA_PAID, ANNA];
+  using view = await renderBookings({ bookings, courseOrder: [], filter: NO_FILTER });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download() }));
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
+    bookingIds: [goneAndPaid.id, BEA_PAID.id],
+    courseSlug: null,
+    kind: "zip",
+  });
+  // Bea's row leads to her card, which has the button; the deleted course has no cards.
+  const [own, ...others] = screen.getAllByRole("button", { name: m.admin_receipt_download() });
+  expect(others).toEqual([]);
+  expect(own?.closest("[data-booking-row]")?.getAttribute("data-booking-row")).toBe("DS2222");
+  expect(own?.closest("a")).toBeNull();
+  if (own) {
+    fireEvent.click(own);
+  }
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
+    bookingId: goneAndPaid.id,
+    kind: "pdf",
+  });
+});
+
+test("the receipts button follows the filter, and is off when none shown is paid", async () => {
+  const bookings = [BEA_PAID, ANNA];
+  {
+    using view = await renderBookings({
+      bookings,
+      courseOrder: [],
+      filter: { course: BEA_PAID.course.id, status: null },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download() }));
+    expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
+      bookingIds: [BEA_PAID.id],
+      courseSlug: null,
+      kind: "zip",
+    });
+  }
+  using _view = await renderBookings({
+    bookings,
+    courseOrder: [],
+    filter: { course: null, status: "booked" },
+  });
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: m.admin_receipts_download() }).disabled,
+  ).toBe(true);
+});
 
 test("every booking is listed with its course, days, amount and reference, linking to its own card", async () => {
   using _view = await renderBookings({

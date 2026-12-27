@@ -390,7 +390,12 @@ export function OverviewView(props: {
           <>
             <ul className="divide-y divide-border rounded-lg border border-border">
               {props.bookings.slice(0, RECENT_BOOKINGS).map((booking) => (
-                <BookingRow booking={booking} key={booking.id} locale={props.locale} />
+                <BookingRow
+                  booking={booking}
+                  key={booking.id}
+                  locale={props.locale}
+                  onDownloadReceipts={null}
+                />
               ))}
             </ul>
             <Link className={`${TEXT_LINK} inline-flex min-h-11 items-center`} to="/admin/bookings">

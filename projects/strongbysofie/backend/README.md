@@ -996,6 +996,27 @@ authenticated` / `Not authorized`, like `courses.create`.
   any state but `paid`, which frees its places. Cancelling a cancelled booking changes
   nothing. Nothing is emailed.
 
+- `receipts.printable({ bookingIds: Array<Id<"bookings">> })` (an action, in
+  [`receipts.ts`](convex/receipts.ts)) → the receipts of those paid
+  bookings (at most 1000), once each, in number order (`2027-999` before
+  `2027-1000`), for the PDFs made at `/admin`:
+
+  ```ts
+  Array<{
+    number: string; // "2027-001"
+    locale: "sv" | "en"; // the language it was emailed in
+    paidOn: string; // "YYYY-MM-DD"
+    heading: string; // "Kvitto"
+    rows: Array<{ label: string; value: string }>; // the email's own rows; a value may span lines
+  }>;
+  ```
+
+  Every receipt issued, whether or not its email arrived or its course is
+  deleted. It is all or nothing: a booking without a receipt, or a receipt
+  whose organisation number can't be opened, throws, so the
+  bookkeeping never lacks one unnoticed. Throws `Not authenticated` / `Not authorized`
+  for anyone else.
+
 What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
 [`bookings.ts`](convex/bookings.ts)):
 
@@ -1616,10 +1637,13 @@ case on a fake clock.
 
 ## Receipts
 
-A paid booking gets a receipt from us, in an email of its own. There is no
-PDF and no receipt page: the email is the receipt, as HTML (one plain table,
-inline styles, dark on white, so it prints) and as plain text. It works for
-friskvårdsbidrag, and the email says so.
+A paid booking gets a receipt from us, in an email of its own. The
+participant gets no PDF and no receipt page: the email is the receipt, as
+HTML (one plain table, inline styles, dark on white, so it prints) and as
+plain text. It works for friskvårdsbidrag, and the email says so. Sofie
+downloads the same receipts as PDFs at `/admin`
+([web](../web/README.md#admin)), which the browser makes from
+`receipts.printable`.
 
 **What it says:** the receipt number, the receipt date, the seller (name,
 address, organisation number, her VAT number when she charges VAT,
@@ -1781,11 +1805,11 @@ bookings still hold them, read by nothing, until a cleanup removes them
 ([Schema changes](#schema-changes)). The name, email and health text are
 stored as they are.
 
-| Value                        | Stored as                                                              | Read by                                                         |
-| ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Seller's organisation number | `settings.seller.organisationNumberEncrypted`                          | `settings.getSeller` (admins)                                   |
-| Its copy on each receipt     | `bookings.state.receipt.seller.organisationNumberEncrypted` (paid)     | `bookingEmail.attempt`, to print the receipt                    |
-| A booking's page token       | `bookings.accessTokenEncrypted` (and its SHA-256 as `accessTokenHash`) | `bookingEmail.ts`, to link the page in the participant's emails |
+| Value                        | Stored as                                                              | Read by                                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Seller's organisation number | `settings.seller.organisationNumberEncrypted`                          | `settings.getSeller` (admins)                                                                                     |
+| Its copy on each receipt     | `bookings.state.receipt.seller.organisationNumberEncrypted` (paid)     | `openReceipt` in `receipts.ts`: to print the receipt email, and the PDF an admin downloads (`receipts.printable`) |
+| A booking's page token       | `bookings.accessTokenEncrypted` (and its SHA-256 as `accessTokenHash`) | `bookingEmail.ts`, to link the page in the participant's emails                                                   |
 
 **How** ([`personalDataCrypto.ts`](src/personalDataCrypto.ts)): AES-256-GCM
 through WebCrypto. Each value gets a fresh random 96-bit IV, and GCM's tag
@@ -1804,6 +1828,10 @@ The plaintext exists only inside the function that needs it. It is never an
 argument of a scheduled function (those show in the dashboard), never in an
 email other than the organisation number on a receipt, never logged, and
 never in an error.
+
+The organisation number also reaches a signed-in admin's browser: in the
+seller settings, and on the receipts she downloads as PDF. The PDF is made
+there and saved on her device; the site keeps no copy.
 
 **The key** is the Convex environment variable `PERSONAL_DATA_KEY`: 32
 random bytes as base64.

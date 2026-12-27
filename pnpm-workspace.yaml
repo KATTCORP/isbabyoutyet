@@ -28,6 +28,7 @@ catalog:
   '@raf-query/core': ^0.16.0
   '@raf-query/react': ^0.16.0
   '@react-email/ui': ^6.11.20
+  '@react-pdf/renderer': ^4.9.2
   '@resvg/resvg-js': ^2.6.2
   '@rrazvan.dev/oxlint-plugin-i18n-literal': ^1.0.2
   '@sentry/tanstackstart-react': 11.27.0
@@ -67,6 +68,7 @@ catalog:
   embla-carousel-react: ^8.6.0
   eslint-plugin-no-only-tests: ^3.4.0
   eslint-plugin-perfectionist: ^5.14.0
+  fflate: ^0.8.4
   ical.js: ^2.2.1
   input-otp: ^1.5.0
   # Held at 30: jsdom 31 stops animation frames after fake timers, so isbabyoutyet dialog tests time out.
@@ -101,6 +103,7 @@ catalog:
   turbo: ^2.11.16
   tw-animate-css: ^1.5.0
   typescript: ^7.0.2
+  unpdf: ^3.1.0
   uqr: ^0.1.3
   vendor-src: ^0.16.0
   vite: ^8.4.4

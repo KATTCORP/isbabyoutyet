@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 
 import { OneLine } from "@/components/one-line";
 import { BookingStatusBadge } from "@/components/admin/admin-ui";
+import { DownloadReceiptButton } from "@/components/admin/download-receipts-button";
+import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
 import { momentLabel, summaryDays } from "@/lib/admin-bookings";
 import type { BookingSummary } from "@/lib/admin-bookings";
 import { localized, priceLabel } from "@/lib/course-format";
@@ -44,15 +46,26 @@ function RowBody(props: { booking: BookingSummary; locale: Locale }) {
  * amount, the reference and where the payment stands. It leads to the
  * booking's own card on its course's page, where everything about it is and
  * where it is marked paid or cancelled. A booking of a deleted course has no
- * such page, so it is only shown.
+ * such page, so it is only shown, with its receipt to download on the
+ * bookings page.
  */
-export function BookingRow(props: { booking: BookingSummary; locale: Locale }) {
+export function BookingRow(props: {
+  booking: BookingSummary;
+  locale: Locale;
+  /** `null` in lists that don't offer a deleted course's receipts. */
+  onDownloadReceipts: OnDownloadReceipts | null;
+}) {
   const booking = props.booking;
   return (
     <li data-booking-row={booking.reference}>
       {booking.course.deleted ? (
         <div className="block p-4">
           <RowBody booking={booking} locale={props.locale} />
+          {booking.receiptNumber === null || props.onDownloadReceipts === null ? null : (
+            <div className="mt-3">
+              <DownloadReceiptButton bookingId={booking.id} onDownload={props.onDownloadReceipts} />
+            </div>
+          )}
         </div>
       ) : (
         <Link
