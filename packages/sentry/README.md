@@ -48,6 +48,21 @@ package, build once with any value, for example
 `SENTRY_AUTH_TOKEN=x pnpm --filter @isbabyoutyet/web build`. The upload then
 fails with a 401, which does not fail the build.
 
+## Noise that is dropped
+
+Some errors and log lines come from code that isn't ours, so they are never
+sent:
+
+- Browser errors (`ignoreErrors` in `initBrowserSentry`): Snapchat's in-app
+  browser (`Can't find variable: SCDynimacBridge`, its spelling) and a Safari
+  extension (`Invalid call to runtime.sendMessage(). Tab not found.`).
+- Server logs (`beforeSendLog` in `serverInitOptions`): lines that begin
+  with `(node:<pid>) ExperimentalWarning: `, which the Vercel runtime sets
+  off. Node's other warnings, such as deprecations, are sent.
+
+Anchor a new pattern and keep it tight, so a similar error of ours still
+gets through, and test both.
+
 ## Keeping a secret out of events
 
 `redactEvents(redact)` (from `./browser` and `./server`) walks every event
