@@ -13,7 +13,8 @@ import { BOOKING_STATUSES } from "@/lib/admin-bookings";
 import { orderedCourses } from "@/lib/admin-courses";
 import { bookingsExportFile } from "@/lib/bookings-export";
 import { downloadTextFile } from "@/lib/download-file";
-import { downloadReceipts } from "@/lib/download-receipts";
+import { downloadReceipts, loadReceiptPdf } from "@/lib/download-receipts";
+import { useIdlePreload } from "@/lib/use-idle-preload";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
@@ -53,6 +54,7 @@ function AllBookingsPage() {
     today: loaded.today,
   }).map((course) => course._id);
   const printable = useAction(api.receipts.printable);
+  useIdlePreload(loadReceiptPdf);
   const filter: BookingFilter = { course: search.course ?? null, status: search.status ?? null };
 
   return (

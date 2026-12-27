@@ -20,8 +20,8 @@ export type ReceiptsRequest =
       readonly kind: "zip";
     };
 
-/** The PDF and zip maker, fetched the first time a receipt is asked for, and left out of the server's build. */
-const loadReceiptPdf = createClientOnlyFn(async () => await import("@/lib/receipt-pdf"));
+/** The PDF and zip maker: the booking pages fetch it when idle (`useIdlePreload`), a click if they haven't. Left out of the server's build. */
+export const loadReceiptPdf = createClientOnlyFn(async () => await import("@/lib/receipt-pdf"));
 
 /**
  * Fetches the receipts (`load`: `receipts.printable`), makes the file here

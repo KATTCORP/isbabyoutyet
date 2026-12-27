@@ -10,7 +10,8 @@ import { TEXT_LINK } from "@/components/admin/admin-ui";
 import type { BookingActions } from "@/components/admin/booking-actions";
 import { CourseBookingsView } from "@/components/admin/course-bookings-view";
 import { downloadTextFile } from "@/lib/download-file";
-import { downloadReceipts } from "@/lib/download-receipts";
+import { downloadReceipts, loadReceiptPdf } from "@/lib/download-receipts";
+import { useIdlePreload } from "@/lib/use-idle-preload";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
@@ -46,6 +47,7 @@ function CourseBookingsPage() {
   const markPaid = useMutation(api.bookings.markPaid);
   const cancel = useMutation(api.bookings.cancel);
   const printable = useAction(api.receipts.printable);
+  useIdlePreload(loadReceiptPdf);
 
   if (!course) {
     return (

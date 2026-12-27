@@ -590,8 +590,9 @@ Seven sections, in the header of every admin page:
   who bought. The list holds the newest 1000 bookings, so the zip covers no older ones. The rows are the emailed receipt's, in its language, from
   `receipts.printable` ([backend](../backend/README.md#admin-api)). The
   browser makes the files with react-pdf and fflate, loaded with the fonts
-  (about 520 kB gzipped) on the first click, in no other page and not on the
-  server. The fonts cover Latin (Vietnamese too) and Cyrillic: emoji are left
+  (about 520 kB gzipped) in the background once either booking page is up and
+  the browser idle ([`use-idle-preload.ts`](src/lib/use-idle-preload.ts)), in
+  no other page and not on the server. The fonts cover Latin (Vietnamese too) and Cyrillic: emoji are left
   out, and any other letter (Greek, Arabic, …) prints as "?", unlike in the email. If anything fails, nothing is
   saved and a toast says so.
 - **Receipt number:** "Markera som betald" has "Kvittonummer": the year of

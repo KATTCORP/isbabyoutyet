@@ -4,8 +4,7 @@
  * come as a zip with a PDF per receipt, as a bookkeeping program files them.
  *
  * Import it only on demand (`download-receipts.ts` does): it brings
- * react-pdf, fflate and the fonts, which no page should load before someone
- * asks for a receipt. The fonts are built into this chunk, so making a PDF
+ * react-pdf, fflate and the fonts, which no page should wait for. The fonts are built into this chunk, so making a PDF
  * fetches nothing.
  */
 import barlowCondensedBold from "@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff?inline";
