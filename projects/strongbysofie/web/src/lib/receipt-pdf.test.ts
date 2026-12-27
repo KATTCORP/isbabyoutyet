@@ -139,6 +139,7 @@ test.each([
   ],
   ["💛 Åsa 1 #2", "Åsa 1 #2"],
   ["Åsa Αβ", "Åsa ??"],
+  ["\u202AÅsa\u200B Berg\u202C", "Åsa Berg"],
 ])("%s prints as %s", async (typed, printed) => {
   expect(await pageOf(named(typed))).toContain(`Köpare ${printed} Avser`);
 });

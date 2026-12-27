@@ -90,8 +90,10 @@ const styles = StyleSheet.create({
 const LONGEST_WHOLE_WORD = 28;
 
 /**
- * Words are never hyphenated, so a name or an address reads as it was typed.
- * Only one that may be too long for a line of its own is broken, without a hyphen.
+ * Words aren't hyphenated, so a name or an address reads as it was typed.
+ * Only one that may be too long for a line of its own is broken, without a
+ * hyphen. react-pdf asks per run of one font, not per word, so in a line too
+ * long for the page it may still break a word where a fallback font takes over.
  */
 function wordParts(word: string) {
   return word.length > LONGEST_WHOLE_WORD
@@ -141,6 +143,8 @@ async function printableText(text: string) {
       .replaceAll(/[\uFE0E\uFE0F]/gu, "")
       // © and ™ count as emoji too, and the fonts have them.
       .replaceAll(EMOJI, (emoji) => (Array.from(emoji).every(printable) ? emoji : ""))
+      // Pasted with the text, never seen: zero-width spaces, direction marks.
+      .replaceAll(/\p{Cf}/gu, "")
       .replaceAll(/^ +/gmu, "")
       .replaceAll(/[^\n]/gu, (letter) => (printable(letter) ? letter : "?"))
   );
