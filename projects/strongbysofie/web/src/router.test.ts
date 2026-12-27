@@ -23,3 +23,14 @@ test("route context carries the clients, and no locale snapshot to fall behind a
   // Components read the locale from `useLocale` instead.
   expect(router.state.matches[0]?.context).not.toHaveProperty("locale");
 });
+
+test("a link to a place on another page opens there at once, without gliding", async () => {
+  const router = await loadAt("/auth/login");
+
+  await router.navigate({ hash: "reset", to: "/auth/forgot-password" });
+
+  expect(router.state.location.state.__hashScrollIntoViewOptions).toEqual({
+    behavior: "instant",
+    block: "start",
+  });
+});

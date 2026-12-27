@@ -9,7 +9,6 @@ import type { AppQueryClient } from "@/lib/query-client";
 import { keepAddressLocale } from "@/lib/address-locale";
 import { OG_LOCALES } from "@/lib/seo";
 import { useFollowAddressLocale, useLocale } from "@/lib/use-locale";
-import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
 import { AppFormProvider } from "@/components/app-form-provider";
 import { PreviewBadge, PreviewHeadContent } from "@/components/preview-badge";
 import { Logo } from "@/components/site-ui";
@@ -57,7 +56,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootComponent() {
   const locale = useLocale();
   useFollowAddressLocale();
-  useSmoothScrollAfterMount();
 
   return (
     // next-themes sets `data-theme` before React loads, so it differs from the server's.
