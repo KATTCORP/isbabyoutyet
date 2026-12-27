@@ -150,7 +150,7 @@ export function AllBookingsView(props: {
       {/* Under the filters, as both download what they leave in the list. */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <p aria-live="polite" className="mr-auto text-sm text-muted-foreground">
+          <p aria-live="polite" className="text-sm text-muted-foreground max-sm:w-full sm:mr-auto">
             {m.admin_bookings_shown({ shown: shown.length, total: props.bookings.length })}
           </p>
           <Button
