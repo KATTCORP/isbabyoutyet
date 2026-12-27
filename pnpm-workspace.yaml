@@ -25,8 +25,8 @@ catalog:
   '@inlang/paraglide-js': ^3.5.1
   '@oxlint/plugins': ^1.98.0
   '@phosphor-icons/react': ^2.1.10
-  '@raf-query/core': ^0.16.0
-  '@raf-query/react': ^0.16.0
+  '@raf-query/core': ^0.16.1
+  '@raf-query/react': ^0.16.1
   '@react-email/ui': ^6.11.20
   '@react-pdf/renderer': ^4.9.2
   '@resvg/resvg-js': ^2.6.2
@@ -138,3 +138,5 @@ permissions:
 
 minimumReleaseAgeExclude:
   - '@convex-dev/state-machines@0.2.1'
+  - '@raf-query/core@0.16.1'
+  - '@raf-query/react@0.16.1'

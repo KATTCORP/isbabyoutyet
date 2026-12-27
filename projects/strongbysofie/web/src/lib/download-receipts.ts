@@ -5,6 +5,8 @@ import type { FunctionArgs } from "convex/server";
 import { toast } from "sonner";
 
 import { downloadBlob } from "@/lib/download-file";
+import { exportFilename } from "@/lib/export-filename";
+import type { ExportScope } from "@/lib/export-filename";
 import type { PrintableReceipt } from "@/lib/receipt-pdf";
 import { m } from "@/paraglide/messages";
 
@@ -15,9 +17,9 @@ export type ReceiptsRequest =
   | { readonly bookingId: BookingIds[number]; readonly kind: "pdf" }
   | {
       readonly bookingIds: BookingIds;
-      /** The course they are all of, for the zip's name; `null` for bookings across courses. */
-      readonly courseSlug: string | null;
       readonly kind: "zip";
+      /** For the zip's name. */
+      readonly scope: ExportScope;
     };
 
 /** The PDF and zip maker: the pages with a receipt to download fetch it when idle (`useIdlePreload`), a click if they haven't. Left out of the server's build. */
@@ -38,9 +40,14 @@ export async function downloadReceipts(
       loadReceiptPdf(),
     ]);
     if (request.kind === "zip") {
+      // What the receipts say, in the order of their numbers. Not the zip's own
+      // bytes: it and its PDFs hold the time they were made.
+      const content = JSON.stringify(
+        receipts.toSorted((a, b) => (a.number < b.number ? -1 : a.number > b.number ? 1 : 0)),
+      );
       downloadBlob({
         blob: await receiptsZip(receipts),
-        filename: request.courseSlug === null ? "kvitton.zip" : `kvitton-${request.courseSlug}.zip`,
+        filename: await exportFilename("kvitton", { content, scope: request.scope }),
       });
       return;
     }

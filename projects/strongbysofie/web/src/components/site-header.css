@@ -6,8 +6,10 @@
   looks: the same bar height, padding, background, rule, logo size and
   place, and nav. Both read these variables, so they can't drift apart.
 
-  The bar is a row (`--header-row`, the height of its tallest control:
-  the language button on a phone, "Boka nu" from `sm` up) between padding.
+  The bar is a row (`--header-row`: the language button's height on a
+  phone, "Boka nu"'s from `sm` up) between padding. The menu button below
+  `lg` is 44px, a little taller than the phone's row: centred, it reaches
+  2px into the padding above and below.
   The logo is laid over the bar's left end, centred in the row; 0.3122 is
   its height over its width (128 / 410).
 */

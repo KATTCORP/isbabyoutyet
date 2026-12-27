@@ -16,6 +16,7 @@ import type { PublishCourses } from "@/components/admin/publish-course";
 import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
 import type { AdminCourseSummary } from "@/lib/admin-courses";
 import type { BookingFilter } from "@/lib/booking-filter";
+import type { ExportScope } from "@/lib/export-filename";
 import { customersFromBookings } from "@/lib/customers";
 import { m } from "@/paraglide/messages";
 import { TJEJ_COURSE, bookingId, bookingSummary, courseId } from "@/test/adminFixtures";
@@ -474,8 +475,8 @@ test("receipts download for the paid bookings the filter shows, a deleted course
   fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download({ count: 2 }) }));
   expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
     bookingIds: [goneAndPaid.id, BEA_PAID.id],
-    courseSlug: null,
     kind: "zip",
+    scope: { course: null, status: null },
   });
 });
 
@@ -484,14 +485,14 @@ test("the receipts button follows the filter, saying how many, and is off when n
   {
     using view = await renderBookings({
       bookings,
-      courses: [],
-      filter: { course: BEA_PAID.course.id, status: null },
+      courses: [course({ _id: BEA_PAID.course.id, slug: "tjejpasset-var-2027" })],
+      filter: { course: BEA_PAID.course.id, status: "paid" },
     });
     fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
     expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
       bookingIds: [BEA_PAID.id],
-      courseSlug: null,
       kind: "zip",
+      scope: { course: "tjejpasset-var-2027", status: "paid" },
     });
   }
   using _view = await renderBookings({
@@ -609,13 +610,31 @@ test("with a course chosen, the files are named after it and the page leads to i
   fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
   expect(view.onDownload).toHaveBeenLastCalledWith({
     bookings: [BEA_PAID],
-    courseSlug: "tjejpasset-var-2027",
+    scope: { course: "tjejpasset-var-2027", status: null },
   });
   fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
   expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
     bookingIds: [BEA_PAID.id],
-    courseSlug: "tjejpasset-var-2027",
     kind: "zip",
+    scope: { course: "tjejpasset-var-2027", status: null },
+  });
+});
+
+test("with a deleted course chosen, the files are named after its Swedish title", async () => {
+  const scope: ExportScope = { course: "Tjejpasset vår", status: "paid" };
+  using view = await renderBookings({
+    bookings: [ANNA, BEA_PAID],
+    courses: [],
+    filter: { course: TJEJ_COURSE.id, status: "paid" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_bookings_download_csv() }));
+  expect(view.onDownload).toHaveBeenLastCalledWith({ bookings: [BEA_PAID], scope });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download_one() }));
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
+    bookingIds: [BEA_PAID.id],
+    kind: "zip",
+    scope,
   });
 });
 

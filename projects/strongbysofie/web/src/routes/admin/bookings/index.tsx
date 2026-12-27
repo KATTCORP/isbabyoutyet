@@ -9,8 +9,7 @@ import { use } from "react";
 import { AllBookingsView } from "@/components/admin/all-bookings-view";
 import { orderedCourses } from "@/lib/admin-courses";
 import { bookingFilter, bookingFilterSearch, bookingSearch } from "@/lib/booking-filter";
-import { bookingsExportFile } from "@/lib/bookings-export";
-import { downloadTextFile } from "@/lib/download-file";
+import { downloadBookings } from "@/lib/bookings-export";
 import { downloadReceipts, loadReceiptPdf } from "@/lib/download-receipts";
 import { useIdlePreload } from "@/lib/use-idle-preload";
 import { useLocale } from "@/lib/use-locale";
@@ -54,7 +53,7 @@ function AllBookingsPage() {
       filter={bookingFilter(search)}
       locale={locale}
       onDownload={(list) => {
-        downloadTextFile(bookingsExportFile({ ...list, locale }));
+        void downloadBookings({ ...list, locale });
       }}
       onDownloadReceipts={async (request) => {
         await downloadReceipts(request, printable);

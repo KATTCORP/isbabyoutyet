@@ -42,8 +42,15 @@ Run `pnpm dev-sofie` from the repo root to serve it at
 - **One header** on every public page,
   [`SiteHeader`](src/components/site-header.tsx): the logo at the bar's
   left end, the home page's sections and "Boka nu" (from `lg` and `sm` up),
-  and the language. Elsewhere it is home's docked header from the start,
-  kept at the top as you scroll, with the logo and sections leading to the
+  and the language. Below `lg` a menu button at the bar's right end opens
+  the same sections and "Boka nu" in a sheet from the right (shadcn's
+  `Sheet`, scrolling when it doesn't fit). Escape or the close button
+  closes it and puts the focus back on the button; so does a press
+  outside, where the browser can focus without scrolling. Picking a
+  section closes it and leaves the focus where the jump put it. It keeps
+  the focus in but doesn't lock the page (`modal="trap-focus"`), so the
+  jump isn't undone as the menu closes. Elsewhere it is home's docked
+  header from the start, kept at the top as you scroll, with the logo and sections leading to the
   home page (`/#faq`, …). Its height, padding, background, rule and the
   logo's size and place are one set of variables in
   [`site-header.css`](src/components/site-header.css), which the docking
@@ -482,7 +489,7 @@ Seven sections, in the header of every admin page:
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                                         |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course; one course: its bookings in short (below), then its form                                                                                                                                                                                                                                                                                                 |
-| `/admin/bookings` (`?course=`, `?status=`)                                                                    | The one list of bookings, filtered in the address, so every count and link elsewhere leads to it filtered. CSV and receipts (a zip of PDFs) of what the filter shows, named after the course when one is chosen. `/admin/courses/$courseId/bookings` redirects (301) here                                                                                                                          |
+| `/admin/bookings` (`?course=`, `?status=`)                                                                    | The one list of bookings, filtered in the address, so every count and link elsewhere leads to it filtered. CSV and receipts (a zip of PDFs) of what the filter shows, named after the filters and the content. `/admin/courses/$courseId/bookings` redirects (301) here                                                                                                                            |
 | `/admin/bookings/$reference` (`?course=`, `?status=`: the list to go back to)                                 | One booking in full: payment, "mark as paid", "cancel", its receipt as PDF, health and injuries, emails, history. A deleted course's booking works the same                                                                                                                                                                                                                                        |
 | `/admin/customers`                                                                                            | One row per email address, read off the bookings ([`customers.ts`](src/lib/customers.ts)); opening one shows their bookings                                                                                                                                                                                                                                                                        |
 | `/admin/emails`, `/admin/emails/$email` (`?variant=`, `?vat=`, `?emailLang=`, `?width=`, `?view=`)            | Every email the site sends, previewed with made-up data, and a test to yourself (below)                                                                                                                                                                                                                                                                                                            |
@@ -589,6 +596,14 @@ Seven sections, in the header of every admin page:
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
+- **Names of the CSV and the zip**
+  ([`export-filename.ts`](src/lib/export-filename.ts)): the filters that
+  were on, then six characters of the content's SHA-256, as
+  `bokningar-mammatraning-var-2027-betalda-3f9a1c.csv` or
+  `kvitton-3f9a1c.zip`, so the same content always gets the same name. The
+  zip's is of what its receipts say, as its bytes hold the time it was
+  made. The statuses are `obetalda`, `betalda` and `avbokade`; a deleted
+  course goes by its title.
 - **Receipts as PDF** ([`receipt-pdf.tsx`](src/lib/receipt-pdf.tsx),
   [`download-receipts.ts`](src/lib/download-receipts.ts)), for the
   bookkeeping: "Ladda ner kvitto (PDF)" on a paid booking's page saves
