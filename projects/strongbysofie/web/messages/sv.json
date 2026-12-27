@@ -527,6 +527,7 @@
   "admin_receipts_download": "Ladda ner {count} kvitton (PDF)",
   "admin_receipts_download_one": "Ladda ner 1 kvitto (PDF)",
   "admin_receipts_download_none": "Inga kvitton att ladda ner",
+  "admin_bookings_csv_failed": "Det gick inte att ladda ner. Ingen fil sparades. Ladda om sidan och testa igen!",
   "admin_receipts_failed": "Det gick inte att ladda ner. Inget kvitto sparades. Ladda om sidan och testa igen!",
   "admin_receipts_hint": "Kvittona kommer som en zip-fil till din bokföring: en PDF per kvitto, i en mapp per betalningsmånad. Bara betalda bokningar i listan är med.",
   "admin_bookings_course_deleted": " (borttagen kurs)",
