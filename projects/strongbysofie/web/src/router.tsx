@@ -65,12 +65,10 @@ export function getRouter() {
 
   const router = createRouter({
     context,
-    // "auto" follows the CSS, which is smooth only within a page
-    // (`useSmoothScrollAfterMount`) and never with reduced motion.
-    defaultHashScrollIntoView: { behavior: "auto", block: "start" },
-    // A new page starts at its top at once. Left at "auto" it inherits the
-    // CSS smooth scrolling meant for in-page links, so pressing "Boka" low on
-    // the home page glided the booking form up from the bottom.
+    // A new page opens at once at its top, or at the `hash` a `Link` names (a
+    // booking's card). Left at "auto" both inherit the CSS smooth scrolling
+    // meant for links within a page, which are plain `<a href="#…">`.
+    defaultHashScrollIntoView: { behavior: "instant", block: "start" },
     defaultOnCatch: reportRouterError,
     defaultPreload: "viewport",
     scrollRestorationBehavior: "instant",
