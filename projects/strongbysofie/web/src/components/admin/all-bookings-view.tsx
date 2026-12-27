@@ -1,4 +1,3 @@
-import type { BookingStatus } from "@strongbysofie/backend/src/bookings";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Label } from "@workspace/ui/components/label";
@@ -10,16 +9,14 @@ import { DownloadReceiptsButton } from "@/components/admin/download-receipts-but
 import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
 import { BOOKING_STATUSES, bookingStatusLabel } from "@/lib/admin-bookings";
 import type { BookingSummary } from "@/lib/admin-bookings";
+import type { AdminCourseSummary } from "@/lib/admin-courses";
+import type { BookingFilter } from "@/lib/booking-filter";
 import { localized } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
-/** Which bookings the page shows: `null` is "all". It lives in the page's address. */
-export type BookingFilter = {
-  /** A course id. */
-  readonly course: string | null;
-  readonly status: BookingStatus | null;
-};
+/** What the page needs of a course: to list it in the filter, and to name a file after it. */
+type FilterCourse = Pick<AdminCourseSummary, "_id" | "slug" | "title">;
 
 /** The select's value for "all": no course has it as its id, and no status is called it. */
 const ALL = "";
@@ -36,22 +33,25 @@ function filteredBookings(bookings: ReadonlyArray<BookingSummary>, filter: Booki
 }
 
 /**
- * Every course that has a booking, once, in the admin's course order
- * (`courseOrder`: drafts, open, full, past). A course missing from it
- * (deleted) comes last, in the order its newest booking comes.
+ * The courses to filter by: the live ones that have a booking (or that the
+ * filter names: links lead here from courses nobody has booked yet) in the
+ * order given, then the deleted ones, in the order their newest bookings come.
  */
-function coursesOf(bookings: ReadonlyArray<BookingSummary>, courseOrder: ReadonlyArray<string>) {
-  const courses = new Map<string, BookingSummary["course"]>();
-  for (const booking of bookings) {
-    if (!courses.has(booking.course.id)) {
-      courses.set(booking.course.id, booking.course);
-    }
+function coursesOf(
+  bookings: ReadonlyArray<BookingSummary>,
+  opts: { chosen: string | null; courses: ReadonlyArray<FilterCourse> },
+) {
+  const booked = new Map(bookings.map((booking) => [booking.course.id, booking.course.title]));
+  const live = opts.courses.filter(
+    (course) => booked.has(course._id) || course._id === opts.chosen,
+  );
+  for (const course of live) {
+    booked.delete(course._id);
   }
-  const rank = (id: string) => {
-    const index = courseOrder.indexOf(id);
-    return index === -1 ? courseOrder.length : index;
-  };
-  return [...courses.values()].toSorted((a, b) => rank(a.id) - rank(b.id));
+  return [
+    ...live.map((course) => ({ id: course._id, title: course.title })),
+    ...Array.from(booked, ([id, title]) => ({ id, title })),
+  ];
 }
 
 function status(value: string) {
@@ -60,7 +60,7 @@ function status(value: string) {
 
 /**
  * Every booking across the courses, newest first, to filter by course and
- * by status. Each row leads to the booking's card on its course's page;
+ * by status. Each row leads to the booking's own page;
  * "Ladda ner CSV" exports what the filter shows, and "Ladda ner kvitton" the
  * receipts of the paid ones among them.
  *
@@ -68,15 +68,24 @@ function status(value: string) {
  */
 export function AllBookingsView(props: {
   bookings: ReadonlyArray<BookingSummary>;
-  /** Course ids in the admin's order (`orderedCourses`), for the course filter. */
-  courseOrder: ReadonlyArray<string>;
+  /** Every live course, in the admin's order (`orderedCourses`). */
+  courses: ReadonlyArray<FilterCourse>;
   filter: BookingFilter;
   locale: Locale;
-  onDownload: (bookings: ReadonlyArray<BookingSummary>) => void;
+  /** `courseSlug`: the course they are all of, for the file's name, or `null`. */
+  onDownload: (list: {
+    bookings: ReadonlyArray<BookingSummary>;
+    courseSlug: string | null;
+  }) => void;
   onDownloadReceipts: OnDownloadReceipts;
   onFilter: (filter: BookingFilter) => void;
 }) {
   const shown = filteredBookings(props.bookings, props.filter);
+  // `null` without a course filter, and for a deleted course.
+  const course = props.courses.find((candidate) => candidate._id === props.filter.course) ?? null;
+  const courseSlug = course?.slug ?? null;
+  const noneBooked =
+    course !== null && !props.bookings.some((booking) => booking.course.id === course._id);
   if (props.bookings.length === 0) {
     return (
       <section className="space-y-6">
@@ -119,9 +128,12 @@ export function AllBookingsView(props: {
             <NativeSelectOption value={ALL}>
               {m.admin_bookings_filter_all_courses()}
             </NativeSelectOption>
-            {coursesOf(props.bookings, props.courseOrder).map((course) => (
-              <NativeSelectOption key={course.id} value={course.id}>
-                {localized(course.title, props.locale)}
+            {coursesOf(props.bookings, {
+              chosen: props.filter.course,
+              courses: props.courses,
+            }).map((option) => (
+              <NativeSelectOption key={option.id} value={option.id}>
+                {localized(option.title, props.locale)}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -147,6 +159,15 @@ export function AllBookingsView(props: {
           </NativeSelect>
         </div>
       </div>
+      {course === null ? null : (
+        <Link
+          className={`${TEXT_LINK} -my-2.5 inline-flex min-h-11 items-center`}
+          params={{ courseId: course._id }}
+          to="/admin/courses/$courseId"
+        >
+          {m.admin_bookings_to_course()}
+        </Link>
+      )}
       {/* Under the filters, as both download what they leave in the list. */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -157,7 +178,7 @@ export function AllBookingsView(props: {
             className="h-11"
             disabled={shown.length === 0}
             onClick={() => {
-              props.onDownload(shown);
+              props.onDownload({ bookings: shown, courseSlug });
             }}
             type="button"
             variant="secondary"
@@ -166,14 +187,19 @@ export function AllBookingsView(props: {
           </Button>
           <DownloadReceiptsButton
             bookings={shown}
-            courseSlug={null}
+            courseSlug={courseSlug}
             onDownload={props.onDownloadReceipts}
           />
         </div>
         <p className="text-sm text-muted-foreground">{m.admin_receipts_hint()}</p>
       </div>
       {shown.length === 0 ? (
-        <EmptyState body={m.admin_bookings_no_match_body()} title={m.admin_bookings_no_match()}>
+        <EmptyState
+          body={
+            noneBooked ? m.admin_bookings_course_empty_body() : m.admin_bookings_no_match_body()
+          }
+          title={noneBooked ? m.admin_bookings_empty() : m.admin_bookings_no_match()}
+        >
           <Button
             className="h-11"
             onClick={() => {
@@ -190,9 +216,9 @@ export function AllBookingsView(props: {
           {shown.map((booking) => (
             <BookingRow
               booking={booking}
+              filter={props.filter}
               key={booking.id}
               locale={props.locale}
-              onDownloadReceipts={props.onDownloadReceipts}
             />
           ))}
         </ul>

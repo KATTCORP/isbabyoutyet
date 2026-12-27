@@ -34,7 +34,8 @@ function DownloadButton(props: {
       variant="secondary"
     >
       {downloading ? <Spinner className="size-4" /> : null}
-      {props.label}
+      {/* One text while it runs, whatever the filter does to the label meanwhile. */}
+      {downloading ? m.admin_receipts_downloading() : props.label}
     </Button>
   );
 }

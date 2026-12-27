@@ -17,7 +17,6 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAdvancedRouteRouteImport } from './routes/admin/advanced/route'
 import { Route as AdminApiKeysRouteImport } from './routes/admin/api-keys'
-import { Route as AdminBookingsRouteImport } from './routes/admin/bookings'
 import { Route as AdminCustomersRouteImport } from './routes/admin/customers'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
@@ -32,6 +31,8 @@ import { Route as OgPreviewRouteImport } from './routes/og/preview'
 import { Route as AdminAdvancedIndexRouteImport } from './routes/admin/advanced/index'
 import { Route as AdminAdvancedActivityRouteImport } from './routes/admin/advanced/activity'
 import { Route as AdminAdvancedApiKeysRouteImport } from './routes/admin/advanced/api-keys'
+import { Route as AdminBookingsIndexRouteImport } from './routes/admin/bookings/index'
+import { Route as AdminBookingsReferenceRouteImport } from './routes/admin/bookings/$reference'
 import { Route as AdminCoursesIndexRouteImport } from './routes/admin/courses/index'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin/courses/$courseId'
 import { Route as AdminCoursesNewRouteImport } from './routes/admin/courses/new'
@@ -85,11 +86,6 @@ const AdminAdvancedRouteRoute = AdminAdvancedRouteRouteImport.update({
 const AdminApiKeysRoute = AdminApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminBookingsRoute = AdminBookingsRouteImport.update({
-  id: '/bookings',
-  path: '/bookings',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminCustomersRoute = AdminCustomersRouteImport.update({
@@ -162,6 +158,16 @@ const AdminAdvancedApiKeysRoute = AdminAdvancedApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
   getParentRoute: () => AdminAdvancedRouteRoute,
+} as any)
+const AdminBookingsIndexRoute = AdminBookingsIndexRouteImport.update({
+  id: '/bookings/',
+  path: '/bookings/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminBookingsReferenceRoute = AdminBookingsReferenceRouteImport.update({
+  id: '/bookings/$reference',
+  path: '/bookings/$reference',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminCoursesIndexRoute = AdminCoursesIndexRouteImport.update({
   id: '/courses/',
@@ -245,7 +251,6 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/advanced': typeof AdminAdvancedRouteRouteWithChildren
   '/admin/api-keys': typeof AdminApiKeysRoute
-  '/admin/bookings': typeof AdminBookingsRoute
   '/admin/customers': typeof AdminCustomersRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -260,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/admin/advanced/activity': typeof AdminAdvancedActivityRoute
   '/admin/advanced/api-keys': typeof AdminAdvancedApiKeysRoute
+  '/admin/bookings/$reference': typeof AdminBookingsReferenceRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
@@ -270,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/og/course/$slug': typeof OgCourseSlugRouteWithChildren
   '/og/home/$version': typeof OgHomeVersionRoute
   '/admin/advanced/': typeof AdminAdvancedIndexRoute
+  '/admin/bookings/': typeof AdminBookingsIndexRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -282,7 +289,6 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/api-keys': typeof AdminApiKeysRoute
-  '/admin/bookings': typeof AdminBookingsRoute
   '/admin/customers': typeof AdminCustomersRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -297,6 +303,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/advanced/activity': typeof AdminAdvancedActivityRoute
   '/admin/advanced/api-keys': typeof AdminAdvancedApiKeysRoute
+  '/admin/bookings/$reference': typeof AdminBookingsReferenceRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
@@ -307,6 +314,7 @@ export interface FileRoutesByTo {
   '/og/course/$slug': typeof OgCourseSlugRouteWithChildren
   '/og/home/$version': typeof OgHomeVersionRoute
   '/admin/advanced': typeof AdminAdvancedIndexRoute
+  '/admin/bookings': typeof AdminBookingsIndexRoute
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/emails': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -322,7 +330,6 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/advanced': typeof AdminAdvancedRouteRouteWithChildren
   '/admin/api-keys': typeof AdminApiKeysRoute
-  '/admin/bookings': typeof AdminBookingsRoute
   '/admin/customers': typeof AdminCustomersRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -337,6 +344,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/advanced/activity': typeof AdminAdvancedActivityRoute
   '/admin/advanced/api-keys': typeof AdminAdvancedApiKeysRoute
+  '/admin/bookings/$reference': typeof AdminBookingsReferenceRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/admin/courses/new': typeof AdminCoursesNewRoute
   '/admin/emails/$email': typeof AdminEmailsEmailRoute
@@ -347,6 +355,7 @@ export interface FileRoutesById {
   '/og/course/$slug': typeof OgCourseSlugRouteWithChildren
   '/og/home/$version': typeof OgHomeVersionRoute
   '/admin/advanced/': typeof AdminAdvancedIndexRoute
+  '/admin/bookings/': typeof AdminBookingsIndexRoute
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/emails/': typeof AdminEmailsIndexRoute
   '/admin/courses/$courseId_/bookings': typeof AdminCoursesCourseIdBookingsRoute
@@ -363,7 +372,6 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin/advanced'
     | '/admin/api-keys'
-    | '/admin/bookings'
     | '/admin/customers'
     | '/admin/settings'
     | '/api/mcp'
@@ -378,6 +386,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/advanced/activity'
     | '/admin/advanced/api-keys'
+    | '/admin/bookings/$reference'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
@@ -388,6 +397,7 @@ export interface FileRouteTypes {
     | '/og/course/$slug'
     | '/og/home/$version'
     | '/admin/advanced/'
+    | '/admin/bookings/'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId/bookings'
@@ -400,7 +410,6 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/admin/api-keys'
-    | '/admin/bookings'
     | '/admin/customers'
     | '/admin/settings'
     | '/api/mcp'
@@ -415,6 +424,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/advanced/activity'
     | '/admin/advanced/api-keys'
+    | '/admin/bookings/$reference'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
@@ -425,6 +435,7 @@ export interface FileRouteTypes {
     | '/og/course/$slug'
     | '/og/home/$version'
     | '/admin/advanced'
+    | '/admin/bookings'
     | '/admin/courses'
     | '/admin/emails'
     | '/admin/courses/$courseId/bookings'
@@ -439,7 +450,6 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin/advanced'
     | '/admin/api-keys'
-    | '/admin/bookings'
     | '/admin/customers'
     | '/admin/settings'
     | '/api/mcp'
@@ -454,6 +464,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/advanced/activity'
     | '/admin/advanced/api-keys'
+    | '/admin/bookings/$reference'
     | '/admin/courses/$courseId'
     | '/admin/courses/new'
     | '/admin/emails/$email'
@@ -464,6 +475,7 @@ export interface FileRouteTypes {
     | '/og/course/$slug'
     | '/og/home/$version'
     | '/admin/advanced/'
+    | '/admin/bookings/'
     | '/admin/courses/'
     | '/admin/emails/'
     | '/admin/courses/$courseId_/bookings'
@@ -548,13 +560,6 @@ declare module '@tanstack/react-router' {
       path: '/api-keys'
       fullPath: '/admin/api-keys'
       preLoaderRoute: typeof AdminApiKeysRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/bookings': {
-      id: '/admin/bookings'
-      path: '/bookings'
-      fullPath: '/admin/bookings'
-      preLoaderRoute: typeof AdminBookingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/customers': {
@@ -654,6 +659,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/advanced/api-keys'
       preLoaderRoute: typeof AdminAdvancedApiKeysRouteImport
       parentRoute: typeof AdminAdvancedRouteRoute
+    }
+    '/admin/bookings/': {
+      id: '/admin/bookings/'
+      path: '/bookings'
+      fullPath: '/admin/bookings/'
+      preLoaderRoute: typeof AdminBookingsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/bookings/$reference': {
+      id: '/admin/bookings/$reference'
+      path: '/bookings/$reference'
+      fullPath: '/admin/bookings/$reference'
+      preLoaderRoute: typeof AdminBookingsReferenceRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/courses/': {
       id: '/admin/courses/'
@@ -774,13 +793,14 @@ const AdminAdvancedRouteRouteWithChildren =
 interface AdminRouteRouteChildren {
   AdminAdvancedRouteRoute: typeof AdminAdvancedRouteRouteWithChildren
   AdminApiKeysRoute: typeof AdminApiKeysRoute
-  AdminBookingsRoute: typeof AdminBookingsRoute
   AdminCustomersRoute: typeof AdminCustomersRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminBookingsReferenceRoute: typeof AdminBookingsReferenceRoute
   AdminCoursesCourseIdRoute: typeof AdminCoursesCourseIdRoute
   AdminCoursesNewRoute: typeof AdminCoursesNewRoute
   AdminEmailsEmailRoute: typeof AdminEmailsEmailRoute
+  AdminBookingsIndexRoute: typeof AdminBookingsIndexRoute
   AdminCoursesIndexRoute: typeof AdminCoursesIndexRoute
   AdminEmailsIndexRoute: typeof AdminEmailsIndexRoute
   AdminCoursesCourseIdBookingsRoute: typeof AdminCoursesCourseIdBookingsRoute
@@ -789,13 +809,14 @@ interface AdminRouteRouteChildren {
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAdvancedRouteRoute: AdminAdvancedRouteRouteWithChildren,
   AdminApiKeysRoute: AdminApiKeysRoute,
-  AdminBookingsRoute: AdminBookingsRoute,
   AdminCustomersRoute: AdminCustomersRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminBookingsReferenceRoute: AdminBookingsReferenceRoute,
   AdminCoursesCourseIdRoute: AdminCoursesCourseIdRoute,
   AdminCoursesNewRoute: AdminCoursesNewRoute,
   AdminEmailsEmailRoute: AdminEmailsEmailRoute,
+  AdminBookingsIndexRoute: AdminBookingsIndexRoute,
   AdminCoursesIndexRoute: AdminCoursesIndexRoute,
   AdminEmailsIndexRoute: AdminEmailsIndexRoute,
   AdminCoursesCourseIdBookingsRoute: AdminCoursesCourseIdBookingsRoute,

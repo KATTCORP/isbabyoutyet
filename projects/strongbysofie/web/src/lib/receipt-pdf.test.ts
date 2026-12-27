@@ -92,8 +92,8 @@ test("many receipts are a zip with a one-page PDF each, in a folder for the mont
   expect(zip.type).toBe("application/zip");
   const entries = Object.entries(unzipSync(new Uint8Array(await zip.arrayBuffer())));
   expect(entries.map(([path]) => path)).toEqual([
-    "2027-01/kvitto-2027-999.pdf",
-    "2027-02/kvitto-2027-1000.pdf",
+    "2027-01/2027-01-31-kvitto-2027-999.pdf",
+    "2027-02/2027-02-01-kvitto-2027-1000.pdf",
   ]);
   const pages = await Promise.all(entries.map(async ([, pdf]) => await pagesOf(pdf)));
   expect(pages.map((texts) => texts.length)).toEqual([1, 1]);

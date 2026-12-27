@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { TEXT_LINK } from "@/components/admin/admin-ui";
 import { CourseFormView } from "@/components/admin/course-form";
+import { CourseSummary } from "@/components/admin/course-summary";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
 import { courseErrorMessage } from "@/lib/course-errors";
 import { courseFormValues } from "@/lib/course-form";
@@ -18,8 +19,13 @@ import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/courses/$courseId")({
+  // Never fetched ahead: it holds what participants wrote about their health, and
+  // links are preloaded when merely in view. Its data waits for the page to be opened.
+  preload: false,
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
+      // Every booking of the course, health and injuries too: for who is coming.
+      bookings: swr(convexQuery(api.bookings.listForCourse), { courseId: opts.params.courseId }),
       counts: swr(convexQuery(api.bookings.counts), {}),
       course: swr(convexQuery(api.courses.get), { id: opts.params.courseId }),
       seller: swr(convexQuery(api.settings.getSeller), {}),
@@ -37,9 +43,11 @@ function EditCoursePage() {
   const handles = Route.useLoaderData();
   const router = useRouter();
   const [courseThenable] = useQuery(convexQuery(api.courses.get), handles.course);
+  const [bookingsThenable] = useQuery(convexQuery(api.bookings.listForCourse), handles.bookings);
   const [countsThenable] = useQuery(convexQuery(api.bookings.counts), handles.counts);
   const [sellerThenable] = useQuery(convexQuery(api.settings.getSeller), handles.seller);
   const course = use(courseThenable);
+  const bookings = use(bookingsThenable) ?? [];
   const counts = use(countsThenable) ?? [];
   // The price labels say whether they include VAT, after the seller details.
   const priceVat = use(sellerThenable)?.seller?.vat ?? null;
@@ -67,15 +75,12 @@ function EditCoursePage() {
           <h1 className="font-display text-4xl uppercase sm:text-5xl">
             {localized(course.title, locale)}
           </h1>
-          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <p className="text-sm">
             <Link
-              className={TEXT_LINK}
-              params={{ courseId: id }}
-              to="/admin/courses/$courseId/bookings"
+              className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
+              params={{ slug: course.slug }}
+              to="/book/$slug"
             >
-              {m.admin_course_booking_counts({ booked: bookingCount, paid: count?.paid ?? 0 })}
-            </Link>
-            <Link className={TEXT_LINK} params={{ slug: course.slug }} to="/book/$slug">
               {m.admin_course_public_link()}
             </Link>
           </p>
@@ -100,6 +105,13 @@ function EditCoursePage() {
           />
         </div>
       </div>
+      <CourseSummary
+        bookings={bookings}
+        course={course}
+        locale={locale}
+        spots={count?.sessions ?? []}
+      />
+      <h2 className="pt-4 font-display text-2xl uppercase">{m.admin_edit_course()}</h2>
       <CourseFormView
         bookingCount={bookingCount}
         defaultValues={courseFormValues(course)}

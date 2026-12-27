@@ -41,7 +41,7 @@ test("customers are the people who booked, one per email address, the latest fir
 });
 
 test("an export of a list across courses has a line per booking, in the order given", () => {
-  const file = bookingsExportFile({ bookings: [BEA, FIRST], locale: "sv" });
+  const file = bookingsExportFile({ bookings: [BEA, FIRST], courseSlug: null, locale: "sv" });
 
   expect(file.filename).toBe("bokningar.csv");
   expect(file.mimeType).toBe("text/csv;charset=utf-8");
@@ -68,7 +68,7 @@ test("a booking made before the form asked for first and last name apart still l
   });
 
   expect(customersFromBookings([old]).map((customer) => customer.name)).toEqual(["Anna Andersson"]);
-  const [, line] = bookingsExportFile({ bookings: [old], locale: "sv" })
+  const [, line] = bookingsExportFile({ bookings: [old], courseSlug: null, locale: "sv" })
     .text.slice(1)
     .split("\r\n");
   expect(line?.split(";").slice(0, 3)).toEqual(["Anna Andersson", "", ""]);

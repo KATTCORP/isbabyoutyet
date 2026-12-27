@@ -71,7 +71,7 @@ test("one receipt is saved as a PDF, many as a zip named after the course", asyn
 
   expect(load.mock.calls).toEqual(Array.from({ length: 3 }, () => [{ bookingIds: [BEA] }]));
   expect(watched.names).toEqual([
-    "kvitto-2027-001.pdf",
+    "2027-01-12-kvitto-2027-001.pdf",
     "kvitton.zip",
     "kvitton-mammatraning-var-2027.zip",
   ]);

@@ -393,6 +393,48 @@ test("an admin lists a course's bookings, newest first", async () => {
   expect(await admin.query(api.bookings.listForCourse, { courseId: "not-an-id" })).toEqual([]);
 });
 
+test("an admin opens one booking by its reference, which works like any other once its course is deleted", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  const anna = await book(t, { courseId, name: "Anna Andersson", sessionIds: ["thu"] });
+  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  await runAll(t);
+  const open = async (reference: string) =>
+    await admin.query(api.bookings.byReference, { reference });
+
+  const listed = await admin.query(api.bookings.listForCourse, { courseId });
+  expect(await open(anna.reference)).toEqual({
+    ...listed?.find((booking) => booking.reference === anna.reference),
+    course: {
+      deleted: false,
+      id: courseId,
+      kind: "mammatraning",
+      startDate: "2027-01-19",
+      title: mamma().title,
+      weeks: 6,
+    },
+    sessions: [mamma().sessions[1]],
+  });
+  expect(await open("NOSUCH")).toBeNull();
+
+  await admin.mutation(api.courses.remove, { id: courseId });
+  expect(await open(anna.reference)).toMatchObject({ course: { deleted: true }, status: "booked" });
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: (await bookingRow(t, anna.reference))._id,
+    method: "swish",
+    paidOn: "2027-01-11",
+    receiptSequence: null,
+  });
+  await admin.mutation(api.bookings.cancel, {
+    bookingId: (await bookingRow(t, bea.reference))._id,
+  });
+  expect(await open(anna.reference)).toMatchObject({ receiptNumber: "2027-001", status: "paid" });
+  expect(await open(bea.reference)).toMatchObject({ status: "cancelled" });
+});
+
 test("a booking's token opens its own page, live, with nothing sensitive in it", async () => {
   await using env = await setup();
   const t = env.t;
@@ -1656,6 +1698,7 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
 
   for (const caller of [t, visitor]) {
     expect(await caller.query(api.bookings.listForCourse, { courseId })).toBeNull();
+    expect(await caller.query(api.bookings.byReference, { reference: anna.reference })).toBeNull();
     expect(await caller.query(api.bookings.counts, {})).toBeNull();
     expect(await caller.query(api.bookings.listAll, {})).toBeNull();
     expect(await caller.query(api.bookings.personalData, { bookingIds: [bookingId] })).toBeNull();

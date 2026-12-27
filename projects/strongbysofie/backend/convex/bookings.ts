@@ -1,6 +1,6 @@
 /**
- * Bookings: the public `start` and `byToken`, the admin reads (`listForCourse`, `listAll`,
- * `counts`, and `personalData` for pages from before) and writes (`markPaid`, `cancel`), and the
+ * Bookings: the public `start` and `byToken`, the admin reads (`listForCourse`, `byReference`,
+ * `listAll`, `counts`, and `personalData` for pages from before) and writes (`markPaid`, `cancel`), and the
  * internal steps the emails (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
  * a booking back. The backend README's Bookings section describes the flow.
  */
@@ -578,7 +578,7 @@ const namePartsValidator = v.object({
   lastName: v.union(v.string(), v.null()),
 });
 
-/** A booking as admins see it in `listForCourse`. */
+/** A booking as admins see it in `listForCourse` and `byReference`. */
 const adminBookingValidator = v.object({
   amountSek: v.number(),
   /**
@@ -630,6 +630,39 @@ const adminBookingValidator = v.object({
   updatedAt: v.number(),
 });
 
+/** A booking with everything an admin sees of it, and where each of its emails stands. */
+async function adminBooking(
+  ctx: QueryCtx,
+  booking: Doc<"bookings">,
+): Promise<Infer<typeof adminBookingValidator>> {
+  const receipt = receiptOf(booking.state);
+  return {
+    amountSek: booking.amountSek,
+    confirmationEmailedAt: booking.emails.confirmationSentAt,
+    createdAt: booking.createdAt,
+    details: bookingDetailsFromStored(booking.details),
+    emails: await bookingEmailStatuses(ctx, booking._id),
+    id: booking._id,
+    locale: booking.locale,
+    paidOn: receipt?.payment.paidOn ?? null,
+    participant: {
+      address: { city: "", postalCode: "", street: "" },
+      email: booking.participant.email,
+      ...participantNamePartsFromStored(booking.participant),
+      name: booking.participant.name,
+      personalNumber: null,
+    },
+    paymentMethod: receipt?.payment.method ?? null,
+    receiptEmailedAt: booking.emails.receiptSentAt,
+    receiptNumber: receipt?.number ?? null,
+    reference: booking.reference,
+    sessionIds: booking.sessionIds,
+    sessionsPerWeek: booking.sessionsPerWeek,
+    status: adminStatus(booking.state),
+    updatedAt: booking.updatedAt,
+  };
+}
+
 /**
  * Admins: every booking of a course, any status, newest first. `null` for
  * anyone else, and `[]` for an unknown course id.
@@ -651,39 +684,69 @@ export const listForCourse = query({
     const bookings = stored.toSorted(
       (a, b) => b.createdAt - a.createdAt || b._creationTime - a._creationTime,
     );
-    const emails = await Promise.all(
-      bookings.map(async (booking) => await bookingEmailStatuses(ctx, booking._id)),
-    );
-    return bookings.map((booking, index): Infer<typeof adminBookingValidator> => {
-      const receipt = receiptOf(booking.state);
-      return {
-        amountSek: booking.amountSek,
-        confirmationEmailedAt: booking.emails.confirmationSentAt,
-        createdAt: booking.createdAt,
-        details: bookingDetailsFromStored(booking.details),
-        emails: emails[index] ?? [],
-        id: booking._id,
-        locale: booking.locale,
-        paidOn: receipt?.payment.paidOn ?? null,
-        participant: {
-          address: { city: "", postalCode: "", street: "" },
-          email: booking.participant.email,
-          ...participantNamePartsFromStored(booking.participant),
-          name: booking.participant.name,
-          personalNumber: null,
-        },
-        paymentMethod: receipt?.payment.method ?? null,
-        receiptEmailedAt: booking.emails.receiptSentAt,
-        receiptNumber: receipt?.number ?? null,
-        reference: booking.reference,
-        sessionIds: booking.sessionIds,
-        sessionsPerWeek: booking.sessionsPerWeek,
-        status: adminStatus(booking.state),
-        updatedAt: booking.updatedAt,
-      };
-    });
+    return await Promise.all(bookings.map(async (booking) => await adminBooking(ctx, booking)));
   },
   returns: v.union(v.array(adminBookingValidator), v.null()),
+});
+
+/** What a booking is for, on the admin pages that aren't about one course. */
+const bookedCourseValidator = v.object({
+  /** The course it is for, as it is now. A deleted course keeps its bookings. */
+  course: v.object({
+    deleted: v.boolean(),
+    id: v.id("courses"),
+    kind: courseKindValidator,
+    startDate: v.string(),
+    title: localizedValidator,
+    weeks: v.number(),
+  }),
+  /** The session days booked, in the order chosen; one the course no longer has is left out. */
+  sessions: v.array(courseSessionValidator),
+});
+
+function bookedCourse(
+  booking: Doc<"bookings">,
+  course: Doc<"courses">,
+): Infer<typeof bookedCourseValidator> {
+  return {
+    course: {
+      deleted: course.deletedAt !== null,
+      id: course._id,
+      kind: course.kind,
+      startDate: course.startDate,
+      title: course.title,
+      weeks: course.weeks,
+    },
+    sessions: booking.sessionIds.flatMap(
+      (id) => course.sessions.find((session) => session.id === id) ?? [],
+    ),
+  };
+}
+
+/**
+ * Admins: one booking, by the reference in its page's address
+ * (`/admin/bookings/<reference>`): everything `listForCourse` has, with its
+ * course, also when that is deleted. `null` for an unknown reference and for
+ * anyone who isn't an admin.
+ */
+export const byReference = query({
+  args: { reference: v.string() },
+  handler: async (ctx, args) => {
+    if (!(await isAdminCaller(ctx))) {
+      return null;
+    }
+    const booking = await ctx.db
+      .query("bookings")
+      .withIndex("by_reference", (q) => q.eq("reference", args.reference))
+      .unique();
+    // Courses are only ever soft-deleted, so a booking's course row exists.
+    const course = booking ? await ctx.db.get("courses", booking.courseId) : null;
+    if (!booking || !course) {
+      return null;
+    }
+    return { ...(await adminBooking(ctx, booking)), ...bookedCourse(booking, course) };
+  },
+  returns: v.union(adminBookingValidator.extend(bookedCourseValidator.fields), v.null()),
 });
 
 /** More bookings than Sofie will have for years; the lists across courses stop here. */
@@ -695,15 +758,7 @@ export const MAX_LISTED_BOOKINGS = 1000;
  */
 const bookingSummaryValidator = v.object({
   amountSek: v.number(),
-  /** The course it is for, as it is now. A deleted course keeps its bookings. */
-  course: v.object({
-    deleted: v.boolean(),
-    id: v.id("courses"),
-    kind: courseKindValidator,
-    startDate: v.string(),
-    title: localizedValidator,
-    weeks: v.number(),
-  }),
+  ...bookedCourseValidator.fields,
   createdAt: v.number(),
   id: v.id("bookings"),
   /** `YYYY-MM-DD`; `null` unless `paid`. */
@@ -719,8 +774,6 @@ const bookingSummaryValidator = v.object({
   /** `null` unless `paid`. */
   receiptNumber: v.union(v.string(), v.null()),
   reference: v.string(),
-  /** The session days booked, in the order chosen; one the course no longer has is left out. */
-  sessions: v.array(courseSessionValidator),
   status: bookingStatusValidator,
 });
 
@@ -753,14 +806,7 @@ export const listAll = query({
       return [
         {
           amountSek: booking.amountSek,
-          course: {
-            deleted: course.deletedAt !== null,
-            id: course._id,
-            kind: course.kind,
-            startDate: course.startDate,
-            title: course.title,
-            weeks: course.weeks,
-          },
+          ...bookedCourse(booking, course),
           createdAt: booking.createdAt,
           id: booking._id,
           paidOn: receipt?.payment.paidOn ?? null,
@@ -772,9 +818,6 @@ export const listAll = query({
           paymentMethod: receipt?.payment.method ?? null,
           receiptNumber: receipt?.number ?? null,
           reference: booking.reference,
-          sessions: booking.sessionIds.flatMap(
-            (id) => course.sessions.find((session) => session.id === id) ?? [],
-          ),
           status: adminStatus(booking.state),
         },
       ];
@@ -924,7 +967,7 @@ export const emailProblems = query({
 /**
  * Admins: Sofie has dealt with an email that didn't arrive (she reached
  * the person another way), so `emailProblems` no longer lists it. The
- * booking's card still shows its status. Throws `Not authenticated` / `Not
+ * booking's page still shows its status. Throws `Not authenticated` / `Not
  * authorized` for anyone else; an unknown id changes nothing.
  */
 export const dismissEmailProblem = machineMutation({

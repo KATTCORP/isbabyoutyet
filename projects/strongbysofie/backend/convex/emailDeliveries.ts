@@ -4,7 +4,7 @@
  * the email is due and moved along by the `bookingEmail` machine
  * (`bookingEmailMachine.ts`): by each attempt to send it (`recordAttempt`),
  * by the machine's own timers while it is retried, and then by Resend's
- * webhooks (`recordEvent`). Admins read them on the booking's card
+ * webhooks (`recordEvent`). Admins read them on the booking's page
  * (`bookings.listForCourse`) and, for the ones that didn't arrive, on the
  * overview (`bookings.emailProblems`). The backend README's Emails section
  * has the whole flow.
