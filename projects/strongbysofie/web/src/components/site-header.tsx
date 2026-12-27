@@ -47,9 +47,8 @@ type SiteHeaderProps = {
   readonly home: boolean;
 };
 
-/** The menu's open and close buttons: a 44px target, the icon lifted off the bright clip like `ModeToggle`'s. */
-const ICON_BUTTON =
-  "size-11 touch-manipulation [&_svg]:drop-shadow-[0_1px_6px_rgb(32_19_17/0.55)] [&_svg:not([class*='size-'])]:size-6";
+/** The menu's open and close buttons: a 44px target with a bold icon. */
+const ICON_BUTTON = "size-11 touch-manipulation [&_svg:not([class*='size-'])]:size-6";
 
 const LOGO = "block w-full drop-shadow-[0_2px_10px_rgb(32_19_17/0.45)]";
 
@@ -99,7 +98,11 @@ export function SiteHeader(props: SiteHeaderProps) {
   const items = props.hasCourses ? [COURSES, ...navItems] : navItems;
   const bookId = props.hasCourses ? COURSES.id : "contact";
   const menu = useRef<MenuActions>(null);
+  // Closed by a section picked, the focus stays where the jump put it rather than going back to
+  // the button: on browsers without `focus({ preventScroll })` that would scroll back to the top.
+  const returnFocus = useRef(true);
   const closeMenu = () => {
+    returnFocus.current = false;
     menu.current?.close();
   };
   return (
@@ -162,10 +165,26 @@ export function SiteHeader(props: SiteHeaderProps) {
             Focus is kept in the menu, but the page isn't locked: a section
             picked is a jump on the page, which a lock would undo as it lets go.
           */}
-          <Sheet actionsRef={menu} modal="trap-focus">
+          <Sheet
+            actionsRef={menu}
+            modal="trap-focus"
+            onOpenChange={(open) => {
+              if (open) {
+                returnFocus.current = true;
+              }
+            }}
+          >
             <SheetTrigger
               render={
-                <Button className={cn(ICON_BUTTON, "lg:hidden")} size="icon" variant="ghost" />
+                <Button
+                  className={cn(
+                    ICON_BUTTON,
+                    // Lifted off the bright clip like `ModeToggle`'s icon.
+                    "lg:hidden [&_svg]:drop-shadow-[0_1px_6px_rgb(32_19_17/0.55)]",
+                  )}
+                  size="icon"
+                  variant="ghost"
+                />
               }
             >
               <MenuIcon aria-hidden="true" strokeWidth={2.25} />
@@ -174,8 +193,9 @@ export function SiteHeader(props: SiteHeaderProps) {
             <SheetContent
               className={cn(
                 SITE_PAGE,
-                "gap-0 border-border px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[side=right]:w-full",
+                "gap-0 overflow-y-auto overscroll-contain border-border px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[side=right]:w-full",
               )}
+              finalFocus={() => returnFocus.current}
               showCloseButton={false}
               side="right"
             >

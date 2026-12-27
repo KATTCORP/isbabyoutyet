@@ -58,6 +58,9 @@ async function openMenu() {
   fireEvent.click(button);
   const menu = await screen.findByRole("dialog", { name: m.nav_menu() });
   expect(button.getAttribute("aria-expanded")).toBe("true");
+  // Not locked: a lock lets go by restoring the scroll, which would undo the jump to a section.
+  expect(document.documentElement.style.overflow).toBe("");
+  expect(document.body.style.overflow).toBe("");
   return within(menu);
 }
 
@@ -86,17 +89,56 @@ test("elsewhere the menu's links lead to the home page, and without courses it n
   ]);
 });
 
-test("picking a section closes the menu", async () => {
-  using _view = await renderWithRouter(<SiteHeader hasCourses home />);
-
-  const menu = await openMenu();
-  fireEvent.click(menu.getByRole("link", { name: m.nav_faq() }));
-  await waitFor(() => {
+function menuClosed() {
+  return waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-  expect(header().getByRole("button", { name: m.nav_menu() }).getAttribute("aria-expanded")).toBe(
-    "false",
-  );
+}
+
+/** Lets the focus the closed menu hands back (a microtask after it unmounts) land. */
+function focusSettled() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+for (const home of [true, false]) {
+  test(`picking a section closes the menu and leaves the focus off its button (home: ${home})`, async () => {
+    using _view = await renderWithRouter(<SiteHeader hasCourses home={home} />);
+    const button = () => header().getByRole("button", { name: m.nav_menu() });
+
+    const menu = await openMenu();
+    fireEvent.click(menu.getByRole("link", { name: m.nav_faq() }));
+    await menuClosed();
+    await focusSettled();
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).not.toBe(button());
+
+    // Opened again, Escape gives the focus back as usual.
+    await openMenu();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await menuClosed();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button());
+    });
+  });
+}
+
+test("a press outside the menu closes it", async () => {
+  using _view = await renderWithRouter(<SiteHeader hasCourses home />);
+
+  await openMenu();
+  const backdrop = document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]');
+  expect(backdrop).not.toBeNull();
+  if (backdrop === null) {
+    return;
+  }
+  fireEvent.pointerDown(backdrop);
+  fireEvent.mouseDown(backdrop);
+  fireEvent.pointerUp(backdrop);
+  fireEvent.mouseUp(backdrop);
+  fireEvent.click(backdrop);
+  await menuClosed();
 });
 
 test("Escape and the close button close the menu, and the focus goes back to its button", async () => {
@@ -104,16 +146,12 @@ test("Escape and the close button close the menu, and the focus goes back to its
 
   await openMenu();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-  await waitFor(() => {
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+  await menuClosed();
   await waitFor(() => {
     expect(document.activeElement).toBe(header().getByRole("button", { name: m.nav_menu() }));
   });
 
   const menu = await openMenu();
   fireEvent.click(menu.getByRole("button", { name: m.nav_menu_close() }));
-  await waitFor(() => {
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+  await menuClosed();
 });
