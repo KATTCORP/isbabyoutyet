@@ -1,5 +1,6 @@
 import { isEmailProblem } from "@strongbysofie/backend/src/emailDeliveries";
 import { Link } from "@tanstack/react-router";
+import { buttonVariants } from "@workspace/ui/components/button";
 
 import { BookingStatusBadge, Fact, TEXT_LINK } from "@/components/admin/admin-ui";
 import { CancelBookingButton, MarkPaidForm } from "@/components/admin/booking-actions";
@@ -63,6 +64,27 @@ function BookingEmails(props: { emails: ReadonlyArray<BookingEmail>; locale: Loc
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * What a reference that is no booking's shows, with the way back to the list.
+ *
+ * @internal Exported for tests.
+ */
+export function BookingMissingView(props: { filter: BookingFilter }) {
+  return (
+    <section className="space-y-4">
+      <h1 className="font-display text-4xl uppercase sm:text-5xl">{m.admin_booking_missing()}</h1>
+      <p className="text-muted-foreground">{m.admin_booking_missing_body()}</p>
+      <Link
+        className={buttonVariants({ className: "h-11", variant: "secondary" })}
+        search={bookingSearch(props.filter)}
+        to="/admin/bookings"
+      >
+        {m.admin_bookings_back()}
+      </Link>
+    </section>
   );
 }
 

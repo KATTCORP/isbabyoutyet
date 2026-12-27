@@ -532,7 +532,6 @@
   "admin_bookings_course_deleted": " (deleted course)",
   "admin_bookings_row_meta": "{amount} · {reference} · booked {booked}",
   "admin_bookings_email": "Email",
-  "admin_bookings_sessions": "Days",
   "admin_bookings_amount": "Amount",
   "admin_bookings_reference": "Booking reference",
   "admin_bookings_receipt": "Receipt number",

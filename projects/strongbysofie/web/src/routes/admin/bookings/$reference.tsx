@@ -1,14 +1,12 @@
 import { load, swr, useQuery } from "@raf-query/react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { convexQuery } from "@workspace/convex-query";
 import { useAction, useMutation } from "convex/react";
 import { use } from "react";
 
-import { EmptyState } from "@/components/admin/admin-ui";
-import { AdminBookingView } from "@/components/admin/booking-view";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { AdminBookingView, BookingMissingView } from "@/components/admin/booking-view";
 import { bookingFilter, bookingFilterSearch } from "@/lib/booking-filter";
 import { downloadReceipts, loadReceiptPdf } from "@/lib/download-receipts";
 import { useIdlePreload } from "@/lib/use-idle-preload";
@@ -16,6 +14,9 @@ import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/bookings/$reference")({
+  // Never fetched ahead: it holds what participants wrote about their health, and
+  // links are preloaded when merely in view. Its data waits for the page to be opened.
+  preload: false,
   // The filter of the list she came from, for the way back.
   validateSearch: bookingFilterSearch,
   // Both answer `null` to non-admins, whom the layout never shows this page.
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/admin/bookings/$reference")({
       booking: swr(convexQuery(api.bookings.byReference), { reference: opts.params.reference }),
       receiptCounters: swr(convexQuery(api.bookings.receiptCounters), {}),
     });
-    // The day a payment is dated by default: today, in Stockholm.
+    // The latest day a payment can be dated, until the browser's own clock takes over.
     return { ...handles, today: stockholmDate(Date.now()) };
   },
   head: (opts) => ({
@@ -54,16 +55,7 @@ function BookingPage() {
   useIdlePreload(loadReceiptPdf);
 
   if (!booking) {
-    return (
-      <EmptyState body={m.admin_booking_missing_body()} title={m.admin_booking_missing()}>
-        <Link
-          className={buttonVariants({ className: "h-11", variant: "secondary" })}
-          to="/admin/bookings"
-        >
-          {m.admin_bookings_clear_filter()}
-        </Link>
-      </EmptyState>
-    );
+    return <BookingMissingView filter={filter} />;
   }
   return (
     <AdminBookingView

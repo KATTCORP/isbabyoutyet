@@ -532,7 +532,6 @@
   "admin_bookings_course_deleted": " (borttagen kurs)",
   "admin_bookings_row_meta": "{amount} · {reference} · bokad {booked}",
   "admin_bookings_email": "E-post",
-  "admin_bookings_sessions": "Dagar",
   "admin_bookings_amount": "Belopp",
   "admin_bookings_reference": "Bokningsnummer",
   "admin_bookings_receipt": "Kvittonummer",

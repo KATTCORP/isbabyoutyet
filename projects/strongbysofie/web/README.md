@@ -509,8 +509,8 @@ Seven sections, in the header of every admin page:
   cancelled) with days, the baby's age and what they wrote about health and
   injuries, to read in one place before a class. More than six start folded.
   That text is only here and on the booking's own page, never in the lists
-  or the CSV; list rows fetch the booking's page only when pointed at or
-  touched, not when in view as other links do.
+  or the CSV. Both pages say `preload: false`, so a link to them in view
+  fetches none of it (`admin-preload.test.ts` checks every admin page).
 - **Course order** ([`admin-courses.ts`](src/lib/admin-courses.ts)): every
   admin list of courses (the course list, the bookings page's course filter)
   goes drafts first (soonest start first), then open courses by start date,
@@ -606,13 +606,14 @@ Seven sections, in the header of every admin page:
 - **Payment date and method:** "Markera som betald" starts without either
   ("Välj betalsätt" is a placeholder that can't be saved), and says which is
   missing if it is saved without: the receipt can't be undone, so both are
-  always what Sofie picked. The date is today at the latest.
+  always what Sofie picked. The date is today at the latest, by the
+  clock when it is picked and saved, not when the page was opened.
 - **Receipt number:** "Kvittonummer" waits for the payment date, whose year
   decides the series, then shows the year of
   the payment date, fixed (`2026-`) and flush with the number, then the
   series' next number padded as issued (`074`), live from
   `bookings.receiptCounters`, and sent as `null` so the backend takes the
-  next. Only a number Sofie typed is sent, padded once she leaves the field, and dropped if the date moves to another year;
+  next. Only a number Sofie typed is sent, padded once she leaves the field, and dropped if a day in another year is picked;
   under it, "Kvittot får nummer 2026-074 ✨" follows what she types. A number a receipt already
   has is refused ("Kvitto 2026-074 finns redan…").
 

@@ -73,7 +73,6 @@ function Participants(props: {
               <Link
                 className={`${TEXT_LINK} -my-2 inline-flex min-h-11 items-center text-base`}
                 params={{ reference: booking.reference }}
-                preload="intent"
                 search={{ course: course._id }}
                 to="/admin/bookings/$reference"
               >

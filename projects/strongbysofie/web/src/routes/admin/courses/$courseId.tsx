@@ -19,6 +19,9 @@ import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/admin/courses/$courseId")({
+  // Never fetched ahead: it holds what participants wrote about their health, and
+  // links are preloaded when merely in view. Its data waits for the page to be opened.
+  preload: false,
   loader: async (opts) => {
     const [handles] = await load(opts.context.queryClient, {
       // Every booking of the course, health and injuries too: for who is coming.

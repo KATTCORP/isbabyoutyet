@@ -1,9 +1,14 @@
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { useSyncExternalStore } from "react";
 
-/** Nothing to listen to: the day is read again on every render. */
-function subscribeToNothing() {
-  return () => {};
+/** The day is read again on every render, and when someone comes back to the tab or into a field. */
+function subscribe(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  document.addEventListener("focusin", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    document.removeEventListener("focusin", onChange);
+  };
 }
 
 function readToday() {
@@ -11,8 +16,9 @@ function readToday() {
 }
 
 /**
- * Today in Stockholm (`YYYY-MM-DD`), for what a public page decides by the
- * date (a course whose last class has passed is over). The external system
+ * Today in Stockholm (`YYYY-MM-DD`), for what a page decides by the
+ * date (a course whose last class has passed is over; the latest day a
+ * payment can have), also in a tab left open past midnight. The external system
  * is the browser's clock.
  *
  * `rendered` is the day the route's loader read on the server. The server
@@ -22,5 +28,5 @@ function readToday() {
  * replace the places left in a cached page.
  */
 export function useStockholmToday(rendered: string) {
-  return useSyncExternalStore(subscribeToNothing, readToday, () => rendered);
+  return useSyncExternalStore(subscribe, readToday, () => rendered);
 }

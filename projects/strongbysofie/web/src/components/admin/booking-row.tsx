@@ -59,9 +59,6 @@ export function BookingRow(props: {
       <Link
         className="block p-4 hover:bg-card"
         params={{ reference: booking.reference }}
-        // Not when in view, as other links: a page holds what the participant wrote
-        // about her health, which isn't fetched for a whole list.
-        preload="intent"
         search={props.filter === null ? {} : bookingSearch(props.filter)}
         to="/admin/bookings/$reference"
       >

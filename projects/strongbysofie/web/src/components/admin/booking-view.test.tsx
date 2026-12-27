@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import type { BookingActions } from "@/components/admin/booking-actions";
 import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
-import { AdminBookingView } from "@/components/admin/booking-view";
+import { AdminBookingView, BookingMissingView } from "@/components/admin/booking-view";
 import type { OpenedBooking } from "@/lib/admin-bookings";
 import type { BookingAdminErrorCode } from "@/lib/admin-errors";
 import type { BookingFilter } from "@/lib/booking-filter";
@@ -47,12 +47,15 @@ type Cancel = BookingActions["onCancel"];
 
 const NO_FILTER: BookingFilter = { course: null, status: null };
 
+/** The booking's page on 15 January 2027. */
 async function renderBooking(opts: {
   booking: OpenedBooking;
   filter: BookingFilter;
   onCancel: Cancel;
   onMarkPaid: MarkPaid;
 }) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-15T09:00:00.000Z"));
   const onDownloadReceipts = vi.fn<OnDownloadReceipts>().mockResolvedValue(undefined);
   const view = await renderWithRouter(
     <AdminBookingView
@@ -71,7 +74,14 @@ async function renderBooking(opts: {
       onDownloadReceipts={onDownloadReceipts}
     />,
   );
-  return Object.assign(view, { onDownloadReceipts });
+  const disposeView = view[Symbol.dispose];
+  return Object.assign(view, {
+    onDownloadReceipts,
+    [Symbol.dispose]() {
+      disposeView.call(view);
+      vi.useRealTimers();
+    },
+  });
 }
 
 function paying() {
@@ -231,6 +241,8 @@ test("the payment day and method start empty, and saving without them says so an
   expect(screen.getByText(m.admin_booking_receipt_number_wait())).toBeTruthy();
   expect(document.querySelector("[data-receipt-number]")).toBeNull();
   expect(screen.queryByText("2027-")).toBeNull();
+  // The hint about a filled-in number only holds its room.
+  expect(screen.getByText(m.admin_booking_receipt_number_hint()).ariaHidden).toBe("true");
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect(await screen.findByText(m.admin_booking_error_paid_on_missing())).toBeTruthy();
@@ -240,6 +252,7 @@ test("the payment day and method start empty, and saving without them says so an
 
   pickDay("2027-01-14");
   expect(sequence.disabled).toBe(false);
+  expect(screen.getByText(m.admin_booking_receipt_number_hint()).ariaHidden).toBeNull();
   expect(sequence.value).toBe("002");
   expect(screen.queryByText(m.admin_booking_receipt_number_wait())).toBeNull();
 
@@ -265,6 +278,12 @@ test("a receipt number typed for one year isn't kept for another", async () => {
   fireEvent.change(sequence, { target: { value: "079" } });
   pickDay("2026-12-29");
   expect(sequence.value).toBe("079");
+  // Clearing the date to pick another in the same year keeps it; another year doesn't.
+  pickDay("");
+  expect(sequence.value).toBe("");
+  pickDay("2026-12-28");
+  expect(sequence.value).toBe("079");
+  pickDay("");
   pickDay("2027-01-02");
   expect(sequence.value).toBe("002");
 });
@@ -356,6 +375,42 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
   fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
   expect(await screen.findByText(m.admin_booking_error_receipt_invalid())).toBeTruthy();
   expect(onMarkPaid).toHaveBeenCalledOnce();
+});
+
+test("a page left open past midnight takes the new day, New Year's Day too", async () => {
+  const onMarkPaid = paying();
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onMarkPaid,
+  });
+  const day = screen.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on());
+  expect(day.max).toBe("2027-01-15");
+
+  vi.setSystemTime(new Date("2027-12-31T23:30:00.000Z"));
+  // Going into the field is enough for its calendar to offer the new day.
+  fireEvent.focusIn(day);
+  expect(day.max).toBe("2028-01-01");
+  pickMethod("swish");
+  pickDay("2028-01-01");
+  expect(
+    screen.getByText(m.admin_booking_receipt_number_full({ number: "2028-001" })),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_mark_paid_submit() }));
+  await vi.waitFor(() => {
+    expect(onMarkPaid).toHaveBeenCalledOnce();
+  });
+  expect(onMarkPaid.mock.calls[0]?.[0]).toMatchObject({ paidOn: "2028-01-01" });
+});
+
+test("a reference that is no booking's says so, and leads back to the list as it was", async () => {
+  using _view = await renderWithRouter(
+    <BookingMissingView filter={{ course: "course-mamma", status: "paid" }} />,
+  );
+
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.admin_booking_missing());
+  expect(hrefOf(m.admin_bookings_back())).toBe("/admin/bookings?course=course-mamma&status=paid");
 });
 
 test.each([
