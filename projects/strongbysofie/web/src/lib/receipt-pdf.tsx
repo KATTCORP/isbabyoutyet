@@ -177,12 +177,13 @@ export async function receiptFile(receipt: PrintableReceipt): Promise<BlobFile> 
       </Page>
     </Document>,
   ).toBlob();
-  return { blob, filename: `kvitto-${receipt.number}.pdf` };
+  // The day it was paid first, so files sort by it.
+  return { blob, filename: `${receipt.paidOn}-kvitto-${receipt.number}.pdf` };
 }
 
 /**
  * A zip of `receipts` in the order given, a PDF each, in a folder for the
- * month it was paid: `2027-01/kvitto-2027-001.pdf`. No name says who bought.
+ * month it was paid: `2027-01/2027-01-14-kvitto-2027-001.pdf`. No name says who bought.
  * PDFs are compressed already, so they are only stored.
  */
 export async function receiptsZip(receipts: ReadonlyArray<PrintableReceipt>) {

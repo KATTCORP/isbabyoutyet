@@ -591,10 +591,10 @@ Seven sections, in the header of every admin page:
 - **Receipts as PDF** ([`receipt-pdf.tsx`](src/lib/receipt-pdf.tsx),
   [`download-receipts.ts`](src/lib/download-receipts.ts)), for the
   bookkeeping: "Ladda ner kvitto (PDF)" on a paid booking's page saves
-  `kvitto-2027-001.pdf`. "Ladda ner 12 kvitton (PDF)", at
+  `2027-01-14-kvitto-2027-001.pdf`, the day it was paid first. "Ladda ner 12 kvitton (PDF)", at
   `/admin/bookings` under the filters, whose picks it follows, saves the receipts of the paid bookings shown as a zip: one PDF per
   receipt, so each can be attached to its own entry in the books, in a
-  folder per month paid (`2027-01/kvitto-2027-001.pdf`). No file name says
+  folder per month paid (`2027-01/2027-01-14-kvitto-2027-001.pdf`). No file name says
   who bought. The list holds the newest 1000 bookings, so the zip covers no older ones. The rows are the emailed receipt's, in its language, from
   `receipts.printable` ([backend](../backend/README.md#admin-api)). The
   browser makes the files with react-pdf and fflate, loaded with the fonts
