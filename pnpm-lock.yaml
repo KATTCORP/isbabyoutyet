@@ -241,11 +241,11 @@ catalogs:
       specifier: ^2.1.10
       version: 2.1.10
     '@raf-query/core':
-      specifier: ^0.16.0
-      version: 0.16.0
+      specifier: ^0.16.1
+      version: 0.16.1
     '@raf-query/react':
-      specifier: ^0.16.0
-      version: 0.16.0
+      specifier: ^0.16.1
+      version: 0.16.1
     '@react-email/ui':
       specifier: ^6.11.20
       version: 6.11.20
@@ -655,10 +655,10 @@ importers:
     devDependencies:
       '@raf-query/core':
         specifier: 'catalog:'
-        version: 0.16.0
+        version: 0.16.1
       '@raf-query/react':
         specifier: 'catalog:'
-        version: 0.16.0(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.16.1(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@workspace/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -1124,7 +1124,7 @@ importers:
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@raf-query/react':
         specifier: 'catalog:'
-        version: 0.16.0(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.16.1(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@resvg/resvg-js':
         specifier: 'catalog:'
         version: 2.6.2
@@ -1532,7 +1532,7 @@ importers:
         version: 5.3.1
       '@raf-query/react':
         specifier: 'catalog:'
-        version: 0.16.0(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.16.1(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@react-pdf/renderer':
         specifier: 'catalog:'
         version: 4.9.2(react@19.3.1)
@@ -4164,12 +4164,12 @@ packages:
       react-dom:
         optional: true
 
-  '@raf-query/core@0.16.0':
-    resolution: {integrity: sha512-OFMQZ6QsP2IVaAKFUWsXO8K2DHHjxGbBSS2jEsHZKl5pQcG0ygmR1Pv9SuvO94ULV+sLF60Ow76/yzRdeXm7jw==}
+  '@raf-query/core@0.16.1':
+    resolution: {integrity: sha512-zrKy64/5dfGqDb/sGmkotE2pjruH7INW9x6wZhAVBBj+hwQOk1HLJUONse4cSWnGUWilPziWTCQtbQjSHWZFVQ==}
     engines: {node: '>=22'}
 
-  '@raf-query/react@0.16.0':
-    resolution: {integrity: sha512-jMGtDqAaC+h0winiaWWnjnKmcE8r24FxEVEjPq+pwJRmQ+CzUYjSMn9GH84aWO255bY0YS5SC+o77PT3eLm62g==}
+  '@raf-query/react@0.16.1':
+    resolution: {integrity: sha512-a8fdTO2wY2nCGU7XyZmGWA01VOcUDX0rRd2jKOTTAC9/yF1kyUW5TVrwz1+nJOXLhOlHsm0BtEsavEIC1FaFlQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@tanstack/react-router': ^1.170.0
@@ -9903,11 +9903,11 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@raf-query/core@0.16.0': {}
+  '@raf-query/core@0.16.1': {}
 
-  '@raf-query/react@0.16.0(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@raf-query/react@0.16.1(@tanstack/react-router@1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@raf-query/core': 0.16.0
+      '@raf-query/core': 0.16.1
       react: 19.3.1
     optionalDependencies:
       '@tanstack/react-router': 1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
