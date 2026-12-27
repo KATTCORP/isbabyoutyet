@@ -7,9 +7,10 @@ export const Route = createFileRoute("/admin/advanced")({
   component: AdvancedLayout,
 });
 
-const TAB =
-  "inline-flex min-h-10 items-center border-b-2 border-transparent px-3 text-sm font-semibold text-muted-foreground hover:text-foreground";
+const TAB = "inline-flex min-h-10 items-center border-b-2 px-3 text-sm font-semibold";
+// Colours apart from `TAB`, as in the admin's menu (`admin-shell.tsx`).
 const TAB_ACTIVE = "border-primary text-foreground";
+const TAB_INACTIVE = "border-transparent text-muted-foreground hover:text-foreground";
 
 /**
  * Avancerat: what happens behind the scenes, a tab each. Activity (the
@@ -25,6 +26,7 @@ function AdvancedLayout() {
             <Link
               activeProps={{ "aria-current": "page", className: TAB_ACTIVE }}
               className={TAB}
+              inactiveProps={{ className: TAB_INACTIVE }}
               to="/admin/advanced/activity"
             >
               {m.admin_tab_activity()}
@@ -34,6 +36,7 @@ function AdvancedLayout() {
             <Link
               activeProps={{ "aria-current": "page", className: TAB_ACTIVE }}
               className={TAB}
+              inactiveProps={{ className: TAB_INACTIVE }}
               to="/admin/advanced/api-keys"
             >
               {m.admin_tab_api_keys()}
