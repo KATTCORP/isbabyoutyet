@@ -90,6 +90,27 @@ test("the admin header leads to every section", async () => {
   ]);
 });
 
+test("the admin header marks the section you are in, also on the pages under it", async () => {
+  using view = await renderWithRouter(
+    <AdminShell
+      email="sofie@example.com"
+      signOut={{ onSignOut: vi.fn<() => void>(), signingOut: false }}
+    >
+      {null}
+    </AdminShell>,
+  );
+  await view.router.navigate({ href: "/admin/bookings/NA2222" });
+
+  const link = (name: string) => screen.getByRole("link", { name });
+  await vi.waitFor(() => {
+    expect(link(m.admin_nav_bookings()).className).toContain("border-primary");
+  });
+  // One set of colours each: with both, the stylesheet's order picks.
+  expect(link(m.admin_nav_bookings()).className).not.toContain("border-transparent");
+  expect(link(m.admin_nav_overview()).className).toContain("border-transparent");
+  expect(link(m.admin_nav_overview()).className).not.toContain("border-primary");
+});
+
 test("the course list shows every course with its status and bookings, linking to its editor and a copy", async () => {
   using _view = await renderWithRouter(
     <AdminCourseListView

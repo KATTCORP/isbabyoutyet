@@ -30,8 +30,10 @@ function SignOutButton(props: SignOutControl) {
 }
 
 const NAV_LINK =
-  "inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-semibold tracking-wide whitespace-nowrap uppercase text-muted-foreground hover:text-foreground";
+  "inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-semibold tracking-wide whitespace-nowrap uppercase";
+// Apart from `NAV_LINK`: `Link` joins the classes, so a colour there could win over the active one.
 const NAV_LINK_ACTIVE = "border-primary text-foreground";
+const NAV_LINK_INACTIVE = "border-transparent text-muted-foreground hover:text-foreground";
 
 /**
  * The admin's sections. The overview is only "here" on its own page; the
@@ -46,6 +48,7 @@ function AdminNav() {
             activeOptions={{ exact: true }}
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin"
           >
             {m.admin_nav_overview()}
@@ -55,6 +58,7 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin/courses"
           >
             {m.admin_nav_courses()}
@@ -64,6 +68,7 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin/bookings"
           >
             {m.admin_nav_bookings()}
@@ -73,6 +78,7 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin/customers"
           >
             {m.admin_nav_customers()}
@@ -82,6 +88,7 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin/emails"
           >
             {m.admin_nav_emails()}
@@ -91,6 +98,7 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin/settings"
           >
             {m.admin_nav_settings()}
@@ -100,6 +108,7 @@ function AdminNav() {
           <Link
             activeProps={{ className: NAV_LINK_ACTIVE }}
             className={NAV_LINK}
+            inactiveProps={{ className: NAV_LINK_INACTIVE }}
             to="/admin/advanced"
           >
             {m.admin_nav_advanced()}
