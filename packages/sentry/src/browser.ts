@@ -13,7 +13,16 @@ export function initBrowserSentry(opts: SentryRuntimeOptions) {
   if (options === null) {
     return;
   }
-  init(options);
+  init({
+    ...options,
+    // Not our code. Sentry tests each pattern against the message alone, and as "Type: message".
+    ignoreErrors: [
+      // Snapchat's in-app browser injects a script that looks for its (misspelt) bridge.
+      /^ReferenceError: Can't find variable: SCDynimacBridge$/,
+      // A Safari browser extension.
+      /^Error: Invalid call to runtime\.sendMessage\(\)\. Tab not found\.$/,
+    ],
+  });
 }
 
 export function addRouterTracing(

@@ -32,7 +32,11 @@ export function serverInitOptions(opts: ServerSentryOptions): ServerInitOptions 
   }
   return {
     ...options,
-    beforeSendLog: (log) => redactStrings(log, consoleLogs.redact),
+    beforeSendLog: (log) =>
+      // The Vercel runtime sets these off, not the app, and Node prints them at error level.
+      /^\(node:\d+\) ExperimentalWarning: /.test(log.message)
+        ? null
+        : redactStrings(log, consoleLogs.redact),
     // An array adds to the SDK's default integrations.
     integrations: [consoleLoggingIntegration()],
   };
