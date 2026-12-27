@@ -1,9 +1,20 @@
 import { Link } from "@tanstack/react-router";
 import { ModeToggle } from "@workspace/ui-patterns/mode-toggle";
+import { Button } from "@workspace/ui/components/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@workspace/ui/components/sheet";
 import { cn } from "@workspace/ui/lib/utils";
+import { MenuIcon, XIcon } from "lucide-react";
+import { useRef } from "react";
+import type { ComponentProps } from "react";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { BUTTON, CAPS, Logo } from "@/components/site-ui";
+import { BUTTON, CAPS, HEADING, Logo, SITE_PAGE } from "@/components/site-ui";
 import { m } from "@/paraglide/messages";
 
 type NavItem = {
@@ -36,9 +47,21 @@ type SiteHeaderProps = {
   readonly home: boolean;
 };
 
+/** The menu's open and close buttons: a 44px target, the icon lifted off the bright clip like `ModeToggle`'s. */
+const ICON_BUTTON =
+  "size-11 touch-manipulation [&_svg]:drop-shadow-[0_1px_6px_rgb(32_19_17/0.55)] [&_svg:not([class*='size-'])]:size-6";
+
 const LOGO = "block w-full drop-shadow-[0_2px_10px_rgb(32_19_17/0.45)]";
 
 const NAV_LINK = "inline-flex min-h-11 items-center underline-offset-8 hover:underline";
+
+/** The menu's sections: big condensed capitals between rules, blush when pointed at or pressed. */
+const MENU_LINK = cn(
+  HEADING,
+  "flex min-h-14 items-center border-b border-border text-[2.25rem] [-webkit-tap-highlight-color:transparent] hover:text-blush active:text-blush",
+);
+
+type MenuActions = NonNullable<NonNullable<ComponentProps<typeof Sheet>["actionsRef"]>["current"]>;
 
 type SectionLinkProps = {
   readonly children: string;
@@ -46,16 +69,18 @@ type SectionLinkProps = {
   readonly home: boolean;
   /** The home page section's id. */
   readonly id: string;
+  /** Called as it is followed, e.g. to close the menu it is in. */
+  readonly onClick: (() => void) | undefined;
 };
 
 /** A jump to a section of the home page: on the page itself, or to the home page from elsewhere. */
 function SectionLink(props: SectionLinkProps) {
   return props.home ? (
-    <a className={props.className} href={`#${props.id}`}>
+    <a className={props.className} href={`#${props.id}`} onClick={props.onClick}>
       {props.children}
     </a>
   ) : (
-    <Link className={props.className} hash={props.id} to="/">
+    <Link className={props.className} hash={props.id} onClick={props.onClick} to="/">
       {props.children}
     </Link>
   );
@@ -64,12 +89,19 @@ function SectionLink(props: SectionLinkProps) {
 /**
  * The header of every public page: the logo at the bar's left end, the home
  * page's sections in wide capitals, a blush "Boka nu", light, dark or the device's
- * (the shared `ModeToggle`) and the language. Its size, colours and the logo's
+ * (the shared `ModeToggle`) and the language. Below `lg`, where the sections
+ * and (below `sm`) "Boka nu" don't fit, a menu button at the bar's right end
+ * opens them in a sheet; picking one closes it. Its size, colours and the logo's
  * place come from one set of values in `site-header.css`, which the home
  * page's docking logo ends on, so the bar looks the same on every page.
  */
 export function SiteHeader(props: SiteHeaderProps) {
   const items = props.hasCourses ? [COURSES, ...navItems] : navItems;
+  const bookId = props.hasCourses ? COURSES.id : "contact";
+  const menu = useRef<MenuActions>(null);
+  const closeMenu = () => {
+    menu.current?.close();
+  };
   return (
     // The home clip is bright: the shade behind the bar does the work, the text shadow lifts the words a little more.
     <header
@@ -93,7 +125,12 @@ export function SiteHeader(props: SiteHeaderProps) {
           <ul className={cn(CAPS, "flex gap-8")}>
             {items.map((item) => (
               <li key={item.id}>
-                <SectionLink className={NAV_LINK} home={props.home} id={item.id}>
+                <SectionLink
+                  className={NAV_LINK}
+                  home={props.home}
+                  id={item.id}
+                  onClick={undefined}
+                >
                   {item.label()}
                 </SectionLink>
               </li>
@@ -105,7 +142,8 @@ export function SiteHeader(props: SiteHeaderProps) {
             <SectionLink
               className={cn(BUTTON, "text-shadow-none")}
               home={props.home}
-              id={props.hasCourses ? COURSES.id : "contact"}
+              id={bookId}
+              onClick={undefined}
             >
               {m.home_book_now()}
             </SectionLink>
@@ -120,6 +158,66 @@ export function SiteHeader(props: SiteHeaderProps) {
             }}
           />
           <LocaleSwitcher />
+          {/*
+            Focus is kept in the menu, but the page isn't locked: a section
+            picked is a jump on the page, which a lock would undo as it lets go.
+          */}
+          <Sheet actionsRef={menu} modal="trap-focus">
+            <SheetTrigger
+              render={
+                <Button className={cn(ICON_BUTTON, "lg:hidden")} size="icon" variant="ghost" />
+              }
+            >
+              <MenuIcon aria-hidden="true" strokeWidth={2.25} />
+              <span className="sr-only">{m.nav_menu()}</span>
+            </SheetTrigger>
+            <SheetContent
+              className={cn(
+                SITE_PAGE,
+                "gap-0 border-border px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[side=right]:w-full",
+              )}
+              showCloseButton={false}
+              side="right"
+            >
+              <div className="flex items-center justify-between">
+                <SheetTitle className={cn(CAPS, "text-muted-foreground")}>
+                  {m.nav_menu()}
+                </SheetTitle>
+                <SheetClose
+                  render={
+                    <Button className={cn(ICON_BUTTON, "-mr-3")} size="icon" variant="ghost" />
+                  }
+                >
+                  <XIcon aria-hidden="true" strokeWidth={2.25} />
+                  <span className="sr-only">{m.nav_menu_close()}</span>
+                </SheetClose>
+              </div>
+              <nav aria-label={m.nav_label()} className="mt-4 mb-8">
+                <ul className="border-t border-border">
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <SectionLink
+                        className={MENU_LINK}
+                        home={props.home}
+                        id={item.id}
+                        onClick={closeMenu}
+                      >
+                        {item.label()}
+                      </SectionLink>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+              <SectionLink
+                className={cn(BUTTON, "mt-auto w-full")}
+                home={props.home}
+                id={bookId}
+                onClick={closeMenu}
+              >
+                {m.home_book_now()}
+              </SectionLink>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>
