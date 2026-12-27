@@ -291,6 +291,58 @@ export const RECEIPT_EMAIL_COPY = {
   },
 } as const satisfies Record<EmailLocale, ReceiptEmailCopy>;
 
+type FreeBookingEmailCopy = {
+  readonly bookingButton: string;
+  readonly bookingIntro: string;
+  readonly greeting: (name: string) => string;
+  readonly heading: string;
+  readonly intro: string;
+  readonly labels: Record<"course" | "day" | "days" | "reference", string>;
+  readonly noReceipt: string;
+  readonly previewText: string;
+  readonly signOff: string;
+  readonly subject: (title: string) => string;
+};
+
+/** Sofie let the participant in for free: no receipt, nothing to pay. */
+export const FREE_BOOKING_EMAIL_COPY = {
+  en: {
+    bookingButton: CONFIRMATION_COPY.en.bookingButton,
+    bookingIntro: CONFIRMATION_COPY.en.bookingIntro,
+    greeting: (name: string) => `Hi ${name}!`,
+    heading: "You're in, on me! 💛",
+    intro: "This one's on me, so there's nothing to pay. Your place is kept just as before.",
+    labels: {
+      course: CONFIRMATION_COPY.en.labels.course,
+      day: CONFIRMATION_COPY.en.labels.day,
+      days: CONFIRMATION_COPY.en.labels.days,
+      reference: CONFIRMATION_COPY.en.labels.reference,
+    },
+    noReceipt: "As it's free, there's no receipt to keep.",
+    previewText: "There's nothing to pay: your place is kept.",
+    signOff: CONFIRMATION_COPY.en.signOff,
+    subject: (title: string) => `You're in, on me: ${title} 💛`,
+  },
+  sv: {
+    bookingButton: CONFIRMATION_COPY.sv.bookingButton,
+    bookingIntro: CONFIRMATION_COPY.sv.bookingIntro,
+    greeting: (name: string) => `Hej ${name}!`,
+    heading: "Du är med, jag bjuder! 💛",
+    intro:
+      "Den här gången bjuder jag, så du behöver inte betala något. Din plats är kvar precis som förut.",
+    labels: {
+      course: CONFIRMATION_COPY.sv.labels.course,
+      day: CONFIRMATION_COPY.sv.labels.day,
+      days: CONFIRMATION_COPY.sv.labels.days,
+      reference: CONFIRMATION_COPY.sv.labels.reference,
+    },
+    noReceipt: "Eftersom det är gratis blir det inget kvitto.",
+    previewText: "Du behöver inte betala något: din plats är kvar.",
+    signOff: CONFIRMATION_COPY.sv.signOff,
+    subject: (title: string) => `Du är med, jag bjuder: ${title} 💛`,
+  },
+} as const satisfies Record<EmailLocale, FreeBookingEmailCopy>;
+
 type PasswordResetCopy = {
   readonly button: string;
   readonly buttonIntro: string;

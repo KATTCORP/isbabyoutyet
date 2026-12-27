@@ -12,6 +12,7 @@ import { z } from "zod";
 
 const BOOKING_ADMIN_ERRORS = [
   "BOOKING_CANCELLED",
+  "BOOKING_FREE",
   "BOOKING_NOT_FOUND",
   "BOOKING_PAID",
   "PAID_ON_INVALID",
@@ -20,7 +21,7 @@ const BOOKING_ADMIN_ERRORS = [
   "SELLER_MISSING",
 ] as const;
 
-/** Why `bookings.markPaid` or `bookings.cancel` said no (`BookingAdminError`). */
+/** Why `bookings.markPaid`, `bookings.letInFree` or `bookings.cancel` said no (`BookingAdminError`). */
 export type BookingAdminErrorCode = (typeof BOOKING_ADMIN_ERRORS)[number];
 
 const bookingAdminError = z.object({ code: z.enum(BOOKING_ADMIN_ERRORS) });

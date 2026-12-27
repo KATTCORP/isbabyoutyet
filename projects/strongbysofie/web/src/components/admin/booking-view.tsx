@@ -150,8 +150,20 @@ export function AdminBookingView(props: {
       <div className={`${CARD} space-y-4`}>
         <dl className="grid gap-4 text-sm sm:grid-cols-3">
           <Fact label={m.admin_bookings_amount()}>
-            {priceLabel(booking.amountSek, props.locale)}
+            {booking.status === "free"
+              ? m.admin_booking_free_amount({ price: priceLabel(booking.amountSek, props.locale) })
+              : priceLabel(booking.amountSek, props.locale)}
           </Fact>
+          {booking.letInFree === null ? null : (
+            <Fact label={m.admin_bookings_free_at()}>
+              <span className="whitespace-nowrap">
+                {momentLabel(booking.letInFree.at, props.locale)}
+              </span>
+              {booking.letInFree.byName === ""
+                ? null
+                : m.admin_bookings_free_by({ name: booking.letInFree.byName })}
+            </Fact>
+          )}
           {booking.receiptNumber === null ? null : (
             <Fact label={m.admin_bookings_receipt()}>
               <span className="font-mono">{booking.receiptNumber}</span>
@@ -173,6 +185,9 @@ export function AdminBookingView(props: {
             </div>
             <CancelBookingButton actions={props.actions} booking={booking} />
           </div>
+        ) : null}
+        {booking.status === "free" ? (
+          <p className="text-sm text-muted-foreground">{m.admin_booking_free_no_cancel()}</p>
         ) : null}
         {booking.status === "paid" ? (
           <>

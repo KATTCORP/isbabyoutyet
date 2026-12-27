@@ -6,6 +6,7 @@ import type { EmailBlock, EmailContent, EmailEnvelope, EmailLocale, EmailRow } f
 import {
   CALENDAR_COPY,
   CONFIRMATION_COPY,
+  FREE_BOOKING_EMAIL_COPY,
   NOTIFICATION_COPY,
   PASSWORD_RESET_COPY,
   RECEIPT_EMAIL_COPY,
@@ -284,6 +285,60 @@ export function receiptContent(input: ReceiptEmailInput): EmailContent {
     previewText: copy.previewText,
     siteUrl: input.siteUrl,
     subject: copy.subject(input.receiptNumber),
+    subjectPrefix: input.subjectPrefix,
+  };
+}
+
+/** A booking Sofie let in for free: no receipt, nothing to pay. */
+export type FreeBookingEmailInput = EmailEnvelope & {
+  readonly bookingUrl: string;
+  /** The booked days in a calendar; `null` when the course is no longer on the site. */
+  readonly calendar: CalendarLinks | null;
+  readonly courseTitle: string;
+  /** Each chosen day with its time, as the confirmation has them. */
+  readonly days: ReadonlyArray<string>;
+  readonly firstName: string;
+  readonly locale: EmailLocale;
+  readonly reference: string;
+};
+
+/**
+ * "You're in, on me": built like the receipt email, without the receipt
+ * (no number, amount, VAT or seller): what she is booked on, that there is
+ * nothing to pay and no receipt, the link to the booking's page, and the
+ * booked days for a calendar.
+ */
+export function freeBookingContent(input: FreeBookingEmailInput): EmailContent {
+  const copy = FREE_BOOKING_EMAIL_COPY[input.locale];
+  const labels = copy.labels;
+  return {
+    blocks: [
+      { kind: "heading", text: copy.heading },
+      {
+        kind: "paragraph",
+        text: `${copy.greeting(input.firstName)}\n${copy.intro} ${copy.noReceipt}`,
+      },
+      {
+        kind: "facts",
+        rows: [
+          [labels.course, input.courseTitle],
+          [input.days.length === 1 ? labels.day : labels.days, input.days.join("\n")],
+          [labels.reference, input.reference],
+        ],
+      },
+      {
+        intro: copy.bookingIntro,
+        kind: "button",
+        label: copy.bookingButton,
+        url: input.bookingUrl,
+      },
+      ...(input.calendar === null ? [] : [calendarBlock(input.locale, input.calendar)]),
+      { kind: "paragraph", text: copy.signOff },
+    ],
+    locale: input.locale,
+    previewText: copy.previewText,
+    siteUrl: input.siteUrl,
+    subject: copy.subject(input.courseTitle),
     subjectPrefix: input.subjectPrefix,
   };
 }

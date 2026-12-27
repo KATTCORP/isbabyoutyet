@@ -19,7 +19,7 @@ type DemoBackend = {
   readonly t: TestConvex<typeof schema>;
 };
 
-/** The demo data (12 paid bookings, `2026-062` to `2026-073`) and an admin. */
+/** The demo data (11 paid bookings, `2026-062` to `2026-072`, and one let in free) and an admin. */
 async function setup(): Promise<DemoBackend> {
   const t = convexTest(schema, modules);
   registerComponents(t);
@@ -47,7 +47,7 @@ test("an admin gets every receipt once, in the order asked for, each in the lang
     bookingIds: [...paid, ...paid].map((booking) => booking.id),
   });
 
-  expect(receipts).toHaveLength(12);
+  expect(receipts).toHaveLength(11);
   expect(receipts.map((receipt) => receipt.number)).toEqual(
     paid.map((booking) => booking.receiptNumber),
   );
@@ -83,7 +83,8 @@ test("only admins get receipts", async () => {
 
 test("a booking without a receipt fails the whole download, and so do too many at once", async () => {
   const { admin, bookings, first } = await setup();
-  for (const status of ["booked", "cancelled"] as const) {
+  // A booking let in for free has none: nothing was sold.
+  for (const status of ["booked", "free", "cancelled"] as const) {
     const other = bookings.find((booking) => booking.status === status);
     if (!other) {
       throw new Error(`expected a ${status} demo booking`);

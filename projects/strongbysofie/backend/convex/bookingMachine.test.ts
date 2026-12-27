@@ -333,6 +333,8 @@ function bookingStateOf(
       return { kind, since: at };
     case "paid":
       return { at, kind, receipt };
+    case "free":
+      return { at, byName: "Sofie", kind };
     case "cancelled":
       return { at, kind };
   }
@@ -341,9 +343,11 @@ function bookingStateOf(
 /** What the participant's and the admins' events do in each state: the state after, or refused. */
 const EXPECTED = {
   cancelled: {},
+  free: {},
   paid: {},
   reserved: {
     ADMIN_CANCELLED: "cancelled",
+    ADMIN_LET_IN_FREE: "free",
     ADMIN_MARKED_PAID: "paid",
     PARTICIPANT_CHANGED_EMAIL: "reserved",
   },
@@ -360,6 +364,7 @@ test("every participant and admin event in every state: the state it leads to, o
     { type: "PARTICIPANT_BOOKED" },
     { to: "anna.new@example.com", type: "PARTICIPANT_CHANGED_EMAIL" },
     { receipt, type: "ADMIN_MARKED_PAID" },
+    { byName: "Sofie", type: "ADMIN_LET_IN_FREE" },
     { type: "ADMIN_CANCELLED" },
   ] as const;
   const seen: Array<[string, string, string]> = [];

@@ -114,7 +114,7 @@ test("the admin header marks the section you are in, also on the pages under it"
 test("the course list shows every course with its status and bookings, linking to its editor and a copy", async () => {
   using _view = await renderWithRouter(
     <AdminCourseListView
-      counts={new Map([["course-1", { booked: 3, paid: 2, sessions: [] }]])}
+      counts={new Map([["course-1", { booked: 3, free: 0, paid: 2, sessions: [] }]])}
       courses={[
         course({}),
         course({
@@ -550,6 +550,15 @@ test("the list filters by course and by status, and the download is what the fil
     "AB2222",
   ]);
 
+  // Let in for free is a status of its own: "Gratis".
+  const statuses = within(screen.getByLabelText(m.admin_bookings_filter_status()))
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+  expect(statuses).toContain(m.admin_booking_status_free());
+  fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_status()), {
+    target: { value: "free" },
+  });
+  expect(view.onFilter).toHaveBeenLastCalledWith({ course: TJEJ_COURSE.id, status: "free" });
   fireEvent.change(screen.getByLabelText(m.admin_bookings_filter_status()), {
     target: { value: "cancelled" },
   });

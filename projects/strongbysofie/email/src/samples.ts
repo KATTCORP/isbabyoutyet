@@ -9,6 +9,7 @@ import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   CalendarLinks,
+  FreeBookingEmailInput,
   PasswordResetEmailInput,
   ReceiptEmailInput,
 } from "./emails";
@@ -96,6 +97,18 @@ export const SAMPLE_RECEIPT: ReceiptEmailInput = {
     ],
   },
   receiptNumber: "2027-001",
+  siteUrl: SITE_URL,
+  subjectPrefix: "",
+};
+
+export const SAMPLE_FREE_BOOKING: FreeBookingEmailInput = {
+  bookingUrl: BOOKING_URL,
+  calendar: SAMPLE_CALENDAR,
+  courseTitle: "Mammaträning vår",
+  days: ["Tisdagar 10:00–11:00", "Torsdagar 10:00–11:00"],
+  firstName: "Anna",
+  locale: "sv",
+  reference: "Q2MXHP",
   siteUrl: SITE_URL,
   subjectPrefix: "",
 };

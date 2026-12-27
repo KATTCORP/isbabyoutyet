@@ -75,6 +75,16 @@ test("each day says how many are booked and the places left, and the counts lead
   ]);
 });
 
+test("a booking let in for free has its own count and badge, and is coming like a paid one", async () => {
+  const dora = named("Dora", { sessionIds: ["tue"], status: "free" });
+  using _view = await renderSummary([dora, BEA_PAID, ANNA]);
+
+  expect(screen.getByRole("link", { name: "Gratis (1)" }).getAttribute("href")).toBe(
+    "/admin/bookings?course=course-mamma&status=free",
+  );
+  expect(participants().some((row) => row?.includes("Dora"))).toBe(true);
+});
+
 test("who is coming is listed by name with health, days and the baby's age, without the cancelled", async () => {
   using _view = await renderSummary([CIA_CANCELLED, BEA_PAID, ANNA]);
 

@@ -3,12 +3,14 @@ import type { NotificationConfirmation } from "./emails";
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderFreeBookingEmail,
   renderPasswordResetEmail,
   renderReceiptEmail,
 } from "./render";
 import {
   SAMPLE_CALENDAR_URL,
   SAMPLE_CONFIRMATION,
+  SAMPLE_FREE_BOOKING,
   SAMPLE_NOTIFICATION,
   SAMPLE_PASSWORD_RESET,
   SAMPLE_RECEIPT,
@@ -274,6 +276,36 @@ test("the receipt prints every row it is given, in order, in both versions", asy
   const english = await renderReceiptEmail({ ...SAMPLE_RECEIPT, locale: "en" });
   expect(english.subject).toBe("Your receipt 2027-001");
   expect(english.text).toContain("Hi Anna!");
+});
+
+test("letting in for free says so, with the booking and no receipt, amount or seller, in both versions", async () => {
+  const email = await renderFreeBookingEmail(SAMPLE_FREE_BOOKING);
+
+  expect(email.subject).toBe("Du är med, jag bjuder: Mammaträning vår 💛");
+  const html = visibleText(email.html);
+  for (const body of [email.text, html]) {
+    for (const expected of [
+      "Hej Anna!",
+      "du behöver inte betala något",
+      "inget kvitto",
+      "Mammaträning vår",
+      "Tisdagar 10:00–11:00",
+      "Q2MXHP",
+    ]) {
+      expect(body).toContain(expected);
+    }
+    for (const absent of ["Kvittonummer", "Belopp", "moms", "Säljare", " kr"]) {
+      expect(body).not.toContain(absent);
+    }
+  }
+  expect(links(email.html)).toContain(SAMPLE_FREE_BOOKING.bookingUrl);
+  expect(email.text).toContain(SAMPLE_CALENDAR_URL);
+
+  const english = await renderFreeBookingEmail({ ...SAMPLE_FREE_BOOKING, locale: "en" });
+  expect(english.subject).toBe("You're in, on me: Mammaträning vår 💛");
+  expect(english.text).toContain("there's nothing to pay");
+  const gone = await renderFreeBookingEmail({ ...SAMPLE_FREE_BOOKING, calendar: null });
+  expect(gone.text).not.toContain(SAMPLE_CALENDAR_URL);
 });
 
 test("the password reset links to the reset page, escaped in HTML, in the account's language", async () => {

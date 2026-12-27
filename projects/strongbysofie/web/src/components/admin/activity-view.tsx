@@ -29,6 +29,7 @@ export type ActivityFilter = {
 
 const EMAIL_LABELS = {
   confirmation: m.admin_activity_email_confirmation,
+  free: m.admin_activity_email_free,
   notification: m.admin_activity_email_notification,
   receipt: m.admin_activity_email_receipt,
 } as const satisfies Record<BookingEmailKind, () => string>;
@@ -41,6 +42,13 @@ const BY_LABELS = {
   participant: m.admin_activity_by_participant,
   server: m.admin_activity_by_server,
   timer: m.admin_activity_by_timer,
+} as const satisfies Record<string, () => string>;
+
+/** What an admin did, in plain words, over the event's own name: the steps Sofie looks for. */
+const ADMIN_EVENT_LABELS = {
+  ADMIN_CANCELLED: m.admin_activity_event_cancelled,
+  ADMIN_LET_IN_FREE: m.admin_activity_event_let_in_free,
+  ADMIN_MARKED_PAID: m.admin_activity_event_marked_paid,
 } as const satisfies Record<string, () => string>;
 
 /** Which machine a step was: the booking's own, its admin notice, or one of its emails. */
@@ -151,6 +159,13 @@ function ActivityItem(props: { readonly locale: Locale; readonly row: ActivityRo
       </span>
       <span>{machineLabel(row)}</span>
       <span className="font-mono break-all">
+        {Object.entries(ADMIN_EVENT_LABELS).map(([event, label]) =>
+          event === row.event ? (
+            <span className="block font-sans font-semibold" data-activity-plain="" key={event}>
+              {label()}
+            </span>
+          ) : null,
+        )}
         {row.event}
         {row.problem ? (
           <Badge className="ml-2" variant="destructive">

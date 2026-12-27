@@ -419,7 +419,8 @@ status says) says so, with how to reach Sofie, instead of the form.
   what was booked and where it stands, live from `bookings.byToken`:
   booked (with how to pay, by when, when Sofie has a bankgiro or Swish
   number saved; otherwise that Sofie emails how to pay), paid (receipt
-  number and day) or cancelled. While booked it follows the confirmation
+  number and day), let in for free ("Du är med, jag bjuder! 💛": nothing to
+  pay, no amount or receipt shown) or cancelled. While booked it follows the confirmation
   ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
   on its way, "Din plats är reserverad 💕" with a progress block (the
   step, held at least 600 ms by
@@ -558,7 +559,7 @@ Seven sections, in the header of every admin page:
   is renamed.
 - **Emails** ([backend: Delivery status](../backend/README.md#delivery-status)):
   each booking's page lists the emails it sent (confirmation, the admins'
-  notifications, receipt) and where each stands ("Bekräftelse:
+  notifications, receipt or "Besked om gratisplats") and where each stands ("Bekräftelse:
   levererad"); one that bounced, was marked as spam or couldn't be sent is
   red with Resend's reason. Every such problem is also the first to-do on
   `/admin` ("Mejl som inte kom fram"), with a link to the booking's page
@@ -608,13 +609,22 @@ Seven sections, in the header of every admin page:
   missing if it is saved without: the receipt can't be undone, so both are
   always what Sofie picked. The date is today at the latest, by the
   clock when it is picked and saved, not when the page was opened.
-- **Let in for free:** under the form, "Släpp in gratis" asks first ("Släppa
-  in Anna Andersson gratis?": the booking counts as paid at 0 kr, keeps its
-  place, a 0 kr receipt is emailed, and it can't be undone), then calls
-  `bookings.markPaid` with `method: "free"`, today and the series' next
-  number. Its dialog sits outside the form, whose submit its own would
-  otherwise trigger through the portal. "Gratis" is not among the methods
-  to pick; a booking let in shows "· Gratis" and 0 kr.
+- **Let in for free:** in the same panel, under a line with "eller", "Ska
+  hon inte betala? Släpp in henne gratis – …" and an outlined "Släpp in
+  gratis". It asks first, built like "Avboka": "Släppa in Anna Andersson
+  gratis?" and what happens (she keeps her place, gets an email that it's
+  free, no receipt or receipt number, can't be undone), "Ja, släpp in gratis"
+  or "Tillbaka". It calls `bookings.letInFree`; the dialog sits outside the
+  payment form, whose submit its own would otherwise trigger through the
+  portal. Such a booking has its own status, **Gratis**, with an outlined
+  brand-colour badge, next to Obetald/Betald/Avbokad: in the lists, the
+  booking's page, the course summaries' counts and the status filter (its
+  own choice, as it is neither paid nor unpaid). Its page says when and by
+  whom ("Insläppt gratis 14 jan. 2027 10:15 · av Sofie"), shows the price as
+  "Gratis · ordinarie 1 650 kr", and has no receipt to download; the receipt
+  zip leaves it out, as it has none. The activity log puts the admins' steps
+  in words over the event's name ("Släppte in gratis", "Markerade som
+  betald", "Avbokade").
 - **Receipt number:** "Kvittonummer" waits for the payment date, whose year
   decides the series, then shows the year of
   the payment date, fixed (`2026-`) and flush with the number, then the

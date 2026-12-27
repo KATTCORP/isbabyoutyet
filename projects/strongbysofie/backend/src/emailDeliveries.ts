@@ -6,8 +6,11 @@ import { z } from "zod";
  * app, which words each status for Sofie.
  */
 
-/** Which of a booking's emails: the participant's confirmation or receipt, or an admin's notification. */
-export const BOOKING_EMAIL_KINDS = ["confirmation", "notification", "receipt"] as const;
+/**
+ * Which of a booking's emails: the participant's confirmation, receipt, or
+ * "you're in for free" (`free`, instead of a receipt), or an admin's notification.
+ */
+export const BOOKING_EMAIL_KINDS = ["confirmation", "notification", "receipt", "free"] as const;
 
 export type BookingEmailKind = (typeof BOOKING_EMAIL_KINDS)[number];
 

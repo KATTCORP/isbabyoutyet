@@ -12,6 +12,7 @@ in one place, so a course's place is in its email's facts. Built with
 | Booking confirmation, to the participant (with how to pay, or that Sofie emails how) | `renderBookingConfirmationEmail` | `sv` / `en` |
 | New booking, to the admins                                                           | `renderBookingNotificationEmail` | always `sv` |
 | Receipt, to the participant                                                          | `renderReceiptEmail`             | `sv` / `en` |
+| "You're in, on me": let in for free, to the participant (no receipt)                 | `renderFreeBookingEmail`         | `sv` / `en` |
 | Password reset                                                                       | `renderPasswordResetEmail`       | `sv` / `en` |
 
 Each takes one input with the facts already formatted (the backend's
@@ -23,7 +24,10 @@ printed on the line under the price. The notification ends with a small
 `note` block, "Vill du inte få de här mejlen? Stäng av dem under
 Inställningar", linking to `<adminUrl>/settings#notifications`. The copy, in Sofie's voice, is in
 [`src/copy.ts`](src/copy.ts). The receipt's rows are printed exactly as
-given, in a bordered dark-on-white table that prints.
+given, in a bordered dark-on-white table that prints. The free-place email
+is built like the receipt's, without the receipt: the course, the days and
+the reference, that there is nothing to pay and no receipt, the booking's
+link and its calendar.
 
 - **One content, two renderings.** Each email is a list of blocks
   ([`src/content.ts`](src/content.ts), built in [`src/emails.ts`](src/emails.ts));

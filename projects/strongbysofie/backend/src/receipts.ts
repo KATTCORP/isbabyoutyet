@@ -47,7 +47,7 @@ type ReceiptSellerDetails = {
 
 /** Everything a receipt holds apart from its seller. Never edited once issued. */
 type ReceiptBody = {
-  /** What was paid, VAT included, in kronor: 0 for a booking let in for free. */
+  /** What was paid, VAT included, in kronor. */
   readonly amountSek: number;
   readonly bookingReference: string;
   readonly buyerName: string;
@@ -201,15 +201,11 @@ export type ReceiptInput = {
   readonly sessionsPerWeek: number;
 };
 
-/**
- * The receipt for a booking that is being marked paid: a copy of everything
- * it prints. A booking let in for free (method `free`) gets one for 0 kr.
- */
+/** The receipt for a booking that is being marked paid: a copy of everything it prints. */
 export function buildReceipt(input: ReceiptInput): StoredReceipt {
   const course = input.course;
-  const amountSek = input.payment.method === "free" ? 0 : input.amountSek;
   return {
-    amountSek,
+    amountSek: input.amountSek,
     bookingReference: input.bookingReference,
     buyerName: input.buyerName,
     creditsNumber: null,
@@ -237,7 +233,7 @@ export function buildReceipt(input: ReceiptInput): StoredReceipt {
       name: input.seller.name,
       organisationNumberEncrypted: input.seller.organisationNumberEncrypted,
     },
-    vat: receiptVat({ amountSek, vat: input.seller.vat }),
+    vat: receiptVat({ amountSek: input.amountSek, vat: input.seller.vat }),
   };
 }
 
@@ -361,7 +357,7 @@ const RECEIPT_COPY = {
       vat: "VAT",
       vatNumber: "VAT number",
     },
-    methods: { bankgiro: "Bankgiro", free: "Free of charge", other: "Other", swish: "Swish" },
+    methods: { bankgiro: "Bankgiro", other: "Other", swish: "Swish" },
     netOfVat: (net: string) => `${net} excl. VAT`,
     note: "This email is your receipt. Save or print it if you'd like to claim a wellness allowance (friskvårdsbidrag) from your employer. 💛",
     noVat: "No VAT charged",
@@ -389,7 +385,7 @@ const RECEIPT_COPY = {
       vat: "Moms",
       vatNumber: "Momsreg.nr",
     },
-    methods: { bankgiro: "Bankgiro", free: "Kostnadsfri", other: "Annat", swish: "Swish" },
+    methods: { bankgiro: "Bankgiro", other: "Annat", swish: "Swish" },
     netOfVat: (net: string) => `${net} exkl. moms`,
     note: "Det här mejlet är ditt kvitto. Spara eller skriv ut det om du vill söka friskvårdsbidrag hos din arbetsgivare. 💛",
     noVat: "Ingen moms debiteras",

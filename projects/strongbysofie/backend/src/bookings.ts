@@ -17,16 +17,14 @@ import type { PaymentInstructions } from "./payment";
  * - `booked`: the place is held, not paid yet.
  * - `paid`: Sofie marked it paid (`bookings.markPaid`); it has a receipt and
  *   keeps its place. Final.
+ * - `free`: Sofie let the participant in for free (`bookings.letInFree`); it
+ *   keeps its place like a paid one, but no receipt: nothing was sold. Final.
  * - `cancelled`: Sofie cancelled it (`bookings.cancel`); its places are free again. Final.
  */
-export type BookingStatus = "booked" | "paid" | "cancelled";
+export type BookingStatus = "booked" | "paid" | "free" | "cancelled";
 
-/**
- * How the money reached Sofie, as she picks it when marking a booking paid.
- * `free`: she let the participant in for free ("Släpp in gratis"); its
- * receipt is for 0 kr. Never offered in the method she picks from.
- */
-export type PaymentMethod = "bankgiro" | "swish" | "other" | "free";
+/** How the money reached Sofie, as she picks it when marking a booking paid. */
+export type PaymentMethod = "bankgiro" | "swish" | "other";
 
 /** Who is booking, as the form sends it. */
 export type BookingParticipant = {
@@ -197,9 +195,9 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
  * - `reserved`: "Din plats är reserverad": its places are held, and its
  *   confirmation hasn't arrived yet.
  * - `confirmed`: "Du är bokad!": the confirmation arrived.
- * - `paid` and `cancelled`, as `BookingStatus`.
+ * - `paid`, `free` and `cancelled`, as `BookingStatus`.
  */
-export type BookingPageStatus = "cancelled" | "confirmed" | "paid" | "reserved";
+export type BookingPageStatus = "cancelled" | "confirmed" | "free" | "paid" | "reserved";
 
 /** Why `bookings.changeConfirmationEmail` didn't change the address. */
 export type ConfirmationEmailProblem =

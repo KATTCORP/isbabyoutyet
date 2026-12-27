@@ -398,6 +398,36 @@ test("once paid, it says when, with the receipt number, and no longer talks abou
   expect(text).not.toContain(m.booking_status_booked());
 });
 
+test("let in for free, it says she's in and there's nothing to pay: no amount paid, no receipt", async () => {
+  using _view = await renderWithRouter(
+    <BookingStatusView
+      booking={booking({ status: "free" })}
+      locale="sv"
+      onChangeEmail={noChange}
+      testAddresses={false}
+    />,
+  );
+
+  expect(page().dataset["bookingStatus"]).toBe("free");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_free_title());
+  const text = page().textContent ?? "";
+  for (const expected of [
+    m.booking_free_body({ name: "Anna Andersson" }),
+    m.booking_status_free(),
+    m.booking_amount_free(),
+  ]) {
+    expect(text).toContain(expected);
+  }
+  for (const absent of [
+    m.booking_amount_paid(),
+    m.booking_receipt_label(),
+    priceLabel(1650, "sv"),
+    m.book_done_pay_later(),
+  ]) {
+    expect(text).not.toContain(absent);
+  }
+});
+
 test("a cancelled booking says so, with how to reach Sofie", async () => {
   using _view = await renderWithRouter(
     <BookingStatusView

@@ -396,9 +396,11 @@ sequenceDiagram
 ```text
 booking:      start ──PARTICIPANT_BOOKED──► reserved ──ADMIN_MARKED_PAID──► paid        (final: receipt issued and emailed)
                                                 │
+                                                ├──ADMIN_LET_IN_FREE──► free        (final: places kept, no receipt, "it's free" emailed)
+                                                │
                                                 └──ADMIN_CANCELLED────► cancelled   (final: places free, emails still tried stop)
 adminNotice:  start ──PARTICIPANT_BOOKED──► pending ──CONFIRMATION_SETTLED or SETTLE_DEADLINE_PASSED──► sent (once)
-                                                └──HANDLED_BY_ADMIN (paid or cancelled first)────────► skipped
+                                                └──HANDLED_BY_ADMIN (paid, free or cancelled first)──► skipped
 ```
 
 ### `bookings.start` (public mutation, no sign-in)
@@ -619,6 +621,7 @@ to say (`bookingEmail`), not the booking's.
 | ------------------- | -------------------------------------------------------------- | --------------- |
 | `reserved`          | Its places are held; not paid yet                              | `since`         |
 | `paid`              | Marked paid (`markPaid`), with the receipt's fixed copy. Final | `at`, `receipt` |
+| `free`              | Let in for free (`letInFree`): places kept, no receipt. Final  | `at`, `byName`  |
 | `cancelled`         | Cancelled by an admin; its places are free again. Final        | `at`            |
 
 | `adminNotice` (`adminNoticeState`) | Means                                                                    | Its own data                                    |
@@ -627,7 +630,7 @@ to say (`bookingEmail`), not the booking's.
 | `sent`                             | Their notification went. Final: never a second                           | `at`                                            |
 | `skipped`                          | An admin marked it paid or cancelled it before the notice was due. Final | `at`                                            |
 
-`reserved` and `paid` hold the booking's places
+`reserved`, `paid` and `free` hold the booking's places
 ([`courseSpots.ts`](convex/courseSpots.ts), through the
 `by_courseId_and_state_kind` index on `["courseId", "state.kind"]`). The
 admin API answers `booked` for `reserved`; the booking's page says
@@ -643,16 +646,17 @@ transition's effect or job, named as the action it is.
 **Who sends what.** `PARTICIPANT_BOOKED` (both machines are born by it)
 and `PARTICIPANT_CHANGED_EMAIL` come from the `participant` role
 (`bookings.start` and `changeConfirmationEmail`, which check the request
-and the token first); `ADMIN_MARKED_PAID` and `ADMIN_CANCELLED` from an
+and the token first); `ADMIN_MARKED_PAID`, `ADMIN_LET_IN_FREE` and `ADMIN_CANCELLED` from an
 `admin` (the role checks the profile; the mutations check the live session
 first); `SETTLE_DEADLINE_PASSED` from the notice's timer;
 `CONFIRMATION_SETTLED` from the booking's latest confirmation as it
-settles; `HANDLED_BY_ADMIN` from the booking when an admin marks it paid or
-cancels it.
+settles; `HANDLED_BY_ADMIN` from the booking when an admin marks it paid,
+lets it in free or cancels it.
 
 **How they talk.** The booking's steps create its emails
 (`PARTICIPANT_CHANGED_EMAIL` a new confirmation by `CONFIRMATION_REQUESTED`,
-`ADMIN_MARKED_PAID` the receipt by `RECEIPT_REQUESTED`), replace the
+`ADMIN_MARKED_PAID` the receipt by `RECEIPT_REQUESTED`, `ADMIN_LET_IN_FREE`
+the "it's free" email by `FREE_REQUESTED`), replace the
 confirmations before (`REPLACED`), stop its emails still being tried when
 it is cancelled (`BOOKING_CANCELLED`), and tell its notice an admin acted
 (`HANDLED_BY_ADMIN`). The latest confirmation tells the notice when it
@@ -670,6 +674,7 @@ flowchart LR
   bookingEmail["bookingEmail<br/>bookingEmails.state"]
   booking -.->|"BOOKING_CANCELLED (ignore)"| bookingEmail
   booking -.->|"HANDLED_BY_ADMIN (ignore)"| adminNotice
+  booking -->|"creates 1+ by FREE_REQUESTED"| bookingEmail
   booking -->|"creates 1+ by RECEIPT_REQUESTED"| bookingEmail
   booking -->|"creates 1+ by CONFIRMATION_REQUESTED"| bookingEmail
   booking -.->|"REPLACED (ignore)"| bookingEmail
@@ -705,6 +710,13 @@ Its places are held; not paid yet.
 Marked paid, with its receipt's fixed
 copy. Final.
   end note
+  state "free" as free
+  free : at, byName
+  note right of free
+An admin let the participant in for
+free: its places are kept, no receipt.
+Final.
+  end note
   state "cancelled" as cancelled
   cancelled : at
   note right of cancelled
@@ -713,9 +725,11 @@ free again. Final.
   end note
   [*] --> reserved : PARTICIPANT_BOOKED (participant) / book
   reserved --> cancelled : ADMIN_CANCELLED (admin) / cancel, sends BOOKING_CANCELLED to bookingEmail (ignore), sends HANDLED_BY_ADMIN to adminNotice (ignore)
+  reserved --> free : ADMIN_LET_IN_FREE(byName) (admin) / letInFree, creates 1+ bookingEmail by FREE_REQUESTED, sends HANDLED_BY_ADMIN to adminNotice (ignore)
   reserved --> paid : ADMIN_MARKED_PAID(receipt) (admin) / markPaid, creates 1+ bookingEmail by RECEIPT_REQUESTED, sends HANDLED_BY_ADMIN to adminNotice (ignore)
   reserved --> reserved : PARTICIPANT_CHANGED_EMAIL(to) (participant) / changeEmail, creates 1+ bookingEmail by CONFIRMATION_REQUESTED, sends REPLACED to bookingEmail (ignore)
   paid --> [*]
+  free --> [*]
   cancelled --> [*]
 ```
 
@@ -804,7 +818,7 @@ key) → `BookingView | null`, live:
 {
   reference: string;
   confirmation: "sending" | "accepted" | "retrying" | "sent" | "delivered" | "undelivered" | "held" | "unknown"; // the latest confirmation (ConfirmationPhase): undelivered is the address's trouble, held ours or Resend's, unknown a booking from before
-  status: "reserved" | "confirmed" | "paid" | "cancelled"; // the booking's state; confirmed: reserved, its confirmation delivered
+  status: "reserved" | "confirmed" | "paid" | "free" | "cancelled"; // the booking's state; confirmed: reserved, its confirmation delivered
   canChangeEmail: boolean; // the page offers another address: unpaid, its latest confirmation undelivered for its address (a late bounce too)
   paidOn: string | null; // "YYYY-MM-DD"; null unless paid
   receiptNumber: string | null; // "2027-001"; null unless paid
@@ -882,7 +896,8 @@ authenticated` / `Not authorized`, like `courses.create`.
   ```ts
   Array<{
     id: Id<"bookings">;
-    status: "booked" | "paid" | "cancelled"; // booked: reserved (The booking's machines)
+    status: "booked" | "paid" | "free" | "cancelled"; // booked: reserved (The booking's machines)
+    letInFree: { at: number; byName: string } | null; // when and by whom (the admin's account name); null unless free
     reference: string;
     createdAt: number; // ms
     updatedAt: number;
@@ -901,7 +916,7 @@ authenticated` / `Not authorized`, like `courses.create`.
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
     receiptNumber: string | null; // "2027-001"; null unless paid
     paidOn: string | null; // "YYYY-MM-DD"; null unless paid
-    paymentMethod: "bankgiro" | "swish" | "other" | "free" | null; // null unless paid; "free": let in for free
+    paymentMethod: "bankgiro" | "swish" | "other" | null; // null unless paid
     confirmationEmailedAt: number | null; // null: the confirmation hasn't gone out
     receiptEmailedAt: number | null; // null: the receipt hasn't gone out
     // Each email of the booking and where it stands, in the order written
@@ -929,7 +944,7 @@ authenticated` / `Not authorized`, like `courses.create`.
   ```ts
   Array<{
     id: Id<"bookings">;
-    status: "booked" | "paid" | "cancelled";
+    status: "booked" | "paid" | "free" | "cancelled";
     reference: string;
     createdAt: number; // ms
     amountSek: number;
@@ -950,7 +965,7 @@ authenticated` / `Not authorized`, like `courses.create`.
     };
     receiptNumber: string | null; // null unless paid
     paidOn: string | null;
-    paymentMethod: "bankgiro" | "swish" | "other" | "free" | null;
+    paymentMethod: "bankgiro" | "swish" | "other" | null;
   }>;
   ```
 
@@ -961,9 +976,9 @@ authenticated` / `Not authorized`, like `courses.create`.
   always: an admin page from before asks it for the addresses of a CSV
   export, and leaves their cells empty (Schema changes).
 - `bookings.counts({})` → `Array<{ courseId: Id<"courses">; booked: number;
-  paid: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
-  for every live course, drafts included: how many bookings are unpaid and
-  paid, and the places left on each session day as `PublicCourse` counts
+  paid: number; free: number; sessions: Array<{ id: string; spotsLeft: number | null }> }>`
+  for every live course, drafts included: how many bookings are unpaid,
+  paid and let in for free, and the places left on each session day as `PublicCourse` counts
   them (`null` for no limit). The admin's course list shows a course as full
   from it.
 - `bookings.emailProblems({})` → the bookings' emails that didn't arrive
@@ -985,7 +1000,7 @@ authenticated` / `Not authorized`, like `courses.create`.
   booking's page still shows its status. Throws `Not authenticated` / `Not
   authorized` for anyone else.
 - `bookings.markPaid({ bookingId: Id<"bookings">, paidOn: string, method:
-  "bankgiro" | "swish" | "other" | "free", receiptSequence: number | null })` →
+  "bankgiro" | "swish" | "other", receiptSequence: number | null })` →
   `{ alreadyPaid: boolean; receiptNumber: string }`. `paidOn` is the day
   the money arrived, `YYYY-MM-DD`, today (in Stockholm) at the latest.
   `receiptSequence` is the receipt's place in `paidOn`'s year's series
@@ -994,19 +1009,21 @@ authenticated` / `Not authorized`, like `courses.create`.
   its fixed copy in the `paid` state and queues the receipt email, in one
   transaction. Marking a paid
   booking again changes nothing and answers its receipt number with
-  `alreadyPaid: true`. `method: "free"` is "Släpp in gratis": Sofie lets
-  the participant in for free, the web app sending today and `null`. The
-  booking becomes paid like any other, keeps its place and gets a receipt
-  with the series' next number for 0 kr, emailed as usual; the same rules
-  apply (admins only, `BOOKING_CANCELLED`, `SELLER_MISSING`). Its own
-  `amountSek` stays the price booked; the admin queries and the booking's
-  page answer a paid booking's `amountSek` from its receipt, so they say 0.
+  `alreadyPaid: true`; a booking let in for free is refused (`BOOKING_FREE`).
+- `bookings.letInFree({ bookingId: Id<"bookings"> })` → `{ already: "free"
+  | "paid" | null }`: "Släpp in gratis". Sends the booking
+  `ADMIN_LET_IN_FREE`, whose step stores when and the admin's account name
+  in the `free` state and queues the "it's free" email (`free`). The booking
+  keeps its places and is final like a paid one, but nothing was sold: no
+  receipt, no number taken from the series, no seller details needed. One
+  already free or paid changes nothing and says which (`already`); a
+  cancelled one is refused (`BOOKING_CANCELLED`).
 - `bookings.receiptCounters({})` → `Array<{ year: number; next: number }> |
   null`: each year's series and the number its next receipt gets (a year
   without a row starts at 1), which "Markera som betald" fills in; `null`
   for anyone who isn't an admin.
 - `bookings.cancel({ bookingId: Id<"bookings"> })` → `null`: `ADMIN_CANCELLED`, from
-  any state but `paid`, which frees its places. Cancelling a cancelled booking changes
+  any state but `paid` or `free` (`BOOKING_FREE`), which frees its places. Cancelling a cancelled booking changes
   nothing. Nothing is emailed.
 
 - `receipts.printable({ bookingIds: Array<Id<"bookings">> })` (an action, in
@@ -1033,15 +1050,16 @@ authenticated` / `Not authorized`, like `courses.create`.
 What they throw, as `ConvexError` data `{ code }` (`BookingAdminError` in
 [`bookings.ts`](convex/bookings.ts)):
 
-| `code`                   | From       | When                                                                                                     |
-| ------------------------ | ---------- | -------------------------------------------------------------------------------------------------------- |
-| `BOOKING_NOT_FOUND`      | both       | No booking has that id                                                                                   |
-| `SELLER_MISSING`         | `markPaid` | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
-| `PAID_ON_INVALID`        | `markPaid` | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
-| `BOOKING_CANCELLED`      | `markPaid` | A cancelled booking can't be paid                                                                        |
-| `RECEIPT_NUMBER_TAKEN`   | `markPaid` | A receipt already has that number (`receiptSequence` in `paidOn`'s year)                                 |
-| `RECEIPT_NUMBER_INVALID` | `markPaid` | `receiptSequence` isn't a whole number from 1 to 99 999                                                  |
-| `BOOKING_PAID`           | `cancel`   | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
+| `code`                   | From                    | When                                                                                                     |
+| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `BOOKING_NOT_FOUND`      | all                     | No booking has that id                                                                                   |
+| `SELLER_MISSING`         | `markPaid`              | No seller details are saved yet, so no receipt can be issued: save them with `settings.saveSeller` first |
+| `PAID_ON_INVALID`        | `markPaid`              | `paidOn` isn't a real `YYYY-MM-DD` date, or it is after today                                            |
+| `BOOKING_CANCELLED`      | `markPaid`, `letInFree` | A cancelled booking can't be paid or let in                                                              |
+| `BOOKING_FREE`           | `markPaid`, `cancel`    | A booking let in for free is final: it can't be paid or cancelled                                        |
+| `RECEIPT_NUMBER_TAKEN`   | `markPaid`              | A receipt already has that number (`receiptSequence` in `paidOn`'s year)                                 |
+| `RECEIPT_NUMBER_INVALID` | `markPaid`              | `receiptSequence` isn't a whole number from 1 to 99 999                                                  |
+| `BOOKING_PAID`           | `cancel`                | A paid booking can't be cancelled: there are no refunds or credit receipts yet                           |
 
 ### Emails
 
@@ -1280,7 +1298,7 @@ ids; their webhook events skip it (they need no signature check).
 
 Each booking email gets a row in `bookingEmails`
 ([`emailDeliveries.ts`](convex/emailDeliveries.ts)): the booking, which
-email (`confirmation`, `notification`, `receipt`), who it was for, and its
+email (`confirmation`, `notification`, `receipt`, `free`), who it was for, and its
 `state`, the `bookingEmail` machine's: a union with one member per status,
 each holding only its own data, that only the machine writes (its
 builders in [`machines.ts`](convex/machines.ts) refuse any other write).
@@ -1489,6 +1507,7 @@ being tried: nothing more is sent.
   end note
   [*] --> sending : CONFIRMATION_REQUESTED from booking / begin, starts job attempt
   [*] --> sending : EMAIL_REQUESTED (server) / begin, starts job attempt
+  [*] --> sending : FREE_REQUESTED from booking / begin, starts job attempt
   [*] --> sending : RECEIPT_REQUESTED from booking / begin, starts job attempt
   sending --> accepted : ACCEPTED(resendId) (server) / accept, starts job markSent
   sending --> logged : LOGGED (server) / log, sends CONFIRMATION_SETTLED to adminNotice (ignore), starts job markSent, starts job logSettled
@@ -1664,11 +1683,7 @@ address, organisation number, her VAT number when she charges VAT,
 was bought (course type and title, start date, weeks, the chosen days and
 times, the number of sessions; for a single class its date instead), the
 amount, the VAT in it (rate, VAT and the amount without it) or "Ingen moms
-debiteras", the payment date and method, and the booking reference. A
-booking let in for free (`method: "free"`) has an amount of 0,00 kr (VAT
-0,00 kr when registered) and "Betalsätt: Kostnadsfri" / "Payment method:
-Free of charge"; nothing else differs, so the email, the PDF and the
-downloads need nothing of their own.
+debiteras", the payment date and method, and the booking reference.
 
 **The number** is `<year>-<sequence>`, e.g. `2027-001`: one series per
 year, at least three digits, the way Sofie numbers the receipts she writes
@@ -1707,6 +1722,11 @@ under the amount: "Inkl. 6% moms" / "Incl. 6% VAT" when the seller is
 registered, "Ingen moms tillkommer" / "No VAT added" when not, nothing
 until the seller details are saved (`bookings.bookingEmailContext`'s
 `vat`, read when the email is written).
+
+**Let in for free** (`letInFree`) issues no receipt: a free place isn't a
+sale, so the series stays one of real payments. The participant gets the
+"you're in, on me" email instead (`free`), and `receipts.printable` refuses
+the booking like any other without a receipt.
 
 **Refunds** have no flow yet, which is why a paid booking can't be
 cancelled. The data leaves room for one: a credit receipt would be
@@ -1885,11 +1905,11 @@ Local backends and previews are seeded so every feature has something to
 show; production never is, and each seed refuses to run there. All of it is
 made up ([`demoData.ts`](src/demoData.ts)), the emails at example.com.
 
-| Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Safe to run again because                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, a single class (`weeks: 1`, one session) and a tjejträning round to come that is already marked full                                                                                                                                                                                                                   | It does nothing once any course exists, deleted ones included                                         |
-| `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6%, so course pages show "Inkl. 6% moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 12 paid (one, Lova's, let in for free with a 0 kr receipt), receipts `2026-062`–`073` (next 74), 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
-| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                                                                             | It keeps an existing account                                                                          |
+| Function                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Safe to run again because                                                                             |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `seed:seedPlaceholderCourses` | Inserts `DEMO_COURSES`: the three placeholder courses (an open mammaträning, an open tjejträning, a full mammaträning), each with `spotsPerSession`, a single class (`weeks: 1`, one session) and a tjejträning round to come that is already marked full                                                                                                                                                                                                               | It does nothing once any course exists, deleted ones included                                         |
+| `seed:seedDemoBookings`       | Saves the demo seller details (VAT-registered at 6%, so course pages show "Inkl. 6% moms" and receipts carry the VAT; bankgiro `000-0000` and a fiction-range Swish mobile), so "mark as paid" issues a receipt straight away, and inserts 21 bookings: 11 paid, receipts `2026-062`–`072` (next 73), 1 let in for free (Lova Testberg, no receipt), 8 unpaid, 1 cancelled. The autumn mammaträning is full on both days; the spring one has one place left on Tuesdays | It only saves the seller when none is saved, and only inserts bookings into an empty `bookings` table |
+| `seed:seedDemoAdmin`          | The [demo admin](#demo-admin), and its [admin calendar](#admin-calendar) token when it has none                                                                                                                                                                                                                                                                                                                                                                         | It keeps an existing account                                                                          |
 
 The 2026 receipt series starts at 62 (`DEMO_RECEIPTS_BY_HAND`), as if the
 demo seller had written 61 receipts by hand, as Sofie has.

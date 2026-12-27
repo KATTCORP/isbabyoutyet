@@ -62,6 +62,8 @@ type MarkPaidArgs = {
 /** What Sofie can do with a booking, and the day it was in Stockholm (`YYYY-MM-DD`) when the page loaded. */
 export type BookingActions = {
   onCancel: (bookingId: Id<"bookings">) => Promise<void>;
+  /** `bookings.letInFree`: `already` says it was let in or paid before. */
+  onLetInFree: (bookingId: Id<"bookings">) => Promise<{ already: "free" | "paid" | null }>;
   onMarkPaid: (args: MarkPaidArgs) => Promise<{ alreadyPaid: boolean; receiptNumber: string }>;
   /** Each year's receipt series (`bookings.receiptCounters`): its next number. */
   receiptCounters: ReadonlyArray<{ readonly next: number; readonly year: number }>;
@@ -73,6 +75,7 @@ type ActedOnBooking = { id: Id<"bookings">; participant: { name: string } };
 
 const errorMessages = {
   BOOKING_CANCELLED: m.admin_booking_error_cancelled,
+  BOOKING_FREE: m.admin_booking_error_free,
   BOOKING_NOT_FOUND: m.admin_booking_error_not_found,
   BOOKING_PAID: m.admin_booking_error_paid,
   PAID_ON_INVALID: m.admin_booking_error_paid_on,
@@ -167,8 +170,8 @@ function markPaidSchema() {
  * does.
  * Saving issues the receipt and emails it, and says its number; the booking
  * then shows as paid by itself. A number a receipt already has is refused.
- * Under it, "Släpp in gratis" (`LetInFreeButton`) lets the participant in
- * for free instead.
+ * Under it, after "eller", "Släpp in gratis" (`LetInFreeButton`) for a
+ * participant who isn't to pay.
  */
 export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnBooking }) {
   const today = useStockholmToday(props.actions.today);
@@ -364,7 +367,13 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
           </div>
         </Form>
         {/* Outside the form above: the dialog's own form would submit it too, through the portal. */}
-        <div className="mt-4 border-t border-border pt-4">
+        <div className="mt-6 space-y-3" data-let-in-free="">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground" role="separator">
+            <span className="h-px flex-1 bg-border" />
+            {m.admin_booking_free_or()}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <p className="text-sm">{m.admin_booking_free_lead()}</p>
           <LetInFreeButton actions={props.actions} booking={props.booking} />
         </div>
       </div>
@@ -373,10 +382,10 @@ export function MarkPaidForm(props: { actions: BookingActions; booking: ActedOnB
 }
 
 /**
- * "Släpp in gratis", after a question: marks the booking paid today with
- * method `free` (`bookings.markPaid`), which keeps its place and emails a
- * receipt for 0 kr, with the series' next number. Can't be undone. The
- * dialog stays open, saying why, if the backend refuses.
+ * "Släpp in gratis", after a question built like "Avboka"'s: she keeps her
+ * place, gets an email that it's free, no receipt is made, and it can't be
+ * undone (`bookings.letInFree`). The dialog stays open, saying why, if the
+ * backend refuses.
  */
 function LetInFreeButton(props: { actions: BookingActions; booking: ActedOnBooking }) {
   const form = useStandardForm({
@@ -385,40 +394,41 @@ function LetInFreeButton(props: { actions: BookingActions; booking: ActedOnBooki
     // No fields: nothing typed to lose.
     unsaved: "lose",
   });
+  const name = props.booking.participant.name;
   return (
     <AlertDialog>
       <AlertDialogTrigger
-        render={<Button className="h-11 w-full sm:w-auto" type="button" variant="ghost" />}
+        render={<Button className="h-11 w-full sm:w-auto" type="button" variant="outline" />}
       >
         {m.admin_booking_free()}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {m.admin_booking_free_title({ name: props.booking.participant.name })}
-          </AlertDialogTitle>
+          <AlertDialogTitle>{m.admin_booking_free_title({ name })}</AlertDialogTitle>
           <AlertDialogDescription>{m.admin_booking_free_description()}</AlertDialogDescription>
+          <ul className="list-disc space-y-1 pl-5 text-left text-sm text-muted-foreground">
+            <li>{m.admin_booking_free_keeps()}</li>
+            <li>{m.admin_booking_free_email()}</li>
+            <li>{m.admin_booking_free_no_receipt()}</li>
+            <li>{m.admin_booking_free_final()}</li>
+          </ul>
         </AlertDialogHeader>
         <Form
           confirm={null}
           form={form}
           handleSubmit={async () => {
-            await props.actions
-              .onMarkPaid({
-                bookingId: props.booking.id,
-                method: "free",
-                // The clock when she confirms: the page may have been open since yesterday.
-                paidOn: stockholmDate(Date.now()),
-                receiptSequence: null,
-              })
-              .then(
-                (answer) => {
-                  toast.success(m.admin_booking_free_toast({ number: answer.receiptNumber }));
-                },
-                (error) => {
-                  form.setError("root", failure(error));
-                },
-              );
+            await props.actions.onLetInFree(props.booking.id).then(
+              (answer) => {
+                if (answer.already === "paid") {
+                  toast.info(m.admin_booking_free_already_paid());
+                  return;
+                }
+                toast.success(m.admin_booking_free_toast({ name }));
+              },
+              (error) => {
+                form.setError("root", failure(error));
+              },
+            );
           }}
         >
           <div className="grid gap-4">

@@ -40,10 +40,11 @@ const intlLocale = { en: "en-GB", sv: "sv-SE" } as const satisfies Record<Locale
 const statusLabels = {
   booked: m.admin_booking_status_booked,
   cancelled: m.admin_booking_status_cancelled,
+  free: m.admin_booking_status_free,
   paid: m.admin_booking_status_paid,
 } as const satisfies Record<BookingStatus, () => string>;
 
-/** "Bokad, inte betald", "Betald", "Avbokad". */
+/** "Obetald", "Betald", "Gratis", "Avbokad". */
 export function bookingStatusLabel(status: BookingStatus) {
   return statusLabels[status]();
 }
@@ -52,12 +53,12 @@ export function bookingStatusLabel(status: BookingStatus) {
 export const BOOKING_STATUSES = [
   "booked",
   "paid",
+  "free",
   "cancelled",
 ] as const satisfies ReadonlyArray<BookingStatus>;
 
 const methodLabels = {
   bankgiro: m.admin_payment_bankgiro,
-  free: m.admin_payment_free,
   other: m.admin_payment_other,
   swish: m.admin_payment_swish,
 } as const satisfies Record<PaymentMethod, () => string>;
@@ -66,10 +67,7 @@ export function paymentMethodLabel(method: PaymentMethod) {
   return methodLabels[method]();
 }
 
-/**
- * In the order Sofie picks from: bankgiro first, then Swish. Not `free`:
- * letting someone in for free is its own action ("Släpp in gratis").
- */
+/** In the order Sofie picks from: bankgiro first, then Swish. */
 export const PAYMENT_METHODS = [
   "bankgiro",
   "swish",
@@ -144,6 +142,9 @@ export function sentEmailLabel(email: { kind: BookingEmailKind; to: string }): s
     }
     case "receipt": {
       return m.admin_sent_email_receipt();
+    }
+    case "free": {
+      return m.admin_sent_email_free();
     }
   }
 }

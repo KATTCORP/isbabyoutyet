@@ -18,6 +18,7 @@ const PARTICIPANTS_SHOWN_OPEN = 6;
 const statusLinks = {
   booked: m.admin_course_bookings_booked,
   cancelled: m.admin_course_bookings_cancelled,
+  free: m.admin_course_bookings_free,
   paid: m.admin_course_bookings_paid,
 } as const satisfies Record<BookingStatus, (inputs: { count: number }) => string>;
 

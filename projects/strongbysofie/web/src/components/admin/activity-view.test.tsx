@@ -157,6 +157,40 @@ test("the log lists each step, newest first, with its booking, machine, change a
   );
 });
 
+test('what an admin did reads in plain words over the event\'s name: "Släppte in gratis"', async () => {
+  const step = PAGE.rows[0];
+  if (!step) {
+    throw new Error("expected a step");
+  }
+  using view = await renderWithRouter(
+    <ActivityView
+      diagrams={null}
+      filter={EVERYTHING}
+      locale="sv"
+      onFilter={vi.fn()}
+      page={{
+        ...PAGE,
+        rows: [
+          {
+            ...step,
+            by: "admin",
+            event: "ADMIN_LET_IN_FREE",
+            from: "reserved",
+            machine: "booking",
+            to: "free",
+          },
+        ],
+      }}
+    />,
+  );
+  const row = view.container.querySelector("[data-activity-row]");
+  expect(row?.querySelector("[data-activity-plain]")?.textContent).toBe(
+    m.admin_activity_event_let_in_free(),
+  );
+  expect(row?.textContent).toContain("ADMIN_LET_IN_FREE");
+  expect(row?.textContent).toContain("reserved → free");
+});
+
 test("the filters and the pages are the address's: reference, machine, problems only, older", async () => {
   const onFilter = vi.fn<(filter: ActivityFilter) => void>();
   using _view = await renderWithRouter(

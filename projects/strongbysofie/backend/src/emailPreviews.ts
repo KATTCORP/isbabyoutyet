@@ -11,6 +11,7 @@
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderFreeBookingEmail,
   renderPasswordResetEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
@@ -19,7 +20,12 @@ import type { EmailEnvelope, RenderedEmail } from "@strongbysofie/email";
 import { bookedSessions } from "./calendarLinks";
 import type { CourseFields } from "./courseRules";
 import { DEMO_COURSES, DEMO_SELLER } from "./demoData";
-import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
+import {
+  confirmationEmailInput,
+  freeBookingEmailInput,
+  notificationEmailInput,
+  receiptEmailInput,
+} from "./emailInputs";
 import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
 import { previewVariant, previewVat } from "./emailPreviewCatalog";
 import type { EmailPreviewRequest, EmailPreviewVat } from "./emailPreviewCatalog";
@@ -174,6 +180,31 @@ export async function renderEmailPreview(
     case "receipt": {
       const context = receiptContext({ ...common, single: variant === "single" });
       return await renderReceiptEmail(receiptEmailInput(context, envelope));
+    }
+    case "free-booking": {
+      const booking = bookingContext({
+        ...common,
+        single: variant === "single",
+        withPayment: false,
+      });
+      const course = booking.course;
+      return await renderFreeBookingEmail(
+        freeBookingEmailInput(
+          {
+            bookingUrl: booking.bookingUrl,
+            calendar: {
+              courseRef: course.id,
+              sessions: bookedSessions(course.sessions, booking.booking.sessionIds),
+            },
+            course,
+            locale: request.locale,
+            participant: booking.booking.participant,
+            reference: booking.booking.reference,
+            sessionIds: booking.booking.sessionIds,
+          },
+          envelope,
+        ),
+      );
     }
     case "password-reset": {
       return await renderPasswordResetEmail({
