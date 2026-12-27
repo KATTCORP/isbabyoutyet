@@ -47,7 +47,12 @@ function CustomerItem(props: { customer: Customer; locale: Locale }) {
           </p>
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
             {customer.bookings.map((booking) => (
-              <BookingRow booking={booking} key={booking.id} locale={props.locale} />
+              <BookingRow
+                booking={booking}
+                key={booking.id}
+                locale={props.locale}
+                onDownloadReceipts={null}
+              />
             ))}
           </ul>
         </div>

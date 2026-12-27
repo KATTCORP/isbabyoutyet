@@ -6,6 +6,8 @@ import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/nativ
 
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
+import { DownloadReceiptsButton } from "@/components/admin/download-receipts-button";
+import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
 import { BOOKING_STATUSES, bookingStatusLabel } from "@/lib/admin-bookings";
 import type { BookingSummary } from "@/lib/admin-bookings";
 import { localized } from "@/lib/course-format";
@@ -59,7 +61,8 @@ function status(value: string) {
 /**
  * Every booking across the courses, newest first, to filter by course and
  * by status. Each row leads to the booking's card on its course's page;
- * "Ladda ner CSV" exports what the filter shows.
+ * "Ladda ner CSV" exports what the filter shows, and "Ladda ner kvitton" the
+ * receipts of the paid ones among them.
  *
  * @internal Exported for tests.
  */
@@ -70,6 +73,7 @@ export function AllBookingsView(props: {
   filter: BookingFilter;
   locale: Locale;
   onDownload: (bookings: ReadonlyArray<BookingSummary>) => void;
+  onDownloadReceipts: OnDownloadReceipts;
   onFilter: (filter: BookingFilter) => void;
 }) {
   const shown = filteredBookings(props.bookings, props.filter);
@@ -95,21 +99,29 @@ export function AllBookingsView(props: {
     <section className="space-y-6">
       <PageHeader
         actions={
-          <Button
-            className="h-11"
-            disabled={shown.length === 0}
-            onClick={() => {
-              props.onDownload(shown);
-            }}
-            type="button"
-            variant="secondary"
-          >
-            {m.admin_bookings_download_csv()}
-          </Button>
+          <>
+            <Button
+              className="h-11"
+              disabled={shown.length === 0}
+              onClick={() => {
+                props.onDownload(shown);
+              }}
+              type="button"
+              variant="secondary"
+            >
+              {m.admin_bookings_download_csv()}
+            </Button>
+            <DownloadReceiptsButton
+              bookings={shown}
+              courseSlug={null}
+              onDownload={props.onDownloadReceipts}
+            />
+          </>
         }
         intro={m.admin_bookings_intro()}
         title={m.admin_bookings_title()}
       />
+      <p className="text-sm text-muted-foreground">{m.admin_receipts_hint()}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="bookings-course">{m.admin_bookings_filter_course()}</Label>
@@ -174,7 +186,12 @@ export function AllBookingsView(props: {
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {shown.map((booking) => (
-            <BookingRow booking={booking} key={booking.id} locale={props.locale} />
+            <BookingRow
+              booking={booking}
+              key={booking.id}
+              locale={props.locale}
+              onDownloadReceipts={props.onDownloadReceipts}
+            />
           ))}
         </ul>
       )}

@@ -38,7 +38,6 @@ import {
 import type { BookingNotificationContext, ReceiptEmailContext } from "../src/emailInputs";
 import type { BookingEmailKind } from "../src/emailDeliveries";
 import type { SupportedLocale } from "../src/i18n";
-import { openedReceipt } from "../src/receipts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
@@ -48,6 +47,7 @@ import type { AttemptOutcome } from "./bookingEmailValidators";
 import { sendFailure } from "./emailSender";
 import type { SentEmail } from "./emailSender";
 import { openWithDeploymentKey, sealWithDeploymentKey } from "./personalData";
+import { openReceipt } from "./receipts";
 import { componentTracker } from "./resendComponent";
 
 /**
@@ -98,21 +98,12 @@ async function receiptRender(ctx: ActionCtx, bookingId: Id<"bookings">) {
   if (!found) {
     throw new Error("The booking has no receipt to email");
   }
-  const [organisationNumber] = await openWithDeploymentKey([
-    {
-      sealed: found.receipt.seller.organisationNumberEncrypted,
-      what: `receipt ${found.receipt.number} seller.organisationNumber`,
-    },
-  ]);
-  if (organisationNumber === null || organisationNumber === undefined) {
-    throw new Error(`Receipt ${found.receipt.number} can't be printed: its seller is unreadable`);
-  }
   const context: ReceiptEmailContext = {
     bookingUrl: await bookingUrlFrom(found.accessTokenEncrypted, found.locale),
     calendar: found.calendar,
     locale: found.locale,
     participant: found.participant,
-    receipt: openedReceipt({ organisationNumber, receipt: found.receipt }),
+    receipt: await openReceipt(found.receipt),
   };
   return async (envelope: EmailEnvelope) =>
     await renderReceiptEmail(receiptEmailInput(context, envelope));

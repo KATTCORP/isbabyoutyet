@@ -3,13 +3,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 import { convexQuery } from "@workspace/convex-query";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { use } from "react";
 
 import { TEXT_LINK } from "@/components/admin/admin-ui";
 import type { BookingActions } from "@/components/admin/booking-actions";
 import { CourseBookingsView } from "@/components/admin/course-bookings-view";
 import { downloadTextFile } from "@/lib/download-file";
+import { downloadReceipts, loadReceiptPdf } from "@/lib/download-receipts";
+import { useIdlePreload } from "@/lib/use-idle-preload";
 import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
@@ -44,6 +46,8 @@ function CourseBookingsPage() {
   const receiptCounters = use(countersThenable) ?? [];
   const markPaid = useMutation(api.bookings.markPaid);
   const cancel = useMutation(api.bookings.cancel);
+  const printable = useAction(api.receipts.printable);
+  useIdlePreload(loadReceiptPdf);
 
   if (!course) {
     return (
@@ -70,6 +74,9 @@ function CourseBookingsPage() {
       course={course}
       locale={locale}
       onDownload={downloadTextFile}
+      onDownloadReceipts={async (request) => {
+        await downloadReceipts(request, printable);
+      }}
     />
   );
 }

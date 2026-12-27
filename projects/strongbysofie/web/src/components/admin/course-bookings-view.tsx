@@ -13,6 +13,11 @@ import { OneLine } from "@/components/one-line";
 import { CancelBookingButton, MarkPaidForm } from "@/components/admin/booking-actions";
 import type { BookingActions } from "@/components/admin/booking-actions";
 import {
+  DownloadReceiptButton,
+  DownloadReceiptsButton,
+} from "@/components/admin/download-receipts-button";
+import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
+import {
   dayLabel,
   emailStatusLabel,
   momentLabel,
@@ -112,6 +117,7 @@ function BookingCard(props: {
   booking: AdminBooking;
   course: BookingsCourse;
   locale: Locale;
+  onDownloadReceipts: OnDownloadReceipts;
 }) {
   const booking = props.booking;
   const participant = booking.participant;
@@ -155,6 +161,9 @@ function BookingCard(props: {
         {booking.receiptNumber === null ? null : (
           <Fact label={m.admin_bookings_receipt()}>
             <span className="font-mono">{booking.receiptNumber}</span>
+            <div className="mt-2">
+              <DownloadReceiptButton bookingId={booking.id} onDownload={props.onDownloadReceipts} />
+            </div>
           </Fact>
         )}
         {booking.paidOn === null ? null : (
@@ -213,7 +222,8 @@ function BookingCard(props: {
  * Every booking of one course, newest first, with everything the
  * participant entered, where their payment stands, and what Sofie can do
  * with it: mark it paid (which issues the receipt) or cancel it. The list
- * downloads as a CSV file made here in the browser. Each booking has its
+ * downloads as a CSV file and its receipts as a zip of PDFs, both made here in the
+ * browser. Each booking has its
  * reference as its anchor, so the other admin pages link straight to it.
  *
  * @internal Exported for tests.
@@ -224,6 +234,7 @@ export function CourseBookingsView(props: {
   course: BookingsCourse;
   locale: Locale;
   onDownload: (file: TextFile) => void;
+  onDownloadReceipts: OnDownloadReceipts;
 }) {
   const title = localized(props.course.title, props.locale);
   const count = (status: AdminBooking["status"]) =>
@@ -245,23 +256,33 @@ export function CourseBookingsView(props: {
       <PageHeader
         actions={
           props.bookings.length === 0 ? null : (
-            <Button
-              className="h-11"
-              onClick={() => {
-                props.onDownload(
-                  csvFile(props.bookings, { course: props.course, locale: props.locale }),
-                );
-              }}
-              type="button"
-              variant="secondary"
-            >
-              {m.admin_bookings_download_csv()}
-            </Button>
+            <>
+              <Button
+                className="h-11"
+                onClick={() => {
+                  props.onDownload(
+                    csvFile(props.bookings, { course: props.course, locale: props.locale }),
+                  );
+                }}
+                type="button"
+                variant="secondary"
+              >
+                {m.admin_bookings_download_csv()}
+              </Button>
+              <DownloadReceiptsButton
+                bookings={props.bookings}
+                courseSlug={props.course.slug}
+                onDownload={props.onDownloadReceipts}
+              />
+            </>
           )
         }
         intro={props.bookings.length === 0 ? null : counts}
         title={m.admin_bookings_for_course({ course: title })}
       />
+      {count("paid") === 0 ? null : (
+        <p className="text-sm text-muted-foreground">{m.admin_receipts_hint()}</p>
+      )}
       {props.bookings.length === 0 ? (
         <EmptyState body={m.admin_bookings_course_empty_body()} title={m.admin_bookings_empty()}>
           <Link
@@ -284,6 +305,7 @@ export function CourseBookingsView(props: {
               course={props.course}
               key={booking.id}
               locale={props.locale}
+              onDownloadReceipts={props.onDownloadReceipts}
             />
           ))}
         </ul>

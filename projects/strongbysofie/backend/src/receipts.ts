@@ -9,6 +9,7 @@
  *
  * Pure: `convex/bookings.ts` counts the series and stores the receipt, and
  * `convex/bookingEmail.ts` lays `receiptView` out as HTML and plain text.
+ * `convex/receipts.ts` hands the same views to `/admin`, which makes PDFs.
  */
 import type { PaymentMethod } from "./bookings";
 import { firstSessionDate, weekdayPlural } from "./courses";

@@ -6,6 +6,7 @@ import { expect, test, vi } from "vitest";
 import { toast } from "sonner";
 
 import type { BookingActions } from "@/components/admin/booking-actions";
+import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
 import { CourseBookingsView } from "@/components/admin/course-bookings-view";
 import type { BookingsCourse } from "@/components/admin/course-bookings-view";
 import type { AdminBooking } from "@/lib/admin-bookings";
@@ -63,6 +64,7 @@ async function renderBookings(opts: {
   onMarkPaid: MarkPaid;
 }) {
   const onDownload = vi.fn<(file: TextFile) => void>();
+  const onDownloadReceipts = vi.fn<OnDownloadReceipts>().mockResolvedValue(undefined);
   const view = await renderWithRouter(
     <CourseBookingsView
       actions={{
@@ -78,9 +80,10 @@ async function renderBookings(opts: {
       course={COURSE}
       locale="sv"
       onDownload={onDownload}
+      onDownloadReceipts={onDownloadReceipts}
     />,
   );
-  return Object.assign(view, { onDownload });
+  return Object.assign(view, { onDownload, onDownloadReceipts });
 }
 
 function paying() {
@@ -233,6 +236,7 @@ function LiveBookings(props: { bookings: ReadonlyArray<AdminBooking>; onMarkPaid
       course={COURSE}
       locale="sv"
       onDownload={vi.fn<(file: TextFile) => void>()}
+      onDownloadReceipts={vi.fn<OnDownloadReceipts>()}
     />
   );
 }
@@ -489,4 +493,37 @@ test("each email of a booking shows where it stands, and one that bounced stands
   // A booking from before emails were recorded says so.
   const bea = document.querySelector<HTMLElement>('[data-booking="AB2222"]');
   expect(bea?.textContent).toContain(m.admin_bookings_emails_none());
+});
+
+test("a paid booking's card downloads its receipt, busy until it is there; the page downloads them all", async () => {
+  using view = await renderBookings({
+    bookings: [ANNA, BEA_PAID, CIA_CANCELLED],
+    onCancel: cancelling(),
+    onMarkPaid: paying(),
+  });
+  const saved = Promise.withResolvers<void>();
+  view.onDownloadReceipts.mockReturnValueOnce(saved.promise);
+
+  for (const reference of ["NA2222", "SBSCIAC2222"]) {
+    expect(card(reference).queryByRole("button", { name: m.admin_receipt_download() })).toBeNull();
+  }
+  const button = card("AB2222").getByRole<HTMLButtonElement>("button", {
+    name: m.admin_receipt_download(),
+  });
+  fireEvent.click(button);
+  await vi.waitFor(() => {
+    expect(button.disabled).toBe(true);
+  });
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({ bookingId: BEA_PAID.id, kind: "pdf" });
+  saved.resolve();
+  await vi.waitFor(() => {
+    expect(button.disabled).toBe(false);
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_receipts_download() }));
+  expect(view.onDownloadReceipts).toHaveBeenLastCalledWith({
+    bookingIds: [BEA_PAID.id],
+    courseSlug: "mammatraning-var-2027",
+    kind: "zip",
+  });
 });
