@@ -103,7 +103,8 @@
   (Chrome and Edge 115+, Safari 26+; not Firefox yet) and motion is welcome,
   the home header stays at the top of the screen and its copy of the logo
   starts exactly over the first screen's (which turns invisible but keeps its
-  place and stays the one read out). Scrolling the first screen up shrinks
+  place and stays the one read out). The copy is a link back to the top,
+  big or docked. Scrolling the first screen up shrinks
   the copy into the bar, its bottom edge travelling with the line under it,
   so the two never overlap; the bar darkens on the way. Both end where the
   other pages' header always is. Where the bar shows the nav (`lg` up), the
@@ -140,7 +141,6 @@
 
     .site-header-home .site-header-logo {
       display: block;
-      pointer-events: none;
       animation:
         logo-dock linear both,
         logo-shrink linear both;
@@ -225,5 +225,87 @@
   to {
     background-color: var(--header-bg);
     box-shadow: var(--header-rule);
+  }
+}
+
+/*
+  The phone menu (`SiteHeader`'s sheet from the top): the card drops from
+  the burger, a little tilted and small, and overshoots as it settles; its
+  links follow a beat apart (their delays are set inline). It's quick: the
+  card in 220ms, the last link in by about 250ms, all of it gone in 120ms.
+  The backdrop dims and blurs the page with the same timing. Reduced motion
+  gets only the fades.
+  Unlayered, so these win over the `Sheet`'s own transition utilities.
+*/
+.site-menu {
+  transform-origin: top right;
+  transition:
+    opacity 120ms ease-out,
+    translate 220ms cubic-bezier(0.34, 1.5, 0.64, 1),
+    scale 220ms cubic-bezier(0.34, 1.5, 0.64, 1),
+    rotate 220ms cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.site-menu[data-starting-style] {
+  opacity: 0;
+  translate: 0 -1rem;
+  scale: 0.9;
+  rotate: 2deg;
+}
+
+.site-menu[data-ending-style] {
+  opacity: 0;
+  translate: 0 -0.5rem;
+  scale: 0.96;
+  transition-duration: 120ms;
+  transition-timing-function: ease-in;
+}
+
+.site-menu-item {
+  transition:
+    opacity 120ms ease-out,
+    translate 160ms cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.site-menu[data-starting-style] .site-menu-item {
+  opacity: 0;
+  translate: 0 -0.5rem;
+}
+
+/* The `Sheet`'s backdrop, the one beside this menu. */
+[data-slot="sheet-overlay"]:has(~ .site-menu) {
+  background-color: rgb(13 11 10 / 0.45);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition:
+    opacity 200ms ease-out,
+    -webkit-backdrop-filter 200ms ease-out,
+    backdrop-filter 200ms ease-out;
+}
+
+[data-slot="sheet-overlay"]:has(~ .site-menu):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+}
+
+[data-slot="sheet-overlay"][data-ending-style]:has(~ .site-menu) {
+  transition-duration: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-menu,
+  .site-menu:is([data-starting-style], [data-ending-style]) {
+    translate: none;
+    scale: none;
+    rotate: none;
+    transition: opacity 120ms ease-out;
+  }
+
+  .site-menu-item,
+  .site-menu[data-starting-style] .site-menu-item {
+    opacity: 1;
+    translate: none;
+    transition: none;
   }
 }
