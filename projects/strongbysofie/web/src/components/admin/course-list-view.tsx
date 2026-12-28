@@ -25,11 +25,12 @@ import type { Locale } from "@/paraglide/runtime";
 /** A course's bookings (`bookings.counts`): unpaid, paid, and the places left on each day. */
 export type CourseBookingCount = {
   readonly booked: number;
+  readonly free: number;
   readonly paid: number;
   readonly sessions: ReadonlyArray<DaySpots>;
 };
 
-const NO_BOOKINGS: CourseBookingCount = { booked: 0, paid: 0, sessions: [] };
+const NO_BOOKINGS: CourseBookingCount = { booked: 0, free: 0, paid: 0, sessions: [] };
 
 function NewCourseLinks() {
   return (
@@ -139,7 +140,8 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
           to="/admin/bookings"
         >
           {m.admin_course_booking_counts({
-            booked: context.count.booked + context.count.paid,
+            // Every place taken: unpaid, paid and let in for free.
+            booked: context.count.booked + context.count.paid + context.count.free,
             paid: context.count.paid,
           })}
         </Link>

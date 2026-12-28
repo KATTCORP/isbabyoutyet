@@ -371,6 +371,7 @@ test("an admin lists a course's bookings, newest first", async () => {
       },
     ],
     id: rows[0]?._id,
+    letInFree: null,
     locale: "sv",
     paidOn: null,
     participant: {
@@ -919,6 +920,7 @@ test("a full day is refused, days are counted apart, and a cancelled booking fre
     {
       booked: 1,
       courseId,
+      free: 0,
       paid: 1,
       sessions: [
         { id: "tue", spotsLeft: 1 },
@@ -946,6 +948,7 @@ test("the admin's counts include drafts, with their places all free", async () =
     {
       booked: 0,
       courseId: draftId,
+      free: 0,
       paid: 0,
       sessions: [
         { id: "tue", spotsLeft: 8 },
@@ -1439,7 +1442,7 @@ test("marking paid issues receipts numbered without gaps, once each", async () =
     ["Disa Dal", "paid", "2026-001", "2026-12-30", "other"],
   ]);
   expect(await admin.query(api.bookings.counts, {})).toEqual([
-    { booked: 0, courseId, paid: 3, sessions: NO_LIMIT_DAYS },
+    { booked: 0, courseId, free: 0, paid: 3, sessions: NO_LIMIT_DAYS },
   ]);
 });
 
@@ -1630,6 +1633,121 @@ test("no receipt is issued until the seller details are saved", async () => {
   expect(await pay()).toEqual({ alreadyPaid: false, receiptNumber: "2027-001" });
 });
 
+test("letting a booking in for free keeps its place without a receipt, and emails that it's free", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  const courseId = await admin.mutation(api.courses.create, {
+    course: mamma({ spotsPerSession: 2 }),
+  });
+  const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  const bea = await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
+  await runAll(t);
+  env.log.mockClear();
+  const annaId = (await bookingRow(t, anna.reference))._id;
+  const beaId = (await bookingRow(t, bea.reference))._id;
+  const letIn = (bookingId: typeof annaId) => admin.mutation(api.bookings.letInFree, { bookingId });
+
+  // No seller details saved: nothing is sold, so none are needed.
+  expect(await letIn(annaId)).toEqual({ already: null });
+  const row = await bookingRow(t, anna.reference);
+  expect(row.state).toEqual({ at: expect.any(Number), byName: "User", kind: "free" });
+  expect(row.amountSek).toBe(1650);
+  // No receipt and no number taken.
+  expect(await receiptCounters(t)).toEqual([]);
+  // Its place stays taken, as a paid one's does.
+  expect(await spotsLeft(t)).toEqual({ thu: 1, tue: 0 });
+  expect(await admin.query(api.bookings.counts, {})).toEqual([
+    {
+      booked: 1,
+      courseId,
+      free: 1,
+      paid: 0,
+      sessions: [
+        { id: "tue", spotsLeft: 0 },
+        { id: "thu", spotsLeft: 1 },
+      ],
+    },
+  ]);
+  expect(await admin.query(api.bookings.byReference, { reference: anna.reference })).toMatchObject({
+    letInFree: { at: expect.any(Number), byName: "User" },
+    paidOn: null,
+    paymentMethod: null,
+    receiptNumber: null,
+    status: "free",
+  });
+  expect(
+    (await admin.query(api.bookings.listAll, {}))?.find((booking) => booking.id === annaId),
+  ).toMatchObject({ receiptNumber: null, status: "free" });
+  expect(await t.query(api.bookings.byToken, { token: anna.accessToken })).toMatchObject({
+    paidOn: null,
+    payment: null,
+    receiptNumber: null,
+    status: "free",
+  });
+
+  await runAll(t);
+  expect(await deliveries(t)).toContainEqual(
+    expect.objectContaining({
+      kind: "free",
+      status: "delivered",
+      to: "anna.andersson@example.com",
+    }),
+  );
+  const sent = emailsSent(env.log);
+  expect(sent.map((email) => email.to)).toEqual(["anna.andersson@example.com"]);
+  expect(sent[0]?.subject).toContain("Du är med, jag bjuder: Mammaträning vår");
+  for (const expected of ["Hej Anna!", "inget kvitto", "Tisdagar 10:00–11:00", anna.reference]) {
+    expect(sent[0]?.text).toContain(expected);
+  }
+  for (const absent of ["Kvittonummer", "1 650", "kr"]) {
+    expect(sent[0]?.text).not.toContain(absent);
+  }
+
+  // Final: asked again it answers so, and it can't be paid or cancelled.
+  expect(await letIn(annaId)).toEqual({ already: "free" });
+  expect(
+    await errorData(
+      admin.mutation(api.bookings.markPaid, {
+        bookingId: annaId,
+        method: "swish",
+        paidOn: "2027-01-12",
+        receiptSequence: null,
+      }),
+    ),
+  ).toEqual({ code: "BOOKING_FREE" });
+  expect(await errorData(admin.mutation(api.bookings.cancel, { bookingId: annaId }))).toEqual({
+    code: "BOOKING_FREE",
+  });
+  expect((await bookingRow(t, anna.reference)).state.kind).toBe("free");
+
+  // A paid booking answers that it was paid; a cancelled one is refused.
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: beaId,
+    method: "bankgiro",
+    paidOn: "2027-01-12",
+    receiptSequence: null,
+  });
+  expect(await letIn(beaId)).toEqual({ already: "paid" });
+  const cia = await book(t, { courseId, name: "Cia Ceder", sessionIds: ["thu"] });
+  const ciaId = (await bookingRow(t, cia.reference))._id;
+  await admin.mutation(api.bookings.cancel, { bookingId: ciaId });
+  expect(await errorData(letIn(ciaId))).toEqual({ code: "BOOKING_CANCELLED" });
+  await t.run(async (ctx) => {
+    await ctx.db.delete("bookings", ciaId);
+  });
+  expect(await errorData(letIn(ciaId))).toEqual({ code: "BOOKING_NOT_FOUND" });
+
+  const visitor = await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
+  await expect(t.mutation(api.bookings.letInFree, { bookingId: beaId })).rejects.toThrow(
+    "Not authenticated",
+  );
+  await expect(visitor.mutation(api.bookings.letInFree, { bookingId: beaId })).rejects.toThrow(
+    "Not authorized",
+  );
+});
+
 test("a paid booking can't be cancelled, and cancelling twice changes nothing", async () => {
   await using env = await setup();
   const t = env.t;
@@ -1660,7 +1778,7 @@ test("a paid booking can't be cancelled, and cancelling twice changes nothing", 
   expect(await bookingRow(t, bea.reference)).toEqual(cancelled);
   expect(cancelled.state.kind).toBe("cancelled");
   expect(await admin.query(api.bookings.counts, {})).toEqual([
-    { booked: 0, courseId, paid: 1, sessions: NO_LIMIT_DAYS },
+    { booked: 0, courseId, free: 0, paid: 1, sessions: NO_LIMIT_DAYS },
   ]);
 
   await t.run(async (ctx) => {
@@ -1713,6 +1831,6 @@ test("only admins read bookings, mark them paid or cancel them", async () => {
   );
   expect((await bookingRow(t, anna.reference)).state.kind).toBe("reserved");
   expect(await admin.query(api.bookings.counts, {})).toEqual([
-    { booked: 1, courseId, paid: 0, sessions: NO_LIMIT_DAYS },
+    { booked: 1, courseId, free: 0, paid: 0, sessions: NO_LIMIT_DAYS },
   ]);
 });

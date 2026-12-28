@@ -156,6 +156,7 @@ function demoEmailSteps(delivery: DemoDelivery, state: BookingEmailState): Array
   const born = (
     {
       confirmation: ["EMAIL_REQUESTED", "start", "sending", "server"],
+      free: ["FREE_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`],
       notification: ["EMAIL_REQUESTED", "start", "sending", "server"],
       receipt: ["RECEIPT_REQUESTED", "start", "sending", `booking:${delivery.bookingId}`],
     } as const satisfies Record<DemoDelivery["kind"], DemoStep>
@@ -205,6 +206,9 @@ function demoBookingSteps(kind: BookingState["kind"]): Array<DemoStep> {
   if (kind === "paid") {
     return [booked, ["ADMIN_MARKED_PAID", "reserved", "paid", "admin"]];
   }
+  if (kind === "free") {
+    return [booked, ["ADMIN_LET_IN_FREE", "reserved", "free", "admin"]];
+  }
   if (kind === "cancelled") {
     return [booked, ["ADMIN_CANCELLED", "reserved", "cancelled", "admin"]];
   }
@@ -252,9 +256,9 @@ async function recordDemoBookingHistory(
 }
 
 /**
- * Inserts one demo booking as `start`, `markPaid` and `cancel` would have
- * left it, without sending anything: the price from the course, a receipt
- * from the real number series when paid,
+ * Inserts one demo booking as `start`, `markPaid`, `letInFree` and `cancel`
+ * would have left it, without sending anything: the price from the course, a
+ * receipt from the real number series when paid (none when let in free),
  * and its emails as delivered (or not, `DEMO_CONFIRMATION_TROUBLE`).
  */
 async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
@@ -311,6 +315,29 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     to: booking.participant.email,
     trouble: DEMO_CONFIRMATION_TROUBLE.get(index),
   } as const satisfies Omit<DemoDelivery, "bookingId">;
+  if (demo.state.kind === "free") {
+    const at = middayOn(demo.state.on);
+    const bookingId = await ctx.db.insert("bookings", {
+      ...booking,
+      state: { at, byName: DEMO_ADMIN.name, kind: "free" },
+      updatedAt: at,
+    });
+    const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });
+    await insertDemoDelivery(ctx, {
+      ...confirmation,
+      bookingId,
+      kind: "free",
+      sentAt: at,
+      trouble: undefined,
+    });
+    await recordDemoBookingHistory(ctx, {
+      bookingId,
+      confirmationId,
+      kind: "free",
+      trouble: confirmation.trouble,
+    });
+    return;
+  }
   if (demo.state.kind !== "paid") {
     const bookingId = await ctx.db.insert("bookings", booking);
     const confirmationId = await insertDemoDelivery(ctx, { ...confirmation, bookingId });

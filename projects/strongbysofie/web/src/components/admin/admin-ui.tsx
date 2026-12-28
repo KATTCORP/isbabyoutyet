@@ -47,14 +47,24 @@ export function EmptyState(props: { body: string; children: ReactNode; title: st
 export const TEXT_LINK = "font-semibold text-primary underline underline-offset-4";
 
 const statusVariants = {
-  booked: "secondary",
-  cancelled: "outline",
-  paid: "default",
-} as const satisfies Record<BookingStatus, ComponentProps<typeof Badge>["variant"]>;
+  booked: { className: undefined, variant: "secondary" },
+  cancelled: { className: undefined, variant: "outline" },
+  // Settled like a paid one, but no money: outlined in the brand colour.
+  free: { className: "border-primary text-primary", variant: "outline" },
+  paid: { className: undefined, variant: "default" },
+} as const satisfies Record<
+  BookingStatus,
+  { className: string | undefined; variant: ComponentProps<typeof Badge>["variant"] }
+>;
 
-/** Where a booking stands: unpaid, paid or cancelled. */
+/** Where a booking stands: unpaid, paid, let in for free or cancelled. */
 export function BookingStatusBadge(props: { status: BookingStatus }) {
-  return <Badge variant={statusVariants[props.status]}>{bookingStatusLabel(props.status)}</Badge>;
+  const style = statusVariants[props.status];
+  return (
+    <Badge className={style.className} data-status={props.status} variant={style.variant}>
+      {bookingStatusLabel(props.status)}
+    </Badge>
+  );
 }
 
 /** One labelled value in a list of a booking's or a course's facts. */

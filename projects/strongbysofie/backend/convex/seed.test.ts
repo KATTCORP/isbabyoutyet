@@ -120,18 +120,22 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
 
   const rows = await t.run(async (ctx) => await ctx.db.query("bookings").collect());
   const kinds = rows.map((row) => row.state.kind);
-  expect(kinds.filter((kind) => kind === "paid")).toHaveLength(12);
+  expect(kinds.filter((kind) => kind === "paid")).toHaveLength(11);
+  expect(kinds.filter((kind) => kind === "free")).toHaveLength(1);
   expect(kinds.filter((kind) => kind === "cancelled")).toHaveLength(1);
   expect(kinds.filter((kind) => kind === "reserved")).toHaveLength(8);
   // The admins heard of every demo booking.
   expect(rows.every((row) => row.adminNoticeState.kind === "sent")).toBe(true);
   // Paid ones have receipts from the real series, carrying on from the demo seller's own
-  // numbers with no gaps; nothing else does.
+  // numbers with no gaps; nothing else does, not the one let in free either.
   expect(
     rows.flatMap((row) => (row.state.kind === "paid" ? [row.state.receipt.number] : [])).toSorted(),
   ).toEqual(
-    Array.from({ length: 12 }, (_unused, index) => `2026-${String(index + 62).padStart(3, "0")}`),
+    Array.from({ length: 11 }, (_unused, index) => `2026-${String(index + 62).padStart(3, "0")}`),
   );
+  const free = rows.find((row) => row.state.kind === "free");
+  expect(free?.participant.name).toBe("Lova Testberg");
+  expect(free?.state).toMatchObject({ byName: "Demo Admin", kind: "free" });
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
   // No personnummer: the form doesn't ask for one, and the seed stores none.
   expect(rows.some((row) => "personalNumberEncrypted" in row.participant)).toBe(false);
@@ -168,7 +172,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
       paidOn: "2026-12-15",
       receiptSequence: null,
     }),
-  ).toStrictEqual({ alreadyPaid: false, receiptNumber: "2026-074" });
+  ).toStrictEqual({ alreadyPaid: false, receiptNumber: "2026-073" });
 });
 
 test("the demo seed keeps seller details someone saved, and bookings that exist", async () => {

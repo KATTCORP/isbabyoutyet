@@ -12,6 +12,7 @@ import { supportedLocaleValidator } from "./i18n";
 export const bookingStatusValidator = v.union(
   v.literal("booked"),
   v.literal("paid"),
+  v.literal("free"),
   v.literal("cancelled"),
 );
 
@@ -223,11 +224,14 @@ export const receiptValidator = v.object({
  * - `reserved`: its places are held (since `since`), not paid yet. Whether
  *   its confirmation arrived is the confirmation's to say.
  * - `paid`: marked paid, with the receipt's fixed copy.
+ * - `free`: an admin let the participant in for free (`at`; `byName`, the
+ *   admin's account name as it was then). Keeps its places; no receipt.
  * - `cancelled`: its places are free again.
  */
 export const bookingStateValidator = v.union(
   v.object({ kind: v.literal("reserved"), since: v.number() }),
   v.object({ at: v.number(), kind: v.literal("paid"), receipt: receiptValidator }),
+  v.object({ at: v.number(), byName: v.string(), kind: v.literal("free") }),
   v.object({ at: v.number(), kind: v.literal("cancelled") }),
 );
 
@@ -237,7 +241,7 @@ export const bookingStateValidator = v.union(
  *
  * - `pending`: not yet; they do by `notifyBy` at the latest.
  * - `sent`: their notification went (`at`).
- * - `skipped`: an admin marked it paid or cancelled it first (`at`).
+ * - `skipped`: an admin marked it paid, let it in free or cancelled it first (`at`).
  */
 export const adminNoticeStateValidator = v.union(
   v.object({ kind: v.literal("pending"), notifyBy: v.number() }),

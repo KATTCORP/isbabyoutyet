@@ -6,7 +6,8 @@
  *
  * - **`booking`** (`state`): its own lifecycle. Born `reserved`
  *   (`PARTICIPANT_BOOKED`), its places held; `paid` (`ADMIN_MARKED_PAID`,
- *   which requests the receipt) or `cancelled` (`ADMIN_CANCELLED`, which
+ *   which requests the receipt), `free` (`ADMIN_LET_IN_FREE`: no receipt,
+ *   an email that it's free instead) or `cancelled` (`ADMIN_CANCELLED`, which
  *   frees its places and stops its emails still being tried). Whether its
  *   confirmation arrived is the confirmation's to say: the page says "Du är
  *   bokad!" once it was delivered. While it hasn't arrived, the participant
@@ -19,7 +20,7 @@
  *   first, its `notifyAdmins` job emailing every admin once. Nothing goes
  *   back to `pending`, so it happens exactly once; a confirmation that fails
  *   later is a to-do on `/admin`, never a second email. A booking an admin
- *   marks paid or cancels first needs no notice (`HANDLED_BY_ADMIN`:
+ *   marks paid, lets in free or cancels first needs no notice (`HANDLED_BY_ADMIN`:
  *   `skipped`).
  *
  * Events name what happened (a fact, or what a person did); what follows is
@@ -67,14 +68,22 @@ export const booking = defineMachine(
       participant: "Only the booking form or the booking's own page can do that.",
     },
     description:
-      "A booking: its places held from the form on, then paid or cancelled. Its confirmation's progress is the confirmation's.",
+      "A booking: its places held from the form on, then paid, let in for free or cancelled. Its confirmation's progress is the confirmation's.",
     events: {
-      admin: { ADMIN_CANCELLED: {}, ADMIN_MARKED_PAID: { receipt: receiptValidator } },
+      admin: {
+        ADMIN_CANCELLED: {},
+        ADMIN_LET_IN_FREE: { byName: v.string() },
+        ADMIN_MARKED_PAID: { receipt: receiptValidator },
+      },
       participant: { PARTICIPANT_BOOKED: {}, PARTICIPANT_CHANGED_EMAIL: { to: v.string() } },
     },
     name: "booking",
     states: {
       cancelled: { description: "An admin cancelled it; its places are free again. Final." },
+      free: {
+        description:
+          "An admin let the participant in for free: its places are kept, no receipt. Final.",
+      },
       paid: { description: "Marked paid, with its receipt's fixed copy. Final." },
       reserved: {
         description: "Its places are held; not paid yet.",
@@ -88,6 +97,14 @@ export const booking = defineMachine(
               toldTheNotice,
             ],
             to: "cancelled",
+          },
+          ADMIN_LET_IN_FREE: {
+            creates: { event: "FREE_REQUESTED", machine: "bookingEmail" },
+            description:
+              "An admin let the participant in for free (bookings.letInFree): no receipt; an email says it's free.",
+            effect: "letInFree",
+            sends: [toldTheNotice],
+            to: "free",
           },
           ADMIN_MARKED_PAID: {
             creates: { event: "RECEIPT_REQUESTED", machine: "bookingEmail" },
@@ -135,6 +152,14 @@ export const booking = defineMachine(
           { type: "CONFIRMATION_REQUESTED" },
         );
         return state;
+      },
+      letInFree: async (_ctx, { create, event, id, row }) => {
+        await create(
+          bookingEmail,
+          { bookingId: id, kind: "free", to: row.participant.email },
+          { type: "FREE_REQUESTED" },
+        );
+        return { at: Date.now(), byName: event.byName, kind: "free" };
       },
       markPaid: async (_ctx, { create, event, id, row }) => {
         await create(
@@ -201,7 +226,8 @@ export const adminNotice = defineMachine(
             to: "sent",
           },
           HANDLED_BY_ADMIN: {
-            description: "An admin marked it paid or cancelled it first: no notice needed.",
+            description:
+              "An admin marked it paid, let it in free or cancelled it first: no notice needed.",
             effect: "skip",
             to: "skipped",
           },

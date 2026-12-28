@@ -9,7 +9,9 @@
  *   or Swish number), which the booking's page follows live, so a mistyped
  *   address can be fixed there; then, once, a notification to every admin
  *   account (the booking's `adminNotice`);
- * - when Sofie marks it paid, the receipt to the participant.
+ * - when Sofie marks it paid, the receipt to the participant;
+ * - when she lets the participant in for free, an email that it's free
+ *   (no receipt: nothing was sold).
  *
  * The facts are formatted by `src/emailInputs.ts` and laid out by
  * `@strongbysofie/email`. No email carries the participant's address. Delivered through `deliverEmail` like the
@@ -23,6 +25,7 @@
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderFreeBookingEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
 import type { EmailEnvelope, NotificationConfirmation, RenderedEmail } from "@strongbysofie/email";
@@ -32,6 +35,7 @@ import { z } from "zod";
 import { bookingPageUrl } from "../src/accessToken";
 import {
   confirmationEmailInput,
+  freeBookingEmailInput,
   notificationEmailInput,
   receiptEmailInput,
 } from "../src/emailInputs";
@@ -158,6 +162,17 @@ async function renderer(
     }
     case "receipt": {
       return await receiptRender(ctx, delivery.bookingId);
+    }
+    case "free": {
+      const found = await ctx.runQuery(internal.bookings.freeEmailContext, {
+        bookingId: delivery.bookingId,
+      });
+      if (!found) {
+        throw new Error("The booking to email wasn't let in for free");
+      }
+      const bookingUrl = await bookingUrlFrom(found.accessTokenEncrypted, found.locale);
+      return async (envelope) =>
+        await renderFreeBookingEmail(freeBookingEmailInput({ ...found, bookingUrl }, envelope));
     }
     default: {
       const _exhaustive: never = delivery.kind;

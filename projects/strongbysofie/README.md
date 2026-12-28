@@ -75,7 +75,8 @@ details, so receipts can be issued straight away.
 - **Booking:** one participant's place on a course, on the session days
   they chose. Nothing is paid online. It is **booked** (the place is held;
   the participant pays by Swish or bankgiro), then **paid** (she marked it so
-  at `/admin` when the money arrived) or **cancelled** (she cancelled it,
+  at `/admin` when the money arrived), **free** (she let the participant in
+  for free) or **cancelled** (she cancelled it,
   which frees its spots). The person who booked has no account: the booking has its
   own page, `/booking/<token>`, which the confirmation and receipt emails
   link to and which shows where it stands. _Avoid:_
@@ -86,6 +87,11 @@ details, so receipts can be issued straight away.
   also for friskvårdsbidrag. "Markera som betald" suggests the series' next
   number, which Sofie may change to carry on from receipts she wrote by hand. There
   is no invoice.
+- **Let in for free:** "Släpp in gratis", under "Markera som betald", for a
+  participant Sofie doesn't charge. After a question the booking is **free**:
+  final, it keeps its place like a paid one, and the participant gets an
+  email that it's free. No receipt: a free place isn't a sale, so the
+  receipt series stays one of real payments. Admin shows it as "Gratis".
 - **Seller details:** Sofie's business as receipts print it (name,
   organisation number, address, F-skatt, VAT), and the **payment details**
   saved with them: her bankgiro and Swish numbers and how many days a

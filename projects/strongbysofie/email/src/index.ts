@@ -3,6 +3,7 @@ export type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   CalendarLinks,
+  FreeBookingEmailInput,
   NotificationConfirmation,
   PasswordResetEmailInput,
   PaymentDetails,
@@ -12,6 +13,7 @@ export type {
 export {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderFreeBookingEmail,
   renderPasswordResetEmail,
   renderReceiptEmail,
 } from "./render";

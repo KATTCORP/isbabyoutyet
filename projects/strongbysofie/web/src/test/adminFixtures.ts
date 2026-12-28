@@ -27,6 +27,7 @@ export function adminBooking(overrides: Partial<AdminBooking>): AdminBooking {
     },
     emails: [],
     id: bookingId("booking-anna"),
+    letInFree: null,
     locale: "sv",
     paidOn: null,
     participant: {

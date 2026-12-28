@@ -51,6 +51,7 @@ function BookingPage() {
   const receiptCounters = use(countersThenable) ?? [];
   const markPaid = useMutation(api.bookings.markPaid);
   const cancel = useMutation(api.bookings.cancel);
+  const letInFree = useMutation(api.bookings.letInFree);
   const printable = useAction(api.receipts.printable);
   useIdlePreload(loadReceiptPdf);
 
@@ -63,6 +64,7 @@ function BookingPage() {
         onCancel: async (bookingId) => {
           await cancel({ bookingId });
         },
+        onLetInFree: (bookingId) => letInFree({ bookingId }),
         onMarkPaid: (args) => markPaid(args),
         receiptCounters,
         today: loaded.today,

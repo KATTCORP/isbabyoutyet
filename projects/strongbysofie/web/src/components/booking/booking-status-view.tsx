@@ -43,6 +43,8 @@ function title(booking: BookingView) {
   switch (booking.status) {
     case "paid":
       return m.booking_paid_title();
+    case "free":
+      return m.booking_free_title();
     case "cancelled":
       return m.booking_cancelled_title();
     case "confirmed":
@@ -63,6 +65,9 @@ function intro(booking: BookingView) {
   if (booking.status === "paid") {
     return m.booking_paid_body({ name });
   }
+  if (booking.status === "free") {
+    return m.booking_free_body({ name });
+  }
   return booking.status === "cancelled"
     ? m.booking_cancelled_body({ email: CONTACT_EMAIL })
     : m.book_done_body({ name });
@@ -77,6 +82,9 @@ function StatusLine(props: { booking: BookingView; locale: Locale }) {
     }
     const date = dayLabel(booking.paidOn, props.locale);
     return <OneLine keep={[date]} text={m.booking_status_paid({ date })} />;
+  }
+  if (booking.status === "free") {
+    return m.booking_status_free();
   }
   if (booking.status === "cancelled") {
     return m.booking_status_cancelled();
@@ -249,10 +257,19 @@ function Booking(props: {
         <dd>
           <MapsLink className="inline-block" venue={course.venue} />
         </dd>
-        <dt>{booking.status === "paid" ? m.booking_amount_paid() : m.book_done_amount()}</dt>
-        <dd className="font-semibold tabular-nums">
-          {priceLabel(booking.amountSek, props.locale)}
-        </dd>
+        {booking.status === "free" ? (
+          <>
+            <dt>{m.booking_amount_free_label()}</dt>
+            <dd className="font-semibold">{m.booking_amount_free()}</dd>
+          </>
+        ) : (
+          <>
+            <dt>{booking.status === "paid" ? m.booking_amount_paid() : m.book_done_amount()}</dt>
+            <dd className="font-semibold tabular-nums">
+              {priceLabel(booking.amountSek, props.locale)}
+            </dd>
+          </>
+        )}
       </dl>
       {booking.status === "cancelled" ? null : (
         <BookingCalendarLink
@@ -286,7 +303,7 @@ function Booking(props: {
  * and where it stands, live: booked with how to pay (and its confirmation
  * email on its way, delivered, or not arrived with a way to fix the email
  * address: `BookingConfirmation`), paid with the receipt number and the
- * day, or cancelled. `null` is a link to no booking. It shows the name and
+ * day, let in for free (nothing to pay, no receipt), or cancelled. `null` is a link to no booking. It shows the name and
  * the email.
  *
  * @internal Exported for tests.

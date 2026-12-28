@@ -66,7 +66,7 @@ function EditCoursePage() {
   }
   const id: Id<"courses"> = course._id;
   const count = counts.find((candidate) => candidate.courseId === id);
-  const bookingCount = (count?.booked ?? 0) + (count?.paid ?? 0);
+  const bookingCount = (count?.booked ?? 0) + (count?.paid ?? 0) + (count?.free ?? 0);
 
   return (
     <section className="space-y-6">

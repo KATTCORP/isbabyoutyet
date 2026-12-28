@@ -11,6 +11,7 @@ import { AdminBookingView, BookingMissingView } from "@/components/admin/booking
 import type { OpenedBooking } from "@/lib/admin-bookings";
 import type { BookingAdminErrorCode } from "@/lib/admin-errors";
 import type { BookingFilter } from "@/lib/booking-filter";
+import { priceLabel } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
 import { TJEJ_COURSE, bookingId, openedBooking } from "@/test/adminFixtures";
 import { renderWithRouter } from "@/test/renderWithRouter";
@@ -44,6 +45,7 @@ const CIA_CANCELLED = openedBooking({
 
 type MarkPaid = BookingActions["onMarkPaid"];
 type Cancel = BookingActions["onCancel"];
+type LetInFree = BookingActions["onLetInFree"];
 
 const NO_FILTER: BookingFilter = { course: null, status: null };
 
@@ -52,6 +54,7 @@ async function renderBooking(opts: {
   booking: OpenedBooking;
   filter: BookingFilter;
   onCancel: Cancel;
+  onLetInFree: LetInFree;
   onMarkPaid: MarkPaid;
 }) {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -61,6 +64,7 @@ async function renderBooking(opts: {
     <AdminBookingView
       actions={{
         onCancel: opts.onCancel,
+        onLetInFree: opts.onLetInFree,
         onMarkPaid: opts.onMarkPaid,
         receiptCounters: [
           { next: 74, year: 2026 },
@@ -92,6 +96,10 @@ function refusing(code: BookingAdminErrorCode) {
   return new ConvexError({ code });
 }
 
+function lettingIn() {
+  return vi.fn<LetInFree>().mockResolvedValue({ already: null });
+}
+
 function cancelling() {
   return vi.fn<Cancel>().mockResolvedValue(undefined);
 }
@@ -118,6 +126,7 @@ test("a booking's page shows everything about it, and leads back to the list as 
       booking: ANNA,
       filter: { course: "course-mamma", status: "booked" },
       onCancel: cancelling(),
+      onLetInFree: lettingIn(),
       onMarkPaid: paying(),
     });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Anna Andersson");
@@ -147,6 +156,7 @@ test("a booking's page shows everything about it, and leads back to the list as 
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
   expect(hrefOf(m.admin_bookings_back())).toBe("/admin/bookings");
@@ -157,6 +167,7 @@ test("a paid booking has its receipt to download, busy with one text until it is
     booking: BEA_PAID,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
   for (const expected of [
@@ -198,6 +209,7 @@ test("a cancelled booking offers no actions", async () => {
     booking: CIA_CANCELLED,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
 
@@ -211,6 +223,7 @@ test("a deleted course's booking says so, links to no course, and can still be p
     booking: openedBooking({ course: { ...TJEJ_COURSE, deleted: true } }),
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
 
@@ -227,6 +240,7 @@ test("the payment day and method start empty, and saving without them says so an
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid,
   });
 
@@ -270,6 +284,7 @@ test("a receipt number typed for one year isn't kept for another", async () => {
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
   const sequence = screen.getByLabelText<HTMLInputElement>(m.admin_booking_receipt_number());
@@ -295,6 +310,7 @@ test("marking as paid sends the booking, the day and the method picked, and says
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid,
   });
 
@@ -334,6 +350,7 @@ test("the receipt number follows the payment's year, and Sofie may type her own"
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid,
   });
 
@@ -383,6 +400,7 @@ test("a page left open past midnight takes the new day, New Year's Day too", asy
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid,
   });
   const day = screen.getByLabelText<HTMLInputElement>(m.admin_booking_paid_on());
@@ -422,6 +440,7 @@ test.each([
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid,
   });
 
@@ -439,6 +458,7 @@ test("missing seller details stop the receipt, say so and link to the settings",
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("SELLER_MISSING")),
   });
 
@@ -464,6 +484,7 @@ test.each([
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing(code)),
   });
 
@@ -482,6 +503,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
       booking: ANNA,
       filter: NO_FILTER,
       onCancel: cancelling(),
+      onLetInFree: lettingIn(),
       onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(refusing("PAID_ON_INVALID")),
     });
     pickMethod("bankgiro");
@@ -498,6 +520,7 @@ test("a date the backend refuses lands on the date, and any other failure says t
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: cancelling(),
+    onLetInFree: lettingIn(),
     onMarkPaid: vi.fn<MarkPaid>().mockRejectedValue(new Error("socket closed")),
   });
   pickMethod("bankgiro");
@@ -512,6 +535,7 @@ test("cancelling asks first, then cancels that booking", async () => {
     booking: ANNA,
     filter: NO_FILTER,
     onCancel,
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
 
@@ -527,11 +551,126 @@ test("cancelling asks first, then cancels that booking", async () => {
   });
 });
 
+test('under the payment form, after "eller", letting in for free says when to use it, and asks first', async () => {
+  const onLetInFree = lettingIn();
+  const onMarkPaid = paying();
+  using announced = vi.spyOn(toast, "success").mockImplementation(() => "");
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onLetInFree,
+    onMarkPaid,
+  });
+  const panel = document.querySelector<HTMLElement>("[data-mark-paid] [data-let-in-free]");
+  expect(panel?.textContent).toContain(m.admin_booking_free_or());
+  expect(panel?.textContent).toContain(m.admin_booking_free_lead());
+  const title = m.admin_booking_free_title({ name: "Anna Andersson" });
+
+  // Going back sends nothing.
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free() }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText(title)).toBeTruthy();
+  for (const line of [
+    m.admin_booking_free_keeps(),
+    m.admin_booking_free_email(),
+    m.admin_booking_free_no_receipt(),
+    m.admin_booking_free_final(),
+  ]) {
+    expect(within(dialog).getByText(line)).toBeTruthy();
+  }
+  fireEvent.click(within(dialog).getByRole("button", { name: m.admin_booking_free_keep() }));
+  await vi.waitFor(() => {
+    expect(screen.queryByText(title)).toBeNull();
+  });
+  expect(onLetInFree).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free() }));
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_free_confirm() }));
+  await vi.waitFor(() => {
+    expect(onLetInFree).toHaveBeenCalledExactlyOnceWith(ANNA.id);
+  });
+  await vi.waitFor(() => {
+    expect(announced).toHaveBeenCalledWith(m.admin_booking_free_toast({ name: "Anna Andersson" }));
+  });
+  // Nothing was paid, and the payment form around it wasn't sent.
+  expect(onMarkPaid).not.toHaveBeenCalled();
+  expect(screen.queryByText(m.admin_booking_error_method_missing())).toBeNull();
+});
+
+test("letting in a booking paid in the meantime says it was paid; one cancelled says why not", async () => {
+  {
+    using told = vi.spyOn(toast, "info").mockImplementation(() => "");
+    using _view = await renderBooking({
+      booking: ANNA,
+      filter: NO_FILTER,
+      onCancel: cancelling(),
+      onLetInFree: vi.fn<LetInFree>().mockResolvedValue({ already: "paid" }),
+      onMarkPaid: paying(),
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free() }));
+    fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_free_confirm() }));
+    await vi.waitFor(() => {
+      expect(told).toHaveBeenCalledWith(m.admin_booking_free_already_paid());
+    });
+  }
+  using _view = await renderBooking({
+    booking: ANNA,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onLetInFree: vi.fn<LetInFree>().mockRejectedValue(refusing("BOOKING_CANCELLED")),
+    onMarkPaid: paying(),
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_booking_free() }));
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_booking_free_confirm() }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.dataset["errorCode"]).toBe("BOOKING_CANCELLED");
+});
+
+test('a booking let in for free shows "Gratis", who let her in and when, and no receipt or actions', async () => {
+  using _view = await renderBooking({
+    booking: {
+      ...ANNA,
+      letInFree: { at: Date.parse("2027-01-14T09:15:00.000Z"), byName: "Sofie Exempelsson" },
+      status: "free",
+    },
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onLetInFree: lettingIn(),
+    onMarkPaid: paying(),
+  });
+
+  const badge = document.querySelector<HTMLElement>("[data-booking] [data-status]");
+  expect(badge?.dataset["status"]).toBe("free");
+  expect(badge?.textContent).toBe(m.admin_booking_status_free());
+  const text = pageText();
+  for (const expected of [
+    m.admin_bookings_free_at(),
+    "14 jan. 2027 10:15",
+    m.admin_bookings_free_by({ name: "Sofie Exempelsson" }),
+    m.admin_booking_free_amount({ price: priceLabel(1650, "sv") }),
+    m.admin_booking_free_no_cancel(),
+  ]) {
+    expect(text).toContain(expected);
+  }
+  expect(text).not.toContain(m.admin_booking_status_paid());
+  expect(text).not.toContain(m.admin_bookings_receipt());
+  for (const name of [
+    m.admin_booking_free(),
+    m.admin_booking_cancel(),
+    m.admin_booking_mark_paid_submit(),
+  ]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.queryByRole("button", { name: /PDF/ })).toBeNull();
+});
+
 test("a booking paid in the meantime can't be cancelled, and the question says why", async () => {
   using _view = await renderBooking({
     booking: ANNA,
     filter: NO_FILTER,
     onCancel: vi.fn<Cancel>().mockRejectedValue(refusing("BOOKING_PAID")),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
 
@@ -577,6 +716,7 @@ test("each email of a booking shows where it stands, and one that bounced stands
     }),
     filter: NO_FILTER,
     onCancel: vi.fn<Cancel>(),
+    onLetInFree: lettingIn(),
     onMarkPaid: paying(),
   });
 

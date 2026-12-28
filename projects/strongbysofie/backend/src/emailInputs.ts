@@ -12,6 +12,7 @@ import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
   EmailEnvelope,
+  FreeBookingEmailInput,
   NotificationConfirmation,
   ReceiptEmailInput,
 } from "@strongbysofie/email";
@@ -74,11 +75,32 @@ export type ReceiptEmailContext = {
   readonly receipt: Receipt;
 };
 
+/** A booking let in for free, as `bookings.freeEmailContext` hands it over, with its page's address. */
+export type FreeEmailContext = {
+  readonly bookingUrl: string;
+  /** For the calendar links; `null` when the course is no longer on the site. */
+  readonly calendar: BookedCalendar | null;
+  readonly course: Pick<
+    BookingEmailContext["course"],
+    "sessions" | "startDate" | "title" | "weeks"
+  >;
+  readonly locale: SupportedLocale;
+  readonly participant: { readonly email: string; readonly name: string };
+  readonly reference: string;
+  readonly sessionIds: ReadonlyArray<string>;
+};
+
 /**
  * Each chosen session day with its note, e.g. `Tisdagar 10:00–11:00 (Bara
  * mammor)`, or with its date for a single class.
  */
-function chosenDays(context: BookingNotificationContext, locale: SupportedLocale) {
+function chosenDays(
+  context: {
+    readonly booking: Pick<BookingNotificationContext["booking"], "sessionIds">;
+    readonly course: Pick<BookingNotificationContext["course"], "sessions" | "startDate" | "weeks">;
+  },
+  locale: SupportedLocale,
+) {
   const { booking, course } = context;
   const chosen = bookedSessions(course.sessions, booking.sessionIds);
   const lines = sessionLines(locale, {
@@ -220,6 +242,31 @@ export function receiptEmailInput(
     locale: context.locale,
     receipt: receiptView(context.receipt, context.locale),
     receiptNumber: context.receipt.number,
+    siteUrl: envelope.siteUrl,
+    subjectPrefix: envelope.subjectPrefix,
+  };
+}
+
+/** "You're in, on me": the booking's course and days, no amount and no receipt. */
+export function freeBookingEmailInput(
+  context: FreeEmailContext,
+  envelope: EmailEnvelope,
+): FreeBookingEmailInput {
+  const locale = context.locale;
+  return {
+    bookingUrl: context.bookingUrl,
+    calendar:
+      context.calendar === null
+        ? null
+        : bookingCalendarLinks(context.calendar, { locale, siteUrl: envelope.siteUrl }),
+    courseTitle: context.course.title[locale],
+    days: chosenDays(
+      { booking: { sessionIds: context.sessionIds }, course: context.course },
+      locale,
+    ),
+    firstName: firstName(context.participant.name),
+    locale,
+    reference: context.reference,
     siteUrl: envelope.siteUrl,
     subjectPrefix: envelope.subjectPrefix,
   };

@@ -47,6 +47,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminCaller, requireAdmin } from "./adminAccess";
+import { authComponent } from "./auth";
 import { bookingEmail } from "./bookingEmailMachine";
 import {
   bookingEmailStatuses,
@@ -108,11 +109,14 @@ export const bookingRateLimiter = new RateLimiter(components.rateLimiter, {
 });
 
 /**
- * What `bookings.markPaid` and `bookings.cancel` throw, as `ConvexError`
- * data, when they can't do what was asked.
+ * What `bookings.markPaid`, `bookings.letInFree` and `bookings.cancel`
+ * throw, as `ConvexError` data, when they can't do what was asked.
  *
  * - `BOOKING_NOT_FOUND`: no booking has that id.
- * - `BOOKING_CANCELLED` (`markPaid`): a cancelled booking can't be paid.
+ * - `BOOKING_CANCELLED` (`markPaid`, `letInFree`): a cancelled booking
+ *   can't be paid or let in.
+ * - `BOOKING_FREE` (`markPaid`, `cancel`): a booking let in for free is
+ *   final: it can't be paid or cancelled.
  * - `BOOKING_PAID` (`cancel`): a paid booking can't be cancelled; there are
  *   no refunds or credit receipts yet.
  * - `PAID_ON_INVALID` (`markPaid`): `paidOn` isn't a real `YYYY-MM-DD` date,
@@ -127,6 +131,7 @@ export const bookingRateLimiter = new RateLimiter(components.rateLimiter, {
 export type BookingAdminError = {
   code:
     | "BOOKING_CANCELLED"
+    | "BOOKING_FREE"
     | "BOOKING_NOT_FOUND"
     | "BOOKING_PAID"
     | "PAID_ON_INVALID"
@@ -436,12 +441,19 @@ export const changeConfirmationEmail = machineMutation({
 
 /**
  * A booking's status as the admin pages show it: `booked` while it holds
- * its places unpaid (`reserved`), then `paid` or
- * `cancelled`.
+ * its places unpaid (`reserved`), then `paid`, `free` or `cancelled`.
  */
 function adminStatus(state: BookingState): BookingStatus {
-  return state.kind === "paid" || state.kind === "cancelled" ? state.kind : "booked";
+  return state.kind === "reserved" ? "booked" : state.kind;
 }
+
+/** Who let a booking in for free and when: the `free` state's, `null` for any other. */
+function letInFreeOf(state: BookingState) {
+  return state.kind === "free" ? { at: state.at, byName: state.byName } : null;
+}
+
+/** `letInFreeOf`. */
+const letInFreeValidator = v.union(v.object({ at: v.number(), byName: v.string() }), v.null());
 
 /** A booking's receipt: the `paid` state's, `null` before. */
 function receiptOf(state: BookingState) {
@@ -505,6 +517,7 @@ const bookingViewValidator = bookingConfirmationValidator.omit("accessToken", "s
   status: v.union(
     v.literal("cancelled"),
     v.literal("confirmed"),
+    v.literal("free"),
     v.literal("paid"),
     v.literal("reserved"),
   ),
@@ -593,6 +606,8 @@ const adminBookingValidator = v.object({
   createdAt: v.number(),
   details: bookingDetailsValidator,
   id: v.id("bookings"),
+  /** When an admin let it in for free, and who (their account's name); `null` unless `free`. */
+  letInFree: letInFreeValidator,
   locale: supportedLocaleValidator,
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   paidOn: v.union(v.string(), v.null()),
@@ -643,6 +658,7 @@ async function adminBooking(
     details: bookingDetailsFromStored(booking.details),
     emails: await bookingEmailStatuses(ctx, booking._id),
     id: booking._id,
+    letInFree: letInFreeOf(booking.state),
     locale: booking.locale,
     paidOn: receipt?.payment.paidOn ?? null,
     participant: {
@@ -863,6 +879,7 @@ export const counts = query({
         return {
           booked: held.filter((booking) => adminStatus(booking.state) === "booked").length,
           courseId: course._id,
+          free: held.filter((booking) => booking.state.kind === "free").length,
           paid: held.filter((booking) => booking.state.kind === "paid").length,
           sessions: sessions.map((session) => ({ id: session.id, spotsLeft: session.spotsLeft })),
         };
@@ -874,6 +891,7 @@ export const counts = query({
       v.object({
         booked: v.number(),
         courseId: v.id("courses"),
+        free: v.number(),
         paid: v.number(),
         sessions: v.array(v.object({ id: v.string(), spotsLeft: v.union(v.number(), v.null()) })),
       }),
@@ -1135,7 +1153,7 @@ export const issueBookingReceipt = internalMutation({
  * number with `alreadyPaid: true`. Throws `Not authenticated` / `Not
  * authorized` for anyone who isn't an admin, and a `ConvexError`
  * `BookingAdminError` (`BOOKING_NOT_FOUND`, `BOOKING_CANCELLED`,
- * `PAID_ON_INVALID`, `RECEIPT_NUMBER_INVALID`, `RECEIPT_NUMBER_TAKEN`,
+ * `BOOKING_FREE`, `PAID_ON_INVALID`, `RECEIPT_NUMBER_INVALID`, `RECEIPT_NUMBER_TAKEN`,
  * `SELLER_MISSING`) otherwise.
  */
 export const markPaid = machineMutation({
@@ -1156,6 +1174,9 @@ export const markPaid = machineMutation({
     }
     if (booking.state.kind === "cancelled") {
       return throwAdminError("BOOKING_CANCELLED");
+    }
+    if (booking.state.kind === "free") {
+      return throwAdminError("BOOKING_FREE");
     }
     const now = Date.now();
     if (!isIsoDate(args.paidOn) || args.paidOn > stockholmDate(now)) {
@@ -1188,11 +1209,51 @@ export const markPaid = machineMutation({
 });
 
 /**
- * Admins: cancel a booking that isn't paid, which frees its places.
- * Cancelling a cancelled booking changes nothing. Throws `Not
+ * Admins: let the participant in for free ("Släpp in gratis"). The booking
+ * keeps its places and is final, like a paid one, but nothing was sold, so
+ * it gets no receipt and takes no receipt number: `ADMIN_LET_IN_FREE`
+ * stores when and who (the admin's account name), and its step queues an
+ * email saying it's free (`free`). No seller details are needed.
+ *
+ * A booking already let in, or already paid, changes nothing and answers
+ * so (`already`). Throws `Not authenticated` / `Not authorized` for anyone
+ * who isn't an admin, and a `ConvexError` `BookingAdminError`
+ * (`BOOKING_NOT_FOUND`, `BOOKING_CANCELLED`) otherwise.
+ */
+export const letInFree = machineMutation({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    if (!booking) {
+      return throwAdminError("BOOKING_NOT_FOUND");
+    }
+    if (booking.state.kind === "free" || booking.state.kind === "paid") {
+      return { already: booking.state.kind };
+    }
+    if (booking.state.kind === "cancelled") {
+      return throwAdminError("BOOKING_CANCELLED");
+    }
+    // The admin's own account: `requireAdmin` checked it is signed in.
+    const user = await authComponent.getAuthUser(ctx);
+    await bookingMachine.send(ctx, booking._id, {
+      byName: user.name,
+      type: "ADMIN_LET_IN_FREE",
+    });
+    await ctx.db.patch("bookings", booking._id, { updatedAt: Date.now() });
+    return { already: null };
+  },
+  returns: v.object({
+    already: v.union(v.literal("free"), v.literal("paid"), v.null()),
+  }),
+});
+
+/**
+ * Admins: cancel a booking that isn't paid or let in free, which frees its
+ * places. Cancelling a cancelled booking changes nothing. Throws `Not
  * authenticated` / `Not authorized` for anyone who isn't an admin, and a
- * `ConvexError` `BookingAdminError`: `BOOKING_NOT_FOUND`, or `BOOKING_PAID`
- * for a paid booking (no refunds or credit receipts yet).
+ * `ConvexError` `BookingAdminError`: `BOOKING_NOT_FOUND`, `BOOKING_PAID`
+ * for a paid booking (no refunds or credit receipts yet), or `BOOKING_FREE`.
  */
 export const cancel = machineMutation({
   args: { bookingId: v.id("bookings") },
@@ -1204,6 +1265,9 @@ export const cancel = machineMutation({
     }
     if (booking.state.kind === "paid") {
       return throwAdminError("BOOKING_PAID");
+    }
+    if (booking.state.kind === "free") {
+      return throwAdminError("BOOKING_FREE");
     }
     if (booking.state.kind !== "cancelled") {
       await bookingMachine.send(ctx, booking._id, { type: "ADMIN_CANCELLED" });
@@ -1351,6 +1415,58 @@ export const receiptEmailContext = internalQuery({
       locale: supportedLocaleValidator,
       participant: emailParticipantValidator,
       receipt: receiptValidator,
+    }),
+    v.null(),
+  ),
+});
+
+/**
+ * What the "you're in for free" email is written from: the booking's days,
+ * course and link. `null` for a booking that wasn't let in free.
+ */
+export const freeEmailContext = internalQuery({
+  args: { bookingId: v.id("bookings") },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    const course = booking ? await ctx.db.get("courses", booking.courseId) : null;
+    if (!booking || !course || booking.state.kind !== "free") {
+      return null;
+    }
+    return {
+      accessTokenEncrypted: booking.accessTokenEncrypted,
+      calendar: await bookedCalendar(ctx, booking),
+      course: {
+        sessions: course.sessions,
+        startDate: course.startDate,
+        title: course.title,
+        weeks: course.weeks,
+      },
+      locale: booking.locale,
+      participant: { email: booking.participant.email, name: booking.participant.name },
+      reference: booking.reference,
+      sessionIds: booking.sessionIds,
+    };
+  },
+  returns: v.union(
+    v.object({
+      accessTokenEncrypted: v.string(),
+      calendar: v.union(
+        v.object({
+          courseRef: v.string(),
+          sessions: v.array(v.object({ id: v.string(), weekday: weekdayValidator })),
+        }),
+        v.null(),
+      ),
+      course: v.object({
+        sessions: v.array(courseSessionValidator),
+        startDate: v.string(),
+        title: localizedValidator,
+        weeks: v.number(),
+      }),
+      locale: supportedLocaleValidator,
+      participant: emailParticipantValidator,
+      reference: v.string(),
+      sessionIds: v.array(v.string()),
     }),
     v.null(),
   ),

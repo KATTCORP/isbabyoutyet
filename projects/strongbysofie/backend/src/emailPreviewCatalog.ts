@@ -13,6 +13,7 @@ export const EMAIL_PREVIEW_IDS = [
   "booking-confirmation",
   "booking-notification",
   "receipt",
+  "free-booking",
   "password-reset",
 ] as const;
 
@@ -27,6 +28,7 @@ export const EMAIL_PREVIEWS = {
     "single-pay-later",
   ],
   "booking-notification": ["course", "single"],
+  "free-booking": ["course", "single"],
   "password-reset": ["default"],
   receipt: ["course", "single"],
 } as const satisfies Record<EmailPreviewId, ReadonlyArray<string>>;
@@ -42,9 +44,9 @@ export const EMAIL_PREVIEW_VATS = ["registered", "unregistered"] as const;
 
 export type EmailPreviewVat = (typeof EMAIL_PREVIEW_VATS)[number];
 
-/** The emails whose prices say something about VAT: all but the password reset. */
+/** The emails whose prices say something about VAT: all but the password reset and the free one. */
 export function previewShowsVat(email: EmailPreviewId) {
-  return email !== "password-reset";
+  return email !== "password-reset" && email !== "free-booking";
 }
 
 /** The VAT case `vat` names, else the first. */

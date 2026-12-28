@@ -4,12 +4,14 @@ import type { EmailContent, RenderedEmail } from "./content";
 import {
   bookingConfirmationContent,
   bookingNotificationContent,
+  freeBookingContent,
   passwordResetContent,
   receiptContent,
 } from "./emails";
 import type {
   BookingConfirmationEmailInput,
   BookingNotificationEmailInput,
+  FreeBookingEmailInput,
   PasswordResetEmailInput,
   ReceiptEmailInput,
 } from "./emails";
@@ -41,6 +43,10 @@ export async function renderBookingNotificationEmail(input: BookingNotificationE
 
 export async function renderReceiptEmail(input: ReceiptEmailInput) {
   return await renderContent(receiptContent(input));
+}
+
+export async function renderFreeBookingEmail(input: FreeBookingEmailInput) {
+  return await renderContent(freeBookingContent(input));
 }
 
 export async function renderPasswordResetEmail(input: PasswordResetEmailInput) {

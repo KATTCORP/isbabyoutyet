@@ -105,17 +105,19 @@ export const DEMO_SELLER: Seller = {
 /**
  * Where the demo seller's own receipt numbers got to before the site took
  * over the series, as Sofie's had: the demo bookings' receipts carry on
- * from it, `2026-062` to `2026-073`, so "mark as paid" suggests `2026-074`.
+ * from it, `2026-062` to `2026-072`, so "mark as paid" suggests `2026-073`.
+ * The one let in for free takes no number.
  */
 export const DEMO_RECEIPTS_BY_HAND = { next: 62, year: 2026 } as const satisfies {
   next: number;
   year: number;
 };
 
-/** A demo booking's state: unpaid, paid on a day in a way, or cancelled. */
+/** A demo booking's state: unpaid, paid on a day in a way, let in for free on a day, or cancelled. */
 type DemoBookingState =
   | { readonly kind: "booked" }
   | { readonly kind: "cancelled" }
+  | { readonly kind: "free"; readonly on: string }
   | { readonly kind: "paid"; readonly method: PaymentMethod; readonly paidOn: string };
 
 export type DemoBooking = {
@@ -156,7 +158,8 @@ const BOTH_DAYS = ["tue", "thu"];
  *
  * - the autumn mammaträning is full and paid on both days (8 of 8);
  * - the spring one has one place left on Tuesdays (7 of 8) and five on
- *   Thursdays, with paid, unpaid and one cancelled booking;
+ *   Thursdays, with paid, unpaid, one let in for free and one cancelled
+ *   booking;
  * - the women's course and the single class have a few each.
  *
  * Fewer than 30 in all: the site-wide limit in `bookings.start` counts rows
@@ -289,7 +292,8 @@ export const DEMO_BOOKINGS: ReadonlyArray<DemoBooking> = [
     lastName: "Testberg",
     locale: "sv",
     sessionIds: ["tue"],
-    state: paid("2026-12-09"),
+    // Let in for free ("Släpp in gratis"): no receipt.
+    state: { kind: "free", on: "2026-12-09" },
   },
   {
     bookedOn: "2026-12-05",

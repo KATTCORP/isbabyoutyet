@@ -346,6 +346,8 @@ async function markSent(ctx: JobCtx<DataModel>, row: Doc<"bookingEmails">) {
       });
       return;
     }
+    // Its own row says where it stands: the booking keeps no time for it.
+    case "free":
     case "notification": {
       return;
     }
@@ -386,12 +388,13 @@ export const bookingEmail = defineMachine(
   {
     callers: { admin: "Only an admin can do that." },
     description:
-      "One email a booking sends (its confirmation, an admin's notification, its receipt): its attempts and retries until Resend takes it, then what Resend's webhooks report.",
+      "One email a booking sends (its confirmation, an admin's notification, its receipt or that it's free): its attempts and retries until Resend takes it, then what Resend's webhooks report.",
     events: {
       admin: { ADMIN_MARKED_HANDLED: {}, ADMIN_RETRIED: {} },
       booking: {
         BOOKING_CANCELLED: {},
         CONFIRMATION_REQUESTED: {},
+        FREE_REQUESTED: {},
         RECEIPT_REQUESTED: {},
         REPLACED: {},
       },
@@ -573,6 +576,12 @@ export const bookingEmail = defineMachine(
           EMAIL_REQUESTED: {
             description:
               "A booking's first confirmation (bookings.start) or an admin's notification (the booking's notifyAdmins job) is due: written down, and its first attempt scheduled.",
+            effect: "begin",
+            job: "attempt",
+            to: "sending",
+          },
+          FREE_REQUESTED: {
+            description: "Its booking's ADMIN_LET_IN_FREE: the email that it's free.",
             effect: "begin",
             job: "attempt",
             to: "sending",

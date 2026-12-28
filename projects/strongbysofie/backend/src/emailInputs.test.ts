@@ -1,12 +1,18 @@
 import {
   renderBookingConfirmationEmail,
   renderBookingNotificationEmail,
+  renderFreeBookingEmail,
   renderReceiptEmail,
 } from "@strongbysofie/email";
 import type { EmailEnvelope } from "@strongbysofie/email";
 import { expect, test } from "vitest";
-import { confirmationEmailInput, notificationEmailInput, receiptEmailInput } from "./emailInputs";
-import type { BookingEmailContext, ReceiptEmailContext } from "./emailInputs";
+import {
+  confirmationEmailInput,
+  freeBookingEmailInput,
+  notificationEmailInput,
+  receiptEmailInput,
+} from "./emailInputs";
+import type { BookingEmailContext, FreeEmailContext, ReceiptEmailContext } from "./emailInputs";
 import type { SellerPayment } from "./payment";
 import { buildReceipt, openedReceipt, receiptView } from "./receipts";
 
@@ -326,4 +332,34 @@ test("a VAT-registered seller's receipt email has the VAT and her VAT number", a
   const en = await email("en");
   expect(en.text).toContain("VAT number: SE900101980201");
   expect(en.text).toContain("of which VAT (6%): SEK 93.40 (SEK 1,556.60 excl. VAT)");
+});
+
+test("the free-place email names the days booked, with their notes, and links them while the course is on the site", async () => {
+  const booking = context();
+  const free: FreeEmailContext = {
+    bookingUrl: BOOKING_URL,
+    calendar: { courseRef: COURSE_ID, sessions: [{ id: "tue", weekday: 2 }] },
+    course: booking.course,
+    locale: "sv",
+    participant: { email: "anna@example.com", name: "Anna Andersson" },
+    reference: "Q2MXHP",
+    sessionIds: ["tue"],
+  };
+  const sv = await renderFreeBookingEmail(freeBookingEmailInput(free, PRODUCTION));
+  const en = await renderFreeBookingEmail(
+    freeBookingEmailInput({ ...free, calendar: null, locale: "en" }, PREVIEW),
+  );
+
+  expect(sv.subject).toBe("Du är med, jag bjuder: Mammaträning vår 💛");
+  expect(sv.text).toContain("Hej Anna!");
+  expect(sv.text).toContain("Dag: Tisdagar 10:00–11:00 (Bara mammor)");
+  expect(sv.text).toContain(
+    `Öppna i kalendern: https://strongbysofie.se/calendar/${COURSE_ID}.ics?sessions=tue&lang=sv`,
+  );
+  expect(sv.text).not.toContain("kr");
+  // A course gone from the site gets no links; the booking's page is always there.
+  expect(en.subject).toBe("[Preview] You're in, on me: Postnatal training, spring 💛");
+  expect(en.text).toContain("Day: Tuesdays 10:00–11:00 (Mums only)");
+  expect(en.text).not.toContain("/calendar/");
+  expect(en.text).toContain(BOOKING_URL);
 });

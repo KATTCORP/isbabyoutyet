@@ -47,9 +47,9 @@ const AUTUMN = adminCourse({
 });
 
 const COUNTS = new Map<string, CourseBookingCount>([
-  ["spring", { booked: 2, paid: 3, sessions: [{ id: "tue", spotsLeft: 3 }] }],
+  ["spring", { booked: 2, free: 0, paid: 3, sessions: [{ id: "tue", spotsLeft: 3 }] }],
   // Still `open`, but nobody fits on its only day.
-  ["full", { booked: 0, paid: 8, sessions: [{ id: "tue", spotsLeft: 0 }] }],
+  ["full", { booked: 0, free: 0, paid: 8, sessions: [{ id: "tue", spotsLeft: 0 }] }],
 ]);
 
 type ListProps = {

@@ -42,6 +42,7 @@ export const emailNames = {
     hint: m.admin_email_booking_notification_hint,
     name: m.admin_email_booking_notification,
   },
+  "free-booking": { hint: m.admin_email_free_booking_hint, name: m.admin_email_free_booking },
   "password-reset": { hint: m.admin_email_password_reset_hint, name: m.admin_email_password_reset },
   receipt: { hint: m.admin_email_receipt_hint, name: m.admin_email_receipt },
 } as const satisfies Record<EmailPreviewId, { hint: () => string; name: () => string }>;
