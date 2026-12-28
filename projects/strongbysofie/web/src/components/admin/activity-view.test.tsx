@@ -7,6 +7,7 @@ import { expect, test, vi } from "vitest";
 
 import { ActivityView } from "@/components/admin/activity-view";
 import type { ActivityFilter } from "@/components/admin/activity-view";
+import { gapLabel } from "@/lib/admin-bookings";
 import { loadPele } from "@/lib/machine-diagram";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
@@ -261,6 +262,51 @@ test("one booking's diagrams: where each machine is, the path drawn, and the ste
   expect([...(booking?.querySelectorAll("[data-taken]") ?? [])].length).toBe(1);
   // The drawing is hidden from screen readers: the list says the same.
   expect(notice?.querySelector(".machine-diagram")?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("each step says how long after the same booking's previous step it came, whatever is between", async () => {
+  const step = PAGE.rows[0]!;
+  using view = await renderWithRouter(
+    <ActivityView
+      diagrams={null}
+      filter={EVERYTHING}
+      locale="sv"
+      onFilter={vi.fn()}
+      page={{
+        nextBefore: null,
+        rows: [
+          { ...step, at: AT + 2340 },
+          { ...step, at: AT + 500, bookingId: bookingId("b2") },
+          { ...step, at: AT + 340 },
+          { ...step, at: AT },
+        ],
+      }}
+    />,
+  );
+  const rows = [...view.container.querySelectorAll("[data-activity-row]")];
+  expect(rows.map((row) => row.querySelector("[data-activity-gap]")?.textContent)).toEqual([
+    m.admin_activity_later({ duration: gapLabel(2000, "sv") }),
+    undefined,
+    m.admin_activity_later({ duration: gapLabel(340, "sv") }),
+    undefined,
+  ]);
+});
+
+test("a gap is told in the largest unit that fits, down to milliseconds", () => {
+  const gaps = [0, 340, 999, 1000, 2450, 59_999, 90_000, 5_400_000, 86_400_000, 216_000_000];
+  // `Intl` puts a no-break space before the unit.
+  expect(gaps.map((gap) => gapLabel(gap, "sv").replaceAll(/\s/g, " "))).toEqual([
+    "0 ms",
+    "340 ms",
+    "999 ms",
+    "1 s",
+    "2,4 s",
+    "59,9 s",
+    "1,5 min",
+    "1,5 tim",
+    "1 d",
+    "2,5 d",
+  ]);
 });
 
 test("nothing to show says so", async () => {
