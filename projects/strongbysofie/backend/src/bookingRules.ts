@@ -7,6 +7,7 @@ import { fullName } from "./bookings";
 import type { BookingConfirmation, BookingDetails, BookingParticipant } from "./bookings";
 import { hasEnded } from "./courseRules";
 import type { CourseFields } from "./courseRules";
+import { normalizePhone } from "./phone";
 
 /**
  * Why a booking can't be made. The booking form shows each as a message.
@@ -24,6 +25,7 @@ export const BOOKING_PROBLEMS = [
   "HEALTH_TOO_LONG",
   "INSTAGRAM_INVALID",
   "LAST_NAME_INVALID",
+  "PHONE_INVALID",
   "PRICE_MISSING",
   "SESSION_DUPLICATE",
   "SESSION_FULL",
@@ -180,6 +182,11 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
   if (email === null) {
     problems.push("EMAIL_INVALID");
   }
+  const phoneInput = (request.participant.phone ?? "").trim();
+  const phone = phoneInput === "" ? null : normalizePhone(phoneInput);
+  if (phoneInput !== "" && phone === null) {
+    problems.push("PHONE_INVALID");
+  }
 
   const health = request.details.health.trim();
   if (health.length > HEALTH_MAX_LENGTH) {
@@ -215,6 +222,7 @@ export function checkBooking(input: BookingCheckInput): BookingCheck {
         firstName,
         lastName,
         name: fullName({ firstName, lastName }),
+        phone,
       },
       sessionIds: [...request.sessionIds],
       sessionsPerWeek,

@@ -14,6 +14,7 @@ function row(overrides: Partial<BookingCsvRow>): BookingCsvRow {
     lastName: "Andersson",
     name: "Anna Andersson",
     paidOn: null,
+    phone: "+46701740605",
     receiptNumber: null,
     reference: "NA2222",
     status: "booked",
@@ -37,6 +38,7 @@ test("the file starts with a byte order mark and a header, and has one line per 
     "Förnamn",
     "Efternamn",
     "E-post",
+    "Telefon",
     "Dagar",
     "Belopp (kr)",
     "Bokningsnummer",
@@ -46,7 +48,7 @@ test("the file starts with a byte order mark and a header, and has one line per 
     "Betald",
     "Kurs",
   ]);
-  expect(first?.split(";")).toHaveLength(12);
+  expect(first?.split(";")).toHaveLength(13);
   expect(second).toContain("Bea Berg");
   expect(rest).toBe("");
 });
@@ -62,6 +64,7 @@ test("a row is semicolon-separated, who booked first, with the dates as they are
       "Anna",
       "Andersson",
       "anna@example.com",
+      "070-174 06 05",
       "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
       "1650",
       "NA2222",
@@ -77,13 +80,22 @@ test("a row is semicolon-separated, who booked first, with the dates as they are
 test("an unpaid booking leaves its receipt number and payment date empty", () => {
   const [, line] = lines(bookingsCsv([row({})]));
 
-  expect(line?.split(";").slice(9, 11)).toEqual(["", ""]);
+  expect(line?.split(";").slice(10, 12)).toEqual(["", ""]);
 });
 
 test("a booking made before the form asked for first and last name apart has its full name only", () => {
   const [, line] = lines(bookingsCsv([row({ firstName: null, lastName: null })]));
 
   expect(line?.split(";").slice(0, 4)).toEqual(["Anna Andersson", "", "", "anna@example.com"]);
+});
+
+test("a phone number is text in a spreadsheet, and empty when not given", () => {
+  const phoneOf = (phone: string | null) => lines(bookingsCsv([row({ phone })]))[1]?.split(";")[4];
+
+  // Excel shows the apostrophe of a guarded cell, so a Swedish mobile is written without its "+".
+  expect(phoneOf("+46701740605")).toBe("070-174 06 05");
+  expect(phoneOf("+447700900123")).toBe("'+447700900123");
+  expect(phoneOf(null)).toBe("");
 });
 
 test("a semicolon, a quote and a line break are quoted, with quotes doubled", () => {

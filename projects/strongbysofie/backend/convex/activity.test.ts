@@ -71,9 +71,10 @@ test("the log pages by booking, newest booked first, and carries no personal dat
   });
   const later = new Set(second?.rows.map((row) => row.reference));
   expect([...later].filter((reference) => references.has(reference))).toEqual([]);
-  // Who booked is never in it: no address, no name.
+  // Who booked is never in it: no address, no phone number, no name.
   const text = JSON.stringify([first, second]);
   expect(text).not.toContain("@");
+  expect(text).not.toContain("+46");
   for (const demo of DEMO_BOOKINGS) {
     expect(text).not.toContain(demo.lastName);
   }

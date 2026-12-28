@@ -21,6 +21,7 @@ export type BookingErrorField =
   | "health"
   | "instagramHandle"
   | "lastName"
+  | "phone"
   | "root"
   | "sessionIds";
 
@@ -63,6 +64,7 @@ const problemErrors = {
   }),
   INSTAGRAM_INVALID: () => ({ field: "instagramHandle", message: m.book_validation_instagram() }),
   LAST_NAME_INVALID: () => ({ field: "lastName", message: m.book_validation_last_name() }),
+  PHONE_INVALID: () => ({ field: "phone", message: m.book_validation_phone() }),
   PRICE_MISSING: (context) => ({
     field: "sessionIds",
     message: m.book_total_unavailable({

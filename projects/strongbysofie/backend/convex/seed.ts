@@ -296,6 +296,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
       firstName: demo.firstName,
       lastName: demo.lastName,
       name: fullName(demo),
+      phone: demo.phone,
     },
     reference:
       `SBSDEM${DEMO_REFERENCE_LETTERS.charAt(index % DEMO_REFERENCE_LETTERS.length)}${String(index).padStart(2, "2")}`.padEnd(

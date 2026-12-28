@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { normalizePhone } from "./phone";
+import { formatPhone, normalizePhone } from "./phone";
 
 test("every common way of writing a Swedish mobile number is stored the same", () => {
   for (const typed of [
@@ -11,6 +11,7 @@ test("every common way of writing a Swedish mobile number is stored the same", (
     "+46 (0)70-123 45 67",
     "0046 70 123 45 67",
     " 070.123.45.67 ",
+    "\u202D070\u2011123\u00A045\u00A067\u202C",
   ]) {
     expect(normalizePhone(typed)).toBe("+46701234567");
   }
@@ -45,4 +46,10 @@ test("too few digits, too many, letters and a foreign number without a country c
   ]) {
     expect(normalizePhone(typed)).toBeNull();
   }
+});
+
+test("a Swedish mobile reads as people write it, any other number as it is stored", () => {
+  expect(formatPhone("+46701740605")).toBe("070-174 06 05");
+  expect(formatPhone("+4640123456")).toBe("+4640123456");
+  expect(formatPhone("+447700900123")).toBe("+447700900123");
 });

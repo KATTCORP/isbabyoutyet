@@ -1,9 +1,9 @@
 /**
- * Reading a phone number someone typed. Only `normalizeSwish`
- * (`payment.ts`) uses it now, for a Swish number that is a mobile; the
- * booking form no longer asks for a phone number. A number without a
- * country code is read as Swedish; one that starts with `+` or `00` may be
- * from anywhere. The answer is E.164 (`+46701234567`).
+ * Reading a phone number someone typed: the booking form's optional one
+ * (`bookingRules.ts`), and a Swish number that is a mobile
+ * (`normalizeSwish` in `payment.ts`). A number without a country code is
+ * read as Swedish; one that starts with `+` or `00` may be from anywhere. The
+ * answer is E.164 (`+46701234567`).
  *
  * Swedish numbers are checked against the Swedish numbering plan's shape
  * (a mobile is 07x and seven more digits, a landline an area code and five
@@ -76,13 +76,14 @@ function isSwedishNational(digits: string) {
 
 /**
  * A phone number as E.164 (`+46701234567`), or `null` when it isn't one.
- * Spaces, dashes, dots and brackets are ignored. Accepts `070-123 45 67`,
+ * Spaces, dashes of every kind, dots, brackets and the invisible marks a
+ * phone puts around a copied number are ignored. Accepts `070-123 45 67`,
  * `0701234567`, `+46 70 123 45 67`, `+46 (0)70 123 45 67`, `0046 70…`,
  * Swedish landlines (`040-12 34 56`), and other countries' numbers with
  * their country code (`+44 7700 900123`, `0044…`).
  */
 export function normalizePhone(input: string): string | null {
-  const compact = input.replaceAll(/[\s\-().]/g, "");
+  const compact = input.replaceAll(/[\s().\p{Pd}\p{Cf}]/gu, "");
   const international = /^(?:\+|00)(\d+)$/.exec(compact)?.[1];
   if (international === undefined) {
     const national = /^0(\d+)$/.exec(compact)?.[1] ?? "";
@@ -100,4 +101,13 @@ export function normalizePhone(input: string): string | null {
     subscriber.length >= 6 &&
     subscriber.length <= 14;
   return valid ? `+${international}` : null;
+}
+
+/**
+ * An E.164 number as Sofie reads it: a Swedish mobile as `070-123 45 67`
+ * (text in a spreadsheet too, where `+46…` would be a formula or a number),
+ * any other as it is.
+ */
+export function formatPhone(e164: string) {
+  return e164.replace(/^\+46(7\d)(\d{3})(\d{2})(\d{2})$/, "0$1-$2 $3 $4");
 }

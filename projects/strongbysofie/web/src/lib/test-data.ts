@@ -11,7 +11,8 @@ import type { CourseFormValues } from "@/lib/course-form";
  * fetches it.
  *
  * Nobody here is real: the email address is at example.com, which
- * delivers to no one.
+ * delivers to no one, and the phone number is from the range PTS keeps for
+ * fiction.
  */
 
 /** What a test booking types into the booking form, apart from its days. */
@@ -22,6 +23,7 @@ export type TestBooking = {
   readonly health: string;
   readonly instagramHandle: string;
   readonly lastName: string;
+  readonly phone: string;
 };
 
 /**
@@ -37,6 +39,7 @@ export function testBooking(suffix: number): TestBooking {
     health: "Testbokning. Lite ont i ena axeln sedan förlossningen.",
     instagramHandle: "test.tranar",
     lastName: `Testsson ${suffix}`,
+    phone: "070-174 06 12",
   };
 }
 

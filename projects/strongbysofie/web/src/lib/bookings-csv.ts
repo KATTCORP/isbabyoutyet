@@ -1,4 +1,5 @@
 import type { BookingStatus } from "@strongbysofie/backend/src/bookings";
+import { formatPhone } from "@strongbysofie/backend/src/phone";
 import { stockholmDate } from "@strongbysofie/backend/src/timeZone";
 
 import { bookingStatusLabel } from "@/lib/admin-bookings";
@@ -6,7 +7,7 @@ import { m } from "@/paraglide/messages";
 
 /**
  * The admin's bookings as a CSV file, for Sofie's own overview: who first
- * (name, then first and last name apart, and email, in the order her
+ * (name, then first and last name apart, email and phone, in the order her
  * booking form asks them), semicolon-separated with a byte order mark,
  * which is what Excel in Swedish opens as columns with å, ä and ö intact.
  */
@@ -29,6 +30,8 @@ export type BookingCsvRow = {
   readonly name: string;
   /** `YYYY-MM-DD`; `null` unless paid. */
   readonly paidOn: string | null;
+  /** E.164; `null` when not given: its cell is empty. */
+  readonly phone: string | null;
   readonly receiptNumber: string | null;
   readonly reference: string;
   readonly status: BookingStatus;
@@ -65,6 +68,7 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
     m.admin_csv_first_name(),
     m.admin_csv_last_name(),
     m.admin_csv_email(),
+    m.admin_csv_phone(),
     m.admin_csv_days(),
     m.admin_csv_amount(),
     m.admin_csv_reference(),
@@ -80,6 +84,7 @@ export function bookingsCsv(rows: ReadonlyArray<BookingCsvRow>) {
       row.firstName ?? "",
       row.lastName ?? "",
       row.email,
+      row.phone === null ? "" : formatPhone(row.phone),
       row.days,
       String(row.amountSek),
       row.reference,

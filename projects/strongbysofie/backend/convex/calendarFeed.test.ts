@@ -100,8 +100,9 @@ test("the feed answers every course, drafts too, with counts, and nothing for a 
   expect(full?.sessions.map((session) => session.booked)).toEqual(
     full?.sessions.map(() => full.spotsPerSession),
   );
-  // Counts only: nobody's name, email or personnummer.
+  // Counts only: nobody's name, email, phone number or personnummer.
   expect(JSON.stringify(courses)).not.toContain("@example.com");
+  expect(JSON.stringify(courses)).not.toContain("+46");
   expect(new Set(courses?.flatMap((course) => Object.keys(course)))).toEqual(
     new Set([
       "id",

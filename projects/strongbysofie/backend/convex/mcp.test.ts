@@ -271,7 +271,8 @@ test("list_courses answers every live course, drafts included, with its places, 
       expect(text).not.toContain(detail);
     }
   }
-  for (const forbidden of ["participant", "email", "reference", "accessToken"]) {
+  expect(text).not.toContain("+46");
+  for (const forbidden of ["participant", "email", "phone", "reference", "accessToken"]) {
     expect(text).not.toContain(forbidden);
   }
 });

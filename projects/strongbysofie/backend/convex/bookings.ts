@@ -296,7 +296,14 @@ export const start = machineMutation({
   handler: async (ctx, args): Promise<BookingStartResult> => {
     const now = Date.now();
     const course = await getLiveCourse(ctx, args.courseId);
-    const check = checkBooking({ course, request: args, today: stockholmDate(now) });
+    const check = checkBooking({
+      course,
+      request: {
+        ...args,
+        participant: { ...args.participant, phone: args.participant.phone ?? null },
+      },
+      today: stockholmDate(now),
+    });
     if (!check.ok) {
       return rejected({ fullSessionIds: [], problems: [...check.problems] });
     }
@@ -331,6 +338,7 @@ export const start = machineMutation({
           firstName: accepted.participant.firstName,
           lastName: accepted.participant.lastName,
           name: accepted.participant.name,
+          phone: accepted.participant.phone,
         },
         reference,
         sessionIds: [...accepted.sessionIds],
@@ -615,6 +623,8 @@ const adminBookingValidator = v.object({
     ...namePartsValidator.fields,
     /** The full name, "First Last". */
     name: v.string(),
+    /** E.164; `null` when not given. */
+    phone: v.union(v.string(), v.null()),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -649,6 +659,7 @@ async function adminBooking(
       email: booking.participant.email,
       ...participantNamePartsFromStored(booking.participant),
       name: booking.participant.name,
+      phone: booking.participant.phone ?? null,
     },
     paymentMethod: receipt?.payment.method ?? null,
     receiptEmailedAt: booking.emails.receiptSentAt,
@@ -766,6 +777,8 @@ const bookingSummaryValidator = v.object({
     ...namePartsValidator.fields,
     /** The full name, "First Last". */
     name: v.string(),
+    /** E.164; `null` when not given. */
+    phone: v.union(v.string(), v.null()),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -812,6 +825,7 @@ export const listAll = query({
             email: booking.participant.email,
             ...participantNamePartsFromStored(booking.participant),
             name: booking.participant.name,
+            phone: booking.participant.phone ?? null,
           },
           paymentMethod: receipt?.payment.method ?? null,
           receiptNumber: receipt?.number ?? null,

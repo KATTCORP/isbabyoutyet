@@ -372,24 +372,24 @@ status says) says so, with how to reach Sofie, instead of the form.
      left on each and the price for the days picked.
   2. "Om dig 💕": "Förnamn" and "Efternamn" (side by side, also on a
      phone), "E-post (för bokningsbekräftelse och kvitto)"; then, all
-     optional, Instagram username (with her text about the round's group
-     chat: a username given means she adds them), health and injuries (a
-     help text per course kind), and for mammaträning the baby's age at
-     the start.
+     optional, a phone number, Instagram username (with her text about the
+     round's group chat: a username given means she adds them), health and
+     injuries (a help text per course kind), and for mammaträning the
+     baby's age at the start.
   3. "Redo att köra? 🥊": "Jag är redo ✨" under her statement about
      listening to your body, and "Jag godkänner" under the course kind's
      terms. Both boxes must be ticked.
 
   Under the button: "Du betalar ingenting nu. Hur du betalar får du på
-  mejl från mig. 💌" No address, personnummer or phone number: a receipt
+  mejl från mig. 💌" No address or personnummer: a receipt
   needs only the name. No experience question, no separate group chat box.
 
 - **Made for a phone.** The days are big cards that ink in with the
   site's offset ink edge when ticked and sink when pressed. The three
   steps have numbered badges that turn into ticks from the top as each is
   filled in (the optional questions only hold "Om dig" back when one is
-  too long or not a handle); nothing is marked wrong until the button is
-  pressed. The button sits on a bar with the days picked and their price,
+  too long, not a phone number or not a handle); nothing is marked
+  wrong until the button is pressed. The button sits on a bar with the days picked and their price,
   sticky along the bottom from the moment the form comes into view and
   settling at its end (`BookingBar` in
   [`booking-form.tsx`](src/components/booking/booking-form.tsx)); it
@@ -596,11 +596,14 @@ Seven sections, in the header of every admin page:
   backend's fake sender only logs it.
 - **CSV** ([`bookings-csv.ts`](src/lib/bookings-csv.ts)): name, first
   name, last name (empty for a booking made before the form asked for
-  them apart) and email first, then days, amount, reference, status,
-  dates, receipt number and course. Health and injuries stay out of it. Semicolons, a
+  them apart), email and phone (empty when not given) first, then days,
+  amount, reference, status, dates, receipt number and course. Health and injuries stay out of it. Semicolons, a
   byte order mark and CRLF for Excel in Swedish; cells with `;`, `"` or a
   line break are quoted; a cell that would be read as a formula (starting
   with `=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe.
+  Excel shows that apostrophe, so a Swedish mobile is written
+  `070-123 45 67` (`formatPhone`), which stays text with its zero; only
+  other numbers keep their `+`, and get the apostrophe.
 - **Names of the CSV and the zip**
   ([`export-filename.ts`](src/lib/export-filename.ts)): the filters that
   were on, then six characters of the content's SHA-256, as

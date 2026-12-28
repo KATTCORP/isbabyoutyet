@@ -94,3 +94,24 @@ test("personal data is cut out too: email addresses, personnummer, reset links",
       "booking.confirmation_undeliverable { reason: '[email] bounced', pnr: '[personnummer]' } /auth/reset-password?token=[token]",
   });
 });
+
+test.each([
+  "+46701740605",
+  "070-174 06 05",
+  "0701740605",
+  "070 174 06 05",
+  "+46 (0)70 174 06 05",
+  "0046701740605",
+  "+447700900123",
+])("a phone number written %s is cut out", (phone) => {
+  expect(redactSecrets(`{ phone: '${phone}' } tel:${phone} a\\n${phone}.`)).toBe(
+    String.raw`{ phone: '[phone]' } tel:[phone] a\n[phone].`,
+  );
+});
+
+test("a time, a date, an amount and an id are no phone number", () => {
+  const text =
+    "2027-01-07T07:00:00.000+01:00 1765958400000 2027-07012345678 1650 a0701740605b 0.0701740605";
+
+  expect(redactSecrets(text)).toBe(text);
+});

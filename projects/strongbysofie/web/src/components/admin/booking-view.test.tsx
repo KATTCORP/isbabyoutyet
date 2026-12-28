@@ -29,6 +29,7 @@ const BEA_PAID = openedBooking({
     ...ANNA.participant,
     email: "bea@example.com",
     name: "Bea Berg",
+    phone: null,
   },
   paymentMethod: "swish",
   receiptNumber: "2027-001",
@@ -135,6 +136,7 @@ test("a booking's page shows everything about it, and leads back to the list as 
       "Mammaträning vår",
       "Tisdagar 10:00–11:00, Torsdagar 10:00–11:00",
       "anna@example.com",
+      m.admin_bookings_phone(),
       "NA2222",
       "4 månader",
       "@anna.tranar",
@@ -148,6 +150,7 @@ test("a booking's page shows everything about it, and leads back to the list as 
       "/admin/bookings?course=course-mamma&status=booked",
     );
     expect(hrefOf("Mammaträning vår")).toBe("/admin/courses/course-mamma");
+    expect(hrefOf("070-174 06 05")).toBe("tel:+46701740605");
     expect(hrefOf(m.admin_booking_history())).toBe("/admin/advanced/activity?reference=NA2222");
     expect(screen.queryByRole("button", { name: m.admin_receipt_download() })).toBeNull();
   }
@@ -160,6 +163,18 @@ test("a booking's page shows everything about it, and leads back to the list as 
     onMarkPaid: paying(),
   });
   expect(hrefOf(m.admin_bookings_back())).toBe("/admin/bookings");
+});
+
+test("a booking without a phone number says nothing about one", async () => {
+  using _view = await renderBooking({
+    booking: BEA_PAID,
+    filter: NO_FILTER,
+    onCancel: cancelling(),
+    onLetInFree: lettingIn(),
+    onMarkPaid: paying(),
+  });
+  expect(pageText()).not.toContain(m.admin_bookings_phone());
+  expect(document.querySelector('a[href^="tel:"]')).toBeNull();
 });
 
 test("a paid booking has its receipt to download, busy with one text until it is there, and no actions", async () => {
