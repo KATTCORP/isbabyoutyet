@@ -7,7 +7,7 @@ import {
   seedOwnedBaby,
   seedPendingLaborNotification,
   seedPushSubscriptions,
-  signUpTestUser,
+  createTestUser,
 } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { ScheduledNotificationToast } from "./scheduled-notification-toast";
@@ -23,10 +23,9 @@ async function renderToastResource(
 
 test("runs with empty notifications and no subscriptions", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
@@ -55,17 +54,15 @@ test("runs with empty notifications and no subscriptions", async () => {
 
 test("treats forbidden notification data as empty", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
-  const visitorId = await signUpTestUser(harness, {
+  const visitorId = await createTestUser(harness, {
     email: "visitor@example.com",
     name: "Visitor",
-    password: "password123",
   });
   await harness.withIdentity({ subject: visitorId });
 
@@ -93,10 +90,9 @@ test("treats forbidden notification data as empty", async () => {
 
 test("shows the exact subscriber count in a pending notification toast", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
@@ -132,10 +128,9 @@ test("shows the exact subscriber count in a pending notification toast", async (
 
 test("shows a pending notification countdown even with no subscribers", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });

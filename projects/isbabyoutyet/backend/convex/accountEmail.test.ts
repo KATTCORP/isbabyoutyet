@@ -3,11 +3,12 @@ import { expect, test } from "vitest";
 import { api, components } from "./_generated/api";
 import schema from "./schema";
 import { createAuth } from "./auth";
-import { modules, registerComponents, createBabyArgs } from "./test.setup";
+import { addSigningKey, createBabyArgs, modules, registerComponents } from "./test.setup";
 
 async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await addSigningKey(t);
   return t;
 }
 

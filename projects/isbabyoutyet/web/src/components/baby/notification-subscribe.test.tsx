@@ -9,7 +9,7 @@ import type { Id } from "@isbabyoutyet/backend/convex/_generated/dataModel";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
 import { installMatchMediaStub, stubNoWindowResource } from "@/test/stubJsdomWindow";
-import { seedOwnedBaby, signUpTestUser } from "@/test/convexTestSeed";
+import { seedOwnedBaby, createTestUser } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 import type { BrowserPushCapability } from "@/lib/browser-push-capability";
@@ -142,10 +142,9 @@ function queryClientResource(isSubscribedInConvex = true) {
 
 async function renderSubscribe(capability: BrowserPushCapability, audience: "visitor" | "manager") {
   const harnessCtx = await createConvexTestHarness({ identity: null });
-  await signUpTestUser(harnessCtx, {
+  await createTestUser(harnessCtx, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   const vapid = await loadQuery(
     harnessCtx.queryClient,

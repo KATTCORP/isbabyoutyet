@@ -8,7 +8,7 @@ import { expect, test, vi } from "vitest";
 import { makeResource } from "@isbabyoutyet/backend/convex/test.resource";
 import { LocaleProvider } from "@/lib/i18n";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { seedOwnedBaby, signUpTestUser, postTestUpdate } from "@/test/convexTestSeed";
+import { seedOwnedBaby, createTestUser, postTestUpdate } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 import { OnboardingHostWithSession, useCompleteOnboardingStep } from "./onboarding-host";
@@ -112,10 +112,9 @@ test("returns null for anonymous visitors", async () => {
 
 test("shows the checklist on first run without a welcome dialog", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
@@ -131,10 +130,9 @@ test("shows the checklist on first run without a welcome dialog", async () => {
 
 test("mounts authed onboarding host when progress is loaded", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -150,10 +148,9 @@ test("mounts authed onboarding host when progress is loaded", async () => {
 
 test("minimizes the checklist through the host mutation", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -187,10 +184,9 @@ test("highlights how to restore the guide after dismissal", async () => {
   await using _scrollTo = makeResource({}, () => {
     scrollTo.mockRestore();
   });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -220,10 +216,9 @@ test("highlights how to restore the guide after dismissal", async () => {
 
 test("renders the guide on any owner baby page", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -242,10 +237,9 @@ test("keeps the coachmark tip hidden until a tip target is activated", async () 
   await using _target = plantTourTarget("share_link");
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -268,10 +262,9 @@ test("auto-dismisses the checklist shortly after all steps are done", async () =
   });
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -297,10 +290,9 @@ test("auto-dismiss timer survives progress re-renders", async () => {
   });
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -326,10 +318,9 @@ test("Show me for settings scrolls, highlights, and completes on Got it", async 
   await using _target = plantTourTarget("explore_settings");
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -365,10 +356,9 @@ test("Show me for share scrolls the tour target into view", async () => {
   target.scrollIntoView = scrollIntoView;
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -395,10 +385,9 @@ test("Show me for share scrolls the tour target into view", async () => {
 
 test("Show me activates the tip even when the tour target is not in the DOM", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -420,10 +409,9 @@ test("messages-from-visitors tip scrolls, highlights, and completes on Got it wi
   await using _target = plantTourTarget("learn_encouragements");
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -470,10 +458,9 @@ test("messages-from-visitors tip scrolls, highlights, and completes on Got it wi
 
 test("authed onboarding host wires Convex mutations into the view", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -489,10 +476,9 @@ test("authed onboarding host wires Convex mutations into the view", async () => 
 
 test("useCompleteOnboardingStep returns the Convex mutation", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });
@@ -521,10 +507,9 @@ test("baby-page settings tip completes through the host Show me action", async (
   await using _target = plantTourTarget("explore_settings");
 
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Smith" });

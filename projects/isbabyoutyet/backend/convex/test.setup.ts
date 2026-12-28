@@ -4,7 +4,9 @@ import type { convexTest } from "convex-test";
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import migrationsSchema from "../node_modules/@convex-dev/migrations/dist/component/schema.js";
 import babyAuditLogSchema from "../node_modules/convex-table-history/src/component/schema";
+import { components } from "./_generated/api";
 import type { api } from "./_generated/api";
+import { JWKS_FIXTURE } from "./jwks.fixture";
 
 /**
  * Imports eagerly while the test file loads, then hands convex-test the lazy
@@ -88,6 +90,16 @@ export function registerComponents(t: TestConvex) {
   t.registerComponent("babyAuditLog", babyAuditLogSchema as ComponentSchema, babyAuditLogModules);
   // SAFETY: Test fixture is a subset of the production type.
   t.registerComponent("betterAuth", betterAuthSchema as ComponentSchema, betterAuthModules);
+}
+
+/**
+ * Gives the backend the signing key a first sign-up would otherwise generate
+ * ({@link JWKS_FIXTURE}). Call it before a test's first sign-up.
+ */
+export async function addSigningKey(t: TestConvex) {
+  await t.mutation(components.betterAuth.adapter.create, {
+    input: { data: JWKS_FIXTURE, model: "jwks" },
+  });
 }
 
 export function registerMigrationsComponent(t: TestConvex) {

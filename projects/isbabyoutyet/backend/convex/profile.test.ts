@@ -6,7 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import schema from "./schema";
 import { createAuth } from "./auth";
 import { backfillUserProfileIsAdminDoc } from "./migrations";
-import { modules, registerComponents } from "./test.setup";
+import { addSigningKey, modules, registerComponents } from "./test.setup";
 
 /** Pre-migration row: `isAdmin` is `| undefined` so deleting it is a known field, not a widened bag. */
 type LegacyUserProfile = {
@@ -78,6 +78,7 @@ test("anonymous callers have no profile", async () => {
 
 test("profile reads include the Better Auth account and follow email changes", async () => {
   const t = await setup();
+  await addSigningKey(t);
   const userId = await t.run(async (ctx) => {
     const auth = createAuth(ctx);
     const result = await auth.api.signUpEmail({

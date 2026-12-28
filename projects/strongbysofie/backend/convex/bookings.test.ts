@@ -12,6 +12,7 @@ import type { BookingAdminError } from "./bookings";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
 import {
+  addSigningKey,
   bookedOf,
   keepAppIdsApart,
   modules,
@@ -1104,6 +1105,7 @@ test("a booking sends one confirmation and tells the admins, with no address", a
   await using env = await setup();
   const t = env.t;
   const admin = await sofie(t);
+  await addSigningKey(t);
   await t.mutation(internal.seed.seedDemoAdmin, {});
   await signedInUser(t, { email: "visitor@example.com", isAdmin: false });
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });

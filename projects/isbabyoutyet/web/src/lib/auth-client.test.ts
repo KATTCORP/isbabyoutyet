@@ -21,7 +21,7 @@ import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { getDetectedLocale, translator } from "@/lib/i18n";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
 import type { ConvexTestHarness } from "@/test/convexTestHarness";
-import { signUpTestUser } from "@/test/convexTestSeed";
+import { createTestUser } from "@/test/convexTestSeed";
 import { stubQueryClientResource } from "@/test/stubQueryClient";
 
 type Profile = NonNullable<FunctionReturnType<typeof api.profile.get>>;
@@ -255,10 +255,9 @@ function sessionClientResource(harness: ConvexTestHarness) {
 
 async function signedInHarness() {
   const harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   return Object.assign(harness, { userId });

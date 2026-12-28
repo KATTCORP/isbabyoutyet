@@ -4,11 +4,12 @@ import { createAuth, resolveAuthBaseUrl, sendAuthResetPassword } from "./auth";
 import { components } from "./_generated/api";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents } from "./test.setup";
+import { addSigningKey, modules, registerComponents } from "./test.setup";
 
 async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await addSigningKey(t);
   return t;
 }
 

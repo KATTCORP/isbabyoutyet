@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { makeResource } from "@isbabyoutyet/backend/convex/test.resource";
 import { LocaleProvider } from "@/lib/i18n";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { signUpTestUser } from "@/test/convexTestSeed";
+import { createTestUser } from "@/test/convexTestSeed";
 import { htmlInput } from "@/test/htmlElement";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
@@ -349,10 +349,9 @@ function stubToastError() {
 async function renderSignedInAccountSettings(
   harness: Awaited<ReturnType<typeof createConvexTestHarness>>,
 ) {
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   const profile = await loadQuery(harness.queryClient, swr(convexQuery(api.profile.get), {}));

@@ -3,7 +3,7 @@ import { fireEvent } from "@testing-library/react";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { expect, test, vi } from "vitest";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { seedOwnedBaby, signUpTestUser } from "@/test/convexTestSeed";
+import { seedOwnedBaby, createTestUser } from "@/test/convexTestSeed";
 import { renderMountedFileRoute } from "@/test/renderMountedFileRoute";
 import { runRouteLoader } from "@/test/routeTestContext";
 import { convexQuery } from "@workspace/convex-query";
@@ -190,10 +190,9 @@ test("BabyPostUpdateOverlay mounts from the real route loader", async () => {
 test("signed-in visitors without manager access see the forbidden dialog", async () => {
   await using harness = await createConvexTestHarness({ identity: { subject: "alice" } });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
-  const visitorId = await signUpTestUser(harness, {
+  const visitorId = await createTestUser(harness, {
     email: "visitor@example.com",
     name: "Visitor",
-    password: "password123",
   });
   await harness.withIdentity({ subject: visitorId });
 
@@ -235,10 +234,9 @@ test("signed-in visitors without manager access see the forbidden dialog", async
 
 test("successful post completes onboarding step", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });

@@ -6,7 +6,7 @@ import { api, components, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, signedInUser } from "./test.setup";
+import { addSigningKey, modules, registerComponents, signedInUser } from "./test.setup";
 
 function setup() {
   const t = convexTest(schema, modules);
@@ -46,6 +46,7 @@ test("a reset empties courses, bookings, receipts and seller, so the seeds fill 
 
 test("a reset keeps accounts: the demo admin still signs in and is still an admin", async () => {
   const t = setup();
+  await addSigningKey(t);
   await t.mutation(internal.seed.seedDemoAdmin, {});
 
   await t.mutation(internal.demoReset.resetDemoData, {});

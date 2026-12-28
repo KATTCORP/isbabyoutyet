@@ -5,11 +5,12 @@ import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { createAuth } from "./auth";
 import { localeFromAcceptLanguage } from "./profileBootstrap";
-import { createEncouragementArgs, modules, registerComponents } from "./test.setup";
+import { addSigningKey, createEncouragementArgs, modules, registerComponents } from "./test.setup";
 
 async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await addSigningKey(t);
   return t;
 }
 

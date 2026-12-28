@@ -11,11 +11,12 @@ import {
 } from "../src/seedCredentials";
 import { seedBabiesForUser } from "./seed";
 import { skipUserOnboarding } from "./onboarding";
-import { modules, registerComponents } from "./test.setup";
+import { addSigningKey, modules, registerComponents } from "./test.setup";
 
 async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await addSigningKey(t);
   return t;
 }
 

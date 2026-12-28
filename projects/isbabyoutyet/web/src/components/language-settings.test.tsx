@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { expect, test, vi } from "vitest";
 import { makeResource } from "@isbabyoutyet/backend/convex/test.resource";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { signUpTestUser } from "@/test/convexTestSeed";
+import { createTestUser } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { LanguageSettings } from "./language-settings";
 import { htmlInput } from "@/test/htmlElement";
@@ -25,10 +25,9 @@ async function renderLanguageSettings(
 
 test("changing the profile language persists it and applies the locale", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
@@ -47,10 +46,9 @@ test("changing the profile language persists it and applies the locale", async (
 
 test("changing the profile time zone persists it", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
@@ -94,10 +92,9 @@ test.each([
   { expectedMessage: "Something went wrong. Try again.", failure: "offline" },
 ])("a failed time zone save rolls back for $expectedMessage", async (testCase) => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
@@ -141,10 +138,9 @@ test("disables the picker and falls back to the UI locale without a profile", as
 
 test("LanguageSettings wires Convex mutations into the view", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
