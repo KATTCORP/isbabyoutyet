@@ -107,6 +107,8 @@ test("VAT is the nearest öre, half up, and VAT plus net is the amount", () => {
     const [whole = "", fraction = ""] = String(ratePercent).split(".");
     const rateNumerator = BigInt(`${whole}${fraction}`);
     const denominator = 100n * 10n ** BigInt(fraction.length) + rateNumerator;
+    // Collected, then expected once per rate: 26,000 amounts make `expect` the slow part.
+    const wrongAmounts: Array<number> = [];
     for (let amountSek = 0; amountSek <= 20_000; amountSek += 7) {
       const vat = receiptVat({ amountSek, vat: { ratePercent, registered: true } });
       if (!vat.registered) {
@@ -114,14 +116,20 @@ test("VAT is the nearest öre, half up, and VAT plus net is the amount", () => {
       }
       const vatOre = Math.round(vat.vatSek * 100);
       const netOre = Math.round(vat.netSek * 100);
-      expect(vatOre / 100).toBe(vat.vatSek);
-      expect(netOre / 100).toBe(vat.netSek);
-      expect(vatOre + netOre).toBe(amountSek * 100);
       // Twice the distance from the exact VAT is at most one öre, and a tie went up.
       const twiceError =
         2n * BigInt(vatOre) * denominator - 2n * BigInt(amountSek * 100) * rateNumerator;
-      expect(twiceError <= denominator && twiceError > -denominator).toBe(true);
+      const isRight =
+        vatOre / 100 === vat.vatSek &&
+        netOre / 100 === vat.netSek &&
+        vatOre + netOre === amountSek * 100 &&
+        twiceError <= denominator &&
+        twiceError > -denominator;
+      if (!isRight) {
+        wrongAmounts.push(amountSek);
+      }
     }
+    expect(wrongAmounts, `VAT at ${ratePercent} %`).toEqual([]);
   }
 });
 

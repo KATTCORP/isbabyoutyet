@@ -281,41 +281,52 @@ test("every theme has its own OG art, and unknown themes fall back to the defaul
   expect(getOgBabyArt("no-such-theme")).toBe(getOgBabyArt(null));
 });
 
-const OG_STATUS_FIXTURES = [
-  { babyBorn: null, laborStarted: null, wentToHospital: null },
-  { babyBorn: null, laborStarted: "2026-08-30T10:00:00Z", wentToHospital: null },
-  {
-    babyBorn: null,
-    laborStarted: "2026-08-30T10:00:00Z",
-    wentToHospital: "2026-08-30T12:00:00Z",
-  },
-  { babyBorn: "2026-08-30T18:00:00Z", laborStarted: null, wentToHospital: null },
-] as const;
+type StatusDates = Pick<
+  Parameters<typeof createBabyOgImage>[0],
+  "babyBorn" | "laborStarted" | "wentToHospital"
+>;
 
-test.each(THEME_OPTIONS.map((option) => option.value))(
-  "baby OG image renders every status for theme %s",
-  async (theme) => {
-    await using _fonts = await stubOgImageFonts();
-    const responses = await Promise.all(
-      OG_STATUS_FIXTURES.map((fixture) =>
-        createBabyOgImage({
-          ...fixture,
-          dueDate: "2026-09-01",
-          dueDateDisplayMode: "exact",
-          locale: "en-GB",
-          name: "Alba",
-          photoUrl: null,
-          theme,
-          timeZone: "Europe/Stockholm",
-        }),
-      ),
-    );
-    for (const response of responses) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      expect(Array.from(bytes.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-    }
-  },
-);
+const LABOR: StatusDates = {
+  babyBorn: null,
+  laborStarted: "2026-08-30T10:00:00Z",
+  wentToHospital: null,
+};
+const HOSPITAL: StatusDates = { ...LABOR, wentToHospital: "2026-08-30T12:00:00Z" };
+const BORN: StatusDates = {
+  babyBorn: "2026-08-30T18:00:00Z",
+  laborStarted: null,
+  wentToHospital: null,
+};
+
+// A theme draws extra art while labour is on (at home or in hospital, the same
+// art, so themes take turns) and once the baby is born. Before that it draws
+// less of the same, which the tests above cover.
+test.each(
+  THEME_OPTIONS.map((option, index) => ({
+    statuses: [index % 2 === 0 ? LABOR : HOSPITAL, BORN],
+    theme: option.value,
+  })),
+)("baby OG image renders all the art of theme $theme", async (art) => {
+  await using _fonts = await stubOgImageFonts();
+  const responses = await Promise.all(
+    art.statuses.map((fixture) =>
+      createBabyOgImage({
+        ...fixture,
+        dueDate: "2026-09-01",
+        dueDateDisplayMode: "exact",
+        locale: "en-GB",
+        name: "Alba",
+        photoUrl: null,
+        theme: art.theme,
+        timeZone: "Europe/Stockholm",
+      }),
+    ),
+  );
+  for (const response of responses) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(Array.from(bytes.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  }
+});
 
 test("baby OG image loads glyphs for the status card copy and the clamp ellipsis", async () => {
   await using fonts = await stubOgImageFonts();
