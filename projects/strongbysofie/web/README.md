@@ -34,8 +34,8 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   Where CSS can tie an animation to scrolling (Chrome and Edge 115+,
   Safari 26+) and motion is welcome, the header stays at the top and a
   drawn copy of the big logo, laid exactly over it, shrinks into the bar as
-  you scroll; Firefox, older browsers and reduced motion get the plain
-  version.
+  you scroll; it is a link back to the top (`#top`). Firefox, older
+  browsers and reduced motion get the plain version.
   "Så tränar vi" shows mammaträning and tjejpasset side by side (stacked on
   a phone), each in Sofie's words, linking to its first bookable course
   when there is one.
@@ -43,8 +43,8 @@ Run `pnpm dev-sofie` from the repo root to serve it at
   [`SiteHeader`](src/components/site-header.tsx): the logo at the bar's
   left end, the home page's sections and "Boka nu" (from `lg` and `sm` up),
   and the language. Below `lg` a menu button at the bar's right end opens
-  "Hem" (the top of the home page, `#top`, or `/` from elsewhere), the same
-  sections and "Boka nu" in a cream, ink-edged card that drops from the top
+  "Hem" (the top of the home page, `#top`, or `/` from elsewhere) and the
+  same sections in a cream, ink-edged card that drops from the top
   (shadcn's `Sheet` with `side="top"`, as tall as its links and scrolling
   when the screen is shorter). It drops in with a little overshoot and its
   links follow a beat apart, over a dimmed, blurred backdrop: about 250ms

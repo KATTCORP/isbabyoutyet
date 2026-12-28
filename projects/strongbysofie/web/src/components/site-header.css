@@ -103,7 +103,8 @@
   (Chrome and Edge 115+, Safari 26+; not Firefox yet) and motion is welcome,
   the home header stays at the top of the screen and its copy of the logo
   starts exactly over the first screen's (which turns invisible but keeps its
-  place and stays the one read out). Scrolling the first screen up shrinks
+  place and stays the one read out). The copy is a link back to the top,
+  big or docked. Scrolling the first screen up shrinks
   the copy into the bar, its bottom edge travelling with the line under it,
   so the two never overlap; the bar darkens on the way. Both end where the
   other pages' header always is. Where the bar shows the nav (`lg` up), the
@@ -140,7 +141,6 @@
 
     .site-header-home .site-header-logo {
       display: block;
-      pointer-events: none;
       animation:
         logo-dock linear both,
         logo-shrink linear both;

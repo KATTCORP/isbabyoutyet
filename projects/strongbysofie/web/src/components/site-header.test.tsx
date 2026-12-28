@@ -33,9 +33,10 @@ test("on any other page the header is home's docked one: the logo and every sect
   expect(hrefOf(m.home_book_now())).toBe("/#courses");
 });
 
-test("on the home page the sections are jumps on the page, and its logo is a copy that is never read out", async () => {
+test("on the home page the sections are jumps on the page, and its logo is a copy, never read out, that leads back to the top", async () => {
   using _view = await renderWithRouter(<SiteHeader hasCourses home />);
 
+  expect(hrefOf(m.header_logo_top_label())).toBe("#top");
   for (const [label, id] of SECTIONS) {
     expect(hrefOf(label)).toBe(`#${id}`);
   }
@@ -69,14 +70,13 @@ function hrefs(links: ReadonlyArray<HTMLElement>) {
   return links.map((link) => [link.textContent, link.getAttribute("href")]);
 }
 
-test("on a phone the menu button opens the top of the page, every section and 'Boka nu', as jumps on the home page", async () => {
+test("on a phone the menu button opens the top of the page and every section, as jumps on the home page", async () => {
   using _view = await renderWithRouter(<SiteHeader hasCourses home />);
 
   const menu = await openMenu();
   expect(hrefs(menu.getAllByRole("link"))).toEqual([
     [m.nav_home(), "#top"],
     ...SECTIONS.map(([label, id]) => [label, `#${id}`]),
-    [m.home_book_now(), "#courses"],
   ]);
 });
 
@@ -87,7 +87,6 @@ test("elsewhere the menu's links lead to the home page, and without courses it n
   expect(hrefs(menu.getAllByRole("link"))).toEqual([
     [m.nav_home(), "/"],
     ...SECTIONS.filter(([, id]) => id !== "courses").map(([label, id]) => [label, `/#${id}`]),
-    [m.home_book_now(), "/#contact"],
   ]);
 });
 

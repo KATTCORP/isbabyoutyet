@@ -44,7 +44,7 @@ type SiteHeaderProps = {
   /**
    * The home page: laid over the first screen, its sections as `#anchor`s,
    * and its logo a drawn copy of the first screen's that docks into the bar
-   * as you scroll. Elsewhere the header is the docked one from the start,
+   * as you scroll and leads back to the top. Elsewhere the header is the docked one from the start,
    * its logo and sections links to the home page.
    */
   readonly home: boolean;
@@ -99,10 +99,11 @@ function SectionLink(props: SectionLinkProps) {
 
 /**
  * The header of every public page: the logo at the bar's left end, the home
- * page's sections in wide capitals, a blush "Boka nu", light, dark or the device's
- * (the shared `ModeToggle`) and the language. Below `lg`, where the sections
- * and (below `sm`) "Boka nu" don't fit, a menu button at the bar's right end
- * opens them, after a "Hem" to the top, in a card that drops from the top; picking one closes it. Its size, colours and the logo's
+ * page's sections in wide capitals, a blush "Boka nu" (from `sm` up), light,
+ * dark or the device's (the shared `ModeToggle`) and the language. Below
+ * `lg`, where the sections don't fit, a menu button at the bar's right end
+ * opens them, after a "Hem" to the top, in a card that drops from the top;
+ * picking one closes it. Its size, colours and the logo's
  * place come from one set of values in `site-header.css`, which the home
  * page's docking logo ends on, so the bar looks the same on every page.
  */
@@ -128,10 +129,13 @@ export function SiteHeader(props: SiteHeaderProps) {
     >
       <div className="site-header-bar mx-auto flex max-w-[76rem] items-center justify-end gap-4 lg:justify-between">
         {props.home ? (
-          // The first screen's logo stays the one read out; this copy is only drawn.
-          <span aria-hidden="true" className="site-header-logo">
-            <Logo className={LOGO} />
-          </span>
+          // Back to the top, smoothly. The first screen's logo stays the one read out as the
+          // page's heading: this copy is only drawn.
+          <a aria-label={m.header_logo_top_label()} className="site-header-logo" href="#top">
+            <span aria-hidden="true" className="block">
+              <Logo className={LOGO} />
+            </span>
+          </a>
         ) : (
           <Link aria-label={m.book_home_label()} className="site-header-logo" to="/">
             <Logo className={LOGO} />
@@ -210,7 +214,7 @@ export function SiteHeader(props: SiteHeaderProps) {
                 // the card's `--color-blush` is a dusky rose), dropped from the burger:
                 // as tall as what's in it, scrolling where a short screen can't fit it.
                 // Its motion and the blurred backdrop are `.site-menu` in `site-header.css`.
-                "site-menu surface-cream gap-0 overflow-y-auto overscroll-contain border-2 border-ink px-[calc(var(--header-pad-x)-0.625rem)] pb-5 shadow-[0.3125rem_0.3125rem_0_#ecd2c2] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:max-h-[calc(100dvh-1.5rem)] data-[side=top]:border-2 sm:data-[side=top]:left-auto sm:data-[side=top]:w-[24rem]",
+                "site-menu surface-cream gap-0 overflow-y-auto overscroll-contain border-2 border-ink px-[calc(var(--header-pad-x)-0.625rem)] pb-2 shadow-[0.3125rem_0.3125rem_0_#ecd2c2] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:max-h-[calc(100dvh-1.5rem)] data-[side=top]:border-2 sm:data-[side=top]:left-auto sm:data-[side=top]:w-[24rem]",
               )}
               finalFocus={() => returnFocus.current}
               showCloseButton={false}
@@ -230,12 +234,12 @@ export function SiteHeader(props: SiteHeaderProps) {
                   <span className="sr-only">{m.nav_menu_close()}</span>
                 </SheetClose>
               </div>
-              <nav aria-label={m.nav_label()} className="mt-1 mb-5">
+              <nav aria-label={m.nav_label()} className="mt-1">
                 <ul className="border-t-[3px] border-ink">
                   {menuItems.map((item, index) => (
                     // Each one lands a beat after the one above it.
                     <li
-                      className="site-menu-item border-b border-border"
+                      className="site-menu-item border-b border-border last:border-b-0"
                       key={item.id}
                       style={{ transitionDelay: `${index * MENU_STAGGER_MS}ms` }}
                     >
@@ -251,19 +255,6 @@ export function SiteHeader(props: SiteHeaderProps) {
                   ))}
                 </ul>
               </nav>
-              <div
-                className="site-menu-item"
-                style={{ transitionDelay: `${menuItems.length * MENU_STAGGER_MS}ms` }}
-              >
-                <SectionLink
-                  className={cn(BUTTON, "w-full")}
-                  home={props.home}
-                  id={bookId}
-                  onClick={closeMenu}
-                >
-                  {m.home_book_now()}
-                </SectionLink>
-              </div>
             </SheetContent>
           </Sheet>
         </div>
