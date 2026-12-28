@@ -19,6 +19,7 @@ const EXTENSIONS = { bokningar: "csv", kvitton: "zip" } as const satisfies Recor
 const STATUS_WORDS = {
   booked: "obetalda",
   cancelled: "avbokade",
+  free: "gratis",
   paid: "betalda",
 } as const satisfies Record<BookingStatus, string>;
 
