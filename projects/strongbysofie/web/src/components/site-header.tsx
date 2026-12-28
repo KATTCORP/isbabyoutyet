@@ -24,6 +24,9 @@ type NavItem = {
 
 const COURSES: NavItem = { id: "courses", label: m.nav_courses };
 
+/** The menu's first link: the home page's first screen (`#top`), or the home page from elsewhere. */
+const HOME: NavItem = { id: "top", label: m.nav_home };
+
 const navItems = [
   { id: "training", label: m.nav_training },
   { id: "about", label: m.nav_about },
@@ -54,11 +57,14 @@ const LOGO = "block w-full drop-shadow-[0_2px_10px_rgb(32_19_17/0.45)]";
 
 const NAV_LINK = "inline-flex min-h-11 items-center underline-offset-8 hover:underline";
 
-/** The menu's sections: big condensed capitals between rules, blush when pointed at or pressed. */
+/** The menu's sections: big condensed capitals between rules, on a blush strip when pointed at or pressed. */
 const MENU_LINK = cn(
   HEADING,
-  "flex min-h-14 items-center border-b border-border text-[2.25rem] [-webkit-tap-highlight-color:transparent] hover:text-blush active:text-blush",
+  "-mx-2 flex min-h-13 items-center px-2 text-[2rem] [-webkit-tap-highlight-color:transparent] hover:bg-blush active:bg-blush",
 );
+
+/** How long after the one above it each of the menu's links lands. */
+const MENU_STAGGER_MS = 20;
 
 type MenuActions = NonNullable<NonNullable<ComponentProps<typeof Sheet>["actionsRef"]>["current"]>;
 
@@ -79,7 +85,13 @@ function SectionLink(props: SectionLinkProps) {
       {props.children}
     </a>
   ) : (
-    <Link className={props.className} hash={props.id} onClick={props.onClick} to="/">
+    <Link
+      className={props.className}
+      // The top of the home page is the home page itself.
+      hash={props.id === HOME.id ? undefined : props.id}
+      onClick={props.onClick}
+      to="/"
+    >
       {props.children}
     </Link>
   );
@@ -90,12 +102,13 @@ function SectionLink(props: SectionLinkProps) {
  * page's sections in wide capitals, a blush "Boka nu", light, dark or the device's
  * (the shared `ModeToggle`) and the language. Below `lg`, where the sections
  * and (below `sm`) "Boka nu" don't fit, a menu button at the bar's right end
- * opens them in a sheet; picking one closes it. Its size, colours and the logo's
+ * opens them, after a "Hem" to the top, in a card that drops from the top; picking one closes it. Its size, colours and the logo's
  * place come from one set of values in `site-header.css`, which the home
  * page's docking logo ends on, so the bar looks the same on every page.
  */
 export function SiteHeader(props: SiteHeaderProps) {
   const items = props.hasCourses ? [COURSES, ...navItems] : navItems;
+  const menuItems = [HOME, ...items];
   const bookId = props.hasCourses ? COURSES.id : "contact";
   const menu = useRef<MenuActions>(null);
   // Closed by a section picked, the focus stays where the jump put it rather than going back to
@@ -193,29 +206,39 @@ export function SiteHeader(props: SiteHeaderProps) {
             <SheetContent
               className={cn(
                 SITE_PAGE,
-                "gap-0 overflow-y-auto overscroll-contain border-border px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[side=right]:w-full",
+                // A cream card with an ink edge and a hard blush shadow (written out: in the dark theme
+                // the card's `--color-blush` is a dusky rose), dropped from the burger:
+                // as tall as what's in it, scrolling where a short screen can't fit it.
+                // Its motion and the blurred backdrop are `.site-menu` in `site-header.css`.
+                "site-menu surface-cream gap-0 overflow-y-auto overscroll-contain border-2 border-ink px-[calc(var(--header-pad-x)-0.625rem)] pb-5 shadow-[0.3125rem_0.3125rem_0_#ecd2c2] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:max-h-[calc(100dvh-1.5rem)] data-[side=top]:border-2 sm:data-[side=top]:left-auto sm:data-[side=top]:w-[24rem]",
               )}
               finalFocus={() => returnFocus.current}
               showCloseButton={false}
-              side="right"
+              side="top"
             >
-              <div className="flex items-center justify-between">
+              {/* The close button sits about where the burger is, so the burger seems to turn into it. */}
+              <div className="flex h-[var(--header-row)] shrink-0 items-center justify-between">
                 <SheetTitle className={cn(CAPS, "text-muted-foreground")}>
                   {m.nav_menu()}
                 </SheetTitle>
                 <SheetClose
                   render={
-                    <Button className={cn(ICON_BUTTON, "-mr-3")} size="icon" variant="ghost" />
+                    <Button className={cn(ICON_BUTTON, "-mr-1.5")} size="icon" variant="ghost" />
                   }
                 >
                   <XIcon aria-hidden="true" strokeWidth={2.25} />
                   <span className="sr-only">{m.nav_menu_close()}</span>
                 </SheetClose>
               </div>
-              <nav aria-label={m.nav_label()} className="mt-4 mb-8">
-                <ul className="border-t border-border">
-                  {items.map((item) => (
-                    <li key={item.id}>
+              <nav aria-label={m.nav_label()} className="mt-1 mb-5">
+                <ul className="border-t-[3px] border-ink">
+                  {menuItems.map((item, index) => (
+                    // Each one lands a beat after the one above it.
+                    <li
+                      className="site-menu-item border-b border-border"
+                      key={item.id}
+                      style={{ transitionDelay: `${index * MENU_STAGGER_MS}ms` }}
+                    >
                       <SectionLink
                         className={MENU_LINK}
                         home={props.home}
@@ -228,14 +251,19 @@ export function SiteHeader(props: SiteHeaderProps) {
                   ))}
                 </ul>
               </nav>
-              <SectionLink
-                className={cn(BUTTON, "mt-auto w-full")}
-                home={props.home}
-                id={bookId}
-                onClick={closeMenu}
+              <div
+                className="site-menu-item"
+                style={{ transitionDelay: `${menuItems.length * MENU_STAGGER_MS}ms` }}
               >
-                {m.home_book_now()}
-              </SectionLink>
+                <SectionLink
+                  className={cn(BUTTON, "w-full")}
+                  home={props.home}
+                  id={bookId}
+                  onClick={closeMenu}
+                >
+                  {m.home_book_now()}
+                </SectionLink>
+              </div>
             </SheetContent>
           </Sheet>
         </div>

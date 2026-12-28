@@ -69,11 +69,12 @@ function hrefs(links: ReadonlyArray<HTMLElement>) {
   return links.map((link) => [link.textContent, link.getAttribute("href")]);
 }
 
-test("on a phone the menu button opens every section and 'Boka nu', as jumps on the home page", async () => {
+test("on a phone the menu button opens the top of the page, every section and 'Boka nu', as jumps on the home page", async () => {
   using _view = await renderWithRouter(<SiteHeader hasCourses home />);
 
   const menu = await openMenu();
   expect(hrefs(menu.getAllByRole("link"))).toEqual([
+    [m.nav_home(), "#top"],
     ...SECTIONS.map(([label, id]) => [label, `#${id}`]),
     [m.home_book_now(), "#courses"],
   ]);
@@ -84,6 +85,7 @@ test("elsewhere the menu's links lead to the home page, and without courses it n
 
   const menu = await openMenu();
   expect(hrefs(menu.getAllByRole("link"))).toEqual([
+    [m.nav_home(), "/"],
     ...SECTIONS.filter(([, id]) => id !== "courses").map(([label, id]) => [label, `/#${id}`]),
     [m.home_book_now(), "/#contact"],
   ]);

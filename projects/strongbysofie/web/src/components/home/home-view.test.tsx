@@ -287,6 +287,8 @@ describe("home page with courses", () => {
     const anchors = hrefs('a[href^="#"]');
     expect(anchors.filter((anchor) => document.querySelector(anchor) === null)).toEqual([]);
     expect(anchors.filter((anchor) => anchor === "#courses").length).toBeGreaterThanOrEqual(4);
+    // The header menu's "Hem" (closed here) jumps to the first screen.
+    expect(document.querySelector("#top")).not.toBeNull();
   });
 
   it("says how many places are left on each day", async () => {
