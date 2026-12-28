@@ -2,7 +2,13 @@ import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
-import { modules, registerComponents, createBabyArgs, postUpdateArgs } from "./test.setup";
+import {
+  addSigningKey,
+  createBabyArgs,
+  modules,
+  postUpdateArgs,
+  registerComponents,
+} from "./test.setup";
 import { ONBOARDING_STEP_IDS } from "../src/onboardingSteps";
 import { createAuth } from "./auth";
 import { SKIP_TOUR_FOR_EXISTING_USERS_SENTINEL } from "./onboarding";
@@ -250,6 +256,7 @@ async function signUpUser(
 
 test("skipTourForExistingUsers grandfathers registered users and leaves later signups alone", async () => {
   const t = await setup();
+  await addSigningKey(t);
 
   const aliceId = await signUpUser(t, { email: "alice@example.com", name: "Alice" });
   const bobId = await signUpUser(t, { email: "bob@example.com", name: "Bob" });

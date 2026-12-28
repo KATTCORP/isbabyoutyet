@@ -6,8 +6,9 @@ import { register as registerStateMachines } from "@convex-dev/state-machines/te
 import betterAuthSchema from "../node_modules/@convex-dev/better-auth/dist/component/schema.js";
 import { isJsonObjectValue, parseOptionalString } from "@workspace/runtime/json";
 import type { UserIdentity } from "convex/server";
-import { components } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import { createAuth } from "./auth";
+import { JWKS_FIXTURE } from "./jwks.fixture";
 import type { FunctionReference } from "convex/server";
 import type schema from "./schema";
 import type { BookingStartResult } from "../src/bookingRules";
@@ -72,7 +73,7 @@ export function registerComponents(t: TestConvex) {
 }
 
 /** How far ahead of the components' document ids {@link keepAppIdsApart} puts the app's. */
-const APP_ID_HEAD_START = 2000;
+const APP_ID_HEAD_START = 500;
 
 /**
  * Moves the app's document ids well ahead of its components'. convex-test
@@ -83,13 +84,34 @@ const APP_ID_HEAD_START = 2000;
  * Worker cancelling its own sleeping job (a component job with the same
  * number) fails with `ScheduledFunctionCancelingItself`. Real Convex ids
  * never collide; this only keeps the test harness from thinking they do.
+ * convex-test never takes an id back, so the inserts are rolled back, not deleted.
  */
 export async function keepAppIdsApart(t: TestConvex) {
-  await t.run(async (ctx) => {
-    for (let index = 0; index < APP_ID_HEAD_START; index += 1) {
-      const id = await ctx.db.insert("receiptCounters", { next: 0, year: 0 });
-      await ctx.db.delete("receiptCounters", id);
+  const rollBack = new Error("roll the head start's documents back");
+  try {
+    await t.run(async (ctx) => {
+      for (let index = 0; index < APP_ID_HEAD_START; index += 1) {
+        await ctx.db.insert("receiptCounters", { next: 0, year: 0 });
+      }
+      throw rollBack;
+    });
+  } catch (error) {
+    if (error !== rollBack) {
+      throw error;
     }
+  }
+}
+
+/**
+ * Gives the backend the signing key a first sign-up would otherwise generate
+ * ({@link JWKS_FIXTURE}). A backend that has a key keeps it.
+ */
+export async function addSigningKey(t: TestConvex) {
+  if (await t.query(components.betterAuth.adapter.findOne, { model: "jwks" })) {
+    return;
+  }
+  await t.mutation(components.betterAuth.adapter.create, {
+    input: { data: JWKS_FIXTURE, model: "jwks" },
   });
 }
 
@@ -101,6 +123,7 @@ export async function signUpTestUser(
   t: TestConvex,
   opts: { email: string; headers: HeadersInit | null; name: string },
 ) {
+  await addSigningKey(t);
   return await t.run(async (ctx) => {
     const auth = createAuth(ctx);
     return await auth.api.signUpEmail({
@@ -124,17 +147,55 @@ export async function signedInUser(
   return t.withIdentity(await signedInIdentity(t, opts));
 }
 
-/** {@link signedInUser}, answering the user's session identity ({@link sessionIdentity}). */
+/**
+ * {@link signedInUser}, answering the user's session identity ({@link sessionIdentity}).
+ * Stores the user, session and profile a sign-up would, without going through
+ * Better Auth: each new backend's first sign-up makes an RSA key and hashes a
+ * password, about 300 ms per test. The user has no password; tests of signing
+ * up or in use {@link signUpTestUser}.
+ */
 export async function signedInIdentity(
   t: TestConvexOf<typeof schema>,
   opts: { email: string; isAdmin: boolean },
 ) {
-  const signedUp = await signUpTestUser(t, { email: opts.email, headers: null, name: "User" });
+  const now = Date.now();
+  const userId = createdId(
+    await t.mutation(components.betterAuth.adapter.create, {
+      input: {
+        data: {
+          createdAt: now,
+          email: opts.email,
+          emailVerified: false,
+          name: "User",
+          updatedAt: now,
+        },
+        model: "user",
+      },
+    }),
+  );
+  const token = `session-token-of-${userId}`;
+  await t.mutation(components.betterAuth.adapter.create, {
+    input: {
+      data: {
+        createdAt: now,
+        expiresAt: now + SESSION_LIFETIME_MS,
+        token,
+        updatedAt: now,
+        userId,
+      },
+      model: "session",
+    },
+  });
+  await t.mutation(internal.profileBootstrap.ensureUserProfileForAuthUserMutation, {
+    localeHint: null,
+    timeZoneHint: null,
+    userId,
+  });
   if (opts.isAdmin) {
     await t.run(async (ctx) => {
       const profile = await ctx.db
         .query("userProfiles")
-        .withIndex("by_userId", (q) => q.eq("userId", signedUp.user.id))
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
         .unique();
       if (!profile) {
         throw new Error("expected a sign-up profile");
@@ -142,7 +203,19 @@ export async function signedInIdentity(
       await ctx.db.patch("userProfiles", profile._id, { isAdmin: true });
     });
   }
-  return await sessionIdentity(t, signedUp);
+  return await sessionIdentity(t, { token, user: { id: userId } });
+}
+
+/** Better Auth's default: a session lasts a week. */
+const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60_000;
+
+/** The `_id` of a document Better Auth's adapter just created. */
+function createdId<TCreated>(created: TCreated) {
+  const id = isJsonObjectValue(created) ? parseOptionalString(created["_id"]) : null;
+  if (id === null) {
+    throw new Error("expected the created document's id");
+  }
+  return id;
 }
 
 /**

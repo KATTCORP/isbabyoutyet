@@ -5,7 +5,7 @@ import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { expect, test, vi } from "vitest";
 import { LocaleProvider } from "@/lib/i18n";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { seedOwnedBaby, signUpTestUser } from "@/test/convexTestSeed";
+import { seedOwnedBaby, createTestUser } from "@/test/convexTestSeed";
 import { renderMountedFileRouteTree } from "@/test/renderMountedFileRoute";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 import {
@@ -74,10 +74,9 @@ test("admin view hides the hide-demo filter when it is null", async () => {
 
 async function seedAdminHarness() {
   const harness = await createConvexTestHarness({ identity: null });
-  const staffId = await signUpTestUser(harness, {
+  const staffId = await createTestUser(harness, {
     email: "staff@example.com",
     name: "Staff",
-    password: "password123",
   });
   await harness.withIdentity({ subject: staffId });
   await harness.client.mutation(api.profile.updateLocale, { locale: "en-GB" });
@@ -114,10 +113,9 @@ async function renderAdminTree(opts: {
 
 test("someone who isn't an admin goes back to the dashboard, though the tab's query failed", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const memberId = await signUpTestUser(harness, {
+  const memberId = await createTestUser(harness, {
     email: "member@example.com",
     name: "Member",
-    password: "password123",
   });
   await harness.withIdentity({ subject: memberId });
   await using ctx = await renderAdminTree({ harness, initialEntry: "/dashboard/admin/babies" });

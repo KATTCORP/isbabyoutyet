@@ -5,7 +5,7 @@ import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { FORBIDDEN } from "@isbabyoutyet/backend/src/types";
 import { expect, test, vi } from "vitest";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { seedOwnedBaby, signUpTestUser } from "@/test/convexTestSeed";
+import { seedOwnedBaby, createTestUser } from "@/test/convexTestSeed";
 import { renderMountedFileRoute } from "@/test/renderMountedFileRoute";
 import { runRouteLoader } from "@/test/routeTestContext";
 import { convexQuery } from "@workspace/convex-query";
@@ -131,10 +131,9 @@ test("settings overlay prefers history.back when opened via push", async () => {
 
 test("settings overlay persists baby name edits through Convex", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
@@ -171,17 +170,15 @@ test("settings overlay persists baby name edits through Convex", async () => {
 
 test("settings overlay hides delete for co-parents", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   const baby = await seedOwnedBaby(harness, { dueDate: "2026-09-01", name: "Baby Smith" });
-  const bobId = await signUpTestUser(harness, {
+  const bobId = await createTestUser(harness, {
     email: "bob@example.com",
     name: "Bob",
-    password: "password123",
   });
   await harness.client.mutation(api.coParents.invite, {
     babyId: baby.babyId,

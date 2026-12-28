@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { api } from "@isbabyoutyet/backend/convex/_generated/api";
 import { CoParentsSettings } from "@/components/baby/co-parents-settings";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { seedOwnedBaby, signUpTestUser } from "@/test/convexTestSeed";
+import { seedOwnedBaby, createTestUser } from "@/test/convexTestSeed";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
 import { swr } from "@raf-query/react";
 import { loadQuery } from "@/test/loadQuery";
@@ -63,15 +63,13 @@ test("owner can invite a co-parent by email through real mutations", async () =>
 
 test("owner can remove co-parents and cancel pending invites", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const aliceId = await signUpTestUser(harness, {
+  const aliceId = await createTestUser(harness, {
     email: "alice@example.com",
     name: "Alice",
-    password: "password123",
   });
-  await signUpTestUser(harness, {
+  await createTestUser(harness, {
     email: "bob@example.com",
     name: "Bob",
-    password: "password123",
   });
 
   await harness.withIdentity({ subject: aliceId });
@@ -115,15 +113,13 @@ test("owner can remove co-parents and cancel pending invites", async () => {
 
 test("co-parents see a read-only list without invite form", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const aliceId = await signUpTestUser(harness, {
+  const aliceId = await createTestUser(harness, {
     email: "alice@example.com",
     name: "Alice",
-    password: "password123",
   });
-  const bobId = await signUpTestUser(harness, {
+  const bobId = await createTestUser(harness, {
     email: "bob@example.com",
     name: "Bob",
-    password: "password123",
   });
 
   await harness.withIdentity({ subject: aliceId });

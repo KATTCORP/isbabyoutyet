@@ -9,7 +9,7 @@ import {
 import { LocaleProvider } from "@/lib/i18n";
 import { cookieName } from "@/paraglide/runtime";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
-import { signUpTestUser } from "@/test/convexTestSeed";
+import { createTestUser } from "@/test/convexTestSeed";
 import { renderMountedFileRoute } from "@/test/renderMountedFileRoute";
 import { renderWithTestRouter } from "@/test/renderWithTestRouter";
 import { convexQuery } from "@workspace/convex-query";
@@ -221,10 +221,9 @@ test("homepage loader prefetches profile.get", async () => {
 
 test("signed-in profile.get flips homepage CTAs to the dashboard", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 

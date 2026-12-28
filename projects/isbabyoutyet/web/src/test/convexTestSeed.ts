@@ -1,7 +1,7 @@
-import { api } from "@isbabyoutyet/backend/convex/_generated/api";
+import { api, components, internal } from "@isbabyoutyet/backend/convex/_generated/api";
 import type { Id } from "@isbabyoutyet/backend/convex/_generated/dataModel";
-import { createAuth } from "@isbabyoutyet/backend/convex/auth";
 import { testPhotoBlob } from "@isbabyoutyet/backend/convex/test.setup";
+import { isJsonObjectValue, parseOptionalString } from "@workspace/runtime/json";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { ConvexTestHarness } from "@/test/convexTestHarness";
 
@@ -33,26 +33,42 @@ export async function seedOwnedBaby(
   };
 }
 
-/** Signs up a Better Auth user through the in-memory Convex backend. */
-export async function signUpTestUser(
+/**
+ * Stores the Better Auth user and profile a sign-up would and returns the
+ * user's id, without going through Better Auth: each new backend's first
+ * sign-up makes an RSA key and hashes a password, about 300 ms per test.
+ * The user has no password; the backend's tests cover signing up and in.
+ */
+export async function createTestUser(
   harness: ConvexTestHarness,
   opts: {
     email: string;
     name: string;
-    password: string;
   },
 ) {
-  return await harness.t.run(async (ctx) => {
-    const auth = createAuth(ctx);
-    const result = await auth.api.signUpEmail({
-      body: {
+  const now = Date.now();
+  const created: unknown = await harness.t.mutation(components.betterAuth.adapter.create, {
+    input: {
+      data: {
+        createdAt: now,
         email: opts.email,
+        emailVerified: false,
         name: opts.name,
-        password: opts.password,
+        updatedAt: now,
       },
-    });
-    return result.user.id;
+      model: "user",
+    },
   });
+  const userId = isJsonObjectValue(created) ? parseOptionalString(created["_id"]) : null;
+  if (userId === null) {
+    throw new Error("expected the created user's id");
+  }
+  await harness.t.mutation(internal.profileBootstrap.ensureUserProfileForAuthUserMutation, {
+    localeHint: null,
+    timeZoneHint: null,
+    userId,
+  });
+  return userId;
 }
 
 export async function storeTestBlob(harness: ConvexTestHarness) {

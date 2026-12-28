@@ -27,7 +27,7 @@ import {
   seedTimelineEncouragement,
   seedTimelineUpdateWithPhoto,
   settleScheduledFunctions,
-  signUpTestUser,
+  createTestUser,
   storeTestBlob,
   postTestUpdate,
 } from "@/test/convexTestSeed";
@@ -62,10 +62,9 @@ const laborStartedBaby: BabyData = {
 const VISITOR_ID_STORAGE_KEY = "encouragement-visitor-id";
 
 async function seedOwnerBaby(harness: ConvexTestHarness) {
-  const ownerId = await signUpTestUser(harness, {
+  const ownerId = await createTestUser(harness, {
     email: "owner@example.com",
     name: "Owner",
-    password: "password123",
   });
   await harness.withIdentity({ subject: ownerId });
   return await seedOwnedBaby(harness, {

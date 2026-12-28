@@ -7,7 +7,13 @@ import { createAuth } from "./auth";
 import { insertCourse } from "./courses";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, sessionIdentity, signedInUser } from "./test.setup";
+import {
+  addSigningKey,
+  modules,
+  registerComponents,
+  sessionIdentity,
+  signedInUser,
+} from "./test.setup";
 
 /** A backend on 18 December 2026 (the clock decides how far back the feed reaches). */
 function setup() {
@@ -230,6 +236,7 @@ test("a course over before the feed's reach is left out", async () => {
 test("the demo admin seed makes the demo admin's token once and keeps it", async () => {
   using backend = setup();
   const t = backend.t;
+  await addSigningKey(t);
   await t.mutation(internal.seed.seedDemoAdmin, {});
   const first = await t.run(async (ctx) => await ctx.db.query("calendarFeeds").collect());
   await t.mutation(internal.seed.seedDemoAdmin, {});
@@ -285,6 +292,7 @@ test("the first fetch of the current address is noted once; a new address hasn't
   using backend = setup();
   const t = backend.t;
   // The seed makes the demo admin an address and nobody has fetched it: `/admin` asks them to add it.
+  await addSigningKey(t);
   await t.mutation(internal.seed.seedDemoAdmin, {});
   const admin = await signInDemoAdmin(t);
   const made = await admin.query(api.calendarFeed.getToken, {});

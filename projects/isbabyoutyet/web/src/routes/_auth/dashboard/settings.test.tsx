@@ -20,7 +20,7 @@ import {
 } from "@/test/browserPush";
 import { createConvexTestHarness } from "@/test/convexTestHarness";
 import type { ConvexTestHarness } from "@/test/convexTestHarness";
-import { signUpTestUser } from "@/test/convexTestSeed";
+import { createTestUser } from "@/test/convexTestSeed";
 import { WithOverlayControl } from "@/test/overlayControl";
 import { renderMountedFileRoute } from "@/test/renderMountedFileRoute";
 import { renderWithConvexTest } from "@/test/renderWithConvexTest";
@@ -134,10 +134,9 @@ test("settings sheet omits the admin link for non-admins", async () => {
 
 test("DashboardSettingsSheet wires the preloaded profile into the view", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
@@ -166,10 +165,9 @@ test("DashboardSettingsSheet wires the preloaded profile into the view", async (
 
 test("discarding a dirty account editor from the sheet backdrop goes back to /dashboard", async () => {
   await using harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "ada@example.com",
     name: "Ada",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
 
@@ -309,10 +307,9 @@ test("the new-baby switch is disabled where the browser cannot push", async () =
 
 async function signedInHarness(opts: { isAdmin: boolean }) {
   const harness = await createConvexTestHarness({ identity: null });
-  const userId = await signUpTestUser(harness, {
+  const userId = await createTestUser(harness, {
     email: "alex@example.com",
     name: "Alex",
-    password: "password123",
   });
   await harness.withIdentity({ subject: userId });
   await harness.client.mutation(api.profile.updateLocale, { locale: "en-GB" });

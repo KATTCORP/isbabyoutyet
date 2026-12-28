@@ -7,15 +7,22 @@ import { api, internal } from "./_generated/api";
 import { createAuth } from "./auth";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
-import { modules, registerComponents, sessionIdentity, signUpTestUser } from "./test.setup";
+import {
+  addSigningKey,
+  modules,
+  registerComponents,
+  sessionIdentity,
+  signUpTestUser,
+} from "./test.setup";
 
-function setup() {
+async function setup() {
   const t = convexTest(schema, modules);
   registerComponents(t);
+  await addSigningKey(t);
   return t;
 }
 
-async function signInDemoAdmin(t: ReturnType<typeof setup>) {
+async function signInDemoAdmin(t: Awaited<ReturnType<typeof setup>>) {
   const signedIn = await t.run(async (ctx) => {
     return await createAuth(ctx).api.signInEmail({
       body: { email: DEMO_ADMIN.email, password: DEMO_ADMIN.password },
@@ -25,7 +32,7 @@ async function signInDemoAdmin(t: ReturnType<typeof setup>) {
 }
 
 test("seedDemoAdmin creates an admin who signs in with the demo password", async () => {
-  const t = setup();
+  const t = await setup();
 
   expect(await t.mutation(internal.seed.seedDemoAdmin, {})).toStrictEqual({
     created: true,
@@ -38,7 +45,7 @@ test("seedDemoAdmin creates an admin who signs in with the demo password", async
 });
 
 test("seedDemoAdmin run again keeps the same account and its admin flag", async () => {
-  const t = setup();
+  const t = await setup();
   await t.mutation(internal.seed.seedDemoAdmin, {});
   const first = await signInDemoAdmin(t);
 
@@ -55,7 +62,7 @@ test("seedDemoAdmin run again keeps the same account and its admin flag", async 
 });
 
 test("seedDemoAdmin makes an existing account with the demo email an admin again", async () => {
-  const t = setup();
+  const t = await setup();
   const signedUp = await signUpTestUser(t, {
     email: DEMO_ADMIN.email,
     headers: null,
@@ -70,7 +77,7 @@ test("seedDemoAdmin makes an existing account with the demo email an admin again
 });
 
 test("the demo seed leaves a backend ready to click through: courses, seller, bookings in every state", async () => {
-  const t = setup();
+  const t = await setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
 
   expect(await t.mutation(internal.seed.seedDemoBookings, {})).toStrictEqual({
@@ -133,7 +140,7 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
 });
 
 test("the demo seed run again adds nothing, and an admin can mark a demo booking paid straight away", async () => {
-  const t = setup();
+  const t = await setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoBookings, {});
   await t.mutation(internal.seed.seedDemoAdmin, {});
@@ -165,7 +172,7 @@ test("the demo seed run again adds nothing, and an admin can mark a demo booking
 });
 
 test("the demo seed keeps seller details someone saved, and bookings that exist", async () => {
-  const t = setup();
+  const t = await setup();
   await t.mutation(internal.seed.seedPlaceholderCourses, {});
   await t.mutation(internal.seed.seedDemoAdmin, {});
   const admin = await signInDemoAdmin(t);
@@ -178,7 +185,7 @@ test("the demo seed keeps seller details someone saved, and bookings that exist"
 });
 
 test("without the demo courses there is nothing to book, and the seed says so", async () => {
-  const t = setup();
+  const t = await setup();
 
   expect(await t.mutation(internal.seed.seedDemoBookings, {})).toStrictEqual({
     bookings: 0,
@@ -187,7 +194,7 @@ test("without the demo courses there is nothing to book, and the seed says so", 
 });
 
 test("no seed runs on production", async () => {
-  const t = setup();
+  const t = await setup();
   vi.stubEnv("VERCEL_ENV", "production");
   await using _restore = makeResource({}, () => {
     vi.unstubAllEnvs();
