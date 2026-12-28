@@ -214,7 +214,6 @@ describe("what the form sends", () => {
       m.book_ready_label(),
       m.book_accept_terms_label(),
     ]);
-    expect(screen.getByText(m.book_phone_hint())).toBeTruthy();
     expect(screen.getByText(m.book_instagram_hint())).toBeTruthy();
     // What ticking each box means is read out with the box.
     const ready = screen.getByLabelText(m.book_ready_label());

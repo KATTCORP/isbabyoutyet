@@ -778,7 +778,7 @@ export function BookingFormView(props: {
           ) : null}
           <TextField
             control={control}
-            hint={m.book_phone_hint()}
+            hint={null}
             input={{ ...TEXT, autoComplete: "tel", inputMode: "tel", maxLength: 40, type: "tel" }}
             label={m.book_phone_label()}
             name="phone"

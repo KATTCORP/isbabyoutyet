@@ -345,7 +345,6 @@
   "book_last_name_label": "Last name",
   "book_email_label": "Email (for your booking confirmation and receipt)",
   "book_phone_label": "Phone number (optional)",
-  "book_phone_hint": "I'll only use it if I need to reach you about the training. 💛",
   "book_baby_age_label": "How old will your baby be when the course starts? :) (optional)",
   "book_baby_age_placeholder": "E.g. 4 months",
   "book_instagram_label": "Instagram username (optional)",

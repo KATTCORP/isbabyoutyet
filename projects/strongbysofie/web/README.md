@@ -372,11 +372,10 @@ status says) says so, with how to reach Sofie, instead of the form.
      left on each and the price for the days picked.
   2. "Om dig 💕": "Förnamn" and "Efternamn" (side by side, also on a
      phone), "E-post (för bokningsbekräftelse och kvitto)"; then, all
-     optional, a phone number (only for Sofie to reach them about the
-     training), Instagram username (with her text about the round's group
-     chat: a username given means she adds them), health and injuries (a
-     help text per course kind), and for mammaträning the baby's age at
-     the start.
+     optional, a phone number, Instagram username (with her text about the
+     round's group chat: a username given means she adds them), health and
+     injuries (a help text per course kind), and for mammaträning the
+     baby's age at the start.
   3. "Redo att köra? 🥊": "Jag är redo ✨" under her statement about
      listening to your body, and "Jag godkänner" under the course kind's
      terms. Both boxes must be ticked.
