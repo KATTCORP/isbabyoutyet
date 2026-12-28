@@ -11,7 +11,7 @@ import type { FunctionReturnType } from "convex/server";
 
 import { PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { MachineDiagram } from "@/components/admin/machine-diagram";
-import { momentLabel } from "@/lib/admin-bookings";
+import { gapLabel, momentLabel } from "@/lib/admin-bookings";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -134,7 +134,12 @@ function ActivityFilters(props: {
 }
 
 /** One step: a row of the table on wide screens, a card on a phone. */
-function ActivityItem(props: { readonly locale: Locale; readonly row: ActivityRow }) {
+function ActivityItem(props: {
+  readonly locale: Locale;
+  /** The same booking's step before this one, of those shown. */
+  readonly previous: ActivityRow | null;
+  readonly row: ActivityRow;
+}) {
   const { row } = props;
   return (
     <li
@@ -147,6 +152,13 @@ function ActivityItem(props: { readonly locale: Locale; readonly row: ActivityRo
     >
       <span className="whitespace-nowrap text-muted-foreground">
         {momentLabel(row.at, props.locale)}
+        {props.previous === null ? null : (
+          <span className="block text-xs tabular-nums" data-activity-gap="">
+            {m.admin_activity_later({
+              duration: gapLabel(row.at - props.previous.at, props.locale),
+            })}
+          </span>
+        )}
       </span>
       <span>
         <Link
@@ -261,6 +273,10 @@ export function ActivityView(props: {
               <ActivityItem
                 key={`${row.bookingId}-${row.at}-${index}`}
                 locale={props.locale}
+                previous={
+                  page.rows.slice(index + 1).find((older) => older.bookingId === row.bookingId) ??
+                  null
+                }
                 row={row}
               />
             ))}

@@ -83,6 +83,29 @@ export function momentLabel(instant: number, locale: Locale) {
   }).format(new Date(instant));
 }
 
+/** The units a gap is told in, largest first, with their milliseconds. */
+const GAP_UNITS = [
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+  ["second", 1000],
+  ["millisecond", 1],
+] as const;
+
+/**
+ * How long a gap was, in the largest unit that fits, to one decimal rounded
+ * down: "340 ms", "2,4 s", "1,5 tim". `Intl.NumberFormat`, as
+ * `Intl.DurationFormat` is missing in browsers we support (Chrome 109).
+ */
+export function gapLabel(milliseconds: number, locale: Locale) {
+  const [unit, size] = GAP_UNITS.find((entry) => milliseconds >= entry[1]) ?? GAP_UNITS[4];
+  return new Intl.NumberFormat(intlLocale[locale], {
+    maximumFractionDigits: 1,
+    style: "unit",
+    unit,
+  }).format(Math.floor((milliseconds * 10) / size) / 10);
+}
+
 /** A `YYYY-MM-DD` day as "12 januari 2027". */
 export function dayLabel(isoDate: string, locale: Locale) {
   return new Intl.DateTimeFormat(intlLocale[locale], {
