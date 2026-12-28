@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { useHeldValue } from "@/lib/use-held-value";
 
 function fakeTimers(): Disposable {
   vi.useFakeTimers();
-  return { [Symbol.dispose]: () => vi.useRealTimers() };
+  return {
+    [Symbol.dispose]: () => {
+      cleanup();
+      vi.useRealTimers();
+    },
+  };
 }
 
 test("each value is shown at least its time, and the newest waiting one wins", () => {

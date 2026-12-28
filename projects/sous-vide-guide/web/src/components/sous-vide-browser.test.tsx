@@ -20,6 +20,7 @@ import { infoCutIdFromHash } from "@/lib/info-hash";
 import { filterSousVideEntries } from "@/lib/search";
 import { temperatureUnitSearchSchema } from "@/lib/temperature";
 import { m } from "@/paraglide/messages";
+import { cookieName } from "@/paraglide/runtime";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 import type { JsdomWindowStub } from "@/test/stubJsdomWindow";
 
@@ -80,6 +81,8 @@ async function renderGuide(initialUrl: string): Promise<RenderedGuide> {
     [Symbol.dispose]() {
       cleanup();
       jsdomWindow[Symbol.dispose]();
+      // A language picked in the test, or the next one starts in it.
+      document.cookie = `${cookieName}=; path=/; max-age=0`;
     },
   };
 }
