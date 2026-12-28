@@ -16,7 +16,7 @@ import { SiteHeader } from "@/components/site-header";
 import { setLocaleInPlace } from "@/lib/paraglide-setup";
 import { temperatureUnitSearchSchema, unitSearchMiddleware } from "@/lib/temperature";
 import { m } from "@/paraglide/messages";
-import { getLocale } from "@/paraglide/runtime";
+import { cookieName, getLocale } from "@/paraglide/runtime";
 import { stubJsdomWindow } from "@/test/stubJsdomWindow";
 import type { JsdomWindowStub } from "@/test/stubJsdomWindow";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
@@ -50,6 +50,14 @@ function matchMediaResource() {
     } else {
       Reflect.deleteProperty(window, "matchMedia");
     }
+  });
+}
+
+/** A visitor who chose Swedish, where Celsius is the default. Disposing forgets the choice. */
+function swedishVisitor() {
+  document.cookie = `${cookieName}=sv; path=/`;
+  return usingCleanup(() => {
+    document.cookie = `${cookieName}=; path=/; max-age=0`;
   });
 }
 
@@ -122,6 +130,7 @@ describe("SiteHeader theme toggle", () => {
 
 describe("SiteHeader unit and language scroll", () => {
   it("does not reset scroll when switching temperature unit", async () => {
+    using _visitor = swedishVisitor();
     await using _matchMedia = matchMediaResource();
     await using header = await renderHeader("/");
     header.scrollTo.mockClear();
@@ -134,6 +143,7 @@ describe("SiteHeader unit and language scroll", () => {
   });
 
   it("leaves ?unit= out of the URL for the locale's default unit", async () => {
+    using _visitor = swedishVisitor();
     await using _matchMedia = matchMediaResource();
     await using header = await renderHeader("/?unit=f");
 
@@ -144,6 +154,7 @@ describe("SiteHeader unit and language scroll", () => {
   });
 
   it("switches language in place without scrolling or a default ?unit=", async () => {
+    using _visitor = swedishVisitor();
     await using _matchMedia = matchMediaResource();
     const previousLocale = getLocale();
     await using _restore = usingCleanup(() => {

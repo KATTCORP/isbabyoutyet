@@ -17,6 +17,9 @@ export default defineConfig({
       VITE_SITE_URL: "https://example.test",
     },
     include: ["src/**/*.test.{ts,tsx}"],
+    // Reuse one module graph per worker instead of importing React, Convex and the router again
+    // for every file. Tests must restore any global they touch; `using` helpers do.
+    isolate: false,
     name: "strongbysofie-web",
     setupFiles: [
       "./src/test/stubBetterAuthHost.ts",

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
@@ -14,5 +14,6 @@ describe("useSmoothScrollAfterMount", () => {
 
     hook.unmount();
     expect(classes.contains("smooth-scroll")).toBe(false);
+    cleanup();
   });
 });

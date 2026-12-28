@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { useIdlePreload } from "@/lib/use-idle-preload";
 
+/** Fake timers; disposing unmounts the hooks while the stubs they cancel with are still there. */
 function hostClock(): Disposable {
   vi.useFakeTimers();
   return {
     [Symbol.dispose]: () => {
+      cleanup();
       vi.unstubAllGlobals();
       vi.useRealTimers();
     },
