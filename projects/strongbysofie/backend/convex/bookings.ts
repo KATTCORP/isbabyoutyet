@@ -1,6 +1,6 @@
 /**
  * Bookings: the public `start` and `byToken`, the admin reads (`listForCourse`, `byReference`,
- * `listAll`, `counts`, and `personalData` for pages from before) and writes (`markPaid`, `cancel`), and the
+ * `listAll`, `counts`) and writes (`markPaid`, `cancel`), and the
  * internal steps the emails (`bookingEmail.ts`) run. Nothing is paid online, and nothing public reads
  * a booking back. The backend README's Bookings section describes the flow.
  */
@@ -69,7 +69,6 @@ import {
   bookingStatusValidator,
   participantInputValidator,
   paymentMethodValidator,
-  postalAddressValidator,
   receiptValidator,
   sellerPaymentValidator,
 } from "./bookingValidators";
@@ -612,25 +611,10 @@ const adminBookingValidator = v.object({
   /** `YYYY-MM-DD`, the day the money arrived; `null` unless `paid`. */
   paidOn: v.union(v.string(), v.null()),
   participant: v.object({
-    /**
-     * Always empty: no address is asked for any more. An admin page loaded
-     * before that reads `address.street`, `.postalCode` and `.city`, and
-     * throws without them.
-     *
-     * @todo Remove once no admin page from before can be open (README, Schema changes).
-     */
-    address: postalAddressValidator,
     email: v.string(),
     ...namePartsValidator.fields,
     /** The full name, "First Last". */
     name: v.string(),
-    /**
-     * Always `null`: no personnummer is kept. An admin page loaded before
-     * that reads `null` as "can't be read", and throws without it.
-     *
-     * @todo Remove once no admin page from before can be open (README, Schema changes).
-     */
-    personalNumber: v.null(),
   }),
   /** `null` unless `paid`. */
   paymentMethod: v.union(paymentMethodValidator, v.null()),
@@ -662,11 +646,9 @@ async function adminBooking(
     locale: booking.locale,
     paidOn: receipt?.payment.paidOn ?? null,
     participant: {
-      address: { city: "", postalCode: "", street: "" },
       email: booking.participant.email,
       ...participantNamePartsFromStored(booking.participant),
       name: booking.participant.name,
-      personalNumber: null,
     },
     paymentMethod: receipt?.payment.method ?? null,
     receiptEmailedAt: booking.emails.receiptSentAt,
@@ -840,23 +822,6 @@ export const listAll = query({
     });
   },
   returns: v.union(v.array(bookingSummaryValidator), v.null()),
-});
-
-/**
- * Admins: always `[]`, and `null` for anyone else. It answered the
- * addresses an export of `listAll` needed; no address is kept any more. An
- * admin page loaded before that still calls it for a CSV, which gives a
- * booking it doesn't cover empty cells.
- *
- * @todo Remove once no admin page from before can be open (README, Schema changes).
- */
-export const personalData = query({
-  args: { bookingIds: v.array(v.id("bookings")) },
-  handler: async (ctx) => ((await isAdminCaller(ctx)) ? [] : null),
-  returns: v.union(
-    v.array(v.object({ address: postalAddressValidator, id: v.id("bookings") })),
-    v.null(),
-  ),
 });
 
 /**
