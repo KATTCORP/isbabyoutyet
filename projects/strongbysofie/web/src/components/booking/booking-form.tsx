@@ -59,6 +59,7 @@ export type BookingFormValues = {
   health: string;
   instagramHandle: string;
   lastName: string;
+  phone: string;
   sessionIds: Array<string>;
 };
 
@@ -79,6 +80,7 @@ function bookingFormValues(course: PublicCourse): BookingFormValues {
     health: "",
     instagramHandle: "",
     lastName: "",
+    phone: "",
     sessionIds: only && !isSessionFull(only) ? [only.id] : [],
   };
 }
@@ -111,6 +113,7 @@ function bookingRequest(values: BookingFormValues, course: PublicCourse) {
       email: values.email.trim(),
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
+      phone: optionalText(values.phone),
     },
     sessionIds: pickedSessions(values.sessionIds, course).map((session) => session.id),
   } satisfies BookingRequest;
@@ -167,6 +170,7 @@ function bookingFormSchema(target: BookingTarget): z.ZodType<StartBookingArgs, B
       health: z.string(),
       instagramHandle: z.string(),
       lastName: z.string(),
+      phone: z.string(),
       sessionIds: z.array(z.string()),
     })
     .transform((values, ctx): StartBookingArgs => {
@@ -213,13 +217,13 @@ const DAY_CHOICE = cn(
 
 /**
  * The form's three steps, top to bottom, and the fields each is done with:
- * the days, who you are (name and email required; Instagram, health and the
- * baby's age optional, so they only hold a step back when too long or not a
- * handle), and the two boxes to tick.
+ * the days, who you are (name and email required; phone, Instagram, health
+ * and the baby's age optional, so they only hold a step back when too long,
+ * not a number or not a handle), and the two boxes to tick.
  */
 const STEP_FIELDS = [
   ["sessionIds"],
-  ["firstName", "lastName", "email", "instagramHandle", "health", "babyAge"],
+  ["firstName", "lastName", "email", "phone", "instagramHandle", "health", "babyAge"],
   ["acceptedResponsibility", "acceptedTerms"],
 ] as const satisfies ReadonlyArray<ReadonlyArray<FormIssue["field"]>>;
 
@@ -233,6 +237,7 @@ const FORM_FIELDS = [
   "health",
   "instagramHandle",
   "lastName",
+  "phone",
   "sessionIds",
 ] as const satisfies ReadonlyArray<keyof BookingFormValues>;
 
@@ -455,15 +460,15 @@ function DayCards(props: {
   );
 }
 
-type TextFieldName = "babyAge" | "email" | "firstName" | "instagramHandle" | "lastName";
+type TextFieldName = "babyAge" | "email" | "firstName" | "instagramHandle" | "lastName" | "phone";
 
 /** How an input helps the keyboard and the browser's autofill. */
 type TextFieldInput = {
   autoComplete: string;
-  inputMode: "email" | "text";
+  inputMode: "email" | "tel" | "text";
   maxLength: number;
   placeholder: string | undefined;
-  type: "email" | "text";
+  type: "email" | "tel" | "text";
 };
 
 function TextField(props: {
@@ -632,9 +637,9 @@ const TEXT = {
  * The booking form, in three steps: first the session days, with the
  * places left on each (full days can't be picked) and the price for the
  * days picked, so the choice that matters comes first; then who you are:
- * first and last name, email, and Sofie's own questions (Instagram for the
- * group chat, health and injuries, and mammaträning's baby age), all
- * optional; then that you listen to your body, and the course kind's terms.
+ * first and last name, email, and, all optional, a phone number and Sofie's
+ * own questions (Instagram for the group chat, health and injuries, and
+ * mammaträning's baby age); then that you listen to your body, and the course kind's terms.
  *
  * It checks itself with the backend's `checkBooking`, then hands
  * `bookings.start` args to `onBook`. A
@@ -771,6 +776,13 @@ export function BookingFormView(props: {
               }}
             />
           ) : null}
+          <TextField
+            control={control}
+            hint={m.book_phone_hint()}
+            input={{ ...TEXT, autoComplete: "tel", inputMode: "tel", maxLength: 40, type: "tel" }}
+            label={m.book_phone_label()}
+            name="phone"
+          />
           <TextField
             control={control}
             hint={m.book_instagram_hint()}

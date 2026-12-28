@@ -137,6 +137,11 @@ test("the demo seed leaves a backend ready to click through: courses, seller, bo
   expect(free?.participant.name).toBe("Lova Testberg");
   expect(free?.state).toMatchObject({ byName: "Demo Admin", kind: "free" });
   expect(new Set(rows.map((row) => row.reference)).size).toBe(rows.length);
+  // Some gave a phone number, some didn't; each is one PTS reserves for fiction.
+  const phones = rows.flatMap((row) => row.participant.phone ?? []);
+  expect(phones.length).toBeGreaterThan(0);
+  expect(phones.length).toBeLessThan(rows.length);
+  expect(phones.filter((phone) => !/^\+467017406(?:0[5-9]|[1-9]\d)$/.test(phone))).toEqual([]);
 });
 
 test("the demo seed run again adds nothing, and an admin can mark a demo booking paid straight away", async () => {

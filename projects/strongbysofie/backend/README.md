@@ -346,10 +346,10 @@ that deployment's address.
 ## Bookings
 
 A booking is one participant's place on a course. Nothing is paid online:
-the booking form asks the days, first and last name and email, then what
-Sofie's own (Google) booking form asks: an Instagram username for the
-round's group chat, health and injuries, and for mammaträning the baby's
-age; then two boxes to tick. The participant pays by Swish or bankgiro
+the booking form asks the days, first and last name, email and, optional, a
+phone number (so Sofie can reach them), then what Sofie's own (Google)
+booking form asks: an Instagram username for the round's group chat, health
+and injuries, and for mammaträning the baby's age; then two boxes to tick. The participant pays by Swish or bankgiro
 with the details in the confirmation, and Sofie marks the booking paid at
 `/admin` when the money has arrived, which sends the receipt. Rows live in the `bookings` table and are never
 deleted: a confirmation that doesn't arrive leaves the booking standing,
@@ -419,6 +419,7 @@ reports the confirmation delivered; the place is held throughout.
     firstName: string; // "Förnamn", 1–60 characters once trimmed
     lastName: string; // "Efternamn", 1–60 characters once trimmed
     email: string;
+    phone?: string | null; // "Telefonnummer (valfritt)", as typed; null or "" when not given (left out: Schema changes)
   }
   details: {
     instagramHandle: string | null; // with or without "@"; given means Sofie adds them to the group chat
@@ -552,8 +553,9 @@ a refused request never counts.
 Stored normalized: the first and last name with single spaces, and the
 full name (`participant.name`, "First Last") next to them, which is what
 the emails, the receipt's buyer, the booking's page and admin show; the
-email lowercased, the Instagram handle without `@`, and the health text
-trimmed.
+email lowercased, the phone number as E.164 (`+46701234567`,
+[`phone.ts`](src/phone.ts)) or `null`, the Instagram handle without `@`,
+and the health text trimmed.
 
 The two boxes are only required, never stored: `bookings.start` refuses a
 request without both set to `true` (Convex's argument validation, before
@@ -908,6 +910,7 @@ authenticated` / `Not authorized`, like `courses.create`.
       firstName: string | null; // null for a booking made before the form asked for it apart (Schema changes)
       lastName: string | null;
       email: string;
+      phone: string | null; // E.164; null when not given
     };
     details: { babyAge; health; instagramHandle }; // an old row's note is its health (Schema changes)
     receiptNumber: string | null; // "2027-001"; null unless paid
@@ -958,6 +961,7 @@ authenticated` / `Not authorized`, like `courses.create`.
       firstName: string | null; // null for an old booking (Schema changes)
       lastName: string | null;
       email: string;
+      phone: string | null; // E.164, for the CSV; null when not given
     };
     receiptNumber: string | null; // null unless paid
     paidOn: string | null;
@@ -1831,7 +1835,13 @@ and each booking's page token are encrypted before they are stored, so
 nobody can read them in the Convex dashboard, in an export or in a backup.
 A participant's personnummer and postal address are neither asked for nor
 kept: a receipt, for friskvårdsbidrag too, needs only the buyer's name.
-The name, email and health text are stored as they are.
+The name, email, phone number and health text are stored as they are.
+
+The **phone number** is only for Sofie to reach a participant, so only the
+admin queries `listForCourse`, `byReference` and `listAll` (for the CSV)
+answer it. It is not in what `bookings.start` answers, on the booking's own
+page, in any email or log line, in the activity log, the calendar feed or
+the MCP tools.
 
 | Value                        | Stored as                                                              | Read by                                                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -2109,7 +2119,7 @@ There is no separate deploy: the web app's Vercel build deploys this backend
 exception is sparse-patch RPCs named `update` / `patch*` that take
 `{ id, patch }` (`courses.update`).
 
-Four transients exist.
+Five transients exist.
 
 **First and last name.** Until the booking form asked for "Förnamn" and
 "Efternamn" apart, bookings stored only the full `participant.name` ("För-
@@ -2128,20 +2138,27 @@ parts typed in by hand or backfilled by a migration (see
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)),
 shipped on its own, then a PR that tightens the schema.
 
-**The booking form's old questions.** Until the booking form asked exactly
-what Sofie's own form asks, bookings stored `participant.phone`,
-`details.experience`, `details.joinGroupChat` and `details.note`, and no
-`details.health`. Preview backends are emptied on every deploy, but
+**Phone number.** `participant.phone` is optional twice in
+[`bookingValidators.ts`](convex/bookingValidators.ts). In what
+`bookings.start` takes, because a page loaded before the form asked for it
+sends none, and Convex refuses a missing required argument: **require it
+once no such page is still open** (a few days after the deploy). In the
+table, because rows made while the form didn't ask have none: backfill
+`null`, ship that, then require it. `start` stores `null` when it isn't
+given, and every read answers `null` for a row without it.
+
+**The booking form's old questions.** Until the booking form asked what
+Sofie's own form asks, bookings stored `details.experience`,
+`details.joinGroupChat` and `details.note`, and no `details.health`. Preview backends are emptied on every deploy, but
 production may hold rows of that shape, and Convex refuses a deploy whose
-schema stored rows don't fit. So in the table (`storedParticipantValidator`
-and `storedBookingDetailsValidator` in
-[`bookingValidators.ts`](convex/bookingValidators.ts)) the four old fields
+schema stored rows don't fit. So in the table (`storedBookingDetailsValidator` in
+[`bookingValidators.ts`](convex/bookingValidators.ts)) the three old fields
 are optional and `health` is optional too. Nothing writes or reads the old
 ones: every read goes through `bookingDetailsFromStored`
 ([`src/bookings.ts`](src/bookings.ts)), which answers `health`, or an old
 row's `note` as its health, or `""`, so admin shows what such a booking
 wrote. The API (`bookings.start`, `listForCourse`, the emails) has only the
-new shape. **Remove the four old fields after production has no rows with
+new shape. **Remove the three old fields after production has no rows with
 them**, and require `health` then: a migration that moves `note` into
 `health` and drops the rest (see
 [`convex-schema-migration`](../../isbabyoutyet/backend/.agents/skills/convex-schema-migration/SKILL.md)),

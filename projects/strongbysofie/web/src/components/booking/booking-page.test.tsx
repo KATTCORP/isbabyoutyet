@@ -106,6 +106,7 @@ describe("what the form sends", () => {
     fireEvent.click(day(/Tisdagar/));
     fillRequired();
     fill(m.book_baby_age_label(), " 4 months ");
+    fill(m.book_phone_label(), " 070-174 06 05 ");
     fill(m.book_instagram_label(), "@anna.tranar");
     fill(m.book_health_label(), " Sore knee ");
     submit();
@@ -127,6 +128,7 @@ describe("what the form sends", () => {
         email: "Anna@Example.com",
         firstName: "Anna   Maria",
         lastName: "Andersson",
+        phone: "070-174 06 05",
       },
       sessionIds: ["tue", "thu"],
     } satisfies StartBookingArgs);
@@ -160,6 +162,7 @@ describe("what the form sends", () => {
     expect(onBook.mock.calls[0]?.[0]).toMatchObject({
       details: { babyAge: null, health: "", instagramHandle: null },
       locale: "sv",
+      participant: { phone: null },
       sessionIds: ["sun"],
     });
   });
@@ -204,12 +207,14 @@ describe("what the form sends", () => {
       m.book_first_name_label(),
       m.book_last_name_label(),
       m.book_email_label(),
+      m.book_phone_label(),
       m.book_instagram_label(),
       m.book_health_label(),
       m.book_baby_age_label(),
       m.book_ready_label(),
       m.book_accept_terms_label(),
     ]);
+    expect(screen.getByText(m.book_phone_hint())).toBeTruthy();
     expect(screen.getByText(m.book_instagram_hint())).toBeTruthy();
     // What ticking each box means is read out with the box.
     const ready = screen.getByLabelText(m.book_ready_label());
@@ -501,6 +506,13 @@ describe("the bar and the steps", () => {
     fill(m.book_instagram_label(), "not a handle!");
     expect(stepsDone(view)).toBe(1);
     expect(screen.queryByText(m.book_validation_instagram())).toBeNull();
+    fill(m.book_instagram_label(), "");
+    fill(m.book_phone_label(), "070-174");
+    expect(stepsDone(view)).toBe(1);
+    expect(invalid(m.book_phone_label())).toBe(false);
+    // Optional: emptied again, the step is done.
+    fill(m.book_phone_label(), " ");
+    expect(stepsDone(view)).toBe(3);
   });
 
   test("a single day course starts with its day ticked off and its price in the bar", async () => {
@@ -533,6 +545,7 @@ describe("checking before sending", () => {
       />,
     );
 
+    fill(m.book_phone_label(), "ring mig");
     fill(m.book_instagram_label(), "not a handle!");
     submit();
 
@@ -542,6 +555,7 @@ describe("checking before sending", () => {
       m.book_validation_first_name(),
       m.book_validation_last_name(),
       m.book_validation_email(),
+      m.book_validation_phone(),
       m.book_validation_instagram(),
       m.book_validation_ready(),
     ]) {
@@ -630,6 +644,21 @@ describe("checking before sending", () => {
     expect([last.autocomplete, last.maxLength]).toEqual(["family-name", 60]);
   });
 
+  test("the phone field brings up the number keyboard and the browser's own number", async () => {
+    using _view = await renderWithRouter(
+      <BookingPageView
+        course={MAMMA}
+        locale="sv"
+        onBook={bookingSpy(MAMMA)}
+        testAddresses={false}
+        testData={false}
+      />,
+    );
+
+    const phone = screen.getByLabelText<HTMLInputElement>(m.book_phone_label());
+    expect([phone.type, phone.inputMode, phone.autocomplete]).toEqual(["tel", "tel", "tel"]);
+  });
+
   test("health and injuries hold at most 2000 characters", async () => {
     const onBook = bookingSpy(MAMMA);
     using _view = await renderWithRouter(
@@ -659,6 +688,7 @@ describe("what bookings.start says no to", () => {
     ["FIRST_NAME_INVALID", m.book_first_name_label],
     ["LAST_NAME_INVALID", m.book_last_name_label],
     ["EMAIL_INVALID", m.book_email_label],
+    ["PHONE_INVALID", m.book_phone_label],
     ["BABY_AGE_TOO_LONG", m.book_baby_age_label],
     ["INSTAGRAM_INVALID", m.book_instagram_label],
     ["HEALTH_TOO_LONG", m.book_health_label],
@@ -1041,9 +1071,16 @@ describe("the test data button", () => {
     if (!sent) {
       throw new Error("expected the booking to have been sent");
     }
-    expect(checkBooking({ course, request: sent, today: "2026-12-16" })).toMatchObject({
-      ok: true,
-    });
+    expect(
+      checkBooking({
+        course,
+        request: {
+          ...sent,
+          participant: { ...sent.participant, phone: sent.participant.phone ?? null },
+        },
+        today: "2026-12-16",
+      }),
+    ).toMatchObject({ booking: { participant: { phone: "+46701740612" } }, ok: true });
     expect(sent.details.babyAge).not.toBeNull();
     expect(sent.details.health).not.toBe("");
     expect(sent.details.instagramHandle).not.toBeNull();

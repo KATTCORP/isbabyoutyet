@@ -100,6 +100,7 @@ function participant(name: string): StartArgs["participant"] {
     email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
     firstName,
     lastName: rest.join(" "),
+    phone: "070-174 06 05",
   };
 }
 
@@ -286,7 +287,9 @@ test("a booking needs both boxes ticked, and stores only what the form asks", as
     "firstName",
     "lastName",
     "name",
+    "phone",
   ]);
+  expect(row.participant.phone).toBe("+46701740605");
 });
 
 test("a booking made before the form changed still lists, its note shown as health", async () => {
@@ -296,9 +299,9 @@ test("a booking made before the form changed still lists, its note shown as heal
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
   const booked = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
   const row = await bookingRow(t, booked.reference);
-  // The shape production's first rows have: phone, experience, the group chat box and a note,
+  // The shape production's first rows have: experience, the group chat box and a note, no phone,
   // and one full name without its parts.
-  const { firstName: _first, lastName: _last, ...withoutParts } = row.participant;
+  const { firstName: _first, lastName: _last, phone: _phone, ...withoutParts } = row.participant;
   await t.run(async (ctx) => {
     await ctx.db.patch("bookings", row._id, {
       details: {
@@ -308,7 +311,7 @@ test("a booking made before the form changed still lists, its note shown as heal
         joinGroupChat: true,
         note: "Ont i ena handleden",
       },
-      participant: { ...withoutParts, phone: "+46701740605" },
+      participant: withoutParts,
     });
   });
 
@@ -318,11 +321,11 @@ test("a booking made before the form changed still lists, its note shown as heal
     health: "Ont i ena handleden",
     instagramHandle: null,
   });
-  expect(listed?.participant).not.toHaveProperty("phone");
   expect(listed?.participant).toMatchObject({
     firstName: null,
     lastName: null,
     name: "Anna Andersson",
+    phone: null,
   });
   const [summary] = (await admin.query(api.bookings.listAll, {})) ?? [];
   expect(summary?.participant).toEqual({
@@ -330,7 +333,57 @@ test("a booking made before the form changed still lists, its note shown as heal
     firstName: null,
     lastName: null,
     name: "Anna Andersson",
+    phone: null,
   });
+});
+
+test("a phone number is optional, also for a page that doesn't ask for it, and only admins read it", async () => {
+  await using env = await setup();
+  const t = env.t;
+  const admin = await sofie(t);
+  await admin.mutation(api.settings.saveSeller, { seller: DEMO_SELLER });
+  const courseId = await admin.mutation(api.courses.create, { course: mamma() });
+  // A page loaded before the form asked for it sends no `phone` at all.
+  const { phone: _phone, ...withoutPhone } = participant("Bea Berg");
+  const bea = await bookedOf(
+    t.mutation(api.bookings.start, startArgs(courseId, { participant: withoutPhone })),
+  );
+  expect((await bookingRow(t, bea.reference)).participant.phone).toBeNull();
+  const anna = await bookedOf(t.mutation(api.bookings.start, startArgs(courseId)));
+  await runAll(t);
+  await admin.mutation(api.bookings.markPaid, {
+    bookingId: (await bookingRow(t, anna.reference))._id,
+    method: "swish",
+    paidOn: "2027-01-12",
+    receiptSequence: null,
+  });
+  await runAll(t);
+
+  const opened = await admin.query(api.bookings.byReference, { reference: anna.reference });
+  expect(opened?.participant.phone).toBe("+46701740605");
+  const listed = await admin.query(api.bookings.listAll, {});
+  expect(
+    listed?.map((booking) => [booking.participant.name, booking.participant.phone]).toSorted(),
+  ).toEqual([
+    ["Anna Andersson", "+46701740605"],
+    ["Bea Berg", null],
+  ]);
+
+  // Not in the answer to the browser, the booking's own page, any email, any log line, or the activity log.
+  const elsewhere = JSON.stringify([
+    anna,
+    await t.query(api.bookings.byToken, { token: anna.accessToken }),
+    env.log.mock.calls,
+    await t.run(async (ctx) => await ctx.db.query("bookingEmails").collect()),
+    await admin.query(api.activity.list, {
+      before: null,
+      machine: null,
+      problemsOnly: false,
+      reference: anna.reference,
+    }),
+  ]);
+  expect(elsewhere).toContain(anna.reference);
+  expect(elsewhere).not.toMatch(/70-?174 ?06 ?05/);
 });
 
 test("an admin lists a course's bookings, newest first", async () => {
@@ -380,6 +433,7 @@ test("an admin lists a course's bookings, newest first", async () => {
       firstName: "Anna",
       lastName: "Andersson",
       name: "Anna Andersson",
+      phone: "+46701740605",
     },
     paymentMethod: null,
     receiptEmailedAt: null,
@@ -718,6 +772,7 @@ test("admins list every booking across courses, newest first, without the addres
         firstName: "Bea",
         lastName: "Berg",
         name: "Bea Berg",
+        phone: "+46701740605",
       },
       paymentMethod: null,
       receiptNumber: null,

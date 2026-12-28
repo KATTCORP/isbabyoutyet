@@ -1,3 +1,4 @@
+import { formatPhone } from "@strongbysofie/backend/src/phone";
 import { isEmailProblem } from "@strongbysofie/backend/src/emailDeliveries";
 import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -214,6 +215,13 @@ export function AdminBookingView(props: {
               {participant.email}
             </a>
           </Fact>
+          {participant.phone === null ? null : (
+            <Fact label={m.admin_bookings_phone()}>
+              <a className={FACT_LINK} href={`tel:${participant.phone}`}>
+                {formatPhone(participant.phone)}
+              </a>
+            </Fact>
+          )}
           <Fact label={m.admin_bookings_instagram()}>
             {booking.details.instagramHandle === null ? (
               m.admin_bookings_none()

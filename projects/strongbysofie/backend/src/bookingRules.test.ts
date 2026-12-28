@@ -23,6 +23,7 @@ function participant(overrides: Partial<Participant> = {}): Participant {
     email: " Anna@Example.COM ",
     firstName: "  Anna  Maria ",
     lastName: " von   Andersson  ",
+    phone: " 070-174 06 05 ",
     ...overrides,
   };
 }
@@ -63,6 +64,7 @@ test("an accepted booking is normalized and priced from the course", () => {
         firstName: "Anna Maria",
         lastName: "von Andersson",
         name: "Anna Maria von Andersson",
+        phone: "+46701740605",
       },
       sessionIds: ["thu", "tue"],
       sessionsPerWeek: 2,
@@ -140,6 +142,7 @@ test("every broken rule is reported, in a stable order", () => {
           email: "nope",
           firstName: " ",
           lastName: "x".repeat(61),
+          phone: "070-174",
         },
         sessionIds: ["tue", "tue", "fri"],
       },
@@ -152,10 +155,22 @@ test("every broken rule is reported, in a stable order", () => {
     "FIRST_NAME_INVALID",
     "LAST_NAME_INVALID",
     "EMAIL_INVALID",
+    "PHONE_INVALID",
     "HEALTH_TOO_LONG",
     "BABY_AGE_TOO_LONG",
     "INSTAGRAM_INVALID",
   ]);
+});
+
+test("a phone number may be left out, and is otherwise one that can be read", () => {
+  const withPhone = (phone: string | null) => check(MAMMA, { participant: participant({ phone }) });
+  for (const empty of [null, "", "  "]) {
+    const result = withPhone(empty);
+    expect(result.ok && result.booking.participant.phone).toBeNull();
+  }
+  const danish = withPhone("+45 32 12 34 56");
+  expect(danish.ok && danish.booking.participant.phone).toBe("+4532123456");
+  expect(withPhone("ring mig")).toEqual({ ok: false, problems: ["PHONE_INVALID"] });
 });
 
 test("first and last name are each required, 1 to 60 characters once trimmed", () => {

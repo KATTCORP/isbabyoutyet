@@ -202,8 +202,8 @@ production in `eu-west-1`. Sentry project
 | Convex: log lines (production) | Every `console` line (`booking.confirmation_undeliverable`, `email.webhook_event`, …) as Sentry Logs, with `runtime: convex`, `convex.function`, `convex.request_id`, `convex.event` and the deployment as attributes | Convex's webhook log stream → `/api/logs/convex` on the site ([web](web/README.md#convex-logs)), set up by `pnpm setup:log-stream` ([backend Deploy](backend/README.md#deploy-vercel)) |
 | The build | Source maps for each release | `SENTRY_AUTH_TOKEN` ([`packages/sentry`](../../packages/sentry/README.md)) |
 
-Booking tokens, API keys, email addresses, personnummer and password-reset
-links are cut out of all of it (`redactSecrets` in
+Booking tokens, API keys, email addresses, phone numbers, personnummer
+and password-reset links are cut out of all of it (`redactSecrets` in
 `web/src/lib/redact-booking-token.ts`, on top of `redactPersonalData` from
 [`packages/sentry`](../../packages/sentry/README.md)). The SDK sends straight
 from the function, so no Vercel log drain is needed. Preview backends keep

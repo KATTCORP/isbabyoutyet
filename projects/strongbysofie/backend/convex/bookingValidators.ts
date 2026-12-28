@@ -28,6 +28,13 @@ export const participantInputValidator = v.object({
   email: v.string(),
   firstName: v.string(),
   lastName: v.string(),
+  /**
+   * `null` when not given. A page loaded before the form asked for it sends
+   * none, read as `null`.
+   *
+   * @todo Require once no such page is still open (README, Schema changes).
+   */
+  phone: v.optional(v.union(v.string(), v.null())),
 });
 
 /**
@@ -53,12 +60,12 @@ const storedParticipantValidator = v.object({
   /** The full name, "First Last": what emails, receipts and admin show. */
   name: v.string(),
   /**
-   * E.164. The form no longer asks for a phone number; nothing writes or
-   * reads this.
+   * E.164; `null` when not given. Every new booking has it; rows made while
+   * the form didn't ask have none, read as `null`.
    *
-   * @todo Remove after production has no rows with it (README, Schema changes).
+   * @todo Require once every row has it (README, Schema changes).
    */
-  phone: v.optional(v.string()),
+  phone: v.optional(v.union(v.string(), v.null())),
 });
 
 /** `BookingDetails`: what `bookings.start` takes and the admin API answers. */

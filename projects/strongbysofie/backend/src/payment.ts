@@ -10,7 +10,7 @@
  * admin settings form.
  */
 import { hasLuhnCheckDigit } from "./personalNumber";
-import { normalizePhone } from "./phone";
+import { formatPhone, normalizePhone } from "./phone";
 
 /** Days to pay in when nothing else is saved. */
 export const DEFAULT_PAYMENT_TERMS_DAYS = 10;
@@ -62,12 +62,7 @@ export function normalizeSwish(input: string): string | null {
     return `123 ${a} ${b} ${c}`;
   }
   const phone = normalizePhone(input);
-  const mobile = phone === null ? null : /^\+46(7\d)(\d{3})(\d{2})(\d{2})$/.exec(phone);
-  if (!mobile) {
-    return null;
-  }
-  const [, area = "", a = "", b = "", c = ""] = mobile;
-  return `0${area}-${a} ${b} ${c}`;
+  return phone?.startsWith("+467") ? formatPhone(phone) : null;
 }
 
 /** Whether `days` is a payment term the settings accept. */

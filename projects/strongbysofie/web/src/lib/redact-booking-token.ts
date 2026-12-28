@@ -42,10 +42,20 @@ function redactMcpTokens(text: string) {
 }
 
 /**
- * Every secret above, and personal data (email addresses, personnummer,
- * password-reset links), cut out of what is sent to Sentry: errors, the
- * server's logs and the backend's logs forwarded from Convex.
+ * A participant's phone number: any in E.164 (`+46701234567`), and a
+ * Swedish mobile as people type it (`070-123 45 67`, `+46 (0)70 123 45 67`).
+ * Not inside a word, a longer number or a date.
+ */
+const PHONE =
+  /(?:(?<=\\[nrt])|(?<![\w+.-]))(?:\+[1-9]\d{7,14}|(?:(?:\+|00)46[ -]?(?:\(0\)[ -]?)?|0)7[02369](?:[ .-]?\d){7})(?!\w)/g;
+
+/**
+ * Every secret above, and personal data (email addresses, phone numbers,
+ * personnummer, password-reset links), cut out of what is sent to Sentry:
+ * errors, the server's logs and the backend's logs forwarded from Convex.
  */
 export function redactSecrets(text: string) {
-  return redactPersonalData(redactMcpTokens(redactCalendarTokens(redactBookingTokens(text))));
+  return redactPersonalData(
+    redactMcpTokens(redactCalendarTokens(redactBookingTokens(text))),
+  ).replaceAll(PHONE, "[phone]");
 }

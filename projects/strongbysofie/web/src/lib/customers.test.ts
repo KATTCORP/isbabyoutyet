@@ -14,13 +14,20 @@ const LATEST = bookingSummary({
     firstName: "Anna",
     lastName: "Berg",
     name: "Anna Berg",
+    phone: null,
   },
   reference: "NA3333",
 });
 const BEA = bookingSummary({
   createdAt: Date.parse("2027-01-13T08:00:00.000Z"),
   id: bookingId("booking-bea"),
-  participant: { email: "bea@example.com", firstName: "Bea", lastName: "Berg", name: "Bea Berg" },
+  participant: {
+    email: "bea@example.com",
+    firstName: "Bea",
+    lastName: "Berg",
+    name: "Bea Berg",
+    phone: null,
+  },
   reference: "AB2222",
 });
 const FIRST = bookingSummary({});
@@ -71,6 +78,7 @@ test("a booking made before the form asked for first and last name apart still l
       firstName: null,
       lastName: null,
       name: "Anna Andersson",
+      phone: null,
     },
   });
 

@@ -33,6 +33,8 @@ export type BookingParticipant = {
   readonly firstName: string;
   /** "Efternamn": 1–60 characters once trimmed; stored with single spaces. */
   readonly lastName: string;
+  /** Optional, so Sofie can reach them; `null` when not given. Stored as E.164. */
+  readonly phone: string | null;
 };
 
 /**

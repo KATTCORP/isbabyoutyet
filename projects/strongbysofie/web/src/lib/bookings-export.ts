@@ -37,6 +37,7 @@ export async function bookingsExportFile(input: BookingsExport): Promise<TextFil
     lastName: booking.participant.lastName,
     name: booking.participant.name,
     paidOn: booking.paidOn,
+    phone: booking.participant.phone,
     receiptNumber: booking.receiptNumber,
     reference: booking.reference,
     status: booking.status,
