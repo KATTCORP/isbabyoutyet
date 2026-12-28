@@ -285,7 +285,7 @@ async function insertDemoBooking(ctx: MutationCtx, insert: DemoInsert) {
     createdAt,
     details: demo.details,
     emails: {
-      // One still being retried hasn't gone out: its page says the place is reserved, with the progress.
+      // One still being retried hasn't gone out: its page says it is taking longer than usual.
       confirmationSentAt:
         DEMO_CONFIRMATION_TROUBLE.get(index)?.status === "retrying" ? null : createdAt,
       receiptSentAt: null,

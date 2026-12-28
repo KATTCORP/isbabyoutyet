@@ -400,7 +400,7 @@ status says) says so, with how to reach Sofie, instead of the form.
   `styles/app.css`). While sending, the button says so and can't be
   pressed again: `book` ([`lib/bookings.ts`](src/lib/bookings.ts)) calls
   the `bookings.start` mutation and goes straight to the booking's page,
-  where the confirmation's progress shows.
+  where a line by the address says how the confirmation is going.
 - **Whole-card choices.** The day cards and the two consent boxes are
   whole `<label>`s: every part of the card ticks the box, and on a pointer
   device a hovered card gets a small ink edge (`[data-choice]` in
@@ -432,19 +432,21 @@ status says) says so, with how to reach Sofie, instead of the form.
   booked (with how to pay, by when, when Sofie has a bankgiro or Swish
   number saved; otherwise that Sofie emails how to pay), paid (receipt
   number and day), let in for free ("Du är med, jag bjuder! 💛": nothing to
-  pay, no amount or receipt shown) or cancelled. While booked it follows the confirmation
-  ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx)):
-  on its way, "Din plats är reserverad 💕" with a progress block (the
-  step, held at least 600 ms by
-  [`use-held-value.ts`](src/lib/use-held-value.ts) and read out by screen
-  readers; a bar that fills; after about 8 seconds light lines in turn,
-  pure CSS `.wait-line` in `styles/app.css`, no fading with reduced
-  motion); sent with no webhook since (2 minutes), "Bekräftelsen är skickad
-  till …"; until delivered, a box to save the page's link with a copy
-  button; delivered, "Du är bokad! Bekräftelse skickad till …"; didn't
-  arrive, "Vi kunde inte skicka till …" with a form to fix the address
-  (`bookings.changeConfirmationEmail`) or Sofie's email. Only "Du är
-  bokad" once Resend reports it delivered.
+  pay, no amount or receipt shown) or cancelled. A booked one
+  is "YES! Din plats är bokad!" from the first paint, whatever its
+  confirmation is doing; only the line with the address
+  ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx),
+  read out by screen readers) follows it: a spinner and "bekräftelse på
+  väg…", then a tick and "bekräftelse skickad" in the same room, so nothing
+  moves. Being retried, or sent with no webhook since (2 minutes: check the
+  spam folder), the line says so; our or Resend's trouble is a notice
+  that there is nothing to do. Didn't arrive: a red box right under the
+  heading with a form to fix the address
+  (`bookings.changeConfirmationEmail`) or Sofie's email, and, when it
+  happens with the page open, a toast that stays, whose button goes to the
+  form ([`use-undelivered-toast.ts`](src/lib/use-undelivered-toast.ts)).
+  All of these but on its way and delivered also have a box to save the
+  page's link, with a copy button.
   With a Swish number, how to pay also has a "Betala med Swish" button (a
   touch screen) and a QR code (a mouse, or `md` and up; a tablet gets
   both), chosen by CSS alone

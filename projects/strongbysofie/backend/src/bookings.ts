@@ -171,8 +171,8 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
   readonly canChangeEmail: boolean;
   /**
    * Where the confirmation email stands (`ConfirmationPhase`), which the
-   * page follows live while the booking is `reserved`: `sending`, `accepted`
-   * and `retrying` show the progress; `undelivered` offers to fix the address
+   * page follows live, by the address, while the booking is unpaid:
+   * `sending`, `accepted` and `retrying` are on their way; `undelivered` offers to fix the address
    * (`bookings.changeConfirmationEmail`).
    */
   readonly confirmation: ConfirmationPhase;
@@ -194,9 +194,9 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
  * (`convex/bookingMachine.ts`), with `announced` (the admins have heard of
  * it) read as `reserved`.
  *
- * - `reserved`: "Din plats är reserverad": its places are held, and its
- *   confirmation hasn't arrived yet.
- * - `confirmed`: "Du är bokad!": the confirmation arrived.
+ * - `reserved`: its places are held, and its confirmation hasn't arrived yet.
+ * - `confirmed`: the confirmation arrived. The page says "Din plats är
+ *   bokad!" for both.
  * - `paid`, `free` and `cancelled`, as `BookingStatus`.
  */
 export type BookingPageStatus = "cancelled" | "confirmed" | "free" | "paid" | "reserved";

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import type { BookingView, ConfirmationEmailChange } from "@strongbysofie/backend/src/bookings";
 import { swishLink } from "@strongbysofie/backend/src/payment";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { useRouterState } from "@tanstack/react-router";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { Toaster, toast } from "sonner";
 import { encode } from "uqr";
 import { expect, test, vi } from "vitest";
 
-import { confirmationStep, playfulOrder } from "@/components/booking/booking-confirmation";
 import { BookingStatusView } from "@/components/booking/booking-status-view";
 import { priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -75,7 +77,6 @@ test("a booking's page says what was booked, what it costs and that how to pay c
     priceLabel(1650, "sv"),
     m.booking_status_booked(),
     m.book_done_pay_later(),
-    m.booking_confirmation_delivered({ email: "anna@example.com" }),
     m.booking_keep_link(),
   ]) {
     expect(text).toContain(expected);
@@ -83,62 +84,102 @@ test("a booking's page says what was booked, what it costs and that how to pay c
   expect(screen.getByRole("link", { name: m.book_done_home() }).getAttribute("href")).toBe("/");
 });
 
-test("until the confirmation has arrived, the place is reserved, not booked, and the page shows its way live", async () => {
-  for (const [phase, step] of [
-    ["sending", m.book_wait_sending({ email: "anna@example.com" })],
-    ["accepted", m.book_wait_delivering()],
-    ["retrying", m.book_wait_retrying()],
-  ] as const) {
-    using _view = await renderWithRouter(
+/** The page with its confirmation at `phase`, and the site's toasts. */
+function pageAt(phase: BookingView["confirmation"], email: string) {
+  return (
+    <>
       <BookingStatusView
-        booking={booking({ confirmation: phase, status: "reserved" })}
+        booking={booking({
+          canChangeEmail: phase === "undelivered",
+          confirmation: phase,
+          participant: { ...booking({}).participant, email },
+          status: phase === "delivered" ? "confirmed" : "reserved",
+        })}
         locale="sv"
         onChangeEmail={noChange}
         testAddresses={false}
-      />,
-    );
+      />
+      <Toaster />
+    </>
+  );
+}
 
-    const text = page().textContent ?? "";
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
-    expect(text).not.toContain(m.book_done_title());
-    expect(text).toContain(m.booking_pending_body({ email: "anna@example.com" }));
-    // The step is read out as it changes; the steady line says the place is reserved.
-    expect(screen.getByRole("status").textContent).toBe(step);
-    expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
-    expect(text).toContain(m.book_wait_reserved());
-    // The facts say so too, never "Bokad".
-    expect(text).toContain(m.booking_status_reserved());
-    expect(text).not.toContain(m.booking_status_booked());
-    // The light lines are there for later (CSS brings them in after about 8 s), each once.
-    const lines = [...document.querySelectorAll(".wait-line")].map((line) => line.textContent);
-    expect(lines[0]).toBe(m.book_wait_playful_1());
-    expect(new Set(lines).size).toBe(7);
+type LivePage = {
+  /** Puts another element in the rendered one's place, as live data does. */
+  readonly show: (next: ReactElement) => Promise<void>;
+};
+
+/** Renders `first` in the router, for `show` to replace. */
+async function renderLive(first: ReactElement) {
+  const shown = [first];
+  // The address's hash says which: the router then renders this alone anew.
+  function Live() {
+    return shown[useRouterState({ select: (state) => Number(state.location.hash) })];
+  }
+  const view = await renderWithRouter(<Live />);
+  const live: LivePage = {
+    show: async (next) => {
+      shown.push(next);
+      await act(async () => {
+        await view.router.navigate({ hash: String(shown.length - 1), to: "." });
+      });
+    },
+  };
+  return Object.assign(view, live);
+}
+
+/** What the email line says to a reader: without the words laid out unseen to keep its room. */
+function emailLine() {
+  const line = document.createElement("p");
+  line.innerHTML = screen.getByRole("status").innerHTML;
+  line.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+  return line.textContent.replaceAll(/\s+/gu, " ").trim();
+}
+
+test("on its way, taken and delivered are one page: only the email line changes", async () => {
+  const said: Array<string> = [];
+  const rest: Array<string> = [];
+  for (const phase of ["sending", "accepted", "delivered"] as const) {
+    using _view = await renderWithRouter(pageAt(phase, "anna@example.com"));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
+    expect(page().textContent).toContain(m.booking_status_booked());
+    expect(document.querySelector("[data-save-link]")).toBeNull();
+    said.push(emailLine());
+    const status = screen.getByRole("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    status.remove();
+    rest.push(page().textContent);
+  }
+
+  expect(new Set(rest).size).toBe(1);
+  expect(said).toEqual([
+    `anna@example.com ${m.booking_email_sending()}`,
+    `anna@example.com ${m.booking_email_sending()}`,
+    `anna@example.com ${m.booking_email_delivered()}`,
+  ]);
+});
+
+test("taking longer, or sent with no word since: the line says so, and the link is there to save", async () => {
+  for (const [phase, words] of [
+    ["retrying", m.booking_email_retrying()],
+    ["sent", m.booking_email_sent()],
+  ] as const) {
+    using _view = await renderWithRouter(pageAt(phase, "anna@example.com"));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
+    expect(emailLine()).toBe(`anna@example.com ${words}`);
+    expect(document.querySelector("[data-save-link]")).not.toBeNull();
   }
 });
 
-test("sent with no word since (no webhook): says it was sent, not booked, and to check spam", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({ confirmation: "sent", status: "reserved" })}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
-  expect(page().textContent).toContain(m.booking_confirmation_sent({ email: "anna@example.com" }));
-  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
-  expect(document.querySelector("[data-save-link]")).not.toBeNull();
-});
-
-test("until delivered, the page asks to save its link, and copies it", async () => {
+test("when the confirmation is slow, the page asks to save its link, and copies it", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
   using _clipboard: Disposable = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   using _view = await renderWithRouter(
     <BookingStatusView
-      booking={booking({ confirmation: "accepted", status: "reserved" })}
+      booking={booking({ confirmation: "retrying", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
       testAddresses={false}
@@ -150,25 +191,6 @@ test("until delivered, the page asks to save its link, and copies it", async () 
   await vi.waitFor(() => {
     expect(writeText).toHaveBeenCalledWith(window.location.href);
   });
-});
-
-test("delivered: booked, with where the confirmation went", async () => {
-  using _view = await renderWithRouter(
-    <BookingStatusView
-      booking={booking({})}
-      locale="sv"
-      onChangeEmail={noChange}
-      testAddresses={false}
-    />,
-  );
-
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
-  expect(page().textContent).toContain(
-    m.booking_confirmation_delivered({ email: "anna@example.com" }),
-  );
-  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
-  // Delivered: the quiet line at the bottom says to keep the link; no box.
-  expect(document.querySelector("[data-save-link]")).toBeNull();
 });
 
 test("didn't arrive: says so, offers to fix the address, or Sofie's email, and shows why a fix was refused", async () => {
@@ -185,9 +207,14 @@ test("didn't arrive: says so, offers to fix the address, or Sofie's email, and s
     />,
   );
 
-  expect(screen.getByRole("alert").textContent).toBe(
-    m.booking_confirmation_failed({ email: "anna@example.com" }),
-  );
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain(m.booking_confirmation_failed({ email: "anna@example.com" }));
+  // Right under the heading, with the form in it; the email line has nothing to add.
+  const box = document.querySelector<HTMLElement>("[data-confirmation-failed]");
+  expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toBe(box);
+  expect(box?.contains(alert)).toBe(true);
+  expect(box?.contains(screen.getByLabelText(m.booking_fix_email_label()))).toBe(true);
+  expect(screen.getByRole("status").textContent).toBe("");
   expect(screen.getByRole("link", { name: CONTACT_EMAIL }).getAttribute("href")).toBe(
     `mailto:${CONTACT_EMAIL}`,
   );
@@ -225,28 +252,54 @@ test("fixing the address offers the test-address picker where the page asks for 
   });
 });
 
-test("the light lines come in a fixed order per booking, the first first, none twice", () => {
-  for (const reference of ["Q2MXHP", "K7QXMP", "AAAAAA"]) {
-    const order = playfulOrder(reference);
-    expect(order[0]).toBe(0);
-    expect([...order].toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(playfulOrder(reference)).toEqual(order);
-  }
+/** The toasts up about a confirmation that didn't reach `email` (not other tests' toasts). */
+function failureToasts(email: string) {
+  const title = m.booking_confirmation_failed_toast({ email });
+  return toast.getToasts().filter((shown) => "title" in shown && shown.title === title);
+}
+
+test("not arriving while the page is open: a toast leads to the email field, and goes once another address is on its way", async () => {
+  using live = await renderLive(pageAt("accepted", "anna@example.com"));
+  using scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+  expect(failureToasts("anna@example.com")).toEqual([]);
+
+  await live.show(pageAt("undelivered", "anna@example.com"));
+  expect(failureToasts("anna@example.com")).toHaveLength(1);
+  // Nothing moves by itself.
+  const field = screen.getByLabelText(m.booking_fix_email_label());
+  expect(scrolled).not.toHaveBeenCalled();
+  expect(document.activeElement).not.toBe(field);
+
+  // From a link further down, as with a keyboard: sonner would give the focus back to it.
+  screen.getByRole("link", { name: m.book_done_home() }).focus();
+  const action = await screen.findByRole("button", {
+    name: m.booking_confirmation_failed_action(),
+  });
+  action.focus();
+  fireEvent.click(action);
+  expect(scrolled).toHaveBeenCalled();
+  expect(document.activeElement).toBe(field);
+
+  await live.show(pageAt("sending", "anna@example.org"));
+  expect(failureToasts("anna@example.com")).toEqual([]);
+  expect(emailLine()).toBe(`anna@example.org ${m.booking_email_sending()}`);
 });
 
-test("each step says where the confirmation is, and fills the bar further", () => {
-  expect(confirmationStep("sending", "anna@example.com")).toEqual({
-    filled: 1,
-    text: m.book_wait_sending({ email: "anna@example.com" }),
-  });
-  expect(confirmationStep("accepted", "anna@example.com")).toEqual({
-    filled: 2,
-    text: m.book_wait_delivering(),
-  });
-  expect(confirmationStep("retrying", "anna@example.com")).toEqual({
-    filled: 2,
-    text: m.book_wait_retrying(),
-  });
+test("another address on its way takes the toast away, and its own failure brings a new one", async () => {
+  using live = await renderLive(pageAt("accepted", "anna@example.com"));
+  await live.show(pageAt("undelivered", "anna@example.com"));
+  expect(failureToasts("anna@example.com")).toHaveLength(1);
+  await live.show(pageAt("sending", "anna@example.org"));
+  expect(failureToasts("anna@example.com")).toEqual([]);
+  await live.show(pageAt("undelivered", "anna@example.org"));
+  expect(failureToasts("anna@example.com")).toEqual([]);
+  expect(failureToasts("anna@example.org")).toHaveLength(1);
+});
+
+test("a page that opens with the confirmation not arrived shows the box, and no toast", async () => {
+  using _live = await renderLive(pageAt("undelivered", "anna@example.com"));
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(failureToasts("anna@example.com")).toEqual([]);
 });
 
 test("a booking's page has the site's header, leading back to the home page and its courses", async () => {
@@ -546,11 +599,10 @@ test("a booking from before confirmations were followed says nothing of its emai
     />,
   );
   expect(document.querySelector("[data-confirmation]")).toBeNull();
-  expect(document.querySelector("[data-confirmation-progress]")).toBeNull();
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.booking_pending_title());
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
 });
 
-test("not sent for a reason of ours: reserved, sent as soon as we can, and no other address asked for", async () => {
+test("not sent for a reason of ours: a notice that it comes, and no other address asked for", async () => {
   using _view = await renderWithRouter(
     <BookingStatusView
       booking={booking({ confirmation: "held", status: "reserved" })}
@@ -559,11 +611,10 @@ test("not sent for a reason of ours: reserved, sent as soon as we can, and no ot
       testAddresses={false}
     />,
   );
-  expect(page().textContent).toContain(m.booking_confirmation_held({ email: "anna@example.com" }));
+  expect(emailLine()).toBe(m.booking_confirmation_held({ email: "anna@example.com" }));
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
-  expect(page().textContent).not.toContain(
-    m.booking_confirmation_failed({ email: "anna@example.com" }),
-  );
+  expect(document.querySelector("[data-save-link]")).not.toBeNull();
 });
 
 test("didn't arrive but another address isn't offered: no form", async () => {
@@ -575,7 +626,11 @@ test("didn't arrive but another address isn't offered: no form", async () => {
       testAddresses={false}
     />,
   );
+  expect(screen.getByRole("alert")).toBeTruthy();
   expect(screen.queryByLabelText(m.booking_fix_email_label())).toBeNull();
+  expect(document.querySelector("[data-confirmation-failed]")?.textContent).toContain(
+    m.booking_confirmation_failed_contact({ email: CONTACT_EMAIL }),
+  );
 });
 
 test("copying the link can fail, and says so", async () => {
@@ -586,7 +641,7 @@ test("copying the link can fail, and says so", async () => {
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   using _view = await renderWithRouter(
     <BookingStatusView
-      booking={booking({ confirmation: "accepted", status: "reserved" })}
+      booking={booking({ confirmation: "retrying", status: "reserved" })}
       locale="sv"
       onChangeEmail={noChange}
       testAddresses={false}
