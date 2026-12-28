@@ -735,7 +735,7 @@ test("a confirmation that isn't the booking's latest tells it nothing when it se
   expect(await stateOf(t, anna.id)).toMatchObject({ kind: "reserved" });
 });
 
-test("refused for a reason of ours (403): the page says it comes as soon as it can, offers no other address, and an admin tries it again", async () => {
+test("refused for a reason of ours (403): the page says we're on it, offers no other address, and an admin tries it again", async () => {
   let refused = true;
   await using env = setup((to) =>
     refused && to === "anna@example.com"

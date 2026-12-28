@@ -382,7 +382,7 @@ sequenceDiagram
     Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
     Page-->>Page: in the email's row: a green tick, "Bekräftelsen har kommit fram"
   else no webhook within 2 minutes (silent)
-    Page-->>Page: "Bekräftelsen är skickad", check the spam folder (email.webhook_silent, an error)
+    Page-->>Page: "Skickad – kika även i skräpposten" (email.webhook_silent, an error)
   else the address refused, a bounce, a suppression
     Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
     Page-->>Page: "Kom inte fram" and an error toast + fix the address (bookings.changeConfirmationEmail)
@@ -1155,7 +1155,7 @@ decides what follows:
 | 429, 5xx, 408, a 409 still in progress, a timeout, the network (`transient`)                                         | yes, 12 tries in all, [backing off](#backoff) from 1 min (at most 20½ hours in all; a 429's `Retry-After` is respected) | the booking's page: booked, "vi försöker igen…" in the email's row          | stays                                                                                  |
 | 401/403: the key, the domain not verified; no `RESEND_API_KEY` (`config`)                                            | no (`rejected`): final, as the Convex Resend component treats them                                                      | "Inte skickad än – vi ordnar det"                                           | stays; an error-level log line ([Alerts](#alerts)) and a to-do on `/admin`             |
 | any other 4xx (a 409 `invalid_idempotent_request` too), or an email that can't be written (`payload`, a bug of ours) | no (`rejected`)                                                                                                         | "Inte skickad än – vi ordnar det"                                           | stays; an error-level log line and a to-do on `/admin`                                 |
-| every try failed                                                                                                     | – (`gave_up`)                                                                                                           | –                                                                           | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
+| every try failed                                                                                                     | – (`gave_up`)                                                                                                           | "Inte skickad än – vi ordnar det"                                           | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
 
 **Retries are the machine's timers.** A `SEND_ATTEMPT_FAILED` with tries left
 (`triesLeft`: fewer than `EMAIL_MAX_ATTEMPTS`, 12, made) enters `retrying`, which holds
