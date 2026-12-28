@@ -8,6 +8,7 @@ import type { BookingRejection } from "../src/bookingRules";
 import { DEMO_SELLER } from "../src/demoData";
 import type { SellerPayment } from "../src/payment";
 import { api, internal } from "./_generated/api";
+import { bookingRateLimiter } from "./bookings";
 import type { BookingAdminError } from "./bookings";
 import schema from "./schema";
 import { makeResource } from "./test.resource";
@@ -1060,9 +1061,11 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
   const t = env.t;
   const admin = await sofie(t);
   const courseId = await admin.mutation(api.courses.create, { course: mamma() });
-  for (let index = 0; index < 30; index++) {
-    await book(t, { courseId, name: `Deltagare ${index}`, sessionIds: ["tue"] });
-  }
+  // Twenty-nine bookings' worth of the site's minute, then the thirtieth for real.
+  await t.run(async (ctx) => {
+    await bookingRateLimiter.limit(ctx, "bookingsSiteWide", { count: 29 });
+  });
+  await book(t, { courseId, name: "Anna Andersson", sessionIds: ["tue"] });
 
   expect(
     await rejectionOf(tryToBook(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] })),
@@ -1073,7 +1076,7 @@ test("the whole site takes thirty bookings a minute, then asks people to wait", 
   });
   await tick(t, 60_001);
   await book(t, { courseId, name: "Bea Berg", sessionIds: ["tue"] });
-  expect(await bookingRows(t)).toHaveLength(31);
+  expect(await bookingRows(t)).toHaveLength(2);
 });
 
 test("an attempt recorded for a booking that is gone changes no booking", async () => {
