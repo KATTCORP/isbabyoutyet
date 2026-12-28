@@ -306,6 +306,13 @@ test("letting in for free says so, with the booking and no receipt, amount or se
   expect(english.text).toContain("there's nothing to pay");
   const gone = await renderFreeBookingEmail({ ...SAMPLE_FREE_BOOKING, calendar: null });
   expect(gone.text).not.toContain(SAMPLE_CALENDAR_URL);
+  // One day booked is named in the singular, as the confirmation does.
+  const single = await renderFreeBookingEmail({
+    ...SAMPLE_FREE_BOOKING,
+    days: ["Tisdag 29 december 2026 10:00–11:00"],
+  });
+  expect(single.text).toContain("Dag: Tisdag 29 december 2026 10:00–11:00");
+  expect(email.text).toContain("Dagar: Tisdagar 10:00–11:00");
 });
 
 test("the password reset links to the reset page, escaped in HTML, in the account's language", async () => {

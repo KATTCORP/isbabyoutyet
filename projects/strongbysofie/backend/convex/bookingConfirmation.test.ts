@@ -913,26 +913,31 @@ test("an email whose booking is gone, or whose receipt can't be printed, isn't s
   if (!beaRow) {
     throw new Error("expected Bea's booking");
   }
-  const stray = async (kind: "notification" | "receipt") =>
+  const stray = async (kind: "free" | "notification" | "receipt") =>
     await t.run(
       async (ctx) =>
         await ctx.db.insert("bookingEmails", {
           bookingId: beaRow._id,
           kind,
           state: { at: Date.now(), attempts: 0, kind: "sending", staleAt: Date.now() + 60_000 },
-          to: kind === "receipt" ? "bea@example.com" : "sofie@example.com",
+          to: kind === "notification" ? "sofie@example.com" : "bea@example.com",
         }),
     );
   await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("receipt") });
+  // An "it's free" email for a booking that wasn't let in, and one for a booking that is gone.
+  await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("free") });
   await t.run(async (ctx) => {
     await ctx.db.delete("bookings", beaRow._id);
   });
   await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("notification") });
+  await t.action(internal.bookingEmail.attempt, { deliveryId: await stray("free") });
 
   expect(reported(env.errors)).toEqual([
     `Booking ${anna.reference}: receipt not sent, and not tried again: Receipt 2027-001 can't be printed: its seller is unreadable`,
     `Booking ${bea.reference}: receipt not sent, and not tried again: The booking has no receipt to email`,
+    `Booking ${bea.reference}: free not sent, and not tried again: The booking to email wasn't let in for free`,
     "Booking (gone): notification not sent, and not tried again: The booking to email is gone",
+    "Booking (gone): free not sent, and not tried again: The booking to email wasn't let in for free",
   ]);
   expect(env.log.filter((send) => send.key?.endsWith(":receipt"))).toEqual([]);
 });

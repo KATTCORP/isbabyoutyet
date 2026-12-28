@@ -4,6 +4,7 @@ import {
   EMAIL_PREVIEWS,
   EMAIL_PREVIEW_IDS,
   EMAIL_PREVIEW_VATS,
+  previewShowsVat,
   previewVariant,
   previewVat,
 } from "./emailPreviewCatalog";
@@ -126,4 +127,19 @@ test("the confirmation and the receipt previews link the booked days to a calend
     );
     expect(text).not.toContain("/google/");
   }
+});
+
+test("only the emails that print a price offer the VAT choice: not the password reset or the free place", async () => {
+  expect(EMAIL_PREVIEW_IDS.filter((email) => previewShowsVat(email))).toEqual([
+    "booking-confirmation",
+    "booking-notification",
+    "receipt",
+  ]);
+  const single = await renderEmailPreview(
+    { email: "free-booking", locale: "sv", variant: "single", vat: "" },
+    ENVELOPE,
+  );
+  expect(single.subject).toContain("Du är med, jag bjuder");
+  expect(single.text).toContain("Dag: Tisdag 29 december 2026");
+  expect(single.text).not.toContain(" kr");
 });

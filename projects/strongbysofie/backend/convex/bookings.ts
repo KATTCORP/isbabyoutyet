@@ -1223,7 +1223,7 @@ export const markPaid = machineMutation({
 export const letInFree = machineMutation({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
-    const caller = await requireAdmin(ctx);
+    await requireAdmin(ctx);
     const booking = await ctx.db.get("bookings", args.bookingId);
     if (!booking) {
       return throwAdminError("BOOKING_NOT_FOUND");
@@ -1234,9 +1234,10 @@ export const letInFree = machineMutation({
     if (booking.state.kind === "cancelled") {
       return throwAdminError("BOOKING_CANCELLED");
     }
-    const user = await authComponent.getAnyUserById(ctx, caller.authUserId);
+    // The admin's own account: `requireAdmin` checked it is signed in.
+    const user = await authComponent.getAuthUser(ctx);
     await bookingMachine.send(ctx, booking._id, {
-      byName: user?.name ?? "",
+      byName: user.name,
       type: "ADMIN_LET_IN_FREE",
     });
     await ctx.db.patch("bookings", booking._id, { updatedAt: Date.now() });
