@@ -3,7 +3,7 @@ import type {
   ConfirmationEmailProblem,
 } from "@strongbysofie/backend/src/bookings";
 import type { ConfirmationPhase } from "@strongbysofie/backend/src/emailDeliveries";
-import { Form, FormGuardScope, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
+import { Form, SubmitButton, useStandardForm } from "@workspace/ui-patterns/form";
 import { DialogContent } from "@workspace/ui-patterns/overlays";
 import { Dialog, DialogDescription, DialogTitle } from "@workspace/ui/components/dialog";
 import {
@@ -17,14 +17,14 @@ import { Input } from "@workspace/ui/components/input";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 import { CheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode } from "react";
 import { z } from "zod";
 
 import { normalizeEmail } from "@strongbysofie/backend/src/bookingRules";
 import { ASIDE, BUTTON, HEADING, TEXT_LINK } from "@/components/site-ui";
 import { TestAddressPicker } from "@/components/test-address-picker";
 import { CONTACT_EMAIL } from "@/lib/site";
-import type { FixEmailDialogControl } from "@/lib/use-fix-email-dialog";
+import type { FixEmail } from "@/lib/use-fix-email";
 import { m } from "@/paraglide/messages";
 
 /** What the fix form says for each reason the address wasn't changed. */
@@ -42,8 +42,7 @@ const FIX_PROBLEMS = {
 function FixEmailForm(props: {
   /** The address that failed: filled in, as it is most often a typo. */
   failedEmail: string;
-  /** Closes the dialog; the button stays pending until it is gone. */
-  onChanged: () => Promise<void>;
+  onChanged: () => void;
   onChangeEmail: (email: string) => Promise<ConfirmationEmailChange>;
   testAddresses: boolean;
 }) {
@@ -60,7 +59,7 @@ function FixEmailForm(props: {
           m.booking_fix_email_same(),
         ),
     }),
-    unsaved: "prompt",
+    unsaved: "lose",
   });
   return (
     <Form
@@ -72,7 +71,9 @@ function FixEmailForm(props: {
           form.setError("email", { message: FIX_PROBLEMS[answer.problem](), type: "server" });
           return;
         }
-        await props.onChanged();
+        props.onChanged();
+        // Still pending while the dialog fades out with it, so its button doesn't flicker.
+        await new Promise<never>(() => {});
       }}
     >
       <div className="grid gap-3">
@@ -111,50 +112,46 @@ function FixEmailForm(props: {
   );
 }
 
-/**
- * The way out, on the words' own line. Its box is the text's, so the line is
- * no taller for it; `before:` gives a finger its 44 pixels.
- */
-const FIX_LINK =
-  "relative inline-block cursor-pointer font-semibold text-foreground before:absolute before:inset-x-0 before:-inset-y-3";
-
-/**
- * The small dialog to send the confirmation to another address. It shows
- * what it was opened with until it is gone, whatever happens to the booking
- * meanwhile (`useFixEmailDialog`).
- */
+/** The small dialog to send the confirmation to another address (`useFixEmail`). */
 export function FixEmailDialog(props: {
-  dialog: FixEmailDialogControl;
-  /** Where the focus goes back to, if it is still there. */
-  fixButton: RefObject<HTMLButtonElement | null>;
+  fixEmail: FixEmail;
   onChangeEmail: (email: string) => Promise<ConfirmationEmailChange>;
   /** Offer the test-address picker: local dev and previews only. */
   testAddresses: boolean;
 }) {
-  const failedEmail = props.dialog.openedFor;
+  const { close, email, isOpen, onClosed } = props.fixEmail;
   return (
-    <Dialog {...props.dialog.rootProps}>
-      {failedEmail === null ? null : (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) {
+          close();
+        }
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) {
+          onClosed();
+        }
+      }}
+      open={isOpen}
+    >
+      {email === null ? null : (
         <DialogContent
           className="site-page surface-paper max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-none bg-background p-5 text-base text-foreground"
           closeLabel={m.close_label()}
-          finalFocus={props.fixButton}
         >
           <DialogTitle className={cn(HEADING, "pr-8 text-[1.5rem]")}>
             {m.booking_fix_email_title()}
           </DialogTitle>
           <DialogDescription className="text-base text-foreground">
             {m.booking_fix_email_lead()}{" "}
-            <strong className="block font-semibold wrap-anywhere">{failedEmail}</strong>
+            <strong className="block font-semibold wrap-anywhere">{email}</strong>
           </DialogDescription>
-          <FormGuardScope guard={props.dialog.guard}>
-            <FixEmailForm
-              failedEmail={failedEmail}
-              onChanged={props.dialog.close}
-              onChangeEmail={props.onChangeEmail}
-              testAddresses={props.testAddresses}
-            />
-          </FormGuardScope>
+          <FixEmailForm
+            failedEmail={email}
+            onChanged={close}
+            onChangeEmail={props.onChangeEmail}
+            testAddresses={props.testAddresses}
+          />
           <p className={ASIDE}>
             {m.booking_fix_email_or()}{" "}
             <a className="underline" href={`mailto:${CONTACT_EMAIL}`}>
@@ -167,110 +164,106 @@ export function FixEmailDialog(props: {
   );
 }
 
-/** Beside the address: the same box whatever is in it, so the address never wraps anew. */
+/** Beside the address, and as big whatever it is, so the address never wraps anew. */
 const INDICATOR = "ml-2 inline-block size-4 align-[-0.125em]";
 
-/** What the row says of the confirmation; not arrived isn't among them ({@link EmailFact}). */
-const PHASE_WORDS = {
-  // Resend having taken it is still on its way to whoever waits for it.
-  accepted: m.booking_email_sending,
-  delivered: m.booking_email_delivered,
-  held: m.booking_email_held,
-  retrying: m.booking_email_retrying,
-  sending: m.booking_email_sending,
-  sent: m.booking_email_sent,
-} as const satisfies Record<Exclude<ConfirmationPhase, "undelivered" | "unknown">, () => string>;
+/** What the row shows for a phase: the icon beside the address, and the words under it. */
+type PhaseLook = { readonly icon: ReactNode; readonly words: string };
 
-/** The spinner, tick or sign beside the address; decorative, as the words say it. */
-function Indicator(props: { phase: ConfirmationPhase }) {
-  switch (props.phase) {
+function phaseLook(phase: ConfirmationPhase): PhaseLook {
+  const spinner = (
+    <Spinner
+      aria-hidden="true"
+      aria-label={undefined}
+      className={cn(INDICATOR, "motion-reduce:animate-none")}
+      role="presentation"
+    />
+  );
+  switch (phase) {
+    // Resend having taken it is still on its way to whoever waits for it.
     case "sending":
     case "accepted":
+      return { icon: spinner, words: m.booking_email_sending() };
     case "retrying":
-      return (
-        <Spinner
-          aria-hidden="true"
-          aria-label={undefined}
-          className={cn(INDICATOR, "motion-reduce:animate-none")}
-          role="presentation"
-        />
-      );
+      return { icon: spinner, words: m.booking_email_retrying() };
     case "delivered":
-      return (
-        <CheckIcon
-          aria-hidden="true"
-          className={cn(INDICATOR, "text-[#2f7a3f] theme-dark:text-[#7fce8f]")}
-          strokeWidth={3}
-        />
-      );
+      return {
+        icon: (
+          <CheckIcon
+            aria-hidden="true"
+            className={cn(INDICATOR, "text-[#2f7a3f] theme-dark:text-[#7fce8f]")}
+            strokeWidth={3}
+          />
+        ),
+        words: m.booking_email_delivered(),
+      };
     case "held":
-      return <ClockIcon aria-hidden="true" className={INDICATOR} />;
+      return {
+        icon: <ClockIcon aria-hidden="true" className={INDICATOR} />,
+        words: m.booking_email_held(),
+      };
     case "undelivered":
-      return <TriangleAlertIcon aria-hidden="true" className={cn(INDICATOR, "text-destructive")} />;
+      return {
+        icon: (
+          <TriangleAlertIcon aria-hidden="true" className={cn(INDICATOR, "text-destructive")} />
+        ),
+        words: m.booking_email_undelivered(),
+      };
     case "sent":
+      return {
+        icon: <span aria-hidden="true" className={INDICATOR} />,
+        words: m.booking_email_sent(),
+      };
+    // A booking from before confirmations were followed.
     case "unknown":
-      return <span aria-hidden="true" className={INDICATOR} />;
+      return { icon: <span aria-hidden="true" className={INDICATOR} />, words: "" };
+    default: {
+      const _exhaustive: never = phase;
+      return _exhaustive;
+    }
   }
 }
 
 /**
- * The booking's email in its facts, live: the address with a small icon
- * beside it, and in a few words where its confirmation is. The row is as
- * tall in every phase, so nothing on the page ever moves: every phase's
- * words are always laid out, unseen, in the cell the current ones are in.
- * Keep them short. The words are read out as they change, except "Kom inte
- * fram": the toast is that alert.
+ * The booking's email in its facts, live: the address with an icon beside
+ * it, and in a few words where its confirmation is. Nothing on the page
+ * moves as it changes: the icon's box is always there, and so is the words'
+ * line. Keep them to one line at 320 px.
  */
-export function EmailFact(props: {
-  /** Whether another address may be given (`BookingView.canChangeEmail`). */
-  canChangeEmail: boolean;
-  email: string;
-  /** "Rätta adressen", for the toast to press. */
-  fixButton: RefObject<HTMLButtonElement | null>;
-  /** Opens the dialog to fix the address. */
-  onFix: () => void;
-  phase: ConfirmationPhase;
-}) {
-  const phase = props.phase;
+export function EmailFact(props: { email: string; onFix: () => void; phase: ConfirmationPhase }) {
+  const { icon, words } = phaseLook(props.phase);
+  const undelivered = props.phase === "undelivered";
   return (
     <>
       <dt>{m.booking_email_label()}</dt>
-      <dd data-confirmation={phase}>
+      <dd data-confirmation={props.phase}>
         <span className="font-semibold wrap-anywhere">{props.email}</span>
-        <Indicator phase={phase} />
-        <span className="grid text-muted-foreground *:col-start-1 *:row-start-1">
-          {Object.entries(PHASE_WORDS).map(([key, words]) => (
-            <span aria-hidden="true" className="invisible" key={key}>
-              {words()}
-            </span>
-          ))}
-          <span aria-hidden="true" className="invisible font-medium">
-            {m.booking_email_undelivered()} ·{" "}
-            <span className={FIX_LINK}>{m.booking_fix_email_action()}</span>
+        {icon}
+        <span className="block min-h-[1lh] text-muted-foreground">
+          {/* Not arrived is the toast's to read out. */}
+          <span
+            aria-live={undelivered ? "off" : "polite"}
+            className={cn(undelivered && "text-destructive")}
+            role="status"
+          >
+            {words}
           </span>
-          {/* Always there, so a screen reader hears its words change. */}
-          <span aria-live="polite" role="status">
-            {phase === "undelivered" || phase === "unknown" ? null : PHASE_WORDS[phase]()}
-          </span>
-          {phase === "undelivered" ? (
-            <span className="font-medium text-destructive">
-              {m.booking_email_undelivered()} ·{" "}
-              {props.canChangeEmail ? (
-                <button
-                  aria-haspopup="dialog"
-                  className={cn(FIX_LINK, TEXT_LINK)}
-                  onClick={props.onFix}
-                  ref={props.fixButton}
-                  type="button"
-                >
-                  {m.booking_fix_email_action()}
-                </button>
-              ) : (
-                <a className={cn(FIX_LINK, TEXT_LINK)} href={`mailto:${CONTACT_EMAIL}`}>
-                  {m.booking_email_contact()}
-                </a>
-              )}
-            </span>
+          {undelivered ? (
+            <>
+              {" · "}
+              <button
+                aria-haspopup="dialog"
+                // `before:` gives a finger its 44 pixels without a taller line.
+                className={cn(
+                  TEXT_LINK,
+                  "relative cursor-pointer font-semibold text-foreground before:absolute before:inset-x-0 before:-inset-y-3",
+                )}
+                onClick={props.onFix}
+                type="button"
+              >
+                {m.booking_fix_email_action()}
+              </button>
+            </>
           ) : null}
         </span>
       </dd>

@@ -3,7 +3,6 @@ import { swishLink } from "@strongbysofie/backend/src/payment";
 import type { PaymentInstructions } from "@strongbysofie/backend/src/payment";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@workspace/ui/lib/utils";
-import { useRef } from "react";
 
 import { OneLine, SessionDay } from "@/components/one-line";
 import { BookingCalendarLink } from "@/components/add-to-calendar";
@@ -15,8 +14,7 @@ import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/compo
 import { dayLabel } from "@/lib/admin-bookings";
 import { courseStartDate, isSingleClass, localized, priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
-import { useFixEmailDialog } from "@/lib/use-fix-email-dialog";
-import { useUndeliveredToast } from "@/lib/use-undelivered-toast";
+import { useFixEmail } from "@/lib/use-fix-email";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -53,6 +51,10 @@ function title(booking: BookingView) {
     case "confirmed":
     case "reserved":
       return m.book_done_title();
+    default: {
+      const _exhaustive: never = booking.status;
+      return _exhaustive;
+    }
   }
 }
 
@@ -194,16 +196,7 @@ function Booking(props: {
 }) {
   const booking = props.booking;
   const course = booking.course;
-  const phase = isUnpaid(booking) ? booking.confirmation : null;
-  const fixButton = useRef<HTMLButtonElement>(null);
-  const undeliveredTo = phase === "undelivered" ? booking.participant.email : null;
-  const fixDialog = useFixEmailDialog(booking.canChangeEmail ? undeliveredTo : null);
-  useUndeliveredToast({
-    canChangeEmail: booking.canChangeEmail,
-    fixButton,
-    fixing: fixDialog.openedFor !== null,
-    undeliveredTo,
-  });
+  const fixEmail = useFixEmail(booking.canChangeEmail ? booking.participant.email : null);
   const starts = m.book_done_starts({
     date: courseStartDate(course, props.locale),
     weeks: course.weeks,
@@ -232,15 +225,13 @@ function Booking(props: {
         )}
         <dt>{m.book_done_reference()}</dt>
         <dd className="font-semibold tracking-wider">{booking.reference}</dd>
-        {phase === null ? null : (
+        {isUnpaid(booking) ? (
           <EmailFact
-            canChangeEmail={booking.canChangeEmail}
             email={booking.participant.email}
-            fixButton={fixButton}
-            onFix={fixDialog.open}
-            phase={phase}
+            onFix={fixEmail.open}
+            phase={booking.confirmation}
           />
-        )}
+        ) : null}
         <dt>{m.book_done_course()}</dt>
         <dd>
           <span className="block font-semibold">{localized(course.title, props.locale)}</span>
@@ -300,8 +291,7 @@ function Booking(props: {
         <LineIcon className="size-4" name="arrow" />
       </Link>
       <FixEmailDialog
-        dialog={fixDialog}
-        fixButton={fixButton}
+        fixEmail={fixEmail}
         onChangeEmail={props.onChangeEmail}
         testAddresses={props.testAddresses}
       />
@@ -315,7 +305,7 @@ function Booking(props: {
  * costs, the reference, the booked days for a calendar (unless cancelled),
  * and where it stands, live: booked with how to pay (with its confirmation
  * email's way in the facts, `EmailFact`; not arrived, also a toast,
- * `useUndeliveredToast`), paid with the
+ * `useFixEmail`), paid with the
  * receipt number and the day, let in for free (nothing to pay, no receipt),
  * or cancelled. `null` is a link to no booking. It shows the name and the
  * email.

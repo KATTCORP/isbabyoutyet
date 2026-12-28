@@ -11,7 +11,7 @@ export function BookingShell(props: {
   children: ReactNode;
   /**
    * Keep room under the foot for a toast that can't be closed
-   * (`useUndeliveredToast`), so the page's end can be scrolled clear of it.
+   * (`useFixEmail`), so the page's end can be scrolled clear of it.
    * Kept whether or not the toast is up, so nothing moves when it comes.
    */
   toastRoom: boolean;
