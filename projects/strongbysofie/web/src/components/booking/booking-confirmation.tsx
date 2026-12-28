@@ -82,7 +82,7 @@ function FixEmailForm(props: {
           name="email"
           render={(field) => (
             <FormItem>
-              <FormLabel>{m.booking_fix_email_label()}</FormLabel>
+              <FormLabel>{m.booking_email_label()}</FormLabel>
               <FormControl>
                 <Input
                   autoComplete="email"
@@ -138,6 +138,8 @@ export function FixEmailDialog(props: {
         <DialogContent
           className="site-page surface-paper max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-none bg-background p-5 text-base text-foreground"
           closeLabel={m.close_label()}
+          // The toast that may have opened it is gone.
+          finalFocus={() => document.querySelector<HTMLElement>("[data-fix-email]") ?? true}
         >
           <DialogTitle className={cn(HEADING, "pr-8 text-[1.5rem]")}>
             {m.booking_fix_email_title()}
@@ -164,59 +166,42 @@ export function FixEmailDialog(props: {
   );
 }
 
-/** Beside the address, and as big whatever it is, so the address never wraps anew. */
-const INDICATOR = "ml-2 inline-block size-4 align-[-0.125em]";
-
 /** What the row shows for a phase: the icon beside the address, and the words under it. */
 type PhaseLook = { readonly icon: ReactNode; readonly words: string };
 
 function phaseLook(phase: ConfirmationPhase): PhaseLook {
-  const spinner = (
-    <Spinner
-      aria-hidden="true"
-      aria-label={undefined}
-      className={cn(INDICATOR, "motion-reduce:animate-none")}
-      role="presentation"
-    />
-  );
   switch (phase) {
     // Resend having taken it is still on its way to whoever waits for it.
     case "sending":
     case "accepted":
-      return { icon: spinner, words: m.booking_email_sending() };
+      return {
+        icon: <Spinner className="size-4 motion-reduce:animate-none" />,
+        words: m.booking_email_sending(),
+      };
     case "retrying":
-      return { icon: spinner, words: m.booking_email_retrying() };
+      return {
+        icon: <Spinner className="size-4 motion-reduce:animate-none" />,
+        words: m.booking_email_retrying(),
+      };
     case "delivered":
       return {
         icon: (
-          <CheckIcon
-            aria-hidden="true"
-            className={cn(INDICATOR, "text-[#2f7a3f] theme-dark:text-[#7fce8f]")}
-            strokeWidth={3}
-          />
+          <CheckIcon className="size-4 text-[#2f7a3f] theme-dark:text-[#7fce8f]" strokeWidth={3} />
         ),
         words: m.booking_email_delivered(),
       };
     case "held":
-      return {
-        icon: <ClockIcon aria-hidden="true" className={INDICATOR} />,
-        words: m.booking_email_held(),
-      };
+      return { icon: <ClockIcon className="size-4" />, words: m.booking_email_held() };
     case "undelivered":
       return {
-        icon: (
-          <TriangleAlertIcon aria-hidden="true" className={cn(INDICATOR, "text-destructive")} />
-        ),
+        icon: <TriangleAlertIcon className="size-4 text-destructive" />,
         words: m.booking_email_undelivered(),
       };
     case "sent":
-      return {
-        icon: <span aria-hidden="true" className={INDICATOR} />,
-        words: m.booking_email_sent(),
-      };
+      return { icon: null, words: m.booking_email_sent() };
     // A booking from before confirmations were followed.
     case "unknown":
-      return { icon: <span aria-hidden="true" className={INDICATOR} />, words: "" };
+      return { icon: null, words: "" };
     default: {
       const _exhaustive: never = phase;
       return _exhaustive;
@@ -238,7 +223,9 @@ export function EmailFact(props: { email: string; onFix: () => void; phase: Conf
       <dt>{m.booking_email_label()}</dt>
       <dd data-confirmation={props.phase}>
         <span className="font-semibold wrap-anywhere">{props.email}</span>
-        {icon}
+        <span aria-hidden="true" className="ml-2 inline-block size-4 align-[-0.125em]">
+          {icon}
+        </span>
         <span className="block min-h-[1lh] text-muted-foreground">
           {/* Not arrived is the toast's to read out. */}
           <span
@@ -258,6 +245,7 @@ export function EmailFact(props: { email: string; onFix: () => void; phase: Conf
                   TEXT_LINK,
                   "relative cursor-pointer font-semibold text-foreground before:absolute before:inset-x-0 before:-inset-y-3",
                 )}
+                data-fix-email=""
                 onClick={props.onFix}
                 type="button"
               >

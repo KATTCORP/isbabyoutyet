@@ -196,7 +196,9 @@ function Booking(props: {
 }) {
   const booking = props.booking;
   const course = booking.course;
-  const fixEmail = useFixEmail(booking.canChangeEmail ? booking.participant.email : null);
+  const fixEmail = useFixEmail(
+    isUnpaid(booking) && booking.confirmation === "undelivered" ? booking.participant.email : null,
+  );
   const starts = m.book_done_starts({
     date: courseStartDate(course, props.locale),
     weeks: course.weeks,

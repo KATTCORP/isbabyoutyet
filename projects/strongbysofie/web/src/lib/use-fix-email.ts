@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { useLocale } from "@/lib/use-locale";
 import { m } from "@/paraglide/messages";
 
 /** The address the dialog was opened for, and whether it is up or on its way out. */
@@ -30,21 +31,29 @@ export type FixEmail = {
 export function useFixEmail(undeliveredTo: string | null): FixEmail {
   const [fixing, setFixing] = useState<Fixing | null>(null);
   const toastFor = fixing === null ? undeliveredTo : null;
+  // Its words follow the language link, which leaves the page in place.
+  const locale = useLocale();
   useEffect(() => {
     if (toastFor === null) {
       return undefined;
     }
-    const id = toast.error(m.booking_confirmation_failed(), {
+    // Sonner leaves it pressable while it fades out.
+    let live = true;
+    const id = toast.error(m.booking_confirmation_failed({}, { locale }), {
       action: {
-        label: m.booking_fix_email_action(),
+        label: m.booking_fix_email_action({}, { locale }),
         onClick: (event) => {
           // The dialog opening takes it away, not the press. And leave it
           // first: sonner gives the focus back to where it was before.
           event.preventDefault();
           event.currentTarget.blur();
-          setFixing({ email: toastFor, open: true });
+          if (live) {
+            setFixing({ email: toastFor, open: true });
+          }
         },
       },
+      // The size of a finger.
+      actionButtonStyle: { height: "2.75rem" },
       description: toastFor,
       dismissible: false,
       duration: Number.POSITIVE_INFINITY,
@@ -52,9 +61,10 @@ export function useFixEmail(undeliveredTo: string | null): FixEmail {
       richColors: true,
     });
     return () => {
+      live = false;
       toast.dismiss(id);
     };
-  }, [toastFor]);
+  }, [locale, toastFor]);
   return {
     close: () => {
       setFixing((now) => now && { ...now, open: false });

@@ -12,6 +12,8 @@ import { expect, test, vi } from "vitest";
 import { BookingStatusView } from "@/components/booking/booking-status-view";
 import { priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { registerLocaleStrategy } from "@/lib/locale-strategy";
+import { storeLocaleChoice } from "@/lib/paraglide-setup";
 import { m } from "@/paraglide/messages";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
@@ -128,17 +130,6 @@ async function renderLive(ui: ReactElement) {
   return Object.assign(view, { show });
 }
 
-const PHASES = [
-  "sending",
-  "accepted",
-  "retrying",
-  "sent",
-  "delivered",
-  "undelivered",
-  "held",
-  "unknown",
-] as const satisfies ReadonlyArray<BookingView["confirmation"]>;
-
 /** The email's row among the booking's facts. */
 function emailRow() {
   const row = document.querySelector<HTMLElement>("[data-confirmation]");
@@ -150,13 +141,29 @@ function emailRow() {
 
 const ANNA = "anna@example.com";
 
+/** What the row says in each phase, and whether it spins. */
+const ROW = {
+  accepted: [m.booking_email_sending, true],
+  delivered: [m.booking_email_delivered, false],
+  held: [m.booking_email_held, false],
+  retrying: [m.booking_email_retrying, true],
+  sending: [m.booking_email_sending, true],
+  sent: [m.booking_email_sent, false],
+  undelivered: [m.booking_email_undelivered, false],
+  unknown: [() => "", false],
+} as const satisfies Record<BookingView["confirmation"], readonly [() => string, boolean]>;
+
 test("one page in every phase, booked from the start: only the email's row changes", async () => {
   const rest = new Set<string>();
-  for (const phase of PHASES) {
+  for (const phase of Object.keys(ROW).filter((key): key is keyof typeof ROW => key in ROW)) {
+    const [words, spins] = ROW[phase];
     using _view = await renderWithRouter(pageAt(phase, ANNA));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.book_done_title());
     expect(emailRow().textContent).toContain(ANNA);
-    // One icon of one size, so the address never wraps anew.
+    expect(screen.getByRole("status").textContent).toBe(words());
+    expect(emailRow().querySelector('[data-slot="spinner"]') !== null).toBe(spins);
+    expect(failureToast() !== undefined).toBe(phase === "undelivered");
+    // One box for the icon, always there, so the address never wraps anew.
     expect(emailRow().querySelectorAll(":scope > .size-4")).toHaveLength(1);
     emailRow().remove();
     rest.add(page().textContent);
@@ -164,22 +171,43 @@ test("one page in every phase, booked from the start: only the email's row chang
   expect(rest.size).toBe(1);
 });
 
-test("the row says where the email is, spinning only while it is on its way, with no toast", async () => {
-  for (const [phase, words, spins] of [
-    ["sending", m.booking_email_sending(), true],
-    ["accepted", m.booking_email_sending(), true],
-    ["retrying", m.booking_email_retrying(), true],
-    ["delivered", m.booking_email_delivered(), false],
-    ["sent", m.booking_email_sent(), false],
-    ["held", m.booking_email_held(), false],
-    ["unknown", "", false],
-  ] as const) {
-    using _view = await renderWithRouter(pageAt(phase, ANNA));
-    expect(screen.getByRole("status").textContent).toBe(words);
-    expect(emailRow().querySelector('[data-slot="spinner"]') !== null).toBe(spins);
-    expect(failureToast()).toBeUndefined();
-    expect(screen.queryByRole("button", { name: m.booking_fix_email_action() })).toBeNull();
-  }
+/** The failure toast's "Rätta adressen". */
+async function findToastButton() {
+  return await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-action]");
+    if (!found) {
+      throw new Error("expected the toast's button");
+    }
+    return found;
+  });
+}
+
+test("the toast speaks the page's language, also when that changes while it is up", async () => {
+  using _view = await renderWithRouter(pageAt("undelivered", ANNA));
+  const swedish = m.booking_confirmation_failed({}, { locale: "sv" });
+  expect(failureToast()).toMatchObject({ title: swedish });
+  registerLocaleStrategy();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => {
+    storeLocaleChoice("sv");
+  });
+  act(() => {
+    storeLocaleChoice("en");
+  });
+  expect(failureToast()).toMatchObject({
+    title: m.booking_confirmation_failed({}, { locale: "en" }),
+  });
+});
+
+test("the toast pressed as it fades out, solved, does nothing: the next failure has its own", async () => {
+  using view = await renderLive(pageAt("undelivered", ANNA));
+  const button = await findToastButton();
+  await view.show(pageAt("sending", ANNA));
+  expect(button.isConnected).toBe(true);
+  fireEvent.click(button);
+  await view.show(pageAt("undelivered", ANNA));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(failureToast()).toBeDefined();
 });
 
 test("didn't arrive: one toast that can't be closed, on load too, gone when solved or left", async () => {
@@ -203,13 +231,7 @@ test("didn't arrive: one toast that can't be closed, on load too, gone when solv
 
 test("the toast and the row open the dialog; closed with nothing fixed, the toast is back", async () => {
   using _view = await renderWithRouter(pageAt("undelivered", ANNA));
-  const toastButton = await vi.waitFor(() => {
-    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-action]");
-    if (!found) {
-      throw new Error("expected the toast's button");
-    }
-    return found;
-  });
+  const toastButton = await findToastButton();
   const rowButton = within(emailRow()).getByRole("button", { name: m.booking_fix_email_action() });
   for (const opener of [toastButton, rowButton]) {
     fireEvent.click(opener);
@@ -226,6 +248,7 @@ test("the toast and the row open the dialog; closed with nothing fixed, the toas
     await vi.waitFor(() => {
       expect(dialog.isConnected).toBe(false);
       expect(failureToast()).toBeDefined();
+      expect(document.activeElement).toBe(rowButton);
     });
   }
 });

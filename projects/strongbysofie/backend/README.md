@@ -377,7 +377,7 @@ sequenceDiagram
   Start->>Email: EMAIL_REQUESTED the confirmation (first try at once)
   Form->>Page: navigate (replace)
   Email->>Resend: send (idempotency key <bookingId>:confirmation:<emailId>)
-  Page-->>Page: "YES! Din plats är bokad!", and in the email's row: a spinner, "Bekräftelsen är skickad – snart framme…"
+  Page-->>Page: "YES! Din plats är bokad!", and in the email's row: a spinner, "Skickad – snart framme…"
   alt delivered (webhook)
     Email->>Start: CONFIRMATION_SETTLED: the admins hear of it (once)
     Page-->>Page: in the email's row: a green tick, "Bekräftelsen har kommit fram"
@@ -475,8 +475,8 @@ reports the confirmation delivered; the place is held throughout.
    booked from the start, with a spinner in the email's row while it is on its
    way and a green tick once Resend reports it delivered, a form to fix the address if the address
    was the trouble (Resend refused it, a bounce, a suppression:
-   `bookings.changeConfirmationEmail`, below), and "vi skickar
-   den så snart vi kan" if the trouble was ours or Resend's (our
+   `bookings.changeConfirmationEmail`, below), and "Inte
+   skickad än – vi ordnar det" if the trouble was ours or Resend's (our
    key or domain, a bug, Resend's failure, every try spent), which an
    admin tries again (`bookings.retryEmail`).
    A refused address is someone's typo, not an incident:
@@ -856,8 +856,7 @@ live. `reserved` and `confirmed` are the same page, "YES! Din plats är
 bokad!": the place is held from the start. Only the email's row in the
 facts follows the confirmation, beside and under the address:
 
-- `sending`, `accepted`: a spinner, "Bekräftelsen är skickad – snart
-  framme…". `delivered`: a green tick, "Bekräftelsen har kommit fram".
+- `sending`, `accepted`: a spinner, "Skickad – snart framme…". `delivered`: a green tick, "Bekräftelsen har kommit fram".
 - `retrying`: a spinner, "Dröjer lite – vi försöker igen…".
 - `sent` (Resend took it, and no webhook said more in 2 minutes: a broken
   one in production, or a `+silent` test address): "Skickad – kika även i skräpposten".
@@ -1149,14 +1148,14 @@ machine as an event, by `sendFailure`
 local backend only printed an email; nothing sends it now.) The machine
 decides what follows:
 
-| First try                                                                                                            | Tried again?                                                                                                            | Participant sees                                                                | Booking                                                                                |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Resend accepts                                                                                                       | –                                                                                                                       | booked, a spinner in the email's row; a tick once delivered                     | stays                                                                                  |
-| 400/422 about the `to` field (`recipient`)                                                                           | no (`rejected`)                                                                                                         | the booking's page: "Vi kunde inte skicka till …" and a form to fix the address | stays; a warning, and a to-do on `/admin`                                              |
-| 429, 5xx, 408, a 409 still in progress, a timeout, the network (`transient`)                                         | yes, 12 tries in all, [backing off](#backoff) from 1 min (at most 20½ hours in all; a 429's `Retry-After` is respected) | the booking's page: booked, "vi försöker igen…" in the email's row              | stays                                                                                  |
-| 401/403: the key, the domain not verified; no `RESEND_API_KEY` (`config`)                                            | no (`rejected`): final, as the Convex Resend component treats them                                                      | the same                                                                        | stays; an error-level log line ([Alerts](#alerts)) and a to-do on `/admin`             |
-| any other 4xx (a 409 `invalid_idempotent_request` too), or an email that can't be written (`payload`, a bug of ours) | no (`rejected`)                                                                                                         | the same                                                                        | stays; an error-level log line and a to-do on `/admin`                                 |
-| every try failed                                                                                                     | – (`gave_up`)                                                                                                           | –                                                                               | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
+| First try                                                                                                            | Tried again?                                                                                                            | Participant sees                                                            | Booking                                                                                |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Resend accepts                                                                                                       | –                                                                                                                       | booked, a spinner in the email's row; a tick once delivered                 | stays                                                                                  |
+| 400/422 about the `to` field (`recipient`)                                                                           | no (`rejected`)                                                                                                         | "Kom inte fram" in the email's row, a toast and a dialog to fix the address | stays; a warning, and a to-do on `/admin`                                              |
+| 429, 5xx, 408, a 409 still in progress, a timeout, the network (`transient`)                                         | yes, 12 tries in all, [backing off](#backoff) from 1 min (at most 20½ hours in all; a 429's `Retry-After` is respected) | the booking's page: booked, "vi försöker igen…" in the email's row          | stays                                                                                  |
+| 401/403: the key, the domain not verified; no `RESEND_API_KEY` (`config`)                                            | no (`rejected`): final, as the Convex Resend component treats them                                                      | "Inte skickad än – vi ordnar det"                                           | stays; an error-level log line ([Alerts](#alerts)) and a to-do on `/admin`             |
+| any other 4xx (a 409 `invalid_idempotent_request` too), or an email that can't be written (`payload`, a bug of ours) | no (`rejected`)                                                                                                         | "Inte skickad än – vi ordnar det"                                           | stays; an error-level log line and a to-do on `/admin`                                 |
+| every try failed                                                                                                     | – (`gave_up`)                                                                                                           | –                                                                           | stays; an error-level log line and a to-do: "kom aldrig fram, gav upp efter 12 försök" |
 
 **Retries are the machine's timers.** A `SEND_ATTEMPT_FAILED` with tries left
 (`triesLeft`: fewer than `EMAIL_MAX_ATTEMPTS`, 12, made) enters `retrying`, which holds

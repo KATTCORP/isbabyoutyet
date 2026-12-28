@@ -859,7 +859,7 @@
   "admin_overview_draft_open": "Öppna",
   "admin_publish_many_description": "De du bockar i syns då på startsidan och går att boka direkt. Kolla datum och pris först! Du kan ändra status igen när du vill.",
   "booking_email_label": "E-post",
-  "booking_email_sending": "Bekräftelsen är skickad – snart framme…",
+  "booking_email_sending": "Skickad – snart framme…",
   "booking_email_delivered": "Bekräftelsen har kommit fram",
   "booking_email_retrying": "Dröjer lite – vi försöker igen…",
   "booking_email_sent": "Skickad – kika även i skräpposten",
@@ -870,7 +870,6 @@
   "close_label": "Stäng",
   "booking_fix_email_lead": "Din plats är fortfarande din 💕 Men vi kunde inte leverera mejlet till",
   "booking_fix_email_title": "Rätta e-postadressen",
-  "booking_fix_email_label": "E-post",
   "booking_fix_email_submit": "Skicka bekräftelsen dit",
   "booking_fix_email_or": "eller mejla",
   "booking_fix_email_invalid": "Det där ser inte ut som en e-postadress. Kolla stavningen!",
@@ -981,5 +980,5 @@
   "booking_status_free": "Gratis – inget att betala",
   "booking_amount_free_label": "Pris",
   "booking_amount_free": "Gratis",
-  "booking_fix_email_same": "Det är samma adress som inte gick fram. Kolla stavningen!"
+  "booking_fix_email_same": "Det är samma adress som inte fungerade. Kolla stavningen!"
 }

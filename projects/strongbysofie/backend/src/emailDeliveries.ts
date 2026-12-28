@@ -78,7 +78,7 @@ export type ConfirmationPhase =
   | "sent"
   | "undelivered"
   // Not sent, for a reason that isn't the address (our setup or our bug, or Resend
-  // down for every try): an admin tries again; the page says it comes as soon as it can.
+  // down for every try): an admin tries again; the page says we're on it.
   | "held"
   // A booking from before confirmations were rows: nothing is known of its email.
   | "unknown";
