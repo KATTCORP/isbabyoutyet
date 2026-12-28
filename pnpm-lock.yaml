@@ -1542,6 +1542,9 @@ importers:
       '@strongbysofie/backend':
         specifier: workspace:*
         version: link:../backend
+      '@tanstack/history':
+        specifier: 'catalog:'
+        version: 1.162.5
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

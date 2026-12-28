@@ -85,7 +85,7 @@ function RootComponent() {
           <AppFormProvider>
             <Outlet />
           </AppFormProvider>
-          <Toaster theme="dark" />
+          <Toaster theme="dark" toastOptions={{ closeButtonAriaLabel: m.close_label() }} />
           <PreviewBadge deployment={import.meta.env.VITE_PREVIEW_DEPLOYMENT} />
         </ThemeProvider>
         <Scripts />

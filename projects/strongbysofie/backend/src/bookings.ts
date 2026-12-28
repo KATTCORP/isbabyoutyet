@@ -171,7 +171,7 @@ export type BookingView = Omit<BookingConfirmation, "accessToken" | "status"> & 
   readonly canChangeEmail: boolean;
   /**
    * Where the confirmation email stands (`ConfirmationPhase`), which the
-   * page follows live, by the address, while the booking is unpaid:
+   * page follows live, in the email's row, while the booking is unpaid:
    * `sending`, `accepted` and `retrying` are on their way; `undelivered` offers to fix the address
    * (`bookings.changeConfirmationEmail`).
    */

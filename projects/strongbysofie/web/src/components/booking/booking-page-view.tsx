@@ -92,7 +92,7 @@ export function BookingPageView(props: {
 }) {
   const course = props.course;
   return (
-    <BookingShell>
+    <BookingShell toastRoom={false}>
       <CourseBrief course={course} locale={props.locale} />
       <div className="mt-3 flex flex-wrap items-start gap-x-6">
         <Link className={QUIET_LINK} hash={FAQ_HASH} to="/">

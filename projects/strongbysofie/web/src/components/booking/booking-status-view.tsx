@@ -7,7 +7,7 @@ import { useRef } from "react";
 
 import { OneLine, SessionDay } from "@/components/one-line";
 import { BookingCalendarLink } from "@/components/add-to-calendar";
-import { BookingConfirmation, ConfirmationFailed } from "@/components/booking/booking-confirmation";
+import { EmailFact, FixEmailDialog } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { SwishPay } from "@/components/booking/swish-pay";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
@@ -15,6 +15,7 @@ import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/compo
 import { dayLabel } from "@/lib/admin-bookings";
 import { courseStartDate, isSingleClass, localized, priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
+import { useFixEmailDialog } from "@/lib/use-fix-email-dialog";
 import { useUndeliveredToast } from "@/lib/use-undelivered-toast";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
@@ -193,9 +194,16 @@ function Booking(props: {
 }) {
   const booking = props.booking;
   const course = booking.course;
-  const undelivered = isUnpaid(booking) && booking.confirmation === "undelivered";
-  const failedBox = useRef<HTMLDivElement>(null);
-  useUndeliveredToast(undelivered ? booking.participant.email : null, failedBox);
+  const phase = isUnpaid(booking) ? booking.confirmation : null;
+  const fixButton = useRef<HTMLButtonElement>(null);
+  const undeliveredTo = phase === "undelivered" ? booking.participant.email : null;
+  const fixDialog = useFixEmailDialog(booking.canChangeEmail ? undeliveredTo : null);
+  useUndeliveredToast({
+    canChangeEmail: booking.canChangeEmail,
+    fixButton,
+    fixing: fixDialog.openedFor !== null,
+    undeliveredTo,
+  });
   const starts = m.book_done_starts({
     date: courseStartDate(course, props.locale),
     weeks: course.weeks,
@@ -209,19 +217,7 @@ function Booking(props: {
       <h1 className={`${HEADING} text-[clamp(2.2rem,9vw,3.25rem)]`} id="booking-title">
         {title(booking)}
       </h1>
-      {undelivered ? (
-        <ConfirmationFailed
-          boxRef={failedBox}
-          canChangeEmail={booking.canChangeEmail}
-          email={booking.participant.email}
-          onChangeEmail={props.onChangeEmail}
-          testAddresses={props.testAddresses}
-        />
-      ) : null}
       <p className="mt-4">{intro(booking)}</p>
-      {isUnpaid(booking) ? (
-        <BookingConfirmation email={booking.participant.email} phase={booking.confirmation} />
-      ) : null}
 
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-8")}>
         <dt>{m.booking_status_label()}</dt>
@@ -236,6 +232,15 @@ function Booking(props: {
         )}
         <dt>{m.book_done_reference()}</dt>
         <dd className="font-semibold tracking-wider">{booking.reference}</dd>
+        {phase === null ? null : (
+          <EmailFact
+            canChangeEmail={booking.canChangeEmail}
+            email={booking.participant.email}
+            fixButton={fixButton}
+            onFix={fixDialog.open}
+            phase={phase}
+          />
+        )}
         <dt>{m.book_done_course()}</dt>
         <dd>
           <span className="block font-semibold">{localized(course.title, props.locale)}</span>
@@ -294,6 +299,12 @@ function Booking(props: {
         {m.book_done_home()}
         <LineIcon className="size-4" name="arrow" />
       </Link>
+      <FixEmailDialog
+        dialog={fixDialog}
+        fixButton={fixButton}
+        onChangeEmail={props.onChangeEmail}
+        testAddresses={props.testAddresses}
+      />
     </section>
   );
 }
@@ -302,10 +313,9 @@ function Booking(props: {
  * A booking's own page, `/booking/$token`, which whoever has the link can
  * come back to: what was booked (a single class by its date), what it
  * costs, the reference, the booked days for a calendar (unless cancelled),
- * and where it stands, live: booked with how to pay (the same page while
- * its confirmation email is on its way and once it is delivered; only the
- * line with the address changes, `BookingConfirmation`; not arrived, a box
- * at the top to fix the address, `ConfirmationFailed`), paid with the
+ * and where it stands, live: booked with how to pay (with its confirmation
+ * email's way in the facts, `EmailFact`; not arrived, also a toast,
+ * `useUndeliveredToast`), paid with the
  * receipt number and the day, let in for free (nothing to pay, no receipt),
  * or cancelled. `null` is a link to no booking. It shows the name and the
  * email.
@@ -320,7 +330,7 @@ export function BookingStatusView(props: {
   testAddresses: boolean;
 }) {
   return (
-    <BookingShell>
+    <BookingShell toastRoom={props.booking !== null && isUnpaid(props.booking)}>
       {props.booking === null ? (
         <BookingNotFound />
       ) : (

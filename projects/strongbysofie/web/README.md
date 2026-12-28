@@ -400,7 +400,7 @@ status says) says so, with how to reach Sofie, instead of the form.
   `styles/app.css`). While sending, the button says so and can't be
   pressed again: `book` ([`lib/bookings.ts`](src/lib/bookings.ts)) calls
   the `bookings.start` mutation and goes straight to the booking's page,
-  where a line by the address says how the confirmation is going.
+  where the email's row in the facts says how the confirmation is going.
 - **Whole-card choices.** The day cards and the two consent boxes are
   whole `<label>`s: every part of the card ticks the box, and on a pointer
   device a hovered card gets a small ink edge (`[data-choice]` in
@@ -434,36 +434,49 @@ status says) says so, with how to reach Sofie, instead of the form.
   number and day), let in for free ("Du är med, jag bjuder! 💛": nothing to
   pay, no amount or receipt shown) or cancelled. A booked one
   is "YES! Din plats är bokad!" from the first paint, whatever its
-  confirmation is doing; only the line with the address
-  ([`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx),
-  read out by screen readers) follows it: a spinner and "bekräftelse på
-  väg…", then a tick and "bekräftelse skickad" in the same room, so nothing
-  moves. Being retried, or sent with no webhook since (2 minutes: check the
-  spam folder), the line says so; our or Resend's trouble is a notice
-  that there is nothing to do. Didn't arrive: a red box right under the
-  heading with a form to fix the address
-  (`bookings.changeConfirmationEmail`) or Sofie's email, and, when it
-  happens with the page open, a toast that stays, whose button goes to the
-  form ([`use-undelivered-toast.ts`](src/lib/use-undelivered-toast.ts)).
-  All of these but on its way and delivered also have a box to save the
-  page's link, with a copy button.
-  With a Swish number, how to pay also has a "Betala med Swish" button (a
-  touch screen) and a QR code (a mouse, or `md` and up; a tablet gets
-  both), chosen by CSS alone
-  ([`swish-pay.tsx`](src/components/booking/swish-pay.tsx)). Both are the
-  same link, `swishLink` in the backend's
-  [`payment.ts`](../backend/src/payment.ts), which opens Swish with the
-  number, amount and reference filled in and locked. We draw the code
-  ourselves (`uqr`), so no other service sees the payment. The logos in
-  [`src/assets/`](src/assets/) are
-  [Swish's own files](https://www.swish.nu/marketing-toolbox/logotype):
-  never edit them, and keep them on white.
-  The emails link to it. The address is the key to the booking, so the page is `noindex`,
-  `Cache-Control: private, no-store`, sends no referrer, and its token is
-  cut out of everything sent to Sentry
-  ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in
-  `instrument.*.ts`). A token that is nobody's says so plainly. Nothing
-  typed in the form is logged, and error messages never repeat it.
+  confirmation is doing; only the email's row in the facts (`EmailFact` in
+  [`booking-confirmation.tsx`](src/components/booking/booking-confirmation.tsx))
+  follows it: the address with a spinner, then a green tick, and a few
+  words under it (a polite live region). **No phase moves the page:** every
+  phase's words are always laid out, unseen, in the one grid cell the
+  current ones show in, and the icon's box is always there, so the row is as
+  tall whatever it says. Keep the words short (one line at 320 px), and let
+  nothing else on the page depend on the phase. Being retried, sent with
+  no webhook since (2 minutes: check the spam folder) or held (our or
+  Resend's trouble), the row says so. Didn't arrive: "Kom inte fram ·
+  Rätta adressen" in red, and an error toast
+  ([`use-undelivered-toast.ts`](src/lib/use-undelivered-toast.ts)), on load
+  too, which is what a screen reader hears. Both open a small dialog
+  (`FixEmailDialog`) with the failed address filled in to correct
+  (`bookings.changeConfirmationEmail`; unchanged it is refused on the
+  field) and Sofie's email.
+  - The toast can't be closed (it can when no other address may be given).
+    It goes while the dialog is up, when solved and when the page is left,
+    and is back when the dialog closed with nothing fixed. The page keeps
+    room for it under the footer (`BookingShell`'s `toastRoom`) in every
+    phase, so its end can be scrolled clear.
+  - The dialog ([`use-fix-email-dialog.ts`](src/lib/use-fix-email-dialog.ts))
+    opens with a pushed history entry, so "back" closes it. It shows what it
+    was opened with until its exit has ended, whatever the live booking does
+    under it, and the button stays pending until then. An address typed in
+    asks before it is lost (`unsaved: "prompt"`).
+    With a Swish number, how to pay also has a "Betala med Swish" button (a
+    touch screen) and a QR code (a mouse, or `md` and up; a tablet gets
+    both), chosen by CSS alone
+    ([`swish-pay.tsx`](src/components/booking/swish-pay.tsx)). Both are the
+    same link, `swishLink` in the backend's
+    [`payment.ts`](../backend/src/payment.ts), which opens Swish with the
+    number, amount and reference filled in and locked. We draw the code
+    ourselves (`uqr`), so no other service sees the payment. The logos in
+    [`src/assets/`](src/assets/) are
+    [Swish's own files](https://www.swish.nu/marketing-toolbox/logotype):
+    never edit them, and keep them on white.
+    The emails link to it. The address is the key to the booking, so the page is `noindex`,
+    `Cache-Control: private, no-store`, sends no referrer, and its token is
+    cut out of everything sent to Sentry
+    ([`redact-booking-token.ts`](src/lib/redact-booking-token.ts), wired in
+    `instrument.*.ts`). A token that is nobody's says so plainly. Nothing
+    typed in the form is logged, and error messages never repeat it.
 - **One submit at a time:** [`Form`](../../../packages/ui-patterns/src/form/README.md) ignores a
   second submit while one is being sent.
 - **A single class** (a course of one week) is named by its date and priced

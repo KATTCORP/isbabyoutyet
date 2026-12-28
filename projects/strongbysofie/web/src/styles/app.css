@@ -176,6 +176,11 @@ body {
   background: var(--background);
 }
 
+/* Toasts in the site's font: sonner sets the system's. `html` outweighs its rule. */
+html [data-sonner-toaster] {
+  font-family: var(--font-sans);
+}
+
 /*
   The public pages (home, booking, the admin's preview of a course card):
   what holds for everything on them. Their type size and colours are

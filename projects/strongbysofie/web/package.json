@@ -32,6 +32,7 @@
     "@react-pdf/renderer": "catalog:",
     "@resvg/resvg-js": "catalog:",
     "@strongbysofie/backend": "workspace:*",
+    "@tanstack/history": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@vercel/functions": "catalog:",
