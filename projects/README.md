@@ -81,7 +81,8 @@ too ("Run workflow"): it deploys `main` again whatever changed.
 
 The token needs these rights: Workers Scripts Write, Workers Tail Read, Secrets
 Store Write, Account Settings Read, Zone Read, Workers Routes Write and Cache
-Purge.
+Purge. For the domains also, on the zone `marvetta.com`: DNS Write, SSL and
+Certificates Write, and Dynamic URL Redirects Write.
 
 **Before pushing an Alchemy upgrade,** check whether `STATE_STORE_VERSION`
 changed (`src/StateStore/Api.ts` in `@alchemy.run/cloudflare`). If it did, the

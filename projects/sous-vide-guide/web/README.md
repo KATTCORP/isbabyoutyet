@@ -115,13 +115,16 @@ Fingerprinted `/assets/*` are `immutable` (Nitro's default).
 
 ## Deploy (Cloudflare)
 
-The app also runs on Cloudflare Workers, beside Vercel, which still serves
-`sous-vide.katt.dev`. [`alchemy.run.ts`](alchemy.run.ts) describes the
-deployment for [Alchemy](https://alchemy.run):
+The app also runs on Cloudflare Workers, beside Vercel, until its domain has
+moved. [`alchemy.run.ts`](alchemy.run.ts) describes the deployment for
+[Alchemy](https://alchemy.run):
 
 - The stage `prod` is the Worker `sous-vide-guide`:
   [sous-vide-guide.alexander-8bb.workers.dev](https://sous-vide-guide.alexander-8bb.workers.dev).
   Alchemy refuses to delete it (`protect`).
+- `sous-vide.katt.dev` reaches it through `marvetta.com`'s zone, because
+  `katt.dev` itself is still at Vercel. Temporary: see the comment in
+  `alchemy.run.ts`.
 - Any other stage is a [Worker Preview](https://alchemy.run/cloudflare/compute/previews)
   of that Worker, named after the stage. It has its own URL and never takes
   production traffic.
