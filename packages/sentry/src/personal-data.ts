@@ -102,10 +102,12 @@ const EMAIL =
  * A one-time key in a link: a password reset or email verification
  * (`?token=…`, Better Auth's `/reset-password/<token>`), an OAuth `code`,
  * `access_token` or `id_token` (in a query or a `#fragment`), also inside a
- * URL-encoded link, once or twice (`%3Ftoken%3D…`, `%253Ftoken%253D…`).
+ * URL-encoded link, once or twice (`%3Ftoken%3D…`, `%253Ftoken%253D…`). A
+ * span's `url.query` has no `?`, so a text without spaces may begin with one
+ * (unless its value is cut out already: `TOKEN=[secret]`).
  */
 const TOKEN_IN_QUERY =
-  /((?:[?&#;]|%(?:25)?(?:3F|26|23))(?:access_token|id_token|refresh_token|token|code)(?:=|%(?:25)?3D))[^&#\s"'\\]+/gi;
+  /((?:^(?=\S+$)(?!\w+=\[)|[?&#;]|%(?:25)?(?:3F|26|23))(?:access_token|id_token|refresh_token|token|code)(?:=|%(?:25)?3D))[^&#\s"'\\]+/gi;
 const RESET_TOKEN_IN_PATH =
   /((?:\/|%(?:25)?2F)reset-password(?:\/|%(?:25)?2F))(?:[\w.~-]|%(?!(?:25)?2F)[0-9A-F]{2})+/gi;
 

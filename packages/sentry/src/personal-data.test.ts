@@ -99,6 +99,11 @@ test.each([
   expect(redactPersonalData(text)).toBe(text);
 });
 
+test("a one-time key first in a query without its ? is cut out, a code in a sentence is not", () => {
+  expect(redactPersonalData("code=abc123&state=x")).toBe("code=[token]&state=x");
+  expect(redactPersonalData("code=ENOENT while reading")).toBe("code=ENOENT while reading");
+});
+
 test("one-time keys in password-reset and verification links are cut out, URL-encoded too", () => {
   expect(
     redactPersonalData(

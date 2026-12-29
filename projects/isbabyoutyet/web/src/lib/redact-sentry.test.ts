@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { redactBabyPublicIds, redactSecrets } from "@/lib/redact-sentry";
+import { previewSearchSchema } from "@/lib/preview-baby";
+import { redactBabyPublicIds, redactPersonalQuery, redactSecrets } from "@/lib/redact-sentry";
 
 test.each([
   ["/baby/astrid-2027", "/baby/:publicId"],
@@ -44,4 +45,74 @@ test("what Sentry sees of a page loses the baby's name, and personal data too", 
     "https://isbabyoutyet.com/baby/:publicId/login",
     "push failed for [email] at /baby/:publicId",
   ]);
+});
+
+test.each([
+  [
+    "a preview",
+    "/preview?name=Astrid&theme=mocha-mousse",
+    "/preview?name=[text]&theme=mocha-mousse",
+  ],
+  [
+    "a preview's card",
+    "GET https://isbabyoutyet.com/og/preview?theme=x&babyBornMessage=Astrid+is+here!#top",
+    "GET https://isbabyoutyet.com/og/preview?theme=x&babyBornMessage=[text]#top",
+  ],
+  [
+    "the font request of a card",
+    "https://fonts.googleapis.com/css2?family=Nunito:wght@900&text=Astrid%20%26%20O'Brien",
+    "https://fonts.googleapis.com/css2?family=Nunito:wght@900&text=[text]",
+  ],
+  [
+    "the request for the font's file",
+    "https://fonts.gstatic.com/l/font?kit=XRXI3I6Li01BKofi&v=v32",
+    "https://fonts.gstatic.com/l/font?kit=[text]&v=v32",
+  ],
+  ["a query without its ?", "name=Astrid&share=true", "name=[text]&share=true"],
+  [
+    "a link in a link",
+    "redirect=%2Fpreview%3Fname%3DAstrid",
+    "redirect=%2Fpreview%3Fname%3D[text]",
+  ],
+  [
+    "a link encoded twice",
+    "/login?r=%252Fpreview%253Fname%253DAstrid&x=1",
+    "/login?r=%252Fpreview%253Fname%253D[text]&x=1",
+  ],
+])("the text in %s is cut out", (...[, text, redacted]) => {
+  expect(redactSecrets(text)).toBe(redacted);
+});
+
+test.each([
+  ["an error", "name=undefined is not valid"],
+  ["another parameter", "/x?filename=a.png&context=b&username=c"],
+  ["a sentence", "Set name=value in the file; text=plain works too"],
+])("%s is left alone", (_name, text) => {
+  expect(redactPersonalQuery(text)).toBe(text);
+});
+
+test("every free text a preview takes is cut out", () => {
+  // The dates and choices: a new parameter is personal until it is listed here.
+  const plain = new Set([
+    "babyBorn",
+    "birthJourney",
+    "dueDate",
+    "dueDateDisplayMode",
+    "laborStarted",
+    "settings",
+    "share",
+    "theme",
+    "wentToHospital",
+  ]);
+  for (const name of previewSearchSchema.keyof().options) {
+    const query = `?${name}=Astrid`;
+    expect(redactSecrets(query)).toBe(plain.has(name) ? query : `?${name}=[text]`);
+  }
+});
+
+test("a long run of queries takes linear time", () => {
+  const started = performance.now();
+  redactPersonalQuery("?name=".repeat(16_000));
+  redactPersonalQuery("%2".repeat(50_000));
+  expect(performance.now() - started).toBeLessThan(250);
 });

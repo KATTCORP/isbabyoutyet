@@ -17,11 +17,27 @@ export function redactBabyPublicIds(text: string) {
 }
 
 /**
- * Baby names in addresses, and personal data (email addresses, push
- * endpoints, password-reset links), cut out of what is sent to Sentry:
- * errors and traces, the server's logs and the backend's logs forwarded
- * from Convex.
+ * Text someone wrote, in a query: a preview's baby and messages
+ * (`/preview?name=…`, `/og/preview?…`; `previewSearchSchema`), and the words
+ * on a card in the font requests for it (`text=…`, then `kit=…`, which stands
+ * for its letters; `og-image.tsx`). In a URL-encoded link too, once or
+ * twice, and first in a query without its `?` (a span's `url.query`), which
+ * is a text without spaces.
+ */
+const PERSONAL_QUERY =
+  /((?:^(?=\S+$)|[?&#;]|%(?:25)?(?:3F|26|23))(?:name|text|kit|babyBornMessage|hospitalMessage|laborStartedMessage|publicDueDateText)(?:=|%(?:25)?3D))[^&#\s"\\]+/gi;
+
+/** @internal Exported for tests. */
+export function redactPersonalQuery(text: string) {
+  return text.replaceAll(PERSONAL_QUERY, "$1[text]");
+}
+
+/**
+ * Baby names in addresses, the text in previews and cards, and personal data
+ * (email addresses, push endpoints, password-reset links), cut out of what is
+ * sent to Sentry: errors and traces, the server's logs and the backend's logs
+ * forwarded from Convex.
  */
 export function redactSecrets(text: string) {
-  return redactPersonalData(redactBabyPublicIds(text));
+  return redactPersonalData(redactPersonalQuery(redactBabyPublicIds(text)));
 }

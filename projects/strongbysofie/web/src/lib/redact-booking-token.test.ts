@@ -76,6 +76,7 @@ test("the admin calendar's token is cut out of its address", () => {
   expect(redactSecrets("/x?r=%252Fcalendar%252Fadmin%252Fq7Jc0mVb3xZk_9.ics")).toBe(
     "/x?r=%252Fcalendar%252Fadmin%252F[token].ics",
   );
+  expect(redactSecrets("/Calendar/Admin/q7Jc0mVb3xZk_9.ics")).toBe("/Calendar/Admin/[token].ics");
   expect(redactSecrets("/calendar/mammatraning-var-2027.ics")).toBe(
     "/calendar/mammatraning-var-2027.ics",
   );
