@@ -14,7 +14,6 @@ catalog:
   '@convex-dev/rate-limiter': ^0.5.0
   '@convex-dev/resend': ^0.2.10
   '@convex-dev/state-machines': 0.2.1
-  '@distilled.cloud/convex': 1.0.0-rc.23
   '@edge-runtime/vm': ^5.0.0
   '@effect/platform-node': ^4.2.1
   '@effect/vitest': ^4.2.1

@@ -210,9 +210,6 @@ catalogs:
     '@convex-dev/state-machines':
       specifier: 0.2.1
       version: 0.2.1
-    '@distilled.cloud/convex':
-      specifier: 1.0.0-rc.23
-      version: 1.0.0-rc.23
     '@edge-runtime/vm':
       specifier: ^5.0.0
       version: 5.0.0
@@ -571,21 +568,12 @@ importers:
       '@alchemy.run/convex':
         specifier: 'catalog:'
         version: 2.0.0-beta.88(@alchemy.run/docker@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.3.4)(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(ws@8.23.2))(effect@4.2.1))(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.3.4)(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(ws@8.23.2))(convex@1.51.2(react@19.3.1))(effect@4.2.1)
-      '@distilled.cloud/convex':
-        specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
-      '@effect/platform-node':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
       '@workspace/convex-cli':
         specifier: workspace:*
         version: link:../convex-cli
       alchemy:
         specifier: 'catalog:'
         version: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.3.4)(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(ws@8.23.2)
-      convex:
-        specifier: 'catalog:'
-        version: 1.51.2(react@19.3.1)
       effect:
         specifier: 'catalog:'
         version: 4.2.1

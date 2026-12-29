@@ -58,13 +58,12 @@ projects/<name>/
 - The stack's name, its stages and the names inside it (`Website`) are how
   Alchemy finds what is already deployed. Rename one and it makes a new Worker.
 - A project with Convex keeps this one stack: it deploys `backend/` first and
-  passes the deployment's URL to the build of `web/`. Use
-  [`alchemy-convex`](../packages/alchemy-convex/README.md), and follow its
-  steps to move a project over: there, the line in `cloudflareProjects.ts` comes
-  near the end. No project uses it yet.
-- **Existing Convex deployments hold live data. Never declare or adopt
-  production as a resource** (`Convex.Deployment`, `Convex.Project`): Alchemy
-  could then recreate or delete it. `alchemy-convex` only looks it up.
+  passes the deployment's URL to the build of `web/`. Follow
+  [`alchemy-convex`](../packages/alchemy-convex/README.md): there, the line in
+  `cloudflareProjects.ts` comes last. No project does this yet.
+- **Existing Convex deployments hold live data.** Read
+  [how to keep production safe](../packages/alchemy-convex/README.md#keep-production-safe)
+  first.
 
 [`cloudflare.yml`](../.github/workflows/cloudflare.yml) deploys every project
 listed in
