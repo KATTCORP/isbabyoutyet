@@ -49,13 +49,22 @@ const hidingOutput = <E, R>(cli: Layer.Layer<ConvexCli, E, R | Stdio.Stdio>) =>
               "ConvexCliError",
               Effect.fnUntraced(function* (error) {
                 const { command, exitCode } = error;
-                const stderr = (
-                  stripVTControlCharacters(error.output).match(SAFE_LINES) ?? []
-                ).join("\n");
-                yield* Console.error(
-                  `${stderr}\nThe rest is left out, as it can quote documents. See the deployment's logs in the Convex dashboard.`,
+                const safe = Array.from(
+                  stripVTControlCharacters(error.output).matchAll(SAFE_LINES),
+                  ([line]) => line,
                 );
-                return yield* new ConvexCliError({ command, exitCode, stderr, stdout: "" });
+                yield* Console.error(
+                  [
+                    ...safe,
+                    "The rest is left out, as it can quote documents. See the deployment's logs in the Convex dashboard.",
+                  ].join("\n"),
+                );
+                return yield* new ConvexCliError({
+                  command,
+                  exitCode,
+                  stderr: safe.join("\n"),
+                  stdout: "",
+                });
               }),
             ),
           ),
