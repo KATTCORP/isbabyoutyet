@@ -60,7 +60,8 @@ projects/<name>/
 - A project with Convex keeps this one stack: it deploys `backend/` first and
   passes the deployment's URL to the build of `web/`. Follow
   [`alchemy-convex`](../packages/alchemy-convex/README.md): there, the line in
-  `cloudflareProjects.ts` comes last. No project does this yet.
+  `cloudflareProjects.ts` comes last.
+  [Is Baby Out Yet?](isbabyoutyet/README.md#on-cloudflare) is the first.
 - **Existing Convex deployments hold live data.** Read
   [how to keep production safe](../packages/alchemy-convex/README.md#keep-production-safe)
   first.

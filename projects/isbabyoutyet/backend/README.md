@@ -104,6 +104,9 @@ linked from the homepage. The source of truth is
   production and previews alike. A complete demo is left alone; a failed
   photo upload only warns, and the next deploy retries it. The task graph is
   described in [the web README](../web/README.md#deploy-vercel).
+  [On Cloudflare](../README.md#on-cloudflare) the same steps run
+  ([`scripts/afterPush.ts`](scripts/afterPush.ts)), but the photos come from Git
+  LFS only when they are needed, and the log leaves out what functions return.
 - Each branch keeps one preview backend (`--preview-name <branch>`) and its
   data. Every deploy re-runs the demo-login seed, which tops up what's
   missing and resets the empty user's first-run tour. The preview is wiped

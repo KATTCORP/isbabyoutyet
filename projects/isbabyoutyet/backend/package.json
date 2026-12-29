@@ -6,6 +6,7 @@
   "exports": {
     "./convex/*": "./convex/*.ts",
     "./convex/_generated/*": "./convex/_generated/*.js",
+    "./scripts/afterPush": "./scripts/afterPush.ts",
     "./src/*": "./src/*.ts"
   },
   "scripts": {

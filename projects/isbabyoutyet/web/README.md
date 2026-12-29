@@ -198,7 +198,7 @@ the share card's font request) are cut out of all of it (`redactSecrets` in
 ## On Cloudflare Workers
 
 Vercel serves the site. The app also builds and runs as a Worker, so that it can
-[move](../../README.md#cloudflare-deploys); nothing deploys it there yet. Alchemy
+[move](../README.md#on-cloudflare); nothing deploys it there yet. Alchemy
 sets `ALCHEMY_CLOUDFLARE_VITE_INJECTED` on a build and adds its own Cloudflare
 plugin, and [`vite.config.ts`](vite.config.ts) then leaves out Nitro. What
 differs there:
@@ -251,9 +251,8 @@ visitor ─► default (not cached) ─┬─ session or language cookie, or a w
   refuses the rest: the route then fails, and Convex tries again within five
   minutes.
 
-The stack must set `cache: { enabled: false }` and `entrypoints: { default: { cache:
-{ enabled: false } }, AnonymousReads: { cache: { enabled: true } } }`, without
-`crossVersionCache`. To check: the second anonymous request has
+[`alchemy.run.ts`](../alchemy.run.ts) turns the cache on for `AnonymousReads` only,
+without `crossVersionCache`. To check: the second anonymous request has
 `cf-cache-status: HIT`, one with a session cookie has no such header.
 
 **`WEB_BACKEND_SECRET`** signs purges and visitors' addresses. It is optional: set
