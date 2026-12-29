@@ -50,7 +50,7 @@ const ROOT_BUILD_INPUTS = [
 ];
 
 /** Files inside a deployed workspace that never reach its build output. */
-const NON_BUILD_FILES = [
+export const NON_BUILD_FILES = [
   "**/*.{md,mdx}",
   "**/*.{test,spec}.*",
   "**/__snapshots__/**",
@@ -254,7 +254,7 @@ export const readWorkspacePackages = Effect.fn("readWorkspacePackages")(function
   return packages.flatMap(Option.toArray);
 });
 
-function dependencyClosure(opts: {
+export function dependencyClosure(opts: {
   packages: ReadonlyArray<WorkspacePackage>;
   root: WorkspacePackage;
 }) {
@@ -273,7 +273,7 @@ function dependencyClosure(opts: {
   return [...closure.values()];
 }
 
-function matchesAny(file: string, globs: ReadonlyArray<string>) {
+export function matchesAny(file: string, globs: ReadonlyArray<string>) {
   return globs.some((glob) => matchesGlob(file, glob));
 }
 

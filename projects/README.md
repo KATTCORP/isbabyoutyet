@@ -44,6 +44,50 @@ its `web/`, deployed with [Alchemy](https://alchemy.run). So far:
 [Sous Vide Guide](sous-vide-guide/web/README.md#deploy-cloudflare) and
 [Marvetta](marvetta/README.md).
 
+[`cloudflare.yml`](../.github/workflows/cloudflare.yml) deploys every project
+listed in
+[`cloudflareProjects.ts`](../packages/scripts/src/cloudflareProjects.ts). To add
+one, give it an `alchemy.run.ts` and a line there, and deploy its `prod` stage
+once by hand (previews need it). Its Sentry DSN goes in the repository variable
+`<PROJECT_NAME>_SENTRY_DSN`.
+
+- **Production** is the Worker named after the project, deployed from `main`.
+- **Previews** are at `https://pr-<number>-<project>.alexander-8bb.workers.dev`,
+  one per project a pull request changes. One comment lists them. Closing the
+  pull request deletes them.
+- **What deploys:** a project is deployed only when its build inputs differ from
+  its last good deploy there. The inputs are its files, those of the workspaces
+  it uses, and the third-party packages it resolves to
+  ([`buildInputs.ts`](../packages/scripts/src/buildInputs.ts)). So a rebase, a
+  docs change or another project's dependency redeploys nothing, and a change
+  taken back removes the preview. In doubt, it deploys.
+- **Where that is kept:** in the repository's
+  [Deployments](https://github.com/KATTCORP/isbabyoutyet/deployments), one per
+  deploy, with a hash of the inputs. A failed deploy never counts.
+- Forks and Dependabot get no secrets, so they get no previews. GitHub runs no
+  workflow when a pull request with a merge conflict is closed: delete that
+  preview by hand.
+
+By hand, in a project's `web/`, with `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID` and, for production, `VITE_SENTRY_DSN` set:
+
+```sh
+CI=true SENTRY_RELEASE=$(git rev-parse HEAD) pnpm alchemy deploy --yes --stage prod
+CI=true pnpm alchemy destroy --yes --stage pr-123
+```
+
+GitHub does not know of a deploy by hand. Afterwards, start the workflow by hand
+too ("Run workflow"): it deploys `main` again whatever changed.
+
+The token needs these rights: Workers Scripts Write, Workers Tail Read, Secrets
+Store Write, Account Settings Read, Zone Read, Workers Routes Write and Cache
+Purge.
+
+**Before pushing an Alchemy upgrade,** check whether `STATE_STORE_VERSION`
+changed (`src/StateStore/Api.ts` in `@alchemy.run/cloudflare`). If it did, the
+pull request's preview job upgrades the shared state store, and `main` can't
+deploy until the upgrade is merged. Merge it right away.
+
 ## Rules for every `projects/*/web`
 
 **No effects or local state in feature code.** `src/components` and

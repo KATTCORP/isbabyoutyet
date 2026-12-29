@@ -1,0 +1,270 @@
+# Deploys the projects in packages/scripts/src/cloudflareProjects.ts to
+# Cloudflare Workers with Alchemy (each project's `web/alchemy.run.ts`).
+#
+# - A push to `main` deploys production.
+# - A pull request, whatever its base, gets a preview per project it changes, at
+#   https://pr-<number>-<project>.alexander-8bb.workers.dev, and one comment
+#   with the links. Closing it deletes them.
+# - Only a project whose build inputs differ from what was last deployed there is
+#   deployed. How that is told: packages/scripts/src/cloudflareDeploys.ts.
+# - "Run workflow" deploys production again even if nothing changed.
+# - Pull requests from forks and Dependabot get no secrets, so they are skipped.
+#
+# Keep the Cloudflare token out of reach of other people's code:
+# - Never trigger on `pull_request_target`, `workflow_run` or `issue_comment`: they
+#   give secrets to runs a fork can start.
+# - No job that runs on `merge_group` gets the token: the queue may hold a fork's
+#   code.
+# - The token goes in the `env` of the steps that need it, never of a job or the
+#   workflow, and never of a step that installs dependencies.
+
+name: cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  # Only for the `cloudflare` job, which can be a required check.
+  merge_group:
+  workflow_dispatch:
+
+# One run at a time for production and for each pull request. A deploy is never
+# cancelled halfway: Alchemy would not get to record what it had made. GitHub
+# drops a waiting run when a newer one arrives, which is fine: the newer one
+# compares with what was last deployed.
+concurrency:
+  group: cloudflare-${{ github.event.pull_request.number || github.event.merge_group.head_sha || 'production' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+  # Alchemy's usage reports.
+  DO_NOT_TRACK: "1"
+  PR_ACTION: ${{ github.event.action }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+
+jobs:
+  plan:
+    if: >-
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]') ||
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      # The projects to deploy and to remove, and what the jobs need to know of each.
+      deploy: ${{ steps.plan.outputs.deploy }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      remove: ${{ steps.plan.outputs.remove }}
+    steps:
+      # For a pull request, its merge with the base: a branch from before these
+      # scripts has them that way. The plan reads the branch itself from git.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          # The newest `main`, also when an old run is started again.
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install the scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @workspace/scripts
+
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: DEPLOY_SHA="${HEAD_SHA:-$(git rev-parse HEAD)}" node packages/scripts/src/cloudflare.ts plan >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: plan
+    if: needs.plan.outputs.deploy != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.plan.outputs.deploy) }}
+    runs-on: ubuntu-latest
+    # About 1 min. Do not raise this; fix whatever makes it slow.
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      JOB: ${{ toJSON(fromJSON(needs.plan.outputs.jobs)[matrix.project]) }}
+      LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      URL: ${{ fromJSON(needs.plan.outputs.jobs)[matrix.project].url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ fromJSON(env.JOB).sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Until the last step says `success`, this counts as not deployed.
+      - name: Record the start
+        id: record
+        run: |
+          set -euo pipefail
+          jq '{auto_merge: false, environment, payload: {inputs}, production_environment: (.stage == "prod"),
+            ref: .sha, required_contexts: [], task, transient_environment: (.stage != "prod")}' <<< "$JOB" |
+            gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq '"id=\(.id)"' >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SENTRY_RELEASE: ${{ fromJSON(env.JOB).sha }}
+          STAGE: ${{ fromJSON(env.JOB).stage }}
+          VITE_SENTRY_DSN: ${{ vars[fromJSON(env.JOB).sentryDsnVariable] }}
+        working-directory: ${{ fromJSON(env.JOB).dir }}
+        run: pnpm alchemy deploy --yes --stage "$STAGE"
+
+      # A new address takes a few seconds to answer.
+      - name: Check that it answers
+        run: >-
+          curl --silent --show-error --fail --output /dev/null
+          --retry 10 --retry-delay 3 --retry-all-errors "$URL"
+
+      - name: Record the result
+        if: always() && steps.record.outputs.id != ''
+        env:
+          DEPLOYMENT: ${{ steps.record.outputs.id }}
+          STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+        run: >-
+          gh api --silent "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT/statuses"
+          -f state="$STATE" -f environment_url="$URL" -f log_url="$LOG_URL"
+
+  # Only ever `pr-…` stages: production is never in this list, and Alchemy
+  # refuses to delete it.
+  remove:
+    needs: plan
+    if: needs.plan.outputs.remove != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.plan.outputs.remove) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      JOB: ${{ toJSON(fromJSON(needs.plan.outputs.jobs)[matrix.project]) }}
+      PROJECT: ${{ matrix.project }}
+      STAGE: ${{ fromJSON(needs.plan.outputs.jobs)[matrix.project].stage }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Delete the preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: ${{ fromJSON(env.JOB).dir }}
+        run: |
+          set -euo pipefail
+          case "$STAGE" in pr-*) ;; *) echo "Not a preview: $STAGE" >&2; exit 1 ;; esac
+          pnpm alchemy destroy --yes --stage "$STAGE"
+          # Alchemy says it deleted a preview whose build failed, but leaves it.
+          STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --request DELETE \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers/$PROJECT/previews/$STAGE")"
+          [ "$STATUS" = 200 ] || [ "$STATUS" = 404 ]
+
+      - name: Record that it is gone
+        if: fromJSON(env.JOB).deployment
+        env:
+          DEPLOYMENT: ${{ fromJSON(env.JOB).deployment }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --silent "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT/statuses" -f state=inactive
+
+  comment:
+    needs: [plan, deploy, remove]
+    if: always() && github.event_name == 'pull_request' && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install the scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @workspace/scripts
+
+      - name: Write the comment
+        env:
+          DEPLOY_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node packages/scripts/src/cloudflare.ts comment
+
+  # One name that reports on every pull request, fork and merge queue entry, also
+  # when there was nothing to deploy, so it can be made a required check.
+  cloudflare:
+    name: cloudflare
+    needs: [plan, deploy, remove]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Fail if a deploy did
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case "$RESULTS" in *failure*|*cancelled*) exit 1 ;; esac

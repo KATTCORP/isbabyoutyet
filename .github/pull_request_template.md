@@ -32,8 +32,8 @@ If an API, a Convex function or an MCP tool changes shape, show it in a short co
 ## Links
 
 <!--
-One bullet per page this changes, linking this PR's Vercel preview, never the live site: `[Project › Page](<preview URL>/<path>): what changed`.
-The preview URL comes from the branch name, so you can write it before Vercel builds: run `pnpm preview-urls` on the branch (or `pnpm preview-urls <branch>`) and use the line for the project you changed.
+One bullet per page this changes, linking this PR's preview, never the live site: `[Project › Page](<preview URL>/<path>): what changed`.
+Run `pnpm preview-urls` on the branch (or `pnpm preview-urls <branch>`) and use the line for the project you changed. Vercel's URL comes from the branch name, so you can write it before anything builds. Cloudflare's has the PR number: open the PR, run it again, and edit the link in.
 Write the links when you open the PR, not "pending" or "to follow". Previews seed demo data; say which test login to use if the page needs one.
 For an email, link its template file in this PR's diff.
 Write "None" if no page changes.

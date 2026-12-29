@@ -7,8 +7,7 @@ A placeholder. [marvetta.com](https://marvetta.com) serves the static
 Cloudflare serves the same folder at
 [marvetta.alexander-8bb.workers.dev](https://marvetta.alexander-8bb.workers.dev),
 as static files without a script ([`web/alchemy.run.ts`](web/alchemy.run.ts)).
-Deploying works as for
-[Sous Vide Guide](../sous-vide-guide/web/README.md#deploy-cloudflare).
+[Pushes and pull requests deploy it](../README.md#cloudflare-deploys).
 
 The real code (web app, Convex backend, docs) lives in git history: the last
 commit that has it is `d4db59b95c90ae843cc4299dabf54ac81b22f860`. The Convex
