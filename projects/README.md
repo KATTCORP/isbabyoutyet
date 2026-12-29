@@ -38,10 +38,9 @@ and about 6s without it.
 
 ## Cloudflare deploys
 
-Projects are moving from Vercel to Cloudflare Workers, one at a time. Until
-all have moved, a moved project runs on both. Each is deployed with
-[Alchemy](https://alchemy.run). So far:
-[Sous Vide Guide](sous-vide-guide/web/README.md#deploy-cloudflare) and
+Projects are moving from Vercel to Cloudflare Workers, one at a time. A moved
+project is deployed with [Alchemy](https://alchemy.run). So far:
+[Sous Vide Guide](sous-vide-guide/web/README.md#deploy) and
 [Marvetta](marvetta/README.md).
 
 **Layout:** one stack per project, in an `alchemy.run.ts` beside its
@@ -102,6 +101,11 @@ too ("Run workflow"): it deploys `main` again whatever changed.
 The token needs these rights: Workers Scripts Write, Workers Tail Read, Secrets
 Store Write, Account Settings Read, Zone Read, Workers Routes Write and Cache
 Purge.
+
+**Domains are set up by hand,** in the Cloudflare dashboard, so that this token
+needs no rights over DNS. Each project's README lists its own. Never add `domain`
+or `routes` to an `alchemy.run.ts`: Alchemy would take the domains over, and this
+token can't change DNS. What Alchemy isn't told about, it leaves alone.
 
 **Before pushing an Alchemy upgrade,** check whether `STATE_STORE_VERSION`
 changed (`src/StateStore/Api.ts` in `@alchemy.run/cloudflare`). If it did, the

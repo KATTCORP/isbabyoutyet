@@ -35,3 +35,10 @@ test("a search in the URL is applied on the server", async () => {
   expect(found).toContain("Lax");
   expect(found).not.toContain("Fläskfilé");
 });
+
+test("an unknown address renders the not-found page, without the guide", async () => {
+  const page = await render("/nope");
+
+  expect(page).toContain("Sous vide-guiden</h1>");
+  expect(page).not.toContain("Fläskfilé");
+});
