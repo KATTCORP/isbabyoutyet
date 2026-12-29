@@ -10,7 +10,7 @@ import {
 } from "./cache";
 import type { SharedCache } from "./cache";
 import { takePersonalCacheKey } from "./personal-cache-key";
-import { answerVisitor, assertPurged, renderForCache } from "./workers-cache";
+import { answerVisitor, renderForCache } from "./workers-cache";
 import type { Answer } from "./workers-cache";
 
 const SESSION = "__Secure-better-auth.session_token=alice";
@@ -170,16 +170,4 @@ test("an answer without a word about caching is not cached", async () => {
   const response = await renderForCache(read({}), async () => new Response("hello"));
 
   expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("private, no-store");
-});
-
-test("a purge Cloudflare refuses is not taken for one", () => {
-  expect(() => {
-    assertPurged({
-      errors: [{ code: 1134, message: "Unable to purge, rate limit reached." }],
-      success: false,
-    });
-  }).toThrow("Cloudflare did not purge: 1134 Unable to purge, rate limit reached.");
-  expect(() => {
-    assertPurged({ errors: [], success: true });
-  }).not.toThrow();
 });

@@ -60,21 +60,3 @@ export async function renderForCache(request: Request, render: Answer) {
   cached.headers.append("Vary", "Host");
   return cached;
 }
-
-/** What a purge of Workers Cache comes to. */
-export type PurgeResult = {
-  errors: Array<{ code: number; message: string }>;
-  success: boolean;
-};
-
-/**
- * Cloudflare takes 5 purges a minute, 25 at once, and says so when it refuses
- * one instead of throwing. The purge route must fail then, or Convex would not
- * try again.
- */
-export function assertPurged(result: PurgeResult) {
-  if (!result.success) {
-    const reasons = result.errors.map((error) => `${error.code} ${error.message}`);
-    throw new Error(`Cloudflare did not purge: ${reasons.join("; ")}`);
-  }
-}

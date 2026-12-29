@@ -1,6 +1,9 @@
 /** The parts of the Workers runtime's own module that this app uses. */
 declare module "cloudflare:workers" {
-  type PurgeResult = import("./lib/workers-cache").PurgeResult;
+  type PurgeResult = {
+    errors: Array<{ code: number; message: string }>;
+    success: boolean;
+  };
 
   /** Purges the cache in front of the entrypoint that calls it, and of no other. */
   export const cache: { purge(options: { tags: Array<string> }): Promise<PurgeResult> };

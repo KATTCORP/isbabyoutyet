@@ -28,6 +28,7 @@
         "src/lib/og-renderer.workerd.ts!",
         "src/lib/purge-cdn.workerd.ts!",
         "src/start.ts!",
+        "src/test/cloudflareWorkers.ts!",
         "src/test/stubJsdomWindow.ts!",
         "src/test/htmlElement.ts!",
         "src/test/renderResource.ts!",

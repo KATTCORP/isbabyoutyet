@@ -85,6 +85,7 @@ function compiledWasm(): Plugin {
 export const webUnitProject = defineProject({
   plugins: [viteReact(), compiledWasm()],
   resolve: {
+    alias: { "cloudflare:workers": `${WEB_ROOT}/src/test/cloudflareWorkers.ts` },
     tsconfigPaths: true,
   },
   root: WEB_ROOT,
