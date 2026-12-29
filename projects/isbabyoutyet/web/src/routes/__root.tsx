@@ -28,6 +28,7 @@ import { BabyIcon, IconContext } from "@phosphor-icons/react";
 import type { SupportedLocale } from "@isbabyoutyet/backend/src/i18n";
 import { LocaleProvider, getDetectedLocale, translator, useI18n } from "@/lib/i18n";
 import { DevBar } from "@/components/dev-bar";
+import { assetRecoveryHeadScripts } from "@/lib/asset-recovery";
 import { AppFormProvider } from "@/components/app-form-provider";
 import { TanStackAppDevtools } from "@/components/tanstack-devtools";
 import { m } from "@/paraglide/messages";
@@ -137,7 +138,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
           name: "apple-mobile-web-app-status-bar-style",
         },
       ],
-      scripts: legacyPolyfillsHeadScripts(),
+      scripts: [
+        ...(import.meta.env.VITE_ON_WORKERS ? assetRecoveryHeadScripts() : []),
+        ...legacyPolyfillsHeadScripts(),
+      ],
     };
   },
   component: RootComponent,
@@ -334,7 +338,8 @@ export function RootDocument(props: { children: ReactNode; locale: SupportedLoca
           {props.children}
           {showPreviewDevTools ? <DevBar /> : null}
           <Toaster />
-          <Analytics />
+          {/* Vercel's script: Workers have no `/_vercel/insights`. */}
+          {import.meta.env.VITE_ON_WORKERS ? null : <Analytics />}
           {showPreviewDevTools ? <TanStackAppDevtools /> : null}
         </ThemeProvider>
         <Scripts />

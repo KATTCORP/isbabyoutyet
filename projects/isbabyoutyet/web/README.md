@@ -193,3 +193,26 @@ the share card's font request) are cut out of all of it (`redactSecrets` in
 `redactPersonalData`). `CONVEX_LOG_STREAM_SECRET`
 (Vercel, Production, Sensitive) is written by the backend's
 `pnpm setup:log-stream`; it is optional, and read at request time.
+
+## On Cloudflare Workers
+
+Vercel serves the site. The app also builds and runs as a Worker, so that it can
+[move](../../README.md#cloudflare-deploys); nothing deploys it there yet. Alchemy
+sets `ALCHEMY_CLOUDFLARE_VITE_INJECTED` on a build and adds its own Cloudflare
+plugin, and [`vite.config.ts`](vite.config.ts) then leaves out Nitro. What
+differs there:
+
+- **Entry:** [`src/server.workers.ts`](src/server.workers.ts), around the same
+  `server.ts`.
+- **Visitor's address:** `X-Forwarded-For` is set from `CF-Connecting-IP`,
+  which a visitor can't choose. Better Auth's rate limits count by it.
+- **Share images:** `#og-renderer` (`imports` in `package.json`) loads satori
+  and resvg as WebAssembly, since a Worker can't load resvg's native addon.
+  Same versions, same bytes (`og-renderer.test.tsx`), about three times the CPU,
+  which is why Vercel keeps the addon.
+- **Search engines:** `*.workers.dev` answers `noindex`.
+- **After a deploy:** a page that misses its scripts reloads itself
+  ([`asset-recovery.ts`](src/lib/asset-recovery.ts),
+  [why](../../README.md#caching-on-cloudflare)).
+- **Vercel Analytics** is left out.
+- **Not yet:** nothing is cached, and `/api/cache/purge` answers `503`.
