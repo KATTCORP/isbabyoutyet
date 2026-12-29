@@ -664,6 +664,7 @@
       "files": [
         "packages/convex-cli/src/**",
         "packages/scripts/src/**",
+        "projects/*/web/alchemy.run.ts",
         "projects/isbabyoutyet/backend/scripts/**",
         "projects/strongbysofie/backend/scripts/**"
       ],

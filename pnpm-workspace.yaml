@@ -4,6 +4,7 @@ packages:
   - tooling/*
 
 catalog:
+  '@alchemy.run/cloudflare': 2.0.0-beta.88
   '@base-ui/react': ^1.9.0
   '@convex-dev/better-auth': ^0.13.1
   '@convex-dev/migrations': ^0.3.9
@@ -31,6 +32,7 @@ catalog:
   '@react-pdf/renderer': ^4.9.2
   '@resvg/resvg-js': ^2.6.2
   '@rrazvan.dev/oxlint-plugin-i18n-literal': ^1.0.2
+  '@sentry/cloudflare': 11.27.0
   '@sentry/tanstackstart-react': 11.27.0
   '@shadcn/react': ^0.3.1
   '@standard-schema/spec': ^1.1.0
@@ -52,6 +54,7 @@ catalog:
   '@vitejs/plugin-react': ^6.3.1
   '@vitest/browser-playwright': ^5.1.2
   '@vitest/coverage-v8': ^5.1.2
+  alchemy: 2.0.0-beta.88
   better-auth: ~1.7.30
   class-variance-authority: ^0.7.1
   cmdk: ^1.1.1
@@ -117,6 +120,8 @@ catalogMode: prefer
 allowBuilds:
   core-js: false
   esbuild: true
+  # Only checks that its own binary runs.
+  workerd: false
 
 overrides:
   next: ^16.3.8

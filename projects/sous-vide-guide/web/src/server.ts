@@ -7,6 +7,7 @@ import { wrapFetchWithSentry } from "@workspace/sentry/server";
 import { withCdnCache, withoutCookieVary } from "@/lib/cdn-cache";
 import { takeLocaleCacheKey } from "@/lib/locale-cache-key";
 import { registerAcceptLanguageStrategy } from "@/lib/locale-strategy";
+import { withoutWorkersDevIndexing } from "@/lib/workers-dev";
 import { paraglideMiddleware } from "./paraglide/server.js";
 
 registerAcceptLanguageStrategy();
@@ -31,5 +32,6 @@ const app = wrapFetchWithSentry({
 // steps above; a page the CDN shares goes without, or every visitor who got
 // the copy would join that one request's trace.
 export default createServerEntry({
-  fetch: async (request, opts) => withoutSharedTraceMeta(await app.fetch(request, opts)),
+  fetch: async (request, opts) =>
+    withoutWorkersDevIndexing(withoutSharedTraceMeta(await app.fetch(request, opts)), request),
 });

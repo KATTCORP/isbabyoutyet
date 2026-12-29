@@ -8,7 +8,16 @@ that rule.
 The TanStack Start SDK (`@sentry/tanstackstart-react`) reports errors and
 traces. Production source maps upload when `SENTRY_AUTH_TOKEN` is set.
 Events are tagged with `VERCEL_ENV` (`production` or `preview`) in the browser
-and on the server, so preview deploys don't count as production.
+and on the server, so preview deploys don't count as production. On
+Cloudflare the app's `alchemy.run.ts` sets `VITE_SENTRY_ENVIRONMENT` and
+`VITE_SENTRY_RELEASE` instead.
+
+`./server` has two versions with the same exports. Node (Vercel) gets
+`src/server.ts`, the Node SDK. Cloudflare Workers get `src/server.workerd.ts`
+through the `workerd` export condition, because the Node SDK can't start there:
+it sets a timer while the module loads. That version starts
+`@sentry/cloudflare` inside each request and sends what it collected in
+`waitUntil`, after the answer. The app's own code is the same on both.
 
 Web and Convex share that one project. Convex reports uncaught function errors
 through its own Sentry integration (per deployment: Settings → Integrations →

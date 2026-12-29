@@ -73,9 +73,15 @@ function patchLeakedReactRequire(): Plugin {
   };
 }
 
+/**
+ * Set by Alchemy, which adds its own Cloudflare plugin to the build (see
+ * `alchemy.run.ts`). Nitro and its workarounds are for Vercel only.
+ */
+const isCloudflareBuild = process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1";
+
 const config = defineConfig({
   plugins: [
-    aliasUseSyncExternalStoreShim(),
+    isCloudflareBuild ? null : aliasUseSyncExternalStoreShim(),
     paraglideVitePlugin({
       cookieName: localeCookieName,
       emitTsDeclarations: true,
@@ -87,47 +93,49 @@ const config = defineConfig({
     // Keep the SSR service graph in one chunk; still split real node_modules
     // into `_libs`. Avoid `inlineDynamicImports` — it worsens the leaked
     // `require('react')` failure on Vercel (nitro#4171).
-    nitro({
-      preset: "vercel",
-      rolldownConfig: {
-        // The server bundle has no client boundary, so the `"use client"`
-        // directives in TanStack and other client libraries are meaningless
-        // here.
-        checks: { moduleLevelDirective: false },
-        output: {
-          codeSplitting: {
-            groups: [
-              {
-                name: "ssr",
-                test: /[/\\]node_modules[/\\]\.nitro[/\\]vite[/\\]services[/\\]ssr[/\\]/,
+    isCloudflareBuild
+      ? null
+      : nitro({
+          preset: "vercel",
+          rolldownConfig: {
+            // The server bundle has no client boundary, so the `"use client"`
+            // directives in TanStack and other client libraries are meaningless
+            // here.
+            checks: { moduleLevelDirective: false },
+            output: {
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "ssr",
+                    test: /[/\\]node_modules[/\\]\.nitro[/\\]vite[/\\]services[/\\]ssr[/\\]/,
+                  },
+                  {
+                    name(id: string) {
+                      const match =
+                        /[/\\]node_modules[/\\](?:\.pnpm[/\\][^/]+[/\\]node_modules[/\\])?(?:(@[^/]+[/\\][^/]+)|([^/]+))/i.exec(
+                          id,
+                        );
+                      const name = match?.[1] ?? match?.[2];
+                      return name ? name.replaceAll(/[/\\+@]/g, "_") : "vendor";
+                    },
+                    test: /node_modules[/\\](?!(?:nitro|nitro-nightly)[/\\])[^.]/,
+                  },
+                ],
               },
-              {
-                name(id: string) {
-                  const match =
-                    /[/\\]node_modules[/\\](?:\.pnpm[/\\][^/]+[/\\]node_modules[/\\])?(?:(@[^/]+[/\\][^/]+)|([^/]+))/i.exec(
-                      id,
-                    );
-                  const name = match?.[1] ?? match?.[2];
-                  return name ? name.replaceAll(/[/\\+@]/g, "_") : "vendor";
-                },
-                test: /node_modules[/\\](?!(?:nitro|nitro-nightly)[/\\])[^.]/,
-              },
-            ],
+            },
           },
-        },
-      },
-      // Nitro puts these ahead of its own routes. See src/lib/cdn-cache.ts.
-      vercel: {
-        config: {
-          routes: localeCacheKeyRoutes({
-            cookieName: localeCookieName,
-            locales: inlangSettings.locales,
-          }),
-          version: 3,
-        },
-      },
-    }),
-    patchLeakedReactRequire(),
+          // Nitro puts these ahead of its own routes. See src/lib/cdn-cache.ts.
+          vercel: {
+            config: {
+              routes: localeCacheKeyRoutes({
+                cookieName: localeCookieName,
+                locales: inlangSettings.locales,
+              }),
+              version: 3,
+            },
+          },
+        }),
+    isCloudflareBuild ? null : patchLeakedReactRequire(),
     tailwindcss(),
     // Server entry is the default `src/server.ts` (paraglideMiddleware + Accept-Language).
     tanstackStart(),

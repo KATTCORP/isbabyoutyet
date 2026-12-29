@@ -4,6 +4,11 @@ import { workspaceCoverage } from "../../vitest.coverage.ts";
 export default defineConfig({
   // A jsdom test gets the browser builds of the SDK and the router, a Node test their server builds.
   environments: { client: { resolve: { conditions: ["browser", "module", "import"] } } },
+  resolve: {
+    alias: {
+      "cloudflare:workers": new URL("src/test/cloudflareWorkers.ts", import.meta.url).pathname,
+    },
+  },
   test: {
     coverage: workspaceCoverage(["src/**/*.ts"]),
     environment: "node",
