@@ -3,9 +3,10 @@ import { Effect } from "effect";
 import { buildInputsHash } from "./buildInputs.ts";
 import { edit, fakeGit, FILES, type Files } from "./test/fakeRepository.ts";
 
-const APP = "projects/sous-vide-guide/web";
+const PROJECT = "projects/sous-vide-guide";
+const APP = `${PROJECT}/web`;
 
-const hash = (files: Files, projectDir = APP) =>
+const hash = (files: Files, projectDir = PROJECT) =>
   buildInputsHash({ projectDir, sha: "head" }).pipe(Effect.provide(fakeGit({ head: files })));
 
 describe("buildInputsHash", () => {
@@ -28,6 +29,8 @@ describe("buildInputsHash", () => {
     ["the app's source", [`${APP}/src/page.ts`, "page", "new page"]],
     ["a workspace package it uses", ["packages/ui/src/button.ts", "button", "new button"]],
     ["a dependency of that package", ["pnpm-lock.yaml", "19.0.0", "19.0.1"]],
+    ["the stack", [`${PROJECT}/alchemy.run.ts`, "stack", "new stack"]],
+    ["what deploys it", ["pnpm-lock.yaml", "7.0.0", "7.0.1"]],
     ["its build tool", ["pnpm-lock.yaml", "8.0.0", "8.0.1"]],
     ["what its build tool depends on", ["pnpm-lock.yaml", "0.28.0", "0.28.1"]],
     ["an aliased dependency", ["pnpm-lock.yaml", "real-name@2.0.0", "real-name@2.0.1"]],

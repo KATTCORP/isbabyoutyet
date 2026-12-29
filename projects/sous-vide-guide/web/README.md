@@ -116,7 +116,7 @@ Fingerprinted `/assets/*` are `immutable` (Nitro's default).
 ## Deploy (Cloudflare)
 
 The app also runs on Cloudflare Workers, beside Vercel, which still serves
-`sous-vide.katt.dev`. [`alchemy.run.ts`](alchemy.run.ts) describes the
+`sous-vide.katt.dev`. [`alchemy.run.ts`](../alchemy.run.ts) describes the
 deployment for [Alchemy](https://alchemy.run):
 
 - The stage `prod` is the Worker `sous-vide-guide`:

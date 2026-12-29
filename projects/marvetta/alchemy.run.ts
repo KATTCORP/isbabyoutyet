@@ -18,7 +18,7 @@ export default Stack(
     const isProduction = stage === PRODUCTION_STAGE;
     const website = yield* Worker("Website", {
       assets: {
-        directory: "./public",
+        directory: `${import.meta.dirname}/web/public`,
         // Search engines should only know marvetta.com. Cloudflare adds this to previews itself.
         headers: "https://:worker.:account.workers.dev/*\n  X-Robots-Tag: noindex\n",
       },

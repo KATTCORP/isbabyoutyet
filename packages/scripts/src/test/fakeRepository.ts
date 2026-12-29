@@ -5,7 +5,7 @@ import { Git, GitError } from "../vercelIgnore.ts";
 /** Repo-relative path to text. */
 export type Files = Readonly<Record<string, string>>;
 
-/** A small monorepo: an app that uses one workspace package, beside another app. */
+/** A small monorepo: a project whose app uses one workspace package, beside other projects. */
 export const FILES = {
   ".nvmrc": "24",
   "package.json": `{ "name": "root", "scripts": {} }`,
@@ -31,12 +31,20 @@ importers:
       storybook:
         specifier: 'catalog:'
         version: 1.0.0
-  projects/marvetta/web: {}
+  projects/marvetta: {}
   projects/other/web:
     dependencies:
       convex:
         specifier: 'catalog:'
         version: 1.0.0
+  projects/sous-vide-guide:
+    devDependencies:
+      '@sous-vide-guide/web':
+        specifier: workspace:*
+        version: link:web
+      alchemy:
+        specifier: 'catalog:'
+        version: 7.0.0
   projects/sous-vide-guide/web:
     dependencies:
       '@workspace/ui':
@@ -53,6 +61,7 @@ importers:
         specifier: 'catalog:'
         version: 5.0.0
 snapshots:
+  alchemy@7.0.0: {}
   convex@1.0.0: {}
   esbuild@0.28.0: {}
   react@19.0.0: {}
@@ -65,12 +74,13 @@ snapshots:
   vitest@5.0.0: {}
 `,
   "pnpm-workspace.yaml":
-    "packages:\n  - projects/*/*\n  - packages/*\n\ncatalog:\n  react: ^19.0.0\n",
-  "projects/marvetta/web/alchemy.run.ts": "stack",
-  "projects/marvetta/web/package.json": `{ "name": "@marvetta/web" }`,
+    "packages:\n  - projects/*\n  - projects/*/*\n  - packages/*\n\ncatalog:\n  react: ^19.0.0\n",
+  "projects/marvetta/alchemy.run.ts": "stack",
+  "projects/marvetta/package.json": `{ "name": "@marvetta/stack" }`,
   "projects/other/web/package.json": `{ "name": "@other/web", "dependencies": { "convex": "catalog:" } }`,
   "projects/other/web/src/index.ts": "other",
-  "projects/sous-vide-guide/web/alchemy.run.ts": "stack",
+  "projects/sous-vide-guide/alchemy.run.ts": "stack",
+  "projects/sous-vide-guide/package.json": `{ "name": "@sous-vide-guide/stack", "devDependencies": { "@sous-vide-guide/web": "workspace:*" } }`,
   "projects/sous-vide-guide/web/package.json": `{ "name": "@sous-vide-guide/web", "dependencies": { "@workspace/ui": "workspace:*" } }`,
   "projects/sous-vide-guide/web/README.md": "docs",
   "projects/sous-vide-guide/web/src/page.test.ts": "test",

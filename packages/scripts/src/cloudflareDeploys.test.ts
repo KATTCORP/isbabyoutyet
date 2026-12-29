@@ -195,7 +195,7 @@ const planned = Effect.fnUntraced(function* (run: Run & { event: string }) {
 });
 
 const inputsOf = (files: Files) =>
-  buildInputsHash({ projectDir: "projects/sous-vide-guide/web", sha: "head" }).pipe(
+  buildInputsHash({ projectDir: "projects/sous-vide-guide", sha: "head" }).pipe(
     Effect.provide(fakeGit({ head: files })),
   );
 
@@ -215,7 +215,7 @@ describe("plan", () => {
       expect(jobs.deploy).toEqual([
         {
           deployment: null,
-          dir: "projects/sous-vide-guide/web",
+          dir: "projects/sous-vide-guide",
           environment: PREVIEW,
           inputs: yield* inputsOf(head),
           project: "sous-vide-guide",

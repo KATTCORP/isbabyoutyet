@@ -1,5 +1,5 @@
 /**
- * Deploys this app to Cloudflare Workers.
+ * Deploys `web/` to Cloudflare Workers.
  *
  * Stage `prod` is the Worker `sous-vide-guide`. Any other stage is a Worker
  * Preview of it, named after the stage.
@@ -20,7 +20,7 @@ export default Stack(
     const isProduction = stage === PRODUCTION_STAGE;
     const website = yield* Website.Vite("Website", {
       assets: { headers: "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n" },
-      // Lets Cloudflare keep pages (`src/lib/workers-cache.ts`), per deployed
+      // Lets Cloudflare keep pages (`web/src/lib/workers-cache.ts`), per deployed
       // version: leave `crossVersionCache` off, or a deploy would serve old pages.
       cache: { enabled: true },
       env: {
@@ -38,6 +38,7 @@ export default Stack(
       preview: isProduction
         ? undefined
         : { name: stage, of: yield* Worker.ref("Website", { stage: PRODUCTION_STAGE }) },
+      rootDir: `${import.meta.dirname}/web`,
     }).pipe(protect(isProduction));
     return { url: website.url };
   }),

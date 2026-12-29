@@ -61,9 +61,10 @@ const decodeLockfile = Schema.decodeUnknownEffect(Lockfile);
 
 /**
  * `name@version` of every third-party package the project resolves to,
- * directly or not, from `pnpm-lock.yaml`. Only the project's own
- * `devDependencies` count (Vite and its plugins), not those of the workspaces
- * it uses. Fails on anything it does not know, so the caller deploys.
+ * directly or not, from `pnpm-lock.yaml`. Only `devDependencies` of the
+ * project and of workspaces inside it count (Vite and its plugins), not those
+ * of the others it uses. Fails on anything it does not know, so the caller
+ * deploys.
  *
  * @internal Exported for tests.
  */
@@ -87,7 +88,7 @@ export const resolvedDependencies = Effect.fn("resolvedDependencies")(function* 
     const direct = {
       ...importer.dependencies,
       ...importer.optionalDependencies,
-      ...(dir === opts.projectDir ? importer.devDependencies : undefined),
+      ...(`${dir}/`.startsWith(`${opts.projectDir}/`) ? importer.devDependencies : undefined),
     } satisfies typeof importer.dependencies;
     for (const [name, dependency] of Object.entries(direct)) {
       queue.push([name, dependency.version]);
