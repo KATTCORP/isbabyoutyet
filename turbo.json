@@ -41,6 +41,10 @@
         "node_modules/.cache/tsbuildinfo.convex.json"
       ]
     },
+    // Reads none of the app's types, so it needs no build of it.
+    "@sous-vide-guide/stack#typecheck": {
+      "dependsOn": []
+    },
     "test": {},
     "lint": {
       "dependsOn": ["@workspace/oxlint-plugins#build"]

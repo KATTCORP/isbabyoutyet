@@ -31,12 +31,12 @@ function listDirs(parentRelative) {
     .map((entry) => join(parentRelative, entry.name));
 }
 
-/** Workspace package roots under packages/, tooling/, and projects/<name>/<pkg>. */
+/** Workspace package roots under packages/, tooling/, projects/, and projects/<name>/. */
 function workspacePackageDirs() {
   return [
     ...listDirs("packages"),
     ...listDirs("tooling"),
-    ...listDirs("projects").flatMap((projectDir) => listDirs(projectDir)),
+    ...listDirs("projects").flatMap((projectDir) => [projectDir, ...listDirs(projectDir)]),
   ];
 }
 

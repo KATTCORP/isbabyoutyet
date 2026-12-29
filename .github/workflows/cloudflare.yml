@@ -1,5 +1,5 @@
 # Deploys the projects in packages/scripts/src/cloudflareProjects.ts to
-# Cloudflare Workers with Alchemy (each project's `web/alchemy.run.ts`).
+# Cloudflare Workers with Alchemy (each project's `alchemy.run.ts`).
 #
 # - A push to `main` deploys production.
 # - A pull request, whatever its base, gets a preview per project it changes, and

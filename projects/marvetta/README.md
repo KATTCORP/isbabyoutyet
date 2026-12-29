@@ -6,7 +6,7 @@ A placeholder. [marvetta.com](https://marvetta.com) serves the static
 
 Cloudflare serves the same folder at
 [marvetta.kattcorp.workers.dev](https://marvetta.kattcorp.workers.dev),
-as static files without a script ([`web/alchemy.run.ts`](web/alchemy.run.ts)).
+as static files without a script ([`alchemy.run.ts`](alchemy.run.ts)).
 [Pushes and pull requests deploy it](../README.md#cloudflare-deploys).
 
 The real code (web app, Convex backend, docs) lives in git history: the last

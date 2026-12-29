@@ -1,8 +1,9 @@
 # Sous Vide Guide
 
 Searchable, translated, linkable sous vide temperatures and cook times. Live
-at [sous-vide.katt.dev](https://sous-vide.katt.dev). It is a web-only product,
-and everything lives in [`web/`](web/README.md).
+at [sous-vide.katt.dev](https://sous-vide.katt.dev). It is a web-only product:
+the app is in [`web/`](web/README.md), and [`alchemy.run.ts`](alchemy.run.ts)
+deploys it.
 
 Content is adapted from
 [KitchenLab's köksguide #9](https://www.kitchenlab.se/koksbloggen/koksguiden-9-sous-vide-temperaturer-och-koktider/)

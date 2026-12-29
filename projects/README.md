@@ -39,10 +39,30 @@ and about 6s without it.
 ## Cloudflare deploys
 
 Projects are moving from Vercel to Cloudflare Workers, one at a time. Until
-all have moved, a moved project runs on both. Each has an `alchemy.run.ts` in
-its `web/`, deployed with [Alchemy](https://alchemy.run). So far:
+all have moved, a moved project runs on both. Each is deployed with
+[Alchemy](https://alchemy.run). So far:
 [Sous Vide Guide](sous-vide-guide/web/README.md#deploy-cloudflare) and
 [Marvetta](marvetta/README.md).
+
+**Layout:** one stack per project, in an `alchemy.run.ts` beside its
+workspaces, so it can describe all of them:
+
+```
+projects/<name>/
+  alchemy.run.ts    the stack
+  package.json      Alchemy, and the workspaces the stack deploys
+  web/  backend/  …
+```
+
+- Anchor paths to the file (`${import.meta.dirname}/web`), not to where the
+  command runs.
+- The stack's name, its stages and the names inside it (`Website`) are how
+  Alchemy finds what is already deployed. Rename one and it makes a new Worker.
+- A project with Convex keeps this one stack: it deploys `backend/` first and
+  passes the deployment's URL to the build of `web/`. Alchemy's own package for
+  that is `@alchemy.run/convex`; no project uses it yet.
+- **Existing Convex deployments hold live data. Adopt them into a stack; never
+  let a stack recreate them.** Read the plan before the first deploy.
 
 [`cloudflare.yml`](../.github/workflows/cloudflare.yml) deploys every project
 listed in
@@ -68,7 +88,7 @@ once by hand (previews need it). Its Sentry DSN goes in the repository variable
   workflow when a pull request with a merge conflict is closed: delete that
   preview by hand.
 
-By hand, in a project's `web/`, with `CLOUDFLARE_API_TOKEN`,
+By hand, in the project's directory, with `CLOUDFLARE_API_TOKEN`,
 `CLOUDFLARE_ACCOUNT_ID` and, for production, `VITE_SENTRY_DSN` set:
 
 ```sh

@@ -5,8 +5,8 @@ type ProjectDirectories = Readonly<Record<string, string>>;
  * Worker, with the directory of their `alchemy.run.ts`. To add one, add a line.
  */
 export const CLOUDFLARE_PROJECTS = {
-  marvetta: "projects/marvetta/web",
-  "sous-vide-guide": "projects/sous-vide-guide/web",
+  marvetta: "projects/marvetta",
+  "sous-vide-guide": "projects/sous-vide-guide",
 } as const satisfies ProjectDirectories;
 
 export type CloudflareProject = keyof typeof CLOUDFLARE_PROJECTS;
