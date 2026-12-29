@@ -6,7 +6,7 @@ import { cn } from "@workspace/ui/lib/utils";
 
 import { OneLine, SessionDay } from "@/components/one-line";
 import { BookingCalendarLink } from "@/components/add-to-calendar";
-import { BookingConfirmation } from "@/components/booking/booking-confirmation";
+import { EmailFact, FixEmailDialog } from "@/components/booking/booking-confirmation";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { SwishPay } from "@/components/booking/swish-pay";
 import { COURSE_RULE, FACTS, RECEIPT_FACTS } from "@/components/course-card";
@@ -14,6 +14,7 @@ import { ASIDE, BUTTON, HEADING, LINE_BUTTON, LineIcon, MapsLink } from "@/compo
 import { dayLabel } from "@/lib/admin-bookings";
 import { courseStartDate, isSingleClass, localized, priceLabel } from "@/lib/course-format";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/site";
+import { useFixEmail } from "@/lib/use-fix-email";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
 
@@ -38,7 +39,7 @@ function BookingNotFound() {
   );
 }
 
-/** The heading: booked only once the confirmation has arrived (`confirmed`); reserved until then. */
+/** The heading: booked from the start, whether or not its confirmation has arrived (`confirmed`). */
 function title(booking: BookingView) {
   switch (booking.status) {
     case "paid":
@@ -48,9 +49,12 @@ function title(booking: BookingView) {
     case "cancelled":
       return m.booking_cancelled_title();
     case "confirmed":
-      return m.book_done_title();
     case "reserved":
-      return m.booking_pending_title();
+      return m.book_done_title();
+    default: {
+      const _exhaustive: never = booking.status;
+      return _exhaustive;
+    }
   }
 }
 
@@ -89,15 +93,11 @@ function StatusLine(props: { booking: BookingView; locale: Locale }) {
   if (booking.status === "cancelled") {
     return m.booking_status_cancelled();
   }
-  const reserved = booking.status === "reserved";
   if (booking.payment === null) {
-    return reserved ? m.booking_status_reserved() : m.booking_status_booked();
+    return m.booking_status_booked();
   }
   const date = dayLabel(booking.payment.dueDate, props.locale);
-  const text = reserved
-    ? m.booking_status_reserved_pay({ date })
-    : m.booking_status_booked_pay({ date });
-  return <OneLine keep={[date]} text={text} />;
+  return <OneLine keep={[date]} text={m.booking_status_booked_pay({ date })} />;
 }
 
 /** "bankgiro 123-4567 eller Swish 123 456 78 90", or just the one there is. */
@@ -196,6 +196,9 @@ function Booking(props: {
 }) {
   const booking = props.booking;
   const course = booking.course;
+  const fixEmail = useFixEmail(
+    isUnpaid(booking) && booking.confirmation === "undelivered" ? booking.participant.email : null,
+  );
   const starts = m.book_done_starts({
     date: courseStartDate(course, props.locale),
     weeks: course.weeks,
@@ -210,16 +213,6 @@ function Booking(props: {
         {title(booking)}
       </h1>
       <p className="mt-4">{intro(booking)}</p>
-      {isUnpaid(booking) ? (
-        <BookingConfirmation
-          canChangeEmail={booking.canChangeEmail}
-          email={booking.participant.email}
-          onChangeEmail={props.onChangeEmail}
-          phase={booking.confirmation}
-          reference={booking.reference}
-          testAddresses={props.testAddresses}
-        />
-      ) : null}
 
       <dl className={cn(COURSE_RULE, FACTS, RECEIPT_FACTS, "mt-8")}>
         <dt>{m.booking_status_label()}</dt>
@@ -234,6 +227,13 @@ function Booking(props: {
         )}
         <dt>{m.book_done_reference()}</dt>
         <dd className="font-semibold tracking-wider">{booking.reference}</dd>
+        {isUnpaid(booking) ? (
+          <EmailFact
+            email={booking.participant.email}
+            onFix={fixEmail.open}
+            phase={booking.confirmation}
+          />
+        ) : null}
         <dt>{m.book_done_course()}</dt>
         <dd>
           <span className="block font-semibold">{localized(course.title, props.locale)}</span>
@@ -292,6 +292,11 @@ function Booking(props: {
         {m.book_done_home()}
         <LineIcon className="size-4" name="arrow" />
       </Link>
+      <FixEmailDialog
+        fixEmail={fixEmail}
+        onChangeEmail={props.onChangeEmail}
+        testAddresses={props.testAddresses}
+      />
     </section>
   );
 }
@@ -300,11 +305,12 @@ function Booking(props: {
  * A booking's own page, `/booking/$token`, which whoever has the link can
  * come back to: what was booked (a single class by its date), what it
  * costs, the reference, the booked days for a calendar (unless cancelled),
- * and where it stands, live: booked with how to pay (and its confirmation
- * email on its way, delivered, or not arrived with a way to fix the email
- * address: `BookingConfirmation`), paid with the receipt number and the
- * day, let in for free (nothing to pay, no receipt), or cancelled. `null` is a link to no booking. It shows the name and
- * the email.
+ * and where it stands, live: booked with how to pay (with its confirmation
+ * email's way in the facts, `EmailFact`; not arrived, also a toast,
+ * `useFixEmail`), paid with the
+ * receipt number and the day, let in for free (nothing to pay, no receipt),
+ * or cancelled. `null` is a link to no booking. It shows the name and the
+ * email.
  *
  * @internal Exported for tests.
  */
@@ -316,7 +322,7 @@ export function BookingStatusView(props: {
   testAddresses: boolean;
 }) {
   return (
-    <BookingShell>
+    <BookingShell toastRoom={props.booking !== null && isUnpaid(props.booking)}>
       {props.booking === null ? (
         <BookingNotFound />
       ) : (

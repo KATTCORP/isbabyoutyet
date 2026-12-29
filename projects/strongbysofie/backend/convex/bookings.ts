@@ -582,7 +582,7 @@ export const byToken = query({
         (id) => course.sessions.find((session) => session.id === id) ?? [],
       ),
       sessionsPerWeek: booking.sessionsPerWeek,
-      // "Du är bokad!" once its confirmation arrived; until then reserved.
+      // Confirmed once its confirmation arrived; until then reserved. The page says booked for both.
       status: state.kind === "reserved" && confirmation === "delivered" ? "confirmed" : state.kind,
     };
   },

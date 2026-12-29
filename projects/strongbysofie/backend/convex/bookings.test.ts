@@ -524,7 +524,7 @@ test("a booking's token opens its own page, live, with nothing sensitive in it",
       swish: "070-174 06 99",
     },
     receiptNumber: null,
-    // Delivered: confirmed ("Du är bokad!"), so no other address is offered.
+    // Delivered: confirmed, so no other address is offered.
     canChangeEmail: false,
     status: "confirmed",
   });
