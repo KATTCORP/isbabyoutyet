@@ -6,40 +6,46 @@ import { serverInitOptions } from "./server.js";
 const runtime: SentryRuntimeOptions = {
   dsn: "https://public@example.invalid/1",
   environment: "production",
+  redact: redactPersonalData,
   release: "abc123",
 };
+
+/** What it adds to the SDK's default integrations. */
+function integrationNames(options: ReturnType<typeof serverInitOptions>) {
+  const integrations = options?.integrations;
+  return Array.isArray(integrations) ? integrations.map((integration) => integration.name) : [];
+}
 
 test("without a DSN the server SDK stays off", () => {
   expect(
     serverInitOptions({
-      consoleLogs: { redact: (json) => json },
+      consoleLogs: true,
       dsn: undefined,
       environment: undefined,
+      redact: (text) => text,
       release: undefined,
     }),
   ).toBeNull();
 });
 
-test("without console logs it starts with the shared options only", () => {
-  const options = serverInitOptions({ ...runtime, consoleLogs: null });
+test("without console logs the SDK's own logger is redacted all the same", () => {
+  const options = serverInitOptions({ ...runtime, consoleLogs: false });
 
-  expect(options).toEqual({
-    dsn: runtime.dsn,
-    environment: "production",
-    release: "abc123",
-    tracesSampleRate: 1,
+  expect(integrationNames(options)).toEqual(["Redact"]);
+  expect(options?.beforeSendLog?.({ level: "info", message: "to anna@x.se" })).toEqual({
+    level: "info",
+    message: "to [email]",
   });
 });
 
 test("with console logs it adds the console integration and redacts each log", () => {
   const options = serverInitOptions({
     ...runtime,
-    consoleLogs: { redact: (json) => json.replaceAll("SECRET", "[hidden]") },
+    consoleLogs: true,
+    redact: (text) => text.replaceAll("SECRET", "[hidden]"),
   });
 
-  expect(Array.isArray(options?.integrations)).toBe(true);
-  const integrations = Array.isArray(options?.integrations) ? options.integrations : [];
-  expect(integrations.map((integration) => integration.name)).toEqual(["ConsoleLogs"]);
+  expect(integrationNames(options)).toEqual(["Redact", "ConsoleLogs"]);
   expect(
     options?.beforeSendLog?.({
       attributes: { url: "/booking/SECRET" },
@@ -54,7 +60,7 @@ test("with console logs it adds the console integration and redacts each log", (
 });
 
 test("a log whose text would break JSON is still sent, its strings redacted one by one", () => {
-  const options = serverInitOptions({ ...runtime, consoleLogs: { redact: redactPersonalData } });
+  const options = serverInitOptions({ ...runtime, consoleLogs: true });
 
   expect(
     options?.beforeSendLog?.({
@@ -70,7 +76,7 @@ test("a log whose text would break JSON is still sent, its strings redacted one 
 });
 
 test("Node's experimental warnings are dropped, other lines are still sent and redacted", () => {
-  const options = serverInitOptions({ ...runtime, consoleLogs: { redact: redactPersonalData } });
+  const options = serverInitOptions({ ...runtime, consoleLogs: true });
 
   expect(
     options?.beforeSendLog?.({

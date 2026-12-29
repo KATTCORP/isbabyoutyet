@@ -785,12 +785,18 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@tanstack/react-router':
+        specifier: 'catalog:'
+        version: 1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
       '@workspace/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
+      jsdom:
+        specifier: 'catalog:'
+        version: 30.1.3(@noble/hashes@2.5.0)
       oxfmt:
         specifier: 'catalog:'
         version: 0.83.0

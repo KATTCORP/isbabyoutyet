@@ -3,7 +3,7 @@
  * or throws. Each app adds its own secrets (Strong by Sofie's booking
  * tokens, say) on top.
  *
- * These patterns run over one string at a time (`redactEvents` and
+ * These patterns run over one string at a time (`redactIntegration` and
  * `beforeSendLog` walk an event and redact each string in it), never over
  * serialized JSON, so a replacement can't break the event. Each runs in
  * time linear in the text (`personal-data.test.ts` times them on 100 KB of

@@ -1,17 +1,15 @@
 import { consoleLoggingIntegration, init, wrapFetchWithSentry } from "@sentry/tanstackstart-react";
 import { sentryInitOptions, type SentryRuntimeOptions } from "./initOptions.js";
-import { redactStrings, type Redact } from "./redact.js";
+import { redactStrings } from "./redact.js";
 
 /** What the server SDK is started with: the shared fields, and whether logs go to Sentry too. */
 export type ServerSentryOptions = SentryRuntimeOptions & {
   /**
    * Send the server's `console` output (`log`, `info`, `warn`, `error`, …) to
-   * Sentry Logs, each string in a line (its message and attributes) run
-   * through `redact` first, like {@link redactEvents} does for errors and
-   * transactions. `null` keeps logs out of Sentry: they stay in the host's
-   * own log.
+   * Sentry Logs, redacted like everything else. `false` keeps it out of
+   * Sentry: it stays in the host's own log.
    */
-  readonly consoleLogs: { readonly redact: Redact } | null;
+  readonly consoleLogs: boolean;
 };
 
 type ServerInitOptions = NonNullable<Parameters<typeof init>[0]>;
@@ -26,19 +24,18 @@ export function serverInitOptions(opts: ServerSentryOptions): ServerInitOptions 
   if (options === null) {
     return null;
   }
-  const consoleLogs = opts.consoleLogs;
-  if (consoleLogs === null) {
-    return options;
-  }
   return {
     ...options,
     beforeSendLog: (log) =>
       // The Vercel runtime sets these off, not the app, and Node prints them at error level.
       /^\(node:\d+\) ExperimentalWarning: /.test(log.message)
         ? null
-        : redactStrings(log, consoleLogs.redact),
-    // An array adds to the SDK's default integrations.
-    integrations: [consoleLoggingIntegration()],
+        : // Here too, not only in the envelope: after this the SDK makes objects in a log one text.
+          redactStrings(log, opts.redact),
+    integrations: [
+      ...options.integrations,
+      ...(opts.consoleLogs ? [consoleLoggingIntegration()] : []),
+    ],
   };
 }
 
@@ -51,5 +48,3 @@ export function initServerSentry(opts: ServerSentryOptions) {
 }
 
 export { wrapFetchWithSentry };
-
-export { redactEvents } from "./redact.js";
