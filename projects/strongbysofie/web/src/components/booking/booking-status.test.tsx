@@ -107,9 +107,16 @@ function pageAt(phase: BookingView["confirmation"], email: string) {
   );
 }
 
-/** The toast that the confirmation didn't arrive; `undefined` when there is none. */
+/** The toasts that the confirmation didn't arrive. Sonner may still hold another test file's. */
+function failureToasts() {
+  return toast
+    .getToasts()
+    .filter((shown) => "title" in shown && shown.title === m.booking_confirmation_failed());
+}
+
+/** The one there is; `undefined` when there is none. */
 function failureToast() {
-  return toast.getToasts().find((shown) => "type" in shown && shown.type === "error");
+  return failureToasts()[0];
 }
 
 /** Renders `ui` in the router; `show` puts another in its place, as live data does. */
@@ -218,7 +225,7 @@ test("didn't arrive: one toast that can't be closed, on load too, gone when solv
     duration: Number.POSITIVE_INFINITY,
     title: m.booking_confirmation_failed(),
   });
-  expect(toast.getToasts()).toHaveLength(1);
+  expect(failureToasts()).toHaveLength(1);
   await view.show(<StrictMode>{pageAt("sending", ANNA)}</StrictMode>);
   expect(failureToast()).toBeUndefined();
   await view.show(<StrictMode>{pageAt("undelivered", ANNA)}</StrictMode>);
