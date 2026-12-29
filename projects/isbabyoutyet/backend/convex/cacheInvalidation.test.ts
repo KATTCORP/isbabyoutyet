@@ -174,6 +174,19 @@ test("a job asks the web app to purge its tags, signed with the token both deriv
   );
 });
 
+test("CDN_PURGE_SECRET signs a purge instead, once it is set", async () => {
+  await using site = deployedSite(200);
+  vi.stubEnv("CDN_PURGE_SECRET", "purge-secret");
+  const { job, t } = await babyWithJob();
+
+  await t.action(internal.cacheInvalidation.purge, { jobId: job._id });
+
+  const [, init] = site.purges.mock.calls[0] ?? [];
+  expect(new Headers(init?.headers).get("authorization")).toBe(
+    `Bearer ${await cdnPurgeToken({ app: CDN_PURGE_APP, secret: "purge-secret" })}`,
+  );
+});
+
 test("a purge the web app refuses fails, and the job stays for the watchdog", async () => {
   await using _site = deployedSite(503);
   const { job, t } = await babyWithJob();

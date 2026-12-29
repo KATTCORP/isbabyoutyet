@@ -5,6 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
+import { sharedSecret } from "./sharedSecret";
 
 /** When the watchdog first runs: it purges again, and retries from then on. */
 const INITIAL_RETRY_DELAY_MS = 60_000;
@@ -79,10 +80,10 @@ export const purge = internalAction({
       return null;
     }
 
-    const secret = env.BETTER_AUTH_SECRET;
+    const secret = sharedSecret();
     const siteUrl = env.SITE_URL;
     if (!secret || !siteUrl) {
-      throw new Error("Cache purge requires BETTER_AUTH_SECRET and SITE_URL");
+      throw new Error("Cache purge requires CDN_PURGE_SECRET or BETTER_AUTH_SECRET, and SITE_URL");
     }
 
     if (isLocalSiteUrl(siteUrl)) {

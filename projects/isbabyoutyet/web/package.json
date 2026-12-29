@@ -7,6 +7,11 @@
       "types": "./src/lib/og-renderer.ts",
       "workerd": "./src/lib/og-renderer.workerd.ts",
       "default": "./src/lib/og-renderer.ts"
+    },
+    "#purge-cdn": {
+      "types": "./src/lib/purge-cdn.ts",
+      "workerd": "./src/lib/purge-cdn.workerd.ts",
+      "default": "./src/lib/purge-cdn.ts"
     }
   },
   "scripts": {

@@ -3,6 +3,7 @@ import { lazyGetter } from "./utils";
 
 export const convexEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(1),
+  CDN_PURGE_SECRET: z.string().min(1).optional(),
   EMAIL_FROM: z.email(),
   RESEND_API_KEY: z.string().min(1),
   SITE_URL: z.url("SITE_URL must be a valid URL"),

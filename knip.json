@@ -26,6 +26,7 @@
         "src/server.ts!",
         "src/server.workers.ts!",
         "src/lib/og-renderer.workerd.ts!",
+        "src/lib/purge-cdn.workerd.ts!",
         "src/start.ts!",
         "src/test/stubJsdomWindow.ts!",
         "src/test/htmlElement.ts!",

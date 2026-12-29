@@ -7,6 +7,7 @@ import tableHistory from "convex-table-history/convex.config";
 const app = defineApp({
   env: {
     BETTER_AUTH_SECRET: v.optional(v.string()),
+    CDN_PURGE_SECRET: v.optional(v.string()),
     EMAIL_FROM: v.optional(v.string()),
     NODE_ENV: v.optional(v.string()),
     RESEND_API_KEY: v.optional(v.string()),

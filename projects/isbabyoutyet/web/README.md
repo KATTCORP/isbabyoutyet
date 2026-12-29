@@ -117,7 +117,8 @@ Vercel's CDN keeps server responses so most visitors never reach the server.
 the public page reads (the baby, its feed, its owner's language and time zone),
 through a durable job that calls `/api/cache/purge` here
 ([`cacheInvalidation.ts`](../backend/convex/cacheInvalidation.ts)), signed
-with a token both derive from `BETTER_AUTH_SECRET`
+with a token both derive from `BETTER_AUTH_SECRET`, or
+[`CDN_PURGE_SECRET`](#caching-there) if set
 ([`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)). Without
 Vercel's purge API (outside a Vercel function) the route answers `503`, and
 the job is retried. A mutation
@@ -207,7 +208,7 @@ differs there:
 - **Visitor's address:** Better Auth's rate limits count by the address that
   calls Convex, and every Worker calls from the same one: three wrong passwords
   would lock everyone out. So the Worker names the visitor's address in a header
-  signed with `BETTER_AUTH_SECRET`
+  signed with the secret both share ([below](#caching-there))
   ([`clientIp.ts`](../backend/src/clientIp.ts)). Convex counts by it and doesn't
   keep it with the session. If the secret is missing, the Worker logs
   `client_ip.no_secret`; if the two differ, Convex logs
@@ -221,4 +222,40 @@ differs there:
   ([`asset-recovery.ts`](src/lib/asset-recovery.ts),
   [why](../../README.md#caching-on-cloudflare)).
 - **Vercel Analytics** is left out.
-- **Not yet:** nothing is cached, and `/api/cache/purge` answers `503`.
+
+### Caching there
+
+The [rules and the table above](#caching) hold, with
+[Workers Cache](https://developers.cloudflare.com/workers/cache/) in place of
+Vercel's CDN. It sits in front of the Worker and would give a signed-in visitor
+the page it kept for everyone. So the Worker has two entrypoints
+([`src/lib/workers-cache.ts`](src/lib/workers-cache.ts)):
+
+```text
+visitor ─► default (not cached) ─┬─ session or language cookie, or a write ─► render it here
+                                 └─ any other read ─► Workers Cache ─► AnonymousReads ─► render it
+```
+
+- **`default`** runs on every request. A personal one never reaches the cache, so
+  a signed-in visitor is never given an anonymous page.
+- **`AnonymousReads`** is cached. It takes the cookies off a request before it
+  renders, so nothing private can be kept, not even for a cookie nobody thought
+  of. Other cookies (analytics) still get a hit.
+- A page is kept per deployed version, URL, `Accept-Language` and `Host`. What
+  `cache.ts` does not share says `no-store`: Cloudflare keeps an answer without
+  a word for hours.
+- A signed-in visitor's manifest and share image are rendered, not taken from
+  the cache as on Vercel. The answer is the same.
+- **A purge** only reaches the cache of the entrypoint that asks. The route asks
+  `AnonymousReads` to. Cloudflare takes 5 purges a minute (25 at once) and
+  refuses the rest: the route then fails, and Convex tries again within five
+  minutes.
+
+The stack must set `cache: { enabled: false }` and `entrypoints: { default: { cache:
+{ enabled: false } }, AnonymousReads: { cache: { enabled: true } } }`, without
+`crossVersionCache`. To check: the second anonymous request has
+`cf-cache-status: HIT`, one with a session cookie has no such header.
+
+**`CDN_PURGE_SECRET`** signs purges and visitors' addresses. It is optional: set
+it both here and in Convex, or in neither. Without it `BETTER_AUTH_SECRET` signs,
+as on Vercel, and has to be on this host too.

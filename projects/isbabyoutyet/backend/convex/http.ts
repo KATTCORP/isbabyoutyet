@@ -1,7 +1,7 @@
 import { httpRouter } from "convex/server";
 import { CLIENT_IP_HEADER, readClientIp } from "../src/clientIp";
-import { env } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
+import { sharedSecret } from "./sharedSecret";
 
 const http = httpRouter();
 
@@ -15,7 +15,7 @@ async function fromClientIp(request: Request) {
   if (header === null) {
     return request;
   }
-  const ip = await readClientIp({ header, secret: env.BETTER_AUTH_SECRET ?? "" });
+  const ip = await readClientIp({ header, secret: sharedSecret() ?? "" });
   if (ip === null) {
     console.error(
       `auth.client_ip_not_verified: ${CLIENT_IP_HEADER} is not signed with this deployment's secret. If the web app sent it, all its visitors share one login limit.`,

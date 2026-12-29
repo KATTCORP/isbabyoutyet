@@ -44,6 +44,7 @@ import type * as pushSubscriptions from "../pushSubscriptions.js";
 import type * as pushValidators from "../pushValidators.js";
 import type * as requiredEnv from "../requiredEnv.js";
 import type * as seed from "../seed.js";
+import type * as sharedSecret from "../sharedSecret.js";
 import type * as softDelete from "../softDelete.js";
 import type * as timeline from "../timeline.js";
 import type * as triggers from "../triggers.js";
@@ -92,6 +93,7 @@ declare const fullApi: ApiFromModules<{
   pushValidators: typeof pushValidators;
   requiredEnv: typeof requiredEnv;
   seed: typeof seed;
+  sharedSecret: typeof sharedSecret;
   softDelete: typeof softDelete;
   timeline: typeof timeline;
   triggers: typeof triggers;
