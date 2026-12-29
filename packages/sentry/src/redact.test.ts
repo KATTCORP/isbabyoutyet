@@ -2,7 +2,7 @@ import { captureEvent, flush, init } from "@sentry/tanstackstart-react";
 import type { ErrorEvent } from "@sentry/tanstackstart-react";
 import { expect, test } from "vitest";
 import { redactPersonalData } from "./personal-data.js";
-import { redactEvents, redactStrings } from "./redact.js";
+import { redactIntegration, redactStrings } from "./redact.js";
 
 // One SDK per test file (a second `init` is skipped): it keeps what it would
 // send and sends nothing, and redacts with one function for every test.
@@ -13,8 +13,10 @@ init({
     return null;
   },
   dsn: "https://public@example.invalid/1",
+  integrations: [
+    redactIntegration((text) => redactPersonalData(text.replaceAll("SECRET", "[hidden]"))),
+  ],
 });
-redactEvents((text) => redactPersonalData(text.replaceAll("SECRET", "[hidden]")));
 
 /** Captures `event` and answers what reached Sentry. */
 async function send(event: Parameters<typeof captureEvent>[0]) {
@@ -80,6 +82,29 @@ test("every string is redacted, keys too; numbers, booleans and the original sta
   });
   expect(original.list[0]).toBe("SECRET");
   expect(shared.note).toBe("anna@x.se");
+});
+
+type SentAttributes = {
+  "params.token": { type: string; value: string };
+  span_id: string;
+  "url.path.parameter.id": string;
+  "web_vital.lcp.element": string;
+};
+
+test("a route's bare parameter and an element's text are cut out, a Sentry ID is left alone", () => {
+  const attributes: SentAttributes = {
+    "params.token": { type: "string", value: "q7Jc0mVb3xZk" },
+    span_id: "00000000deadbeef",
+    "url.path.parameter.id": "astrid-2027",
+    "web_vital.lcp.element": 'main > img.cover[alt="Photo of "Astrid""][title="Astrid] > a',
+  };
+
+  expect(redactStrings(attributes, (text) => text.replaceAll("0", "x"))).toEqual({
+    "params.token": { type: "string", value: "[parameter]" },
+    span_id: "00000000deadbeef",
+    "url.path.parameter.id": "[parameter]",
+    "web_vital.lcp.element": "main > img.cover[alt][title] > a",
+  });
 });
 
 type Cyclic = { name: string; self?: Cyclic };

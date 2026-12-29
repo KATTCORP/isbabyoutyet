@@ -1,6 +1,14 @@
+import { redactIntegration, type Redact } from "./redact.js";
+
 export type SentryRuntimeOptions = {
   dsn: string | undefined;
   environment: string | undefined;
+  /**
+   * Cuts the app's secrets and personal data out of every string sent to
+   * Sentry: errors, spans, logs and the rest (see {@link redactIntegration}).
+   * At least `redactPersonalData`.
+   */
+  redact: Redact;
   release: string | undefined;
 };
 
@@ -15,6 +23,8 @@ function present(value: string | undefined) {
 interface SentryInitOptions {
   readonly dsn: string;
   readonly environment: string | undefined;
+  /** Added to the SDK's default integrations. */
+  readonly integrations: Array<ReturnType<typeof redactIntegration>>;
   readonly release: string | undefined;
   readonly tracesSampleRate: number;
 }
@@ -27,6 +37,7 @@ export function sentryInitOptions(opts: SentryRuntimeOptions): SentryInitOptions
   return {
     dsn: opts.dsn,
     environment: present(opts.environment),
+    integrations: [redactIntegration(opts.redact)],
     release: present(opts.release),
     tracesSampleRate: 1,
   };

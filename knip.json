@@ -122,7 +122,9 @@
     "packages/convex-cli": {},
     "packages/runtime": {},
     "packages/cdn-purge": {},
-    "packages/sentry": {},
+    "packages/sentry": {
+      "entry": ["src/test/sentEnvelopes.ts!"]
+    },
     "packages/browser-support": {
       "ignoreDependencies": ["core-js"]
     },

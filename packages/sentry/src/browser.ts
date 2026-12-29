@@ -50,5 +50,3 @@ export function captureError(cause: unknown) {
   }
   captureException(cause);
 }
-
-export { redactEvents } from "./redact.js";

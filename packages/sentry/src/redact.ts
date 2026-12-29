@@ -1,9 +1,40 @@
-import { addEventProcessor } from "@sentry/tanstackstart-react";
+import type { addIntegration } from "@sentry/tanstackstart-react";
 import { isFunction, isPlainObject, isString } from "@workspace/runtime/guards";
 import type { JsonValue } from "@workspace/runtime/json";
 
 /** Cuts secrets and personal data out of one string. */
 export type Redact = (text: string) => string;
+
+type Integration = Parameters<typeof addIntegration>[0];
+
+type SentryClient = Parameters<NonNullable<Integration["setup"]>>[0];
+
+/** What stands in for a string that `redact` threw on: the string itself is never sent. */
+const REDACTION_FAILED = "[redaction failed]";
+
+/** What stands in for a route parameter (see {@link ROUTE_PARAMETER}). */
+const PARAMETER = "[parameter]";
+
+/**
+ * The attributes the router tracing fills with a route's parameters
+ * (`url.path.parameter.token`, `params.token`). Their value is the bare
+ * parameter, with nothing around it that tells a `redact` it is a secret, so
+ * it is always cut out. The path, redacted, is in `url.path`.
+ */
+const ROUTE_PARAMETER = /^(?:url\.path\.parameter|params)\./;
+
+/**
+ * The text a visitor reads or hears, which the browser SDK puts in the
+ * selector of a clicked, largest or shifted element
+ * (`img.cover[alt="Photo of …"]`): it can hold anyone's name. A text without
+ * its closing `]` is cut to the end.
+ */
+const ELEMENT_TEXT = /\[(alt|aria-label|title)="[^\]]*(?:\]|$)/g;
+
+/** The fields that hold a Sentry ID, which ties spans, errors and logs together. */
+const ID_FIELD = /^(?:event_id|parent_span_id|sid|span_id|trace_id)$/;
+
+const SENTRY_ID = /^(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
 
 /** What stands in for a value that can't be copied (a getter that throws, say). */
 const UNSERIALIZABLE = "[unserializable]";
@@ -182,10 +213,11 @@ function copyObject<V extends object>(value: V, copy: SafeCopy): JsonValue {
  * A copy of `value` as JSON would carry it (see {@link serialize}), with
  * every string in it, object keys included, run through `redact`. The
  * replacement happens on the parsed strings, never on the JSON text, so
- * nothing `redact` puts in a string can break the copy: numbers, booleans
- * and the shape stay as they were. Two keys that redact to the same text
- * stay two (`[email]`, `[email] (2)`). Never throws: a part that can't be
- * copied becomes `"[unserializable]"`, so Sentry never drops an event over it.
+ * nothing `redact` puts in a string can break the copy: numbers, booleans,
+ * Sentry's IDs and the shape stay as they were. Two keys that redact to the
+ * same text stay two (`[email]`, `[email] (2)`). Never throws: a part that can't be
+ * copied becomes `"[unserializable]"`, and a string `redact` throws on
+ * `"[redaction failed]"`, so Sentry never drops an event over it.
  */
 export function redactStrings<T>(value: T, redact: Redact): T {
   let json: string | undefined;
@@ -194,16 +226,30 @@ export function redactStrings<T>(value: T, redact: Redact): T {
   } catch {
     json = JSON.stringify(jsonSafe(value, { ancestors: [], budget: { nodes: 0, text: 0 } }));
   }
-  return JSON.parse(json ?? "null", (_key, item) => {
+  const safeRedact: Redact = (text) => {
+    try {
+      return redact(text.replaceAll(ELEMENT_TEXT, "[$1]"));
+    } catch {
+      return REDACTION_FAILED;
+    }
+  };
+  return JSON.parse(json ?? "null", (key, item) => {
     if (isString(item)) {
-      return redact(item);
+      if (ROUTE_PARAMETER.test(key)) {
+        return PARAMETER;
+      }
+      return ID_FIELD.test(key) && SENTRY_ID.test(item) ? item : safeRedact(item);
     }
     if (!isPlainObject(item)) {
       return item;
     }
+    if (ROUTE_PARAMETER.test(key) && isString(item.value)) {
+      // As a sent span carries it: `{ type, value }`.
+      return { ...item, value: PARAMETER };
+    }
     const fields = new Map<string, unknown>();
-    for (const [key, field] of Object.entries(item)) {
-      const name = redact(key);
+    for (const [fieldKey, field] of Object.entries(item)) {
+      const name = safeRedact(fieldKey);
       let unique = name;
       for (let count = 2; fields.has(unique); count++) {
         unique = `${name} (${count})`;
@@ -214,16 +260,63 @@ export function redactStrings<T>(value: T, redact: Redact): T {
   });
 }
 
+/** What the SDK hands its transport: headers, and items of a header and a payload. */
+type Envelope = [
+  headers: object,
+  items: Array<[header: { readonly type: string }, payload: unknown]>,
+];
+
 /**
- * Runs every event (errors and transactions, with their breadcrumbs, spans
- * and URLs) through `redact`, one string at a time, before it is sent, so
- * an app can keep a secret that travels in its URLs out of Sentry. The
- * SDK's own `sdkProcessingMetadata` (scopes, never sent) is left as it is.
+ * Redacts what an envelope is about to send, in place. Spans, logs and
+ * metrics travel many to an envelope: each is copied on its own, so a large
+ * batch is never cut short. An attachment or a replay is no JSON and is
+ * left alone (no app sends either).
  */
-export function redactEvents(redact: Redact) {
-  addEventProcessor((event) => {
-    const { sdkProcessingMetadata, ...sent } = event;
-    const redacted = redactStrings(sent, redact);
-    return sdkProcessingMetadata === undefined ? redacted : { ...redacted, sdkProcessingMetadata };
-  });
+function redactEnvelope(envelope: Envelope, redact: Redact) {
+  for (const item of envelope[1]) {
+    const payload = item[1];
+    if (!isPlainObject(payload) || /^(?:attachment|replay_recording)$/.test(item[0].type)) {
+      continue;
+    }
+    item[1] = Array.isArray(payload.items)
+      ? { ...payload, items: payload.items.map((entry) => redactStrings(entry, redact)) }
+      : redactStrings(payload, redact);
+  }
+}
+
+/**
+ * Runs every string that leaves for Sentry through `redact`, so an app can
+ * keep a secret that travels in its URLs out of it. `sentryInitOptions`
+ * installs it from the `redact` every app must give.
+ *
+ * - Each envelope, right before the transport gets it: errors, spans, logs,
+ *   metrics and sessions. Spans never pass an event processor, and the SDK
+ *   may still put a segment's new name on them after `beforeSendSpan`.
+ * - Each event before that too, while its values are whole (after the event
+ *   processors the SDK drops an error's `cause` and what a `Map` holds). The
+ *   SDK's own `sdkProcessingMetadata` (scopes, never sent) is left as it is.
+ * - The transaction name in the trace, which goes in envelope headers, in
+ *   the `baggage` header of outgoing requests and in a page's `<head>`.
+ */
+export function redactIntegration(redact: Redact): Integration {
+  return {
+    name: "Redact",
+    processEvent(event) {
+      const { sdkProcessingMetadata, ...sent } = event;
+      const redacted = redactStrings(sent, redact);
+      return sdkProcessingMetadata === undefined
+        ? redacted
+        : { ...redacted, sdkProcessingMetadata };
+    },
+    setup(client: SentryClient) {
+      client.on("createDsc", (trace) => {
+        if (trace.transaction !== undefined) {
+          trace.transaction = redactStrings(trace.transaction, redact);
+        }
+      });
+      client.on("beforeEnvelope", (envelope) => {
+        redactEnvelope(envelope, redact);
+      });
+    },
+  };
 }

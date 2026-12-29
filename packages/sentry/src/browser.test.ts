@@ -18,6 +18,7 @@ test("an error the app caught itself, or the router caught, reaches Sentry", asy
   initBrowserSentry({
     dsn: "https://public@example.invalid/1",
     environment: "production",
+    redact: (text) => text,
     release: "abc123",
   });
   // Runs after the SDK's own processors, `ignoreErrors` among them.

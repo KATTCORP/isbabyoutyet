@@ -26,14 +26,16 @@ Browsers send errors and traces, never their `console`.
    `SENTRY_AUTH_TOKEN` on the web host so production builds upload source maps.
    Leave them unset locally and the SDK stays off.
 3. Copy `src/client.tsx`, `src/instrument.client.ts`, `src/instrument.server.ts`,
-   and `src/start.ts` from an existing app. They are the same for every app.
+   and `src/start.ts` from an existing app. They are the same for every app
+   but for its `redact`.
 4. In `src/server.ts`, import `./instrument.server` first and pass the fetch
-   handler to `wrapFetchWithSentry`. `initServerSentry` takes `consoleLogs`:
-   `{ redact }` also sends the server's `console` output to Sentry Logs, each
-   string in a line run through `redact` like `redactEvents` does for errors: at least
-   `redactPersonalData` (Sous Vide Guide), or an app's own function that
-   adds its secrets (Strong by Sofie). `null` leaves logs in the host's own
-   log.
+   handler to `wrapFetchWithSentry`. `initBrowserSentry` and
+   `initServerSentry` both require `redact`
+   ([below](#keeping-a-secret-out-of-sentry)): at least `redactPersonalData`
+   (Sous Vide Guide), or an app's own function that adds its secrets
+   (Strong by Sofie). `initServerSentry` also takes `consoleLogs`: `true`
+   sends the server's `console` output to Sentry Logs, `false` leaves it in
+   the host's own log.
 5. In `src/router.tsx`, call `addRouterTracing(router)` and set
    `defaultOnCatch: reportRouterError`. An error the app catches itself (a
    form's unexpected submit error) goes to `captureError(cause)`.
@@ -63,26 +65,49 @@ sent:
 Anchor a new pattern and keep it tight, so a similar error of ours still
 gets through, and test both.
 
-## Keeping a secret out of events
+## Keeping a secret out of Sentry
 
-`redactEvents(redact)` (from `./browser` and `./server`) walks every event
-(errors and transactions, with their breadcrumbs, spans and URLs) before it
-is sent and runs each string in it, object keys included, through
-`redact`. Numbers, booleans and the event's shape are left as they are, and
-no regex ever runs over the event as JSON, so no replacement can make
-Sentry drop the event. An `Error` is copied as its name, message, stack and
-fields, a `Map` as its entries, a `Set` as its values, a `BigInt` as
-`"12n"`; two keys that redact alike stay two (`[email]`, `[email] (2)`);
-a part that can't be copied (a getter that throws, a `toJSON` that never
-ends, a revoked proxy) becomes `"[unserializable]"` instead of the whole
-event being lost; and past 20,000 values or 2 million characters the rest
-is `"[truncated]"`. A cycle is `"[Circular]"` however it was reached, so
-copying takes time linear in the copy (a newline before an email address once turned into
-`\[email]`: invalid JSON, and a lost event). `consoleLogs.redact` does the
-same to each server log line. An app whose URLs carry a secret (Strong by
-Sofie's `/booking/<token>`) or a name (Is Baby Out Yet?'s
-`/baby/<publicId>`, which becomes `/baby/:publicId`) calls it right after
-init with a function that replaces it with plain text.
+`redact`, which both `init` functions require, runs over every string that
+leaves for Sentry, object keys included. `redactIntegration` does it in one
+place, on each envelope right before the transport gets it, so it covers
+errors, spans, logs, metrics and sessions alike. Event processors and
+`beforeSendTransaction` are not enough: the SDK streams spans on their own,
+past both. `beforeSendSpan` isn't either: a segment renamed after its child
+ended gets its new name on the child later.
+
+- Events are redacted once more before that, while an error's `cause` or a
+  `Map` in them is still whole, and logs in `beforeSendLog`.
+- The transaction name is redacted in the trace context too, which goes in
+  envelope headers, `baggage` headers and the page's `<head>`.
+- Route parameters (`params.token`, `url.path.parameter.token`) always
+  become `[parameter]`: they are the bare value, which no `redact` can tell
+  is a secret.
+- The `alt`, `title` and `aria-label` in an element's selector (web vitals,
+  clicks) are always cut out: they can hold a name.
+- A string `redact` throws on becomes `[redaction failed]`. It is never sent
+  as it was, and the span or event still is.
+
+Not covered: attachments and Session Replay (no app uses them; a replay
+doesn't pass this way), other text without a pattern (a name in a
+`console` line or an error message), and Convex's own error reports
+([below](#thrown-errors-must-never-carry-personal-data)).
+
+Numbers, booleans, Sentry's IDs and the shape are left as they are, and
+no regex ever runs over an event as JSON, so no replacement can make
+Sentry drop it (a newline before an email address once turned into
+`\[email]`: invalid JSON, and a lost event). An `Error` is copied as its
+name, message, stack and fields, a `Map` as its entries, a `Set` as its
+values, a `BigInt` as `"12n"`; two keys that redact alike stay two
+(`[email]`, `[email] (2)`); a part that can't be copied (a getter that
+throws, a `toJSON` that never ends, a revoked proxy) becomes
+`"[unserializable]"` instead of the whole event being lost; and past 20,000
+values or 2 million characters in one event or span the rest is
+`"[truncated]"`. A cycle is `"[Circular]"` however it was reached, so
+copying takes time linear in the copy.
+
+An app whose URLs carry a secret (Strong by Sofie's `/booking/<token>`) or
+a name (Is Baby Out Yet?'s `/baby/<publicId>`, which becomes
+`/baby/:publicId`) gives a function that replaces it with plain text.
 
 `redactPersonalData` (from `./personal-data`) cuts out what no app sends:
 
