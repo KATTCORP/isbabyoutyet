@@ -48,8 +48,8 @@ Is Baby Out Yet?'s per-tag jobs
 
 `@workspace/cdn-purge/trace-meta`'s `withoutSharedTraceMeta(response)`
 takes Sentry's `<meta name="sentry-trace">` and `<meta name="baggage">` out
-of an HTML response the CDN may keep (a `Vercel-CDN-Cache-Control` that
-isn't `private` or `no-store`). Sentry's `wrapFetchWithSentry` writes them
+of an HTML response the CDN may keep (a `Vercel-CDN-Cache-Control` or
+`Cloudflare-CDN-Cache-Control` that isn't `private` or `no-store`). Sentry's `wrapFetchWithSentry` writes them
 into every page so the browser continues the server's trace, but a cached
 copy would put every visitor who gets it into that one request's trace.
 Sentry adds them after the app's own caching step, so each app's

@@ -7,25 +7,37 @@ import { wrapFetchWithSentry } from "@workspace/sentry/server";
 import { withCdnCache, withoutCookieVary } from "@/lib/cdn-cache";
 import { takeLocaleCacheKey } from "@/lib/locale-cache-key";
 import { registerAcceptLanguageStrategy } from "@/lib/locale-strategy";
+import { withWorkersCache } from "@/lib/workers-cache";
 import { withoutWorkersDevIndexing } from "@/lib/workers-dev";
 import { paraglideMiddleware } from "./paraglide/server.js";
 
 registerAcceptLanguageStrategy();
 
-const app = wrapFetchWithSentry({
-  async fetch(request) {
-    const cacheKey = takeLocaleCacheKey(request);
-    const rendered = await paraglideMiddleware(cacheKey.request, async (context) => {
-      const response = await handler.fetch(context.request);
-      return withCdnCache(response, {
-        keyedLocale: cacheKey.locale,
-        locale: context.locale,
-        request: cacheKey.request,
-      });
+async function fetchOnVercel(request: Request) {
+  const cacheKey = takeLocaleCacheKey(request);
+  const rendered = await paraglideMiddleware(cacheKey.request, async (context) => {
+    const response = await handler.fetch(context.request);
+    return withCdnCache(response, {
+      keyedLocale: cacheKey.locale,
+      locale: context.locale,
+      request: cacheKey.request,
     });
-    // After Paraglide, whose `Vary: Cookie` would keep the CDN from caching the page.
-    return withoutCookieVary(rendered);
-  },
+  });
+  // After Paraglide, whose `Vary: Cookie` would keep the CDN from caching the page.
+  return withoutCookieVary(rendered);
+}
+
+async function fetchOnWorkers(request: Request) {
+  const rendered = await paraglideMiddleware(
+    request,
+    async (context) => await handler.fetch(context.request),
+  );
+  return withWorkersCache(rendered, request);
+}
+
+const app = wrapFetchWithSentry({
+  fetch: async (request) =>
+    await (process.env.VERCEL === undefined ? fetchOnWorkers(request) : fetchOnVercel(request)),
 });
 
 // Sentry writes the request's trace into each page's <head> after the

@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { z } from "zod";
 
 import { SiteHeader } from "@/components/site-header";
+import { assetRecoveryHeadScripts } from "@/lib/asset-recovery";
 import "@/lib/register-service-worker";
 import { temperatureUnitSearchSchema, unitSearchMiddleware } from "@/lib/temperature";
 import { useSmoothScrollAfterMount } from "@/lib/use-smooth-scroll-after-mount";
@@ -77,7 +78,7 @@ export const Route = createRootRouteWithContext<{ locale: Locale }>()({
         { content: "black-translucent", name: "apple-mobile-web-app-status-bar-style" },
         { content: m.app_name(), name: "apple-mobile-web-app-title" },
       ],
-      scripts: legacyPolyfillsHeadScripts(),
+      scripts: [...assetRecoveryHeadScripts(), ...legacyPolyfillsHeadScripts()],
     };
   },
   notFoundComponent: NotFoundComponent,
