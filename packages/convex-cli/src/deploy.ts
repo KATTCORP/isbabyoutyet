@@ -33,7 +33,7 @@ export class ConvexDeployOutputError extends Schema.TaggedError<ConvexDeployOutp
 }
 
 /** A fresh deployment can hang on `start_push` and answer 408 after about five minutes. */
-function isStartPushTimeout(output: string) {
+export function isStartPushTimeout(output: string) {
   return /\/api\/deploy2\/start_push\s+408\b/i.test(output);
 }
 
@@ -41,7 +41,7 @@ function isStartPushTimeout(output: string) {
  * The push checks every document against the new schema and changes nothing
  * if one doesn't match; the CLI then logs this line and exits 1.
  */
-function isSchemaValidationFailure(output: string) {
+export function isSchemaValidationFailure(output: string) {
   return /Schema validation failed/.test(output);
 }
 

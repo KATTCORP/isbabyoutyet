@@ -41,6 +41,9 @@ program.pipe(
 | `removeEnv`         | `convex env remove` for each name; a name the deployment doesn't have is no error.                                                                               |
 | `deploy`            | `convex deploy <flags>`, returning the URL. Fails with `ConvexPushTimeoutError` on a `start_push` 408, `ConvexSchemaValidationError` on a rejected schema.       |
 
+`ConvexCli.layer({ cwd, envFile })` takes the deployment from `envFile` alone:
+the CLI sees none of this process's `CONVEX_*` variables.
+
 ## Secrets stay out of argv and logs
 
 `setEnv` accepts plain strings or `Redacted` values and pipes them on stdin,

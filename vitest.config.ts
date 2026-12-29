@@ -24,6 +24,7 @@ export default defineConfig({
       "packages/sentry",
       "packages/scripts",
       "packages/oxlint-plugins",
+      "packages/alchemy-convex",
       "packages/convex-cli",
       "packages/convex-query",
       "packages/ui-patterns",

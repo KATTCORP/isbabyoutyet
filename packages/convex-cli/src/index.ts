@@ -5,6 +5,8 @@ export {
   ConvexPushTimeoutError,
   ConvexSchemaValidationError,
   deploy,
+  isSchemaValidationFailure,
+  isStartPushTimeout,
 } from "./deploy";
 export { ConvexEnvEncodingError, listEnv, removeEnv, setEnv } from "./env";
 export type { ConvexEnvVars } from "./env";
