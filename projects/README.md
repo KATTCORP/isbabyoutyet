@@ -68,14 +68,14 @@ projects/<name>/
 [`cloudflare.yml`](../.github/workflows/cloudflare.yml) deploys every project
 listed in
 [`cloudflareProjects.ts`](../packages/scripts/src/cloudflareProjects.ts). To add
-one, give it an `alchemy.run.ts` and a line there, and deploy its `prod` stage
-once by hand (previews need it). Its Sentry DSN goes in the repository variable
-`<PROJECT_NAME>_SENTRY_DSN`.
+one, give it an `alchemy.run.ts` and an entry in both lists there, and deploy
+its `prod` stage once by hand (previews need it). Its Sentry DSN goes in the
+repository variable `<PROJECT_NAME>_SENTRY_DSN`.
 
 - **Production** is the Worker named after the project, deployed from `main`.
 - **Previews** are at `https://pr-<number>-<project>.kattcorp.workers.dev`,
-  one per project a pull request changes. One comment lists them. Closing the
-  pull request deletes them.
+  one per project a pull request changes. One comment lists them
+  as soon as they start building. Closing the pull request deletes them.
 - **What deploys:** a project is deployed only when its build inputs differ from
   its last good deploy there. The inputs are its files, those of the workspaces
   it uses, and the third-party packages it resolves to

@@ -1,4 +1,4 @@
-/** `node cloudflare.ts plan|comment`, run by `.github/workflows/cloudflare.yml`. */
+/** `node cloudflare.ts plan|announce|comment`, run by `.github/workflows/cloudflare.yml`. */
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";

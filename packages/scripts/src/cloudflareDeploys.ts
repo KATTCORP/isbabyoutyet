@@ -9,12 +9,13 @@
  * deploy and marks it `success` after, so a deploy that failed or was cut
  * short never counts.
  */
-import { Cause, Config, Console, Effect, Layer, Record, Schema } from "effect";
+import { Cause, Config, Console, DateTime, Effect, Layer, Record, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { buildInputsHash } from "./buildInputs.ts";
 import {
   CLOUDFLARE_PROJECTS,
   type CloudflareProject,
+  PRODUCTION_SITES,
   workersDevUrl,
 } from "./cloudflareProjects.ts";
 import { Git } from "./vercelIgnore.ts";
@@ -30,10 +31,19 @@ const Recorded = Schema.Struct({
   sha: Schema.String,
   /** GitHub's state of it; `none` without a record, `unknown` when it can't be read. */
   state: Schema.String,
+  /** When that state was recorded. */
+  updated: Schema.NullOr(Schema.DateTimeUtc),
 });
 type Recorded = typeof Recorded.Type;
 
-const NOTHING_RECORDED: Recorded = { id: null, inputs: null, logUrl: "", sha: "", state: "none" };
+const NOTHING_RECORDED: Recorded = {
+  id: null,
+  inputs: null,
+  logUrl: "",
+  sha: "",
+  state: "none",
+  updated: null,
+};
 
 /**
  * What to do with one project. A hash is `null` when it can't be told: it
@@ -74,7 +84,13 @@ const Deployments = Schema.Array(
     sha: Schema.String,
   }),
 );
-const Statuses = Schema.Array(Schema.Struct({ log_url: Schema.String, state: Schema.String }));
+const Statuses = Schema.Array(
+  Schema.Struct({
+    created_at: Schema.DateTimeUtcFromString,
+    log_url: Schema.String,
+    state: Schema.String,
+  }),
+);
 const Comments = Schema.Array(
   Schema.Struct({
     body: Schema.String,
@@ -82,6 +98,15 @@ const Comments = Schema.Array(
     user: Schema.Struct({ login: Schema.String }),
   }),
 );
+
+/** The newest status of a recorded deploy; none until it has succeeded or failed. */
+const readStatus = Effect.fn("readStatus")(function* (deployment: number) {
+  const client = yield* HttpClient.HttpClient;
+  const [status] = yield* client
+    .get(`/deployments/${deployment}/statuses`, { urlParams: { per_page: 1 } })
+    .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Statuses)));
+  return status;
+});
 
 /** The newest deploy recorded for a place. `client` talks to the repository's API. */
 const readRecorded = Effect.fn("readRecorded")(function* (opts: {
@@ -96,15 +121,14 @@ const readRecorded = Effect.fn("readRecorded")(function* (opts: {
   if (deployment === undefined) {
     return NOTHING_RECORDED;
   }
-  const [status] = yield* client
-    .get(`/deployments/${deployment.id}/statuses`, { urlParams: { per_page: 1 } })
-    .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Statuses)));
+  const status = yield* readStatus(deployment.id);
   return {
     id: deployment.id,
     inputs: deployment.payload.inputs,
     logUrl: status?.log_url ?? "",
     sha: deployment.sha,
     state: status?.state ?? "pending",
+    updated: status?.created_at ?? null,
   } satisfies Recorded;
 });
 
@@ -208,18 +232,152 @@ const plan = Effect.fn("plan")(function* (opts: {
 
 const COMMENT_MARKER = "<!-- cloudflare-previews -->";
 
-/** Writes, updates or deletes the pull request's one comment, from what is recorded. */
-const comment = Effect.fn("comment")(function* (opts: { pr: number }) {
+/** The plan's step outputs, as the comment's jobs get them. */
+const PlanOutputs = Schema.fromJsonString(
+  Schema.Struct({
+    deploy: Schema.fromJsonString(Schema.Array(Schema.String)),
+    jobs: Schema.fromJsonString(
+      Schema.Record(
+        Schema.String,
+        Schema.Struct({ deployment: Schema.NullOr(Schema.Number), sha: Schema.String }),
+      ),
+    ),
+  }),
+);
+
+const CommentEnv = Config.all({
+  plan: Config.schema(PlanOutputs, "PLAN"),
+  repository: Config.NonEmptyString("GITHUB_REPOSITORY"),
+  runId: Config.NonEmptyString("GITHUB_RUN_ID"),
+});
+
+const STATUSES = {
+  building: { dot: "🟡", text: "Building" },
+  failed: { dot: "🔴", text: "Failed" },
+  ready: { dot: "🟢", text: "Ready" },
+} as const satisfies Record<string, { dot: string; text: string }>;
+
+type Row = {
+  logUrl: string;
+  /** Its address shows this commit or, while that builds, an earlier one. */
+  previewed: boolean;
+  sha: string;
+  status: keyof typeof STATUSES;
+  updated: DateTime.Utc;
+};
+
+/** Whether an earlier deploy is still up: failed ones and the one starting now leave it be. */
+const hasPreview = Effect.fn("hasPreview")(function* (opts: {
+  pr: number;
+  project: CloudflareProject;
+}) {
   const client = yield* HttpClient.HttpClient;
-  const rows: Array<string> = [];
-  for (const project of Record.keys(CLOUDFLARE_PROJECTS)) {
-    const recorded = yield* readRecorded({ pr: opts.pr, project });
-    const commit = `\`${recorded.sha.slice(0, 7)}\``;
-    if (recorded.state === "success") {
-      rows.push(`| ${project} | ${workersDevUrl(project, opts.pr)} | ${commit} |`);
-    } else if (recorded.state === "failure") {
-      rows.push(`| ${project} | [Failed to deploy](${recorded.logUrl}) | ${commit} |`);
+  const { environment, task } = place(opts.project, opts.pr);
+  const deployments = yield* client
+    .get("/deployments", { urlParams: { environment, per_page: 10, task } })
+    .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Deployments)));
+  for (const deployment of deployments) {
+    const status = yield* readStatus(deployment.id);
+    if (status?.state === "success" || status?.state === "inactive") {
+      return status.state === "success";
     }
+  }
+  return false;
+});
+
+/** What the comment says of one project; `null` when it has no preview. */
+const readRow = Effect.fn("readRow")(function* (opts: {
+  building: boolean;
+  pr: number;
+  project: CloudflareProject;
+}) {
+  const { plan: planned, repository, runId } = yield* CommentEnv;
+  const runUrl = `https://github.com/${repository}/actions/runs/${runId}`;
+  const now = yield* DateTime.now;
+  const job = planned.jobs[opts.project];
+  const deploys = planned.deploy.includes(opts.project);
+  if (opts.building && job !== undefined) {
+    if (!deploys) {
+      return null; // It is being removed.
+    }
+    return {
+      logUrl: runUrl,
+      previewed: yield* hasPreview(opts),
+      sha: job.sha,
+      status: "building",
+      updated: now,
+    } satisfies Row;
+  }
+  const recorded = yield* readRecorded(opts);
+  if (deploys && job !== undefined && recorded.id === job.deployment) {
+    // It failed before it could make a record, so the newest is an older deploy's.
+    return {
+      logUrl: runUrl,
+      previewed: false,
+      sha: job.sha,
+      status: "failed",
+      updated: now,
+    } satisfies Row;
+  }
+  if (/^(?:none|inactive)$/.test(recorded.state)) {
+    return null;
+  }
+  // Anything but a success is a failure: nothing is being deployed any more.
+  const ready = recorded.state === "success";
+  return {
+    logUrl: recorded.logUrl || runUrl,
+    previewed: ready,
+    sha: recorded.sha,
+    status: ready ? "ready" : "failed",
+    updated: recorded.updated ?? now,
+  } satisfies Row;
+});
+
+/** Keeps text from outside from being read as Markdown or HTML. */
+function escape(text: string) {
+  return text.replaceAll(/[^\w ,:/.-]/gu, (character) => `&#${character.codePointAt(0)};`);
+}
+
+function projectCell(project: CloudflareProject) {
+  const { icon, url } = PRODUCTION_SITES[project];
+  const image = `<sup><img src="${icon}" width="16" height="16" align="middle" alt=""></sup>`;
+  return `${icon === null ? "" : `<a href="${url}">${image}</a>&nbsp;`}[${project}](${url})`;
+}
+
+/**
+ * Writes, updates or deletes the pull request's one comment. The workflow does
+ * so twice: when it knows what it will deploy (`building`), and after, from what
+ * is recorded. Alchemy's own `GitHub.Comment` would not do: the deploy writes it,
+ * so it can't say that one is building or failed, and there would be one per project.
+ */
+const comment = Effect.fn("comment")(function* (opts: { building: boolean; pr: number }) {
+  const client = yield* HttpClient.HttpClient;
+  const { repository } = yield* CommentEnv;
+  const rows: Array<string> = [];
+  const skipped: Array<string> = [];
+  for (const project of Record.keys(CLOUDFLARE_PROJECTS)) {
+    const row = yield* readRow({ ...opts, project });
+    if (row === null) {
+      skipped.push(projectCell(project));
+      continue;
+    }
+    const time = DateTime.formatUtc(row.updated, {
+      day: "numeric",
+      hour: "2-digit",
+      hourCycle: "h23",
+      locale: "en-US",
+      minute: "2-digit",
+      month: "short",
+    });
+    const { dot, text } = STATUSES[row.status];
+    const cells = [
+      projectCell(project),
+      `${dot}&nbsp;[${text}](${escape(row.logUrl)})`,
+      row.previewed ? `[Preview](${workersDevUrl(project, opts.pr)})` : "",
+      `[\`${escape(row.sha.slice(0, 7))}\`](https://github.com/${repository}/commit/${escape(row.sha)})`,
+      `<relative-time datetime="${DateTime.formatIso(row.updated)}">${time} UTC</relative-time>`,
+    ];
+    rows.push(`| ${cells.join(" | ")} |`);
   }
   const comments = yield* client
     .get(`/issues/${opts.pr}/comments`, { urlParams: { per_page: 100 } })
@@ -235,9 +393,21 @@ const comment = Effect.fn("comment")(function* (opts: { pr: number }) {
   }
   const body = [
     COMMENT_MARKER,
-    "| Cloudflare | Preview | Commit |",
-    "| --- | --- | --- |",
+    "**Cloudflare previews**",
+    "",
+    "| Project | Status | Preview | Commit | Updated |",
+    "| :-- | :-- | :-- | :-- | :-- |",
     ...rows,
+    ...(skipped.length === 0
+      ? []
+      : [
+          "",
+          `<details><summary>${skipped.length} skipped</summary>`,
+          "",
+          `Same as on \`main\`: ${skipped.join(", ")}`,
+          "",
+          "</details>",
+        ]),
   ].join("\n");
   if (existing?.body === body) {
     return;
@@ -282,15 +452,16 @@ const repositoryClient = Layer.effect(
 );
 
 /**
- * What the workflow runs: `plan` prints its jobs as step outputs, `comment`
- * writes the pull request's comment. Only outputs go to stdout, which the
- * workflow hands to GitHub; reasons and errors go to stderr.
+ * What the workflow runs: `plan` prints its jobs as step outputs, `announce`
+ * and `comment` write the pull request's comment, before and after the deploys.
+ * Only outputs go to stdout, which the workflow hands to GitHub; reasons and
+ * errors go to stderr.
  */
 export const cloudflare = Effect.fn("cloudflare")(
   function* (command: string | undefined) {
     const env = yield* Env;
-    if (command === "comment" && env.pr !== null) {
-      return yield* comment({ pr: env.pr });
+    if ((command === "announce" || command === "comment") && env.pr !== null) {
+      return yield* comment({ building: command === "announce", pr: env.pr });
     }
     const jobs = yield* plan({
       closed: env.action === "closed",

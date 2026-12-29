@@ -4,12 +4,20 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestConsole } from "effect/testing";
 import { buildInputsHash } from "./buildInputs.ts";
 import { cloudflare, decide } from "./cloudflareDeploys.ts";
-import { workersDevUrl } from "./cloudflareProjects.ts";
 import { edit, fakeGit, FILES, type Files } from "./test/fakeRepository.ts";
 
 const REPOSITORY = "https://api.github.com/repos/owner/repo";
 
-type FakeDeploy = { inputs: string | null; state: string | null };
+/** `state: null` has a record, but nothing of how it went. */
+type FakeDeploy = {
+  /** The state of the deploy before it. */
+  earlier?: string;
+  inputs: string | null;
+  logUrl?: string;
+  state: string | null;
+};
+/** Added to a deploy's id for that of the one before it. */
+const EARLIER = 100;
 type FakeComment = { body: string; id: number; login: string };
 type FakeGitHub = {
   layer: Layer.Layer<HttpClient.HttpClient>;
@@ -29,16 +37,31 @@ function fakeGitHub(opts: { comments: ReadonlyArray<FakeComment>; deploys: FakeD
     if (resource === "issues") {
       return Response.json(opts.comments.map((item) => ({ ...item, user: { login: item.login } })));
     }
-    const index = environments.includes(id) ? environments.indexOf(id) : Number(id);
+    const index = environments.includes(id) ? environments.indexOf(id) : Number(id) % EARLIER;
     const deploy = opts.deploys[environments[index] ?? ""];
     if (deploy === undefined) {
       return Response.json([]);
     }
-    return Response.json([
-      environments.includes(id)
-        ? { id: index, payload: { inputs: deploy.inputs }, sha: "abcdef1234567" }
-        : { log_url: "https://log.test", state: deploy.state },
-    ]);
+    if (environments.includes(id)) {
+      return Response.json([
+        { id: index, payload: { inputs: deploy.inputs }, sha: "abcdef1234567" },
+        ...(deploy.earlier === undefined
+          ? []
+          : [{ id: index + EARLIER, payload: { inputs: null }, sha: "0123456789abc" }]),
+      ]);
+    }
+    const state = Number(id) < EARLIER ? deploy.state : deploy.earlier;
+    return Response.json(
+      state === null
+        ? []
+        : [
+            {
+              created_at: "2026-12-29T17:40:45Z",
+              log_url: deploy.logUrl ?? "https://log.test",
+              state,
+            },
+          ],
+    );
   };
   const client = HttpClient.make((request) =>
     Effect.promise(async () => {
@@ -149,13 +172,15 @@ const Jobs = Schema.Record(
 );
 
 /** The environment the workflow runs the script in. */
-function workflowEnv(opts: { action: string; event: string; pr: number | null }) {
+function workflowEnv(opts: { action: string; event: string; plan?: string; pr: number | null }) {
   return ConfigProvider.layer(
     ConfigProvider.fromUnknown({
       DEPLOY_SHA: "head",
       GH_TOKEN: "token",
       GITHUB_EVENT_NAME: opts.event,
       GITHUB_REPOSITORY: "owner/repo",
+      GITHUB_RUN_ID: "42",
+      PLAN: opts.plan,
       PR_ACTION: opts.action,
       PR_NUMBER: String(opts.pr ?? ""),
     }),
@@ -355,34 +380,98 @@ describe("plan", () => {
 });
 
 describe("comment", () => {
-  const TABLE = [
-    "<!-- cloudflare-previews -->",
-    "| Cloudflare | Preview | Commit |",
-    "| --- | --- | --- |",
-    `| sous-vide-guide | ${workersDevUrl("sous-vide-guide", 7)} | \`abcdef1\` |`,
+  const MARVETTA = "Cloudflare preview – marvetta";
+  const SOUS_VIDE_CELL =
+    '<a href="https://sous-vide.katt.dev"><sup><img src="https://sous-vide.katt.dev/favicon-32x32.png" width="16" height="16" align="middle" alt=""></sup></a>&nbsp;[sous-vide-guide](https://sous-vide.katt.dev)';
+  const MARVETTA_CELL = "[marvetta](https://marvetta.com)";
+  const PREVIEW_LINK = "[Preview](https://pr-7-sous-vide-guide.kattcorp.workers.dev)";
+  const OLD_COMMIT = "[`abcdef1`](https://github.com/owner/repo/commit/abcdef1234567)";
+  const NEW_COMMIT = "[`fedcba7`](https://github.com/owner/repo/commit/fedcba7654321)";
+  const RUN = "https://github.com/owner/repo/actions/runs/42";
+  const RECORDED_AT =
+    '<relative-time datetime="2026-12-29T17:40:45.000Z">Dec 29, 17:40 UTC</relative-time>';
+  // The test clock's time.
+  const NOW = '<relative-time datetime="1970-01-01T00:00:00.000Z">Jan 1, 00:00 UTC</relative-time>';
+
+  const body = (...rows: ReadonlyArray<string>) =>
+    [
+      "<!-- cloudflare-previews -->",
+      "**Cloudflare previews**",
+      "",
+      "| Project | Status | Preview | Commit | Updated |",
+      "| :-- | :-- | :-- | :-- | :-- |",
+      ...rows,
+    ].join("\n");
+  const skipped = (cell: string) =>
+    [
+      "",
+      "<details><summary>1 skipped</summary>",
+      "",
+      `Same as on \`main\`: ${cell}`,
+      "",
+      "</details>",
+    ].join("\n");
+  const row = (...cells: ReadonlyArray<string>) => `| ${cells.join(" | ")} |`;
+
+  const READY = [
+    body(
+      row(
+        SOUS_VIDE_CELL,
+        "🟢&nbsp;[Ready](https://log.test)",
+        PREVIEW_LINK,
+        OLD_COMMIT,
+        RECORDED_AT,
+      ),
+    ),
+    skipped(MARVETTA_CELL),
   ].join("\n");
-  const existing: FakeComment = { body: TABLE, id: 5, login: "github-actions[bot]" };
+  const existing: FakeComment = { body: READY, id: 5, login: "github-actions[bot]" };
   const live = { [PREVIEW]: { inputs: "a", state: "success" } } satisfies FakeDeploys;
 
-  const written = Effect.fnUntraced(function* (opts: Parameters<typeof fakeGitHub>[0]) {
+  /** What the plan hands on: `deployment` is the newest record it saw. */
+  const plan = (jobs: {
+    deploy?: Readonly<Record<string, number | null>>;
+    remove?: Readonly<Record<string, number | null>>;
+  }) =>
+    JSON.stringify({
+      deploy: JSON.stringify(Object.keys(jobs.deploy ?? {})),
+      jobs: JSON.stringify(
+        Object.fromEntries(
+          Object.entries({ ...jobs.deploy, ...jobs.remove }).map(([project, deployment]) => [
+            project,
+            { deployment, sha: "fedcba7654321" },
+          ]),
+        ),
+      ),
+      remove: JSON.stringify(Object.keys(jobs.remove ?? {})),
+    });
+
+  const written = Effect.fnUntraced(function* (
+    opts: Parameters<typeof fakeGitHub>[0] & { command?: "announce"; plan?: string },
+  ) {
     const gitHub = fakeGitHub(opts);
-    yield* cloudflare("comment").pipe(
+    yield* cloudflare(opts.command ?? "comment").pipe(
       Effect.provide(
         Layer.mergeAll(
           gitHub.layer,
           fakeGit({}),
-          workflowEnv({ action: "opened", event: "pull_request", pr: 7 }),
+          workflowEnv({
+            action: "opened",
+            event: "pull_request",
+            plan: opts.plan ?? plan({}),
+            pr: 7,
+          }),
         ),
       ),
     );
     return gitHub.writes;
   });
+  const post = (text: string) => [`POST /issues/7/comments ${JSON.stringify({ body: text })}`];
+  const patch = (text: string) => [`PATCH /issues/comments/5 ${JSON.stringify({ body: text })}`];
 
   it.effect("is written once, and left alone while nothing changes", () =>
     Effect.gen(function* () {
-      expect(yield* written({ comments: [], deploys: live })).toEqual([
-        `POST /issues/7/comments ${JSON.stringify({ body: TABLE })}`,
-      ]);
+      expect(yield* written({ comments: [], deploys: live })).toEqual(post(READY));
       expect(yield* written({ comments: [existing], deploys: live })).toEqual([]);
     }),
   );
@@ -390,11 +479,118 @@ describe("comment", () => {
   it.effect("is updated in place, and says when a deploy failed", () =>
     Effect.gen(function* () {
       const deploys = { [PREVIEW]: { inputs: "b", state: "failure" } } satisfies FakeDeploys;
-      const [write, ...others] = yield* written({ comments: [existing], deploys });
 
-      expect(others).toEqual([]);
-      expect(write).toContain("PATCH /issues/comments/5");
-      expect(write).toContain("[Failed to deploy](https://log.test)");
+      expect(yield* written({ comments: [existing], deploys })).toEqual(
+        patch(
+          `${body(row(SOUS_VIDE_CELL, "🔴&nbsp;[Failed](https://log.test)", "", OLD_COMMIT, RECORDED_AT))}\n${skipped(MARVETTA_CELL)}`,
+        ),
+      );
+    }),
+  );
+
+  it.effect("says what is building, with a link only to an earlier good preview", () =>
+    Effect.gen(function* () {
+      const building = (preview: string) =>
+        `${body(row(SOUS_VIDE_CELL, `🟡&nbsp;[Building](${RUN})`, preview, NEW_COMMIT, NOW))}\n${skipped(MARVETTA_CELL)}`;
+
+      const first = yield* written({
+        command: "announce",
+        comments: [],
+        deploys: {},
+        plan: plan({ deploy: { "sous-vide-guide": null } }),
+      });
+      expect(first).toEqual(post(building("")));
+
+      const again = Effect.fnUntraced(function* (deploy: FakeDeploy) {
+        return yield* written({
+          command: "announce",
+          comments: [existing],
+          deploys: { [PREVIEW]: deploy },
+          plan: plan({ deploy: { "sous-vide-guide": 0 } }),
+        });
+      });
+      const linked = patch(building(PREVIEW_LINK));
+      const unlinked = patch(building(""));
+      expect(yield* again({ inputs: "a", state: "success" })).toEqual(linked);
+      expect(yield* again({ earlier: "success", inputs: "a", state: "failure" })).toEqual(linked);
+      // The deploy beside this has made its record already.
+      expect(yield* again({ earlier: "success", inputs: "a", state: null })).toEqual(linked);
+      expect(yield* again({ inputs: "a", state: "failure" })).toEqual(unlinked);
+      // Removed since, then built again.
+      expect(yield* again({ earlier: "inactive", inputs: "a", state: null })).toEqual(unlinked);
+    }),
+  );
+
+  it.effect("while one builds, keeps the ready ones and drops those being removed", () =>
+    Effect.gen(function* () {
+      const deploys = {
+        ...live,
+        [MARVETTA]: { inputs: "a", state: "success" },
+      } satisfies FakeDeploys;
+      const marvetta = row(
+        MARVETTA_CELL,
+        `🟡&nbsp;[Building](${RUN})`,
+        "[Preview](https://pr-7-marvetta.kattcorp.workers.dev)",
+        NEW_COMMIT,
+        NOW,
+      );
+      const announced = (jobs: Parameters<typeof plan>[0]) =>
+        written({ command: "announce", comments: [], deploys, plan: plan(jobs) });
+
+      expect(yield* announced({ deploy: { marvetta: 1 } })).toEqual(
+        post(
+          body(
+            marvetta,
+            row(
+              SOUS_VIDE_CELL,
+              "🟢&nbsp;[Ready](https://log.test)",
+              PREVIEW_LINK,
+              OLD_COMMIT,
+              RECORDED_AT,
+            ),
+          ),
+        ),
+      );
+      expect(
+        yield* announced({ deploy: { marvetta: 1 }, remove: { "sous-vide-guide": 0 } }),
+      ).toEqual(post(`${body(marvetta)}\n${skipped(SOUS_VIDE_CELL)}`));
+    }),
+  );
+
+  it.effect("ends as failed when a deploy was cut short", () =>
+    Effect.gen(function* () {
+      const failed = (commit: string) =>
+        `${body(row(SOUS_VIDE_CELL, `🔴&nbsp;[Failed](${RUN})`, "", commit, NOW))}\n${skipped(MARVETTA_CELL)}`;
+
+      // Before it made a record: the newest is still the one the plan saw.
+      const early = plan({ deploy: { "sous-vide-guide": 0 } });
+      expect(yield* written({ comments: [existing], deploys: live, plan: early })).toEqual(
+        patch(failed(NEW_COMMIT)),
+      );
+      const first = plan({ deploy: { "sous-vide-guide": null } });
+      expect(yield* written({ comments: [existing], deploys: {}, plan: first })).toEqual(
+        patch(failed(NEW_COMMIT)),
+      );
+
+      // After: its record says nothing of how it went.
+      const deploys = { [PREVIEW]: { inputs: "b", state: null } } satisfies FakeDeploys;
+      expect(yield* written({ comments: [existing], deploys, plan: first })).toEqual(
+        patch(failed(OLD_COMMIT)),
+      );
+    }),
+  );
+
+  it.effect("escapes what it is given", () =>
+    Effect.gen(function* () {
+      const logUrl = "https://log.test/) | <img src=x> [x";
+      const deploys = {
+        [PREVIEW]: { inputs: "a", logUrl, state: "failure" },
+      } satisfies FakeDeploys;
+      const [write] = yield* written({ comments: [], deploys });
+
+      expect(write).toContain(
+        "(https://log.test/&#41; &#124; &#60;img src&#61;x&#62; &#91;x) |  |",
+      );
     }),
   );
 

@@ -3,7 +3,7 @@
 #
 # - A push to `main` deploys production.
 # - A pull request, whatever its base, gets a preview per project it changes, and
-#   one comment with the links. Closing it deletes them.
+#   one comment with their status and links. Closing it deletes them.
 # - Only a project whose build inputs differ from what was last deployed there is
 #   deployed. How that is told: packages/scripts/src/cloudflareDeploys.ts.
 # - "Run workflow" deploys production again even if nothing changed.
@@ -91,6 +91,41 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: DEPLOY_SHA="${HEAD_SHA:-$(git rev-parse HEAD)}" node packages/scripts/src/cloudflare.ts plan >> "$GITHUB_OUTPUT"
+
+  # Its own job: the deploys do not wait for it, and the plan gets no write access.
+  announce:
+    needs: plan
+    if: github.event_name == 'pull_request' && needs.plan.outputs.deploy != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install the scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @workspace/scripts
+
+      - name: Say what is building
+        env:
+          DEPLOY_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ toJSON(needs.plan.outputs) }}
+        run: node packages/scripts/src/cloudflare.ts announce
 
   deploy:
     needs: plan
@@ -219,8 +254,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api --silent "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT/statuses" -f state=inactive
 
+  # After `announce`, so that what became of the deploys has the last word, also
+  # when the run is cancelled.
   comment:
-    needs: [plan, deploy, remove]
+    needs: [plan, announce, deploy, remove]
     if: always() && github.event_name == 'pull_request' && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -250,6 +287,7 @@ jobs:
         env:
           DEPLOY_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ toJSON(needs.plan.outputs) }}
         run: node packages/scripts/src/cloudflare.ts comment
 
   # One name that reports on every pull request, fork and merge queue entry, also
