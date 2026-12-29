@@ -1,16 +1,19 @@
+import { CLIENT_IP_HEADER, signClientIp } from "@isbabyoutyet/backend/src/clientIp";
+
 import { noIndexHeaders } from "@/lib/robots";
 
 /**
- * Makes `X-Forwarded-For` the visitor's address and nothing else, as Vercel
- * does. Cloudflare only adds the address to what the visitor sent.
+ * Tells Convex the visitor's address (`clientIp.ts` in the backend).
+ * `CF-Connecting-IP` is Cloudflare's own word: it refuses a request that
+ * brings one.
  */
-export function withClientIp(request: Request) {
-  const headers = new Headers(request.headers);
-  headers.delete("X-Forwarded-For");
-  const clientIp = headers.get("CF-Connecting-IP");
-  if (clientIp !== null) {
-    headers.set("X-Forwarded-For", clientIp);
+export async function withClientIp(request: Request, secret: string | undefined) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip === null || !secret) {
+    return request;
   }
+  const headers = new Headers(request.headers);
+  headers.set(CLIENT_IP_HEADER, await signClientIp({ ip, secret }));
   return new Request(request, { headers });
 }
 

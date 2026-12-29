@@ -204,8 +204,11 @@ differs there:
 
 - **Entry:** [`src/server.workers.ts`](src/server.workers.ts), around the same
   `server.ts`.
-- **Visitor's address:** `X-Forwarded-For` is set from `CF-Connecting-IP`,
-  which a visitor can't choose. Better Auth's rate limits count by it.
+- **Visitor's address:** Better Auth's rate limits count by the address that
+  calls Convex, and every Worker calls from the same one: three wrong passwords
+  would lock everyone out. So the Worker names the visitor's address in a header
+  signed with `BETTER_AUTH_SECRET`
+  ([`clientIp.ts`](../backend/src/clientIp.ts)).
 - **Share images:** `#og-renderer` (`imports` in `package.json`) loads satori
   and resvg as WebAssembly, since a Worker can't load resvg's native addon.
   Same versions, same bytes (`og-renderer.test.tsx`), about three times the CPU,

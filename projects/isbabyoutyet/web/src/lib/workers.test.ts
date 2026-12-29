@@ -1,26 +1,34 @@
+import { CLIENT_IP_HEADER, readClientIp } from "@isbabyoutyet/backend/src/clientIp";
 import { expect, test } from "vitest";
 
 import { withClientIp, withoutWorkersDevIndexing } from "./workers";
 
-test.each([
-  // Cloudflare adds the visitor's address to what the visitor sent.
-  ["198.51.100.1, 203.0.113.7", "203.0.113.7"],
-  ["198.51.100.1", "203.0.113.7"],
-  [null, "203.0.113.7"],
-  ["198.51.100.1", null],
-])("X-Forwarded-For %s becomes the visitor's address, %s", (forwarded, clientIp) => {
-  const headers = new Headers({ Cookie: "a=b" });
-  if (forwarded !== null) {
-    headers.set("X-Forwarded-For", forwarded);
-  }
-  if (clientIp !== null) {
-    headers.set("CF-Connecting-IP", clientIp);
-  }
+test("names the visitor's address for Convex, signed, whatever the visitor sent", async () => {
+  const request = new Request("https://isbabyoutyet.com/api/auth/sign-in/email", {
+    body: "{}",
+    headers: {
+      "CF-Connecting-IP": "203.0.113.7",
+      [CLIENT_IP_HEADER]: "198.51.100.1 00",
+      Cookie: "a=b",
+    },
+    method: "POST",
+  });
 
-  const request = withClientIp(new Request("https://isbabyoutyet.com/api/auth/ok", { headers }));
+  const named = await withClientIp(request, "secret");
 
-  expect(request.headers.get("X-Forwarded-For")).toBe(clientIp);
-  expect(request.headers.get("Cookie")).toBe("a=b");
+  const header = named.headers.get(CLIENT_IP_HEADER);
+  expect(await readClientIp({ header, secret: "secret" })).toBe("203.0.113.7");
+  expect(named.headers.get("Cookie")).toBe("a=b");
+  expect(await named.text()).toBe("{}");
+});
+
+test("names no address without a secret or an address", async () => {
+  const headers = new Headers({ "CF-Connecting-IP": "203.0.113.7" });
+  const known = new Request("https://isbabyoutyet.com/", { headers });
+  const unknown = new Request("https://isbabyoutyet.com/");
+
+  expect(await withClientIp(known, undefined)).toBe(known);
+  expect(await withClientIp(unknown, "secret")).toBe(unknown);
 });
 
 test.each([
