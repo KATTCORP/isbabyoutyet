@@ -96,7 +96,7 @@ export function fakeGit(commits: Readonly<Record<string, Files>>) {
   const run = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
     const missing = new GitError({ args, reason: "exit code 128" });
     if (args[0] === "merge-base") {
-      return "main";
+      return commits[args[1] ?? ""] === undefined ? yield* missing : "main";
     }
     if (args[0] === "ls-tree") {
       return Object.entries(commits[args.at(-1) ?? ""] ?? {})

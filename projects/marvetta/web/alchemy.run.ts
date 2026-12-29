@@ -20,7 +20,7 @@ export default Stack(
       assets: {
         directory: "./public",
         // Search engines should only know marvetta.com. Cloudflare adds this to previews itself.
-        headers: "https://marvetta.alexander-8bb.workers.dev/*\n  X-Robots-Tag: noindex\n",
+        headers: "https://:worker.:account.workers.dev/*\n  X-Robots-Tag: noindex\n",
       },
       name: isProduction ? "marvetta" : undefined,
       preview: isProduction

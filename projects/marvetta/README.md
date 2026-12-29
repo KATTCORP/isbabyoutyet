@@ -5,7 +5,7 @@ A placeholder. [marvetta.com](https://marvetta.com) serves the static
 [`web/vercel.json`](web/vercel.json) tells the Vercel project so.
 
 Cloudflare serves the same folder at
-[marvetta.alexander-8bb.workers.dev](https://marvetta.alexander-8bb.workers.dev),
+[marvetta.kattcorp.workers.dev](https://marvetta.kattcorp.workers.dev),
 as static files without a script ([`web/alchemy.run.ts`](web/alchemy.run.ts)).
 [Pushes and pull requests deploy it](../README.md#cloudflare-deploys).
 

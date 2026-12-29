@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import { withoutWorkersDevIndexing } from "./workers-dev";
 
 test.each([
-  ["https://sous-vide-guide.alexander-8bb.workers.dev/", "noindex"],
-  ["https://pr-a-1b2c3d-sous-vide-guide.alexander-8bb.workers.dev/?unit=f", "noindex"],
+  ["https://sous-vide-guide.account.workers.dev/", "noindex"],
+  ["https://pr-7-sous-vide-guide.account.workers.dev/?unit=f", "noindex"],
   ["https://sous-vide.katt.dev/", null],
   ["https://sous-vide-guide-git-main-alex-katts-projects.vercel.app/", null],
   ["https://workers.dev.example.com/?from=a.workers.dev", null],

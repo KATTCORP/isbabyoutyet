@@ -4,6 +4,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestConsole } from "effect/testing";
 import { buildInputsHash } from "./buildInputs.ts";
 import { cloudflare, decide } from "./cloudflareDeploys.ts";
+import { workersDevUrl } from "./cloudflareProjects.ts";
 import { edit, fakeGit, FILES, type Files } from "./test/fakeRepository.ts";
 
 const REPOSITORY = "https://api.github.com/repos/owner/repo";
@@ -123,7 +124,13 @@ describe("decide", () => {
   });
 });
 
-type Run = { closed: boolean; deploys: FakeDeploys; head: Files; pr: number | null };
+type Run = {
+  closed: boolean;
+  deploys: FakeDeploys;
+  /** `null` when the commit is gone, as after a merge that deleted the branch. */
+  head: Files | null;
+  pr: number | null;
+};
 
 const Jobs = Schema.Record(
   Schema.String,
@@ -162,7 +169,7 @@ const planned = Effect.fnUntraced(function* (run: Run & { event: string }) {
     Effect.provide(
       Layer.mergeAll(
         fakeGitHub({ comments: [], deploys: run.deploys }).layer,
-        fakeGit({ head: run.head, main: FILES }),
+        fakeGit(run.head === null ? { main: FILES } : { head: run.head, main: FILES }),
         workflowEnv({
           action: run.closed ? "closed" : "synchronize",
           event: run.event,
@@ -216,7 +223,7 @@ describe("plan", () => {
           sha: "head",
           stage: "pr-7",
           task: "pr-7",
-          url: "https://pr-7-sous-vide-guide.alexander-8bb.workers.dev",
+          url: "https://pr-7-sous-vide-guide.kattcorp.workers.dev",
         },
       ]);
     }),
@@ -240,23 +247,58 @@ describe("plan", () => {
     }),
   );
 
-  it.effect("a change taken back, or a closed pull request, removes the preview", () =>
+  it.effect("a change taken back removes the preview", () =>
     Effect.gen(function* () {
       const deploys = { [PREVIEW]: { inputs: "old", state: "success" } } satisfies FakeDeploys;
-      const reverted = yield* planned({
+      const jobs = yield* planned({
         closed: false,
         deploys,
         event: "pull_request",
         head: FILES,
         pr: 7,
       });
-      const head = edit([PAGE, "page", "new page"]);
-      const closed = yield* planned({ closed: true, deploys, event: "pull_request", head, pr: 7 });
 
-      for (const jobs of [reverted, closed]) {
-        expect(jobs.deploy).toEqual([]);
-        expect(jobs.remove.map((job) => [job.stage, job.deployment])).toEqual([["pr-7", 0]]);
-      }
+      expect(jobs.deploy).toEqual([]);
+      expect(jobs.remove.map((job) => [job.stage, job.deployment])).toEqual([["pr-7", 0]]);
+    }),
+  );
+
+  it.effect("a merged pull request removes its previews, though its commit is gone", () =>
+    Effect.gen(function* () {
+      const deploys = {
+        "Cloudflare preview – marvetta": { inputs: "a", state: "failure" },
+        [PREVIEW]: { inputs: "b", state: "success" },
+      } satisfies FakeDeploys;
+      const jobs = yield* planned({
+        closed: true,
+        deploys,
+        event: "pull_request",
+        head: null,
+        pr: 7,
+      });
+
+      expect(jobs.deploy).toEqual([]);
+      expect(jobs.remove.map((job) => `${job.project} ${job.stage}`)).toEqual([
+        "marvetta pr-7",
+        "sous-vide-guide pr-7",
+      ]);
+    }),
+  );
+
+  it.effect("an error goes to the log, not among the step outputs", () =>
+    Effect.gen(function* () {
+      const run = planned({
+        closed: false,
+        deploys: {},
+        event: "pull_request",
+        head: null,
+        pr: 7,
+      });
+      const error = yield* Effect.flip(run);
+
+      expect(error).toMatchObject({ message: expect.stringContaining("git merge-base") });
+      expect(yield* TestConsole.logLines).toEqual([]);
+      expect(String((yield* TestConsole.errorLines).at(-1))).toContain("git merge-base");
     }),
   );
 
@@ -317,7 +359,7 @@ describe("comment", () => {
     "<!-- cloudflare-previews -->",
     "| Cloudflare | Preview | Commit |",
     "| --- | --- | --- |",
-    "| sous-vide-guide | https://pr-7-sous-vide-guide.alexander-8bb.workers.dev | `abcdef1` |",
+    `| sous-vide-guide | ${workersDevUrl("sous-vide-guide", 7)} | \`abcdef1\` |`,
   ].join("\n");
   const existing: FakeComment = { body: TABLE, id: 5, login: "github-actions[bot]" };
   const live = { [PREVIEW]: { inputs: "a", state: "success" } } satisfies FakeDeploys;
