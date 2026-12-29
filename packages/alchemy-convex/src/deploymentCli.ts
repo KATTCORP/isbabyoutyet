@@ -1,9 +1,21 @@
 import { randomBytes } from "node:crypto";
+import { stripVTControlCharacters } from "node:util";
 import { createDeployKey, deleteDeployKey } from "@distilled.cloud/convex/management";
 import { policy as retryPolicy, throttlingOptions } from "@distilled.cloud/convex/Retry";
 import { NodeStdio } from "@effect/platform-node";
-import { ConvexCli } from "@workspace/convex-cli";
-import { Clock, Duration, Effect, FileSystem, Layer, Path, Redacted } from "effect";
+import { ConvexCli, ConvexCliError } from "@workspace/convex-cli";
+import {
+  Clock,
+  Console,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Redacted,
+  Sink,
+  Stdio,
+} from "effect";
 
 const KEY_LIFETIME = Duration.hours(1);
 
@@ -17,6 +29,49 @@ const createOnce = retryPolicy({
 });
 
 /**
+ * What `convex run` says about a failure without quoting a document. A write
+ * that doesn't fit the schema is printed whole, and `console.log` can hold
+ * anything.
+ */
+const SAFE_LINES =
+  /^✖ Failed to run function "[^"]*"|^✖ You do not have permission to perform this operation \([\w:]+\)|^Error: \[Request ID: \w+\]|^Uncaught Error: Failed to insert or update a document in table "\w+"|^Validator: .*$/gm;
+
+/** A `ConvexCli` that keeps what the CLI prints off the terminal, but for `SAFE_LINES`. */
+const hidingOutput = <E, R>(cli: Layer.Layer<ConvexCli, E, R | Stdio.Stdio>) =>
+  Layer.effect(
+    ConvexCli,
+    Effect.gen(function* () {
+      const convex = yield* ConvexCli;
+      return ConvexCli.of({
+        run: (args, options) =>
+          convex.run(args, options).pipe(
+            Effect.catchTag(
+              "ConvexCliError",
+              Effect.fnUntraced(function* (error) {
+                const { command, exitCode } = error;
+                const stderr = (
+                  stripVTControlCharacters(error.output).match(SAFE_LINES) ?? []
+                ).join("\n");
+                yield* Console.error(
+                  `${stderr}\nThe rest is left out, as it can quote documents. See the deployment's logs in the Convex dashboard.`,
+                );
+                return yield* new ConvexCliError({ command, exitCode, stderr, stdout: "" });
+              }),
+            ),
+          ),
+      });
+    }),
+  ).pipe(
+    Layer.provide(cli),
+    Layer.provide(
+      Layer.effect(
+        Stdio.Stdio,
+        Effect.map(Stdio.Stdio, (stdio) => Stdio.make({ ...stdio, stderr: () => Sink.drain })),
+      ),
+    ),
+  );
+
+/**
  * Runs an effect with a `ConvexCli` that can only reach one deployment. Its
  * deploy key is made for this run, allows `allowedActions` alone (every action
  * the token has, when left out), and is deleted when the effect ends.
@@ -25,6 +80,8 @@ export const withDeploymentCli =
   (options: {
     readonly allowedActions?: Array<string>;
     readonly deploymentName: string;
+    /** For real data: GitHub shows this repo's logs to all. */
+    readonly hidesOutput?: boolean;
     readonly rootDir: string;
   }) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -50,11 +107,10 @@ export const withDeploymentCli =
           yield* fs.writeFileString(envFile, `CONVEX_DEPLOY_KEY=${Redacted.value(deployKey)}\n`, {
             mode: 0o600,
           });
+          const cli = ConvexCli.layer({ cwd: path.resolve(options.rootDir), envFile });
           return yield* effect.pipe(
             Effect.provide(
-              ConvexCli.layer({ cwd: path.resolve(options.rootDir), envFile }).pipe(
-                Layer.provide(NodeStdio.layer),
-              ),
+              (options.hidesOutput ? hidingOutput(cli) : cli).pipe(Layer.provide(NodeStdio.layer)),
             ),
           );
         }).pipe(Effect.scoped),

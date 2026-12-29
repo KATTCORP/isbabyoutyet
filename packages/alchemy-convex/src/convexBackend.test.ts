@@ -1,7 +1,7 @@
 import path from "node:path";
 import { runFunction } from "@workspace/convex-cli";
 import { Deployment, VariablesOwnedBySomeoneElse } from "@alchemy.run/convex";
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { adopt } from "alchemy/AdoptPolicy";
 import { ProtectedResource } from "alchemy/RemovalPolicy";
 import { Effect, Redacted, Result, Schema } from "effect";
@@ -54,6 +54,17 @@ const SCHEMA_REFUSAL = [
   'Path: .guests["anna@example.com"]',
   'Object: {"anna@example.com": true}',
   "Validator: v.object({email: v.string(), name: v.string()})",
+].join("\n");
+
+/** What the CLI prints when a migration logs a document, then writes one that doesn't fit. */
+const MIGRATION_FAILURE = [
+  "[CONVEX ?(migrations:runAll)] [LOG] 'anna@example.com'",
+  '✖ Failed to run function "migrations:runAll":',
+  "Error: [Request ID: 809062d7046e945f] Server Error",
+  'Uncaught Error: Failed to insert or update a document in table "users" because it does not match the schema: Object contains extra field `anna@example.com` that is not in the validator.',
+  "",
+  'Object: {email: "anna@example.com"}',
+  "Validator: v.object({name: v.string()})",
 ].join("\n");
 
 const START_PUSH_408 =
@@ -216,6 +227,38 @@ describe("production", () => {
           `${PROD}: env remove API_KEY`,
         ]);
       }),
+    ),
+  );
+
+  it.live("keeps what `migrate` prints about documents out of the logs", () =>
+    withStack({ deployments: existing(), stage }, ({ convex, stack }) =>
+      Effect.gen(function* () {
+        const printed: Array<unknown> = [];
+        yield* Effect.acquireRelease(
+          Effect.sync(() => [
+            vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+              printed.push(Buffer.from(chunk).toString());
+              return true;
+            }),
+            vi.spyOn(console, "error").mockImplementation((...args) => {
+              printed.push(...args);
+            }),
+          ]),
+          (spies) => Effect.sync(() => spies.forEach((spy) => spy.mockRestore())),
+        );
+        convex.cli = (call) =>
+          call.args[0] === "run" ? { exitCode: 1, output: MIGRATION_FAILURE } : undefined;
+
+        const failure = yield* stack.deploy(backend()).pipe(Effect.flip);
+
+        const logs = printed.join("\n");
+        expect(logs).toContain('Failed to run function "migrations:runAll"');
+        expect(logs).toContain('in table "users"');
+        expect(logs).toContain("[Request ID: 809062d7046e945f]");
+        expect(`${logs}${String(failure)}${JSON.stringify(failure)}`).not.toContain(
+          "anna@example.com",
+        );
+      }).pipe(Effect.scoped),
     ),
   );
 

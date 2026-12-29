@@ -67,6 +67,7 @@ export interface FakeConvex {
 
 /** The request fields the fake reads. */
 const Body = Schema.Struct({
+  allowedActions: Schema.optional(Schema.Array(Schema.String)),
   changes: Schema.optional(
     Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.NullOr(Schema.String) })),
   ),
@@ -92,6 +93,39 @@ function describeDeployment(name: string, deployment: FakeDeployment) {
     region: "aws-eu-west-1",
   } satisfies PlatformDeploymentResponse;
 }
+
+/** Every action a deploy key can allow, from Convex's Management API. */
+const DEPLOY_KEY_ACTIONS: ReadonlySet<string> = new Set([
+  "deployment:deploy",
+  "deployment:env:view",
+  "deployment:env:write",
+  "deployment:pause",
+  "deployment:unpause",
+  "deployment:logs:view",
+  "deployment:metrics:view",
+  "deployment:integrations:view",
+  "deployment:integrations:write",
+  "deployment:data:view",
+  "deployment:data:write",
+  "deployment:backups:view",
+  "deployment:backups:create",
+  "deployment:backups:download",
+  "deployment:backups:delete",
+  "deployment:backups:import",
+  "deployment:functions:actAsUser",
+  "deployment:functions:runInternalQueries",
+  "deployment:functions:runInternalMutations",
+  "deployment:functions:runInternalActions",
+  "deployment:functions:runTestQuery",
+  "deployment:auditLog:view",
+  "deployment:usageLimits:view",
+  "deployment:usageLimits:write",
+  "deployment:usage:view",
+  "deployment:aiGateway:use",
+  "deployment:backups:configureSchedule",
+  "deployment:backups:disableSchedule",
+  "deployment:integrations:createIdentityToken",
+]);
 
 /** Convex answers `[status, body]`. */
 type Answer = readonly [status: number, body: unknown];
@@ -152,6 +186,13 @@ function answerManagement(
     return [200, describeDeployment(name, deployment)];
   }
   if (action === "create_deploy_key") {
+    const unknown = body.allowedActions?.find((allowed) => !DEPLOY_KEY_ACTIONS.has(allowed));
+    if (unknown !== undefined) {
+      return [
+        400,
+        { code: "BadJsonBody", message: `allowedActions: ${unknown} is not a deployment action` },
+      ];
+    }
     return [200, { deployKey: `${deployment.type}:${name}|key-of-${name}` }];
   }
   if (action === "delete") {
