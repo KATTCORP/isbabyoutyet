@@ -36,6 +36,14 @@ through `corepack`, then runs the script with `node`. A failed install or script
 exits 1, which builds. The whole step takes about 3s with Vercel's build cache
 and about 6s without it.
 
+## Cloudflare deploys
+
+Projects are moving from Vercel to Cloudflare Workers, one at a time. Until
+all have moved, a moved project runs on both. Each has an `alchemy.run.ts` in
+its `web/`, deployed with [Alchemy](https://alchemy.run). So far:
+[Sous Vide Guide](sous-vide-guide/web/README.md#deploy-cloudflare) and
+[Marvetta](marvetta/README.md).
+
 ## Rules for every `projects/*/web`
 
 **No effects or local state in feature code.** `src/components` and

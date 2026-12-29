@@ -87,6 +87,8 @@ With the DSN set, Sentry gets:
 
 There is no backend.
 
+### CDN cache
+
 The page is server-rendered, but the HTML is cached on Vercel's CDN for a day
 and served stale while it revalidates (cache keys are per deployment, so a
 deploy never serves old HTML). Browsers always revalidate. The page's locale
@@ -110,3 +112,41 @@ decides the cache key, and Vercel will not vary on `Cookie`:
   or every visitor who got the copy would join that one trace.
 
 Fingerprinted `/assets/*` are `immutable` (Nitro's default).
+
+## Deploy (Cloudflare)
+
+The app also runs on Cloudflare Workers, beside Vercel, which still serves
+`sous-vide.katt.dev`. [`alchemy.run.ts`](alchemy.run.ts) describes the
+deployment for [Alchemy](https://alchemy.run):
+
+- The stage `prod` is the Worker `sous-vide-guide`:
+  [sous-vide-guide.alexander-8bb.workers.dev](https://sous-vide-guide.alexander-8bb.workers.dev).
+  Alchemy refuses to delete it (`protect`).
+- Any other stage is a [Worker Preview](https://alchemy.run/cloudflare/compute/previews)
+  of that Worker, named after the stage. It has its own URL and never takes
+  production traffic.
+- What is deployed is recorded in the account's `alchemy-state-store` Worker,
+  which every project in the account shares.
+
+Deploy production by hand with `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID` and `VITE_SENTRY_DSN` set (without the last it
+refuses, or Sentry would silently go quiet):
+
+```sh
+cd projects/sous-vide-guide/web
+CI=true SENTRY_RELEASE=$(git rev-parse HEAD) pnpm alchemy deploy --yes --stage prod
+```
+
+What differs from Vercel:
+
+- **Build:** Alchemy adds its own Cloudflare plugin to the Vite build, so
+  `vite.config.ts` leaves out Nitro and its workarounds
+  (`ALCHEMY_CLOUDFLARE_VITE_INJECTED`).
+- **Cache:** none for HTML. Every page view renders, so no locale can be served
+  to another. The Vercel cache headers do nothing here. `/assets/*` are
+  `immutable` through the header rule in `alchemy.run.ts`.
+- **Search engines:** answers on `*.workers.dev` carry `X-Robots-Tag: noindex`
+  ([`src/lib/workers-dev.ts`](src/lib/workers-dev.ts)), so the copy never
+  competes with the real address.
+- **Sentry:** `@sentry/cloudflare` sends the errors, traces and logs. No source
+  maps are uploaded, so stack traces are minified.

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { SentryRuntimeOptions } from "./initOptions.js";
 import { redactPersonalData } from "./personal-data.js";
-import { serverInitOptions } from "./server.js";
+import { serverInitOptions } from "./serverInitOptions.js";
 
 const runtime: SentryRuntimeOptions = {
   dsn: "https://public@example.invalid/1",

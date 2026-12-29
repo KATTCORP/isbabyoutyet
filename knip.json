@@ -43,6 +43,7 @@
         "entry": ["src/routes/**/*.{ts,tsx}!", "src/router.tsx!"]
       },
       "entry": [
+        "alchemy.run.ts!",
         "public/sw.js!",
         "src/client.tsx!",
         "src/instrument.client.ts!",
@@ -52,6 +53,9 @@
         "vite.config.ts!",
         "src/test/stubJsdomWindow.ts!"
       ]
+    },
+    "projects/marvetta/web": {
+      "entry": ["alchemy.run.ts!"]
     },
     "projects/strongbysofie/web": {
       "tanstack-router": {
@@ -123,7 +127,11 @@
     "packages/runtime": {},
     "packages/cdn-purge": {},
     "packages/sentry": {
-      "entry": ["src/test/sentEnvelopes.ts!"]
+      "entry": [
+        "src/server.workerd.ts!",
+        "src/test/cloudflareWorkers.ts!",
+        "src/test/sentEnvelopes.ts!"
+      ]
     },
     "packages/browser-support": {
       "ignoreDependencies": ["core-js"]

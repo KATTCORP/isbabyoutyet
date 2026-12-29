@@ -8,7 +8,11 @@
     "./convex-log-stream": "./src/convex-log-stream.ts",
     "./personal-data": "./src/personal-data.ts",
     "./project": "./src/project.ts",
-    "./server": "./src/server.ts",
+    "./server": {
+      "types": "./src/server.ts",
+      "workerd": "./src/server.workerd.ts",
+      "default": "./src/server.ts"
+    },
     "./start": "./src/start.ts",
     "./vite": "./src/vite.ts"
   },
@@ -22,6 +26,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@sentry/cloudflare": "catalog:",
     "@sentry/tanstackstart-react": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@workspace/runtime": "workspace:*",
