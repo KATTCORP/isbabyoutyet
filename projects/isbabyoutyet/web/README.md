@@ -118,7 +118,7 @@ the public page reads (the baby, its feed, its owner's language and time zone),
 through a durable job that calls `/api/cache/purge` here
 ([`cacheInvalidation.ts`](../backend/convex/cacheInvalidation.ts)), signed
 with a token both derive from `BETTER_AUTH_SECRET`, or
-[`CDN_PURGE_SECRET`](#caching-there) if set
+[`WEB_BACKEND_SECRET`](#caching-there) if set
 ([`@workspace/cdn-purge`](../../../packages/cdn-purge/README.md)). Without
 Vercel's purge API (outside a Vercel function) the route answers `503`, and
 the job is retried. A mutation
@@ -256,6 +256,10 @@ The stack must set `cache: { enabled: false }` and `entrypoints: { default: { ca
 `crossVersionCache`. To check: the second anonymous request has
 `cf-cache-status: HIT`, one with a session cookie has no such header.
 
-**`CDN_PURGE_SECRET`** signs purges and visitors' addresses. It is optional: set
-it both here and in Convex, or in neither. Without it `BETTER_AUTH_SECRET` signs,
+**`WEB_BACKEND_SECRET`** signs purges and visitors' addresses. It is optional: set
+it in Convex and on every host, or nowhere. Without it `BETTER_AUTH_SECRET` signs,
 as on Vercel, and has to be on this host too.
+
+While only one side has it, a host answers `401` to purges, and baby pages stay
+old until the job is tried again (within five minutes). To add it on a live
+site, set it on Vercel, redeploy, and then set it in Convex at once.

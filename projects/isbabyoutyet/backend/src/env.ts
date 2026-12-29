@@ -3,7 +3,6 @@ import { lazyGetter } from "./utils";
 
 export const convexEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(1),
-  CDN_PURGE_SECRET: z.string().min(1).optional(),
   EMAIL_FROM: z.email(),
   RESEND_API_KEY: z.string().min(1),
   SITE_URL: z.url("SITE_URL must be a valid URL"),
@@ -11,6 +10,7 @@ export const convexEnvSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().min(1),
   VAPID_SUBJECT: z.string().optional().default("mailto:admin@isbabyoutyet.com"),
   VERCEL_ENV: z.enum(["production", "preview"]).optional(),
+  WEB_BACKEND_SECRET: z.string().min(1).optional(),
 });
 
 /** The environment variables a Convex deployment is given, before the schema's defaults. */

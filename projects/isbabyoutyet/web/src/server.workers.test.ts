@@ -48,7 +48,13 @@ test("a purge runs in the cached entrypoint, and fails when Cloudflare refuses i
   );
 });
 
-test("the app learns the visitor's address, signed", async () => {
+test("the app learns the visitor's address, signed with WEB_BACKEND_SECRET", async () => {
+  vi.stubEnv("WEB_BACKEND_SECRET", "web-backend-secret");
+  using _env = {
+    [Symbol.dispose]: () => {
+      vi.unstubAllEnvs();
+    },
+  } satisfies Disposable;
   using render = vi.spyOn(app, "fetch").mockImplementation(async () => new Response("ok"));
 
   await worker.fetch(
@@ -59,6 +65,5 @@ test("the app learns the visitor's address, signed", async () => {
   );
 
   const header = render.mock.calls[0]?.[0].headers.get(CLIENT_IP_HEADER) ?? "";
-  const secret = process.env.BETTER_AUTH_SECRET ?? "";
-  expect(await readClientIp({ header, secret })).toBe("203.0.113.7");
+  expect(await readClientIp({ header, secret: "web-backend-secret" })).toBe("203.0.113.7");
 });

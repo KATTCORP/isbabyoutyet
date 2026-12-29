@@ -107,6 +107,15 @@ test("anonymous visitors share a copy per language, whatever other cookies they 
   expect(await spanish.text()).toBe("for nobody in es");
 });
 
+test.each(["GET", "HEAD"])("an anonymous %s goes through the cache", async (method) => {
+  const render = vi.fn<Answer>(async () => new Response("rendered"));
+  const request = new Request("https://isbabyoutyet.com/", { method });
+
+  await answerVisitor(request, { cached: async () => new Response("cached"), render });
+
+  expect(render).not.toHaveBeenCalled();
+});
+
 test("a write is never cached, and still knows who writes", async () => {
   const app = appWith(untilDeploy("everyone"));
   const cached = vi.fn(async () => new Response("cached"));
@@ -121,11 +130,13 @@ test("a write is never cached, and still knows who writes", async () => {
 });
 
 test("nothing that leaves the Worker may be cached at the edge", async () => {
-  const worker = workerWith(appWith(untilDeploy("everyone")), { misconfigured: false });
+  const baby = babyCache({ _id: "123", timeZone: "Europe/Stockholm" }, "everyone");
+  const worker = workerWith(appWith(baby), { misconfigured: false });
   for (const cookie of ["", SESSION]) {
     const answer = await worker(read({ Cookie: cookie }));
     expect(answer.headers.get("Cloudflare-CDN-Cache-Control")).toBe("private, no-store");
     expect(answer.headers.get("Vercel-CDN-Cache-Control")).toBeNull();
+    expect(answer.headers.get("Vercel-Cache-Tag")).toBeNull();
   }
 });
 

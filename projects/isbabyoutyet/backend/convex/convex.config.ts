@@ -7,7 +7,6 @@ import tableHistory from "convex-table-history/convex.config";
 const app = defineApp({
   env: {
     BETTER_AUTH_SECRET: v.optional(v.string()),
-    CDN_PURGE_SECRET: v.optional(v.string()),
     EMAIL_FROM: v.optional(v.string()),
     NODE_ENV: v.optional(v.string()),
     RESEND_API_KEY: v.optional(v.string()),
@@ -16,6 +15,7 @@ const app = defineApp({
     VAPID_PUBLIC_KEY: v.optional(v.string()),
     VAPID_SUBJECT: v.optional(v.string()),
     VERCEL_ENV: v.optional(v.union(v.literal("production"), v.literal("preview"))),
+    WEB_BACKEND_SECRET: v.optional(v.string()),
   },
 });
 app.use(betterAuth);

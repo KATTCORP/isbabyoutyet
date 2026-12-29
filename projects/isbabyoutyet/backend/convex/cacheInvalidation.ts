@@ -29,8 +29,9 @@ function retryDelay(attempts: number) {
  * Purges one cache tag from the web app's CDN, durably: the job and its
  * watchdog commit in the same transaction as the data change. The watchdog
  * is a scheduled mutation (exactly-once) and keeps launching the idempotent
- * purge action until Vercel acknowledges the deletion. A tag that already
- * has a job waiting is purged once more after the one in flight.
+ * purge action until the web app answers that its CDN (Vercel's or
+ * Cloudflare's) dropped the tag. A tag that already has a job waiting is purged
+ * once more after the one in flight.
  *
  * Every job purges twice: at once, and again when the watchdog first runs
  * (`complete`). A page rendered from the data before the change can reach
@@ -83,7 +84,9 @@ export const purge = internalAction({
     const secret = sharedSecret();
     const siteUrl = env.SITE_URL;
     if (!secret || !siteUrl) {
-      throw new Error("Cache purge requires CDN_PURGE_SECRET or BETTER_AUTH_SECRET, and SITE_URL");
+      throw new Error(
+        "Cache purge requires WEB_BACKEND_SECRET or BETTER_AUTH_SECRET, and SITE_URL",
+      );
     }
 
     if (isLocalSiteUrl(siteUrl)) {

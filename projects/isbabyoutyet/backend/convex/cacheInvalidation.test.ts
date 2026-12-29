@@ -174,9 +174,9 @@ test("a job asks the web app to purge its tags, signed with the token both deriv
   );
 });
 
-test("CDN_PURGE_SECRET signs a purge instead, once it is set", async () => {
+test("WEB_BACKEND_SECRET signs a purge instead, once it is set", async () => {
   await using site = deployedSite(200);
-  vi.stubEnv("CDN_PURGE_SECRET", "purge-secret");
+  vi.stubEnv("WEB_BACKEND_SECRET", "purge-secret");
   const { job, t } = await babyWithJob();
 
   await t.action(internal.cacheInvalidation.purge, { jobId: job._id });

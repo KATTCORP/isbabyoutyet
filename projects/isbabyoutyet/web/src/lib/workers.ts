@@ -15,7 +15,7 @@ export async function withClientIp(request: Request, secret: string | undefined)
   if (!secret) {
     // oxlint-disable-next-line no-console -- for whoever runs the site, in the Worker's log
     console.error(
-      "client_ip.no_secret: this Worker has no BETTER_AUTH_SECRET to sign visitors' addresses with, so all visitors share one login limit.",
+      "client_ip.no_secret: this Worker has no WEB_BACKEND_SECRET (or BETTER_AUTH_SECRET) to sign visitors' addresses with, so all visitors share one login limit.",
     );
     return request;
   }
