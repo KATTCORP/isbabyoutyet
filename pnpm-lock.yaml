@@ -1445,9 +1445,6 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 30.1.3(@noble/hashes@2.5.0)
-      nitro:
-        specifier: latest
-        version: 3.0.261211-rc
       oxfmt:
         specifier: 'catalog:'
         version: 0.83.0

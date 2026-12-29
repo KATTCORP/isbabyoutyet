@@ -68,56 +68,11 @@ their sources live in `src/data/cutGuide.ts`.
   (iOS Safari needs them).
 - **Layout:** one column of cards at every width, inside `max-w-3xl`.
 
-## Deploy (Vercel)
+## Deploy
 
-This app has its own Vercel project; do not repoint the Is Baby Out Yet
-project. [`vercel.json`](vercel.json) sets the framework, install command,
-and build command. In the dashboard, set Root Directory to
-`projects/sous-vide-guide/web`, turn on "include source files outside Root
-Directory", and leave the output directory empty. The app runs without env
-vars. To report to Sentry, set `VITE_SENTRY_DSN` (project
-`personal-sous-vide-guide`) and `SENTRY_AUTH_TOKEN` so production builds upload
-source maps. See [`packages/sentry`](../../../packages/sentry/README.md).
-With the DSN set, Sentry gets:
-
-| From                                   | What                                                                                                                                                                             | How                                                                  |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| The browser                            | Errors, the router's caught errors, traces (not its `console`)                                                                                                                   | `src/instrument.client.ts`                                           |
-| The Vercel function (server rendering) | Errors, traces, and every `console` line as [Sentry Logs](https://trpclabs.sentry.io/explore/logs/), with email addresses and other personal data cut out (`redactPersonalData`) | `src/instrument.server.ts`, `wrapFetchWithSentry` in `src/server.ts` |
-
-There is no backend.
-
-### CDN cache
-
-The page is server-rendered, but the HTML is cached on Vercel's CDN for a day
-and served stale while it revalidates (cache keys are per deployment, so a
-deploy never serves old HTML). Browsers always revalidate. The page's locale
-decides the cache key, and Vercel will not vary on `Cookie`:
-
-- Visitors without the locale cookie share one entry per `Accept-Language`
-  (`Vary: Accept-Language`).
-- Visitors with the cookie are rewritten by the CDN routes in
-  [`src/lib/locale-cache-key.ts`](src/lib/locale-cache-key.ts) to
-  `/?__locale=<cookie>`. The server strips the param before routing.
-- [`withCdnCache`](src/lib/cdn-cache.ts) only marks a response cacheable when
-  its rendered locale matches its key, so a forged `__locale` cannot poison
-  the cache.
-- Paraglide adds `Vary: Cookie` to every response, which would keep Vercel
-  from caching the page at all; `server.ts` drops it again from a response
-  `withCdnCache` shared (`withoutCookieVary`), since the cookie is already
-  in the cache key.
-- Sentry writes the request's trace into the page's `<head>`;
-  `server.ts` takes it out of a page the CDN shares
-  (`withoutSharedTraceMeta`, [`@workspace/cdn-purge/trace-meta`](../../../packages/cdn-purge/README.md#shared-pages-and-sentry-traces)),
-  or every visitor who got the copy would join that one trace.
-
-Fingerprinted `/assets/*` are `immutable` (Nitro's default).
-
-## Deploy (Cloudflare)
-
-The app also runs on Cloudflare Workers, beside Vercel, which still serves
-`sous-vide.katt.dev`. [`alchemy.run.ts`](../alchemy.run.ts) describes the
-deployment for [Alchemy](https://alchemy.run):
+The app runs on Cloudflare Workers. There is no backend.
+[`alchemy.run.ts`](../alchemy.run.ts) describes the deployment for
+[Alchemy](https://alchemy.run):
 
 - The stage `prod` is the Worker `sous-vide-guide`:
   [sous-vide-guide.kattcorp.workers.dev](https://sous-vide-guide.kattcorp.workers.dev).
@@ -131,11 +86,25 @@ deployment for [Alchemy](https://alchemy.run):
 [Pushes and pull requests deploy it](../../README.md#cloudflare-deploys). Production
 refuses to deploy without `VITE_SENTRY_DSN`, or Sentry would silently go quiet.
 
-What differs from Vercel:
+### Domain
 
-- **Build:** Alchemy adds its own Cloudflare plugin to the Vite build, so
-  `vite.config.ts` leaves out Nitro and its workarounds
-  (`ALCHEMY_CLOUDFLARE_VITE_INJECTED`).
+`sous-vide.katt.dev` is set up by hand
+([never in `alchemy.run.ts`](../../README.md#cloudflare-deploys)). `katt.dev` is
+still at Vercel, and a Worker only serves names of a zone in its account, so
+the zone `marvetta.com` takes it in:
+
+- In Cloudflare, on that zone: the custom hostname `sous-vide.katt.dev`, the
+  fallback origin `saas.marvetta.com` (`AAAA 100::`, proxied: an address that
+  answers nothing), and the Worker route `sous-vide.katt.dev/*` to
+  `sous-vide-guide`.
+- In Vercel's DNS: a CNAME `sous-vide` to `saas.marvetta.com`, and a CNAME
+  `_acme-challenge.sous-vide` that lets Cloudflare renew the certificate.
+
+Once `katt.dev` itself is at Cloudflare, this becomes a custom domain of the
+Worker, and all of the above goes.
+
+### The running app
+
 - **Cache:** Cloudflare keeps each page for a day, per deployed version, host,
   `Accept-Language` and cookie
   ([`src/lib/workers-cache.ts`](src/lib/workers-cache.ts)), so no language
@@ -146,5 +115,12 @@ What differs from Vercel:
 - **Search engines:** answers on `*.workers.dev` carry `X-Robots-Tag: noindex`
   ([`src/lib/workers-dev.ts`](src/lib/workers-dev.ts)), so the copy never
   competes with the real address.
-- **Sentry:** `@sentry/cloudflare` sends the errors, traces and logs. No source
-  maps are uploaded, so stack traces are minified.
+- **Sentry** (project `personal-sous-vide-guide`, see
+  [`packages/sentry`](../../../packages/sentry/README.md)) gets the data below
+  when `VITE_SENTRY_DSN` is set, without personal data (`redactPersonalData`). No
+  source maps are uploaded, so stack traces are minified.
+
+| From                          | What                                                                                                | How                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| The browser                   | Errors, the router's caught errors, traces (not its `console`)                                      | `src/instrument.client.ts`                                           |
+| The Worker (server rendering) | Errors, traces, and every `console` line as [Sentry Logs](https://trpclabs.sentry.io/explore/logs/) | `src/instrument.server.ts`, `wrapFetchWithSentry` in `src/server.ts` |

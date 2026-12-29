@@ -10,6 +10,12 @@ describe("mapLanguageTag", () => {
     expect(mapLanguageTag("en-AU")).toBe("en-GB");
     expect(mapLanguageTag("en-CA")).toBe("en-GB");
     expect(mapLanguageTag("sv")).toBe("sv");
+    expect(mapLanguageTag("sv-FI")).toBe("sv");
+  });
+
+  it("knows no locale for other languages or nothing", () => {
+    expect(mapLanguageTag("de-DE")).toBeNull();
+    expect(mapLanguageTag(" ")).toBeNull();
   });
 });
 
@@ -19,5 +25,8 @@ describe("mapAcceptLanguage", () => {
     expect(mapAcceptLanguage("sv,en;q=0.8")).toBe("sv");
     expect(mapAcceptLanguage("en")).toBe("en-GB");
     expect(mapAcceptLanguage(null)).toBeNull();
+    expect(mapAcceptLanguage("de, fr")).toBeNull();
+    // A weight that is no number counts as none.
+    expect(mapAcceptLanguage("en;q=high,sv;q=0.5")).toBe("en-GB");
   });
 });

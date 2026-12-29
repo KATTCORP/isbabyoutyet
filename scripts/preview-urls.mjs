@@ -9,8 +9,6 @@ import { CLOUDFLARE_PROJECTS, workersDevUrl } from "../packages/scripts/src/clou
 
 const projects = {
   isbabyoutyet: "projects/isbabyoutyet/web",
-  "sous-vide-guide": "projects/sous-vide-guide/web",
-  marvetta: "projects/marvetta/web",
   strongbysofie: "projects/strongbysofie/web",
 };
 const suffix = "-alex-katts-projects";
