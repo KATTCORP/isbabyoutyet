@@ -291,4 +291,17 @@ describe("FunctionsProvider", () => {
       }),
     ),
   );
+
+  it.live("still shows any other failure, such as a type error", () =>
+    withStack(({ convex, deploy }) =>
+      Effect.gen(function* () {
+        const typeError = "convex/users.ts:3:7 - error TS2322";
+        convex.cli = () => ({ exitCode: 1, stderr: typeError });
+
+        const failure = yield* deploy.pipe(Effect.flip);
+
+        expect(String(failure)).toContain(typeError);
+      }),
+    ),
+  );
 });
