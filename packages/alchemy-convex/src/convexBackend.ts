@@ -3,6 +3,7 @@ import { Deployment, fromDeployment, Functions } from "@alchemy.run/convex";
 import { Credentials } from "@distilled.cloud/convex/Credentials";
 import { listEnvironmentVariables } from "@distilled.cloud/convex/deployment";
 import { getDeployment } from "@distilled.cloud/convex/management";
+import type { CreateDeployKeyRequestAllowedActionsItem } from "@distilled.cloud/convex/management";
 import type { ConvexCli } from "@workspace/convex-cli";
 import { Action } from "alchemy/Action";
 import { adopt } from "alchemy/AdoptPolicy";
@@ -17,9 +18,11 @@ import { Clock, Effect, FileSystem, Option, Redacted, Schema } from "effect";
 import { withDeploymentCli } from "./deploymentCli";
 import { PRODUCTION_STAGE, requirePreview } from "./requirePreview";
 
-/** What `convex run` may do on production: call functions, and nothing else. */
-const RUN_ACTIONS = [
-  "deployment:view",
+/**
+ * What `convex run` may do on production: call functions, and nothing else.
+ * Convex makes no key at all when it doesn't know one of the names.
+ */
+const RUN_ACTIONS: Array<CreateDeployKeyRequestAllowedActionsItem> = [
   "deployment:functions:runInternalActions",
   "deployment:functions:runInternalMutations",
   "deployment:functions:runInternalQueries",
@@ -208,6 +211,7 @@ export const ConvexBackend = (id: string, props: ConvexBackendProps) =>
             withDeploymentCli({
               allowedActions: RUN_ACTIONS,
               deploymentName: input.deploymentName,
+              hidesOutput: isProduction,
               rootDir: props.rootDir,
             }),
           );

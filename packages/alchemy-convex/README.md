@@ -5,7 +5,8 @@ the web build. A thin layer on the official
 [`@alchemy.run/convex`](https://alchemy.run/convex/setup)
 ([source](../../.repos/alchemy/packages/convex/src)), which does the pushing.
 
-> Never run against Convex Cloud yet. See [Tests](#tests).
+> Rehearsed on Convex Cloud with made-up data, without the web app. No project
+> uses it yet. See [what that proved](#proven-on-convex-cloud).
 
 ## Example
 
@@ -92,13 +93,21 @@ The `prod` stage pushes to the deployment you name, and nothing else:
 - **A variable something else set** to another value fails the deploy, with
   `--adopt` too. To take it over, first make the two values the same.
 - **One this stack set before is replaced** when its value in `env` changes, and
-  so is one that still has the project's default value. For keys that must never
+  so is one that still has the project's default value. One that left `env` and
+  comes back counts as set by something else. For keys that must never
   change, name them in `fixedEnv`: the plan fails unless production has exactly
   the value in `env`.
 - **Documents that don't fit the new schema:** the deploy fails and changes
   nothing. The error names the table and the document's ID, never its contents.
 - **`seed` does not run.** `migrate` does, with a key that can only call
   functions.
+- **What `migrate` prints is left out of the logs:** `console.log`, and the
+  document that a failed write quotes. A failure still names the function, the
+  request ID, the table and the validator. The rest is in the deployment's logs
+  in the Convex dashboard. Have migrations return `null`: `runFunction` prints a
+  result it can't decode.
+- **"You do not have permission … (deployment:data:view)"** from `migrate` can
+  mean that the function doesn't exist.
 
 ## Previews
 
@@ -111,8 +120,10 @@ deleted with it.
 - **A preview someone promoted to production is left alone.** Every step asks
   Convex for the live type first, and refuses anything but a preview: planning,
   pushing, migrating, seeding, emptying and deleting. (Alchemy alone would make
-  it a preview again.) Its pull request can't deploy any more. For the
-  closing job to pass, delete the stage's Alchemy state of `Backend` by hand.
+  it a preview again.) Its pull request can't deploy any more, not even without
+  state, as long as the deployment keeps its `preview/pr-…` reference. For the
+  closing job to pass, delete the stage's Alchemy state of `Backend` by hand:
+  `pnpm alchemy state delete example/pr-1/Backend --recursive`.
 - Convex deletes old previews by itself. The next deploy makes a new one, with a
   new URL.
 
@@ -195,32 +206,24 @@ project until the end.
 
 ### Rehearse on a throwaway project
 
-6. **This package has never met Convex Cloud, so try it all without real data.**
-   In the preview team, make another project with a production deployment. In a
-   copy of the stack that you don't merge, use its two IDs and made-up values,
-   and **rename the stack and the Worker**, say to `example-rehearsal`:
-   under the real name, Alchemy would remember the throwaway deployment as
-   production, and refuse the real one.
+6. **Try the project's own stack without real data.** In the preview team, make
+   another project with a production deployment. In a copy of the stack that you
+   don't merge, use its two IDs and made-up values, and **rename the stack and
+   the Worker**, say to `example-rehearsal`: under the real name, Alchemy would
+   remember the throwaway deployment as production, and refuse the real one.
 
    Deploy `prod` first, as in steps 8 to 11: a preview needs its Worker. Then
-   deploy `pr-0`, and check that:
-   - [ ] `migrate` runs on production, with a key that may only call functions.
-   - [ ] `GET <deployment URL>/api/v1/list_environment_variables` (with
-         `Authorization: Convex <token>`) lists every variable the dashboard
-         does. Convex's docs say it lists those "that aren't secrets". If it
-         hides any, stop: Alchemy would take a hidden one for missing, and
-         replace it.
+   deploy and destroy `pr-0`. [Most of it is proven](#proven-on-convex-cloud).
+   Check what is not:
+   - [ ] The web app gets the URLs, on `prod` and on `pr-0`.
    - [ ] With a custom domain on production, a push still succeeds (if the
          project has one).
-   - [ ] Changing a field's type empties the preview and pushes again.
    - [ ] A token of another team fails the plan of `prod`, and `destroy` of
          `pr-0` with it deletes no state.
-   - [ ] `destroy` of `pr-0` with the right token deletes the preview.
-   - [ ] After you deploy `pr-1` and promote it to production in the dashboard,
-         deploying, forcing and destroying it are all refused. Look at its
-         reference too: if promotion changes it, also deploy with the state
-         deleted, and see that Convex makes a second deployment and leaves the
-         promoted one.
+   - [ ] `GET <deployment URL>/api/v1/list_environment_variables` (with
+         `Authorization: Convex <token>`) lists every variable the dashboard
+         does. **Check this on the real production too, just before step 11.** If
+         it hides any, [stop](#secret-variables).
 
    Afterwards, delete the project in Convex, the Worker in Cloudflare, and
    Alchemy's memory of both:
@@ -313,6 +316,53 @@ back when it fails, a preview per stage, protection from `destroy` if you ask.
 
 Neither: log streams to Sentry (`setupConvexLogStream`), Resend webhooks (the
 projects' `setup:*` scripts), and merge queue builds (deploy no stack for them).
+
+## Proven on Convex Cloud
+
+In December 2026, with `ConvexBackend` alone, Alchemy's local state, and two
+throwaway projects. Outcomes were read back from Convex's API and over HTTP.
+
+Production:
+
+- The first plan says what [step 10](#deploy-production-by-hand) says, and writes
+  nothing. Later ones say `Backend/Functions`: update.
+- Every deploy pushes and migrates, changed or not. No key is left behind.
+- `migrate`'s key calls functions. Reading or writing variables, reading a table,
+  export, import, logs, queries typed by hand and a push were each refused.
+- A variable not in `env` stays. A conflicting one fails with and without
+  `--adopt`, and a default one is replaced. A wrong or missing `fixedEnv` value,
+  a name that isn't there, a preview's name or a bad token fails before any write.
+- Documents that don't fit: variables, functions and documents stay as they were,
+  and the error quotes none.
+- `destroy`, dropping the backend, and moving to another production are refused.
+  So is `destroy` after a first deploy that failed.
+
+Previews:
+
+- Deploy, migrate, seed, both URLs, and `destroy`, which deletes the deployment.
+  It can still answer for some seconds.
+- Documents that don't fit: emptied and pushed again, with the same URL and
+  variables.
+- One that Convex no longer has gets a successor with a new URL. With its state
+  lost, a preview is found again by its reference.
+- **Promoted, through the API** (`PATCH /deployments/<name>` with
+  `{"deploymentType": "prod", "expiresAt": null}`): plan, deploy, `--force` and
+  `destroy` are refused, and its data stays. The reference stays as well, so
+  this holds with the state deleted. With the reference changed _and_ the state
+  deleted, a deploy makes a second deployment and leaves the promoted one.
+
+Not proven: the web app and Cloudflare's state store, a custom domain, a token of
+another team, promotion in the dashboard, components, files, and the second try
+after a `start_push` 408.
+
+### Secret variables
+
+`list_environment_variables` listed every variable, as the dashboard's own query
+did. But Convex is adding variables that can't be read back: its docs, its API's
+errors and its CLI from 1.52 know them, though a deployment could not make one
+yet. **Don't mark a variable that is in `env` as a secret.** By its docs the list
+would leave it out. Alchemy would then take it for missing and overwrite it, and
+delete it when the push fails. In `fixedEnv`, it would fail every plan.
 
 ## Tests
 
