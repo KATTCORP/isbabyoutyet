@@ -33,13 +33,13 @@ describe("sharedCacheHeaders", () => {
   test("lets the CDN keep a copy that browsers always ask it for", () => {
     expect(sharedCacheHeaders(forOneDay("anonymous"))).toEqual({
       "Cache-Control": "public, max-age=0, must-revalidate",
-      "Vercel-CDN-Cache-Control": "public, s-maxage=86400",
+      "Cloudflare-CDN-Cache-Control": "public, s-maxage=86400",
     });
   });
 
   test("renders what only a deploy changes once a day, behind the copy it serves", () => {
-    expect(sharedCacheHeaders(untilDeploy("anonymous"))["Vercel-CDN-Cache-Control"]).toBe(
-      "public, s-maxage=86400, stale-while-revalidate=31536000",
+    expect(sharedCacheHeaders(untilDeploy("anonymous"))["Cloudflare-CDN-Cache-Control"]).toBe(
+      "public, max-age=86400, stale-while-revalidate=31536000",
     );
   });
 
@@ -49,7 +49,7 @@ describe("sharedCacheHeaders", () => {
     expect(sharedCacheHeaders(forOneDay("everyone"))).not.toHaveProperty("Vary");
   });
 
-  test("never varies on Cookie, which would stop Vercel caching the response at all", () => {
+  test("never varies on Cookie, which would give every analytics cookie its own copy", () => {
     for (const sameFor of ["anonymous", "everyone", "language"] as const) {
       expect(sharedCacheHeaders(untilDeploy(sameFor)).Vary ?? "").not.toMatch(/cookie/i);
     }
@@ -65,8 +65,8 @@ describe("babyCache", () => {
       sharedCacheHeaders(babyCache({ _id: "j57abc", timeZone: "Europe/London" }, "anonymous")),
     ).toEqual({
       "Cache-Control": "public, max-age=0, must-revalidate",
-      "Vercel-Cache-Tag": "baby:j57abc",
-      "Vercel-CDN-Cache-Control": "public, s-maxage=5400",
+      "Cache-Tag": "baby:j57abc",
+      "Cloudflare-CDN-Cache-Control": "public, s-maxage=5400",
     });
     expect(babyCache({ _id: "j57abc", timeZone: "Asia/Tokyo" }, "anonymous").maxAgeSeconds).toBe(
       63_000,
@@ -103,12 +103,12 @@ describe("finishCaching", () => {
     });
 
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
-    expect(response.headers.get("Vercel-CDN-Cache-Control")).toBe("public, s-maxage=600");
-    expect(response.headers.get("Vercel-Cache-Tag")).toBe("baby:j57abc");
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("public, s-maxage=600");
+    expect(response.headers.get("Cache-Tag")).toBe("baby:j57abc");
     expect(await response.text()).toBe("ok");
   });
 
-  test("drops Paraglide's Vary: Cookie from a shared response, which Vercel would not cache", () => {
+  test("drops Paraglide's Vary: Cookie from a shared response", () => {
     const byLanguage = withSharedCache(new Response("ok"), forOneDay("language"));
     byLanguage.headers.append("Vary", "Cookie");
     const anonymous = sharedResponse({ headers: { Vary: "Cookie" } });
@@ -149,8 +149,8 @@ describe("finishCaching", () => {
     });
 
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(response.headers.get("Vercel-CDN-Cache-Control")).toBe("private, no-store");
-    expect(response.headers.get("Vercel-Cache-Tag")).toBeNull();
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("Cache-Tag")).toBeNull();
   });
 
   test("shares what is the same for everyone with a personal visitor too", () => {
@@ -160,7 +160,7 @@ describe("finishCaching", () => {
       response: withSharedCache(new Response("ok"), forOneDay("everyone")),
     });
 
-    expect(response.headers.get("Vercel-CDN-Cache-Control")).toBe("public, s-maxage=86400");
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("public, s-maxage=86400");
     // The marker is for the server alone.
     expect([...response.headers.keys()]).not.toContain("x-cache-for-everyone");
   });
@@ -190,7 +190,7 @@ describe("withImmutableCache", () => {
 
     expect(response.headers.get("Content-Type")).toBe("image/png");
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
-    expect(response.headers.get("Vercel-CDN-Cache-Control")).toBe("public, s-maxage=31536000");
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("public, s-maxage=31536000");
     expect(await response.text()).toBe("png");
   });
 });

@@ -14,7 +14,7 @@ export type EmailDeliveryDeps = {
   readonly env: EmailSenderEnv;
   readonly fetchImpl: typeof fetch;
   readonly log: typeof defaultEmailLog;
-  /** When null, resolve from env (log locally, Resend on Vercel). */
+  /** When null, resolve from env (Resend in production, else log). */
   readonly sender: EmailSender | null;
 };
 

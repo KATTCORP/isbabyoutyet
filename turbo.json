@@ -8,17 +8,6 @@
       "outputs": ["dist/**", ".output/**", ".vercel/output/**"],
       "env": ["VITE_CONVEX_URL", "VITE_CONVEX_SITE_URL", "VITE_SITE_URL", "VITE_HAS_DEMO_LOGIN"]
     },
-    "@isbabyoutyet/backend#deploy:vercel": {
-      "cache": false
-    },
-    "@isbabyoutyet/backend#configure:vercel": {
-      "dependsOn": ["deploy:vercel"],
-      "cache": false
-    },
-    "@isbabyoutyet/web#build:vercel": {
-      "dependsOn": ["^build", "@isbabyoutyet/backend#deploy:vercel"],
-      "cache": false
-    },
     "@strongbysofie/backend#deploy:vercel": {
       "cache": false
     },

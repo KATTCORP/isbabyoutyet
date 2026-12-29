@@ -42,7 +42,7 @@ test("other auth endpoints are still rate-limited", async () => {
 test("a visitor behind the web app on Workers has a limit of their own", async () => {
   const t = convexTest(schema, modules);
   registerComponents(t);
-  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  const secret = process.env.WEB_BACKEND_SECRET ?? "";
   const headers = async (ip: string) =>
     new Headers({ ...CONVEX_BACKEND_IP, [CLIENT_IP_HEADER]: await signClientIp({ ip, secret }) });
 
@@ -73,7 +73,7 @@ test("an address nobody signed counts for nothing, and is reported without it", 
   );
 });
 
-test("WEB_BACKEND_SECRET signs addresses instead, once it is set", async () => {
+test("WEB_BACKEND_SECRET signs addresses, and the session secret does not", async () => {
   vi.stubEnv("WEB_BACKEND_SECRET", "web-backend-secret");
   using _env = {
     [Symbol.dispose]: () => {
@@ -104,7 +104,7 @@ test("a session doesn't keep the visitor's address", async () => {
   const t = convexTest(schema, modules);
   registerComponents(t);
   await addSigningKey(t);
-  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  const secret = process.env.WEB_BACKEND_SECRET ?? "";
 
   const response = await t.fetch("/api/auth/sign-up/email", {
     body: JSON.stringify({ email: "a@example.com", name: "A", password: "password" }),

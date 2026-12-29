@@ -7,7 +7,7 @@ import { redactSecrets } from "@/lib/redact-sentry";
  * Production Convex's webhook log stream posts its `console` lines here,
  * signed with `CONVEX_LOG_STREAM_SECRET`, and they go on to Sentry Logs
  * with email addresses, push endpoints, reset keys and babies' names cut out
- * (`pnpm setup:log-stream` in the backend sets the stream up).
+ * (how it is set up: the backend's README).
  */
 export const Route = createFileRoute("/api/logs/convex")({
   server: {

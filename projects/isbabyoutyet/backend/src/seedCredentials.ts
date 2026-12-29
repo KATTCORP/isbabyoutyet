@@ -2,7 +2,7 @@
  * Shared demo login + seeded babies used by the Convex seeder and the web auth forms.
  *
  * DEMO_USER / DEMO_EMPTY_USER / DEMO_COPARENT_USER / DEMO_BABIES: local
- * development and Vercel preview only — never production.
+ * development and previews only — never production.
  * HOMEPAGE_DEMO_BABIES: seeded in every environment, including production — one live
  * demo page per supported locale, sharing photos and timeline shape.
  *

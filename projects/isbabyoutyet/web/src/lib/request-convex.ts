@@ -3,7 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { snapshotReader } from "@workspace/convex-query";
 import type { ConvexReader, ConvexSnapshotClient } from "@workspace/convex-query";
 import { authServer } from "@/lib/auth-server";
-import { hasSessionCookie } from "@/lib/personal-cache-key";
+import { hasSessionCookie } from "@/lib/personal-request";
 
 /**
  * Whether the request carries a session cookie. `false` in the browser,

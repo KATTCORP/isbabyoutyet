@@ -76,14 +76,14 @@ export default Stack(
       deployment,
       functions,
       rootDir,
-      run: afterPush({ isPreview: !isProduction, logReaders: "everyone" }).pipe(
+      run: afterPush({ isPreview: !isProduction }).pipe(
         Effect.provide(Layer.merge(FetchHttpClient.layer, NodeServices.layer)),
       ),
     });
 
     const website = yield* Website.Vite("Website", {
       assets: { headers: "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n" },
-      // Only `AnonymousReads` may be cached (`web/README.md#caching-there`), per
+      // Only `AnonymousReads` may be cached (`web/README.md#caching`), per
       // deployed version: leave `crossVersionCache` off.
       cache: { enabled: false },
       entrypoints: {

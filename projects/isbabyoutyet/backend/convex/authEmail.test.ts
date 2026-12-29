@@ -120,7 +120,7 @@ test("fails when Resend rejects the email", async () => {
   ).rejects.toThrow("Resend rejected the message (403)");
 });
 
-test("fails clearly when RESEND_API_KEY is missing on Vercel", async () => {
+test("fails clearly when RESEND_API_KEY is missing in production", async () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   await expect(

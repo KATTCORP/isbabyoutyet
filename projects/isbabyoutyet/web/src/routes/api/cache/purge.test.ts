@@ -10,19 +10,11 @@ const handle: (opts: { request: Request }) => Promise<Response> =
 
 const SECRET = "test-secret";
 
-/** Vercel's runtime with a purge API (`purge`), or none, and the shared secret set. */
-function vercelRuntime(
-  purge: { dangerouslyDeleteByTag: () => Promise<void> } | null,
-): AsyncDisposable {
-  vi.stubEnv("BETTER_AUTH_SECRET", SECRET);
-  vi.stubEnv("WEB_BACKEND_SECRET", undefined);
-  if (purge) {
-    vi.stubGlobal(Symbol.for("@vercel/request-context"), { get: () => ({ purge }) });
-  }
+function withSharedSecret(): AsyncDisposable {
+  vi.stubEnv("WEB_BACKEND_SECRET", SECRET);
   return {
     async [Symbol.asyncDispose]() {
       vi.unstubAllEnvs();
-      vi.unstubAllGlobals();
     },
   };
 }
@@ -35,51 +27,25 @@ function purgeRequest(token: string) {
   });
 }
 
-test("rejects callers without the deployment-derived bearer token", async () => {
-  const dangerouslyDeleteByTag = vi.fn(async () => {});
-  await using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
+test("rejects callers without the token derived from the shared secret", async () => {
+  await using _env = withSharedSecret();
+  const otherToken = await cdnPurgeToken({ app: CDN_PURGE_APP, secret: "another secret" });
 
-  const response = await handle({ request: purgeRequest("wrong") });
+  for (const token of ["wrong", otherToken]) {
+    const response = await handle({ request: purgeRequest(token) });
 
-  expect(response.status).toBe(401);
-  expect(response.headers.get("Cache-Control")).toContain("no-store");
-  expect(dangerouslyDeleteByTag).not.toHaveBeenCalled();
+    expect(response.status).toBe(401);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+  }
 });
 
-test("deletes matching Vercel cache tags in the foreground", async () => {
-  const dangerouslyDeleteByTag = vi.fn(async () => {});
-  await using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
-
-  const response = await handle({
-    request: purgeRequest(await cdnPurgeToken({ app: CDN_PURGE_APP, secret: SECRET })),
-  });
-
-  expect(response.status).toBe(200);
-  expect(dangerouslyDeleteByTag).toHaveBeenCalledWith(["baby:123"], {
-    revalidationDeadlineSeconds: 0,
-  });
-});
-
-test("says so where there is no CDN to purge, instead of claiming a purge", async () => {
-  await using _runtime = vercelRuntime(null);
+// `server.workers.test.ts` covers the purge itself: these tests run in Node.
+test("says so where there is no cache to purge, instead of claiming a purge", async () => {
+  await using _env = withSharedSecret();
 
   const response = await handle({
     request: purgeRequest(await cdnPurgeToken({ app: CDN_PURGE_APP, secret: SECRET })),
   });
 
   expect(response.status).toBe(503);
-});
-
-test("takes only WEB_BACKEND_SECRET's token once that is set", async () => {
-  const dangerouslyDeleteByTag = vi.fn(async () => {});
-  await using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
-  vi.stubEnv("WEB_BACKEND_SECRET", "purge-secret");
-
-  const statusWith = async (secret: string) => {
-    const token = await cdnPurgeToken({ app: CDN_PURGE_APP, secret });
-    return (await handle({ request: purgeRequest(token) })).status;
-  };
-
-  expect(await statusWith("purge-secret")).toBe(200);
-  expect(await statusWith(SECRET)).toBe(401);
 });

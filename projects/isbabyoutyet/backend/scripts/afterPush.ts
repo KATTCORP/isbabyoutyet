@@ -1,9 +1,11 @@
 /**
- * What every deploy runs on a backend once its functions are pushed, from
- * Vercel (`configureVercel.ts`) and from Alchemy (`../../alchemy.run.ts`):
- * pending migrations, the demo logins on previews, and the homepage demo
- * everywhere. Every step is idempotent. A failed photo upload only warns; the
+ * What every deploy (`../../alchemy.run.ts`) runs on a backend once its functions
+ * are pushed: pending migrations, the demo logins on previews, and the homepage
+ * demo everywhere. Every step is idempotent. A failed photo upload only warns; the
  * next deploy retries it.
+ *
+ * GitHub shows this repo's logs to everyone, and what a function returns, or why
+ * a migration failed, can quote a document. So neither is printed.
  */
 import { ConvexCli, previewNameArgs, runFunction } from "@workspace/convex-cli";
 import { Console, Effect, Schedule, Schema } from "effect";
@@ -14,7 +16,7 @@ class MigrationsFailedError extends Schema.TaggedError<MigrationsFailedError>()(
   { failed: Schema.Array(Schema.String) },
 ) {
   override get message() {
-    return `Migrations failed: ${this.failed.join("; ")}`;
+    return `Migrations failed: ${this.failed.join(", ")}. The Convex dashboard says why.`;
   }
 }
 
@@ -27,23 +29,11 @@ class MigrationsTimeoutError extends Schema.TaggedError<MigrationsTimeoutError>(
   }
 }
 
-/**
- * Who can read this deploy's log. GitHub shows this repo's to everyone, and
- * what a function returns, or why a migration failed, can quote a document.
- */
-type LogReaders = "everyone" | "us";
-
-/** `convex run <functionName>` on the `ConvexPreviewName` deployment, showing us what it returns. */
-const runAndLog = Effect.fn("runAndLog")(function* (opts: {
-  functionName: string;
-  logReaders: LogReaders;
-}) {
-  yield* Console.log(`convex run ${opts.functionName}`);
+/** `convex run <functionName>` on the `ConvexPreviewName` deployment. */
+const run = Effect.fn("run")(function* (functionName: string) {
+  yield* Console.log(`convex run ${functionName}`);
   const convex = yield* ConvexCli;
-  const stdout = yield* convex.run(["run", opts.functionName, "{}", ...(yield* previewNameArgs)]);
-  if (opts.logReaders === "us" && stdout.trim().length > 0) {
-    yield* Console.log(stdout.trim());
-  }
+  yield* convex.run(["run", functionName, "{}", ...(yield* previewNameArgs)]);
 });
 
 const MigrationStatus = Schema.Struct({
@@ -52,27 +42,26 @@ const MigrationStatus = Schema.Struct({
   isDone: Schema.Boolean,
 });
 
-const migrationStatus = Effect.fn("migrationStatus")(function* (logReaders: LogReaders) {
-  const status = yield* runFunction({
-    args: {},
-    functionName: "migrations:deploymentStatus",
-    returns: MigrationStatus,
-  });
-  if (status.failed.length === 0) {
-    return status;
-  }
-  return yield* new MigrationsFailedError({
-    failed:
-      logReaders === "us"
-        ? status.failed
-        : status.failed.map((failure) => failure.replace(/: .*$/su, " (why: Convex dashboard)")),
-  });
-});
+const migrationStatus = runFunction({
+  args: {},
+  functionName: "migrations:deploymentStatus",
+  returns: MigrationStatus,
+}).pipe(
+  Effect.flatMap((status) =>
+    status.failed.length > 0
+      ? Effect.fail(
+          new MigrationsFailedError({
+            failed: status.failed.map((failure) => failure.replace(/: .*$/su, "")),
+          }),
+        )
+      : Effect.succeed(status),
+  ),
+);
 
 /** Starts every pending migration, then polls once a second for up to five minutes. */
-const runMigrations = Effect.fn("runMigrations")(function* (logReaders: LogReaders) {
-  yield* runAndLog({ functionName: "migrations:runAll", logReaders });
-  const status = yield* migrationStatus(logReaders).pipe(
+const runMigrations = Effect.gen(function* () {
+  yield* run("migrations:runAll");
+  const status = yield* migrationStatus.pipe(
     Effect.repeat({
       schedule: Schedule.spaced("1 second"),
       times: 299,
@@ -84,14 +73,11 @@ const runMigrations = Effect.fn("runMigrations")(function* (logReaders: LogReade
   }
 });
 
-export const afterPush = Effect.fn("afterPush")(function* (opts: {
-  isPreview: boolean;
-  logReaders: LogReaders;
-}) {
-  yield* runMigrations(opts.logReaders);
+export const afterPush = Effect.fn("afterPush")(function* (opts: { isPreview: boolean }) {
+  yield* runMigrations;
   if (opts.isPreview) {
-    yield* runAndLog({ functionName: "seed:createDemoLogins", logReaders: opts.logReaders });
-    yield* runAndLog({ functionName: "seed:seedDemoData", logReaders: opts.logReaders });
+    yield* run("seed:createDemoLogins");
+    yield* run("seed:seedDemoData");
   }
   yield* seedHomepageDemo({ photos: "best-effort" });
 });

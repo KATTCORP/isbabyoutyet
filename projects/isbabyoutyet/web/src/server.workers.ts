@@ -17,7 +17,7 @@ export class AnonymousReads extends WorkerEntrypoint {
   }
 }
 
-/** Runs on every request: the same app as on Vercel (`server.ts`), or its cached answer. */
+/** Runs on every request: the app (`server.ts`), or its cached answer. */
 export default {
   async fetch(incoming: Request) {
     const request = await withClientIp(incoming, sharedSecret());

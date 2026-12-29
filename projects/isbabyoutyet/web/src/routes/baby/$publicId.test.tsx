@@ -61,8 +61,8 @@ test("shares a baby's page until its data changes or its day ends, and nothing w
 
   expect(found).toMatchObject({
     "Cache-Control": "public, max-age=0, must-revalidate",
-    "Vercel-Cache-Tag": "baby:j57abc",
-    "Vercel-CDN-Cache-Control": expect.stringMatching(/^public, s-maxage=\d+$/),
+    "Cache-Tag": "baby:j57abc",
+    "Cloudflare-CDN-Cache-Control": expect.stringMatching(/^public, s-maxage=\d+$/),
     "X-Robots-Tag": "noindex, nofollow",
   });
   expect(found).not.toHaveProperty("Vary");
