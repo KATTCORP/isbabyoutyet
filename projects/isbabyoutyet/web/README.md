@@ -197,8 +197,8 @@ the share card's font request) are cut out of all of it (`redactSecrets` in
 
 ## On Cloudflare Workers
 
-Vercel serves the site. The app also builds and runs as a Worker, so that it can
-[move](../README.md#on-cloudflare); nothing deploys it there yet. Alchemy
+Vercel serves the site. The app also builds and runs as a Worker, which GitHub
+[deploys](../README.md#on-cloudflare) so that the site can move there. Alchemy
 sets `ALCHEMY_CLOUDFLARE_VITE_INJECTED` on a build and adds its own Cloudflare
 plugin, and [`vite.config.ts`](vite.config.ts) then leaves out Nitro. What
 differs there:
