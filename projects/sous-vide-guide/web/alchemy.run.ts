@@ -20,6 +20,9 @@ export default Stack(
     const isProduction = stage === PRODUCTION_STAGE;
     const website = yield* Website.Vite("Website", {
       assets: { headers: "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n" },
+      // Lets Cloudflare keep pages (`src/lib/workers-cache.ts`), per deployed
+      // version: leave `crossVersionCache` off, or a deploy would serve old pages.
+      cache: { enabled: true },
       env: {
         // Required in production: without it the app runs, but reports nothing.
         VITE_SENTRY_DSN: yield* isProduction

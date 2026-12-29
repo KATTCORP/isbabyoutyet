@@ -136,10 +136,13 @@ What differs from Vercel:
 - **Build:** Alchemy adds its own Cloudflare plugin to the Vite build, so
   `vite.config.ts` leaves out Nitro and its workarounds
   (`ALCHEMY_CLOUDFLARE_VITE_INJECTED`).
-- **Cache:** none for HTML. Every page view renders, so no locale can be served
-  to another. The Vercel cache headers do nothing here. `/assets/*` are
+- **Cache:** Cloudflare keeps each page for a day, per deployed version, host,
+  `Accept-Language` and cookie
+  ([`src/lib/workers-cache.ts`](src/lib/workers-cache.ts)), so no language
+  reaches another visitor and no deploy serves an old page. `/assets/*` are
   `immutable` through the header rule in `alchemy.run.ts`, in production only:
-  this Alchemy version drops the rule from previews.
+  this Alchemy version drops the rule from previews. Why it is so:
+  [caching on Cloudflare](../../README.md#caching-on-cloudflare).
 - **Search engines:** answers on `*.workers.dev` carry `X-Robots-Tag: noindex`
   ([`src/lib/workers-dev.ts`](src/lib/workers-dev.ts)), so the copy never
   competes with the real address.

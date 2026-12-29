@@ -27,8 +27,10 @@ const TRACE_META = /<meta name="(?:sentry-trace|baggage|traceparent)" content="[
  */
 export function withoutSharedTraceMeta(response: Response) {
   const html = response.headers.get("content-type")?.startsWith("text/html") ?? false;
-  // Vercel's CDN may keep it: it has a CDN header that isn't private.
-  const cdn = response.headers.get("vercel-cdn-cache-control");
+  // Vercel's or Cloudflare's CDN may keep it: it has a CDN header that isn't private.
+  const cdn =
+    response.headers.get("vercel-cdn-cache-control") ??
+    response.headers.get("cloudflare-cdn-cache-control");
   const shared = cdn !== null && !/\b(?:private|no-store)\b/.test(cdn);
   if (!html || !shared || response.body === null) {
     return response;

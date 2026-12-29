@@ -10,6 +10,10 @@ describe("formatDurationMinutes", () => {
     expect(formatDurationMinutes(90, "sv")).toBe("1,5 h");
     expect(formatDurationMinutes(90, "en-US")).toBe("1.5 h");
   });
+
+  it("keeps the minutes that don't make a half hour", () => {
+    expect(formatDurationMinutes(75, "en-GB")).toBe("1 h 15 min");
+  });
 });
 
 describe("formatDurationRange", () => {

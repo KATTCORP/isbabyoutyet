@@ -88,6 +88,34 @@ changed (`src/StateStore/Api.ts` in `@alchemy.run/cloudflare`). If it did, the
 pull request's preview job upgrades the shared state store, and `main` can't
 deploy until the upgrade is merged. Merge it right away.
 
+### Caching on Cloudflare
+
+How a deploy never leaves old pages behind. Sous Vide Guide does all of this;
+the numbers were measured on it.
+
+- **HTML:** [Workers Cache](https://developers.cloudflare.com/workers/cache/)
+  (`cache` in `alchemy.run.ts`) keeps pages at the edge per deployed version, so
+  a deploy starts empty. Browsers always ask again. Never turn on
+  `crossVersionCache` for pages.
+- **`Vary` names every header a page depends on,** `Host` included when it
+  matters: the host is not in the cache key. Everything that isn't a shared page
+  says `no-store`, or Cloudflare keeps it anyway (a 404 for three minutes).
+- **Hashed `/assets/*`** are `immutable`. A deploy only has its own, so an old
+  page may ask for one that is gone: that 404 is `no-store`.
+- **The half minute after a deploy:** Cloudflare then answers some requests with
+  the old version and some with the new, and a third of the pages miss their own
+  script. An inline script reloads such a page until it works
+  ([`asset-recovery.ts`](sous-vide-guide/web/src/lib/asset-recovery.ts)): about
+  1.5 s for most, 26 s at worst. A site with users should also keep every
+  deploy's assets in KV or R2 and serve them from there when they are missing.
+- **Data that changes between deploys** (the other two sites):
+  `Vercel-Cache-Tag` becomes `Cache-Tag`, and `deleteByTag` in
+  [`cdn-purge`](../packages/cdn-purge/README.md) becomes `cache.purge({ tags })`
+  from `cloudflare:workers`, which reaches every location. What does not carry
+  over: purges are limited to 5 a minute (25 at once) on any plan, so batch tags;
+  a purge only covers the entrypoint that calls it; and Vercel's per-deployment
+  cache maps to the default here, so every deploy renders each page anew.
+
 ## Rules for every `projects/*/web`
 
 **No effects or local state in feature code.** `src/components` and

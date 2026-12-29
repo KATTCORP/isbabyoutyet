@@ -54,6 +54,13 @@ test("a page the CDN shares goes without the trace, and keeps everything else", 
   expect(response.headers.get("content-length")).toBeNull();
 });
 
+test("a page Cloudflare shares goes without the trace too", async () => {
+  const response = page(null);
+  response.headers.set("cloudflare-cdn-cache-control", "max-age=86400");
+
+  expect(await withoutSharedTraceMeta(response).text()).not.toContain("sentry-trace");
+});
+
 test("a private page, or one without a CDN header, keeps its trace", async () => {
   for (const cdnCacheControl of ["private, no-store", null]) {
     const response = withoutSharedTraceMeta(page(cdnCacheControl));
