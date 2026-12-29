@@ -78,6 +78,9 @@ pnpm clean                            # wipe caches and reinstall
   `files` list. Test it with `@effect/vitest`: `it.effect` gives each test a
   fresh `TestConsole` and `TestClock`, while `layer(...)` shares one set of
   services across its whole block, so keep per-test fakes in `it.effect`.
+- **Alchemy:** treat `.repos/alchemy/` (source, `examples/`, `website/` docs and
+  `packages/integration-tests/`) as the source of truth. Before writing a
+  resource or helper, find the nearest one there and follow it.
 
 <!-- vendor-src:start -->
 
@@ -89,5 +92,6 @@ Source for this project's key dependencies is vendored under `.repos/`, pinned t
 
 - `effect@4.2.1` → `.repos/effect`
 - `@tanstack/react-start@1.170.1`, `@tanstack/react-router` → `.repos/router`
+- `alchemy@2.0.0-beta.88`, `@alchemy.run/cloudflare` → `.repos/alchemy`
 
 <!-- vendor-src:end -->

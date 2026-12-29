@@ -60,6 +60,48 @@
 				"**/.cursorrules",
 				"**/.windsurfrules"
 			]
+		},
+		"alchemy": {
+			"packages": [
+				"alchemy",
+				"@alchemy.run/cloudflare"
+			],
+			"url": "https://github.com/alchemy-run/alchemy.git",
+			"version": "2.0.0-beta.88",
+			"ref": "v2.0.0-beta.88",
+			"ignore": [
+				"images/**",
+				"benchmark/**",
+				"demos/**",
+				"patches/**",
+				"scripts/**",
+				"submodules/**",
+				"test/**",
+				"packages/!(alchemy|alchemy-test|cloudflare|convex|frontend-frameworks|integration-tests)/**",
+				"packages/frontend-frameworks/fixtures/**",
+				"packages/integration-tests/test/!(Cloudflare|Convex|StateUpgrade)/**",
+				"packages/integration-tests/test/Cloudflare/!(StateStore|Website|Workers)/**",
+				"packages/integration-tests/test/Cloudflare/**/*fixture*/**",
+				"examples/!(cloudflare-*|monorepo-*|aws-convex-self-hosted|README.md)/**",
+				"website/!(src)/**",
+				"website/src/!(content)/**",
+				"website/src/content/docs/!(cli|cloudflare|command|convex|environments|infrastructure-as-code|infrastructure-as-effects|project-structure|state-store|testing)/**",
+				"**/.github/**",
+				"**/pnpm-lock.yaml",
+				"CHANGELOG.md",
+				"**/*.{gif,ico,jpg,png,webp,woff2}",
+				".gitmodules",
+				"skills.sh.json",
+				"**/.claude-plugin/**",
+				"**/.grok/**",
+				"**/AGENTS.md",
+				"**/CLAUDE.md",
+				"**/.agents/**",
+				"**/.claude/**",
+				"**/.cursor/**",
+				"**/.cursorrules",
+				"**/.windsurfrules"
+			]
 		}
 	}
 }
