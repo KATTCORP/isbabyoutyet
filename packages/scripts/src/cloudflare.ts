@@ -9,5 +9,6 @@ cloudflare(process.argv[2]).pipe(
   Effect.provide(
     Layer.merge(FetchHttpClient.layer, Git.layer).pipe(Layer.provideMerge(NodeServices.layer)),
   ),
-  NodeRuntime.runMain(),
+  // It reports its own errors, to stderr: Effect's log goes to stdout.
+  NodeRuntime.runMain({ disableErrorReporting: true }),
 );

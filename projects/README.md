@@ -52,7 +52,7 @@ once by hand (previews need it). Its Sentry DSN goes in the repository variable
 `<PROJECT_NAME>_SENTRY_DSN`.
 
 - **Production** is the Worker named after the project, deployed from `main`.
-- **Previews** are at `https://pr-<number>-<project>.alexander-8bb.workers.dev`,
+- **Previews** are at `https://pr-<number>-<project>.kattcorp.workers.dev`,
   one per project a pull request changes. One comment lists them. Closing the
   pull request deletes them.
 - **What deploys:** a project is deployed only when its build inputs differ from

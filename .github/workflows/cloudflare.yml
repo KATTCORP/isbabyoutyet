@@ -2,9 +2,8 @@
 # Cloudflare Workers with Alchemy (each project's `web/alchemy.run.ts`).
 #
 # - A push to `main` deploys production.
-# - A pull request, whatever its base, gets a preview per project it changes, at
-#   https://pr-<number>-<project>.alexander-8bb.workers.dev, and one comment
-#   with the links. Closing it deletes them.
+# - A pull request, whatever its base, gets a preview per project it changes, and
+#   one comment with the links. Closing it deletes them.
 # - Only a project whose build inputs differ from what was last deployed there is
 #   deployed. How that is told: packages/scripts/src/cloudflareDeploys.ts.
 # - "Run workflow" deploys production again even if nothing changed.

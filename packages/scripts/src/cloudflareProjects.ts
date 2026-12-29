@@ -11,8 +11,11 @@ export const CLOUDFLARE_PROJECTS = {
 
 export type CloudflareProject = keyof typeof CLOUDFLARE_PROJECTS;
 
-/** The account's `workers.dev` address of a Worker, or of its preview for a pull request. */
+/** The account's name on `workers.dev`. */
+const ACCOUNT_SUBDOMAIN = "kattcorp";
+
+/** The `workers.dev` address of a Worker, or of its preview for a pull request. */
 export function workersDevUrl(project: CloudflareProject, pr: number | string | null) {
   const host = pr === null ? project : `pr-${pr}-${project}`;
-  return `https://${host}.alexander-8bb.workers.dev`;
+  return `https://${host}.${ACCOUNT_SUBDOMAIN}.workers.dev`;
 }

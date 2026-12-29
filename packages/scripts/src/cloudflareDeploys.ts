@@ -9,7 +9,7 @@
  * deploy and marks it `success` after, so a deploy that failed or was cut
  * short never counts.
  */
-import { Config, Console, Effect, Layer, Record, Schema } from "effect";
+import { Cause, Config, Console, Effect, Layer, Record, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { buildInputsHash } from "./buildInputs.ts";
 import {
@@ -134,6 +134,30 @@ export type Job = ReturnType<typeof place> & {
   url: string;
 };
 
+/** What {@link decide} compares when there is nothing to deploy: the same as `main`. */
+const NOTHING_TO_DEPLOY = { base: "nothing", inputs: "nothing" } satisfies Hashes;
+type Hashes = Pick<Parameters<typeof decide>[0], "base" | "inputs">;
+
+const readHashes = Effect.fn("readHashes")(function* (opts: {
+  dir: string;
+  /** Where the pull request left `main`; `null` for production. */
+  fork: string | null;
+  sha: string;
+}) {
+  const git = yield* Git;
+  const deployable = yield* Effect.isSuccess(
+    git.run(["cat-file", "-e", `${opts.sha}:${opts.dir}/alchemy.run.ts`]),
+  );
+  if (!deployable) {
+    // A branch from before the project was here.
+    return NOTHING_TO_DEPLOY;
+  }
+  const inputs = yield* hashOrNull({ projectDir: opts.dir, sha: opts.sha });
+  const base =
+    opts.fork === null ? null : yield* hashOrNull({ projectDir: opts.dir, sha: opts.fork });
+  return { base, inputs } satisfies Hashes;
+});
+
 /** Every project's {@link decide}, as jobs. */
 const plan = Effect.fn("plan")(function* (opts: {
   /** The pull request is closed: remove whatever it has. */
@@ -145,7 +169,12 @@ const plan = Effect.fn("plan")(function* (opts: {
 }) {
   const git = yield* Git;
   const jobs: Record<Exclude<Action, "keep">, Array<Job>> = { deploy: [], remove: [] };
-  const fork = opts.pr === null ? null : yield* git.run(["merge-base", opts.sha, "origin/main"]);
+  // A closed pull request is never read from git: once merged, its branch, and
+  // with it the commit, may be gone.
+  const fork =
+    opts.closed || opts.pr === null
+      ? null
+      : yield* git.run(["merge-base", opts.sha, "origin/main"]);
   for (const [project, dir] of Record.toEntries(CLOUDFLARE_PROJECTS)) {
     const recorded = yield* readRecorded({ pr: opts.pr, project }).pipe(
       Effect.catch((error) =>
@@ -154,22 +183,10 @@ const plan = Effect.fn("plan")(function* (opts: {
         ),
       ),
     );
-    const deployable = yield* Effect.isSuccess(
-      git.run(["cat-file", "-e", `${opts.sha}:${dir}/alchemy.run.ts`]),
-    );
-    const inputs = yield* hashOrNull({ projectDir: dir, sha: opts.sha });
-    // A closed pull request, or a branch from before the project was here, has nothing to deploy.
-    const nothing = opts.closed || !deployable;
-    const base = nothing
-      ? inputs
-      : fork === null
-        ? null
-        : yield* hashOrNull({ projectDir: dir, sha: fork });
-    const action = nothing
-      ? decide({ base: "", inputs: "", recorded })
-      : opts.force
-        ? "deploy"
-        : decide({ base, inputs, recorded });
+    const { base, inputs } = opts.closed
+      ? NOTHING_TO_DEPLOY
+      : yield* readHashes({ dir, fork, sha: opts.sha });
+    const action = opts.force ? "deploy" : decide({ base, inputs, recorded });
     yield* Console.error(
       `${project}: ${action} (inputs ${inputs?.slice(0, 12)}, main ${base?.slice(0, 12)}, last deploy ${recorded.state} ${recorded.inputs?.slice(0, 12)})`,
     );
@@ -265,22 +282,27 @@ const repositoryClient = Layer.effect(
 );
 
 /**
- * What the workflow runs: `plan` prints its jobs as step outputs (the reasons go
- * to the log), `comment` writes the pull request's comment.
+ * What the workflow runs: `plan` prints its jobs as step outputs, `comment`
+ * writes the pull request's comment. Only outputs go to stdout, which the
+ * workflow hands to GitHub; reasons and errors go to stderr.
  */
-export const cloudflare = Effect.fn("cloudflare")(function* (command: string | undefined) {
-  const env = yield* Env;
-  if (command === "comment" && env.pr !== null) {
-    return yield* comment({ pr: env.pr });
-  }
-  const jobs = yield* plan({
-    closed: env.action === "closed",
-    force: env.event === "workflow_dispatch",
-    pr: env.pr,
-    sha: env.sha,
-  });
-  const all = [...jobs.deploy, ...jobs.remove];
-  yield* Console.log(`deploy=${JSON.stringify(jobs.deploy.map((job) => job.project))}`);
-  yield* Console.log(`remove=${JSON.stringify(jobs.remove.map((job) => job.project))}`);
-  yield* Console.log(`jobs=${JSON.stringify(Record.fromIterableBy(all, (job) => job.project))}`);
-}, Effect.provide(repositoryClient));
+export const cloudflare = Effect.fn("cloudflare")(
+  function* (command: string | undefined) {
+    const env = yield* Env;
+    if (command === "comment" && env.pr !== null) {
+      return yield* comment({ pr: env.pr });
+    }
+    const jobs = yield* plan({
+      closed: env.action === "closed",
+      force: env.event === "workflow_dispatch",
+      pr: env.pr,
+      sha: env.sha,
+    });
+    const all = [...jobs.deploy, ...jobs.remove];
+    yield* Console.log(`deploy=${JSON.stringify(jobs.deploy.map((job) => job.project))}`);
+    yield* Console.log(`remove=${JSON.stringify(jobs.remove.map((job) => job.project))}`);
+    yield* Console.log(`jobs=${JSON.stringify(Record.fromIterableBy(all, (job) => job.project))}`);
+  },
+  Effect.provide(repositoryClient),
+  Effect.tapCause((cause) => Console.error(Cause.pretty(cause))),
+);

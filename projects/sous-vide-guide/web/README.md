@@ -120,7 +120,7 @@ The app also runs on Cloudflare Workers, beside Vercel, which still serves
 deployment for [Alchemy](https://alchemy.run):
 
 - The stage `prod` is the Worker `sous-vide-guide`:
-  [sous-vide-guide.alexander-8bb.workers.dev](https://sous-vide-guide.alexander-8bb.workers.dev).
+  [sous-vide-guide.kattcorp.workers.dev](https://sous-vide-guide.kattcorp.workers.dev).
   Alchemy refuses to delete it (`protect`).
 - Any other stage is a [Worker Preview](https://alchemy.run/cloudflare/compute/previews)
   of that Worker, named after the stage. It has its own URL and never takes
