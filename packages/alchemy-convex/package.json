@@ -17,11 +17,8 @@
   },
   "dependencies": {
     "@alchemy.run/convex": "catalog:",
-    "@distilled.cloud/convex": "catalog:",
-    "@effect/platform-node": "catalog:",
     "@workspace/convex-cli": "workspace:*",
     "alchemy": "catalog:",
-    "convex": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {

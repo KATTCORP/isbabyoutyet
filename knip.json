@@ -128,9 +128,7 @@
         "src/vercelIgnoreBuild.ts!"
       ]
     },
-    "packages/alchemy-convex": {
-      "entry": ["src/test/fakeConvex.ts!"]
-    },
+    "packages/alchemy-convex": {},
     "packages/convex-cli": {},
     "packages/runtime": {},
     "packages/cdn-purge": {},
