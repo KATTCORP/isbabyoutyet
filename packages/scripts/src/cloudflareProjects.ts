@@ -1,0 +1,18 @@
+type ProjectDirectories = Readonly<Record<string, string>>;
+
+/**
+ * The projects `.github/workflows/cloudflare.yml` deploys, by the name of their
+ * Worker, with the directory of their `alchemy.run.ts`. To add one, add a line.
+ */
+export const CLOUDFLARE_PROJECTS = {
+  marvetta: "projects/marvetta/web",
+  "sous-vide-guide": "projects/sous-vide-guide/web",
+} as const satisfies ProjectDirectories;
+
+export type CloudflareProject = keyof typeof CLOUDFLARE_PROJECTS;
+
+/** The account's `workers.dev` address of a Worker, or of its preview for a pull request. */
+export function workersDevUrl(project: CloudflareProject, pr: number | string | null) {
+  const host = pr === null ? project : `pr-${pr}-${project}`;
+  return `https://${host}.alexander-8bb.workers.dev`;
+}

@@ -498,6 +498,9 @@ catalogs:
     web-vitals:
       specifier: ^6.2.3
       version: 6.2.3
+    yaml:
+      specifier: ^2.9.1
+      version: 2.9.1
     zod:
       specifier: ^4.6.7
       version: 4.6.7
@@ -750,6 +753,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'

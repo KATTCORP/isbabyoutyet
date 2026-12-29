@@ -128,14 +128,8 @@ deployment for [Alchemy](https://alchemy.run):
 - What is deployed is recorded in the account's `alchemy-state-store` Worker,
   which every project in the account shares.
 
-Deploy production by hand with `CLOUDFLARE_API_TOKEN`,
-`CLOUDFLARE_ACCOUNT_ID` and `VITE_SENTRY_DSN` set (without the last it
-refuses, or Sentry would silently go quiet):
-
-```sh
-cd projects/sous-vide-guide/web
-CI=true SENTRY_RELEASE=$(git rev-parse HEAD) pnpm alchemy deploy --yes --stage prod
-```
+[Pushes and pull requests deploy it](../../README.md#cloudflare-deploys). Production
+refuses to deploy without `VITE_SENTRY_DSN`, or Sentry would silently go quiet.
 
 What differs from Vercel:
 
@@ -144,7 +138,8 @@ What differs from Vercel:
   (`ALCHEMY_CLOUDFLARE_VITE_INJECTED`).
 - **Cache:** none for HTML. Every page view renders, so no locale can be served
   to another. The Vercel cache headers do nothing here. `/assets/*` are
-  `immutable` through the header rule in `alchemy.run.ts`.
+  `immutable` through the header rule in `alchemy.run.ts`, in production only:
+  this Alchemy version drops the rule from previews.
 - **Search engines:** answers on `*.workers.dev` carry `X-Robots-Tag: noindex`
   ([`src/lib/workers-dev.ts`](src/lib/workers-dev.ts)), so the copy never
   competes with the real address.

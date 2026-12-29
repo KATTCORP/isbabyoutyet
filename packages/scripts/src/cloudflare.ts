@@ -1,0 +1,13 @@
+/** `node cloudflare.ts plan|comment`, run by `.github/workflows/cloudflare.yml`. */
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Effect, Layer } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { cloudflare } from "./cloudflareDeploys.ts";
+import { Git } from "./vercelIgnore.ts";
+
+cloudflare(process.argv[2]).pipe(
+  Effect.provide(
+    Layer.merge(FetchHttpClient.layer, Git.layer).pipe(Layer.provideMerge(NodeServices.layer)),
+  ),
+  NodeRuntime.runMain(),
+);
