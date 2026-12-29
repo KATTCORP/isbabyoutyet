@@ -26,10 +26,10 @@ const ROUTE_PARAMETER = /^(?:url\.path\.parameter|params)\./;
 /**
  * The text a visitor reads or hears, which the browser SDK puts in the
  * selector of a clicked, largest or shifted element
- * (`img.cover[alt="Photo of …"]`): it can hold anyone's name. A text without
- * its closing `]` is cut to the end.
+ * (`img.cover[alt="Photo of …"]`): it can hold anyone's name. It may
+ * hold a `]`, so it ends at `"]`, or with the whole selector.
  */
-const ELEMENT_TEXT = /\[(alt|aria-label|title)="[^\]]*(?:\]|$)/g;
+const ELEMENT_TEXT = /\[(alt|aria-label|title)="[\s\S]*?(?:"\]|$)/g;
 
 /** The fields that hold a Sentry ID, which ties spans, errors and logs together. */
 const ID_FIELD = /^(?:event_id|parent_span_id|sid|span_id|trace_id)$/;
@@ -234,18 +234,17 @@ export function redactStrings<T>(value: T, redact: Redact): T {
     }
   };
   return JSON.parse(json ?? "null", (key, item) => {
+    if (ROUTE_PARAMETER.test(key)) {
+      // A sent span carries it as `{ type, value }`.
+      return isPlainObject(item) && "value" in item
+        ? { ...item, type: "string", value: PARAMETER }
+        : PARAMETER;
+    }
     if (isString(item)) {
-      if (ROUTE_PARAMETER.test(key)) {
-        return PARAMETER;
-      }
       return ID_FIELD.test(key) && SENTRY_ID.test(item) ? item : safeRedact(item);
     }
     if (!isPlainObject(item)) {
       return item;
-    }
-    if (ROUTE_PARAMETER.test(key) && isString(item.value)) {
-      // As a sent span carries it: `{ type, value }`.
-      return { ...item, value: PARAMETER };
     }
     const fields = new Map<string, unknown>();
     for (const [fieldKey, field] of Object.entries(item)) {
@@ -271,8 +270,27 @@ type Envelope = [
  * metrics travel many to an envelope: each is copied on its own, so a large
  * batch is never cut short. An attachment or a replay is no JSON and is
  * left alone (no app sends either).
+ *
+ * Most texts in an envelope repeat on every span (the release, the browser,
+ * the page), so each is redacted once: this runs on the browser's main thread.
  */
-function redactEnvelope(envelope: Envelope, redact: Redact) {
+function redactEnvelope(envelope: Envelope, redactText: Redact) {
+  const redacted = new Map<string, string>();
+  const redact: Redact = (text) => {
+    const known = redacted.get(text);
+    if (known !== undefined) {
+      return known;
+    }
+    const result = redactText(text);
+    redacted.set(text, result);
+    return result;
+  };
+  const headers = envelope[0];
+  if ("trace" in headers && isPlainObject(headers.trace) && isString(headers.trace.transaction)) {
+    // A trace continued from an incoming `baggage` never passes `createDsc`.
+    const transaction = redactStrings(headers.trace.transaction, redact);
+    headers.trace = { ...headers.trace, transaction };
+  }
   for (const item of envelope[1]) {
     const payload = item[1];
     if (!isPlainObject(payload) || /^(?:attachment|replay_recording)$/.test(item[0].type)) {
@@ -290,12 +308,13 @@ function redactEnvelope(envelope: Envelope, redact: Redact) {
  * installs it from the `redact` every app must give.
  *
  * - Each envelope, right before the transport gets it: errors, spans, logs,
- *   metrics and sessions. Spans never pass an event processor, and the SDK
- *   may still put a segment's new name on them after `beforeSendSpan`.
+ *   metrics, sessions and the trace in its header. Spans never pass an event
+ *   processor, and the SDK may still put a segment's new name on them after
+ *   `beforeSendSpan`.
  * - Each event before that too, while its values are whole (after the event
  *   processors the SDK drops an error's `cause` and what a `Map` holds). The
  *   SDK's own `sdkProcessingMetadata` (scopes, never sent) is left as it is.
- * - The transaction name in the trace, which goes in envelope headers, in
+ * - The transaction name in the trace as it is made, because it also goes in
  *   the `baggage` header of outgoing requests and in a page's `<head>`.
  */
 export function redactIntegration(redact: Redact): Integration {

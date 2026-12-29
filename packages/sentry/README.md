@@ -107,7 +107,10 @@ copying takes time linear in the copy.
 
 An app whose URLs carry a secret (Strong by Sofie's `/booking/<token>`) or
 a name (Is Baby Out Yet?'s `/baby/<publicId>`, which becomes
-`/baby/:publicId`) gives a function that replaces it with plain text.
+`/baby/:publicId`) gives a function that replaces it with plain text. A
+secret in a query needs a pattern that also matches first in a text without
+`?`: a span's `url.query` has none. Within one envelope `redact` runs once
+per distinct text, so its answer must depend on the text alone.
 
 `redactPersonalData` (from `./personal-data`) cuts out what no app sends:
 

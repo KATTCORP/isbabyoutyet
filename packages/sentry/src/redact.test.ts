@@ -85,6 +85,8 @@ test("every string is redacted, keys too; numbers, booleans and the original sta
 });
 
 type SentAttributes = {
+  "params._splat": { type: string; value: Array<string> };
+  "params.page": number;
   "params.token": { type: string; value: string };
   span_id: string;
   "url.path.parameter.id": string;
@@ -93,13 +95,17 @@ type SentAttributes = {
 
 test("a route's bare parameter and an element's text are cut out, a Sentry ID is left alone", () => {
   const attributes: SentAttributes = {
+    "params._splat": { type: "array", value: ["astrid", "2027"] },
+    "params.page": 850_709,
     "params.token": { type: "string", value: "q7Jc0mVb3xZk" },
     span_id: "00000000deadbeef",
     "url.path.parameter.id": "astrid-2027",
-    "web_vital.lcp.element": 'main > img.cover[alt="Photo of "Astrid""][title="Astrid] > a',
+    "web_vital.lcp.element": 'main > img.cover[alt="Photo of "Astrid" [2027]"][title="Astrid"] > a',
   };
 
   expect(redactStrings(attributes, (text) => text.replaceAll("0", "x"))).toEqual({
+    "params._splat": { type: "string", value: "[parameter]" },
+    "params.page": "[parameter]",
     "params.token": { type: "string", value: "[parameter]" },
     span_id: "00000000deadbeef",
     "url.path.parameter.id": "[parameter]",

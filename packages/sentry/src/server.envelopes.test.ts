@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import {
   captureException,
+  continueTrace,
   flush,
   getTraceData,
   logger,
@@ -10,16 +11,18 @@ import {
   updateSpanName,
   withActiveSpan,
 } from "@sentry/tanstackstart-react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { initServerSentry, wrapFetchWithSentry } from "./server.js";
 import { readEnvelopes, recordEnvelopes, redactTestUrls } from "./test/sentEnvelopes.js";
+
+const redact = vi.fn(redactTestUrls);
 
 // One SDK per test file: a second `init` is skipped.
 initServerSentry({
   consoleLogs: false,
   dsn: "https://public@example.invalid/1",
   environment: "production",
-  redact: redactTestUrls,
+  redact,
   release: "abc123",
 });
 const sent = recordEnvelopes();
@@ -104,6 +107,40 @@ test("a segment renamed after its child was captured, its trace header and its l
   expect(sent.join("\n")).not.toContain("SECRETTOKEN");
   const { spans } = readEnvelopes(sent);
   expect(spans.map((span) => span.name).toSorted()).toEqual(["child", "open /booking/[hidden]"]);
+});
+
+test("a trace continued from another service's `baggage` loses the secret in its name", async () => {
+  sent.length = 0;
+  continueTrace(
+    {
+      baggage:
+        "sentry-trace_id=0123456789abcdef0123456789abcdef,sentry-public_key=public,sentry-transaction=%2Fbooking%2FSECRETTOKEN",
+      sentryTrace: "0123456789abcdef0123456789abcdef-0123456789abcdef-1",
+    },
+    () => {
+      startSpan({ name: "continued" }, () => {});
+    },
+  );
+  await flush(1000);
+
+  expect(sent.join("\n")).not.toContain("SECRETTOKEN");
+  expect(sent.join("\n")).toContain('"transaction":"/booking/[hidden]"');
+  expect(readEnvelopes(sent).spans.map((span) => span.name)).toEqual(["continued"]);
+});
+
+test("a text that repeats in an envelope is redacted once, and again in the next", async () => {
+  redact.mockClear();
+  for (let envelope = 1; envelope <= 2; envelope++) {
+    startSpan({ name: "page" }, () => {
+      for (let index = 0; index < 20; index++) {
+        startSpan({ attributes: { page: "/baby/astrid-2027" }, name: "part" }, () => {});
+      }
+    });
+    await flush(1000);
+    expect(redact.mock.calls.filter(([text]) => text === "/baby/astrid-2027")).toHaveLength(
+      envelope,
+    );
+  }
 });
 
 test("when `redact` throws the span is still sent, without the text", async () => {
