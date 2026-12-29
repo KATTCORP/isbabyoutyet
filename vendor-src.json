@@ -64,7 +64,8 @@
 		"alchemy": {
 			"packages": [
 				"alchemy",
-				"@alchemy.run/cloudflare"
+				"@alchemy.run/cloudflare",
+				"@alchemy.run/convex"
 			],
 			"url": "https://github.com/alchemy-run/alchemy.git",
 			"version": "2.0.0-beta.88",

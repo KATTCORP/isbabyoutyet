@@ -28,6 +28,12 @@ function collectText(stream: Stream.Stream<Uint8Array, PlatformError.PlatformErr
   return stream.pipe(Stream.decodeText(), Stream.mkString);
 }
 
+function withoutConvexVariables(env: NodeJS.ProcessEnv) {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !name.toUpperCase().startsWith("CONVEX_")),
+  );
+}
+
 /** The Convex CLI (`pnpm convex …`) of one Convex project. */
 export class ConvexCli extends Context.Service<
   ConvexCli,
@@ -39,21 +45,29 @@ export class ConvexCli extends Context.Service<
     ) => Effect.Effect<string, ConvexCliError | PlatformError.PlatformError>;
   }
 >()("@workspace/convex-cli/ConvexCli") {
-  /** Runs the CLI from `cwd`, the directory holding `convex/` and the `convex` dependency. */
-  static readonly layer = (options: { readonly cwd: string }) =>
+  /**
+   * Runs the CLI from `cwd`, the directory holding `convex/` and the `convex`
+   * dependency. It picks its deployment as the CLI does, or, with `envFile`,
+   * from that file alone: no `CONVEX_*` variable of this process reaches it.
+   */
+  static readonly layer = (options: { readonly cwd: string; readonly envFile?: string }) =>
     Layer.effect(
       ConvexCli,
       Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const stdio = yield* Stdio.Stdio;
+        const envFileArgs = options.envFile === undefined ? [] : ["--env-file", options.envFile];
 
         const run = Effect.fn("ConvexCli.run")(function* (
           args: ReadonlyArray<string>,
           runOptions?: ConvexCliRunOptions,
         ) {
           const handle = yield* spawner.spawn(
-            ChildProcess.make("pnpm", ["convex", ...args], {
+            ChildProcess.make("pnpm", ["convex", ...args, ...envFileArgs], {
               cwd: options.cwd,
+              ...(options.envFile === undefined
+                ? undefined
+                : { env: withoutConvexVariables(process.env) }),
               stdin:
                 runOptions?.stdin === undefined
                   ? "pipe"

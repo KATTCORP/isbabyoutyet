@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { Data, Effect, Layer, Sink, Stdio, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { ConvexCli, ConvexCliError } from "./convexCli";
@@ -18,6 +18,7 @@ interface FakeProcesses {
 
 /** A spawner whose every process prints `output` and exits with `output.exitCode`. */
 function fakeProcesses(output: {
+  envFile?: string;
   exitCode: number;
   stderr: string;
   stdout: string;
@@ -58,7 +59,7 @@ function fakeProcesses(output: {
         }),
       ),
   });
-  const layer = ConvexCli.layer({ cwd: "/repo/backend" }).pipe(
+  const layer = ConvexCli.layer({ cwd: "/repo/backend", envFile: output.envFile }).pipe(
     Layer.provide(Layer.merge(spawner, stdio)),
   );
   return { commands, layer, stderrTee };
@@ -101,6 +102,35 @@ describe("ConvexCli.layer", () => {
       ).pipe(Effect.provide(processes.layer));
 
       expect(yield* stdinText(processes.commands[0])).toBe("SECRET='s3cr3t'\n");
+    }),
+  );
+
+  it.effect("with an env file, hands the CLI no CONVEX_* variable to pick a deployment by", () =>
+    Effect.gen(function* () {
+      vi.stubEnv("CONVEX_DEPLOY_KEY", "prod:other|key");
+      vi.stubEnv("SOMETHING_ELSE", "kept");
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllEnvs()));
+      const processes = fakeProcesses({
+        envFile: "/tmp/deploy.env",
+        exitCode: 0,
+        stderr: "",
+        stdout: "",
+      });
+
+      yield* ConvexCli.use((convex) => convex.run(["run", "demo:check"])).pipe(
+        Effect.provide(processes.layer),
+      );
+
+      const [command] = processes.commands;
+      expect(command?.args).toStrictEqual([
+        "convex",
+        "run",
+        "demo:check",
+        "--env-file",
+        "/tmp/deploy.env",
+      ]);
+      expect(command?.options.env).toMatchObject({ SOMETHING_ELSE: "kept" });
+      expect(command?.options.env).not.toHaveProperty("CONVEX_DEPLOY_KEY");
     }),
   );
 

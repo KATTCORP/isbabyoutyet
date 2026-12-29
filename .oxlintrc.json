@@ -662,6 +662,7 @@
       // Code built on Effect (see AGENTS.md). Opt-in, because these rules
       // would push Effect idioms into code that doesn't use it.
       "files": [
+        "packages/alchemy-convex/src/**",
         "packages/convex-cli/src/**",
         "packages/scripts/src/**",
         "projects/*/alchemy.run.ts",
