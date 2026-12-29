@@ -9,7 +9,14 @@ import { noIndexHeaders } from "@/lib/robots";
  */
 export async function withClientIp(request: Request, secret: string | undefined) {
   const ip = request.headers.get("CF-Connecting-IP");
-  if (ip === null || !secret) {
+  if (ip === null) {
+    return request;
+  }
+  if (!secret) {
+    // oxlint-disable-next-line no-console -- for whoever runs the site, in the Worker's log
+    console.error(
+      "client_ip.no_secret: this Worker has no BETTER_AUTH_SECRET to sign visitors' addresses with, so all visitors share one login limit.",
+    );
     return request;
   }
   const headers = new Headers(request.headers);

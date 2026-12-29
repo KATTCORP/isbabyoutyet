@@ -11,11 +11,15 @@ const http = httpRouter();
  * Convex sets to its caller's.
  */
 async function fromClientIp(request: Request) {
-  const ip = await readClientIp({
-    header: request.headers.get(CLIENT_IP_HEADER),
-    secret: env.BETTER_AUTH_SECRET ?? "",
-  });
+  const header = request.headers.get(CLIENT_IP_HEADER);
+  if (header === null) {
+    return request;
+  }
+  const ip = await readClientIp({ header, secret: env.BETTER_AUTH_SECRET ?? "" });
   if (ip === null) {
+    console.error(
+      `auth.client_ip_not_verified: ${CLIENT_IP_HEADER} is not signed with this deployment's secret. If the web app sent it, all its visitors share one login limit.`,
+    );
     return request;
   }
   const headers = new Headers(request.headers);

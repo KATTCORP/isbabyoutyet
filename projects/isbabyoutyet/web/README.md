@@ -208,7 +208,10 @@ differs there:
   calls Convex, and every Worker calls from the same one: three wrong passwords
   would lock everyone out. So the Worker names the visitor's address in a header
   signed with `BETTER_AUTH_SECRET`
-  ([`clientIp.ts`](../backend/src/clientIp.ts)).
+  ([`clientIp.ts`](../backend/src/clientIp.ts)). Convex counts by it and doesn't
+  keep it with the session. If the secret is missing, the Worker logs
+  `client_ip.no_secret`; if the two differ, Convex logs
+  `auth.client_ip_not_verified`.
 - **Share images:** `#og-renderer` (`imports` in `package.json`) loads satori
   and resvg as WebAssembly, since a Worker can't load resvg's native addon.
   Same versions, same bytes (`og-renderer.test.tsx`), about three times the CPU,

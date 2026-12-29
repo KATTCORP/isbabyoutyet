@@ -36,8 +36,12 @@ export async function signClientIp(opts: { ip: string; secret: string }) {
 }
 
 /** The address in the header's value, or `null` unless it was signed with `secret`. */
-export async function readClientIp(opts: { header: string | null; secret: string }) {
-  const [, ip, hex] = /^(\S+) ((?:[0-9a-f]{2})+)$/.exec(opts.header ?? "") ?? [];
+export async function readClientIp(opts: { header: string; secret: string }) {
+  const [, ip, hex] = /^(\S+) ((?:[0-9a-f]{2})+)$/.exec(opts.header) ?? [];
+  // Web Crypto takes no empty key.
+  if (opts.secret === "") {
+    return null;
+  }
   if (ip === undefined || hex === undefined) {
     return null;
   }

@@ -13,7 +13,6 @@ test("reads an address signed with the same secret", async () => {
 test("refuses an address nobody signed, or that changed after it was signed", async () => {
   const signed = await signClientIp({ ip: "203.0.113.7", secret: SECRET });
   for (const header of [
-    null,
     "",
     "203.0.113.7",
     "203.0.113.7 ",
@@ -24,4 +23,5 @@ test("refuses an address nobody signed, or that changed after it was signed", as
   ]) {
     expect(await readClientIp({ header, secret: SECRET })).toBeNull();
   }
+  expect(await readClientIp({ header: signed, secret: "" })).toBeNull();
 });

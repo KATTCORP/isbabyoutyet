@@ -1,5 +1,5 @@
 import { CLIENT_IP_HEADER, readClientIp } from "@isbabyoutyet/backend/src/clientIp";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { withClientIp, withoutWorkersDevIndexing } from "./workers";
 
@@ -16,19 +16,23 @@ test("names the visitor's address for Convex, signed, whatever the visitor sent"
 
   const named = await withClientIp(request, "secret");
 
-  const header = named.headers.get(CLIENT_IP_HEADER);
+  const header = named.headers.get(CLIENT_IP_HEADER) ?? "";
   expect(await readClientIp({ header, secret: "secret" })).toBe("203.0.113.7");
   expect(named.headers.get("Cookie")).toBe("a=b");
   expect(await named.text()).toBe("{}");
 });
 
-test("names no address without a secret or an address", async () => {
+test("names no address without one, and says so without a secret", async () => {
+  using error = vi.spyOn(console, "error").mockImplementation(() => {});
   const headers = new Headers({ "CF-Connecting-IP": "203.0.113.7" });
   const known = new Request("https://isbabyoutyet.com/", { headers });
   const unknown = new Request("https://isbabyoutyet.com/");
 
-  expect(await withClientIp(known, undefined)).toBe(known);
   expect(await withClientIp(unknown, "secret")).toBe(unknown);
+  expect(error).not.toHaveBeenCalled();
+  expect(await withClientIp(known, undefined)).toBe(known);
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(error.mock.calls.join(" ")).toMatch(/^client_ip\.no_secret: (?!.*203\.0\.113\.7)/);
 });
 
 test.each([

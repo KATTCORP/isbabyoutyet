@@ -33,11 +33,18 @@ export function redactPersonalQuery(text: string) {
 }
 
 /**
- * Baby names in addresses, the text in previews and cards, and personal data
+ * A visitor's address as the Worker signs it for Convex (`x-client-ip`,
+ * `clientIp.ts` in the backend): with the signature, anyone could use it.
+ */
+const SIGNED_CLIENT_IP = /(?<![0-9a-f.:])[0-9a-f.:]{2,45} [0-9a-f]{64}(?![0-9a-f])/gi;
+
+/**
+ * Signed addresses, baby names in addresses, the text in previews and cards, and personal data
  * (email addresses, push endpoints, password-reset links), cut out of what is
  * sent to Sentry: errors and traces, the server's logs and the backend's logs
  * forwarded from Convex.
  */
 export function redactSecrets(text: string) {
-  return redactPersonalData(redactPersonalQuery(redactBabyPublicIds(text)));
+  const unsigned = text.replaceAll(SIGNED_CLIENT_IP, "[client-ip]");
+  return redactPersonalData(redactPersonalQuery(redactBabyPublicIds(unsigned)));
 }

@@ -5,20 +5,41 @@ import satori, { init } from "satori/standalone";
 import layoutWasm from "satori/layout.wasm";
 import type { OgPictureOptions } from "./og-renderer";
 
-/** Workers refuse to compile WebAssembly from bytes, so both take a module the deploy compiled. */
-let ready: Promise<unknown> | null = null;
+/** Runs `start` once per isolate, and again only if it failed. */
+function once(start: () => Promise<void>) {
+  let started: Promise<void> | null = null;
+  return async () => {
+    const attempt = (started ??= start());
+    try {
+      await attempt;
+    } catch (error) {
+      if (started === attempt) {
+        started = null;
+      }
+      throw error;
+    }
+  };
+}
+
+// Workers refuse to compile WebAssembly from bytes, so both take a module the
+// deploy compiled. Each on its own: `initWasm` throws once it has succeeded.
+const startSatori = once(() => init(layoutWasm));
+const startResvg = once(() => initWasm(resvgWasm));
 
 /** `og-renderer.ts` for Cloudflare Workers. */
 export async function renderOgPng(element: ReactElement, opts: OgPictureOptions) {
-  // `initWasm` throws the second time, so once per isolate.
-  ready ??= Promise.all([init(layoutWasm), initWasm(resvgWasm)]);
-  await ready;
+  await Promise.all([startSatori(), startResvg()]);
   const svg = await satori(element, opts);
-  const resvg = new Resvg(svg, { fitTo: { mode: "width", value: opts.width } });
-  const image = resvg.render();
-  const png = image.asPng();
   // WebAssembly memory is not garbage-collected, and an isolate has 128 MB.
-  image.free();
-  resvg.free();
-  return png;
+  const resvg = new Resvg(svg, { fitTo: { mode: "width", value: opts.width } });
+  try {
+    const image = resvg.render();
+    try {
+      return image.asPng();
+    } finally {
+      image.free();
+    }
+  } finally {
+    resvg.free();
+  }
 }

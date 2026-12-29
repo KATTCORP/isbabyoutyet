@@ -1,3 +1,4 @@
+import { signClientIp } from "@isbabyoutyet/backend/src/clientIp";
 import { expect, test } from "vitest";
 
 import { previewSearchSchema } from "@/lib/preview-baby";
@@ -110,8 +111,20 @@ test("every free text a preview takes is cut out", () => {
   }
 });
 
+test("a visitor's signed address is cut out, wherever it is", async () => {
+  for (const ip of ["203.0.113.7", "2001:db8::7", "::ffff:203.0.113.7"]) {
+    const signed = await signClientIp({ ip, secret: "secret" });
+    expect(redactSecrets(signed)).toBe("[client-ip]");
+    expect(redactSecrets(`{"x-client-ip":"${signed}"}`)).toBe('{"x-client-ip":"[client-ip]"}');
+  }
+  const commit = "Built from " + "ab".repeat(20);
+  expect(redactSecrets(commit)).toBe(commit);
+});
+
 test("a long run of queries takes linear time", () => {
   const started = performance.now();
+  redactSecrets("a".repeat(100_000));
+  redactSecrets("a:".repeat(50_000));
   redactPersonalQuery("?name=".repeat(16_000));
   redactPersonalQuery("%2".repeat(50_000));
   expect(performance.now() - started).toBeLessThan(250);
