@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, within } from "@testing-library/react";
+import { toast } from "sonner";
 import { expect, test, vi } from "vitest";
 
 import { AdminCourseListView } from "@/components/admin/course-list-view";
-import type { CourseBookingCount } from "@/components/admin/course-list-view";
+import type { DeleteCourse } from "@/components/admin/draft-actions";
 import { OverviewView } from "@/components/admin/overview-view";
 import type { PublishCourses } from "@/components/admin/publish-course";
-import type { AdminCourseSummary, CourseFilter } from "@/lib/admin-courses";
+import { NO_BOOKINGS } from "@/lib/admin-courses";
+import type { AdminCourseSummary, CourseBookingCount, CourseFilter } from "@/lib/admin-courses";
 import { m } from "@/paraglide/messages";
 import { adminCourse, courseId } from "@/test/adminFixtures";
 import { renderWithRouter } from "@/test/renderWithRouter";
@@ -31,6 +33,15 @@ const CHRISTMAS = adminCourse({
   title: { en: "Christmas class", sv: "Julpass" },
   weeks: 1,
 });
+/** Never published, and its date has passed. */
+const LUCIA = adminCourse({
+  _id: courseId("lucia"),
+  slug: "luciapass-2026",
+  startDate: "2026-12-12",
+  status: "draft",
+  title: { en: "Lucia class", sv: "Luciapass" },
+  weeks: 1,
+});
 const SPRING = adminCourse({ _id: courseId("spring"), slug: "mammatraning-var-2027" });
 const FULL = adminCourse({
   _id: courseId("full"),
@@ -52,19 +63,36 @@ const COUNTS = new Map<string, CourseBookingCount>([
   ["full", { booked: 0, free: 0, paid: 8, sessions: [{ id: "tue", spotsLeft: 0 }] }],
 ]);
 
+/** `COUNTS`, with one place taken on a course: unpaid, paid or let in for free. */
+function bookedOn(id: string, kind: "booked" | "free" | "paid") {
+  const count: CourseBookingCount = { ...NO_BOOKINGS, [kind]: 1 };
+  return new Map([...COUNTS, [id, count] as const]);
+}
+
 type ListProps = {
+  counts: ReadonlyMap<string, CourseBookingCount>;
   courses: ReadonlyArray<AdminCourseSummary>;
   filter: CourseFilter;
+  onDelete: DeleteCourse;
   onPublish: PublishCourses;
 };
 
-async function renderList(props: ListProps) {
+async function renderList(overrides: Partial<ListProps>) {
+  const props: ListProps = {
+    counts: COUNTS,
+    courses: [],
+    filter: "all",
+    onDelete: deleting(),
+    onPublish: publishing(),
+    ...overrides,
+  };
   return await renderWithRouter(
     <AdminCourseListView
-      counts={COUNTS}
+      counts={props.counts}
       courses={props.courses}
       filter={props.filter}
       locale="sv"
+      onDelete={props.onDelete}
       onPublish={props.onPublish}
       today={TODAY}
     />,
@@ -73,6 +101,14 @@ async function renderList(props: ListProps) {
 
 function publishing() {
   return vi.fn<PublishCourses>().mockResolvedValue(undefined);
+}
+
+function deleting() {
+  return vi.fn<DeleteCourse>().mockResolvedValue(undefined);
+}
+
+function deleteButton(element: HTMLElement, title: string) {
+  return within(element).queryByRole("button", { name: m.admin_delete_row_label({ title }) });
 }
 
 function listed() {
@@ -269,25 +305,139 @@ test("the filter shows one part of the list, and says when it is empty", async (
   );
 });
 
+test("a draft without bookings can be deleted from the list, after a question", async () => {
+  const onDelete = deleting();
+  using success = vi.spyOn(toast, "success");
+  using _view = await renderList({
+    courses: [SPRING, CHRISTMAS],
+    filter: "all",
+    onDelete,
+    onPublish: publishing(),
+  });
+
+  expect(row("julpass-2026").querySelector("[data-past-draft]")).toBeNull();
+  expect(deleteButton(row("mammatraning-var-2027"), "Mammaträning vår")).toBeNull();
+  fireEvent.click(deleteButton(row("julpass-2026"), "Julpass")!);
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain(m.admin_delete_title({ title: "Julpass" }));
+  expect(dialog.textContent).toContain(m.admin_delete_draft_description());
+  expect(onDelete).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: m.admin_delete_confirm() }));
+  await vi.waitFor(() => {
+    expect(success).toHaveBeenCalledExactlyOnceWith(m.admin_delete_done({ title: "Julpass" }));
+  });
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith("christmas");
+});
+
+test("a failed delete says so", async () => {
+  using error = vi.spyOn(toast, "error");
+  using _view = await renderList({
+    courses: [CHRISTMAS],
+    filter: "all",
+    onDelete: vi.fn<DeleteCourse>().mockRejectedValue(new Error("offline")),
+    onPublish: publishing(),
+  });
+
+  fireEvent.click(deleteButton(row("julpass-2026"), "Julpass")!);
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_delete_confirm() }));
+  await vi.waitFor(() => {
+    expect(error).toHaveBeenCalledExactlyOnceWith(m.admin_delete_failed());
+  });
+});
+
+test.each(["booked", "paid", "free"] as const)(
+  "a draft with a booking (%s) can be published but not deleted from the list",
+  async (kind) => {
+    using _view = await renderList({
+      counts: bookedOn("christmas", kind),
+      courses: [CHRISTMAS],
+      filter: "all",
+      onPublish: publishing(),
+    });
+
+    const christmas = row("julpass-2026");
+    expect(within(christmas).getByRole("button", { name: m.admin_publish() })).toBeTruthy();
+    expect(deleteButton(christmas, "Julpass")).toBeNull();
+  },
+);
+
+test("a draft whose date has passed suggests deleting it instead of publishing it", async () => {
+  using _view = await renderList({ courses: [LUCIA], filter: "all", onPublish: publishing() });
+
+  const lucia = row("luciapass-2026");
+  expect(within(lucia).queryByRole("button", { name: m.admin_publish() })).toBeNull();
+  expect(within(lucia).getByText(m.admin_draft_past())).toBeTruthy();
+  expect(deleteButton(lucia, "Luciapass")).toBeTruthy();
+  expect(within(lucia).getByRole("link", { name: m.admin_course_copy() })).toBeTruthy();
+});
+
+test("a past draft with a booking suggests closing or copying it", async () => {
+  using _view = await renderList({
+    counts: bookedOn("lucia", "booked"),
+    courses: [LUCIA],
+    filter: "all",
+    onPublish: publishing(),
+  });
+
+  const lucia = row("luciapass-2026");
+  expect(within(lucia).queryByRole("button")).toBeNull();
+  expect(within(lucia).getByText(m.admin_draft_past_booked())).toBeTruthy();
+  expect(within(lucia).getByRole("link", { name: m.admin_course_copy() })).toBeTruthy();
+});
+
+test("Publicera flera offers only drafts that can still be published, when there are several", async () => {
+  {
+    using _view = await renderList({
+      courses: [LUCIA, CHRISTMAS],
+      filter: "all",
+      onPublish: publishing(),
+    });
+    expect(screen.queryByRole("button", { name: m.admin_publish_many() })).toBeNull();
+  }
+  using _view = await renderList({
+    courses: [LUCIA, NEW_YEAR, CHRISTMAS],
+    filter: "all",
+    onPublish: publishing(),
+  });
+  fireEvent.click(screen.getByRole("button", { name: m.admin_publish_many() }));
+  const boxes = within(await screen.findByRole("alertdialog")).getAllByRole<HTMLInputElement>(
+    "checkbox",
+  );
+  expect(boxes.map((box) => box.value)).toEqual(["christmas", "new-year"]);
+});
+
 type OverviewProps = {
+  counts: ReadonlyMap<string, CourseBookingCount>;
   drafts: ReadonlyArray<AdminCourseSummary>;
+  onDelete: DeleteCourse;
   onPublish: PublishCourses;
 };
 
-async function renderOverview(props: OverviewProps) {
+async function renderOverview(overrides: Partial<OverviewProps>) {
+  const props: OverviewProps = {
+    counts: COUNTS,
+    drafts: [],
+    onDelete: deleting(),
+    onPublish: publishing(),
+    ...overrides,
+  };
   return await renderWithRouter(
     <OverviewView
       bookings={[]}
       calendarFetched
+      counts={props.counts}
       courseCount={props.drafts.length}
       drafts={props.drafts}
       emailProblems={[]}
       hasSeller
       locale="sv"
+      onDeleteCourse={props.onDelete}
       onDismissEmailProblem={vi.fn()}
       onPublish={props.onPublish}
       onRetryEmail={vi.fn()}
       openCourses={[]}
+      today={TODAY}
     />,
   );
 }
@@ -333,4 +483,43 @@ test("many drafts fold into one to-do, so they don't swamp the others", async ()
     m.admin_overview_drafts({ count: 7 }),
   );
   expect(document.querySelectorAll("[data-draft]")).toHaveLength(7);
+});
+
+test("the overview's past drafts can be deleted or copied, not published", async () => {
+  const onDelete = deleting();
+  using _view = await renderOverview({
+    drafts: [LUCIA, CHRISTMAS],
+    onDelete,
+    onPublish: publishing(),
+  });
+
+  const todo = document.querySelector<HTMLElement>('[data-attention="drafts"]')!;
+  expect(todo.textContent).toContain(m.admin_overview_drafts_body());
+  expect(screen.queryByRole("button", { name: m.admin_publish_many() })).toBeNull();
+  const lucia = document.querySelector<HTMLElement>('[data-draft="luciapass-2026"]')!;
+  expect(within(lucia).getByText(m.admin_draft_past())).toBeTruthy();
+  expect(within(lucia).queryByRole("button", { name: m.admin_publish() })).toBeNull();
+  expect(
+    within(lucia).getByRole("link", { name: m.admin_course_copy() }).getAttribute("href"),
+  ).toBe("/admin/courses/new?copy=lucia");
+
+  fireEvent.click(deleteButton(lucia, "Luciapass")!);
+  fireEvent.click(await screen.findByRole("button", { name: m.admin_delete_confirm() }));
+  await vi.waitFor(() => {
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith("lucia");
+  });
+});
+
+test("with only past drafts the overview doesn't ask to publish, nor to delete a booked one", async () => {
+  using _view = await renderOverview({
+    counts: bookedOn("lucia", "booked"),
+    drafts: [LUCIA],
+    onPublish: publishing(),
+  });
+
+  const todo = document.querySelector<HTMLElement>('[data-attention="drafts"]')!;
+  expect(todo.textContent).toContain(m.admin_overview_drafts_past_body());
+  expect(todo.textContent).not.toContain(m.admin_overview_drafts_body());
+  expect(within(todo).getByText(m.admin_draft_past_booked())).toBeTruthy();
+  expect(within(todo).queryByRole("button")).toBeNull();
 });

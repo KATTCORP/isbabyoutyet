@@ -85,5 +85,6 @@ test("a reset refuses on production and deletes nothing", async () => {
 
   await expect(t.mutation(internal.demoReset.resetDemoData, {})).rejects.toThrow(/production/);
 
-  expect(await t.query(api.courses.listPublic, {})).toHaveLength(DEMO_COURSES.length);
+  const kept = await t.run(async (ctx) => await ctx.db.query("courses").collect());
+  expect(kept).toHaveLength(DEMO_COURSES.length);
 });

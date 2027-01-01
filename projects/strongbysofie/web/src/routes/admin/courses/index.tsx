@@ -34,6 +34,7 @@ function AdminCoursesPage() {
   const [coursesThenable] = useQuery(convexQuery(api.courses.listAll), loaded.courses);
   const [countsThenable] = useQuery(convexQuery(api.bookings.counts), loaded.counts);
   const updateCourse = useMutation(api.courses.update);
+  const removeCourse = useMutation(api.courses.remove);
   // `null` only for non-admins, whom the layout never shows this page.
   const courses = use(coursesThenable) ?? [];
   const counts = use(countsThenable) ?? [];
@@ -44,6 +45,9 @@ function AdminCoursesPage() {
       courses={courses}
       filter={search.show ?? "all"}
       locale={locale}
+      onDelete={async (id) => {
+        await removeCourse({ id });
+      }}
       onPublish={async (ids) => {
         await publishCourses({
           ids,

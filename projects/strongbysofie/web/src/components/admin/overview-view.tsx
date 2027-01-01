@@ -1,3 +1,4 @@
+import { hasEnded } from "@strongbysofie/backend/src/courseRules";
 import type { PublicCourse } from "@strongbysofie/backend/src/courses";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -6,11 +7,14 @@ import { CourseWhen } from "@/components/admin/course-when";
 import { SessionDay } from "@/components/one-line";
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { BookingRow } from "@/components/admin/booking-row";
-import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/publish-course";
+import { DraftActions, PastDraftNote } from "@/components/admin/draft-actions";
+import type { DeleteCourse, DraftContext } from "@/components/admin/draft-actions";
+import { PublishDraftsButton } from "@/components/admin/publish-course";
 import type { PublishCourses } from "@/components/admin/publish-course";
 import { emailStatusLabel, momentLabel, sentEmailLabel } from "@/lib/admin-bookings";
 import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
-import type { AdminCourseSummary } from "@/lib/admin-courses";
+import { NO_BOOKINGS } from "@/lib/admin-courses";
+import type { AdminCourseSummary, CourseBookingCount } from "@/lib/admin-courses";
 import { localized } from "@/lib/course-format";
 import { spotsLabel } from "@/lib/course-spots";
 import { m } from "@/paraglide/messages";
@@ -24,20 +28,27 @@ const CARD = "rounded-lg border border-border p-4 sm:p-5";
 /** As many drafts as the to-do shows open; more start folded, so they don't hide the rest. */
 const DRAFTS_SHOWN_OPEN = 3;
 
-/** The drafts waiting for Sofie, and how to publish them. */
+/** The drafts waiting for Sofie, and how to publish or delete them. */
 type DraftsTodo = {
+  /** By course id; a course missing here has no bookings. */
+  readonly counts: ReadonlyMap<string, CourseBookingCount>;
   readonly drafts: ReadonlyArray<AdminCourseSummary>;
   readonly locale: Locale;
+  readonly onDelete: DeleteCourse;
   readonly onPublish: PublishCourses;
+  /** `YYYY-MM-DD`, in Stockholm. */
+  readonly today: string;
 };
 
 /**
- * "Utkast att granska och publicera": every draft in one to-do, a compact
- * line each (name, when, open it, publish it), folded when there are many,
- * with "Publicera flera" for several at once.
+ * "Utkast att gå igenom": every draft in one to-do, a compact line each
+ * (name, when, open it, publish or delete it), folded when there are many,
+ * with "Publicera flera" for several at once. One whose date has passed
+ * says so, with a way to copy it instead of publishing it.
  */
 function DraftsAttention(props: { todo: DraftsTodo }) {
   const drafts = props.todo.drafts;
+  const publishable = drafts.filter((course) => !hasEnded({ course, today: props.todo.today }));
   return (
     <li className={`${CARD} border-primary/60 bg-primary/10`} data-attention="drafts">
       <details className="group" open={drafts.length <= DRAFTS_SHOWN_OPEN}>
@@ -47,43 +58,62 @@ function DraftsAttention(props: { todo: DraftsTodo }) {
             {m.admin_overview_drafts_show()}
           </span>
         </summary>
-        <p className="mt-1 text-sm text-muted-foreground">{m.admin_overview_drafts_body()}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {publishable.length === 0
+            ? m.admin_overview_drafts_past_body()
+            : m.admin_overview_drafts_body()}
+        </p>
         <ul className="mt-3 divide-y divide-primary/30 rounded-md border border-primary/40 bg-background/60">
-          {drafts.map((draft) => (
-            <li
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
-              data-draft={draft.slug}
-              key={draft._id}
-            >
-              <span className="min-w-0">
-                <span className="block font-semibold">
-                  {localized(draft.title, props.todo.locale)}
+          {drafts.map((draft) => {
+            const context: DraftContext = {
+              count: props.todo.counts.get(draft._id) ?? NO_BOOKINGS,
+              locale: props.todo.locale,
+              onDelete: props.todo.onDelete,
+              onPublish: props.todo.onPublish,
+              today: props.todo.today,
+            };
+            return (
+              <li
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
+                data-draft={draft.slug}
+                key={draft._id}
+              >
+                <span className="min-w-0">
+                  <span className="block font-semibold">
+                    {localized(draft.title, props.todo.locale)}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    <CourseWhen course={draft} locale={props.todo.locale} />
+                  </span>
+                  <PastDraftNote context={context} course={draft} />
                 </span>
-                <span className="block text-sm text-muted-foreground">
-                  <CourseWhen course={draft} locale={props.todo.locale} />
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Link
+                    className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
+                    params={{ courseId: draft._id }}
+                    to="/admin/courses/$courseId"
+                  >
+                    {m.admin_overview_draft_open()}
+                  </Link>
+                  {publishable.includes(draft) ? null : (
+                    <Link
+                      className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
+                      search={{ copy: draft._id }}
+                      to="/admin/courses/new"
+                    >
+                      {m.admin_course_copy()}
+                    </Link>
+                  )}
+                  <DraftActions context={context} course={draft} />
                 </span>
-              </span>
-              <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <Link
-                  className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}
-                  params={{ courseId: draft._id }}
-                  to="/admin/courses/$courseId"
-                >
-                  {m.admin_overview_draft_open()}
-                </Link>
-                <PublishCourseButton
-                  course={draft}
-                  locale={props.todo.locale}
-                  onPublish={props.todo.onPublish}
-                />
-              </span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
-        {drafts.length > 1 ? (
+        {publishable.length > 1 ? (
           <div className="mt-3">
             <PublishDraftsButton
-              drafts={drafts}
+              drafts={publishable}
               locale={props.todo.locale}
               onPublish={props.todo.onPublish}
             />
@@ -178,7 +208,7 @@ function EmailProblemsAttention(props: { todo: EmailProblemsTodo }) {
 }
 
 /**
- * What needs Sofie: emails that didn't arrive, drafts to publish, seller
+ * What needs Sofie: emails that didn't arrive, drafts to go through, seller
  * details to fill in, bookings waiting to be marked paid, and her calendar
  * address while no calendar app has fetched it.
  */
@@ -286,7 +316,7 @@ function OpenCourse(props: { course: PublicCourse; locale: Locale }) {
 }
 
 /**
- * The admin's start page: what needs Sofie (emails that didn't arrive, drafts to review and publish,
+ * The admin's start page: what needs Sofie (emails that didn't arrive, drafts to go through,
  * bookings to mark paid, seller details to fill in), what is open for booking with the places left on
  * each day, and the latest bookings. Before there is anything, each part
  * says what it is for and what to do next.
@@ -302,6 +332,8 @@ export function OverviewView(props: {
    * while they have none.
    */
   calendarFetched: boolean;
+  /** By course id (`bookings.counts`); a course missing here has no bookings. */
+  counts: ReadonlyMap<string, CourseBookingCount>;
   /** How many courses there are in all, drafts included. */
   courseCount: number;
   /** The drafts, in the admin's order (soonest first). */
@@ -311,6 +343,8 @@ export function OverviewView(props: {
   /** Whether the seller details receipts need are saved. */
   hasSeller: boolean;
   locale: Locale;
+  /** Deletes a draft (`courses.remove`). */
+  onDeleteCourse: DeleteCourse;
   /** Marks an email problem handled (`bookings.dismissEmailProblem`). */
   onDismissEmailProblem: (id: EmailProblem["id"]) => Promise<void>;
   onPublish: PublishCourses;
@@ -318,6 +352,8 @@ export function OverviewView(props: {
   onRetryEmail: (id: EmailProblem["id"]) => Promise<void>;
   /** The courses the site shows as open. */
   openCourses: ReadonlyArray<PublicCourse>;
+  /** `YYYY-MM-DD`, in Stockholm: a draft that has ended can't be published. */
+  today: string;
 }) {
   const unpaid = props.bookings.filter((booking) => booking.status === "booked").length;
   return (
@@ -332,7 +368,14 @@ export function OverviewView(props: {
         <h2 className="font-display text-2xl uppercase">{m.admin_overview_attention()}</h2>
         <NeedsAttention
           calendarFetched={props.calendarFetched}
-          drafts={{ drafts: props.drafts, locale: props.locale, onPublish: props.onPublish }}
+          drafts={{
+            counts: props.counts,
+            drafts: props.drafts,
+            locale: props.locale,
+            onDelete: props.onDeleteCourse,
+            onPublish: props.onPublish,
+            today: props.today,
+          }}
           emails={{
             locale: props.locale,
             onDismiss: props.onDismissEmailProblem,

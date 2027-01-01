@@ -493,7 +493,7 @@ Seven sections, in the header of every admin page:
 
 | Route                                                                                                         | What                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                                         |
+| `/admin`                                                                                                      | Overview: what needs Sofie (emails that didn't arrive, drafts to publish or delete, bookings to mark paid, seller details missing, the admin's own calendar address not yet in any calendar), what is open with the places left, the latest bookings                                                                                                                                               |
 | `/admin/courses`, `/admin/courses/new` (`?copy=<id>`, `?single=true`), `/admin/courses/$courseId`             | The course list with bookings per course; one course: its bookings in short (below), then its form                                                                                                                                                                                                                                                                                                 |
 | `/admin/bookings` (`?course=`, `?status=`)                                                                    | The one list of bookings, filtered in the address, so every count and link elsewhere leads to it filtered. CSV and receipts (a zip of PDFs) of what the filter shows, named after the filters and the content. `/admin/courses/$courseId/bookings` redirects (301) here                                                                                                                            |
 | `/admin/bookings/$reference` (`?course=`, `?status=`: the list to go back to)                                 | One booking in full: payment, "mark as paid", "cancel", its receipt as PDF, health and injuries, emails, history. A deleted course's booking works the same                                                                                                                                                                                                                                        |
@@ -541,9 +541,17 @@ Seven sections, in the header of every admin page:
   three) and highlighted in the course list, each with "Publicera", which
   asks first and says what publishing does (shown on the site, bookable).
   "Publicera flera" ticks several drafts (none ticked to begin with) and
-  publishes them together. Both call `courses.update` with `status: "open"`
-  per course (`publishCourses`); a refusal, such as a draft whose date has
-  passed, is said in the dialog.
+  publishes them together; it shows when more than one can be published.
+  Both call `courses.update` with `status: "open"` per course
+  (`publishCourses`); a refusal is said in the dialog.
+- **Deleting a draft** ([`draft-actions.tsx`](src/components/admin/draft-actions.tsx),
+  shared by the course list and the to-do on `/admin`): a draft nobody has
+  a place on (no unpaid, paid or free booking) has "Ta bort", which asks
+  first and calls `courses.remove`. A draft whose last class has passed
+  can't be published (the backend refuses), so it has no "Publicera": it
+  says why, and suggests deleting it or copying it to a new round, or
+  closing or copying it when it has bookings. Any course can be deleted from its own
+  page.
 - **Empty states** say what a section is for and what to do next
   (`EmptyState` in [`admin-ui.tsx`](src/components/admin/admin-ui.tsx)): a
   new site starts with every section empty.

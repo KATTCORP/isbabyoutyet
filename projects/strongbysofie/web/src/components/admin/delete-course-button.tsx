@@ -9,30 +9,36 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
-import { Button } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { useTransition } from "react";
+import type { ReactElement } from "react";
 
 import { m } from "@/paraglide/messages";
 
 /**
  * Delete a course after a confirmation. The dialog stays open, busy, until
  * the delete settles. `onDelete` owns what happens next
- * (navigating away, or showing why it failed).
+ * (navigating away, or showing why it failed). `trigger` is the button that
+ * asks. A draft was not on the site, so the question doesn't say it leaves it.
  *
  * @internal Exported for tests.
  */
-export function DeleteCourseButton(props: { onDelete: () => Promise<void>; title: string }) {
+export function DeleteCourseButton(props: {
+  draft: boolean;
+  onDelete: () => Promise<void>;
+  title: string;
+  trigger: ReactElement;
+}) {
   const [deleting, startDelete] = useTransition();
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button type="button" variant="destructive" />}>
-        {m.admin_delete_course()}
-      </AlertDialogTrigger>
+      <AlertDialogTrigger render={props.trigger} />
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{m.admin_delete_title({ title: props.title })}</AlertDialogTitle>
-          <AlertDialogDescription>{m.admin_delete_description()}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {props.draft ? m.admin_delete_draft_description() : m.admin_delete_description()}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{m.admin_delete_keep()}</AlertDialogCancel>

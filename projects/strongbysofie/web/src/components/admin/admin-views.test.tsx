@@ -11,6 +11,7 @@ import { AdminCourseListView } from "@/components/admin/course-list-view";
 import { CustomersView } from "@/components/admin/customers-view";
 import type { OnDownloadReceipts } from "@/components/admin/download-receipts-button";
 import { DeleteCourseButton } from "@/components/admin/delete-course-button";
+import type { DeleteCourse } from "@/components/admin/draft-actions";
 import { OverviewView } from "@/components/admin/overview-view";
 import type { PublishCourses } from "@/components/admin/publish-course";
 import type { BookingSummary, EmailProblem } from "@/lib/admin-bookings";
@@ -139,6 +140,7 @@ test("the course list shows every course with its status and bookings, linking t
       ]}
       filter="all"
       locale="sv"
+      onDelete={vi.fn<DeleteCourse>()}
       onPublish={vi.fn<PublishCourses>()}
       today={TODAY}
     />,
@@ -174,6 +176,7 @@ test("a single class is listed by its date, not as a start and a number of weeks
       courses={[course({ startDate: "2026-12-29", weeks: 1 })]}
       filter="all"
       locale="sv"
+      onDelete={vi.fn<DeleteCourse>()}
       onPublish={vi.fn<PublishCourses>()}
       today="2026-12-16"
     />,
@@ -191,6 +194,7 @@ test("with no courses, the list says what a course is and offers the first one",
       courses={[]}
       filter="all"
       locale="sv"
+      onDelete={vi.fn<DeleteCourse>()}
       onPublish={vi.fn<PublishCourses>()}
       today={TODAY}
     />,
@@ -205,15 +209,18 @@ test("a brand new site's overview says what each part is for and what to do firs
     <OverviewView
       bookings={[]}
       calendarFetched={false}
+      counts={new Map()}
       courseCount={0}
       drafts={[]}
       emailProblems={[]}
       hasSeller={false}
       locale="sv"
+      onDeleteCourse={vi.fn<DeleteCourse>()}
       onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
       onRetryEmail={vi.fn()}
       openCourses={[]}
+      today={TODAY}
     />,
   );
 
@@ -237,15 +244,18 @@ test("the overview shows what needs Sofie, what is open with the places left, an
     <OverviewView
       bookings={[BEA_PAID, ...many]}
       calendarFetched
+      counts={new Map()}
       courseCount={3}
       drafts={[]}
       emailProblems={[]}
       hasSeller
       locale="sv"
+      onDeleteCourse={vi.fn<DeleteCourse>()}
       onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
       onRetryEmail={vi.fn()}
       openCourses={open}
+      today={TODAY}
     />,
   );
 
@@ -279,15 +289,18 @@ test("with everything paid and the seller saved there is nothing to do, and cour
       <OverviewView
         bookings={[BEA_PAID]}
         calendarFetched
+        counts={new Map()}
         courseCount={2}
         drafts={[]}
         emailProblems={[]}
         hasSeller
         locale="sv"
+        onDeleteCourse={vi.fn<DeleteCourse>()}
         onDismissEmailProblem={vi.fn()}
         onPublish={vi.fn<PublishCourses>()}
         onRetryEmail={vi.fn()}
         openCourses={[]}
+        today={TODAY}
       />,
     );
     expect(screen.getByText(m.admin_overview_all_good())).toBeTruthy();
@@ -297,15 +310,18 @@ test("with everything paid and the seller saved there is nothing to do, and cour
     <OverviewView
       bookings={[BEA_PAID]}
       calendarFetched
+      counts={new Map()}
       courseCount={2}
       drafts={[]}
       emailProblems={[]}
       hasSeller
       locale="sv"
+      onDeleteCourse={vi.fn<DeleteCourse>()}
       onDismissEmailProblem={vi.fn()}
       onPublish={vi.fn<PublishCourses>()}
       onRetryEmail={vi.fn()}
       openCourses={[unlimited]}
+      today={TODAY}
     />,
   );
   expect(screen.getByText(m.admin_overview_no_limit())).toBeTruthy();
@@ -317,15 +333,18 @@ test("until a calendar app has fetched the admin's own calendar address, the ove
       <OverviewView
         bookings={[]}
         calendarFetched={calendarFetched}
+        counts={new Map()}
         courseCount={0}
         drafts={[]}
         emailProblems={[]}
         hasSeller
         locale="sv"
+        onDeleteCourse={vi.fn<DeleteCourse>()}
         onDismissEmailProblem={vi.fn()}
         onPublish={vi.fn<PublishCourses>()}
         onRetryEmail={vi.fn()}
         openCourses={[]}
+        today={TODAY}
       />,
     );
     const todo = document.querySelector('[data-attention="calendar"]');
@@ -363,6 +382,7 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
     <OverviewView
       bookings={[BEA_PAID]}
       calendarFetched
+      counts={new Map()}
       courseCount={1}
       drafts={[]}
       emailProblems={[
@@ -393,10 +413,12 @@ test("emails that didn't arrive are the first to-do, each leading to its booking
       ]}
       hasSeller
       locale="sv"
+      onDeleteCourse={vi.fn<DeleteCourse>()}
       onDismissEmailProblem={onDismiss}
       onPublish={vi.fn<PublishCourses>()}
       onRetryEmail={onRetry}
       openCourses={[]}
+      today={TODAY}
     />,
   );
 
@@ -754,11 +776,17 @@ test("a signed-in non-admin is told so and can sign out", async () => {
 test("deleting a course asks first", async () => {
   const onDelete = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   using _view = await renderWithRouter(
-    <DeleteCourseButton onDelete={onDelete} title="Tjejträning" />,
+    <DeleteCourseButton
+      draft={false}
+      onDelete={onDelete}
+      title="Tjejträning"
+      trigger={<button type="button">{m.admin_delete_course()}</button>}
+    />,
   );
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_delete_course() }));
   expect(await screen.findByText(m.admin_delete_title({ title: "Tjejträning" }))).toBeTruthy();
+  expect(screen.getByText(m.admin_delete_description())).toBeTruthy();
   expect(onDelete).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: m.admin_delete_confirm() }));
