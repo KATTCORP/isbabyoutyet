@@ -17,6 +17,10 @@ import { m } from "@/paraglide/messages";
 import { calendarPopovers } from "@/test/calendarPopover";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
+// The form refuses a course that is over, and the courses below have fixed
+// dates: every test here runs on a day before them.
+vi.useFakeTimers({ now: new Date("2026-12-16T12:00:00.000Z"), toFake: ["Date"] });
+
 function placeholder(slug: string): PublicCourse {
   const course = PLACEHOLDER_COURSES.find((candidate) => candidate.slug === slug);
   if (!course) {
