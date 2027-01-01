@@ -549,8 +549,8 @@ Seven sections, in the header of every admin page:
   a place on (no unpaid, paid or free booking) has "Ta bort", which asks
   first and calls `courses.remove`. A draft whose last class has passed
   can't be published (the backend refuses), so it has no "Publicera": it
-  says why, and suggests deleting it or copying it to a new round, or only
-  copying it when it has bookings. Any course can be deleted from its own
+  says why, and suggests deleting it or copying it to a new round, or
+  closing or copying it when it has bookings. Any course can be deleted from its own
   page.
 - **Empty states** say what a section is for and what to do next
   (`EmptyState` in [`admin-ui.tsx`](src/components/admin/admin-ui.tsx)): a

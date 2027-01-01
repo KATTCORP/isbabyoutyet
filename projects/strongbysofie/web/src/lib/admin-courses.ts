@@ -38,7 +38,7 @@ export type CourseGroup = (typeof COURSE_GROUPS)[number];
 /** The places left on one session day (`bookings.counts`); `null` is no limit. */
 export type DaySpots = { readonly id: string; readonly spotsLeft: number | null };
 
-/** A course's bookings (`bookings.counts`): unpaid, paid, and the places left on each day. */
+/** A course's bookings (`bookings.counts`): unpaid, paid, let in for free, and the places left on each day. */
 export type CourseBookingCount = {
   readonly booked: number;
   readonly free: number;

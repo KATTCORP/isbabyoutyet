@@ -7,6 +7,7 @@ import { AdminCourseListView } from "@/components/admin/course-list-view";
 import type { DeleteCourse } from "@/components/admin/draft-actions";
 import { OverviewView } from "@/components/admin/overview-view";
 import type { PublishCourses } from "@/components/admin/publish-course";
+import { NO_BOOKINGS } from "@/lib/admin-courses";
 import type { AdminCourseSummary, CourseBookingCount, CourseFilter } from "@/lib/admin-courses";
 import { m } from "@/paraglide/messages";
 import { adminCourse, courseId } from "@/test/adminFixtures";
@@ -62,9 +63,10 @@ const COUNTS = new Map<string, CourseBookingCount>([
   ["full", { booked: 0, free: 0, paid: 8, sessions: [{ id: "tue", spotsLeft: 0 }] }],
 ]);
 
-/** `COUNTS`, with someone booked on a course. */
-function bookedOn(id: string) {
-  return new Map([...COUNTS, [id, { booked: 0, free: 1, paid: 0, sessions: [] }] as const]);
+/** `COUNTS`, with one place taken on a course: unpaid, paid or let in for free. */
+function bookedOn(id: string, kind: "booked" | "free" | "paid") {
+  const count: CourseBookingCount = { ...NO_BOOKINGS, [kind]: 1 };
+  return new Map([...COUNTS, [id, count] as const]);
 }
 
 type ListProps = {
@@ -344,18 +346,21 @@ test("a failed delete says so", async () => {
   });
 });
 
-test("a draft with a booking can be published but not deleted from the list", async () => {
-  using _view = await renderList({
-    counts: bookedOn("christmas"),
-    courses: [CHRISTMAS],
-    filter: "all",
-    onPublish: publishing(),
-  });
+test.each(["booked", "paid", "free"] as const)(
+  "a draft with a booking (%s) can be published but not deleted from the list",
+  async (kind) => {
+    using _view = await renderList({
+      counts: bookedOn("christmas", kind),
+      courses: [CHRISTMAS],
+      filter: "all",
+      onPublish: publishing(),
+    });
 
-  const christmas = row("julpass-2026");
-  expect(within(christmas).getByRole("button", { name: m.admin_publish() })).toBeTruthy();
-  expect(deleteButton(christmas, "Julpass")).toBeNull();
-});
+    const christmas = row("julpass-2026");
+    expect(within(christmas).getByRole("button", { name: m.admin_publish() })).toBeTruthy();
+    expect(deleteButton(christmas, "Julpass")).toBeNull();
+  },
+);
 
 test("a draft whose date has passed suggests deleting it instead of publishing it", async () => {
   using _view = await renderList({ courses: [LUCIA], filter: "all", onPublish: publishing() });
@@ -367,9 +372,9 @@ test("a draft whose date has passed suggests deleting it instead of publishing i
   expect(within(lucia).getByRole("link", { name: m.admin_course_copy() })).toBeTruthy();
 });
 
-test("a past draft with a booking suggests only copying it", async () => {
+test("a past draft with a booking suggests closing or copying it", async () => {
   using _view = await renderList({
-    counts: bookedOn("lucia"),
+    counts: bookedOn("lucia", "booked"),
     courses: [LUCIA],
     filter: "all",
     onPublish: publishing(),
@@ -507,7 +512,7 @@ test("the overview's past drafts can be deleted or copied, not published", async
 
 test("with only past drafts the overview doesn't ask to publish, nor to delete a booked one", async () => {
   using _view = await renderOverview({
-    counts: bookedOn("lucia"),
+    counts: bookedOn("lucia", "booked"),
     drafts: [LUCIA],
     onPublish: publishing(),
   });

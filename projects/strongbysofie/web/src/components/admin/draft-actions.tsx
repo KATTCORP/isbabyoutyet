@@ -36,9 +36,9 @@ export function PastDraftNote(props: { context: DraftContext; course: AdminCours
     return null;
   }
   return (
-    <p className="text-sm" data-past-draft="">
+    <span className="block text-sm" data-past-draft="">
       {isUnbooked(props.context.count) ? m.admin_draft_past() : m.admin_draft_past_booked()}
-    </p>
+    </span>
   );
 }
 

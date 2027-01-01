@@ -161,8 +161,9 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
  * first (soonest first, highlighted, each with "Publicera" and several at
  * once, or what to do with one whose date has passed), then what is open,
  * then what is full, then what is over (most recent first). Full and past
- * courses are greyed out with the reason as their badge. A filter in the address narrows it to one part. Before there
- * is a course, it says what a course is and offers the first one.
+ * courses are greyed out with the reason as their badge. A filter in the
+ * address narrows it to one part. Before there is a course, it says what a
+ * course is and offers the first one.
  *
  * @internal Exported for tests.
  */
