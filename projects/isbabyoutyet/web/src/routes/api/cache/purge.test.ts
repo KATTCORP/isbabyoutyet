@@ -15,6 +15,7 @@ function vercelRuntime(
   purge: { dangerouslyDeleteByTag: () => Promise<void> } | null,
 ): AsyncDisposable {
   vi.stubEnv("BETTER_AUTH_SECRET", SECRET);
+  vi.stubEnv("WEB_BACKEND_SECRET", undefined);
   if (purge) {
     vi.stubGlobal(Symbol.for("@vercel/request-context"), { get: () => ({ purge }) });
   }
@@ -67,4 +68,18 @@ test("says so where there is no CDN to purge, instead of claiming a purge", asyn
   });
 
   expect(response.status).toBe(503);
+});
+
+test("takes only WEB_BACKEND_SECRET's token once that is set", async () => {
+  const dangerouslyDeleteByTag = vi.fn(async () => {});
+  await using _runtime = vercelRuntime({ dangerouslyDeleteByTag });
+  vi.stubEnv("WEB_BACKEND_SECRET", "purge-secret");
+
+  const statusWith = async (secret: string) => {
+    const token = await cdnPurgeToken({ app: CDN_PURGE_APP, secret });
+    return (await handle({ request: purgeRequest(token) })).status;
+  };
+
+  expect(await statusWith("purge-secret")).toBe(200);
+  expect(await statusWith(SECRET)).toBe(401);
 });

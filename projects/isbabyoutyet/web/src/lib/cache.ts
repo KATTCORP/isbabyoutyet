@@ -170,7 +170,7 @@ function varyWithoutCookie(vary: string) {
     .join(", ");
 }
 
-function isShared(response: Response) {
+export function isShared(response: Response) {
   return /\bs-maxage=/.test(response.headers.get("Vercel-CDN-Cache-Control") ?? "");
 }
 

@@ -39,6 +39,7 @@ type Env = {
   readonly VAPID_PUBLIC_KEY: string | undefined;
   readonly VAPID_SUBJECT: string | undefined;
   readonly VERCEL_ENV: "production" | "preview" | undefined;
+  readonly WEB_BACKEND_SECRET: string | undefined;
 };
 
 /**

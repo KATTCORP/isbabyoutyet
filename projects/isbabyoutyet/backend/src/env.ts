@@ -10,6 +10,7 @@ export const convexEnvSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().min(1),
   VAPID_SUBJECT: z.string().optional().default("mailto:admin@isbabyoutyet.com"),
   VERCEL_ENV: z.enum(["production", "preview"]).optional(),
+  WEB_BACKEND_SECRET: z.string().min(1).optional(),
 });
 
 /** The environment variables a Convex deployment is given, before the schema's defaults. */

@@ -141,6 +141,10 @@ the numbers were measured on it.
   over: purges are limited to 5 a minute (25 at once) on any plan, so batch tags;
   a purge only covers the entrypoint that calls it; and Vercel's per-deployment
   cache maps to the default here, so every deploy renders each page anew.
+- **Pages that differ for signed-in visitors:** `Vary: Cookie` would be safe but
+  give every analytics cookie its own copy. Is Baby Out Yet? puts an uncached
+  entrypoint before the cached one instead
+  ([how](isbabyoutyet/web/README.md#caching-there)).
 
 ## Rules for every `projects/*/web`
 

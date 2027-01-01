@@ -73,6 +73,33 @@ test("an address nobody signed counts for nothing, and is reported without it", 
   );
 });
 
+test("WEB_BACKEND_SECRET signs addresses instead, once it is set", async () => {
+  vi.stubEnv("WEB_BACKEND_SECRET", "web-backend-secret");
+  using _env = {
+    [Symbol.dispose]: () => {
+      vi.unstubAllEnvs();
+    },
+  } satisfies Disposable;
+  using error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const t = convexTest(schema, modules);
+  registerComponents(t);
+
+  for (const [ip, secret] of [
+    ["198.51.100.1", "web-backend-secret"],
+    ["198.51.100.2", process.env.BETTER_AUTH_SECRET ?? ""],
+  ] as const) {
+    await t.fetch("/api/auth/get-session", {
+      headers: { ...CONVEX_BACKEND_IP, [CLIENT_IP_HEADER]: await signClientIp({ ip, secret }) },
+    });
+  }
+
+  expect((await rateLimitKeys(t)).toSorted()).toEqual([
+    "198.51.100.1|/get-session",
+    "203.0.113.7|/get-session",
+  ]);
+  expect(error).toHaveBeenCalledTimes(1);
+});
+
 test("a session doesn't keep the visitor's address", async () => {
   const t = convexTest(schema, modules);
   registerComponents(t);
