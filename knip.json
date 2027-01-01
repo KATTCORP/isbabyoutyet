@@ -57,7 +57,7 @@
         "src/test/stubJsdomWindow.ts!"
       ]
     },
-    "projects/{marvetta,sous-vide-guide}": {
+    "projects/{isbabyoutyet,marvetta,sous-vide-guide}": {
       "entry": ["alchemy.run.ts!"]
     },
     "projects/strongbysofie/web": {

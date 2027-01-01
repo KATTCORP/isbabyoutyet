@@ -1,0 +1,26 @@
+{
+  "name": "@isbabyoutyet/stack",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "oxlint alchemy.run.ts",
+    "lint-fix": "oxlint --fix alchemy.run.ts",
+    "format": "oxfmt *.ts *.json && oxlint --fix alchemy.run.ts",
+    "format:check": "oxfmt --check *.ts *.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@alchemy.run/convex": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@isbabyoutyet/backend": "workspace:*",
+    "@isbabyoutyet/web": "workspace:*",
+    "@workspace/alchemy-convex": "workspace:*",
+    "@workspace/tsconfig": "workspace:*",
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

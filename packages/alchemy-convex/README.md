@@ -3,29 +3,32 @@
 A project's `alchemy.run.ts` uses the official
 [`@alchemy.run/convex`](https://alchemy.run/convex/setup)
 ([source](../../.repos/alchemy/packages/convex/src)) directly. This package adds
-two small things to it:
+three small things to it:
 
 - **`RunAfterPush`** runs migrations and seeds after each push, and holds the
   site back until they succeed. Alchemy pushes, but runs no functions.
+- **`projectOfProduction`** stops a deploy whose project ID leads to another
+  production than the one it names.
 - **`providers()`** is `Convex.providers()`, but a push refused over stored
   documents doesn't print them. GitHub shows this repo's logs to all.
   `RunAfterPush` hides what functions print, too. What is left names the
   function, request ID, table, document ID and validator. The rest is in the
   Convex dashboard.
 
-> No project uses this yet. On 2026-12-29 an older, larger wrapper around the
-> same Alchemy resources pushed, set variables, migrated, seeded, and made and
-> destroyed previews on the real Convex Cloud. **This version has not run there.**
-> New since then: production as a `Convex.Deployment`, and `Convex.DeployKey`.
+> [Is Baby Out Yet?](../../projects/isbabyoutyet/alchemy.run.ts) has the first
+> stack. On 2026-12-29 a copy of it ran on the real Convex Cloud and Cloudflare:
+> it adopted a production deployment, pushed, migrated, made and destroyed
+> previews, and refused to destroy production. Variables set by hand stayed as
+> they were.
 
 ## Example
 
 `projects/example/alchemy.run.ts`, for a project with `backend/` and `web/`:
 
 ```ts
-import { providers as cloudflare, state, Website, Worker } from "@alchemy.run/cloudflare";
-import * as Convex from "@alchemy.run/convex";
-import { providers as convex, RunAfterPush } from "@workspace/alchemy-convex";
+import { providers as cloudflare, state, Website } from "@alchemy.run/cloudflare";
+import { Deployment, Functions } from "@alchemy.run/convex";
+import { projectOfProduction, providers as convex, RunAfterPush } from "@workspace/alchemy-convex";
 import { runFunction } from "@workspace/convex-cli";
 import { Stack } from "alchemy";
 import { adopt } from "alchemy/AdoptPolicy";
@@ -49,11 +52,18 @@ export default Stack(
     const isProd = stage === "prod";
     const rootDir = `${import.meta.dirname}/backend`;
 
-    const deployment = yield* Convex.Deployment("Backend", {
-      project: { projectId: isProd ? 111_111 : 222_222 },
+    const deployment = yield* Deployment("Backend", {
+      project: {
+        projectId: isProd
+          ? yield* projectOfProduction({
+              deploymentName: "happy-otter-123",
+              projectId: 111_111,
+            }).pipe(Effect.orDie)
+          : 222_222,
+      },
       type: isProd ? "prod" : "preview",
     }).pipe(adopt(isProd), protect(isProd));
-    const functions = yield* Convex.Functions("Functions", {
+    const functions = yield* Functions("Functions", {
       deployment,
       env: { BETTER_AUTH_SECRET: yield* Config.Redacted("BETTER_AUTH_SECRET") },
       memo: false, // Else it misses changes in the workspace packages it imports.
@@ -69,9 +79,7 @@ export default Stack(
     const website = yield* Website.Vite("Website", {
       env: { VITE_CONVEX_SITE_URL: backend.siteUrl, VITE_CONVEX_URL: backend.url },
       name: isProd ? "example" : undefined,
-      preview: isProd
-        ? undefined
-        : { name: stage, of: yield* Worker.ref("Website", { stage: "prod" }) },
+      preview: isProd ? undefined : { name: stage, of: "example" },
       rootDir: `${import.meta.dirname}/web`,
     }).pipe(protect(isProd));
     return { url: website.url };
@@ -81,8 +89,13 @@ export default Stack(
 
 - **Take the URLs from `RunAfterPush`,** or the site won't wait. They are the
   `.convex.cloud` and `.convex.site` ones. For a custom domain, keep the wait:
-  `isProd ? Output.map(backend.url, () => "https://socket.example.com") : backend.url`
-  (`import * as Output from "alchemy/Output"`).
+  `isProd ? mapOutput(backend.url, () => "https://socket.example.com") : backend.url`
+  (`import { map as mapOutput } from "alchemy/Output"`).
+- **Name production's Worker in `preview.of`.** `Worker.ref` reads production's
+  state. Once that holds a secret, only production's passphrase opens it, and
+  every preview fails with "wrong passphrase".
+- **A mutation gets one second** on Convex Cloud, less than a local backend
+  allows. Hash passwords for a seed in an action.
 - `run` runs on every deploy, so it must be safe to repeat. Its key can only call
   functions and dies within the hour. Alchemy's state keeps it.
 
@@ -98,7 +111,9 @@ export default Stack(
 - **Never pass `--adopt`:** it overwrites those values.
 - **Never declare production's `Convex.Project`.** Alchemy would tag it, and
   `alchemy nuke` deletes the deployments of tagged projects, protected or not.
-- **Don't change production's `projectId`:** Alchemy would move the deployment.
+- **Keep `projectOfProduction`.** Alchemy adopts whatever production it finds in
+  the project, and pushes over it. If the ID changes later, it moves the
+  deployment there.
 - **Don't promote a preview to production:** the next deploy makes it a preview
   again, and closing the pull request deletes it.
 - **Don't mark a variable in `env` as secret in Convex** once it offers that. By
@@ -116,7 +131,7 @@ them, or destroy the stage and deploy again.
 - On GitHub, production's token goes in an environment that only `main` may use.
 - **`ALCHEMY_STATE_PASSPHRASE`** encrypts the secrets in Alchemy's state, which
   anyone with our Cloudflare token can read. Production and previews each get
-  their own. Put no secret in production's `Website` `env`: previews read it.
+  their own.
 
 ## Move a project over
 
@@ -125,7 +140,8 @@ them, or destroy the stage and deploy again.
 
 1. **Write the stack** next to `backend/` and `web/`, with a `package.json` that
    depends on both and on this package. `web/` must run on Workers first. List
-   every variable the backend reads in `env`. Leave the Vercel build alone.
+   every variable the backend reads in `env`, or none on `prod` to leave the live
+   ones to Convex, as Is Baby Out Yet? does. Leave the Vercel build alone.
 2. **Rehearse** in a copy you don't merge: another stack name and Worker, and a
    throwaway project that has a production deployment. Deploy `prod` twice, then
    deploy and destroy `pr-0`. Check the site's URLs, and that a variable set by

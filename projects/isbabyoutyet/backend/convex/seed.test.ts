@@ -181,6 +181,53 @@ test("seedDemoData creates the demo user and is idempotent", async () => {
   expect(babyCount).toBe(4);
 });
 
+test("createDemoLogins makes the logins seedDemoData would, and only once", async () => {
+  const t = await setup();
+  const logins = async () =>
+    await t.run(async (ctx) => {
+      const users = await ctx.runQuery(components.betterAuth.adapter.findMany, {
+        model: "user",
+        paginationOpts: { cursor: null, numItems: 10 },
+      });
+      return users.page.map((user: { _id: string; email: string }) => [user.email, user._id]);
+    });
+
+  await t.action(internal.seed.createDemoLogins, {});
+  const created = await logins();
+  await t.action(internal.seed.createDemoLogins, {});
+  await t.mutation(internal.seed.seedDemoData, {});
+
+  expect(created).toHaveLength(3);
+  expect(await logins()).toEqual(created);
+});
+
+test("createDemoLogins gives a password to a login that was cut short", async () => {
+  const t = await setup();
+  await t.run(async (ctx) => {
+    await ctx.runMutation(components.betterAuth.adapter.create, {
+      input: {
+        data: {
+          createdAt: 0,
+          email: DEMO_USER.email,
+          emailVerified: false,
+          name: DEMO_USER.name,
+          updatedAt: 0,
+        },
+        model: "user",
+      },
+    });
+  });
+
+  await t.action(internal.seed.createDemoLogins, {});
+
+  const response = await t.fetch("/api/auth/sign-in/email", {
+    body: JSON.stringify({ email: DEMO_USER.email, password: DEMO_USER.password }),
+    headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
+    method: "POST",
+  });
+  expect(response.status).toBe(200);
+});
+
 test("seedDemoData creates an empty demo user with no babies", async () => {
   const t = await setup();
 

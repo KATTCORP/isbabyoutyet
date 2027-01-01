@@ -47,6 +47,7 @@ const happyReplies = {
     ),
   "run migrations:deploymentStatus": () => Effect.succeed('{"failed":[],"isDone":true}'),
   "run migrations:runAll": () => Effect.succeed('{"status":"done"}'),
+  "run seed:createDemoLogins": () => Effect.succeed(""),
   "run seed:seedDemoData": () => Effect.succeed(""),
 } satisfies Record<string, Reply>;
 
@@ -133,6 +134,7 @@ describe("configureVercel", () => {
         ["env", "set", "--force", "--preview-name", "feat/demo"],
         ["run", "migrations:runAll", "{}", "--preview-name", "feat/demo"],
         ["run", "migrations:deploymentStatus", "{}", "--preview-name", "feat/demo"],
+        ["run", "seed:createDemoLogins", "{}", "--preview-name", "feat/demo"],
         ["run", "seed:seedDemoData", "{}", "--preview-name", "feat/demo"],
         ["run", "homepageDemo:hasCompletePhotoSet", "{}", "--preview-name", "feat/demo"],
         ["run", "homepageDemo:refreshAll", '{"photos":{}}', "--preview-name", "feat/demo"],

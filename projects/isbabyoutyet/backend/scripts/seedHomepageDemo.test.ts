@@ -43,14 +43,14 @@ function fakeConvexCli(replies: Partial<Record<string, Reply>>): FakeConvex {
 
 const CountArgs = Schema.fromJsonString(Schema.Struct({ count: Schema.Number }));
 
-/** `<UPLOAD_URL>/<photo index>/<render>`, so each upload's storage id names its slot. */
+/** `<UPLOAD_URL>/<photo index>/<render>?token=signed`, so each upload's storage id names its slot. */
 const seedingReplies = {
   "homepageDemo:generatePhotoUploadUrls": (args) => {
     const count = Schema.decodeUnknownSync(CountArgs)(args[2]).count;
     const urls = Array.from({ length: count }, (_, i) => ({
-      photo: `${UPLOAD_URL}/${i}/photo`,
-      pushImage: `${UPLOAD_URL}/${i}/pushImage`,
-      thumbnail: `${UPLOAD_URL}/${i}/thumbnail`,
+      photo: `${UPLOAD_URL}/${i}/photo?token=signed`,
+      pushImage: `${UPLOAD_URL}/${i}/pushImage?token=signed`,
+      thumbnail: `${UPLOAD_URL}/${i}/thumbnail?token=signed`,
     }));
     return Effect.succeed(JSON.stringify(urls));
   },
@@ -89,7 +89,9 @@ function fakeUploads(opts: { reachable: boolean }): FakeUploads {
           ? Effect.succeed(
               HttpClientResponse.fromWeb(
                 request,
-                Response.json({ storageId: `stored:${request.url.slice(UPLOAD_URL.length + 1)}` }),
+                Response.json({
+                  storageId: `stored:${request.url.slice(UPLOAD_URL.length + 1).replace(/\?.*$/u, "")}`,
+                }),
               ),
             )
           : Effect.fail(
@@ -312,7 +314,9 @@ describe("seedHomepageDemoPhotos", () => {
       });
 
       const error = Option.getOrThrow(Result.getFailure(run.result));
-      expect(HttpClientError.isHttpClientError(error)).toBe(true);
+      expect(error.message).toContain(`Could not upload a photo: `);
+      expect(error.message).toContain(UPLOAD_URL);
+      expect(error.message).not.toContain("signed");
       expect(convex.callsTo("homepageDemo:refreshAll")).toStrictEqual([]);
     }),
   );

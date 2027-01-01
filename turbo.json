@@ -41,7 +41,10 @@
         "node_modules/.cache/tsbuildinfo.convex.json"
       ]
     },
-    // Reads none of the app's types, so it needs no build of it.
+    // They read no types that need a build of the app.
+    "@isbabyoutyet/stack#typecheck": {
+      "dependsOn": []
+    },
     "@sous-vide-guide/stack#typecheck": {
       "dependsOn": []
     },

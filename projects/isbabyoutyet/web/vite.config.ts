@@ -159,8 +159,9 @@ const config = defineConfig((env) => ({
     // https://tanstack.com/devtools/latest/docs/quick-start#vite-plugin
     // Preview sets VITE_HAS_DEMO_LOGIN so `vite build` keeps the UI; production
     // leaves it unset and the plugin strips every TanStack Devtools import.
-    // Local `vite dev` never runs the strip pass. On Vercel it comes from
-    // `.env.production.local`, so read it the way `import.meta.env` does.
+    // Local `vite dev` never runs the strip pass. It comes from
+    // `.env.production.local` on Vercel and `.env.preview` on Cloudflare, so
+    // read it the way `import.meta.env` does.
     devtools({
       removeDevtoolsOnBuild:
         loadEnv(env.mode, import.meta.dirname, "VITE_").VITE_HAS_DEMO_LOGIN !== "true",

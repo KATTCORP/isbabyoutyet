@@ -41,6 +41,14 @@ class ImageProcessingError extends Schema.TaggedError<ImageProcessingError>()(
   }
 }
 
+class PhotoUploadError extends Schema.TaggedError<PhotoUploadError>()("PhotoUploadError", {
+  reason: Schema.String,
+}) {
+  override get message() {
+    return `Could not upload a photo: ${this.reason}`;
+  }
+}
+
 const readPhotos = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   return yield* Effect.forEach(HOMEPAGE_DEMO_PHOTO_KEYS, (key) => {
@@ -109,14 +117,20 @@ function renderDerivatives(photo: { bytes: Buffer; filePath: string }) {
 
 const UploadResponse = Schema.Struct({ storageId: Schema.NonEmptyString });
 
-const postBytes = Effect.fn("postBytes")(function* (opts: { bytes: Buffer; uploadUrl: string }) {
-  const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
-  const response = yield* client.post(opts.uploadUrl, {
-    body: HttpBody.uint8Array(new Uint8Array(opts.bytes), "image/jpeg"),
-  });
-  const payload = yield* HttpClientResponse.schemaBodyJson(UploadResponse)(response);
-  return payload.storageId;
-});
+const postBytes = Effect.fn("postBytes")(
+  function* (opts: { bytes: Buffer; uploadUrl: string }) {
+    const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
+    const response = yield* client.post(opts.uploadUrl, {
+      body: HttpBody.uint8Array(new Uint8Array(opts.bytes), "image/jpeg"),
+    });
+    const payload = yield* HttpClientResponse.schemaBodyJson(UploadResponse)(response);
+    return payload.storageId;
+  },
+  // Without the URL's token, which lets anyone upload: logs can be public.
+  Effect.mapError(
+    (error) => new PhotoUploadError({ reason: error.message.replaceAll(/\?[^\s)]*/gu, "") }),
+  ),
+);
 
 /** Storage ids per photo; `refreshAll` with `{}` seeds the fixture text without photos. */
 type UploadedPhotos = Partial<

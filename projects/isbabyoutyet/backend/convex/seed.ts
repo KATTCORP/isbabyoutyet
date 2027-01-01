@@ -1,5 +1,7 @@
+import { v } from "convex/values";
 import { components } from "./_generated/api";
-import type { MutationCtx } from "./_generated/server";
+import { internalAction } from "./_generated/server";
+import type { ActionCtx, MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { createAuth } from "./auth";
 import {
@@ -149,6 +151,22 @@ export const seedDemoData = internalMutationWithTriggers({
   handler: seedDemoDataHandler,
 });
 
+/**
+ * Creates the demo logins that are missing. An action, because `seedDemoData`
+ * runs out of time on Convex Cloud: a mutation gets a second, and hashing three
+ * passwords takes longer. Run it first, and that finds them there.
+ */
+export const createDemoLogins = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    for (const user of [DEMO_USER, DEMO_EMPTY_USER, DEMO_COPARENT_USER]) {
+      await ensureAuthUser(ctx, user);
+    }
+    return null;
+  },
+  returns: v.null(),
+});
+
 /** Alias kept so older `--preview-run seed:seedPreviewData` refs keep working. */
 export const seedPreviewData = internalMutationWithTriggers({
   args: {},
@@ -156,7 +174,7 @@ export const seedPreviewData = internalMutationWithTriggers({
 });
 
 async function ensureAuthUser(
-  ctx: MutationCtx,
+  ctx: ActionCtx | MutationCtx,
   user: { email: string; name: string; password: string },
 ) {
   const existing = await ctx.runQuery(components.betterAuth.adapter.findOne, {
@@ -164,11 +182,22 @@ async function ensureAuthUser(
     where: [{ field: "email", value: user.email }],
   });
 
+  const auth = createAuth(ctx);
   if (existing) {
-    return String(existing._id);
+    const userId = String(existing._id);
+    // In an action, a run cut short can leave a user without a password.
+    const { internalAdapter, password } = await auth.$context;
+    if ((await internalAdapter.findAccounts(userId)).length === 0) {
+      await internalAdapter.linkAccount({
+        accountId: userId,
+        password: await password.hash(user.password),
+        providerId: "credential",
+        userId,
+      });
+    }
+    return userId;
   }
 
-  const auth = createAuth(ctx);
   const result = await auth.api.signUpEmail({
     body: {
       email: user.email,
