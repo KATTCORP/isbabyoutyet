@@ -25,8 +25,8 @@
         "src/instrument.server.ts!",
         "src/server.ts!",
         "src/server.workers.ts!",
-        "src/lib/og-renderer.workerd.ts!",
         "src/lib/purge-cdn.workerd.ts!",
+        "compiled-wasm.ts!",
         "src/start.ts!",
         "src/test/cloudflareWorkers.ts!",
         "src/test/stubJsdomWindow.ts!",
@@ -94,13 +94,7 @@
       ]
     },
     "projects/isbabyoutyet/backend": {
-      "entry": [
-        "scripts/configureVercel.ts!",
-        "scripts/deployVercel.ts!",
-        "scripts/ensureLocalEnv.ts!",
-        "scripts/seedHomepageDemo.ts!",
-        "scripts/setupLogStream.ts!"
-      ]
+      "entry": ["scripts/ensureLocalEnv.ts!", "scripts/seedHomepageDemo.ts!"]
     },
     "packages/oxlint-plugins": {
       "entry": [

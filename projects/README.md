@@ -38,8 +38,9 @@ and about 6s without it.
 
 ## Cloudflare deploys
 
-Projects are moving from Vercel to Cloudflare Workers, one at a time. A moved
-project is deployed with [Alchemy](https://alchemy.run). So far:
+Every project but Strong by Sofie runs on Cloudflare Workers, deployed with
+[Alchemy](https://alchemy.run):
+[Is Baby Out Yet?](isbabyoutyet/README.md#deploy),
 [Sous Vide Guide](sous-vide-guide/web/README.md#deploy) and
 [Marvetta](marvetta/README.md).
 
@@ -61,7 +62,7 @@ projects/<name>/
   passes the deployment's URL to the build of `web/`. Follow
   [`alchemy-convex`](../packages/alchemy-convex/README.md): there, the line in
   `cloudflareProjects.ts` comes last.
-  [Is Baby Out Yet?](isbabyoutyet/README.md#on-cloudflare) is the first.
+  [Is Baby Out Yet?](isbabyoutyet/README.md#deploy) is the first.
 - **Existing Convex deployments hold live data.** Read
   [how to keep production safe](../packages/alchemy-convex/README.md#keep-production-safe)
   first.
@@ -92,7 +93,7 @@ once by hand (previews need it). Its Sentry DSN goes in the repository variable
   secrets. The rules are at the top of the workflow. The Cloudflare token is shared
   with preview jobs and reaches every Worker, so **only people trusted with
   production may push branches**. Only Is Baby Out Yet? has
-  any ([list](isbabyoutyet/README.md#on-cloudflare)).
+  any ([list](isbabyoutyet/README.md#deploy)).
 - Forks and Dependabot get no secrets, so they get no previews. GitHub runs no
   workflow when a pull request with a merge conflict is closed: delete that
   preview by hand.
@@ -142,7 +143,7 @@ the numbers were measured on it.
   ([`asset-recovery.ts`](sous-vide-guide/web/src/lib/asset-recovery.ts)): about
   1.5 s for most, 26 s at worst. A site with users should also keep every
   deploy's assets in KV or R2 and serve them from there when they are missing.
-- **Data that changes between deploys** (the other two sites):
+- **Data that changes between deploys:**
   `Vercel-Cache-Tag` becomes `Cache-Tag`, and `deleteByTag` in
   [`cdn-purge`](../packages/cdn-purge/README.md) becomes `cache.purge({ tags })`
   from `cloudflare:workers`, which reaches every location. What does not carry
@@ -152,7 +153,7 @@ the numbers were measured on it.
 - **Pages that differ for signed-in visitors:** `Vary: Cookie` would be safe but
   give every analytics cookie its own copy. Is Baby Out Yet? puts an uncached
   entrypoint before the cached one instead
-  ([how](isbabyoutyet/web/README.md#caching-there)).
+  ([how](isbabyoutyet/web/README.md#caching)).
 
 ## Rules for every `projects/*/web`
 

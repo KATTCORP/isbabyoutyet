@@ -5,7 +5,7 @@
  * 1. A response is private unless its route shares it, with
  *    {@link sharedCacheHeaders} on a page or {@link withSharedCache} on a
  *    resource.
- * 2. Vercel's CDN keeps a shared response for the visitors it is the same
+ * 2. Cloudflare keeps a shared response for the visitors it is the same
  *    for ({@link SharedCache.sameFor}), by default those without a session or
  *    language cookie. {@link finishCaching} makes everything else private: a
  *    personal request, a redirect, an error, a write.
@@ -15,10 +15,13 @@
 import { babyCacheTag } from "@isbabyoutyet/backend/src/cacheTags";
 
 const ONE_DAY_SECONDS = 86_400;
-/** The longest Vercel's CDN keeps anything. */
 const ONE_YEAR_SECONDS = 31_536_000;
 
-const PRIVATE = "private, no-store";
+export const PRIVATE = "private, no-store";
+/** What Workers Cache does with a response. Cloudflare takes it off the answer. */
+export const EDGE_CACHE_CONTROL = "Cloudflare-CDN-Cache-Control";
+/** What {@link SharedCache.tags} are purged by. Cloudflare takes it off the answer too. */
+export const CACHE_TAG = "Cache-Tag";
 /** The CDN holds the copy; a browser asks for it every time. */
 const BROWSER_REVALIDATES = "public, max-age=0, must-revalidate";
 
@@ -116,13 +119,17 @@ export function babyCache(
 const FOR_EVERYONE = "X-Cache-For-Everyone";
 
 export function sharedCacheHeaders(cache: SharedCache) {
-  const stale = cache.staleSeconds > 0 ? `, stale-while-revalidate=${cache.staleSeconds}` : "";
+  const lifetime =
+    cache.staleSeconds > 0
+      ? // With `s-maxage`, Cloudflare never serves an expired copy while it fetches a new one.
+        `max-age=${cache.maxAgeSeconds}, stale-while-revalidate=${cache.staleSeconds}`
+      : `s-maxage=${cache.maxAgeSeconds}`;
   const headers: Array<[name: string, value: string]> = [
     ["Cache-Control", BROWSER_REVALIDATES],
-    ["Vercel-CDN-Cache-Control", `public, s-maxage=${cache.maxAgeSeconds}${stale}`],
+    [EDGE_CACHE_CONTROL, `public, ${lifetime}`],
   ];
   if (cache.tags.length > 0) {
-    headers.push(["Vercel-Cache-Tag", cache.tags.join(",")]);
+    headers.push([CACHE_TAG, cache.tags.join(",")]);
   }
   if (cache.sameFor === "language") {
     headers.push(["Vary", "Accept-Language"]);
@@ -158,9 +165,9 @@ export function withImmutableCache(response: Response) {
 
 /**
  * `vary` without `Cookie`. Paraglide adds `Vary: Cookie` to every response,
- * and Vercel's CDN stores nothing that varies on `Cookie`; a shared response
- * is the same for every visitor without a personal cookie, and personal
- * requests have a cache key of their own (`personal-cache-key.ts`).
+ * and with it every analytics cookie would get a copy of its own. A shared
+ * response is the same for every visitor without a personal cookie, and
+ * personal requests never reach the cache (`workers-cache.ts`).
  */
 function varyWithoutCookie(vary: string) {
   return vary
@@ -171,7 +178,7 @@ function varyWithoutCookie(vary: string) {
 }
 
 export function isShared(response: Response) {
-  return /\bs-maxage=/.test(response.headers.get("Vercel-CDN-Cache-Control") ?? "");
+  return /\bpublic\b/.test(response.headers.get(EDGE_CACHE_CONTROL) ?? "");
 }
 
 /**
@@ -200,7 +207,7 @@ export function finishCaching(response: Response, opts: { personal: boolean; req
     return finished;
   }
   finished.headers.set("Cache-Control", PRIVATE);
-  finished.headers.set("Vercel-CDN-Cache-Control", PRIVATE);
-  finished.headers.delete("Vercel-Cache-Tag");
+  finished.headers.set(EDGE_CACHE_CONTROL, PRIVATE);
+  finished.headers.delete(CACHE_TAG);
   return finished;
 }

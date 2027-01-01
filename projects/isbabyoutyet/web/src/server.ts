@@ -5,13 +5,12 @@ import { withoutSharedTraceMeta } from "@workspace/cdn-purge/trace-meta";
 import { wrapFetchWithSentry } from "@workspace/sentry/server";
 import { paraglideMiddleware } from "./paraglide/server.js";
 import { finishCaching } from "./lib/cache";
-import { takePersonalCacheKey } from "./lib/personal-cache-key";
+import { isPersonal } from "./lib/personal-request";
 
 const app = wrapFetchWithSentry({
-  async fetch(incoming) {
-    const { personal, request } = takePersonalCacheKey(incoming);
+  async fetch(request) {
     const response = await paraglideMiddleware(request, () => handler.fetch(request));
-    return finishCaching(response, { personal, request });
+    return finishCaching(response, { personal: isPersonal(request), request });
   },
 });
 

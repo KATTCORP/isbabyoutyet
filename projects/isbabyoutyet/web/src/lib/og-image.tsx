@@ -1,4 +1,4 @@
-import { renderOgPng } from "#og-renderer";
+import { renderOgPng } from "@/lib/og-renderer";
 import type { CSSProperties, ReactElement } from "react";
 import { getCurrentStatus, getMilestonePolicy } from "@isbabyoutyet/backend/src/types";
 import type { SupportedLocale } from "@isbabyoutyet/backend/src/i18n";

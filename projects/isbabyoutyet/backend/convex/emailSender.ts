@@ -2,13 +2,14 @@
  * Email delivery port + adapters.
  *
  * Better Auth (and future transactional mail) depend on {@link EmailSender}
- * rather than Resend or `console` directly. Local backends always log;
- * Vercel production/preview send through Resend when configured.
+ * rather than Resend or `console` directly. Only production sends, through
+ * Resend: it is the only deployment with a `VERCEL_ENV`, a name from when the
+ * site was on Vercel. Local backends and previews log.
  */
 
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 
-/** Local Convex / tests when `EMAIL_FROM` is unset. Vercel always sets it. */
+/** Local Convex / tests when `EMAIL_FROM` is unset. Deployments always set it. */
 export const LOCAL_FROM_PLACEHOLDER = "noreply@localhost";
 
 export const PRODUCTION_FROM_NAME = "Is Baby Out Yet?";
@@ -110,7 +111,7 @@ export function resolveEmailIdentity(env: EmailSenderEnv): EmailAddress & {
 }
 
 /**
- * Local Convex backends always log. Production and preview send through
+ * Backends without a `VERCEL_ENV` always log. The others send through
  * Resend when `RESEND_API_KEY` is present; otherwise the sender throws a
  * clear setup error when `send` is called.
  */
@@ -125,9 +126,7 @@ export function resolveEmailSender(opts: ResolveEmailSenderOptions): EmailSender
     return {
       kind: "resend",
       async send() {
-        throw new Error(
-          "Resend is not configured (set RESEND_API_KEY on Vercel Preview/Production).",
-        );
+        throw new Error("Resend is not configured (set RESEND_API_KEY on the Convex deployment).");
       },
     };
   }

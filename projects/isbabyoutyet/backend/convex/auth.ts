@@ -92,9 +92,8 @@ function parseAuthUserFromReturned<TReturned>(returned: TReturned): AuthEndpoint
 
 export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
   const auth = betterAuth({
-    // A fresh preview serves functions before configureVercel.ts sets its
-    // branch URL. The Convex site URL is a safe bootstrap origin;
-    // subsequent requests use the synced web preview URL.
+    // A deployment without its variables yet still serves functions. The
+    // Convex site URL is a safe origin until `SITE_URL` is set.
     baseURL: resolveAuthBaseUrl(env.SITE_URL, env.CONVEX_SITE_URL),
     database: authComponent.adapter(convexCtx),
     // Configure simple, non-verified email/password to get started

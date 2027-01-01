@@ -137,14 +137,14 @@ async function ensureDemoProfile(ctx: MutationCtx, userId: string) {
 }
 
 /**
- * Idempotent seeder for local development and Vercel preview deployments.
+ * Idempotent seeder for local development and preview deployments.
  * Creates DEMO_USER (test@example.com / password) with babies in every status,
  * DEMO_EMPTY_USER (test+newuser@example.com / password) with no babies and
  * onboarding left unset so the first-run tour still appears, and
  * DEMO_COPARENT_USER (test+coparent@example.com / password) as a co-parent on
  * Milo (`baby-born`).
  *
- * Preview deploys run this via `--preview-run`; local setup runs `pnpm seed`.
+ * Preview deploys run this from `scripts/afterPush.ts`; local setup runs `pnpm seed`.
  */
 export const seedDemoData = internalMutationWithTriggers({
   args: {},

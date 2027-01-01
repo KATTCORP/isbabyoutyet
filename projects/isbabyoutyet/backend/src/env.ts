@@ -9,6 +9,7 @@ export const convexEnvSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().min(1),
   VAPID_PUBLIC_KEY: z.string().min(1),
   VAPID_SUBJECT: z.string().optional().default("mailto:admin@isbabyoutyet.com"),
+  /** Set on production, by hand: without it no email is sent (`convex/emailSender.ts`). */
   VERCEL_ENV: z.enum(["production", "preview"]).optional(),
   WEB_BACKEND_SECRET: z.string().min(1).optional(),
 });

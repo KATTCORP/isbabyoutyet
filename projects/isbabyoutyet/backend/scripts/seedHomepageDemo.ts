@@ -28,7 +28,7 @@ export class LfsPointersError extends Schema.TaggedError<LfsPointersError>()(
   {},
 ) {
   override get message() {
-    return "Homepage demo photos are still Git LFS pointers. Enable Git LFS for this checkout (Vercel: Project Settings → Git → Git LFS) and retry.";
+    return "Homepage demo photos are still Git LFS pointers. Install Git LFS, run `git lfs pull`, and retry.";
   }
 }
 

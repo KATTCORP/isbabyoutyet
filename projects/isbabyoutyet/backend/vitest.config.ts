@@ -16,6 +16,7 @@ export default defineConfig({
       VAPID_PRIVATE_KEY: "test-vapid-private-key",
       VAPID_PUBLIC_KEY: "test-vapid-public-key",
       VAPID_SUBJECT: "mailto:test@example.com",
+      WEB_BACKEND_SECRET: "test-web-backend-secret",
     },
     environment: "edge-runtime",
     include: ["convex/**/*.test.ts", "scripts/**/*.test.ts", "src/**/*.test.ts"],

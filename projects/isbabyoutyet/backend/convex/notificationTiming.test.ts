@@ -13,6 +13,6 @@ test("uses a 10 second local development cancellation window", () => {
   expect(notificationScheduleDelayMs(undefined, "development")).toBe(10_000);
 });
 
-test("keeps existing production deployments safe before Vercel environment sync", () => {
+test("keeps a production deployment without a VERCEL_ENV safe", () => {
   expect(notificationScheduleDelayMs(undefined, "production")).toBe(60_000);
 });

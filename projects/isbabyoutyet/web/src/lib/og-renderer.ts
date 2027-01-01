@@ -1,7 +1,9 @@
-import { Resvg } from "@resvg/resvg-js";
+import { initWasm, Resvg } from "@resvg/resvg-wasm";
+import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm";
 import type { ReactElement } from "react";
-import satori from "satori";
-import type { SatoriOptions } from "satori";
+import satori, { init } from "satori/standalone";
+import layoutWasm from "satori/layout.wasm";
+import type { SatoriOptions } from "satori/standalone";
 
 export type OgPictureOptions = {
   fonts: SatoriOptions["fonts"];
@@ -9,12 +11,50 @@ export type OgPictureOptions = {
   width: number;
 };
 
-/**
- * Draws `element` as a PNG, with resvg's native addon. Cloudflare Workers can't
- * load one: there, `#og-renderer` (`imports` in `package.json`) is
- * `og-renderer.workerd.ts`, the same versions as WebAssembly.
- */
+/** Runs `start` once per isolate, and again only if it failed. */
+function once(start: () => Promise<void>) {
+  let started: Promise<void> | null = null;
+  return async () => {
+    const attempt = (started ??= start());
+    try {
+      await attempt;
+    } catch (error) {
+      if (started === attempt) {
+        started = null;
+      }
+      throw error;
+    }
+  };
+}
+
+// Workers refuse to compile WebAssembly from bytes, so both take a module the
+// deploy compiled. Each on its own: `initWasm` throws once it has succeeded.
+const startSatori = once(() => init(layoutWasm));
+const startResvg = once(async () => {
+  try {
+    await initWasm(resvgWasm);
+  } catch (error) {
+    // Tests and `vite dev` can load this file again while resvg stays started.
+    if (!String(error).includes("Already initialized")) {
+      throw error;
+    }
+  }
+});
+
+/** Draws `element` as a PNG. */
 export async function renderOgPng(element: ReactElement, opts: OgPictureOptions) {
+  await Promise.all([startSatori(), startResvg()]);
   const svg = await satori(element, opts);
-  return new Resvg(svg, { fitTo: { mode: "width", value: opts.width } }).render().asPng();
+  // WebAssembly memory is not garbage-collected, and an isolate has 128 MB.
+  const resvg = new Resvg(svg, { fitTo: { mode: "width", value: opts.width } });
+  try {
+    const image = resvg.render();
+    try {
+      return image.asPng();
+    } finally {
+      image.free();
+    }
+  } finally {
+    resvg.free();
+  }
 }

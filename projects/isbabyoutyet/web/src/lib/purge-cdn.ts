@@ -1,19 +1,8 @@
-import { dangerouslyDeleteByTag } from "@vercel/functions";
-import { canPurgeOnVercel } from "@workspace/cdn-purge";
-
 /**
- * Drops these tags from the CDN at once: the next request renders afresh,
- * so nobody gets a page from before the change.
+ * How to drop tags from the cache in front of the Worker: `purge-cdn.workerd.ts`,
+ * through `#purge-cdn` (`imports` in `package.json`). Local development runs in
+ * Node, where there is no cache: `null`, and the purge route says so.
  */
-async function deleteByTag(tags: Array<string>) {
-  await dangerouslyDeleteByTag(tags, { revalidationDeadlineSeconds: 0 });
-}
-
-/**
- * How to drop tags from Vercel's CDN, or `null` outside a Vercel function,
- * where it would quietly do nothing. On Cloudflare Workers, `#purge-cdn`
- * (`imports` in `package.json`) is `purge-cdn.workerd.ts`.
- */
-export function cdnTagDeleter() {
-  return canPurgeOnVercel() ? deleteByTag : null;
+export function cdnTagDeleter(): ((tags: Array<string>) => Promise<void>) | null {
+  return null;
 }

@@ -9,7 +9,7 @@ import {
   withSharedCache,
 } from "./cache";
 import type { SharedCache } from "./cache";
-import { takePersonalCacheKey } from "./personal-cache-key";
+import { isPersonal } from "./personal-request";
 import { answerVisitor, renderForCache } from "./workers-cache";
 import type { Answer } from "./workers-cache";
 
@@ -18,12 +18,11 @@ const LANGUAGE = "PARAGLIDE_LOCALE=sv";
 
 /** The app as `server.ts` runs it, with a page that shows who it was rendered for. */
 function appWith(cache: SharedCache | null) {
-  return vi.fn<Answer>(async (incoming) => {
-    const { personal, request } = takePersonalCacheKey(incoming);
+  return vi.fn<Answer>(async (request) => {
     const who = request.headers.get("Cookie") ?? request.headers.get("Authorization") ?? "nobody";
     const page = new Response(`for ${who} in ${request.headers.get("Accept-Language")}`);
     return finishCaching(cache === null ? page : withSharedCache(page, cache), {
-      personal,
+      personal: isPersonal(request),
       request,
     });
   });
@@ -135,8 +134,7 @@ test("nothing that leaves the Worker may be cached at the edge", async () => {
   for (const cookie of ["", SESSION]) {
     const answer = await worker(read({ Cookie: cookie }));
     expect(answer.headers.get("Cloudflare-CDN-Cache-Control")).toBe("private, no-store");
-    expect(answer.headers.get("Vercel-CDN-Cache-Control")).toBeNull();
-    expect(answer.headers.get("Vercel-Cache-Tag")).toBeNull();
+    expect(answer.headers.get("Cache-Tag")).toBeNull();
   }
 });
 

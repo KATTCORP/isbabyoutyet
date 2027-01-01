@@ -13,7 +13,6 @@ async function deleteByTag(tags: Array<string>) {
   }
 }
 
-/** `purge-cdn.ts` for Cloudflare Workers. */
 export function cdnTagDeleter() {
   return deleteByTag;
 }

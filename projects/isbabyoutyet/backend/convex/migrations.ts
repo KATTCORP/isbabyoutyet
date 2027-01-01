@@ -841,7 +841,7 @@ const TABLE_MIGRATION_NAMES = [
   "migrations:backfillCoParentInviteOptionalKeys",
 ] as const;
 
-/** What `configure:vercel` polls: the migrations that failed, and whether all have finished. */
+/** What a deploy polls (`scripts/afterPush.ts`): the migrations that failed, and whether all have finished. */
 type MigrationDeploymentStatus = {
   failed: Array<string>;
   isDone: boolean;

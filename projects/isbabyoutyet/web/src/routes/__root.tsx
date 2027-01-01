@@ -18,7 +18,6 @@ import appCss from "../../../../../packages/ui/src/styles/globals.css?url";
 import typeCss from "@/styles/app.css?url";
 import motifCss from "@/styles/theme-motifs.css?url";
 import nunitoCss from "@fontsource-variable/nunito/index.css?url";
-import { Analytics } from "@vercel/analytics/react";
 import { Progress } from "@workspace/ui/components/progress";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
@@ -138,10 +137,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
           name: "apple-mobile-web-app-status-bar-style",
         },
       ],
-      scripts: [
-        ...(import.meta.env.VITE_ON_WORKERS ? assetRecoveryHeadScripts() : []),
-        ...legacyPolyfillsHeadScripts(),
-      ],
+      scripts: [...assetRecoveryHeadScripts(), ...legacyPolyfillsHeadScripts()],
     };
   },
   component: RootComponent,
@@ -338,8 +334,6 @@ export function RootDocument(props: { children: ReactNode; locale: SupportedLoca
           {props.children}
           {showPreviewDevTools ? <DevBar /> : null}
           <Toaster />
-          {/* Vercel's script: Workers have no `/_vercel/insights`. */}
-          {import.meta.env.VITE_ON_WORKERS ? null : <Analytics />}
           {showPreviewDevTools ? <TanStackAppDevtools /> : null}
         </ThemeProvider>
         <Scripts />

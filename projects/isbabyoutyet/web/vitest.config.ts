@@ -1,10 +1,9 @@
-import { readFile } from "node:fs/promises";
-import type { Plugin } from "vite";
 import { defineConfig, defineProject } from "vitest/config";
 import viteReact from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import type { BrowserCommand } from "vitest/node";
 import { workspaceCoverage } from "../../../vitest.coverage.ts";
+import { compiledWasm } from "./compiled-wasm.ts";
 
 const APP_BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const WEB_ROOT = import.meta.dirname;
@@ -66,21 +65,6 @@ const measureMobileOverflow: BrowserCommand<[PageCheckOptions], OverflowResult> 
   await page.close();
   return result;
 };
-
-/** Imports a `.wasm` file as a compiled module, as Workers do. */
-function compiledWasm(): Plugin {
-  return {
-    enforce: "pre",
-    async load(id) {
-      if (!id.endsWith(".wasm")) {
-        return null;
-      }
-      const bytes = (await readFile(id)).toString("base64");
-      return `export default new WebAssembly.Module(Buffer.from("${bytes}", "base64"));`;
-    },
-    name: "compiled-wasm",
-  };
-}
 
 export const webUnitProject = defineProject({
   plugins: [viteReact(), compiledWasm()],

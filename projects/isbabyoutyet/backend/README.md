@@ -27,7 +27,7 @@ refreshing them overwrites the right tree.
 ## Sentry
 
 Production reports to the `personal-isbabyoutyet` Sentry project, the web
-app's ([where each kind goes](../web/README.md#deploy-vercel)):
+app's ([where each kind goes](../web/README.md#sentry)):
 
 - **Failures:** Convex's Sentry exception integration reports every
   function that throws, tagged `runtime: convex` (per deployment, Convex
@@ -38,23 +38,11 @@ app's ([where each kind goes](../web/README.md#deploy-vercel)):
   email addresses and push endpoints, and sends them to Sentry Logs.
   Previews keep theirs in the Convex dashboard.
 
-[`setupLogStream.ts`](scripts/setupLogStream.ts) (`setupConvexLogStream`
-from [`@workspace/convex-cli`](../../../packages/convex-cli/README.md#log-stream-to-sentry))
-sets up both, safe to run again:
-
-```sh
-CONVEX_DEPLOY_KEY=<production deploy key> SENTRY_DSN=<VITE_SENTRY_DSN> \
-  VERCEL_TOKEN=… VERCEL_TEAM_ID=team_… VERCEL_PROJECT_ID=prj_… \
-  pnpm setup:log-stream --deployment-url https://<prod>.<region>.convex.cloud
-```
-
-It turns on the exception integration if it is off (with `SENTRY_DSN`;
-an existing one is left alone), creates or updates the webhook stream
-(topic `console`, to `https://isbabyoutyet.com/api/logs/convex`)
-and upserts its secret, which Convex makes, as `CONVEX_LOG_STREAM_SECRET`
-(Sensitive) for Vercel Production. Then redeploy production, and run it
-once more in case the stream gave up on the `503`s meanwhile. Nothing
-secret is printed.
+Both are set up in the Convex dashboard, under the production deployment's
+Integrations: Sentry with the web app's `VITE_SENTRY_DSN` and the tag `runtime:
+convex`, and a JSON webhook to `https://isbabyoutyet.com/api/logs/convex`. Convex
+makes the webhook's secret. Give it to the web app as `CONVEX_LOG_STREAM_SECRET`
+([where](../README.md#deploy)) and deploy.
 
 ## Schema changes
 
@@ -97,22 +85,17 @@ linked from the homepage. The source of truth is
   first push lands, so uploads reach a backend that stays up. Once the demo
   is complete, later runs only check for it. A failed seed only prints a
   warning. Retry with `pnpm seed:homepage` while `pnpm dev` runs.
-- On Vercel, [`scripts/deployVercel.ts`](scripts/deployVercel.ts) deploys
-  Convex. Then, while the web app builds,
-  [`scripts/configureVercel.ts`](scripts/configureVercel.ts) sets the runtime
-  env, runs migrations, and seeds the homepage demo (text and photos) on
-  production and previews alike. A complete demo is left alone; a failed
-  photo upload only warns, and the next deploy retries it. The task graph is
-  described in [the web README](../web/README.md#deploy-vercel).
-  [On Cloudflare](../README.md#on-cloudflare) the same steps run
-  ([`scripts/afterPush.ts`](scripts/afterPush.ts)), but the photos come from Git
-  LFS only when they are needed, and the log leaves out what functions return.
-- Each branch keeps one preview backend (`--preview-name <branch>`) and its
-  data. Every deploy re-runs the demo-login seed, which tops up what's
-  missing and resets the empty user's first-run tour. The preview is wiped
-  and recreated only when Convex rejects the push because stored documents
-  don't match the new schema.
+- Every deploy runs [`scripts/afterPush.ts`](scripts/afterPush.ts) between the push
+  and the web app: migrations, the demo logins on previews, and the homepage
+  demo (text and photos) on production and previews alike. A complete demo is
+  left alone; a failed photo upload only warns, and the next deploy retries it.
+  The photos come from Git LFS, only when they are needed.
+- Each pull request keeps one preview backend and its data until it is closed.
+  Every deploy re-runs the demo-login seed, which tops up what's missing and
+  resets the empty user's first-run tour. If the stored documents don't match a
+  new schema, the deploy fails: migrate them, or
+  [destroy the preview](../../README.md#cloudflare-deploys) and deploy again.
 - `crons.ts` resets each locale's homepage baby daily, unless it received real
   visitor encouragement in the previous hour.
 
-PRs that touch seeded data should link each seeded baby on the Vercel preview.
+PRs that touch seeded data should link each seeded baby on the preview.

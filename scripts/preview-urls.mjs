@@ -8,7 +8,6 @@ import { createHash } from "node:crypto";
 import { CLOUDFLARE_PROJECTS, workersDevUrl } from "../packages/scripts/src/cloudflareProjects.ts";
 
 const projects = {
-  isbabyoutyet: "projects/isbabyoutyet/web",
   strongbysofie: "projects/strongbysofie/web",
 };
 const suffix = "-alex-katts-projects";

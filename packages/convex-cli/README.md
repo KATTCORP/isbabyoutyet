@@ -120,5 +120,6 @@ HTTP, not the CLI, and reads `CONVEX_DEPLOY_KEY` (that deployment's),
 
 Safe to run again; nothing secret is printed. The app's backend wraps it
 in a `setup:log-stream` script with its own endpoint
-([Strong by Sofie](../../projects/strongbysofie/backend/README.md#deploy-vercel),
-[Is Baby Out Yet?](../../projects/isbabyoutyet/backend/README.md#sentry)).
+([Strong by Sofie](../../projects/strongbysofie/backend/README.md#deploy-vercel)).
+A web app that is not on Vercel, such as Is Baby Out Yet?, gets the secret
+[by hand](../../projects/isbabyoutyet/backend/README.md#sentry).

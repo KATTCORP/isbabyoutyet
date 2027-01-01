@@ -168,22 +168,9 @@ test("a job asks the web app to purge its tags, signed with the token both deriv
   const [url, init] = site.purges.mock.calls[0] ?? [];
   expect(String(url)).toBe("https://isbabyoutyet.example/api/cache/purge");
   expect(init?.body).toBe(JSON.stringify({ tags: job.tags }));
-  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  const secret = process.env.WEB_BACKEND_SECRET ?? "";
   expect(new Headers(init?.headers).get("authorization")).toBe(
     `Bearer ${await cdnPurgeToken({ app: CDN_PURGE_APP, secret })}`,
-  );
-});
-
-test("WEB_BACKEND_SECRET signs a purge instead, once it is set", async () => {
-  await using site = deployedSite(200);
-  vi.stubEnv("WEB_BACKEND_SECRET", "purge-secret");
-  const { job, t } = await babyWithJob();
-
-  await t.action(internal.cacheInvalidation.purge, { jobId: job._id });
-
-  const [, init] = site.purges.mock.calls[0] ?? [];
-  expect(new Headers(init?.headers).get("authorization")).toBe(
-    `Bearer ${await cdnPurgeToken({ app: CDN_PURGE_APP, secret: "purge-secret" })}`,
   );
 });
 
