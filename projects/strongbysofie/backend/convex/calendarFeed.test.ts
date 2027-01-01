@@ -88,13 +88,14 @@ test("the feed answers every course, drafts too, with counts, and nothing for a 
   const courses = await t.query(api.calendarFeed.courses, { token });
   expect(courses?.map((course) => course.status).toSorted()).toEqual([
     "draft",
+    "draft",
     "full",
     "full",
     "open",
     "open",
     "open",
   ]);
-  expect(courses?.find((course) => course.status === "draft")?.title.sv).toBe("Utkast");
+  expect(courses?.map((course) => course.title.sv)).toContain("Utkast");
   // The autumn mammaträning is full on both days in the demo data.
   const full = courses?.find((course) => course.title.sv === "Mammaträning höst");
   expect(full?.sessions.map((session) => session.booked)).toEqual(

@@ -78,11 +78,32 @@ const FULL_EVENING_ROUND: CourseFields = {
   weeks: 10,
 };
 
-/** The courses the seed inserts: the placeholders the designs use, a single class, and a full round to come. */
+/**
+ * A single class Sofie never got round to publishing, whose date has
+ * passed and nobody is booked on: the admin suggests deleting it.
+ */
+const PAST_DRAFT: CourseFields = {
+  ...SINGLE_CLASS,
+  sessions: [{ endTime: "11:15", id: "sat", note: null, startTime: "10:00", weekday: 6 }],
+  slug: "luciapass-2026",
+  startDate: "2026-12-12",
+  status: "draft",
+  summary: {
+    en: "A cosy morning class the day before Lucia, with coffee and saffron buns afterwards. No experience needed! 💛",
+    sv: "Ett mysigt morgonpass dagen före Lucia, med kaffe och lussebullar efteråt. Inga förkunskaper krävs! 💛",
+  },
+  title: { en: "Lucia class", sv: "Luciapass" },
+};
+
+/**
+ * The courses the seed inserts: the placeholders the designs use, a single
+ * class, a full round to come, and a draft whose date has passed.
+ */
 export const DEMO_COURSES: ReadonlyArray<CourseFields> = [
   ...PLACEHOLDER_COURSES.map((course) => courseFields(course)),
   SINGLE_CLASS,
   FULL_EVENING_ROUND,
+  PAST_DRAFT,
 ];
 
 /**

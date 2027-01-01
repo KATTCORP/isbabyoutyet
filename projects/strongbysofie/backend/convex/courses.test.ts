@@ -425,7 +425,10 @@ test("the placeholder seed fills an empty table once", async () => {
 
   const listed = await t.query(api.courses.listPublic, {});
   expect(listed.map((course) => course.slug).toSorted()).toEqual(
-    DEMO_COURSES.map((course) => course.slug).toSorted(),
+    // Its draft is only for the admin.
+    DEMO_COURSES.filter((course) => course.status !== "draft")
+      .map((course) => course.slug)
+      .toSorted(),
   );
 });
 

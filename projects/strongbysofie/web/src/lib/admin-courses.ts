@@ -38,6 +38,17 @@ export type CourseGroup = (typeof COURSE_GROUPS)[number];
 /** The places left on one session day (`bookings.counts`); `null` is no limit. */
 export type DaySpots = { readonly id: string; readonly spotsLeft: number | null };
 
+/** A course's bookings (`bookings.counts`): unpaid, paid, and the places left on each day. */
+export type CourseBookingCount = {
+  readonly booked: number;
+  readonly free: number;
+  readonly paid: number;
+  readonly sessions: ReadonlyArray<DaySpots>;
+};
+
+/** The count of a course `bookings.counts` has nothing for. */
+export const NO_BOOKINGS: CourseBookingCount = { booked: 0, free: 0, paid: 0, sessions: [] };
+
 /** "3 av 8 platser kvar", "Fullbokad", or no limit: the places of one day of a course. */
 export function daySpotsLabel(
   course: Pick<AdminCourseSummary, "spotsPerSession">,

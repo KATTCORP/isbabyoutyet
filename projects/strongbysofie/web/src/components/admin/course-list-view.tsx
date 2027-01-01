@@ -1,3 +1,4 @@
+import { hasEnded } from "@strongbysofie/backend/src/courseRules";
 import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -6,31 +7,30 @@ import { CourseWhen } from "@/components/admin/course-when";
 import { SessionDay } from "@/components/one-line";
 import { EmptyState, PageHeader, TEXT_LINK } from "@/components/admin/admin-ui";
 import { CourseGroupBadge } from "@/components/admin/course-status-badge";
-import { PublishCourseButton, PublishDraftsButton } from "@/components/admin/publish-course";
+import { DraftActions, PastDraftNote } from "@/components/admin/draft-actions";
+import type { DeleteCourse } from "@/components/admin/draft-actions";
+import { PublishDraftsButton } from "@/components/admin/publish-course";
 import type { PublishCourses } from "@/components/admin/publish-course";
 import {
   COURSE_FILTERS,
+  NO_BOOKINGS,
   courseFilterLabel,
   courseGroupHeading,
   daySpotsLabel,
+  draftsOf,
   filterShows,
   groupedCourses,
   isQuietGroup,
 } from "@/lib/admin-courses";
-import type { AdminCourseSummary, CourseFilter, CourseGroup, DaySpots } from "@/lib/admin-courses";
+import type {
+  AdminCourseSummary,
+  CourseBookingCount,
+  CourseFilter,
+  CourseGroup,
+} from "@/lib/admin-courses";
 import { courseKindLabel, localized } from "@/lib/course-format";
 import { m } from "@/paraglide/messages";
 import type { Locale } from "@/paraglide/runtime";
-
-/** A course's bookings (`bookings.counts`): unpaid, paid, and the places left on each day. */
-export type CourseBookingCount = {
-  readonly booked: number;
-  readonly free: number;
-  readonly paid: number;
-  readonly sessions: ReadonlyArray<DaySpots>;
-};
-
-const NO_BOOKINGS: CourseBookingCount = { booked: 0, free: 0, paid: 0, sessions: [] };
 
 function NewCourseLinks() {
   return (
@@ -76,14 +76,18 @@ type CourseRowContext = {
   readonly count: CourseBookingCount;
   readonly group: CourseGroup;
   readonly locale: Locale;
+  readonly onDelete: DeleteCourse;
   readonly onPublish: PublishCourses;
+  /** `YYYY-MM-DD`, in Stockholm. */
+  readonly today: string;
 };
 
 /**
  * One course: its name, kind and when (a single class by its date, a round
  * by its start and weeks), each class day with its time and places left,
  * its bookings (booked and paid), and what can be done with it. A draft
- * can be published from here; a full or past course is greyed out.
+ * can be published or deleted from here (`DraftActions`); a full or past
+ * course is greyed out.
  */
 function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummary }) {
   const course = props.course;
@@ -126,14 +130,9 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
           </li>
         ))}
       </ul>
+      {context.group === "draft" ? <PastDraftNote context={context} course={course} /> : null}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-        {context.group === "draft" ? (
-          <PublishCourseButton
-            course={course}
-            locale={context.locale}
-            onPublish={context.onPublish}
-          />
-        ) : null}
+        {context.group === "draft" ? <DraftActions context={context} course={course} /> : null}
         <Link
           className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
           search={{ course: course._id }}
@@ -160,9 +159,9 @@ function CourseRow(props: { context: CourseRowContext; course: AdminCourseSummar
 /**
  * Every live course, in the order that explains itself: drafts to review
  * first (soonest first, highlighted, each with "Publicera" and several at
- * once), then what is open, then what is full, then what is over (most
- * recent first). Full and past courses are greyed out with the reason as
- * their badge. A filter in the address narrows it to one part. Before there
+ * once, or what to do with one whose date has passed), then what is open,
+ * then what is full, then what is over (most recent first). Full and past
+ * courses are greyed out with the reason as their badge. A filter in the address narrows it to one part. Before there
  * is a course, it says what a course is and offers the first one.
  *
  * @internal Exported for tests.
@@ -173,6 +172,7 @@ export function AdminCourseListView(props: {
   courses: ReadonlyArray<AdminCourseSummary>;
   filter: CourseFilter;
   locale: Locale;
+  onDelete: DeleteCourse;
   onPublish: PublishCourses;
   /** `YYYY-MM-DD`, in Stockholm: what has ended is past. */
   today: string;
@@ -202,6 +202,10 @@ export function AdminCourseListView(props: {
   const groups = groupedCourses(props.courses, { spots, today: props.today }).filter((entry) =>
     filterShows(props.filter, entry.group),
   );
+  // A draft whose date has passed can't be published.
+  const publishable = draftsOf(props.courses).filter(
+    (course) => !hasEnded({ course, today: props.today }),
+  );
   return (
     <section className="space-y-6">
       <PageHeader
@@ -224,9 +228,9 @@ export function AdminCourseListView(props: {
                 heading: courseGroupHeading(entry.group),
               })}
             </h2>
-            {entry.group === "draft" && entry.courses.length > 1 ? (
+            {entry.group === "draft" && publishable.length > 1 ? (
               <PublishDraftsButton
-                drafts={entry.courses}
+                drafts={publishable}
                 locale={props.locale}
                 onPublish={props.onPublish}
               />
@@ -246,7 +250,9 @@ export function AdminCourseListView(props: {
                   count: props.counts.get(course._id) ?? NO_BOOKINGS,
                   group: entry.group,
                   locale: props.locale,
+                  onDelete: props.onDelete,
                   onPublish: props.onPublish,
+                  today: props.today,
                 }}
                 course={course}
                 key={course._id}

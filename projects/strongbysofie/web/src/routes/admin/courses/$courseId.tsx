@@ -3,7 +3,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { api } from "@strongbysofie/backend/convex/_generated/api";
 import type { Id } from "@strongbysofie/backend/convex/_generated/dataModel";
 import { convexQuery } from "@workspace/convex-query";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
 import { use } from "react";
 import { toast } from "sonner";
@@ -94,6 +94,7 @@ function EditCoursePage() {
             {m.admin_course_copy()}
           </Link>
           <DeleteCourseButton
+            draft={course.status === "draft"}
             onDelete={async () => {
               await removeCourse({ id })
                 .then(() => router.navigate({ replace: true, to: "/admin/courses" }))
@@ -102,6 +103,11 @@ function EditCoursePage() {
                 });
             }}
             title={localized(course.title, locale)}
+            trigger={
+              <Button type="button" variant="destructive">
+                {m.admin_delete_course()}
+              </Button>
+            }
           />
         </div>
       </div>
