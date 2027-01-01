@@ -111,6 +111,9 @@ export const createAuth = (convexCtx: GenericCtx<DataModel>) => {
               },
             );
           },
+          // Better Auth keeps the visitor's address with the session. It is
+          // needed for the rate limits only.
+          before: async () => ({ data: { ipAddress: "" } }),
         },
       },
       user: {

@@ -143,7 +143,14 @@ function patchLeakedReactRequire(): Plugin {
   };
 }
 
+/**
+ * Set by Alchemy, which adds its own Cloudflare plugin to the build. Nitro and
+ * its workarounds are for Vercel only.
+ */
+const isWorkersBuild = process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1";
+
 const config = defineConfig((env) => ({
+  define: { "import.meta.env.VITE_ON_WORKERS": JSON.stringify(isWorkersBuild) },
   optimizeDeps: {
     exclude: ["@resvg/resvg-js"],
   },
@@ -159,7 +166,7 @@ const config = defineConfig((env) => ({
         loadEnv(env.mode, import.meta.dirname, "VITE_").VITE_HAS_DEMO_LOGIN !== "true",
     }),
     stubTanstackDevtoolsOnServer(),
-    aliasUseSyncExternalStoreShim(),
+    isWorkersBuild ? null : aliasUseSyncExternalStoreShim(),
     skipNativeNodeAddons(),
     routeGeneratedImagesThroughSsr(),
     paraglideVitePlugin({
@@ -178,56 +185,59 @@ const config = defineConfig((env) => ({
     // Keep the SSR service graph in one chunk; still split real node_modules
     // into `_libs`. Avoid `inlineDynamicImports` — it worsens the leaked
     // `require('react')` failure on Vercel (nitro#4171).
-    nitro({
-      rolldownConfig: {
-        // The server bundle has no client boundary, so the `"use client"`
-        // directives in TanStack, Motion, and other client libraries are
-        // meaningless here.
-        checks: { moduleLevelDirective: false },
-        output: {
-          codeSplitting: {
-            groups: [
-              {
-                name: "ssr",
-                test: /[/\\]node_modules[/\\]\.nitro[/\\]vite[/\\]services[/\\]ssr[/\\]/,
+    isWorkersBuild
+      ? null
+      : nitro({
+          rolldownConfig: {
+            // The server bundle has no client boundary, so the `"use client"`
+            // directives in TanStack, Motion, and other client libraries are
+            // meaningless here.
+            checks: { moduleLevelDirective: false },
+            output: {
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "ssr",
+                    test: /[/\\]node_modules[/\\]\.nitro[/\\]vite[/\\]services[/\\]ssr[/\\]/,
+                  },
+                  {
+                    name(id: string) {
+                      const match =
+                        /[/\\]node_modules[/\\](?:\.pnpm[/\\][^/]+[/\\]node_modules[/\\])?(?:(@[^/]+[/\\][^/]+)|([^/]+))/i.exec(
+                          id,
+                        );
+                      const name = match?.[1] ?? match?.[2];
+                      return name ? name.replaceAll(/[/\\+@]/g, "_") : "vendor";
+                    },
+                    test: /node_modules[/\\](?!(?:nitro|nitro-nightly)[/\\])[^.]/,
+                  },
+                ],
               },
-              {
-                name(id: string) {
-                  const match =
-                    /[/\\]node_modules[/\\](?:\.pnpm[/\\][^/]+[/\\]node_modules[/\\])?(?:(@[^/]+[/\\][^/]+)|([^/]+))/i.exec(
-                      id,
-                    );
-                  const name = match?.[1] ?? match?.[2];
-                  return name ? name.replaceAll(/[/\\+@]/g, "_") : "vendor";
-                },
-                test: /node_modules[/\\](?!(?:nitro|nitro-nightly)[/\\])[^.]/,
-              },
-            ],
+            },
           },
-        },
-      },
-      // satori's harfbuzzjs is Emscripten CJS that finds `hb.wasm` through
-      // `__dirname`. Bundled into an ESM `_libs` chunk, `__dirname` is
-      // undefined and every `/og` image 500s, so ship the whole package to
-      // node_modules instead.
-      traceDeps: ["harfbuzzjs*"],
-      // Nitro puts these ahead of its own routes. See src/lib/cache.ts.
-      vercel: {
-        config: {
-          routes: personalCacheKeyRoutes(),
-          version: 3,
-        },
-      },
-    }),
-    patchLeakedReactRequire(),
+          // satori's harfbuzzjs is Emscripten CJS that finds `hb.wasm` through
+          // `__dirname`. Bundled into an ESM `_libs` chunk, `__dirname` is
+          // undefined and every `/og` image 500s, so ship the whole package to
+          // node_modules instead.
+          traceDeps: ["harfbuzzjs*"],
+          // Nitro puts these ahead of its own routes. See src/lib/cache.ts.
+          vercel: {
+            config: {
+              routes: personalCacheKeyRoutes(),
+              version: 3,
+            },
+          },
+        }),
+    isWorkersBuild ? null : patchLeakedReactRequire(),
     tailwindcss(),
     tanstackStart({
       router: {
         // Tests sit beside the routes they cover.
         routeFileIgnorePattern: String.raw`\.test\.tsx?$`,
       },
-      // The server entry is the default, `src/server.ts`. Entries resolve
-      // from `src`, and one that is not found is skipped without an error.
+      // Entries resolve from `src`, and one that is not found is skipped
+      // without an error. The default is `src/server.ts`.
+      server: isWorkersBuild ? { entry: "server.workers" } : {},
     }),
     viteReact({ compiler: true }),
     // Lowers client syntax to the browser floor and serves core-js to older browsers.

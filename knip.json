@@ -24,6 +24,8 @@
         "src/instrument.client.ts!",
         "src/instrument.server.ts!",
         "src/server.ts!",
+        "src/server.workers.ts!",
+        "src/lib/og-renderer.workerd.ts!",
         "src/start.ts!",
         "src/test/stubJsdomWindow.ts!",
         "src/test/htmlElement.ts!",

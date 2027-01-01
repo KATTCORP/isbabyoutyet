@@ -2,6 +2,13 @@
   "name": "@isbabyoutyet/web",
   "private": true,
   "type": "module",
+  "imports": {
+    "#og-renderer": {
+      "types": "./src/lib/og-renderer.ts",
+      "workerd": "./src/lib/og-renderer.workerd.ts",
+      "default": "./src/lib/og-renderer.ts"
+    }
+  },
   "scripts": {
     "predev": "run-s predev:*",
     "predev:kill": "lsof -ti:3000 | xargs kill -9 2>/dev/null || true",
@@ -31,6 +38,7 @@
     "@phosphor-icons/react": "catalog:",
     "@raf-query/react": "catalog:",
     "@resvg/resvg-js": "catalog:",
+    "@resvg/resvg-wasm": "catalog:",
     "@tanstack/history": "catalog:",
     "@tanstack/react-devtools": "catalog:",
     "@tanstack/react-router": "catalog:",

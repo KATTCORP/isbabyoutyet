@@ -193,3 +193,32 @@ the share card's font request) are cut out of all of it (`redactSecrets` in
 `redactPersonalData`). `CONVEX_LOG_STREAM_SECRET`
 (Vercel, Production, Sensitive) is written by the backend's
 `pnpm setup:log-stream`; it is optional, and read at request time.
+
+## On Cloudflare Workers
+
+Vercel serves the site. The app also builds and runs as a Worker, so that it can
+[move](../../README.md#cloudflare-deploys); nothing deploys it there yet. Alchemy
+sets `ALCHEMY_CLOUDFLARE_VITE_INJECTED` on a build and adds its own Cloudflare
+plugin, and [`vite.config.ts`](vite.config.ts) then leaves out Nitro. What
+differs there:
+
+- **Entry:** [`src/server.workers.ts`](src/server.workers.ts), around the same
+  `server.ts`.
+- **Visitor's address:** Better Auth's rate limits count by the address that
+  calls Convex, and every Worker calls from the same one: three wrong passwords
+  would lock everyone out. So the Worker names the visitor's address in a header
+  signed with `BETTER_AUTH_SECRET`
+  ([`clientIp.ts`](../backend/src/clientIp.ts)). Convex counts by it and doesn't
+  keep it with the session. If the secret is missing, the Worker logs
+  `client_ip.no_secret`; if the two differ, Convex logs
+  `auth.client_ip_not_verified`.
+- **Share images:** `#og-renderer` (`imports` in `package.json`) loads satori
+  and resvg as WebAssembly, since a Worker can't load resvg's native addon.
+  Same versions, same bytes (`og-renderer.test.tsx`), about three times the CPU,
+  which is why Vercel keeps the addon.
+- **Search engines:** `*.workers.dev` answers `noindex`.
+- **After a deploy:** a page that misses its scripts reloads itself
+  ([`asset-recovery.ts`](src/lib/asset-recovery.ts),
+  [why](../../README.md#caching-on-cloudflare)).
+- **Vercel Analytics** is left out.
+- **Not yet:** nothing is cached, and `/api/cache/purge` answers `503`.

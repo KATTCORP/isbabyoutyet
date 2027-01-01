@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import type { Plugin } from "vite";
 import { defineConfig, defineProject } from "vitest/config";
 import viteReact from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
@@ -65,8 +67,23 @@ const measureMobileOverflow: BrowserCommand<[PageCheckOptions], OverflowResult> 
   return result;
 };
 
+/** Imports a `.wasm` file as a compiled module, as Workers do. */
+function compiledWasm(): Plugin {
+  return {
+    enforce: "pre",
+    async load(id) {
+      if (!id.endsWith(".wasm")) {
+        return null;
+      }
+      const bytes = (await readFile(id)).toString("base64");
+      return `export default new WebAssembly.Module(Buffer.from("${bytes}", "base64"));`;
+    },
+    name: "compiled-wasm",
+  };
+}
+
 export const webUnitProject = defineProject({
-  plugins: [viteReact()],
+  plugins: [viteReact(), compiledWasm()],
   resolve: {
     tsconfigPaths: true,
   },
@@ -99,8 +116,9 @@ export const webUnitProject = defineProject({
     },
     server: {
       deps: {
-        // Needed when web tests pull in convex-test + the table-history component
-        inline: ["convex-table-history"],
+        // Needed when web tests pull in convex-test + the table-history component,
+        // and for `compiledWasm` to see the files.
+        inline: ["convex-table-history", /\.wasm$/],
       },
     },
   },

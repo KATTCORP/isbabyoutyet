@@ -1,5 +1,4 @@
-import satori from "satori";
-import { Resvg } from "@resvg/resvg-js";
+import { renderOgPng } from "#og-renderer";
 import type { CSSProperties, ReactElement } from "react";
 import { getCurrentStatus, getMilestonePolicy } from "@isbabyoutyet/backend/src/types";
 import type { SupportedLocale } from "@isbabyoutyet/backend/src/i18n";
@@ -76,16 +75,11 @@ async function pngResponse(opts: {
   element: ReactElement;
   fonts: Array<{ data: ArrayBuffer; name: string; style: "normal"; weight: 700 | 900 }>;
 }) {
-  const svg = await satori(opts.element, {
+  const png = await renderOgPng(opts.element, {
     fonts: opts.fonts,
     height: OG_IMAGE_HEIGHT,
     width: OG_IMAGE_WIDTH,
   });
-  const png = new Resvg(svg, {
-    fitTo: { mode: "width", value: OG_IMAGE_WIDTH },
-  })
-    .render()
-    .asPng();
 
   return new Response(Buffer.from(png), {
     headers: {
