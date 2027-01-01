@@ -140,6 +140,7 @@ const Jobs = Schema.Record(
     environment: Schema.String,
     inputs: Schema.NullOr(Schema.String),
     project: Schema.String,
+    secretsPrefix: Schema.String,
     sentryDsnVariable: Schema.String,
     sha: Schema.String,
     stage: Schema.String,
@@ -219,6 +220,7 @@ describe("plan", () => {
           environment: PREVIEW,
           inputs: yield* inputsOf(head),
           project: "sous-vide-guide",
+          secretsPrefix: "SOUS_VIDE_GUIDE_PREVIEW",
           sentryDsnVariable: "SOUS_VIDE_GUIDE_SENTRY_DSN",
           sha: "head",
           stage: "pr-7",
@@ -335,7 +337,12 @@ describe("plan", () => {
         head: FILES,
         pr: null,
       });
-      expect(stages(byHand)).toEqual(["marvetta prod", "sous-vide-guide prod"]);
+      expect(stages(byHand)).toEqual([
+        "isbabyoutyet prod",
+        "marvetta prod",
+        "sous-vide-guide prod",
+      ]);
+      expect(byHand.deploy[0]?.secretsPrefix).toBe("ISBABYOUTYET_PRODUCTION");
     }),
   );
 

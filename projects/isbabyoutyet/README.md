@@ -30,9 +30,9 @@ Local and preview backends seed these (password `password`):
 
 ## On Cloudflare
 
-Vercel serves the site. [`alchemy.run.ts`](alchemy.run.ts) can deploy it to
-Cloudflare Workers, Convex included. Nothing runs it yet. How such a stack
-works, and how it keeps live data safe:
+Vercel serves the site. [`alchemy.run.ts`](alchemy.run.ts) also deploys it to
+Cloudflare Workers, Convex included, from
+[GitHub](../README.md#cloudflare-deploys). How such a stack works, and how it keeps live data safe:
 [`alchemy-convex`](../../packages/alchemy-convex/README.md).
 
 - **`prod`** pushes to the live Convex deployment, migrates, checks the homepage
@@ -55,12 +55,28 @@ works, and how it keeps live data safe:
 | `CONVEX_LOG_STREAM_SECRET` | the one Convex shows for its log stream | |
 | `VITE_SENTRY_DSN` | the site's | optional |
 
+On GitHub these are:
+
+| Where | Secrets | Variables |
+| --- | --- | --- |
+| Environment `isbabyoutyet-production`, open to the branch `main` only | `ISBABYOUTYET_PRODUCTION_CONVEX_ACCESS_TOKEN`, `ISBABYOUTYET_PRODUCTION_STATE_PASSPHRASE`, `ISBABYOUTYET_PRODUCTION_WEB_BACKEND_SECRET`, `ISBABYOUTYET_PRODUCTION_CONVEX_LOG_STREAM_SECRET` | `ISBABYOUTYET_PRODUCTION_CONVEX_PROJECT_ID` |
+| Repository | `ISBABYOUTYET_PREVIEW_CONVEX_ACCESS_TOKEN`, `ISBABYOUTYET_PREVIEW_STATE_PASSPHRASE` | `ISBABYOUTYET_PREVIEW_CONVEX_PROJECT_ID`, `ISBABYOUTYET_SENTRY_DSN` |
+
+Limit the environment to `main` **before** putting a secret in it.
+
+**Whoever can push a branch can get at production.** The environment keeps
+production's Convex token and passphrase from pull requests. But preview jobs run a
+pull request's code with the Cloudflare token all projects share. With that, the
+code could upload its own version of production's Worker, read the Worker's secrets
+(`WEB_BACKEND_SECRET`, `CONVEX_LOG_STREAM_SECRET`) and see what visitors send, their
+sessions included. So only people trusted with production may push branches here.
+
 Keep both passphrases in the password manager: without it Alchemy can't read its
 own state.
 
 ### Going live
 
-Until step 8, visitors only see Vercel, and each step can wait for days. **Owner**
+Until step 9, visitors only see Vercel, and each step can wait for days. **Owner**
 steps need our accounts, and work from a phone. **Agent** steps need this
 repository and the table's values in a file per column, never in a chat.
 
@@ -95,7 +111,11 @@ The Cloudflare account must stay on Workers Paid: the Worker is over the free pl
 6. **Try a preview** (agent): `deploy --yes --stage pr-0` with the previews' file.
    _Check:_ sign in, post an update with a photo, and see it in a private window.
    Then `destroy --yes --stage pr-0`.
-7. **Move the DNS** (owner) from Vercel to Cloudflare, with Vercel still serving.
+7. **Let GitHub deploy it** (owner): set the secrets above, then merge the pull
+   request that adds the project to `cloudflareProjects.ts`. From then on `main`
+   deploys production by itself. _Check:_ the `cloudflare` workflow on `main` is
+   green, and Convex's variables are unchanged.
+8. **Move the DNS** (owner) from Vercel to Cloudflare, with Vercel still serving.
    - In Cloudflare, add the zone `isbabyoutyet.com` with every record "DNS only". For
      the domain and `www`, use the values Vercel's Domains page gives for external
      DNS, not what `dig` says: those addresses rotate. Copy the rest from Vercel's
@@ -108,7 +128,7 @@ The Cloudflare account must stay on Workers Paid: the Worker is over the free pl
    - _Check_ (agent): `dig @<cloudflare nameserver>` gives every record.
    - Change the nameservers at the registrar and wait two days. _Check:_ the site,
      the app's live updates and a password email work, and `dig NS` says Cloudflare.
-8. **Switch** (owner), once the zone's edge certificate says _Active_ and the Worker
+9. **Switch** (owner), once the zone's edge certificate says _Active_ and the Worker
    runs the newest `main`.
    - Replace the domain's record with the Worker's custom domain `isbabyoutyet.com`
      (Worker, Settings, Domains). Leave `socket` and `actions` "DNS only".
@@ -121,13 +141,13 @@ The Cloudflare account must stay on Workers Paid: the Worker is over the free pl
    - _Check_ (agent): `curl -I` says `server: cloudflare` with
      `strict-transport-security`, `http://` redirects to `https://`, and
      `https://www.isbabyoutyet.com/baby/x` to the same page without `www`.
-   - **Deploy the Worker once more** (step 5), **but not at once:** when the old record's TTL has
+   - **Deploy the Worker once more** (GitHub, Actions, `cloudflare`, Run workflow), **but not at once:** when the old record's TTL has
      passed and the Worker's log shows a `POST /api/cache/purge` with `200` after an
      update. Until then Convex may purge Vercel instead, and Cloudflare keeps the
      old pages. A deploy empties its cache.
-9. **Check the live site** (owner): sign in, post an update and see it in a private
-   window, a push notification, a password email, and new lines from Convex in
-   Sentry. The log stream keeps its address.
+10. **Check the live site** (owner): sign in, post an update and see it in a private
+    window, a push notification, a password email, and new lines from Convex in
+    Sentry. The log stream keeps its address.
 
 **While both hosts deploy,** both push to the same backend, usually the same commit.
 But a slow build can put an older commit back. After merges that change `backend/`,

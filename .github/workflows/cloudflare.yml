@@ -16,6 +16,19 @@
 #   code.
 # - The token goes in the `env` of the steps that need it, never of a job or the
 #   workflow, and never of a step that installs dependencies.
+#
+# A project's own secrets (Is Baby Out Yet?: Convex, Alchemy's passphrase) follow
+# the same rules, and:
+# - Their names start with `<PROJECT>_PRODUCTION_` or `<PROJECT>_PREVIEW_`, so
+#   that one never stands in for the other.
+# - Production's are only in the GitHub environment `<project>-production`, which
+#   only `main` may use. A pull request can change this file, but not that. Never
+#   make one of them a repository secret.
+# - Previews' are repository secrets: a pull request's code can read them.
+#
+# None of this keeps a pull request's code from production's Worker: preview jobs
+# hold the same Cloudflare token, which can replace any Worker and so read its
+# secrets. Only people trusted with production may push branches to this repository.
 
 name: cloudflare
 
@@ -100,8 +113,14 @@ jobs:
       matrix:
         project: ${{ fromJSON(needs.plan.outputs.deploy) }}
     runs-on: ubuntu-latest
-    # About 1 min. Do not raise this; fix whatever makes it slow.
-    timeout-minutes: 4
+    # Only for its secrets. `deployment: false`: GitHub would else record a deploy
+    # of its own. No name means no environment.
+    environment:
+      name: ${{ github.event_name != 'pull_request' && matrix.project == 'isbabyoutyet' && 'isbabyoutyet-production' || '' }}
+      deployment: false
+    # About 1 min. Do not raise this; fix whatever makes it slow. Is Baby Out
+    # Yet? also pushes to Convex and may wait 5 min for migrations.
+    timeout-minutes: ${{ matrix.project == 'isbabyoutyet' && 10 || 4 }}
     permissions:
       contents: read
       deployments: write
@@ -138,12 +157,19 @@ jobs:
             ref: .sha, required_contexts: [], task, transient_environment: (.stage != "prod")}' <<< "$JOB" |
             gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq '"id=\(.id)"' >> "$GITHUB_OUTPUT"
 
+      # A secret or variable the project does not have is empty.
       - name: Deploy
         env:
+          ALCHEMY_STATE_PASSPHRASE: ${{ secrets[format('{0}_STATE_PASSPHRASE', fromJSON(env.JOB).secretsPrefix)] }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONVEX_ACCESS_TOKEN: ${{ secrets[format('{0}_CONVEX_ACCESS_TOKEN', fromJSON(env.JOB).secretsPrefix)] }}
+          CONVEX_LOG_STREAM_SECRET: ${{ secrets[format('{0}_CONVEX_LOG_STREAM_SECRET', fromJSON(env.JOB).secretsPrefix)] }}
+          CONVEX_PREVIEW_PROJECT_ID: ${{ vars.ISBABYOUTYET_PREVIEW_CONVEX_PROJECT_ID }}
+          CONVEX_PRODUCTION_PROJECT_ID: ${{ vars.ISBABYOUTYET_PRODUCTION_CONVEX_PROJECT_ID }}
           SENTRY_RELEASE: ${{ fromJSON(env.JOB).sha }}
           STAGE: ${{ fromJSON(env.JOB).stage }}
           VITE_SENTRY_DSN: ${{ vars[fromJSON(env.JOB).sentryDsnVariable] }}
+          WEB_BACKEND_SECRET: ${{ secrets[format('{0}_WEB_BACKEND_SECRET', fromJSON(env.JOB).secretsPrefix)] }}
         working-directory: ${{ fromJSON(env.JOB).dir }}
         run: pnpm alchemy deploy --yes --stage "$STAGE"
 
@@ -200,7 +226,10 @@ jobs:
 
       - name: Delete the preview
         env:
+          ALCHEMY_STATE_PASSPHRASE: ${{ secrets[format('{0}_STATE_PASSPHRASE', fromJSON(env.JOB).secretsPrefix)] }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONVEX_ACCESS_TOKEN: ${{ secrets[format('{0}_CONVEX_ACCESS_TOKEN', fromJSON(env.JOB).secretsPrefix)] }}
+          CONVEX_PREVIEW_PROJECT_ID: ${{ vars.ISBABYOUTYET_PREVIEW_CONVEX_PROJECT_ID }}
         working-directory: ${{ fromJSON(env.JOB).dir }}
         run: |
           set -euo pipefail

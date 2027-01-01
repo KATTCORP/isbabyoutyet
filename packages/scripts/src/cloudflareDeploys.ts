@@ -128,6 +128,8 @@ export type Job = ReturnType<typeof place> & {
   dir: string;
   inputs: string | null;
   project: CloudflareProject;
+  /** What the names of its GitHub secrets start with. Production's are never a preview's. */
+  secretsPrefix: string;
   /** The repository variable that may hold its Sentry DSN. */
   sentryDsnVariable: string;
   sha: string;
@@ -191,13 +193,15 @@ const plan = Effect.fn("plan")(function* (opts: {
       `${project}: ${action} (inputs ${inputs?.slice(0, 12)}, main ${base?.slice(0, 12)}, last deploy ${recorded.state} ${recorded.inputs?.slice(0, 12)})`,
     );
     if (action !== "keep") {
+      const name = project.toUpperCase().replaceAll("-", "_");
       jobs[action].push({
         ...place(project, opts.pr),
         deployment: recorded.id,
         dir,
         inputs,
         project,
-        sentryDsnVariable: `${project.toUpperCase().replaceAll("-", "_")}_SENTRY_DSN`,
+        secretsPrefix: `${name}_${opts.pr === null ? "PRODUCTION" : "PREVIEW"}`,
+        sentryDsnVariable: `${name}_SENTRY_DSN`,
         sha: opts.sha,
         url: workersDevUrl(project, opts.pr),
       });

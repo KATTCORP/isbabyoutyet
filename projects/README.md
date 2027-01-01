@@ -86,6 +86,13 @@ once by hand (previews need it). Its Sentry DSN goes in the repository variable
 - **Where that is kept:** in the repository's
   [Deployments](https://github.com/KATTCORP/isbabyoutyet/deployments), one per
   deploy, with a hash of the inputs. A failed deploy never counts.
+- **Secrets:** a project's own are named `<PROJECT>_PRODUCTION_…` and
+  `<PROJECT>_PREVIEW_…`. Production's are in the GitHub environment
+  `<project>-production`, which only `main` may use; previews' are repository
+  secrets. The rules are at the top of the workflow. The Cloudflare token is shared
+  with preview jobs and reaches every Worker, so **only people trusted with
+  production may push branches**. Only Is Baby Out Yet? has
+  any ([list](isbabyoutyet/README.md#on-cloudflare)).
 - Forks and Dependabot get no secrets, so they get no previews. GitHub runs no
   workflow when a pull request with a merge conflict is closed: delete that
   preview by hand.
